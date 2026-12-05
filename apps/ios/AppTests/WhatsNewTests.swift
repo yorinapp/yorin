@@ -114,7 +114,9 @@ struct WhatsNewTests {
         let layouts = ReleaseNotes.latest
         #expect(layouts.id == "2026-12-library-layouts")
         #expect(layouts.version == "0.22.11")
-        #expect(layouts.highlights.map(\.title) == ["Category layouts", "Show in library", "Clearer repository links"])
+        #expect(layouts.highlights.map(\.title) == [
+            "Category layouts", "Show in library", "Clearer repository links", "Import from trackers",
+        ])
         let latest = try #require(ReleaseNotes.all.dropFirst().first)
         #expect(latest.id == "2026-12-torrents")
         #expect(latest.version == "0.22.10")

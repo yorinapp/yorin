@@ -65,6 +65,6 @@ class WhatsNewNotesTest {
     @Test
     fun `an update from 69 shows Aniyomi extensions, category layouts, Show in library and repository links`() {
         whatsNewVersions(sinceVersion = 69) shouldBe listOf(70)
-        notesByVersion.first { it.first == 70 }.second.size shouldBe 4
+        notesByVersion.first { it.first == 70 }.second.size shouldBe 5
     }
 }

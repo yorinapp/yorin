@@ -85,6 +85,7 @@ import mihon.feature.sourcehealth.SourceHealthMonitor
 import mihon.feature.sourcehealth.SourceHealthPreferences
 import mihon.feature.suwayomi.SuwayomiServers
 import mihon.feature.titles.TitleAliases
+import mihon.feature.trackerimport.TrackerImportManager
 import mihon.feature.tracklibrary.TrackLibraryPreferences
 import nl.adaptivity.xmlutil.serialization.XML
 import shiori.domain.media.repository.MediaEpisodeRepository
@@ -191,6 +192,7 @@ interface AppGraph : ViewModelGraph {
     val aniListCatalogClient: AniListCatalogClient
     val aniListAnimeProvider: AniListAnimeProvider
     val trackerManager: TrackerManager
+    val trackerImportManager: TrackerImportManager
     val extensionManager: ExtensionManager
     val chapterCache: ChapterCache
     val coverCache: CoverCache

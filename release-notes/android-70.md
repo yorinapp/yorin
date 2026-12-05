@@ -11,6 +11,7 @@ Aniyomi anime extensions come to Yorin, plus library layouts and clear answers w
   - Restoring a backup reconnects your anime to their sources.
 - **Category layouts:** choose how your library shows its categories under *Category layout*: *Tabs*, *Sections* (every category one under the other) or *Title only* (a quick list of category names).
 - **Show in library:** hide any category, Default included, from the library without deleting it.
+- **Import from trackers:** *Settings › Tracking › Import from trackers* reads your AniList and MyAnimeList manga and anime lists and your Trakt and Simkl movies and shows, lets you pick which statuses to bring in, then adds them in the background: manga from your first source that has them, into *Reading*, *Plan to read* and the other status categories, with chapters up to your progress marked read. Titles already in your library are only linked, and the results list what wasn't found, with a search for each.
 
 ### Improved
 

@@ -449,9 +449,19 @@ pub async fn source_search(
     let filters: serde_json::Value = filters_json
         .and_then(|f| serde_json::from_str(&f).ok())
         .unwrap_or_default();
-    let id = sid(&source_id)?;
+    search_page(&state, sid(&source_id)?, page, &query, &filters).await
+}
+
+/// One page of a source's search results (stored as browse rows, as `source_search`).
+pub async fn search_page(
+    state: &MangaState,
+    id: i64,
+    page: u32,
+    query: &str,
+    filters: &serde_json::Value,
+) -> Result<BrowsePage, AppError> {
     if id == LOCAL_SOURCE_ID {
-        return local_page(&state, &query);
+        return local_page(state, query);
     }
     if state.suwayomi.is_source(id) {
         // Suwayomi's search takes a query; a blank one lists popular titles.
@@ -459,16 +469,16 @@ pub async fn source_search(
             "" => (BrowseType::Popular, None),
             q => (BrowseType::Search, Some(q)),
         };
-        let result = suwayomi::browse(&state, id, kind, page, q).await?;
-        return to_page(&state, id, result);
+        let result = suwayomi::browse(state, id, kind, page, q).await?;
+        return to_page(state, id, result);
     }
     if state.aidoku.is_source(id) {
-        let result = aidoku::browse(&state, id, BrowseType::Search, page, &query, &filters).await?;
-        return to_page(&state, id, result);
+        let result = aidoku::browse(state, id, BrowseType::Search, page, query, filters).await?;
+        return to_page(state, id, result);
     }
     let (ext, idx) = state.source(id)?;
-    let result = ext.ext.search(idx, page, &query, &filters).await?;
-    to_page(&state, id, result)
+    let result = ext.ext.search(idx, page, query, filters).await?;
+    to_page(state, id, result)
 }
 
 #[tauri::command]

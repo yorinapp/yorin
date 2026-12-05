@@ -39,6 +39,13 @@ export const releases: Release[] = [
           'Settings › Library › Category layout: Tabs, Sections (every category one under the other, each folds) or Title only (just the name; switch with ← →, a two-finger swipe or the dropdown). Every category has a Show in library switch, and each library’s display menu sets the poster size, compact cards, badges (unwatched, downloaded, server, language) and sort per category.',
       },
       {
+        icon: 'download',
+        color: 'green',
+        title: 'Import from trackers',
+        detail:
+          'Settings › Tracking › Import from trackers reads your lists on AniList, MyAnimeList, Kitsu, MangaUpdates, Trakt and Simkl, shows what’s there per status, and adds the titles you pick: manga from the first of your sources that has it, anime and movies & TV into their status, with your progress marked and the tracker linked. Titles already in your library are only linked, and anything not found gets a Search button.',
+      },
+      {
         icon: 'puzzle',
         color: 'orange',
         title: 'Aidoku sources',

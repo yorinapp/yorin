@@ -9,6 +9,7 @@ A library that looks the way you want, and clear answers when a repository link 
   - **Tabs:** one category at a time, swipe to move between them.
   - **Title only:** a quick list of category names.
 - **Show in library:** every category, Default included, has a *Show in library* switch in Settings › Library › Categories. Turn one off to keep it out of the library without deleting it.
+- **Import from trackers:** Settings › Library › *Import from trackers* adds your AniList and MyAnimeList manga and anime, and your Trakt and Simkl movies and shows, to the library in status categories (Reading, Plan to read, Watching…), linked to the tracker with your progress. A preview lets you pick which lists; titles no source has get a *Search manually* shortcut.
 
 ### Improved
 

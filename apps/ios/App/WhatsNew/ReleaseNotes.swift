@@ -468,6 +468,14 @@ extension ReleaseNotes {
                         + "message saying why and where it works instead, like Mihon repositories through a "
                         + "Suwayomi server. Plugin errors are no longer silent."
                 ),
+                Highlight(
+                    systemImage: "square.and.arrow.down.on.square",
+                    color: .green,
+                    title: "Import from trackers",
+                    detail: "Settings › Library › Import from trackers brings your AniList, MyAnimeList, Trakt and "
+                        + "Simkl lists into the library, sorted into Reading, Plan to read, Watching and the rest. "
+                        + "Pick the lists in a preview; titles nobody has get a Search manually shortcut."
+                ),
             ]
         )
     }

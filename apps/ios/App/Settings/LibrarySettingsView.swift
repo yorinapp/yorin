@@ -69,6 +69,17 @@ struct LibrarySettingsView: View {
             }
             .themedRows()
             Section {
+                NavigationLink {
+                    TrackerImportView()
+                } label: {
+                    Label("Import from trackers", systemImage: "square.and.arrow.down.on.square")
+                }
+                .accessibilityIdentifier("tracker-import")
+            } footer: {
+                Text("Add your AniList, MyAnimeList, Trakt and Simkl lists to the library, sorted by status.")
+            }
+            .themedRows()
+            Section {
                 Picker("Automatic updates", selection: $preferences.libraryUpdateInterval) {
                     ForEach(Self.intervals, id: \.self) { hours in
                         Text(Self.intervalTitle(hours)).tag(hours)

@@ -575,6 +575,12 @@ internal val notesByVersion: List<Pair<Int, List<Highlight>>> = listOf(
             MR.strings.whats_new_70_repo_links_title,
             MR.strings.whats_new_70_repo_links,
         ),
+        Highlight(
+            MaterialSymbols.Rounded.LocalLibrary,
+            Color(0xFF34C759),
+            MR.strings.whats_new_70_tracker_import_title,
+            MR.strings.whats_new_70_tracker_import,
+        ),
     ),
 )
 

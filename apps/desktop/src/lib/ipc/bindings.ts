@@ -345,6 +345,10 @@ export const commands = {
 	 */
 	trackLibraryImport: (tracker: TrackerId, options?: InvokeOptions) => __TAURI_INVOKE<ImportReport>("track_library_import", { tracker }, options),
 	trackingDashboard: (options?: InvokeOptions) => __TAURI_INVOKE<Dashboard_Serialize>("tracking_dashboard", undefined, options),
+	/**  Every logged-in tracker's lists, merged per title. */
+	trackerImportPreview: (options?: InvokeOptions) => __TAURI_INVOKE<ImportPreview_Serialize>("tracker_import_preview", undefined, options),
+	/**  Imports `items` (the preview's, filtered by the user). `source_ids`: the manga sources to search, in order. */
+	trackerImportRun: (items: ImportItem_Deserialize[], sourceIds: string[], options?: InvokeOptions) => __TAURI_INVOKE<ImportResult_Serialize[]>("tracker_import_run", { items, sourceIds }, options),
 	/**  The Discover rows for a mode (`manga`, `anime`, `movies`). */
 	discoverRows: (mode: string, options?: InvokeOptions) => __TAURI_INVOKE<DiscoverRow_Serialize[]>("discover_rows", { mode }, options),
 	/**  Anime airing from `from` (ms) for `days` days, soonest first (AniList schedule, cached 1 h). */
@@ -1344,6 +1348,69 @@ export type HistoryEntry_Serialize = {
 	lastRead: number | null,
 };
 
+/**  One title to import, merged over the trackers that list it. */
+export type ImportItem = ImportItem_Serialize | ImportItem_Deserialize;
+
+/**  One title to import, merged over the trackers that list it. */
+export type ImportItem_Deserialize = {
+	/**  Stable within one preview: `<kind>:<first id>`. */
+	key: string,
+	kind: Kind,
+	/**
+	 *  The library status it lands in: "Reading", "Plan to read", … for manga; "Watching", "Plan to watch", …
+	 *  otherwise.
+	 */
+	bucket: string,
+	title: string,
+	/**  Every name to match against (the title first). */
+	names: string[],
+	coverUrl?: string | null,
+	/**  The furthest progress over the merged entries (chapters, episodes, `season * 1000 + episode` for TV). */
+	progress: number | null,
+	/**  Cross ids: ("anilist", …), ("mal", …), ("imdb", …), ("tmdb", …). */
+	ids: ([string, string])[],
+	/**  One entry per tracker that lists it (linked on import). */
+	links: TrackEntry_Deserialize[],
+};
+
+/**  One title to import, merged over the trackers that list it. */
+export type ImportItem_Serialize = {
+	/**  Stable within one preview: `<kind>:<first id>`. */
+	key: string,
+	kind: Kind,
+	/**
+	 *  The library status it lands in: "Reading", "Plan to read", … for manga; "Watching", "Plan to watch", …
+	 *  otherwise.
+	 */
+	bucket: string,
+	title: string,
+	/**  Every name to match against (the title first). */
+	names: string[],
+	coverUrl: string | null,
+	/**  The furthest progress over the merged entries (chapters, episodes, `season * 1000 + episode` for TV). */
+	progress: number | null,
+	/**  Cross ids: ("anilist", …), ("mal", …), ("imdb", …), ("tmdb", …). */
+	ids: ([string, string])[],
+	/**  One entry per tracker that lists it (linked on import). */
+	links: TrackEntry_Serialize[],
+};
+
+export type ImportOutcome = "added" | "linked" | "notFound";
+
+export type ImportPreview = ImportPreview_Serialize | ImportPreview_Deserialize;
+
+export type ImportPreview_Deserialize = {
+	items: ImportItem_Deserialize[],
+	/**  Trackers whose list couldn't be read, with why. */
+	failed: string[],
+};
+
+export type ImportPreview_Serialize = {
+	items: ImportItem_Serialize[],
+	/**  Trackers whose list couldn't be read, with why. */
+	failed: string[],
+};
+
 export type ImportReport = {
 	tracker: TrackerId,
 	matched: number,
@@ -1351,6 +1418,28 @@ export type ImportReport = {
 	unmatched: string[],
 	/**  Entries on the tracker's list that aren't in the library (for "Add to library" later). */
 	listOnly: number,
+};
+
+export type ImportResult = ImportResult_Serialize | ImportResult_Deserialize;
+
+export type ImportResult_Deserialize = {
+	key: string,
+	title: string,
+	kind: Kind,
+	outcome: ImportOutcome,
+	/**  `manga` or `media`, with the local id, for Added / Linked. */
+	owner?: string | null,
+	localId?: number | null,
+};
+
+export type ImportResult_Serialize = {
+	key: string,
+	title: string,
+	kind: Kind,
+	outcome: ImportOutcome,
+	/**  `manga` or `media`, with the local id, for Added / Linked. */
+	owner: string | null,
+	localId: number | null,
 };
 
 export type IndexSource = IndexSource_Serialize | IndexSource_Deserialize;

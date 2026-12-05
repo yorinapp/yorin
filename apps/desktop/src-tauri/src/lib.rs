@@ -200,6 +200,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         tracking::commands::track_catch_up::<tauri::Wry>,
         tracking::commands::track_library_import::<tauri::Wry>,
         tracking::commands::tracking_dashboard,
+        tracking::import::tracker_import_preview,
+        tracking::import::tracker_import_run::<tauri::Wry>,
         tracking::discover::discover_rows,
         tracking::discover::discover_schedule,
         tracking::discover::discover_because,
