@@ -1827,6 +1827,7 @@
     <string name="update_preview_pref_tracker_finished">Not completed or dropped on a tracker</string>
     <string name="library_sections">Library sections</string>
     <string name="library_sections_edit">Edit sections</string>
+    <string name="library_sections_summary">Continue reading, new chapters and the other rows above your library: show, hide and reorder them</string>
     <string name="library_sections_header">Shown at the top of the Library</string>
     <string name="library_sections_footer">Drag to reorder. Smart shelves are picked in Library → Display.</string>
     <string name="library_section_summary">Summary</string>
@@ -2305,6 +2306,9 @@
     <string name="media_repo_format_zangetsu">Zangetsu format</string>
     <string name="media_repo_format_aniyomi">Aniyomi extensions</string>
     <string name="media_anime_extensions">Anime extensions</string>
+    <string name="aniyomi_install_permission_title">Allow installing extensions</string>
+    <string name="aniyomi_install_permission_text">Anime extensions are small apps, so Android asks you to allow Yorin to install apps once. Turn on \"Allow from this source\", then come back and tap Install again.</string>
+    <string name="aniyomi_install_permission_open">Open settings</string>
     <string name="media_repo_remove_title">Remove repository?</string>
     <string name="media_repo_remove_message">Sources you installed from it stay installed but won\'t get updates.</string>
     <string name="media_source_version">Version</string>
@@ -3047,6 +3051,10 @@
     <string name="whats_new_70_show_in_library">Every category, Default included, can be hidden from the library without deleting it. Turn it back on any time.</string>
     <string name="whats_new_70_tracker_import_title">Import from trackers</string>
     <string name="whats_new_70_tracker_import">Settings › Tracking › Import from trackers adds your AniList, MyAnimeList, Trakt and Simkl lists to your library, sorted into status categories with your progress.</string>
+    <string name="whats_new_71_library_title">A smoother library</string>
+    <string name="whats_new_71_library">Scrolling and flinging in the library work properly again in every category layout, and the rows above it glide away with your swipe. Library sections now sit at the top of Display (and in Settings › Library), and Title only keeps its Sort button at the right edge.</string>
+    <string name="whats_new_71_fixes_title">Fixes</string>
+    <string name="whats_new_71_fixes">Installing an Aniyomi anime extension asks for Install unknown apps instead of spinning forever, and Back from Repositories after Get sources › Add takes you back again.</string>
     <string name="whats_new_70_repo_links_title">Clearer repository links</string>
     <string name="whats_new_70_repo_links">Add repository now says what you can add there, and a link Yorin can\'t use gets a plain message with a hint for what to paste instead.</string>
     <string name="accounts_showcase_eyebrow">New · Yorin account (beta)</string>

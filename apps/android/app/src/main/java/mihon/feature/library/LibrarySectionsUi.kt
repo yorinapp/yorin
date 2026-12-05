@@ -1,5 +1,6 @@
 package mihon.feature.library
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,7 +55,9 @@ import mihon.feature.shelves.ShelfCard
 import mihon.feature.shelves.ShelfRow
 import mihon.feature.shelves.SmartShelfRows
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.ChevronRight
 import mihon.icons.materialsymbols.rounded.DragHandle
+import mihon.icons.materialsymbols.rounded.Tune
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
@@ -268,23 +272,55 @@ class LibrarySectionsScreen : Screen() {
     }
 }
 
-/** Library → Display: sections, tracker badges and the stalled mark. */
+/**
+ * Library → Display, near the top like on iOS: opens [LibrarySectionsScreen], summing up the rows shown above the
+ * library.
+ */
 @Composable
-fun LibraryExtrasSettings(preferences: LibraryExtrasPreferences, onDismissRequest: () -> Unit) {
-    val navigator = LocalNavigator.current
-    val stalledDays by preferences.stalledDays.collectAsState()
-    HeadingItem(MR.strings.library_sections)
-    if (navigator != null) {
-        TextButton(
-            onClick = {
+fun LibrarySectionsRow(preferences: LibraryExtrasPreferences, onDismissRequest: () -> Unit) {
+    val navigator = LocalNavigator.current ?: return
+    val order by preferences.sectionOrder.collectAsState()
+    val enabled by preferences.sectionsEnabled.collectAsState()
+    val shown = LibrarySection.visible(order, enabled)
+    val summary = if (shown.isEmpty()) {
+        stringResource(MR.strings.off)
+    } else {
+        shown.map { stringResource(it.title) }.joinToString(", ")
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
                 onDismissRequest()
                 navigator.push(LibrarySectionsScreen())
-            },
-            modifier = Modifier.padding(horizontal = 12.dp),
-        ) {
-            Text(stringResource(MR.strings.library_sections_edit))
+            }
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Icon(MaterialSymbols.Rounded.Tune, contentDescription = null)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(MR.strings.library_sections), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                summary,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
+        Icon(
+            MaterialSymbols.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
+}
+
+/** Library → Display: tracker badges and the stalled mark. */
+@Composable
+fun LibraryExtrasSettings(preferences: LibraryExtrasPreferences, onDismissRequest: () -> Unit) {
+    val stalledDays by preferences.stalledDays.collectAsState()
     CheckboxItem(label = stringResource(MR.strings.library_tracker_badges), pref = preferences.trackerBadges)
     SettingsChipRow(MR.strings.library_stalled_after) {
         LibraryExtrasPreferences.STALLED_CHOICES.forEach { days ->

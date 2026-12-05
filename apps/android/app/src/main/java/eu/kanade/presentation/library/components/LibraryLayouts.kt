@@ -1,6 +1,9 @@
 package eu.kanade.presentation.library.components
 
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.animateDecay
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -9,14 +12,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -95,6 +102,15 @@ internal fun CollapsingHeader(
                         Modifier.draggable(
                             orientation = Orientation.Vertical,
                             state = rememberDraggableState { state.scrollBy(it) },
+                            // Keep the swipe's momentum so the header glides away or back like a list does
+                            onDragStopped = { velocity ->
+                                var last = 0f
+                                AnimationState(initialValue = 0f, initialVelocity = velocity)
+                                    .animateDecay(exponentialDecay()) {
+                                        state.scrollBy(value - last)
+                                        last = value
+                                    }
+                            },
                         ),
                     ) { header() }
                 }
@@ -114,7 +130,9 @@ internal fun CollapsingHeader(
         state.headerHeight = headerHeight
         val offset = state.offset.roundToInt().coerceIn(0, headerHeight)
         val top = headerHeight - offset + pinnedHeight
-        val contentHeight = (constraints.maxHeight - top).coerceAtLeast(0)
+        // A fixed height (as if the header were gone) that only slides with the header: measuring the grids to a new
+        // height on every scroll delta made them fight the drag, so scrolling felt stuck and flings died.
+        val contentHeight = (constraints.maxHeight - pinnedHeight).coerceAtLeast(0)
         val contentPlaceables = contentMeasurables.map {
             it.measure(constraints.copy(minHeight = contentHeight, maxHeight = contentHeight))
         }
@@ -143,26 +161,46 @@ internal fun LibraryTitleHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 4.dp),
+            .padding(start = 16.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            text = category.visualName,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        Text(
-            text = count.toString(),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Box(Modifier.weight(1f))
-        IconButton(onClick = onClickSort) {
-            Icon(MaterialSymbols.AutoMirroredRounded.Sort, contentDescription = stringResource(MR.strings.action_sort))
+        // Title and count take the free width, so the sort pill always sits at the right edge
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = category.visualName,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                )
+            }
+        }
+        FilledTonalButton(
+            onClick = onClickSort,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+        ) {
+            Icon(
+                MaterialSymbols.AutoMirroredRounded.Sort,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(MR.strings.action_sort), style = MaterialTheme.typography.labelLarge)
         }
     }
 }

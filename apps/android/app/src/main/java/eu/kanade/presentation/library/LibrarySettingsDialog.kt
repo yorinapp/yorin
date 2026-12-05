@@ -10,17 +10,23 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.dp
+import cafe.adriel.voyager.navigator.LocalNavigator
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
+import eu.kanade.tachiyomi.ui.category.CategoryScreen
 import eu.kanade.tachiyomi.ui.library.LibrarySettingsViewModel
 import eu.kanade.tachiyomi.util.system.friendsConfigured
+import mihon.feature.library.CategoryLayout
 import mihon.feature.library.LibraryExtrasSettings
+import mihon.feature.library.LibrarySectionsRow
 import mihon.feature.shelves.SmartShelvesSettings
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Refresh
@@ -279,6 +285,38 @@ private fun ColumnScope.DisplayPage(
         )
     }
 
+    LibrarySectionsRow(viewModel.extrasPreferences, onDismissRequest)
+
+    val categoryLayout by viewModel.extrasPreferences.categoryLayout.collectAsState()
+    HeadingItem(MR.strings.categories)
+    SettingsChipRow(MR.strings.library_category_layout) {
+        CategoryLayout.entries.map { layout ->
+            FilterChip(
+                selected = categoryLayout == layout,
+                onClick = { viewModel.extrasPreferences.categoryLayout.set(layout) },
+                label = { Text(stringResource(layout.title)) },
+            )
+        }
+    }
+    CheckboxItem(
+        label = stringResource(MR.strings.action_display_show_tabs),
+        pref = viewModel.libraryPreferences.categoryTabs,
+    )
+    CheckboxItem(
+        label = stringResource(MR.strings.action_display_show_number_of_items),
+        pref = viewModel.libraryPreferences.categoryNumberOfItems,
+    )
+    val navigator = LocalNavigator.current
+    if (navigator != null) {
+        TextButton(
+            onClick = {
+                onDismissRequest()
+                navigator.push(CategoryScreen())
+            },
+            modifier = Modifier.padding(horizontal = 12.dp),
+        ) { Text(stringResource(MR.strings.action_edit_categories)) }
+    }
+
     HeadingItem(MR.strings.overlay_header)
     CheckboxItem(
         label = stringResource(MR.strings.action_display_download_badge),
@@ -299,16 +337,6 @@ private fun ColumnScope.DisplayPage(
     CheckboxItem(
         label = stringResource(MR.strings.action_display_show_continue_reading_button),
         pref = viewModel.libraryPreferences.showContinueReadingButton,
-    )
-
-    HeadingItem(MR.strings.tabs_header)
-    CheckboxItem(
-        label = stringResource(MR.strings.action_display_show_tabs),
-        pref = viewModel.libraryPreferences.categoryTabs,
-    )
-    CheckboxItem(
-        label = stringResource(MR.strings.action_display_show_number_of_items),
-        pref = viewModel.libraryPreferences.categoryNumberOfItems,
     )
 
     SmartShelvesSettings(viewModel.shelfPreferences)

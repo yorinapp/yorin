@@ -1,5 +1,8 @@
 package mihon.feature.media.ui.extensions
 
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -17,11 +21,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -30,6 +40,7 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
 import mihon.feature.jssources.FindRepositoriesButton
+import mihon.feature.media.aniyomi.AniyomiExtension
 import mihon.feature.media.aniyomi.AniyomiExtensionActions
 import mihon.feature.media.aniyomi.AniyomiSourcePreferencesScreen
 import mihon.feature.media.aniyomi.aniyomiExtensionItems
@@ -99,7 +110,52 @@ class MediaExtensionsScreen(
         val state by viewModel.state.collectAsStateWithLifecycle()
         val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
         val repos by viewModel.repositories.collectAsStateWithLifecycle()
-        LaunchedEffect(Unit) { if (startAdding) navigator.push(MediaReposScreen()) }
+        // Open Repositories once for "Add". Back brings this screen into composition again, and a plain
+        // LaunchedEffect(Unit) would push Repositories again, trapping the user.
+        var addOpened by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            if (startAdding && !addOpened) {
+                addOpened = true
+                navigator.push(MediaReposScreen())
+            }
+        }
+
+        // Anime extensions are real apks installed through Android's installer, which needs "Install unknown
+        // apps". Without it the system prompt can't show from the background service and the row spins forever.
+        val context = LocalContext.current
+        var needsInstallPermission by remember { mutableStateOf(false) }
+        fun installAnime(extension: AniyomiExtension.Available) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+                needsInstallPermission = true
+            } else {
+                viewModel.installAnime(extension)
+            }
+        }
+        if (needsInstallPermission) {
+            AlertDialog(
+                onDismissRequest = { needsInstallPermission = false },
+                title = { Text(stringResource(MR.strings.aniyomi_install_permission_title)) },
+                text = { Text(stringResource(MR.strings.aniyomi_install_permission_text)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            needsInstallPermission = false
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    "package:${context.packageName}".toUri(),
+                                ),
+                            )
+                        },
+                    ) { Text(stringResource(MR.strings.aniyomi_install_permission_open)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { needsInstallPermission = false }) {
+                        Text(stringResource(MR.strings.action_cancel))
+                    }
+                },
+            )
+        }
 
         Scaffold(
             topBar = {
@@ -156,7 +212,7 @@ class MediaExtensionsScreen(
                         onUpdateAll = { viewModel.updateAll(state.sections.updates) },
                         onOpen = { navigator.push(MediaSourceSettingsScreen(it.sourceId)) },
                         animeActions = AniyomiExtensionActions(
-                            install = viewModel::installAnime,
+                            install = ::installAnime,
                             updateAll = viewModel::updateAllAnime,
                             uninstall = viewModel::uninstallAnime,
                             trust = viewModel::trustAnime,
