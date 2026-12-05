@@ -166,6 +166,10 @@ export const commands = {
 	mediaShareRemove: (sourceId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("media_share_remove", { sourceId }, options),
 	/**  A folder's folders and video files (`path` `/` is the share's root). */
 	mediaShareFolder: (sourceId: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<MediaShareEntry_Serialize[]>("media_share_folder", { sourceId, path }, options),
+	/**  A source's settings screen as JSON: `[{key, title, kind, value, options?, subtitle?, …}]`. */
+	aidokuSettings: (sourceId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("aidoku_settings", { sourceId }, options),
+	/**  Stores one setting (`value_json` is the value as JSON; `null` goes back to the default). */
+	aidokuSettingSet: (sourceId: string, key: string, valueJson: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("aidoku_setting_set", { sourceId, key, valueJson }, options),
 	suwayomiServers: (options?: InvokeOptions) => __TAURI_INVOKE<SuwayomiServer_Serialize[]>("suwayomi_servers", undefined, options),
 	/**  "Test connection": the server's name and version with these credentials. Nothing is stored. */
 	suwayomiTest: (address: string, username: string, password: string, options?: InvokeOptions) => __TAURI_INVOKE<SuwayomiAbout>("suwayomi_test", { address, username, password }, options),
@@ -204,8 +208,10 @@ export const commands = {
 	mediaMarkPreviousSeen: (episodeId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("media_mark_previous_seen", { episodeId }, options),
 	mediaLibrary: (mode: string, options?: InvokeOptions) => __TAURI_INVOKE<MediaLibraryEntry_Serialize[]>("media_library", { mode }, options),
 	mediaContinue: (mode: string, limit: number, options?: InvokeOptions) => __TAURI_INVOKE<ContinueItem_Serialize[]>("media_continue", { mode, limit }, options),
-	mediaCategories: (options?: InvokeOptions) => __TAURI_INVOKE<MediaCategory[]>("media_categories", undefined, options),
-	mediaCategoryCreate: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<MediaCategory>("media_category_create", { name }, options),
+	mediaCategories: (options?: InvokeOptions) => __TAURI_INVOKE<MediaCategory_Serialize[]>("media_categories", undefined, options),
+	mediaCategoryCreate: (name: string, section: string | null, options?: InvokeOptions) => __TAURI_INVOKE<MediaCategory_Serialize>("media_category_create", { name, section }, options),
+	/**  Moves a media category to the Anime (`anime`) or Movies & TV (`movies`) library, or shares it (`None`). */
+	mediaCategorySetSection: (id: number, section: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("media_category_set_section", { id, section }, options),
 	mediaCategoryRename: (id: number, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("media_category_rename", { id, name }, options),
 	mediaCategoryDelete: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("media_category_delete", { id }, options),
 	mediaCategoriesReorder: (ids: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("media_categories_reorder", { ids }, options),
@@ -1637,10 +1643,28 @@ export type MediaCard_Serialize = {
 	caption: string | null,
 };
 
-export type MediaCategory = {
+export type MediaCategory = MediaCategory_Serialize | MediaCategory_Deserialize;
+
+export type MediaCategory_Deserialize = {
 	id: number,
 	name: string,
 	sort: number,
+	/**
+	 *  The library it belongs to on this computer (`anime` or `movies`); `None` shows it in both (made on a phone,
+	 *  or before sections existed). Local only (`desktop_media_category_section`), never synced.
+	 */
+	section?: string | null,
+};
+
+export type MediaCategory_Serialize = {
+	id: number,
+	name: string,
+	sort: number,
+	/**
+	 *  The library it belongs to on this computer (`anime` or `movies`); `None` shows it in both (made on a phone,
+	 *  or before sections existed). Local only (`desktop_media_category_section`), never synced.
+	 */
+	section: string | null,
 };
 
 export type MediaDetails = MediaDetails_Serialize | MediaDetails_Deserialize;
@@ -1797,6 +1821,12 @@ export type MediaLibraryEntry_Deserialize = {
 	newEpisodes: number,
 	dateAdded: number | null,
 	lastSeenAt: number | null,
+	/**  The source's airing status (`media.status`: 1 airing, 2 ended, 4 finished; 0 unknown), for smart categories. */
+	status: number,
+	/**  Each tracker entry's status (`media_track.status`, the same 1–6 for every tracker: 2 = completed). */
+	trackStatuses: number[],
+	/**  The audio picked for this title on this computer (`sub` or `dub`), for the library's language badge. */
+	language?: string | null,
 };
 
 export type MediaLibraryEntry_Serialize = {
@@ -1814,6 +1844,12 @@ export type MediaLibraryEntry_Serialize = {
 	newEpisodes: number,
 	dateAdded: number | null,
 	lastSeenAt: number | null,
+	/**  The source's airing status (`media.status`: 1 airing, 2 ended, 4 finished; 0 unknown), for smart categories. */
+	status: number,
+	/**  Each tracker entry's status (`media_track.status`, the same 1–6 for every tracker: 2 = completed). */
+	trackStatuses: number[],
+	/**  The audio picked for this title on this computer (`sub` or `dub`), for the library's language badge. */
+	language: string | null,
 };
 
 export type MediaRepo = {
@@ -2605,6 +2641,8 @@ export type SourceInfo_Deserialize = {
 	/**  A source on a Suwayomi server: the server's id and name ("Suwayomi · <name>"). */
 	serverId?: string | null,
 	serverName?: string | null,
+	/**  An Aidoku source with a settings screen (`aidoku_settings`). */
+	hasSettings: boolean,
 };
 
 export type SourceInfo_Serialize = {
@@ -2620,6 +2658,8 @@ export type SourceInfo_Serialize = {
 	/**  A source on a Suwayomi server: the server's id and name ("Suwayomi · <name>"). */
 	serverId: string | null,
 	serverName: string | null,
+	/**  An Aidoku source with a settings screen (`aidoku_settings`). */
+	hasSettings: boolean,
 };
 
 /**  "Matched: <title> · <source>" with its note, or "Couldn't find it on <source>" (`title` none). */

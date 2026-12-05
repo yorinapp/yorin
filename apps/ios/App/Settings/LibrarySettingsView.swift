@@ -32,7 +32,9 @@ struct LibrarySettingsView: View {
                 NavigationLink(value: Route.smartCategories) {
                     LabeledContent("Categories", value: SmartCategoriesView.summary)
                 }
-                Toggle("Show all categories", isOn: $preferences.showAllCategories)
+                Picker("Category layout", selection: $preferences.categoryLayout) {
+                    ForEach(LibraryCategoryLayout.allCases) { Text($0.title).tag($0) }
+                }
                 Toggle("Show number of items", isOn: $preferences.categoryItemCounts)
             }
             .themedRows()

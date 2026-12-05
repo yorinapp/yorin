@@ -53,7 +53,9 @@ import mihon.feature.friends.data.FriendsPreferences
 import mihon.feature.friends.ui.ArenaAlerts
 import mihon.feature.habits.HabitsPreferences
 import mihon.feature.habits.ReadingHabits
+import mihon.feature.library.LibraryExtrasPreferences
 import mihon.feature.media.anilist.AniListAnimeProvider
+import mihon.feature.media.aniyomi.AniyomiExtensionManager
 import mihon.feature.media.discover.AniListCatalogClient
 import mihon.feature.media.discover.CatalogLibrary
 import mihon.feature.media.discover.CatalogMatcher
@@ -129,6 +131,7 @@ interface AppGraph : ViewModelGraph {
     val mediaPreferences: MediaPreferences
     val networkPreferences: NetworkPreferences
     val libraryPreferences: LibraryPreferences
+    val libraryExtrasPreferences: LibraryExtrasPreferences
     val sourcePreferences: SourcePreferences
     val trackPreferences: TrackPreferences
     val backupPreferences: BackupPreferences
@@ -156,6 +159,7 @@ interface AppGraph : ViewModelGraph {
 
     val sourceManager: SourceManager
     val mediaSourceManager: MediaSourceManager
+    val aniyomiExtensionManager: AniyomiExtensionManager
     val mediaRepository: MediaRepository
     val mediaPlaybackLauncher: MediaPlaybackLauncher
     val mediaDownloads: MediaDownloads

@@ -19,6 +19,42 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    id: '2026-12-desktop-0.1.13',
+    version: '0.1.13',
+    title: 'Libraries your way',
+    date: 'December 2026',
+    highlights: [
+      {
+        icon: 'tag',
+        color: 'pink',
+        title: 'Categories for Anime and Movies & TV',
+        detail:
+          'Each video library has its own categories and smart categories (✨: unwatched episodes, airing, finished on a tracker, added or watched recently, downloaded). Watching, Plan to watch and the other statuses are filters above the grid. Change a title’s status and categories in one click with the tag beside In library on its page, or right-click › Move to… in the library; order or hide the status filters in Settings › Library › Categories.',
+      },
+      {
+        icon: 'layers',
+        color: 'blue',
+        title: 'Lay out your categories',
+        detail:
+          'Settings › Library › Category layout: Tabs, Sections (every category one under the other, each folds) or Title only (just the name; switch with ← →, a two-finger swipe or the dropdown). Every category has a Show in library switch, and each library’s display menu sets the poster size, compact cards, badges (unwatched, downloaded, server, language) and sort per category.',
+      },
+      {
+        icon: 'puzzle',
+        color: 'orange',
+        title: 'Aidoku sources',
+        detail:
+          'Add an Aidoku source list (index.min.json) in Manga › Sources › Repos, then install its sources under Extensions, the same ones Yorin runs on iPhone. They browse, search with their filters, update your library, read and download like any source, and run in a sandbox. Sources with settings get a settings button on their page.',
+      },
+      {
+        icon: 'link',
+        color: 'purple',
+        title: 'Clearer repository links',
+        detail:
+          'Add repository now has a What can I add here? note, and a link Yorin can’t add gets a plain message saying why and what works instead, like Mihon repositories through a Suwayomi server.',
+      },
+    ],
+  },
+  {
     id: '2026-12-desktop-0.1.12',
     version: '0.1.12',
     title: 'Video plays again on Mac',
