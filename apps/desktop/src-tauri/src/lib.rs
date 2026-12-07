@@ -4,8 +4,8 @@
 mod account;
 mod backups;
 mod commands;
-#[cfg(debug_assertions)]
 mod desktop_settings;
+#[cfg(debug_assertions)]
 mod dev;
 mod downloads;
 mod jobs;
