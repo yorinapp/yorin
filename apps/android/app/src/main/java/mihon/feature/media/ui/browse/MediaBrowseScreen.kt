@@ -105,7 +105,7 @@ private fun ModernMediaBrowse(mode: MediaMode) {
                                     navigator.push(MediaExtensionsScreen())
                                 },
                             ),
-                        ) + browseOptions(onStyle = { picking = true }, onCustomize = { customizing = true }) +
+                        ) + browseOptions(mode, onStyle = { picking = true }, onCustomize = { customizing = true }) +
                             listOfNotNull(
                                 AppBar.OverflowAction(
                                     title = stringResource(MR.strings.schedule_title),
@@ -163,7 +163,11 @@ private fun TraditionalMediaBrowse(mode: MediaMode) {
                             contentDescription = stringResource(MR.strings.media_extensions_title),
                         )
                     }
-                    AppBarActions(browseOptions(onStyle = { picking = true }, onCustomize = { customizing = true }))
+                    AppBarActions(
+                        browseOptions(mode, onStyle = {
+                            picking = true
+                        }, onCustomize = { customizing = true }),
+                    )
                 },
                 bottomContent = {
                     SegmentedPicker(

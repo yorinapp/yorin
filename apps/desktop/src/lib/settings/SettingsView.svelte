@@ -530,6 +530,12 @@
         {#if settings.value.enabledModes.anime}<MediaCategorySettings section="anime" />{/if}
         {#if settings.value.enabledModes.movies}<MediaCategorySettings section="movies" />{/if}
         <LibraryUpdateSettings />
+        <Group
+          header="Sources"
+          footer="Repositories, installed sources and add-ons for every library: add, update or remove them."
+        >
+          <ListRow title="Manage sources" icon="puzzle" color="purple" href="/sources" chevron />
+        </Group>
       {/if}
       {@const l = later[section]}
       {#if l}

@@ -1,13 +1,6 @@
 <script lang="ts">
-  import MangaSources from '$lib/manga/MangaSources.svelte';
-  import MediaSources from '$lib/media/MediaSources.svelte';
-  import { settings } from '$lib/settings/settings.svelte';
-
-  /** Sources for the current mode: manga extensions, or media sources + Stremio add-ons. */
+  import ManageSources from '$lib/sources/ManageSources.svelte';
 </script>
 
-{#if settings.value.mode === 'manga'}
-  <MangaSources />
-{:else}
-  <MediaSources />
-{/if}
+<!-- Manage sources: repositories, installed sources, add-ons and what is available, per library kind. -->
+<ManageSources />

@@ -281,6 +281,12 @@ struct BrowseView: View {
                 }
                 .accessibilityLabel("Migration")
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink(value: Route.manageSources(.manga)) {
+                    Image(systemName: "slider.horizontal.3")
+                }
+                .accessibilityLabel("Manage sources")
+            }
             ToolbarItem(placement: .topBarLeading) {
                 NavigationLink(value: Route.sourceHealth) {
                     SourceHealthToolbarIcon(problems: model.health.problemCount)

@@ -274,4 +274,12 @@
         <item quantity="one">1 series matches</item>
         <item quantity="other">%d series match</item>
     </plurals>
+    <plurals name="manage_also_remove">
+        <item quantity="one">Also remove its %d installed source</item>
+        <item quantity="other">Also remove its %d installed sources</item>
+    </plurals>
+    <plurals name="manage_library_use">
+        <item quantity="one">%2$s: %1$d title in your library uses it.</item>
+        <item quantity="other">%2$s: %1$d titles in your library use it.</item>
+    </plurals>
 </resources>

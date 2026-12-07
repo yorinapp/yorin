@@ -326,6 +326,7 @@
     <div class="search">
       <SearchField bind:value={query} bind:el={searchEl} placeholder="Titles, authors, genres…" />
     </div>
+    <IconButton icon="puzzle" label="Manage sources" onclick={() => goto('/sources?kind=manga')} />
     <IconButton
       icon="sliders"
       label="Filter, sort and display"

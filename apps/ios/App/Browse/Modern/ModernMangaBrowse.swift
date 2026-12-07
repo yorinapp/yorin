@@ -241,6 +241,9 @@ struct ModernMangaBrowseView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 BrowseOptionsMenu(mode: .manga, customize: { customizing = true }, extra: {
+                    NavigationLink(value: Route.manageSources(.manga)) {
+                        Label("Manage sources", systemImage: "slider.horizontal.3")
+                    }
                     NavigationLink {
                         MigrationSourcesView()
                     } label: {

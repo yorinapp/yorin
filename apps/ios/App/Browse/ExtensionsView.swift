@@ -95,6 +95,12 @@ struct ExtensionsView: View {
             }
             .accessibilityLabel("Source lists")
         }
+        ToolbarItem(placement: .topBarTrailing) {
+            NavigationLink(value: Route.manageSources(.manga)) {
+                Image(systemName: "slider.horizontal.3")
+            }
+            .accessibilityLabel("Manage sources")
+        }
     }
 
     // MARK: Sections

@@ -33,10 +33,12 @@ export const tooltip: Action<HTMLElement, TooltipSpec | string | undefined> = (n
   const enter = () => spec?.text && tooltipState.show(spec, node);
   const focus = () => spec?.text && node.matches(':focus-visible') && tooltipState.show(spec, node, true);
   const leave = () => tooltipState.hide();
+  // Removing a focused node blurs it while Svelte updates the DOM, where state can't change: hide after.
+  const blur = () => queueMicrotask(leave);
   node.addEventListener('mouseenter', enter);
   node.addEventListener('focus', focus);
   node.addEventListener('mouseleave', leave);
-  node.addEventListener('blur', leave);
+  node.addEventListener('blur', blur);
   node.addEventListener('mousedown', leave);
   return {
     update(next) {
@@ -47,7 +49,7 @@ export const tooltip: Action<HTMLElement, TooltipSpec | string | undefined> = (n
       node.removeEventListener('mouseenter', enter);
       node.removeEventListener('focus', focus);
       node.removeEventListener('mouseleave', leave);
-      node.removeEventListener('blur', leave);
+      node.removeEventListener('blur', blur);
       node.removeEventListener('mousedown', leave);
     },
   };

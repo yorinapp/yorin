@@ -1,12 +1,15 @@
 package mihon.feature.media.ui.extensions
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarHost
@@ -15,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,6 +44,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.GroupedDivider
 import tachiyomi.presentation.core.components.GroupedRow
 import tachiyomi.presentation.core.components.material.Scaffold
+import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.EmptyScreenAction
@@ -134,14 +139,28 @@ class MediaReposScreen : Screen() {
             )
         }
         removing?.let { url ->
+            val installed = remember(url) { viewModel.installedFrom(url).size }
+            var alsoSources by rememberSaveable(url) { mutableStateOf(true) }
             AlertDialog(
                 onDismissRequest = { removing = null },
                 title = { Text(stringResource(MR.strings.media_repo_remove_title)) },
-                text = { Text(stringResource(MR.strings.media_repo_remove_message)) },
+                text = {
+                    if (installed > 0) {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { alsoSources = !alsoSources },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(checked = alsoSources, onCheckedChange = { alsoSources = it })
+                            Text(pluralStringResource(MR.plurals.manage_also_remove, installed, installed))
+                        }
+                    } else {
+                        Text(stringResource(MR.strings.media_repo_remove_message))
+                    }
+                },
                 confirmButton = {
                     TextButton(
                         onClick = {
-                            viewModel.removeRepository(url)
+                            viewModel.removeRepository(url, alsoSources && installed > 0)
                             removing = null
                         },
                     ) { Text(stringResource(MR.strings.action_delete)) }

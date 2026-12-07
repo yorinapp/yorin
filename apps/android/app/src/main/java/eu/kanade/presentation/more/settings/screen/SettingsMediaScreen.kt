@@ -12,11 +12,13 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.more.settings.Preference
 import mihon.app.di.appGraph
+import mihon.feature.managesources.ManageSourcesScreen
 import mihon.feature.media.discover.DiscoverLayout
 import mihon.feature.media.discover.DiscoverViewModel
 import mihon.feature.media.discover.ui.EditDiscoverSheet
 import mihon.feature.media.discover.ui.rowTitles
 import mihon.feature.media.ui.ManageModesSheet
+import mihon.feature.media.ui.MediaMode
 import mihon.feature.media.ui.extensions.MediaExtensionsScreen
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -90,6 +92,11 @@ object SettingsMediaScreen : SearchableSettings {
                             stringResource(MR.strings.torbox_summary)
                         },
                         onClick = { navigator.push(SettingsTorBoxScreen) },
+                    ),
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(MR.strings.manage_sources),
+                        subtitle = stringResource(MR.strings.manage_sources_summary),
+                        onClick = { navigator.push(ManageSourcesScreen(MediaMode.ANIME)) },
                     ),
                     Preference.PreferenceItem.TextPreference(
                         title = stringResource(MR.strings.pref_media_sources),

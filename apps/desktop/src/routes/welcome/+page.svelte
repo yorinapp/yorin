@@ -340,12 +340,12 @@
               icon="globe"
               color="var(--mode-manga)"
               accessory="chevron"
-              onclick={() => finish('/sources?tab=repos&add=1')}
+              onclick={() => finish('/sources?kind=manga&section=repos&add=1')}
             />
             {#if !repoCount}<FindRepositories />{/if}
             <Choice
               title="Later"
-              detail="Add one any time in Library › Sources › Repos"
+              detail="Add one any time in Library › Sources"
               icon="forward"
               color="var(--sys-indigo)"
               accessory="chevron"

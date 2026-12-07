@@ -19,6 +19,21 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    id: '2026-12-desktop-0.1.14',
+    version: '0.1.14',
+    title: 'Tidy sources',
+    date: 'December 2026',
+    highlights: [
+      {
+        icon: 'puzzle',
+        color: 'orange',
+        title: 'Manage sources',
+        detail:
+          'Library › Sources is now one page for Manga, Anime and Movies & TV: repositories, installed sources, add-ons, plugins and servers in sections you can search and fold away. Remove anything from its row or right-click menu, or select several and remove them at once. Removing a repository can remove the sources it installed, removing a server (Suwayomi, Jellyfin, Emby or a shared folder) takes its sources with it, and titles in your library always stay.',
+      },
+    ],
+  },
+  {
     id: '2026-12-desktop-0.1.13',
     version: '0.1.13',
     title: 'Libraries your way',

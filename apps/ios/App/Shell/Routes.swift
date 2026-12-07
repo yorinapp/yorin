@@ -88,6 +88,8 @@ enum Route: Hashable {
     case mediaSourcesSection(MediaSourcesSectionPage.Segment)
     /// A Suwayomi server's page (its sources and extensions).
     case suwayomiServer(id: Int64)
+    /// Every repository, source, add-on and server of a mode, to remove or switch off.
+    case manageSources(MediaMode)
 }
 
 private struct RouteDestination: View {
@@ -141,6 +143,7 @@ private struct RouteDestination: View {
         case .mediaSourcesHub: MediaExtensionsView(showsDone: false)
         case let .mediaSourcesSection(segment): MediaSourcesSectionPage(segment: segment)
         case let .suwayomiServer(id): SuwayomiServerView(serverID: id)
+        case let .manageSources(mode): ManageSourcesView(mode: mode)
         }
     }
 }

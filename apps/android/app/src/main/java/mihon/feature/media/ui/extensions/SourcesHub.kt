@@ -39,8 +39,10 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.more.settings.screen.SettingsTorBoxScreen
 import eu.kanade.presentation.more.settings.screen.SettingsTorrentScreen
 import mihon.app.di.appGraph
+import mihon.feature.managesources.ManageSourcesScreen
 import mihon.feature.media.servers.ConnectedServersSection
 import mihon.feature.media.servers.ServerScope
+import mihon.feature.media.ui.MediaMode
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Code
 import mihon.icons.materialsymbols.rounded.Hub
@@ -164,7 +166,17 @@ fun SourcesHub(onOpen: (SourcesSection, Boolean) -> Unit) {
     )
 
     Scaffold(
-        topBar = { AppBar(title = stringResource(MR.strings.media_extensions_title), navigateUp = navigator::pop) },
+        topBar = {
+            AppBar(
+                title = stringResource(MR.strings.media_extensions_title),
+                navigateUp = navigator::pop,
+                actions = {
+                    TextButton(onClick = { navigator.push(ManageSourcesScreen(MediaMode.ANIME)) }) {
+                        Text(stringResource(MR.strings.manage_sources))
+                    }
+                },
+            )
+        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),

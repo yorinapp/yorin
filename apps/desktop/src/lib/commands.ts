@@ -80,11 +80,11 @@ export function buildCommands(): Command[] {
     {
       id: 'go-extensions',
       group: 'Navigate',
-      label: 'Extensions',
+      label: 'Manage sources',
       hint: 'Sources',
       icon: 'puzzle',
-      keywords: 'install update plugins',
-      run: ({ goto }) => goto('/sources?tab=extensions'),
+      keywords: 'extensions install update remove uninstall plugins add-ons addons',
+      run: ({ goto }) => goto('/sources?section=available'),
     },
     {
       id: 'go-repos',
@@ -93,7 +93,7 @@ export function buildCommands(): Command[] {
       hint: 'Sources',
       icon: 'globe',
       keywords: 'repositories extension repo',
-      run: ({ goto }) => goto('/sources?tab=repos'),
+      run: ({ goto }) => goto('/sources?section=repos'),
     },
   );
   nav.push({
@@ -242,7 +242,7 @@ export function buildCommands(): Command[] {
       label: 'Add extension repo…',
       icon: 'globe',
       keywords: 'repository extensions sources',
-      run: ({ goto }) => goto('/sources?tab=repos&add=1'),
+      run: ({ goto }) => goto('/sources?section=repos&add=1'),
     },
     {
       id: 'act-pause-dl',

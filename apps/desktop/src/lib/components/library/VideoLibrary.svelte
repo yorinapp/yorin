@@ -412,6 +412,7 @@
       label={mode === 'anime' ? 'Search anime' : 'Search movies and TV shows'}
       onclick={() => goto(`/search?scope=${mode}`)}
     />
+    <IconButton icon="puzzle" label="Manage sources" onclick={() => goto(`/sources?kind=${mode}`)} />
   {/snippet}
 
   {#if cont.length && !selected.length}

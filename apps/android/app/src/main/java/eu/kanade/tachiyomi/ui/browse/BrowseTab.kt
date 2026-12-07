@@ -84,7 +84,7 @@ data object BrowseTab : Tab {
     internal fun TraditionalMangaContent() {
         var picking by rememberSaveable { mutableStateOf(false) }
         var customizing by rememberSaveable { mutableStateOf(false) }
-        val options = browseOptions(onStyle = { picking = true }, onCustomize = { customizing = true })
+        val options = browseOptions(MediaMode.MANGA, onStyle = { picking = true }, onCustomize = { customizing = true })
 
         // Hoisted for extensions tab's search bar
         val extensionsViewModel = metroViewModel<ExtensionsViewModel>()

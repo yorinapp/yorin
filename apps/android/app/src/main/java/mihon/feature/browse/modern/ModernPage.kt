@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.tachiyomi.ui.search.SearchTab
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import mihon.app.di.appGraph
+import mihon.feature.managesources.ManageSourcesScreen
 import mihon.feature.media.ui.MediaMode
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.IosSearchField
@@ -96,12 +98,25 @@ private fun Capsule(text: String, color: Color, onClick: () -> Unit) {
     )
 }
 
-/** The Browse options in a toolbar "…": Browse style and Customize Browse, then the page's own extras. */
+/** The Browse options in a toolbar "…": Manage sources, Browse style and Customize Browse, then the page's own extras. */
 @Composable
-fun browseOptions(onStyle: () -> Unit, onCustomize: () -> Unit): List<AppBar.AppBarAction> = listOf(
-    AppBar.OverflowAction(title = stringResource(MR.strings.browse_style), onClick = onStyle),
-    AppBar.OverflowAction(title = stringResource(MR.strings.browse_customize_ellipsis), onClick = onCustomize),
-)
+fun browseOptions(
+    mode: MediaMode,
+    onStyle: () -> Unit,
+    onCustomize: () -> Unit,
+): List<AppBar.AppBarAction> {
+    val navigator = LocalNavigator.current
+    return listOfNotNull(
+        navigator?.let {
+            AppBar.OverflowAction(
+                title = stringResource(MR.strings.manage_sources),
+                onClick = { it.push(ManageSourcesScreen(mode)) },
+            )
+        },
+        AppBar.OverflowAction(title = stringResource(MR.strings.browse_style), onClick = onStyle),
+        AppBar.OverflowAction(title = stringResource(MR.strings.browse_customize_ellipsis), onClick = onCustomize),
+    )
+}
 
 /** Traditional or Modern, picked from the Browse options. */
 @Composable

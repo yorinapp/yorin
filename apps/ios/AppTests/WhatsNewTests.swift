@@ -111,13 +111,17 @@ struct WhatsNewTests {
         // 0.22.11: category layouts, Show in library, clearer repository links; then 0.22.10's torrents, TorBox, your
         // own servers, plugins, live streams, search and subtitles; 0.22.9's Find repositories and beta, 0.22.8's
         // final IDs and the 0.22.7 accounts showcase.
-        let layouts = ReleaseNotes.latest
+        let sources = ReleaseNotes.latest
+        #expect(sources.id == "2026-12-manage-sources")
+        #expect(sources.version == "0.22.12")
+        #expect(sources.highlights.map(\.title) == ["Migrate many at once", "Manage sources"])
+        let layouts = try #require(ReleaseNotes.all.dropFirst().first)
         #expect(layouts.id == "2026-12-library-layouts")
         #expect(layouts.version == "0.22.11")
         #expect(layouts.highlights.map(\.title) == [
             "Category layouts", "Show in library", "Clearer repository links", "Import from trackers",
         ])
-        let latest = try #require(ReleaseNotes.all.dropFirst().first)
+        let latest = try #require(ReleaseNotes.all.dropFirst(2).first)
         #expect(latest.id == "2026-12-torrents")
         #expect(latest.version == "0.22.10")
         #expect(latest.showcase == nil)
@@ -131,15 +135,15 @@ struct WhatsNewTests {
         #expect(newest.contains("Streams as they arrive"))
         #expect(newest.contains("Search and subtitles"))
         #expect(newest.count == 8)
-        let beta = try #require(ReleaseNotes.all.dropFirst(2).first)
+        let beta = try #require(ReleaseNotes.all.dropFirst(3).first)
         #expect(beta.id == "2026-12-beta")
         #expect(beta.version == "0.22.9")
         #expect(beta.highlights.map(\.title).contains("Find repositories"))
-        let finalIDs = try #require(ReleaseNotes.all.dropFirst(3).first)
+        let finalIDs = try #require(ReleaseNotes.all.dropFirst(4).first)
         #expect(finalIDs.id == "2026-12-final-ids")
         #expect(finalIDs.version == "0.22.8")
         #expect(finalIDs.highlights.map(\.title).contains("Add your sources"))
-        let accounts = try #require(ReleaseNotes.all.dropFirst(4).first)
+        let accounts = try #require(ReleaseNotes.all.dropFirst(5).first)
         #expect(accounts.id == "2026-12-accounts")
         #expect(accounts.showcase == .accounts)
         #expect(AccountShowcaseView.Page.allCases.count == 5)

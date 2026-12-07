@@ -157,8 +157,46 @@ class MediaExtensionsViewModel(
         }
     }
 
-    fun removeRepository(url: String) {
-        viewModelScope.launch { runAction { manager.removeRepository(url) } }
+    /** What was installed from a repository: our media sources, or Aniyomi extension packages. */
+    data class RepoContents(val sourceIds: List<Long>, val animePackages: List<String>) {
+        val size: Int get() = sourceIds.size + animePackages.size
+    }
+
+    /**
+     * What was installed from [url]. An Aniyomi extension belongs to the repository signing it, unless another
+     * Aniyomi repository with the same key stays to update it.
+     */
+    fun installedFrom(url: String): RepoContents {
+        val repos = manager.repositories.value
+        val repo = repos.firstOrNull { it.url == url } ?: return RepoContents(emptyList(), emptyList())
+        if (repo.kind == MediaRepoFormat.ANIYOMI.kind) {
+            val key = repo.signingKey
+            val shared = repos.any { it.url != url && it.kind == repo.kind && it.signingKey == key }
+            val packages = if (key == null || shared) {
+                emptyList()
+            } else {
+                aniyomi.installed.value.values.filter { key in it.signatures }.map { it.pkgName }
+            }
+            return RepoContents(emptyList(), packages)
+        }
+        val ids = manager.installed.value.orEmpty().values
+            .filter { it.entry.format != MediaRepoFormat.ANIYOMI && it.entry.repoUrl == url }
+            .map { it.id }
+        return RepoContents(ids, emptyList())
+    }
+
+    /** Removes [url]; with [alsoSources], what was installed from it too (Aniyomi apks through Android's dialog). */
+    fun removeRepository(url: String, alsoSources: Boolean = false) {
+        viewModelScope.launch {
+            runAction {
+                if (alsoSources) {
+                    val contents = installedFrom(url)
+                    contents.sourceIds.forEach { manager.uninstall(it) }
+                    contents.animePackages.forEach(aniyomi::uninstall)
+                }
+                manager.removeRepository(url)
+            }
+        }
     }
 
     private fun message(res: dev.icerock.moko.resources.StringResource) {

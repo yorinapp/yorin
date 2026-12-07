@@ -37,7 +37,8 @@ const screens = [
     },
   ],
   ['tv-page', '/title/tv/3', { mode: 'movies' }],
-  ['sources-addons', '/sources?tab=addons', { mode: 'movies' }],
+  ['sources-manga', '/sources?kind=manga', { mode: 'manga' }],
+  ['sources-movies', '/sources?kind=movies', { mode: 'movies' }],
   ['library-anime', '/library', { mode: 'anime' }],
   ['discover-anime', '/discover', { mode: 'anime' }],
   [

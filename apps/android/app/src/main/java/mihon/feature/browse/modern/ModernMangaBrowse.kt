@@ -84,16 +84,21 @@ fun ModernMangaBrowse() {
                                 icon = MaterialSymbols.RoundedFilled.Extension,
                                 onClick = { navigator.push(ModernManageScreen(0)) },
                             ),
-                        ) + browseOptions(onStyle = { picking = true }, onCustomize = { customizing = true }) + listOf(
-                            AppBar.OverflowAction(
-                                title = stringResource(MR.strings.label_migration),
-                                onClick = { navigator.push(ModernManageScreen(1)) },
+                        ) +
+                            browseOptions(MediaMode.MANGA, onStyle = { picking = true }, onCustomize = {
+                                customizing =
+                                    true
+                            }) +
+                            listOf(
+                                AppBar.OverflowAction(
+                                    title = stringResource(MR.strings.label_migration),
+                                    onClick = { navigator.push(ModernManageScreen(1)) },
+                                ),
+                                AppBar.OverflowAction(
+                                    title = stringResource(MR.strings.source_health),
+                                    onClick = { navigator.push(SourceHealthScreen()) },
+                                ),
                             ),
-                            AppBar.OverflowAction(
-                                title = stringResource(MR.strings.source_health),
-                                onClick = { navigator.push(SourceHealthScreen()) },
-                            ),
-                        ),
                     )
                 },
             )

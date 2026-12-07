@@ -132,7 +132,7 @@
       await suwayomiApi.remove(server.serverId);
       ui.toast({ title: `Removed ${server.name}`, detail: 'Titles from it stay in your library.' });
       void sourcesStore.load();
-      await goto('/sources?tab=servers');
+      await goto('/sources?kind=manga&section=servers');
     } catch (e) {
       ui.toast({ title: 'Could not remove it', detail: errorText(e), tone: 'danger' });
     }
@@ -177,7 +177,7 @@
     <!-- Back one step (manga Sources, or Sources › Your servers); straight to the servers when opened directly. -->
     <Button
       icon="back"
-      onclick={() => (history.length > 1 ? history.back() : void goto('/sources?tab=servers'))}
+      onclick={() => (history.length > 1 ? history.back() : void goto('/sources?kind=manga&section=servers'))}
     >
       Back
     </Button>

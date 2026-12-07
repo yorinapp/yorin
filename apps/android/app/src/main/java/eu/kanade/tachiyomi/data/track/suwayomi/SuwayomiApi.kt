@@ -109,10 +109,15 @@ class SuwayomiApi(
         return getTrackSearch(mangaId)
     }
 
-    private val sourceId by lazy {
-        val key = "tachidesk/en/1"
-        val bytes = MessageDigest.getInstance("MD5").digest(key.toByteArray())
-        (0..7).map { bytes[it].toLong() and 0xff shl 8 * (7 - it) }.reduce(Long::or) and Long.MAX_VALUE
+    private val sourceId get() = SOURCE_ID
+
+    companion object {
+        /** The Suwayomi extension's source id. */
+        val SOURCE_ID: Long by lazy {
+            val key = "tachidesk/en/1"
+            val bytes = MessageDigest.getInstance("MD5").digest(key.toByteArray())
+            (0..7).map { bytes[it].toLong() and 0xff shl 8 * (7 - it) }.reduce(Long::or) and Long.MAX_VALUE
+        }
     }
 
     private class Connection(

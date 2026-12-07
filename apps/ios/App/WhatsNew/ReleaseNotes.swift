@@ -39,6 +39,7 @@ struct ReleaseNotes: Identifiable, Equatable {
     /// Newest first.
     static var all: [ReleaseNotes] {
         [
+            manageSources2026,
             libraryLayouts2026,
             torrents2026,
             beta2026,
@@ -438,6 +439,34 @@ struct ReleaseNotes: Identifiable, Equatable {
 }
 
 extension ReleaseNotes {
+    /// 0.22.12: migrate many series at once, Manage sources.
+    private static var manageSources2026: ReleaseNotes {
+        ReleaseNotes(
+            id: "2026-12-manage-sources",
+            version: "0.22.12",
+            title: "Tidy sources, faster moves",
+            date: DateComponents(year: 2026, month: 12),
+            highlights: [
+                Highlight(
+                    systemImage: "arrow.triangle.2.circlepath",
+                    color: .blue,
+                    title: "Migrate many at once",
+                    detail: "In Browse › Migration, open a source, tap Select or Select all and migrate them "
+                        + "together. Yorin finds the best match for each, lets you change or skip any, then "
+                        + "migrates them all with progress and a summary."
+                ),
+                Highlight(
+                    systemImage: "slider.horizontal.3",
+                    color: .orange,
+                    title: "Manage sources",
+                    detail: "One place for every repository, source, add-on and server, by Manga, Anime and "
+                        + "Movies & TV, with search. Swipe or tap Edit to remove one or many; removing a repository "
+                        + "can remove its sources, and servers like Suwayomi can be removed too."
+                ),
+            ]
+        )
+    }
+
     /// 0.22.11: library category layouts, Show in library, clearer messages for repository links.
     private static var libraryLayouts2026: ReleaseNotes {
         ReleaseNotes(

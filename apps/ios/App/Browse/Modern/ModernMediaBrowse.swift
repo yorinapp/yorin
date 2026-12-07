@@ -93,6 +93,9 @@ struct ModernMediaPage<Section: View>: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 BrowseOptionsMenu(mode: mode, customize: { customizing = true }, extra: {
+                    NavigationLink(value: Route.manageSources(mode)) {
+                        Label("Manage sources", systemImage: "slider.horizontal.3")
+                    }
                     if mode == .anime {
                         NavigationLink(value: Route.schedule) {
                             Label("Schedule", systemImage: "calendar")
