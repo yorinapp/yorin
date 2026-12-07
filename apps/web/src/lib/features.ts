@@ -1,0 +1,577 @@
+/**
+ * What each Yorin app can do: the single source of truth for /features.
+ *
+ * Written from docs/PARITY.md in plain user language. Rules (tested in features.test.ts):
+ * - Plain builds only: nothing from the social build appears here.
+ * - No file paths and no internal behaviour differences; a feature that works a little differently on one app is
+ *   still "available" there, with an optional `note` the user would care about.
+ * - "soon" only for gaps with an open NEXUS task that is not paused; any other gap is "no".
+ * - Rule YOR-14: a change that closes or records a gap in docs/PARITY.md updates this file in the same piece of work.
+ */
+import type { IconName } from '$lib/components/Icon.svelte';
+
+export type Status = 'available' | 'soon' | 'no';
+
+export const platforms = [
+  { id: 'ios', label: 'iPhone & iPad', short: 'iPhone', icon: 'phone' },
+  { id: 'android', label: 'Android', short: 'Android', icon: 'phone' },
+  { id: 'androidTv', label: 'Android TV', short: 'TV', icon: 'tv' },
+  { id: 'mac', label: 'Mac', short: 'Mac', icon: 'monitor' },
+  { id: 'windows', label: 'Windows', short: 'Windows', icon: 'monitor' },
+  { id: 'linux', label: 'Linux', short: 'Linux', icon: 'monitor' },
+] as const satisfies readonly { id: string; label: string; short: string; icon: IconName }[];
+
+export type PlatformId = (typeof platforms)[number]['id'];
+
+export const statusLabels: Record<Status, string> = {
+  available: 'Available',
+  soon: 'Coming soon',
+  no: 'Not on this platform',
+};
+
+/**
+ * Where a feature is. `desktop` covers Mac, Windows and Linux (one app); `tv` defaults to `android`, since Android
+ * TV runs the Android app with its own TV interface. `mac`, `windows` and `linux` override `desktop` for one OS.
+ */
+type On = {
+  ios: Status;
+  android: Status;
+  tv?: Status;
+  desktop: Status;
+  mac?: Status;
+  windows?: Status;
+  linux?: Status;
+};
+
+export type Feature = {
+  id: string;
+  name: string;
+  text: string;
+  on: On;
+  /** Something a user would want to know, such as how the feature looks on one app. */
+  note?: string;
+  /** First version that had it, e.g. `{ ios: '0.21' }`. Optional. */
+  since?: Partial<Record<PlatformId, string>>;
+};
+
+export type Area = { id: string; title: string; icon: IconName; text: string; features: Feature[] };
+
+const Y = 'available' as const;
+const S = 'soon' as const;
+const N = 'no' as const;
+
+/** Available on every app. */
+const all: On = { ios: Y, android: Y, desktop: Y };
+/** Phones and TV, not the desktop app. */
+const mobile: On = { ios: Y, android: Y, desktop: N };
+
+export const areas: Area[] = [
+  {
+    id: 'library',
+    title: 'Library',
+    icon: 'archive',
+    text: 'Everything you follow, in one place.',
+    features: [
+      {
+        id: 'library',
+        name: 'Library with categories',
+        text: 'Sort and filter your manga, shows and movies into your own categories.',
+        on: all,
+      },
+      {
+        id: 'smart-shelves',
+        name: 'Smart shelves',
+        text: 'Shelves that fill themselves from rules, like “unread and ongoing”.',
+        on: all,
+      },
+      {
+        id: 'update-check',
+        name: 'Automatic update checks',
+        text: 'Yorin checks for new chapters on a schedule and tells you what came out.',
+        on: all,
+      },
+      {
+        id: 'updates-feed',
+        name: 'Updates feed',
+        text: 'New chapters and episodes from your library, newest first.',
+        on: all,
+      },
+      {
+        id: 'history',
+        name: 'History',
+        text: 'Pick up where you left off, from everything you read and watched recently.',
+        on: all,
+      },
+      {
+        id: 'title-aliases',
+        name: 'English or romaji titles',
+        text: 'Show titles the way you know them.',
+        on: all,
+      },
+      {
+        id: 'update-preview',
+        name: 'Update preview',
+        text: 'See what an update check found before it changes your library.',
+        on: mobile,
+      },
+      {
+        id: 'rhythm',
+        name: 'Release rhythm and upcoming',
+        text: 'When the next chapter is likely to land, a binge queue and your personal top lists.',
+        on: mobile,
+      },
+      {
+        id: 'recommendations',
+        name: 'More like this',
+        text: 'Recommendations based on a title you like.',
+        on: all,
+        note: 'On the desktop app, for anime, shows and movies.',
+      },
+      {
+        id: 'duplicates',
+        name: 'Duplicate detection',
+        text: 'Yorin notices when you add something that’s already in your library.',
+        on: mobile,
+      },
+      {
+        id: 'edit-title',
+        name: 'Edit titles and covers',
+        text: 'Change a title, pick your own cover and filter chapters by group.',
+        on: mobile,
+      },
+      {
+        id: 'stats',
+        name: 'Stats and reading habits',
+        text: 'Time spent, streaks and your year in review.',
+        on: { ios: Y, android: Y, desktop: S },
+      },
+      {
+        id: 'recaps',
+        name: 'Recaps',
+        text: 'Shareable cards that sum up what you read and watched.',
+        on: { ios: Y, android: Y, desktop: S },
+      },
+    ],
+  },
+  {
+    id: 'reader',
+    title: 'Manga reader',
+    icon: 'book',
+    text: 'A reader that gets out of the way.',
+    features: [
+      {
+        id: 'reading-modes',
+        name: 'Paged and webtoon modes',
+        text: 'Left to right, right to left, vertical or long strip, with the fit you like.',
+        on: all,
+      },
+      {
+        id: 'spreads',
+        name: 'Double-page spreads',
+        text: 'Two pages side by side on wide screens.',
+        on: all,
+      },
+      {
+        id: 'zoom-filters',
+        name: 'Zoom and colour filters',
+        text: 'Zoom in on details; warm or dim the page for night reading.',
+        on: all,
+      },
+      { id: 'auto-scroll', name: 'Auto-scroll', text: 'Hands-free reading at your own speed.', on: all },
+      {
+        id: 'page-bookmarks',
+        name: 'Page bookmarks',
+        text: 'Mark a page and jump back to it later.',
+        on: all,
+      },
+      {
+        id: 'keyboard',
+        name: 'Keyboard shortcuts',
+        text: 'Turn pages and change settings from the keyboard.',
+        on: all,
+      },
+      {
+        id: 'incognito',
+        name: 'Incognito mode',
+        text: 'Read without adding anything to your history.',
+        on: all,
+      },
+      {
+        id: 'page-enhance',
+        name: 'Page enhance',
+        text: 'Sharper, cleaner pages from low-resolution scans.',
+        on: mobile,
+      },
+      {
+        id: 'reading-pace',
+        name: 'Time left',
+        text: 'How long the rest of the chapter will take at your pace.',
+        on: mobile,
+      },
+      {
+        id: 'panel-reading',
+        name: 'Panel by panel',
+        text: 'Read one panel at a time, select text on the page and set a sleep timer.',
+        on: { ios: Y, android: N, desktop: N },
+      },
+    ],
+  },
+  {
+    id: 'sources',
+    title: 'Manga sources',
+    icon: 'puzzle',
+    text: 'You choose where your manga comes from. Yorin ships no content.',
+    features: [
+      {
+        id: 'extensions',
+        name: 'Extensions',
+        text: 'Add a repository and install the sources you want.',
+        on: all,
+      },
+      {
+        id: 'browse',
+        name: 'Browse and search',
+        text: 'Popular, latest and search with each source’s filters.',
+        on: all,
+      },
+      {
+        id: 'global-search',
+        name: 'Search everywhere',
+        text: 'One search across all your sources, with your recent searches.',
+        on: all,
+      },
+      {
+        id: 'suwayomi',
+        name: 'Suwayomi server',
+        text: 'Use the sources of your own Suwayomi server.',
+        on: all,
+      },
+      {
+        id: 'local-files',
+        name: 'Your own files',
+        text: 'Read CBZ files and folders from your device.',
+        on: all,
+        note: 'On the desktop app you can drag files in.',
+      },
+      {
+        id: 'manga-downloads',
+        name: 'Downloads',
+        text: 'Download chapters for offline reading, automatically if you like, and clean up after.',
+        on: all,
+      },
+      {
+        id: 'migration',
+        name: 'Move to another source',
+        text: 'Move one title or your whole library to another source and keep your progress.',
+        on: { ios: Y, android: Y, desktop: S },
+      },
+      {
+        id: 'source-health',
+        name: 'Source health',
+        text: 'See which sources are slow or broken, and manage them.',
+        on: mobile,
+      },
+    ],
+  },
+  {
+    id: 'media',
+    title: 'Anime, movies and TV',
+    icon: 'film',
+    text: 'Discover, follow and watch from the services you add.',
+    features: [
+      {
+        id: 'discover',
+        name: 'Discover',
+        text: 'Trending and seasonal anime, shows and movies, and an airing schedule.',
+        on: all,
+        note: 'On the desktop app, movies and shows need a free TMDB key.',
+      },
+      {
+        id: 'show-page',
+        name: 'Show pages',
+        text: 'Seasons, episodes and details for every title.',
+        on: all,
+      },
+      {
+        id: 'media-library',
+        name: 'Continue watching',
+        text: 'Your shows and movies, what’s next and new episodes.',
+        on: all,
+      },
+      {
+        id: 'media-extensions',
+        name: 'Media extensions',
+        text: 'Add repositories with anime and video sources.',
+        on: all,
+      },
+      { id: 'stremio', name: 'Stremio add-ons', text: 'Use the Stremio add-ons you already have.', on: all },
+      { id: 'nuvio', name: 'Nuvio plugins', text: 'Add Nuvio plugins as sources.', on: all },
+      {
+        id: 'jellyfin',
+        name: 'Jellyfin and Emby',
+        text: 'Watch from your own media server.',
+        on: all,
+      },
+      {
+        id: 'webdav',
+        name: 'WebDAV shares',
+        text: 'Play videos from a WebDAV share on your network.',
+        on: all,
+      },
+      {
+        id: 'smb',
+        name: 'SMB shares',
+        text: 'Play videos from a Windows or NAS share.',
+        on: mobile,
+        note: 'On a computer, mount the share in your system and open it as a folder.',
+      },
+      { id: 'torbox', name: 'TorBox', text: 'Stream from your TorBox account.', on: all },
+      {
+        id: 'torrent',
+        name: 'Torrent streaming',
+        text: 'Off by default. Turn it on to stream torrents while they download.',
+        on: all,
+      },
+      {
+        id: 'media-downloads',
+        name: 'Offline viewing',
+        text: 'Download episodes and movies and watch them without a connection.',
+        on: all,
+      },
+    ],
+  },
+  {
+    id: 'player',
+    title: 'Player',
+    icon: 'play',
+    text: 'Made for binge nights.',
+    features: [
+      {
+        id: 'subtitles',
+        name: 'Subtitles',
+        text: 'Built-in tracks, your own files or online search, styled the way you like.',
+        on: all,
+      },
+      { id: 'sub-dub', name: 'Sub or dub', text: 'Switch audio and subtitles in one tap.', on: all },
+      {
+        id: 'skip-intro',
+        name: 'Skip intro and outro',
+        text: 'Jump past openings and endings.',
+        on: all,
+      },
+      {
+        id: 'auto-next',
+        name: 'Next episode and resume',
+        text: 'Plays the next episode and remembers where you stopped.',
+        on: all,
+      },
+      {
+        id: 'pip',
+        name: 'Picture in picture',
+        text: 'Keep watching while you do something else.',
+        on: { ios: Y, android: Y, tv: N, desktop: Y },
+        note: 'On the desktop app, a small always-on-top window.',
+      },
+      {
+        id: 'sleep-timer',
+        name: 'Sleep timer',
+        text: 'Stop playing after a while.',
+        on: mobile,
+      },
+      {
+        id: 'gestures',
+        name: 'Gestures and audio boost',
+        text: 'Swipe for brightness, volume and seeking; boost quiet audio.',
+        on: { ios: Y, android: Y, tv: N, desktop: N },
+      },
+      {
+        id: 'airplay',
+        name: 'AirPlay',
+        text: 'Send what you’re watching to an Apple TV or another AirPlay screen.',
+        on: { ios: Y, android: N, desktop: N },
+      },
+      {
+        id: 'desktop-player',
+        name: 'Audio device and media keys',
+        text: 'Pick the audio output, control playback with media keys and see playback stats.',
+        on: { ios: N, android: N, desktop: Y },
+      },
+    ],
+  },
+  {
+    id: 'trackers',
+    title: 'Trackers',
+    icon: 'listCheck',
+    text: 'Your progress, kept up to date where you already track it.',
+    features: [
+      {
+        id: 'anime-manga-trackers',
+        name: 'AniList, MyAnimeList, Kitsu, MangaUpdates',
+        text: 'Progress and scores update as you read and watch.',
+        on: all,
+      },
+      {
+        id: 'tv-trackers',
+        name: 'Trakt and Simkl',
+        text: 'Track shows and movies.',
+        on: all,
+      },
+      {
+        id: 'more-trackers',
+        name: 'More trackers',
+        text: 'Bangumi, Comick, Hikka, Kavita, Komga, MangaBaka and Shikimori.',
+        on: { ios: N, android: Y, desktop: N },
+      },
+      {
+        id: 'tracker-import',
+        name: 'Import from a tracker',
+        text: 'Build your library from your tracker lists.',
+        on: all,
+      },
+      {
+        id: 'scrobbling',
+        name: 'Automatic scrobbling',
+        text: 'Episodes you finish are marked as watched, and retried if you were offline.',
+        on: all,
+      },
+    ],
+  },
+  {
+    id: 'sync',
+    title: 'Backup and sync',
+    icon: 'cloud',
+    text: 'Your library goes where you go.',
+    features: [
+      {
+        id: 'backup',
+        name: 'Backups',
+        text: 'Automatic backups you can restore anywhere, compatible with Mihon and Aniyomi.',
+        on: all,
+      },
+      {
+        id: 'account',
+        name: 'Yorin account',
+        text: 'Optional. Sign in on a new device by scanning a QR code; see and remove your devices.',
+        on: all,
+      },
+      {
+        id: 'account-sync',
+        name: 'Sync between devices',
+        text: 'Library and progress stay in step across your phone, TV and computer.',
+        on: all,
+      },
+      {
+        id: 'folder-sync',
+        name: 'Folder sync',
+        text: 'Sync through a folder you choose, such as iCloud Drive or Dropbox, without an account.',
+        on: { ios: Y, android: S, desktop: Y },
+      },
+      {
+        id: 'continue',
+        name: 'Continue on another device',
+        text: 'Start on one device and carry on from the same page or minute on another.',
+        on: { ios: Y, android: S, desktop: Y },
+      },
+      {
+        id: 'send-to-tv',
+        name: 'Send to TV',
+        text: 'Move your library to a TV or another phone in one go.',
+        on: mobile,
+      },
+    ],
+  },
+  {
+    id: 'app',
+    title: 'The app',
+    icon: 'sparkles',
+    text: 'Small things that make it feel at home on each device.',
+    features: [
+      {
+        id: 'themes',
+        name: 'Themes',
+        text: 'Light and dark, colour palettes and searchable settings.',
+        on: all,
+      },
+      {
+        id: 'notifications',
+        name: 'Notifications',
+        text: 'New chapters, new episodes and reminders.',
+        on: all,
+      },
+      {
+        id: 'updater',
+        name: 'Updates itself',
+        text: 'Yorin tells you when a new version is out and installs it.',
+        on: all,
+      },
+      {
+        id: 'app-lock',
+        name: 'App lock',
+        text: 'Lock Yorin with a PIN, Face ID or fingerprint.',
+        on: mobile,
+      },
+      {
+        id: 'shortcuts',
+        name: 'Shortcuts',
+        text: 'Jump straight into the app from your home screen, quick actions or a voice assistant.',
+        on: { ios: Y, android: Y, tv: N, desktop: N },
+      },
+      {
+        id: 'widgets',
+        name: 'Home-screen widgets',
+        text: 'Updates and continue reading on your home screen.',
+        on: { ios: N, android: Y, tv: N, desktop: N },
+      },
+      {
+        id: 'spotlight',
+        name: 'Spotlight and Handoff',
+        text: 'Find titles from Spotlight search and hand them off to your other Apple devices.',
+        on: { ios: Y, android: N, desktop: N },
+      },
+      {
+        id: 'tv-app',
+        name: 'TV interface',
+        text: 'A home screen built for the remote.',
+        on: { ios: N, android: N, tv: Y, desktop: N },
+      },
+      {
+        id: 'desktop-shell',
+        name: 'Command palette and tray',
+        text: 'Find anything with Ctrl+K or ⌘K, keep Yorin in the tray and drag files in.',
+        on: { ios: N, android: N, desktop: Y },
+      },
+      {
+        id: 'deep-links',
+        name: 'Open links in Yorin',
+        text: 'yorin:// and tachiyomi:// links open straight in the app.',
+        on: all,
+      },
+    ],
+  },
+];
+
+/** A feature's status on one platform. */
+export function statusOn(f: Feature, p: PlatformId): Status {
+  const o = f.on;
+  switch (p) {
+    case 'ios':
+      return o.ios;
+    case 'android':
+      return o.android;
+    case 'androidTv':
+      return o.tv ?? o.android;
+    case 'mac':
+      return o.mac ?? o.desktop;
+    case 'windows':
+      return o.windows ?? o.desktop;
+    case 'linux':
+      return o.linux ?? o.desktop;
+  }
+}
+
+/** How many features each platform has, by status. */
+export function countOn(p: PlatformId): Record<Status, number> {
+  const c: Record<Status, number> = { available: 0, soon: 0, no: 0 };
+  for (const a of areas) for (const f of a.features) c[statusOn(f, p)]++;
+  return c;
+}

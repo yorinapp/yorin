@@ -7,7 +7,7 @@
     {
       title: 'Yorin',
       items: [
-        { href: '/#modes', label: 'Features' },
+        { href: '/features', label: 'Features' },
         { href: '/download', label: 'Download' },
         { href: '/changelog', label: 'Changelog' },
         { href: '/guides/suwayomi', label: 'Suwayomi guide' },

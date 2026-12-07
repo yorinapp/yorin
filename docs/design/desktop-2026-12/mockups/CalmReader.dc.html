@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Yorin · Calm reader</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F7F3EA}
+a{color:#3436A0}a:hover{color:#1E1F55}
+.nav a{display:block;padding:8px 0;color:#5B5A6E;text-decoration:none;font:500 14px Inter,sans-serif}
+.nav a:hover{color:#1E1F55}
+.book{display:flex;flex-direction:column;gap:10px;text-decoration:none;color:#1E1F55;min-width:0}
+.book:hover .cover{transform:translateY(-3px)}
+.cover{aspect-ratio:2/3;border-radius:6px;transition:transform .3s ease;box-shadow:0 1px 0 rgba(30,31,85,.08),0 12px 24px -12px rgba(30,31,85,.35)}
+.tab{background:none;border:0;padding:6px 0;font:500 14px Inter,sans-serif;color:#7B7A8C;cursor:pointer;border-bottom:2px solid transparent}
+.tab.on{color:#1E1F55;border-bottom-color:#F2A54E}
+</style>
+</helmet>
+<div style="min-height:900px;display:flex;flex-wrap:wrap;background:#F7F3EA;color:#1E1F55;font-family:Inter,system-ui,sans-serif">
+  <nav class="nav" aria-label="Main" style="flex:1 1 200px;max-width:220px;box-sizing:border-box;padding:40px 32px;display:flex;flex-direction:column;gap:2px">
+    <div style="font:600 22px Newsreader,serif;margin-bottom:28px;display:flex;align-items:center;gap:8px">Yorin <span style="color:#F2A54E;font-size:14px" aria-hidden="true">✦</span></div>
+    <a href="#" style="color:#1E1F55;font-weight:600">Today</a>
+    <a href="#">Library</a>
+    <a href="#">Discover</a>
+    <a href="#">Downloads</a>
+    <a href="#">Sources</a>
+    <div style="height:28px"></div>
+    <div style="font:600 11px Inter;letter-spacing:.12em;text-transform:uppercase;color:#9A98A8;padding-bottom:6px">Shelves</div>
+    <a href="#">Reading</a>
+    <a href="#">Plan to read</a>
+    <a href="#">Finished</a>
+  </nav>
+  <main style="flex:999 1 640px;min-width:0;box-sizing:border-box;padding:48px 56px 64px;max-width:1180px;display:flex;flex-direction:column;gap:48px">
+    <header style="display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap">
+      <div>
+        <p style="margin:0 0 6px;font:500 13px Inter;color:#7B7A8C">Monday evening</p>
+        <h1 style="margin:0;font:500 44px/1.1 Newsreader,serif;letter-spacing:-.01em">Good evening. <em style="color:#B26A1E">Three</em> chapters are waiting.</h1>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;border-bottom:1px solid #D9D3C4;padding:8px 2px;min-width:260px">
+        <span style="position:absolute;left:-9999px">Search</span>
+        <input placeholder="Search your library and sources" style="flex:1;border:0;outline:0;background:transparent;font:400 14px Inter;color:#1E1F55">
+      </label>
+    </header>
+    <section aria-label="Continue reading" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:40px;background:#FFFDF8;border:1px solid #E9E3D6;border-radius:18px;padding:32px">
+      <div style="aspect-ratio:16/10;border-radius:10px;background:linear-gradient(150deg,#E9D8B8,#C9A77A 60%,#8E6A4A)"></div>
+      <div style="display:flex;flex-direction:column;gap:14px;justify-content:center">
+        <span style="font:600 11px Inter;letter-spacing:.12em;text-transform:uppercase;color:#B26A1E">Continue reading</span>
+        <h2 style="margin:0;font:500 32px/1.15 Newsreader,serif">[Series title]</h2>
+        <p style="margin:0;font:400 16px/1.6 Newsreader,serif;color:#4A4960">Chapter 48 · page 12 of 34. The reader remembers your zoom, direction and night tint for this series.</p>
+        <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+          <button style="background:#1E1F55;color:#F7F3EA;border:0;border-radius:999px;padding:12px 22px;font:600 14px Inter;cursor:pointer">Keep reading</button>
+          <span style="font:500 13px Inter;color:#7B7A8C">About 9 minutes left</span>
+        </div>
+        <div style="height:3px;background:#EAE3D3;border-radius:3px"><div style="width:35%;height:100%;background:#F2A54E;border-radius:3px"></div></div>
+      </div>
+    </section>
+    <section style="display:flex;flex-direction:column;gap:20px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
+        <h2 style="margin:0;font:500 26px Newsreader,serif">New in your shelves</h2>
+        <div role="tablist" aria-label="Kind" style="display:flex;gap:20px">
+          <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3">
+            <button role="tab" class="{{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button>
+          </sc-for>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:28px">
+        <sc-for list="{{books}}" as="b" hint-placeholder-count="6">
+          <a class="book" href="#">
+            <div class="cover" style="background:{{b.bg}}"></div>
+            <span style="font:500 15px/1.3 Newsreader,serif">{{b.title}}</span>
+            <span style="font:500 12px Inter;color:#8A889A">{{b.meta}}</span>
+          </a>
+        </sc-for>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p){super(p);this.state={tab:'Manga'};}
+  renderVals(){
+    const tabs=['Manga','Anime','Movies & TV'].map(l=>({label:l,cls:l===this.state.tab?'tab on':'tab',pick:()=>this.setState({tab:l})}));
+    const g=['#D9C7A3,#9C7B57','#B9C6C9,#6F8790','#D8B6A6,#8F5F55','#C7C1DA,#6B6597','#C9D3B4,#76855A','#E2CFA0,#A67C3E'];
+    const meta=this.state.tab==='Manga'?'2 new chapters':this.state.tab==='Anime'?'Episode 8 out':'New season';
+    const books=g.map((c,i)=>({bg:'linear-gradient(160deg,'+c+')',title:'[Title '+(i+1)+']',meta}));
+    return {tabs,books};
+  }
+}
+</script>
+</body>
+</html>

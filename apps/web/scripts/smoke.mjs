@@ -60,6 +60,7 @@ const pages = [
   ['changelog', '/changelog'],
   ['privacy', '/privacy'],
   ['legal', '/legal'],
+  ['features', '/features'],
   ['credits', '/credits'],
   ['404', '/no-such-page'],
 ];

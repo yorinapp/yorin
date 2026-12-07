@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Yorin · Vibrant anime</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&amp;family=Zen+Maru+Gothic:wght@700;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#100B2E}
+a{color:#FFC27A}a:hover{color:#FFE0B8}
+.pill{display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;color:#E8E4FF;text-decoration:none;font:700 14px Outfit,sans-serif}
+.pill:hover{background:rgba(255,255,255,.08)}
+.card{position:relative;border-radius:22px;overflow:hidden;text-decoration:none;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:16px;min-height:220px;transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
+.card:hover{transform:translateY(-6px) rotate(-1deg)}
+.mode{border:0;border-radius:16px;padding:12px 18px;font:800 15px Outfit,sans-serif;cursor:pointer;color:#fff;background:rgba(255,255,255,.08)}
+.mode.on{background:{{accent}};color:#100B2E;box-shadow:0 8px 24px -6px {{accent}}}
+</style>
+</helmet>
+<div style="min-height:900px;font-family:Outfit,system-ui,sans-serif;color:#fff;background:radial-gradient(900px 600px at 85% -10%,{{accentSoft}},transparent 60%),radial-gradient(700px 500px at -10% 110%,rgba(255,194,122,.18),transparent 60%),#100B2E;display:flex;flex-direction:column">
+  <header style="display:flex;align-items:center;gap:20px;padding:22px 40px;flex-wrap:wrap">
+    <div style="display:flex;align-items:baseline;gap:10px">
+      <span style="font:900 26px 'Zen Maru Gothic',sans-serif;color:#FFC27A">夜輪</span>
+      <span style="font:800 20px Outfit">Yorin</span>
+    </div>
+    <nav aria-label="Main" style="display:flex;gap:4px;flex-wrap:wrap">
+      <a class="pill" href="#" style="background:rgba(255,255,255,.12)">Home</a>
+      <a class="pill" href="#">Library</a>
+      <a class="pill" href="#">Discover</a>
+      <a class="pill" href="#">Schedule</a>
+      <a class="pill" href="#">Sources</a>
+    </nav>
+    <div style="flex:1"></div>
+    <label style="display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.08);border-radius:16px;padding:10px 16px;min-width:280px">
+      <span style="position:absolute;left:-9999px">Search</span>
+      <input placeholder="Find your next obsession…" style="flex:1;border:0;outline:0;background:transparent;color:#fff;font:600 14px Outfit">
+    </label>
+  </header>
+  <main style="flex:1;padding:8px 40px 48px;display:flex;flex-direction:column;gap:32px">
+    <section style="display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px">
+      <div style="position:relative;border-radius:32px;overflow:hidden;min-height:380px;background:linear-gradient(135deg,{{accent}} 0%,#6F4BD8 55%,#1E1F55 100%);padding:36px;display:flex;flex-direction:column;justify-content:flex-end;gap:14px">
+        <div aria-hidden="true" style="position:absolute;right:-40px;top:-30px;font:900 220px/1 'Zen Maru Gothic';color:rgba(255,255,255,.08)">新</div>
+        <span style="align-self:flex-start;background:#FFC27A;color:#100B2E;border-radius:999px;padding:6px 14px;font:800 12px Outfit;letter-spacing:.06em;text-transform:uppercase">Airing tonight · 22:30</span>
+        <h1 style="margin:0;font:900 56px/0.95 Outfit;letter-spacing:-.02em;max-width:560px">[Show title]<br>Episode 8</h1>
+        <p style="margin:0;max-width:520px;font:500 16px/1.5 Outfit;color:rgba(255,255,255,.85)">Colours on this screen come from the show's own art, so every title feels like its own world.</p>
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+          <button style="border:0;border-radius:18px;padding:14px 24px;background:#fff;color:#100B2E;font:800 15px Outfit;cursor:pointer">Watch now</button>
+          <button style="border:2px solid rgba(255,255,255,.5);border-radius:18px;padding:12px 22px;background:transparent;color:#fff;font:800 15px Outfit;cursor:pointer">Remind me</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div style="flex:1;border-radius:28px;background:rgba(255,255,255,.06);padding:22px;display:flex;flex-direction:column;gap:12px">
+          <h2 style="margin:0;font:800 18px Outfit">This week</h2>
+          <sc-for list="{{week}}" as="d" hint-placeholder-count="4">
+            <div style="display:flex;align-items:center;gap:12px">
+              <span style="width:44px;font:800 13px Outfit;color:#FFC27A">{{d.day}}</span>
+              <span style="flex:1;font:600 14px Outfit;color:#E8E4FF">{{d.title}}</span>
+              <span style="font:700 12px Outfit;color:rgba(255,255,255,.6)">{{d.ep}}</span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="border-radius:28px;background:linear-gradient(135deg,#FFC27A,#F2765A);color:#100B2E;padding:22px;display:flex;align-items:center;gap:16px">
+          <span style="font:900 40px Outfit">12</span>
+          <span style="font:700 14px/1.35 Outfit">day streak. One more episode keeps it going.</span>
+        </div>
+      </div>
+    </section>
+    <div role="group" aria-label="Mode" style="display:flex;gap:10px;flex-wrap:wrap">
+      <sc-for list="{{modes}}" as="m" hint-placeholder-count="3">
+        <button class="{{m.cls}}" onClick="{{m.pick}}">{{m.label}}</button>
+      </sc-for>
+    </div>
+    <section style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px">
+      <sc-for list="{{cards}}" as="c" hint-placeholder-count="5">
+        <a class="card" href="#" style="background:{{c.bg}}">
+          <span style="font:900 18px/1.1 Outfit">{{c.title}}</span>
+          <span style="font:700 12px Outfit;opacity:.85">{{c.meta}}</span>
+        </a>
+      </sc-for>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF5FA2","options":["#FF5FA2","#4FD1C5","#FFB13B","#8B7CFF"]},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p){super(p);this.state={mode:'Anime'};}
+  renderVals(){
+    const accent=this.props.accent??'#FF5FA2';
+    const modes=['Manga','Anime','Movies & TV'].map(l=>({label:l,cls:l===this.state.mode?'mode on':'mode',pick:()=>this.setState({mode:l})}));
+    const g=['#FF5FA2,#6F4BD8','#4FD1C5,#1E1F55','#FFB13B,#C2416B','#8B7CFF,#2A2B6E','#5FD38A,#1B4A6B'];
+    const meta=this.state.mode==='Manga'?'Ch. 112 · new':this.state.mode==='Anime'?'E8 · today':'S2 · new';
+    const cards=g.map((c,i)=>({bg:'linear-gradient(160deg,'+c+')',title:'[Title '+(i+1)+']',meta}));
+    const week=[{day:'Mon',title:'[Show A]',ep:'E8'},{day:'Wed',title:'[Show B]',ep:'E3'},{day:'Fri',title:'[Show C]',ep:'E11'},{day:'Sun',title:'[Show D]',ep:'E1'}];
+    return {accent,accentSoft:accent+'55',modes,cards,week};
+  }
+}
+</script>
+</body>
+</html>

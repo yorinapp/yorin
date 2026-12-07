@@ -316,6 +316,9 @@
         </ul>
       </article>
     </div>
+    <p class="all-features" data-reveal>
+      <a class="text-link" href="/features">See every feature <Icon name="arrowRight" size={15} /></a>
+    </p>
   </div>
 </section>
 
@@ -841,6 +844,9 @@
     border-radius: 12px;
     background: var(--color-primary-soft);
     color: var(--color-accent-text);
+  }
+  .all-features {
+    margin-top: var(--space-7);
   }
   .text-link {
     display: inline-flex;

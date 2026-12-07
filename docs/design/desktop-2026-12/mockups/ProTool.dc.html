@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Yorin · Pro tool</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0C0D1A}
+a{color:#FFC27A}a:hover{color:#FFE0B8}
+.side a{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:6px;color:#A9A8C2;text-decoration:none;font:500 13px Inter,sans-serif}
+.side a:hover{background:#1A1B30;color:#EDEBFA}
+.k{font:500 11px 'JetBrains Mono',monospace;color:#6E6D8A}
+.rowi{display:grid;grid-template-columns:36px minmax(0,2.2fr) minmax(0,1fr) minmax(0,1fr) 90px 80px;align-items:center;gap:14px;padding:8px 14px;border-bottom:1px solid #1A1B2E;font:500 13px Inter;color:#D6D4EA;cursor:pointer;background:transparent;border-left:0;border-right:0;border-top:0;text-align:left;width:100%}
+.rowi:hover{background:#15162A}
+.rowi.sel{background:#1D1E3A;box-shadow:inset 2px 0 0 #FFC27A}
+</style>
+</helmet>
+<div style="min-height:900px;display:flex;flex-direction:column;background:#0C0D1A;color:#EDEBFA;font-family:Inter,system-ui,sans-serif">
+  <header style="height:48px;display:flex;align-items:center;gap:16px;padding:0 14px;border-bottom:1px solid #1A1B2E">
+    <span style="font:700 14px Inter;color:#FFC27A">Yorin</span>
+    <button style="flex:0 1 520px;display:flex;align-items:center;gap:10px;background:#141529;border:1px solid #23243D;border-radius:8px;padding:7px 12px;color:#8C8BA8;font:500 13px Inter;cursor:pointer;text-align:left">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8C8BA8" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      <span style="flex:1">Jump to a title, source or command</span><span class="k">⌘K</span>
+    </button>
+    <div style="flex:1"></div>
+    <span class="k">3 downloads · 12.4 MB/s</span>
+  </header>
+  <div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
+    <nav class="side" aria-label="Main" style="flex:1 1 200px;max-width:220px;box-sizing:border-box;padding:12px 10px;border-right:1px solid #1A1B2E;display:flex;flex-direction:column;gap:2px">
+      <a href="#" style="background:#1A1B30;color:#EDEBFA">Library <span class="k">G L</span></a>
+      <a href="#">Updates <span class="k">G U</span></a>
+      <a href="#">History <span class="k">G H</span></a>
+      <a href="#">Downloads <span class="k">G D</span></a>
+      <a href="#">Sources <span class="k">G S</span></a>
+      <div style="height:16px"></div>
+      <div class="k" style="padding:4px 10px">CATEGORIES</div>
+      <sc-for list="{{cats}}" as="c" hint-placeholder-count="5">
+        <a href="#">{{c.name}} <span class="k">{{c.n}}</span></a>
+      </sc-for>
+    </nav>
+    <main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+      <div style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #1A1B2E;flex-wrap:wrap">
+        <h1 style="margin:0 8px 0 0;font:700 15px Inter">Library · Anime</h1>
+        <button style="background:#141529;border:1px solid #23243D;border-radius:6px;padding:5px 10px;color:#C9C7E0;font:500 12px Inter">Status: Watching</button>
+        <button style="background:#141529;border:1px solid #23243D;border-radius:6px;padding:5px 10px;color:#C9C7E0;font:500 12px Inter">Has new</button>
+        <button style="background:transparent;border:1px dashed #2E2F4C;border-radius:6px;padding:5px 10px;color:#8C8BA8;font:500 12px Inter">+ Filter</button>
+        <div style="flex:1"></div>
+        <span class="k">J/K move · Enter open · Space mark</span>
+      </div>
+      <div style="display:grid;grid-template-columns:36px minmax(0,2.2fr) minmax(0,1fr) minmax(0,1fr) 90px 80px;gap:14px;padding:8px 14px;font:600 11px Inter;letter-spacing:.06em;text-transform:uppercase;color:#6E6D8A;border-bottom:1px solid #1A1B2E">
+        <span></span><span>Title</span><span>Source</span><span>Progress</span><span>New</span><span>Updated</span>
+      </div>
+      <div style="overflow:auto">
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+          <button class="{{r.cls}}" onClick="{{r.pick}}">
+            <span style="width:28px;height:40px;border-radius:4px;background:{{r.bg}}"></span>
+            <span style="font-weight:600;color:#EDEBFA">{{r.title}}</span>
+            <span style="color:#9A99B5">{{r.src}}</span>
+            <span style="display:flex;align-items:center;gap:8px"><span style="flex:1;height:4px;background:#23243D;border-radius:4px;overflow:hidden"><span style="display:block;height:100%;width:{{r.pct}};background:#FFC27A"></span></span><span class="k">{{r.prog}}</span></span>
+            <span style="color:#7FE0B0;font-weight:600">{{r.nw}}</span>
+            <span class="k">{{r.upd}}</span>
+          </button>
+        </sc-for>
+      </div>
+    </main>
+    <aside aria-label="Details" style="flex:1 1 300px;max-width:340px;box-sizing:border-box;border-left:1px solid #1A1B2E;padding:16px;display:flex;flex-direction:column;gap:14px">
+      <div style="aspect-ratio:16/9;border-radius:8px;background:{{selBg}}"></div>
+      <h2 style="margin:0;font:700 17px Inter">{{selTitle}}</h2>
+      <p style="margin:0;font:400 13px/1.55 Inter;color:#A9A8C2">The side panel shows the selected title without leaving the list: progress, next episode, source and tracker in one glance.</p>
+      <dl style="margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font:500 12px Inter">
+        <dt style="color:#6E6D8A">Next</dt><dd style="margin:0">S1 E8 · 24 min</dd>
+        <dt style="color:#6E6D8A">Source</dt><dd style="margin:0">{{selSrc}}</dd>
+        <dt style="color:#6E6D8A">Tracker</dt><dd style="margin:0">AniList · Watching</dd>
+      </dl>
+      <div style="display:flex;gap:8px">
+        <button style="flex:1;background:#FFC27A;color:#0C0D1A;border:0;border-radius:6px;padding:9px;font:700 13px Inter;cursor:pointer">Play next  <span class="k" style="color:#5A4A2E">↵</span></button>
+        <button style="background:#141529;border:1px solid #23243D;border-radius:6px;padding:9px 12px;color:#C9C7E0;font:600 13px Inter;cursor:pointer">Move…</button>
+      </div>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p){super(p);this.state={sel:0};}
+  renderVals(){
+    const g=['#C24D8A,#2A2B6E','#2E8FA8,#121338','#D9785B,#3A1E4E','#6F4BD8,#0F1030','#4FA37A,#16243A','#E0A34A,#3B2350','#8C5BD8,#1E1F55','#5FA0D8,#1B2A4A','#D85F8C,#3A1E3A','#9FD85F,#2A3A1E'];
+    const srcs=['Add-on','Jellyfin','Aniyomi ext.','Add-on','Suwayomi'];
+    const rows=g.map((c,i)=>{const p=[62,15,88,40,5,100,33,70,50,20][i];return {bg:'linear-gradient(160deg,'+c+')',title:'[Title '+(i+1)+']',src:srcs[i%5],pct:p+'%',prog:Math.round(p*0.24)+'/24',nw:i%3===0?'+1':'',upd:(i+1)+'h',cls:i===this.state.sel?'rowi sel':'rowi',pick:()=>this.setState({sel:i})};});
+    const s=rows[this.state.sel];
+    const cats=[{name:'Watching',n:'24'},{name:'Plan to watch',n:'61'},{name:'Completed',n:'140'},{name:'On hold',n:'8'},{name:'✦ Airing',n:'12'}];
+    return {rows,cats,selBg:s.bg,selTitle:s.title,selSrc:s.src};
+  }
+}
+</script>
+</body>
+</html>

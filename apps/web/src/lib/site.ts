@@ -77,7 +77,7 @@ export const obtainiumFilter = '^(Yorin|Shiori)-arm64\\.apk$';
 export const obtainiumFilterTv = '^(Yorin|Shiori)-armeabi-v7a\\.apk$';
 
 export const nav = [
-  { href: '/#modes', label: 'Features' },
+  { href: '/features', label: 'Features' },
   { href: '/download', label: 'Download' },
   { href: '/changelog', label: 'Changelog' },
   { href: '/#faq', label: 'FAQ' },

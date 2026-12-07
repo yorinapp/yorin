@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Yorin · Movie title</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&amp;family=Zen+Maru+Gothic:wght@900&amp;family=Newsreader:ital,opsz,wght@1,6..72,500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0A1C}
+a{color:#FFC27A}a:hover{color:#FFE0B8}
+button{font-family:Outfit,system-ui,sans-serif}
+.sec{display:flex;align-items:center;gap:12px;width:100%;padding:7px 10px 7px 7px;border-radius:14px;border:0;background:transparent;color:#C9C6E4;font:600 14px Outfit;cursor:pointer;text-align:left;transition:background .2s}
+.sec:hover{background:rgba(255,255,255,.05)}
+.sec.on{background:rgba(255,255,255,.08);color:#fff}
+.tile{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:0 0 auto;transition:transform .25s cubic-bezier(.3,1.5,.5,1)}
+.sec:hover .tile{transform:rotate(-6deg) scale(1.06)}
+.cnt{font:700 11px Outfit;color:#8E8BAE}
+.nav{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:12px;color:#A9A6C8;text-decoration:none;font:600 14px Outfit;position:relative}
+.nav:hover{background:rgba(255,255,255,.05);color:#F3EAD3}
+.nav.on{color:#fff;background:rgba(255,255,255,.06)}
+.nav.on::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;width:3px;border-radius:3px;background:{{accent}}}
+.nav.sub{padding:6px 12px 6px 40px;font-size:13px;color:#8F8CB0}
+.nav.cat{padding:6px 12px;font-size:13px}
+.srcmenu{display:flex;align-items:center;gap:12px;padding:8px 10px 8px 7px;border-radius:14px;text-decoration:none;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);margin-bottom:8px}
+.srcmenu:hover{background:rgba(255,255,255,.08)}
+.sd{width:7px;height:7px;border-radius:7px}
+.gsearch{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:10px 12px;color:#8E8BAE;font:500 13px Outfit;cursor:pointer;text-align:left}
+.gsearch:hover{background:rgba(255,255,255,.08);color:#C9C6E4}
+.sec{flex-direction:column;gap:6px;padding:8px 2px 6px;align-items:center;text-align:center}
+.seclbl{font:700 11px Outfit;white-space:nowrap}
+.tile{width:36px;height:36px;border-radius:12px}
+.lblbtn{display:flex;align-items:center;width:100%;background:none;border:0;cursor:pointer}
+.lblbtn:hover{color:#B7B4D4}
+.appupd{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:14px;text-decoration:none;background:linear-gradient(135deg,#FFD49C,#FFC27A);margin-bottom:8px;box-shadow:0 10px 24px -12px #FFC27A}
+.tbar{position:absolute;top:0;left:0;right:0;z-index:5;height:56px;box-sizing:border-box;padding:0 16px;display:grid;grid-template-columns:1fr minmax(0,440px) 1fr;align-items:center;gap:12px}
+.tbar>div:last-child{justify-self:end}
+.ib{width:32px;height:32px;border-radius:10px;border:0;background:rgba(11,10,28,.35);backdrop-filter:blur(12px);color:#E6E3FA;display:grid;place-items:center;cursor:pointer}
+.ib:hover{background:rgba(11,10,28,.6)}
+.jump{display:flex;align-items:center;gap:10px;width:100%;background:rgba(11,10,28,.45);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:8px 12px;color:#C9C6E4;font:500 13px Outfit;cursor:pointer;text-align:left}
+.jump:hover{background:rgba(11,10,28,.7);color:#fff}
+.lbl{font:700 11px Outfit;letter-spacing:.14em;text-transform:uppercase;color:#6F6C90;padding:14px 12px 6px}
+.chip{display:flex;align-items:center;gap:8px;background:rgba(11,10,28,.45);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:999px;padding:8px 14px;font:600 13px Outfit;text-decoration:none}
+.chip:hover{background:rgba(11,10,28,.75)}
+.dot{width:7px;height:7px;border-radius:7px;background:rgba(255,255,255,.35);border:0;padding:0;cursor:pointer;transition:width .3s}
+.dot.on{width:28px;background:#fff}
+.tag{background:rgba(255,255,255,.1);backdrop-filter:blur(10px);border-radius:999px;padding:5px 11px;font:600 12px Outfit;color:#EDEAFF}
+.poster{flex:0 0 auto;width:168px;display:flex;flex-direction:column;gap:8px;text-decoration:none;color:#fff}
+.poster .art{height:240px;border-radius:16px;position:relative;overflow:hidden;transition:transform .3s cubic-bezier(.3,1.4,.5,1),box-shadow .3s}
+.poster:hover .art{transform:translateY(-6px);box-shadow:0 18px 40px -12px {{accent}}}
+.ghost{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);color:#E6E3FA;border-radius:999px;padding:7px 14px;font:600 13px Outfit;cursor:pointer}
+.ghost:hover{background:rgba(255,255,255,.09)}
+.genre{border:0;border-radius:16px;padding:16px;min-height:76px;display:flex;align-items:flex-end;color:#fff;font:800 15px Outfit;text-decoration:none;position:relative;overflow:hidden}
+.pillb{display:flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:14px 24px;font:800 15px Outfit;cursor:pointer}
+.stream{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.03);border-radius:16px;padding:12px 14px;color:#fff;cursor:pointer;font-family:Outfit}
+.stream:hover{background:rgba(255,255,255,.07)}
+.stream.on{border-color:{{accent}};background:rgba(79,209,197,.08)}
+.q{border-radius:6px;padding:2px 7px;font:800 11px Outfit}
+.cast{display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;color:#fff;text-align:center}
+</style>
+</helmet>
+<div style="min-height:1300px;display:flex;flex-wrap:wrap;font-family:Outfit,system-ui,sans-serif;color:#fff;background:#0B0A1C">
+  <nav aria-label="Main" style="flex:1 1 250px;max-width:264px;box-sizing:border-box;padding:20px 14px 16px 24px;display:flex;flex-direction:column;gap:4px;background:linear-gradient(180deg,#100F27,#0C0B20);border-right:1px solid rgba(255,255,255,.06)">
+    <div style="display:flex;align-items:center;gap:10px;padding:2px 0 18px">
+      <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3a9 9 0 1 0 6 15.7A7.5 7.5 0 0 1 15 3z" fill="#F3EAD3"></path><path d="M18 4l.9 2.1L21 7l-2.1.9L18 10l-.9-2.1L15 7l2.1-.9z" fill="#FFC27A"></path></svg>
+      <span style="font:800 19px Outfit;letter-spacing:.03em">Yorin</span>
+      <span style="font:900 13px 'Zen Maru Gothic';color:#FFC27A;opacity:.85">夜輪</span>
+    </div>
+    <div role="group" aria-label="Sections" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0 14px">
+      <sc-for list="{{sections}}" as="s" hint-placeholder-count="4">
+        <button class="{{s.cls}}" onClick="{{s.pick}}" aria-label="{{s.label}}">
+          <span class="tile" style="background:{{s.tileBg}};box-shadow:{{s.glow}}">
+          <sc-if value="{{s.isManga}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M4 11h9V3M13 11l7 4"></path></svg></sc-if>
+          <sc-if value="{{s.isAnime}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"></rect><path d="M8 2l4 4 4-4M10.5 10.5v5l4-2.5z"></path></svg></sc-if>
+          <sc-if value="{{s.isMovies}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="2"></rect><path d="M3 9l2.5-5 15 2.5-1.5 2.5M8 4.8l2 3.2M13.5 5.7l2 3.1"></path></svg></sc-if>
+          <sc-if value="{{s.isNovels}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5zM12 6v14"></path></svg></sc-if>
+</span>
+          <span class="seclbl">{{s.short}}</span>
+        </button>
+      </sc-for>
+    </div>
+    <a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+    <a class="nav sub" href="#"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"></path></svg>History</a>
+    <a class="nav sub" href="#"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 11l2 2 4-4M4 6h2M4 12h2M4 18h2M9 18h11"></path></svg>Tracking</a>
+    <a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 4v16M9 4v16M14 5l5 15"></path></svg>Library</a>
+    <a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M15.5 8.5l-2 5-5 2 2-5z"></path></svg>Discover</a>
+    <a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"></path></svg><span style="flex:1">Updates</span><span style="background:{{accent}};color:#0B0A1C;border-radius:999px;padding:1px 8px;font:800 11px Outfit">{{updates}}</span></a>
+    <a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 4v12m0 0l-5-5m5 5l5-5M5 20h14"></path></svg>Downloads</a>
+    <button class="lbl lblbtn" onClick="{{toggleCats}}"><span style="flex:1;text-align:left">Categories</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true" style="{{catChevron}}"><path d="M6 9l6 6 6-6"></path></svg></button>
+    <sc-if value="{{catsOpen}}" hint-placeholder-val="{{ true }}">
+      <sc-for list="{{cats}}" as="c" hint-placeholder-count="4">
+        <a class="nav cat" href="#"><span style="width:8px;height:8px;border-radius:8px;background:{{c.color}};margin:0 5px"></span><span style="flex:1">{{c.name}}</span><span class="cnt">{{c.n}}</span></a>
+      </sc-for>
+    </sc-if>
+    <div style="flex:1;min-height:24px"></div>
+    <a href="#" class="appupd">
+      <span style="width:30px;height:30px;border-radius:10px;background:#0B0A1C;display:grid;place-items:center;flex:0 0 auto"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFC27A" stroke-width="2.2" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"></path></svg></span>
+      <span style="flex:1;display:flex;flex-direction:column;gap:1px"><span style="font:800 13px Outfit;color:#0B0A1C">Update ready</span><span style="font:600 11px Outfit;color:#3B2A12">Yorin 0.1.15 · Restart</span></span>
+    </a>
+    <a href="#" class="srcmenu">
+      <span class="tile" style="background:linear-gradient(135deg,#3A3866,#1E1D44);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F3EAD3" stroke-width="1.8" aria-hidden="true"><path d="M10 4h4v3a2 2 0 1 0 4 0V4h2v6h-3a2 2 0 1 0 0 4h3v6h-6v-3a2 2 0 1 0-4 0v3H4v-6h3a2 2 0 1 0 0-4H4V4z"></path></svg></span>
+      <span style="flex:1;display:flex;flex-direction:column;gap:3px">
+        <span style="font:700 14px Outfit;color:#fff">Sources</span>
+        <span style="display:flex;gap:4px;align-items:center"><span class="sd" style="background:#FF5FA2"></span><span class="sd" style="background:#8B7CFF"></span><span class="sd" style="background:#4FD1C5"></span><span class="sd" style="background:#FFC27A"></span><span style="font:600 11px Outfit;color:#8E8BAE;margin-left:4px">58 · 3 servers</span></span>
+      </span>
+      <span style="background:rgba(255,255,255,.1);color:#fff;border-radius:999px;padding:1px 8px;font:800 11px Outfit">2</span>
+    </a>
+    <div style="height:1px;background:rgba(255,255,255,.06);margin:6px 0 4px"></div>
+    <a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg><span style="flex:1">Settings</span><span style="width:22px;height:22px;border-radius:999px;background:linear-gradient(135deg,#FFC27A,#FF5FA2);display:grid;place-items:center;font:800 10px Outfit;color:#0B0A1C" aria-label="Signed in, synced">Y</span></a>
+  </nav>
+  <main style="flex:999 1 640px;min-width:0;position:relative">
+    <header class="tbar">
+      <div style="display:flex;gap:4px">
+        <button class="ib" aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button>
+        <button class="ib" aria-label="Forward"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></button>
+      </div>
+      <button class="jump">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+        <span style="flex:1">Search or jump to…</span>
+        <span style="font:600 11px Outfit;border:1px solid rgba(255,255,255,.18);border-radius:6px;padding:1px 6px">⌘K</span>
+      </button>
+      <div style="display:flex;gap:6px;align-items:center">
+        <span class="ib" aria-label="2 downloading" role="img" style="position:relative"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="2.5"></circle><circle cx="12" cy="12" r="10" fill="none" stroke="{{accent}}" stroke-width="2.5" stroke-dasharray="40 63" stroke-linecap="round" transform="rotate(-90 12 12)"></circle><path d="M12 8v6m0 0l-2.5-2.5M12 14l2.5-2.5" stroke="#fff" stroke-width="1.8" fill="none"></path></svg></span>
+        <button class="ib" aria-label="Light appearance"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg></button>
+      </div>
+    </header>
+    <section style="position:relative;min-height:620px;box-sizing:border-box;padding:110px 40px 40px;display:flex;align-items:flex-end;background:radial-gradient(1000px 560px at 70% 30%,#4FD1C5aa,transparent 60%),linear-gradient(120deg,#08202A,#1F5F6E 50%,#0F1030)">
+      <span style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,10,28,.96) 0%,rgba(11,10,28,.6) 40%,rgba(11,10,28,0) 72%),linear-gradient(0deg,#0B0A1C 0%,rgba(11,10,28,0) 40%)"></span>
+      <div style="position:relative;max-width:640px;display:flex;flex-direction:column;gap:16px">
+        <span style="font:800 12px Outfit;letter-spacing:.14em;text-transform:uppercase;color:{{accent}}">Movie</span>
+        <h1 style="margin:0;font:900 72px/0.95 Outfit;letter-spacing:-.03em">[MOVIE<br>LOGO]</h1>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="tag">2026</span><span class="tag">2h 14m</span><span class="tag">PG-13</span><span class="tag">★ 8.1</span><span class="tag">4K · HDR</span><span class="tag">Sci-fi · Thriller</span></div>
+        <p style="margin:0;font:400 16px/1.6 Outfit;color:rgba(255,255,255,.82)">[Two-line synopsis from TMDB. Director and top cast underneath.]</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="pillb" style="background:#fff;color:#0B0A1C"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="#0B0A1C"></path></svg>Play · Your Jellyfin 4K</button>
+          <button class="pillb" style="background:rgba(255,255,255,.12);backdrop-filter:blur(12px);color:#fff">Trailer</button>
+          <button class="pillb" style="background:rgba(255,255,255,.12);backdrop-filter:blur(12px);color:#fff"><svg width="14" height="14" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"></path></svg>Plan to watch</button>
+        </div>
+      </div>
+    </section>
+    <div style="padding:8px 40px 48px;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:36px">
+      <div style="display:flex;flex-direction:column;gap:30px;min-width:0">
+        <section style="display:flex;flex-direction:column;gap:14px">
+          <h2 style="margin:0;font:700 22px Outfit">Cast</h2>
+          <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px">
+            <sc-for list="{{cast}}" as="c" hint-placeholder-count="7"><a class="cast" href="#"><span style="width:76px;height:76px;border-radius:999px;background:{{c.bg}};box-shadow:0 0 0 2px rgba(255,255,255,.08)"></span><span style="font:700 13px Outfit">{{c.name}}</span><span style="font:500 11px Outfit;color:#8E8BAE;margin-top:-4px">{{c.role}}</span></a></sc-for>
+          </div>
+        </section>
+        <section style="display:flex;flex-direction:column;gap:14px">
+          <h2 style="margin:0;font:700 22px Outfit">More like this</h2>
+          <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px">
+            <sc-for list="{{similar}}" as="s" hint-placeholder-count="6"><a href="#" style="text-decoration:none;color:#fff;display:flex;flex-direction:column;gap:6px"><span style="aspect-ratio:2/3;border-radius:14px;background:{{s.bg}}"></span><span style="font:700 13px Outfit">{{s.title}}</span></a></sc-for>
+          </div>
+        </section>
+      </div>
+      <aside style="display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;align-items:center;gap:8px"><h2 style="margin:0;flex:1;font:700 18px Outfit">Streams</h2><span style="font:600 12px Outfit;color:#8E8BAE">Best first · 9 found</span></div>
+        <sc-for list="{{streams}}" as="s" hint-placeholder-count="5">
+          <button class="{{s.cls}}" onClick="{{s.pick}}">
+            <span style="width:34px;height:34px;border-radius:10px;background:{{s.iconBg}};display:grid;place-items:center;font:900 12px Outfit;flex:0 0 auto">{{s.icon}}</span>
+            <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><span style="font:700 14px Outfit">{{s.name}}</span><span style="font:500 12px Outfit;color:#8E8BAE">{{s.meta}}</span></span>
+            <span class="q" style="background:{{s.qBg}};color:{{s.qFg}}">{{s.q}}</span>
+          </button>
+        </sc-for>
+        <label style="display:flex;align-items:center;gap:10px;padding:8px 4px;font:600 13px Outfit;color:#C9C6E4"><input type="checkbox" checked style="accent-color:#4FD1C5"> Remember this source for next time</label>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1300}}'>
+
+const SEC={manga:{label:'Manga',count:'214',color:'#FF5FA2',tile:'linear-gradient(135deg,#FF7AB6,#C2416B)'},anime:{label:'Anime',count:'86',color:'#8B7CFF',tile:'linear-gradient(135deg,#A99CFF,#5B47D6)'},movies:{label:'Movies & TV',count:'132',color:'#4FD1C5',tile:'linear-gradient(135deg,#6EE7DA,#1F8F86)'},novels:{label:'Novels',count:'38',color:'#FFC27A',tile:'linear-gradient(135deg,#FFD49C,#E08A2E)'}};
+function sideVals(self){
+  const sec=self.state.sec, accent=SEC[sec].color;
+  const sections=['manga','anime','movies','novels'].map(k=>({label:SEC[k].label,short:k==='movies'?'Movies':SEC[k].label,cls:k===sec?'sec on':'sec',tileBg:SEC[k].tile,glow:k===sec?'0 6px 18px -4px '+SEC[k].color:'none',isManga:k==='manga',isAnime:k==='anime',isMovies:k==='movies',isNovels:k==='novels',pick:()=>self.setState({sec:k})}));
+  const reading=sec==='manga'||sec==='novels';
+  const cats=(reading?['Reading','Plan to read','Finished','✦ New chapters']:['Watching','Plan to watch','Completed','✦ Airing']).map((n,i)=>({name:n,n:[24,61,140,12][i],color:['#7FE0B0','#8E8BAE','#5FA0D8',accent][i]}));
+  return {accent,accentSoft:accent+'40',sections,cats,catsOpen:self.state.catsOpen!==false,toggleCats:()=>self.setState({catsOpen:self.state.catsOpen===false}),catChevron:self.state.catsOpen===false?'transform:rotate(-90deg)':'',updates:'4'};
+}
+
+class Component extends DCLogic {
+  constructor(p){super(p);this.state=Object.assign({sec:'movies',catsOpen:true},{st:0});}
+  renderVals(){
+    const side=sideVals(this); const accent=side.accent;
+    const cg=['#4FD1C5,#1E1F55','#5FA0D8,#1B2A4A','#E0A34A,#3B2350','#7CD8B0,#16243A','#9FD8E0,#2A3A5E','#FF8A5F,#3A1E4E','#8B7CFF,#2A2B6E'];
+    const cast=cg.map((c,i)=>({bg:'linear-gradient(135deg,'+c+')',name:'[Actor '+(i+1)+']',role:i===0?'Director':'[Role]'}));
+    const similar=cg.slice(0,6).map((c,i)=>({bg:'linear-gradient(160deg,'+c+')',title:'[Movie '+(i+1)+']'}));
+    const S=[['JF','#00A4DC','Your Jellyfin','Direct play · 2160p · 24 GB','4K HDR','#FFC27A','#0B0A1C'],['TB','#2C7A5B','TorBox ⚡','Cached · instant','1080p','rgba(255,255,255,.12)','#fff'],['A','#6F4BD8','Add-on A','HLS · 5.1 audio','1080p','rgba(255,255,255,.12)','#fff'],['P','#C2416B','Plugin B','2 servers · subtitles','720p','rgba(255,255,255,.08)','#C9C6E4'],['T','#3A3866','Torrent','42 seeds · 3.1 GB','1080p','rgba(255,255,255,.12)','#fff']];
+    const streams=S.map((s,i)=>({icon:s[0],iconBg:s[1],name:s[2],meta:s[3],q:s[4],qBg:s[5],qFg:s[6],cls:i===this.state.st?'stream on':'stream',pick:()=>this.setState({st:i})}));
+    return Object.assign(side,{cast,similar,streams});
+  }
+}
+</script>
+</body>
+</html>

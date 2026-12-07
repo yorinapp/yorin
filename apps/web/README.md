@@ -11,6 +11,7 @@ requests at runtime (fonts and images are self-hosted).
 | `/changelog` | Release notes from the iOS, Android and desktop repos in one timeline, filterable by platform |
 | `/guides/suwayomi` | Setting up a Suwayomi server for Android extensions (linked from the apps' Add server screens) |
 | `/privacy`, `/legal` | Privacy and disclaimer |
+| `/features` | What each app can do, from `src/lib/features.ts` |
 | `/credits` | Authors and licences of every work shown in the screenshots |
 | `/404` | Becomes `404.html`, which the Worker serves for unknown paths (`not_found_handling`) |
 | `/sitemap.xml` | Generated from the route files (every page but `/404`); `robots.txt`, `site.webmanifest`, `_headers` live in `static/` |
