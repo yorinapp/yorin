@@ -15,6 +15,7 @@
     width = 520,
     dismissible = true,
     padded = true,
+    height,
     onclose,
     children,
   }: {
@@ -23,6 +24,8 @@
     width?: number;
     dismissible?: boolean;
     padded?: boolean;
+    /** A fixed height (a CSS length, e.g. `80vh`) for large sheets with their own scrolling parts. */
+    height?: string;
     onclose?: () => void;
     children: Snippet;
   } = $props();
@@ -83,6 +86,8 @@
         aria-label={label}
         tabindex="-1"
         style:--w="{width}px"
+        style:--h={height}
+        class:sized={!!height}
         transition:pop
         onkeydown={trap}
       >
@@ -124,6 +129,11 @@
     box-shadow:
       var(--shadow-3),
       0 0 0 0.5px var(--color-separator);
+  }
+  .sheet.sized {
+    height: min(var(--h), calc(100vh - clamp(40px, 8vh, 64px)));
+    max-height: none;
+    overflow: hidden;
   }
   .sheet:focus-visible {
     outline: none;

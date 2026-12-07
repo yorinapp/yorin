@@ -10,7 +10,6 @@
   import IconButton from '$lib/ds/components/IconButton.svelte';
   import IconSquare from '$lib/ds/components/IconSquare.svelte';
   import SearchField from '$lib/ds/components/SearchField.svelte';
-  import Segmented from '$lib/ds/components/Segmented.svelte';
   import Skeleton from '$lib/ds/components/Skeleton.svelte';
   import Toggle from '$lib/ds/components/Toggle.svelte';
   import { contextMenu, type MenuItem } from '$lib/ds/components/contextmenu.svelte';
@@ -54,6 +53,7 @@
   import {
     addonItem,
     addonsFor,
+    asTab,
     forKind,
     isOrphan,
     itemKey,
@@ -66,17 +66,23 @@
     repoItem,
     runRemoval,
     sameRepo,
+    sectionsOf,
     serverItem,
+    sourceTotals,
     suwayomiTitleCounts,
     validateRepoUrl,
     type ManageItem,
     type ManageKind,
+    type ManageTab,
     type RemovalPlan,
   } from './manage';
+  import { sourceSummary } from './summary.svelte';
 
   /**
-   * Manage sources (same concept on iOS and Android): one page per library kind with Repositories, Installed
-   * sources, Add-ons and Plugins (anime, Movies & TV), Servers and Available, each searchable and collapsible.
+   * Manage sources (same concept on iOS and Android). The All tab (what the sidebar's Sources item opens) shows every
+   * section's servers as cards, installed sources and add-ons, and repositories together, each marked with its
+   * section's dot. One tab per library kind has Repositories (with the add field), Installed sources, Add-ons and
+   * Plugins (anime, Movies & TV), Servers and Available, each searchable and collapsible.
    * Everything added can be removed from its row, its right-click menu, or a multi-selection ("Remove N").
    * Removing a repo offers to remove the sources it brought in; removing a server forgets it and its sources;
    * library titles always stay.
@@ -84,14 +90,16 @@
   type Section = 'repos' | 'installed' | 'addons' | 'plugins' | 'servers' | 'available';
 
   // ── Tab, search, sections ─────────────────────────────────────────────────────────────────────
-  const kindOptions = $derived(
-    modes
-      .filter((m) => settings.value.enabledModes[m.id] || m.id === settings.value.mode)
-      .map((m) => ({ value: m.id as ManageKind, label: m.label })),
+  const kindModes = $derived(
+    modes.filter((m) => settings.value.enabledModes[m.id] || m.id === settings.value.mode),
   );
-  const asKind = (v: string | null): ManageKind | null =>
-    v === 'manga' || v === 'anime' || v === 'movies' ? v : null;
-  let kind = $state<ManageKind>(asKind(page.url.searchParams.get('kind')) ?? settings.value.mode);
+  let kind = $state<ManageTab>(asTab(page.url.searchParams.get('kind')) ?? initialTab(page.url));
+  /** No ?kind=: All, unless the link points at a section that only a kind's tab has. */
+  function initialTab(url: typeof page.url): ManageTab {
+    return url.searchParams.has('section') || url.searchParams.has('tab') || url.searchParams.has('add')
+      ? settings.value.mode
+      : 'all';
+  }
   let query = $state('');
 
   const OPEN_KEY = 'yorin.manageSources.open';
@@ -132,8 +140,9 @@
     servers: 'servers',
   };
   function applyParams(url: typeof page.url) {
-    const k = asKind(url.searchParams.get('kind'));
+    const k = asTab(url.searchParams.get('kind'));
     if (k && k !== kind) kind = k;
+    else if (!k && kind === 'all' && initialTab(url) !== 'all') kind = initialTab(url);
     const sec = sectionOf[url.searchParams.get('section') ?? url.searchParams.get('tab') ?? ''];
     if (sec) reveal(sec);
     if (url.searchParams.has('add')) queueMicrotask(() => repoInput?.focus());
@@ -244,11 +253,14 @@
   });
 
   // ── What the current tab shows ────────────────────────────────────────────────────────────────
+  const isAll = $derived(kind === 'all');
   const isManga = $derived(kind === 'manga');
   const domain = $derived(isManga ? 'manga' : 'media');
-  const loaded = $derived(isManga ? !!mangaExts : !!mediaExts);
-  const loadError = $derived(isManga ? mangaError : mediaError);
+  const loaded = $derived(isAll ? !!mangaExts && !!mediaExts : isManga ? !!mangaExts : !!mediaExts);
+  const loadError = $derived(isAll ? (mangaError ?? mediaError) : isManga ? mangaError : mediaError);
   const repos = $derived<(Repo | MediaRepo)[]>((isManga ? mangaRepos : mediaRepos) ?? []);
+  const reposOf = (dom: 'manga' | 'media'): (Repo | MediaRepo)[] =>
+    (dom === 'manga' ? mangaRepos : mediaRepos) ?? [];
 
   const mangaInstalled = $derived((mangaExts ?? []).filter((e) => e.installed));
   const mediaInstalled = $derived((mediaExts ?? []).filter((e) => e.installed));
@@ -261,14 +273,17 @@
   const q = $derived(query.trim());
   const shownRepos = $derived(repos.filter((r) => matches(q, r.name, r.url)));
   const local = $derived(mangaSrcs.find((s) => s.isLocal));
-  const showLocal = $derived(isManga && !!local && matches(q, 'Local', 'comics on this computer'));
+  const showLocal = $derived((isManga || isAll) && !!local && matches(q, 'Local', 'comics on this computer'));
+  /** All: every repository, manga and media (plugin repositories are listed with them). */
+  const shownMangaRepos = $derived((mangaRepos ?? []).filter((r) => matches(q, r.name, r.url)));
+  const shownMediaRepos = $derived((mediaRepos ?? []).filter((r) => matches(q, r.name, r.url)));
 
   const kindMangaInstalled = $derived(
     mangaInstalled.filter((e) =>
       matches(q, e.name, langName(e.lang), e.pkg, ...e.sources.map((s) => s.name)),
     ),
   );
-  const kindMediaAll = $derived((mediaExts ?? []).filter((e) => forKind(e, kind)));
+  const kindMediaAll = $derived((mediaExts ?? []).filter((e) => kind === 'all' || forKind(e, kind)));
   const kindMediaInstalled = $derived(
     kindMediaAll.filter((e) => e.installed && matches(q, e.name, langName(e.lang), e.types.join(' '))),
   );
@@ -289,7 +304,7 @@
     mediaAvailable.filter((e) => matches(q, e.name, langName(e.lang), e.types.join(' '))),
   );
 
-  const kindAddons = $derived(addonsFor(addons ?? [], kind));
+  const kindAddons = $derived(addonsFor(addons ?? [], kind === 'all' ? 'anime' : kind));
   const shownAddons = $derived(kindAddons.filter((a) => matches(q, a.name, a.host, a.description)));
 
   const shownPlugins = $derived(
@@ -317,15 +332,55 @@
   let expanded = $state<Record<string, boolean>>({});
   const isExpanded = (id: string) => expanded[id] ?? !!q;
 
-  const updates = $derived(
-    isManga
-      ? mangaInstalled.filter((e) => e.hasUpdate)
-      : kindMediaAll.filter((e) => e.installed && e.hasUpdate),
+  const updates = $derived<(ExtensionInfo | MediaExtension)[]>(
+    isAll
+      ? [...mangaInstalled, ...mediaInstalled].filter((e) => e.hasUpdate)
+      : isManga
+        ? mangaInstalled.filter((e) => e.hasUpdate)
+        : kindMediaAll.filter((e) => e.installed && e.hasUpdate),
   );
 
+  // ── Tabs, totals ──────────────────────────────────────────────────────────────────────────────
+  const serverCount = $derived((suwayomi?.length ?? 0) + (mediaServers?.length ?? 0) + (shares?.length ?? 0));
+  const repoCount = $derived((mangaRepos?.length ?? 0) + (mediaRepos?.length ?? 0) + (plugins?.length ?? 0));
+  const tabCount = (t: ManageTab) =>
+    t === 'manga'
+      ? mangaInstalled.length + (local ? 1 : 0)
+      : t === 'all'
+        ? mangaInstalled.length + (local ? 1 : 0) + mediaInstalled.length + (addons?.length ?? 0)
+        : mediaInstalled.filter((e) => forKind(e, t)).length + (addons?.length ?? 0);
+  const tabs = $derived<{ value: ManageTab; label: string }[]>([
+    { value: 'all', label: 'All' },
+    ...kindModes.map((m) => ({ value: m.id as ManageTab, label: m.label })),
+  ]);
+  let tabButtons: HTMLButtonElement[] = $state([]);
+  function tabKey(e: KeyboardEvent) {
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    const i = tabs.findIndex((t) => t.value === kind);
+    const next = (i + d + tabs.length) % tabs.length;
+    kind = tabs[next]!.value;
+    tabButtons[next]?.focus();
+  }
+  // Local is a row, not a source anyone added: the totals leave it out, as the sidebar does.
+  const sourceCount = $derived(tabCount('all') - (local ? 1 : 0));
+  const summaryLine = $derived(
+    [
+      `${sourceCount} ${sourceCount === 1 ? 'source' : 'sources'}`,
+      `${serverCount} ${serverCount === 1 ? 'server' : 'servers'}`,
+      `${repoCount} ${repoCount === 1 ? 'repository' : 'repositories'}`,
+    ].join(' · ') + ', for every section',
+  );
+  // The sidebar's Sources item follows what this page loaded.
+  $effect(() => {
+    if (!mangaExts || !mediaExts || !addons || !suwayomi || !mediaServers || !shares) return;
+    sourceSummary.set(sourceTotals([...mangaExts, ...mediaExts], addons.length, serverCount));
+  });
+
   /** "3 installed · 40 available" under a repo. */
-  function repoStats(url: string): string {
-    const list: { repoUrl: string; installed: boolean }[] = (isManga ? mangaExts : mediaExts) ?? [];
+  function repoStats(url: string, dom: 'manga' | 'media' = domain): string {
+    const list: { repoUrl: string; installed: boolean }[] = (dom === 'manga' ? mangaExts : mediaExts) ?? [];
     const mine = list.filter((e) => sameRepo(e.repoUrl, url));
     const inst = mine.filter((e) => e.installed).length;
     return `${inst} installed · ${mine.length - inst} available`;
@@ -357,24 +412,41 @@
     selecting = false;
   }
   /** Every removable row that is shown right now. */
-  const shownItems = $derived([
-    ...(isOpen('repos') ? shownRepos.map((r) => repoItem(domain, r)) : []),
-    ...(isOpen('installed')
-      ? isManga
-        ? kindMangaInstalled.map(mangaSourceItem)
-        : kindMediaInstalled.map(mediaSourceItem)
-      : []),
-    ...(!isManga && isOpen('addons') ? shownAddons.map(addonItem) : []),
-    ...(!isManga && isOpen('plugins') ? shownPlugins.map(pluginRepoItem) : []),
-    ...(isOpen('servers')
-      ? isManga
-        ? shownSuwayomi.map((s) => serverItem('suwayomi', s.serverId, s.name))
-        : [
-            ...shownMediaServers.map((s) => serverItem('jellyfin', s.sourceId, s.name)),
-            ...shownShares.map((s) => serverItem('share', s.sourceId, s.name)),
-          ]
-      : []),
-  ]);
+  const shownItems = $derived(isAll ? allShownItems() : kindShownItems());
+  /** All: every row on the overview. */
+  function allShownItems(): ManageItem[] {
+    return [
+      ...shownSuwayomi.map((s) => serverItem('suwayomi', s.serverId, s.name)),
+      ...shownMediaServers.map((s) => serverItem('jellyfin', s.sourceId, s.name)),
+      ...shownShares.map((s) => serverItem('share', s.sourceId, s.name)),
+      ...kindMangaInstalled.map(mangaSourceItem),
+      ...kindMediaInstalled.map(mediaSourceItem),
+      ...shownAddons.map(addonItem),
+      ...shownMangaRepos.map((r) => repoItem('manga', r)),
+      ...shownMediaRepos.map((r) => repoItem('media', r)),
+      ...shownPlugins.map(pluginRepoItem),
+    ];
+  }
+  function kindShownItems(): ManageItem[] {
+    return [
+      ...(isOpen('repos') ? shownRepos.map((r) => repoItem(domain, r)) : []),
+      ...(isOpen('installed')
+        ? isManga
+          ? kindMangaInstalled.map(mangaSourceItem)
+          : kindMediaInstalled.map(mediaSourceItem)
+        : []),
+      ...(!isManga && isOpen('addons') ? shownAddons.map(addonItem) : []),
+      ...(!isManga && isOpen('plugins') ? shownPlugins.map(pluginRepoItem) : []),
+      ...(isOpen('servers')
+        ? isManga
+          ? shownSuwayomi.map((s) => serverItem('suwayomi', s.serverId, s.name))
+          : [
+              ...shownMediaServers.map((s) => serverItem('jellyfin', s.sourceId, s.name)),
+              ...shownShares.map((s) => serverItem('share', s.sourceId, s.name)),
+            ]
+        : []),
+    ];
+  }
   const allShownSelected = $derived(shownItems.length > 0 && shownItems.every((i) => i.key in selected));
   function selectAllShown() {
     if (allShownSelected) {
@@ -490,9 +562,41 @@
     );
   async function updateAll() {
     for (const e of updates) {
-      if (isManga) await installManga(e as ExtensionInfo, 'Updated');
-      else await installMedia(e as MediaExtension);
+      if ('pkg' in e) await installManga(e, 'Updated');
+      else await installMedia(e);
     }
+  }
+  /** Add: a repository (on its kind's tab, field focused), an add-on, a plugin repository or a server. */
+  function focusRepo(k: ManageKind) {
+    kind = k;
+    setTimeout(() => {
+      reveal('repos');
+      repoInput?.focus();
+    }, 60);
+  }
+  function addMenu(ev: MouseEvent) {
+    const video = kind === 'anime' || kind === 'movies';
+    const items: MenuItem[] = [
+      ...(kind === 'all'
+        ? kindModes.map((m) => ({
+            label: `${m.label} repository…`,
+            icon: 'link',
+            run: () => focusRepo(m.id),
+          }))
+        : [{ label: 'Repository…', icon: 'link', run: () => focusRepo(kind as ManageKind) }]),
+      ...(isAll || video
+        ? [
+            { label: 'Stremio add-on…', icon: 'puzzle', run: () => (addOpen = true) },
+            { label: 'Plugin repository…', icon: 'wand', run: () => (pluginOpen = true) },
+          ]
+        : []),
+      {
+        label: isManga ? 'Suwayomi server…' : 'Server or shared folder…',
+        icon: 'server',
+        run: () => openAddServer(),
+      },
+    ];
+    openMenu(ev, items);
   }
 
   // ── Repos ─────────────────────────────────────────────────────────────────────────────────────
@@ -601,7 +705,7 @@
   let serverKind = $state<'jellyfin' | 'suwayomi'>('jellyfin');
   let serverPrefill = $state<MediaServer | MediaShare | SuwayomiServer | null>(null);
   function openAddServer(prefill: MediaServer | MediaShare | SuwayomiServer | null = null) {
-    serverKind = isManga ? 'suwayomi' : 'jellyfin';
+    serverKind = kind === 'manga' ? 'suwayomi' : 'jellyfin';
     serverPrefill = prefill;
     serverOpen = true;
   }
@@ -676,8 +780,16 @@
   {/if}
 {/snippet}
 
-{#snippet repoRow(r: Repo | MediaRepo)}
-  {@const item = repoItem(domain, r)}
+{#snippet dots(kinds: ManageKind[])}
+  {#if isAll}
+    <span class="dots" aria-label={kinds.map((k) => modes.find((m) => m.id === k)?.label).join(', ')}>
+      {#each kinds as k (k)}<span class="sdot" style:background="var(--mode-{k})"></span>{/each}
+    </span>
+  {/if}
+{/snippet}
+
+{#snippet repoRow(r: Repo | MediaRepo, dom: 'manga' | 'media' = domain)}
+  {@const item = repoItem(dom, r)}
   <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
   <div
     class="row"
@@ -690,17 +802,18 @@
     <span class="main">
       <span class="name">
         {r.name || r.url}
+        {@render dots(sectionsOf(dom))}
         {#if 'kind' in r && r.kind === 'zangetsu'}<span class="tag warn">Unverified</span>{/if}
       </span>
       <span class="sub" title={r.url}>{r.url.replace(/^https?:\/\//, '')}</span>
     </span>
-    <span class="meta">{repoStats(r.url)}</span>
+    <span class="meta">{repoStats(r.url, dom)}</span>
     {@render removeButton(item)}
   </div>
 {/snippet}
 
-{#snippet orphanTag(repoUrl: string)}
-  {#if isOrphan(repoUrl, repos)}
+{#snippet orphanTag(repoUrl: string, dom: 'manga' | 'media')}
+  {#if isOrphan(repoUrl, reposOf(dom))}
     <span class="tag" use:tooltip={{ text: 'Its repository was removed: it no longer gets updates.' }}>
       Repo removed
     </span>
@@ -734,7 +847,9 @@
             <Icon name="alert" size={11} stroke={2.4} /> Unverified
           </span>
         {/if}
-        {@render orphanTag(e.repoUrl)}
+        {@render orphanTag(e.repoUrl, 'manga')}
+        {#if e.hasUpdate}<span class="tag upd">Update</span>{/if}
+        {@render dots(['manga'])}
       </span>
       <span class="sub">
         {[
@@ -808,7 +923,9 @@
         {#if !e.verified}<span class="tag warn">Unverified</span>{/if}
         {#if e.nsfw}<span class="tag nsfw">18+</span>{/if}
         {#if e.broken}<span class="tag bad">Broken</span>{/if}
-        {@render orphanTag(e.repoUrl)}
+        {@render orphanTag(e.repoUrl, 'media')}
+        {#if e.hasUpdate}<span class="tag upd">Update</span>{/if}
+        {@render dots(sectionsOf('media', e.types))}
       </span>
       <span class="sub">
         {e.broken ??
@@ -866,6 +983,7 @@
       <span class="name">
         {a.name}
         {#if a.builtIn}<span class="tag">Built in</span>{/if}
+        {@render dots(['anime', 'movies'])}
         {#if a.returnsTorrents}<span
             class="tag"
             use:tooltip={{
@@ -908,7 +1026,7 @@
     {@render check(item)}
     <span class="repo-ic"><Icon name="wand" size={18} /></span>
     <span class="main">
-      <span class="name">{r.name}</span>
+      <span class="name">{r.name} {@render dots(sectionsOf('plugin'))}</span>
       <span class="sub">
         {[
           r.format === 'skystream' ? 'SkyStream' : 'Nuvio',
@@ -1111,25 +1229,56 @@
   <div class="list"><div class="row"><span class="sub">{text}</span></div></div>
 {/snippet}
 
-<Page title="Sources" eyebrow="Manage">
-  {#snippet actions()}
-    <Segmented label="Library" bind:value={kind} options={kindOptions} />
-  {/snippet}
+{#snippet serverCard(
+  item: ManageItem,
+  icon: string,
+  color: string,
+  kindName: string,
+  status: string,
+  tone: string,
+  href: string | null,
+  menu: MenuItem[],
+  signIn: (() => void) | null,
+)}
+  <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+  <div
+    class="card srv"
+    class:sel={isSel(item.key)}
+    class:link={!selecting && !!href}
+    use:contextMenu={() => itemMenu(item, menu)}
+    onclick={(e) => rowClick(e, item, href ? () => void goto(href) : undefined)}
+  >
+    <span class="srv-top">
+      {@render check(item)}
+      <IconSquare {icon} {color} size={36} />
+      <span class="main">
+        {#if href && !selecting}
+          <a class="name srv-name" {href}>{item.name}</a>
+        {:else}
+          <span class="name">{item.name}</span>
+        {/if}
+        <span class="sub">{kindName}</span>
+      </span>
+      {@render removeButton(item)}
+    </span>
+    <span class="srv-foot">
+      <span class="status {tone}"><span class="sdot"></span>{status}</span>
+      {@render dots(sectionsOf(item.domain))}
+      {#if signIn && !selecting}
+        <Button size="sm" variant="mode" onclick={signIn}>Sign in</Button>
+      {/if}
+    </span>
+  </div>
+{/snippet}
 
-  <div class="toolbar">
-    <div class="search">
-      <SearchField bind:value={query} placeholder="Find a repo, source, add-on or server" />
-    </div>
-    {#if updates.length > 1 && !selecting}
-      <Button variant="secondary" icon="download" onclick={updateAll}>Update all · {updates.length}</Button>
-    {/if}
+<Page title="Sources" subtitle={loaded ? summaryLine : 'Loading…'}>
+  {#snippet actions()}
     {#if selecting}
       <Button variant="ghost" onclick={selectAllShown}>
         {allShownSelected ? 'Select none' : 'Select all'}
       </Button>
       <Button variant="secondary" onclick={clearSel}>Done</Button>
     {:else}
-      <Button variant="ghost" icon="square-check" onclick={() => (selecting = true)}>Select</Button>
       <IconButton
         icon="refresh"
         label="Check repos for updates"
@@ -1141,13 +1290,171 @@
           refreshing = false;
         }}
       />
+      <Button variant="secondary" icon="square-check" onclick={() => (selecting = true)}>Select</Button>
+      <Button variant="mode" icon="plus" trailingIcon="chevron-down" onclick={addMenu}>Add</Button>
     {/if}
+  {/snippet}
+
+  <div class="toolbar">
+    <div class="tabs" role="tablist" aria-label="Section" tabindex="-1" onkeydown={tabKey}>
+      {#each tabs as t, i (t.value)}
+        <button
+          bind:this={tabButtons[i]}
+          type="button"
+          role="tab"
+          class="tab"
+          class:on={kind === t.value}
+          aria-selected={kind === t.value}
+          tabindex={kind === t.value ? 0 : -1}
+          style:--tab-c={t.value === 'all' ? 'var(--color-text)' : `var(--mode-${t.value})`}
+          onclick={() => (kind = t.value)}
+        >
+          {#if t.value !== 'all'}<span class="sdot"></span>{/if}
+          {t.label}
+          {#if loaded}<span class="tn tabular">{tabCount(t.value)}</span>{/if}
+        </button>
+      {/each}
+    </div>
+    <div class="search">
+      <SearchField bind:value={query} placeholder="Filter by name, language, repo" />
+    </div>
   </div>
+
+  {#if updates.length && !selecting && !loadError}
+    <div class="banner" role="status">
+      <span class="b-ic"><Icon name="download" size={18} stroke={2.2} /></span>
+      <span class="b-text">
+        {updates.length === 1
+          ? `${updates[0]!.name} has an update`
+          : `${updates.length} sources have updates`}
+      </span>
+      <Button variant="secondary" onclick={updateAll}>
+        {updates.length === 1 ? 'Update' : 'Update all'}
+      </Button>
+    </div>
+  {/if}
 
   {#if loadError}
     <EmptyState icon="alert" title="Couldn't load the sources" message={loadError}>
       {#snippet actions()}<Button variant="primary" onclick={() => loadAll(true)}>Try again</Button>{/snippet}
     </EmptyState>
+  {:else if isAll}
+    <div class="overview">
+      <section class="block" id="ms-servers">
+        <h2 class="sh">Servers <span class="sn tabular">{serverCount}</span></h2>
+        {#if !suwayomi || !mediaServers || !shares}
+          {@render skeleton()}
+        {:else}
+          <div class="cards">
+            {#each shownSuwayomi as sv (sv.serverId)}
+              {@render serverCard(
+                serverItem('suwayomi', sv.serverId, sv.name),
+                'server',
+                'orange',
+                `Suwayomi · ${suwayomiSources(sv).length} sources`,
+                sv.signedIn ? 'Connected' : 'Signed out',
+                sv.signedIn ? 'ok' : 'warn',
+                suwayomiHref(sv),
+                [
+                  { label: 'Read its sources again', icon: 'refresh', run: () => void refreshSuwayomi(sv) },
+                  ...(!sv.signedIn
+                    ? [{ label: 'Add again…', icon: 'user', run: () => openAddServer(sv) }]
+                    : []),
+                ],
+                sv.signedIn ? null : () => openAddServer(sv),
+              )}
+            {/each}
+            {#each [...shownMediaServers, ...shownShares] as s (s.sourceId)}
+              {@const share = shownShares.includes(s as MediaShare)}
+              {@const h = health(s.sourceId)}
+              {@render serverCard(
+                serverItem(share ? 'share' : 'jellyfin', s.sourceId, s.name),
+                share ? 'folder-tree' : 'server',
+                share ? 'blue' : s.kind === 'emby' ? 'green' : 'purple',
+                [s.kindName, s.host].filter(Boolean).join(' · '),
+                !s.signedIn ? 'Signed out' : h && !h.reachable ? "Can't reach" : h ? 'Online' : 'Signed in',
+                !s.signedIn ? 'warn' : h && !h.reachable ? 'bad' : 'ok',
+                s.signedIn ? (share ? shareHref(s) : serverHref(s)) : null,
+                [],
+                s.signedIn ? null : () => openAddServer(s),
+              )}
+            {/each}
+            {#if !selecting && !q}
+              <button type="button" class="card add" onclick={() => openAddServer()}>
+                <Icon name="plus" size={16} stroke={2.4} /> Add server
+              </button>
+            {/if}
+          </div>
+        {/if}
+      </section>
+
+      <div class="cols">
+        <section class="block" id="ms-installed">
+          <h2 class="sh">Installed <span class="sn tabular">{tabCount('all')}</span></h2>
+          {#if !loaded}
+            {@render skeleton()}
+          {:else if showLocal || kindMangaInstalled.length || kindMediaInstalled.length || shownAddons.length}
+            <div class="list">
+              {#if showLocal && local}
+                <a class="row link" href="/sources/{local.id}">
+                  {#if selecting}<span class="check placeholder"></span>{/if}
+                  <SourceIcon src={null} name="Local" local />
+                  <span class="main">
+                    <span class="name">Local {@render dots(['manga'])}</span>
+                    <span class="sub">Comics on this computer: .cbz, .zip and folders</span>
+                  </span>
+                  <Icon name="forward" size={16} class="chev" />
+                </a>
+              {/if}
+              {#each kindMangaInstalled as e (e.pkg)}{@render mangaRow(e)}{/each}
+              {#each kindMediaInstalled as e (e.sourceId)}{@render mediaRow(e)}{/each}
+              {#each shownAddons as a, i (a.key)}{@render addonRow(a, i)}{/each}
+            </div>
+          {:else}
+            {@render nothing(
+              q
+                ? `Nothing installed matches “${q}”.`
+                : 'Nothing installed yet. Get more sources from a section.',
+            )}
+          {/if}
+        </section>
+
+        <section class="block" id="ms-repos">
+          <h2 class="sh">Repositories <span class="sn tabular">{repoCount}</span></h2>
+          {#if !loaded}
+            {@render skeleton()}
+          {:else if shownMangaRepos.length || shownMediaRepos.length || shownPlugins.length}
+            <div class="list">
+              {#each shownMangaRepos as r (r.url)}{@render repoRow(r, 'manga')}{/each}
+              {#each shownMediaRepos as r (r.url)}{@render repoRow(r, 'media')}{/each}
+              {#each shownPlugins as r (r.url)}{@render pluginRepoRow(r)}{/each}
+            </div>
+          {:else}
+            {@render nothing(q ? `No repository matches “${q}”.` : 'No repositories yet.')}
+          {/if}
+          <div class="more">
+            <strong>Get more sources</strong>
+            <span>Add a repository, or install what your repositories offer, from each section's tab.</span>
+            <span class="more-links">
+              {#each kindModes as m (m.id)}
+                <button
+                  type="button"
+                  class="pill"
+                  style:--tab-c="var(--mode-{m.id})"
+                  onclick={() => {
+                    kind = m.id;
+                    setTimeout(() => reveal('available'), 60);
+                  }}
+                >
+                  <span class="sdot"></span>{m.label}
+                </button>
+              {/each}
+            </span>
+            <div class="find"><FindRepositories /></div>
+          </div>
+        </section>
+      </div>
+    </div>
   {:else}
     <div class="groups">
       <!-- Repositories -->
@@ -1586,23 +1893,265 @@
 />
 
 <style>
+  /* Section pills (All + one per section, with its colour dot and count) and the filter. */
   .toolbar {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: -6px;
+  }
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
     gap: 8px;
-    max-width: 920px;
-    margin-bottom: 18px;
+  }
+  .tab,
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 16px;
+    border: 1px solid var(--color-separator);
+    border-radius: var(--radius-pill);
+    background: var(--color-fill);
+    color: var(--color-text-2);
+    font-size: 13px;
+    font-weight: 700;
+    transition:
+      background var(--dur-base) var(--ease-out),
+      color var(--dur-base),
+      border-color var(--dur-base),
+      box-shadow var(--dur-slow) var(--ease-out),
+      transform var(--dur-lift) var(--ease-lift);
+  }
+  .tab:hover,
+  .pill:hover {
+    background: var(--color-fill-2);
+    color: var(--color-text);
+  }
+  .tab:active,
+  .pill:active {
+    transform: scale(0.97);
+  }
+  .tab.on {
+    background: color-mix(in srgb, var(--tab-c) 16%, var(--color-card));
+    border-color: color-mix(in srgb, var(--tab-c) 45%, transparent);
+    color: var(--color-text);
+    box-shadow: 0 8px 20px -12px var(--tab-c);
+  }
+  .tab .sdot,
+  .pill .sdot {
+    background: var(--tab-c);
+  }
+  .tn {
+    font-size: 11px;
+    opacity: 0.6;
+  }
+  .sdot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+  }
+  .dots {
+    display: inline-flex;
+    gap: 3px;
+  }
+  .dots .sdot {
+    width: 7px;
+    height: 7px;
   }
   .search {
     flex: 1;
-    max-width: 420px;
-    margin-right: auto;
+    min-width: 240px;
+    max-width: 380px;
+    margin-left: auto;
+  }
+  /* Updates waiting: one warm card with Update all. */
+  .banner {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 16px;
+    border-radius: var(--radius-md);
+    background: linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--mode-accent) 18%, transparent),
+      color-mix(in srgb, var(--mode-accent) 6%, transparent)
+    );
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mode-accent) 32%, transparent);
+    animation: yorin-fade-up var(--dur-page) var(--ease-out);
+  }
+  .b-ic {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    background: var(--mode-accent);
+    color: var(--mode-on, #fff);
+    flex: none;
+  }
+  .b-text {
+    flex: 1;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  /* All: servers as cards, then installed and repositories side by side. */
+  .overview {
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+    padding-bottom: 72px;
+  }
+  .block {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+  .sh {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .sn {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-text-3);
+  }
+  .cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 22px;
+    align-items: start;
+  }
+  @media (max-width: 1180px) {
+    .cols {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 14px;
+  }
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 112px;
+    padding: 14px;
+    border-radius: var(--radius-lg);
+    background: var(--color-card);
+    box-shadow: inset 0 0 0 1px var(--color-hairline);
+    transition:
+      transform var(--dur-lift) var(--ease-lift),
+      box-shadow var(--dur-slow) var(--ease-out),
+      background var(--dur-fast);
+  }
+  .card.link:hover {
+    transform: translateY(-3px);
+    box-shadow:
+      inset 0 0 0 1px var(--color-separator),
+      var(--glow-soft);
+  }
+  .card.sel {
+    background: color-mix(in srgb, var(--mode-accent) 10%, var(--color-card));
+  }
+  .srv-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .srv-name:hover {
+    text-decoration: underline;
+  }
+  .srv-foot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: auto;
+  }
+  .status {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .status .sdot {
+    background: currentColor;
+    box-shadow: 0 0 8px currentColor;
+  }
+  .status.ok {
+    color: var(--sys-green);
+  }
+  .status.warn {
+    color: var(--sys-orange);
+  }
+  .status.bad {
+    color: var(--sys-red);
+  }
+  .card.add {
+    align-items: center;
+    justify-content: center;
+    flex-direction: row;
+    gap: 8px;
+    border: 1.5px dashed var(--color-separator);
+    background: none;
+    box-shadow: none;
+    color: var(--color-text-2);
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .card.add:hover {
+    color: var(--color-text);
+    border-color: var(--mode-accent);
+    background: var(--color-hover);
+  }
+  .more {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 18px;
+    border-radius: var(--radius-lg);
+    background: linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--mode-anime) 18%, transparent),
+      color-mix(in srgb, var(--mode-movies) 10%, transparent)
+    );
+    box-shadow: inset 0 0 0 1px var(--color-hairline);
+  }
+  .more strong {
+    font-size: 15px;
+    font-weight: 800;
+  }
+  .more > span {
+    font-size: 13px;
+    color: var(--color-text-2);
+  }
+  .more-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .more .pill {
+    height: 30px;
+    padding: 0 12px;
+    font-size: 12px;
   }
   .groups {
     display: flex;
     flex-direction: column;
-    gap: 22px;
-    max-width: 920px;
+    gap: 26px;
+    max-width: 1100px;
     padding-bottom: 72px;
   }
   .list {
@@ -1610,16 +2159,16 @@
     flex-direction: column;
     background: var(--color-card);
     border-radius: var(--radius-lg);
-    box-shadow: 0 0 0 0.5px var(--color-hairline);
+    box-shadow: inset 0 0 0 1px var(--color-hairline);
     overflow: hidden;
   }
   .row {
     display: flex;
     align-items: center;
     gap: 12px;
-    min-height: 60px;
-    padding: 8px 14px;
-    border-bottom: 0.5px solid var(--color-separator);
+    min-height: 62px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--color-hairline);
     /* Long lists: rows off screen skip layout and paint. */
     content-visibility: auto;
     contain-intrinsic-size: auto 60px;
@@ -1674,8 +2223,8 @@
     align-items: center;
     gap: 3px;
     height: 18px;
-    padding: 0 6px;
-    border-radius: 5px;
+    padding: 0 7px;
+    border-radius: var(--radius-pill);
     background: var(--color-fill);
     color: var(--color-text-2);
     font-size: 10.5px;
@@ -1688,9 +2237,17 @@
     background: color-mix(in srgb, var(--sys-red) 16%, transparent);
     color: var(--sys-red);
   }
-  .warn {
+  .tag.warn {
     background: color-mix(in srgb, var(--sys-orange) 18%, transparent);
     color: var(--sys-orange);
+  }
+  .tag.upd {
+    background: var(--mode-accent);
+    color: var(--mode-on, #fff);
+    font-weight: 800;
+    text-transform: uppercase;
+    font-size: 9.5px;
+    letter-spacing: 0.04em;
   }
   .warnText {
     color: var(--sys-orange);
@@ -1717,7 +2274,7 @@
   .repo-ic {
     width: 36px;
     height: 36px;
-    border-radius: 10px;
+    border-radius: 12px;
     display: grid;
     place-items: center;
     background: var(--color-fill);
@@ -1753,7 +2310,7 @@
     gap: 10px;
     height: 40px;
     padding: 0 14px;
-    border-radius: 11px;
+    border-radius: 12px;
     background: var(--color-fill);
     color: var(--color-text-2);
     transition: box-shadow var(--dur-fast);

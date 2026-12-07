@@ -104,23 +104,32 @@
     align-items: center;
     gap: 6px;
   }
+  .shelf h2 {
+    font-size: 22px;
+    font-weight: 700;
+  }
   .all {
+    margin-right: 4px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: var(--color-fill);
+    box-shadow: inset 0 0 0 1px var(--color-separator);
     font-size: 13px;
     font-weight: 600;
-    color: var(--color-accent-text);
-    margin-right: 6px;
+    color: var(--color-text);
+    transition: background var(--dur-fast);
   }
   .all:hover {
-    text-decoration: underline;
+    background: var(--color-fill-2);
   }
   .track {
     display: flex;
     overflow-x: auto;
     scroll-snap-type: x proximity;
     scrollbar-width: none;
-    /* Room for hover lift and focus rings without clipping. */
-    margin: -12px calc(var(--page-x) * -1) -8px;
-    padding: 12px var(--page-x) 8px;
+    /* Room for hover lift, glow and focus rings without clipping. */
+    margin: -14px calc(var(--page-x) * -1) -22px;
+    padding: 14px var(--page-x) 22px;
     scroll-padding: 0 var(--page-x);
   }
   .track::-webkit-scrollbar {

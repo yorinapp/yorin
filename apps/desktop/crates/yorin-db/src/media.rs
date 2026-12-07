@@ -161,6 +161,16 @@ pub fn media(conn: &Connection, id: i64) -> Result<Option<MediaRow>> {
         .optional()?)
 }
 
+/// When an episode of the title was last watched (epoch ms), if ever.
+pub fn last_seen(conn: &Connection, media_id: i64) -> Result<Option<i64>> {
+    Ok(conn.query_row(
+        "SELECT MAX(h.last_seen) FROM media_history h JOIN media_episode e ON e._id = h.episode_id \
+         WHERE e.media_id = ?",
+        [media_id],
+        |r| r.get::<_, Option<i64>>(0),
+    )?)
+}
+
 pub fn media_by_url(conn: &Connection, source_id: i64, url: &str) -> Result<Option<MediaRow>> {
     Ok(conn
         .query_row(

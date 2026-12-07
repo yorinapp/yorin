@@ -43,6 +43,25 @@ export async function saveSettings(value: unknown): Promise<void> {
   if (isTauri) await (await bindings()).settingsSave(json);
 }
 
+/**
+ * Calls `run` when the core changed the settings file: a restored backup or another desktop's newer settings from
+ * folder sync. Returns the unsubscribe. Nothing in the browser.
+ */
+export async function onSettingsChanged(run: () => void): Promise<() => void> {
+  if (!isTauri) return () => {};
+  const { listen } = await import('@tauri-apps/api/event');
+  return listen('settings-changed', () => run());
+}
+
+/** Refreshes the first-paint copy without writing the file (that would count as a change made here). */
+export function cacheSettings(value: unknown) {
+  try {
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(value));
+  } catch {
+    /* private mode */
+  }
+}
+
 export function cachedSettings(): unknown {
   try {
     const raw = localStorage.getItem(LOCAL_KEY);

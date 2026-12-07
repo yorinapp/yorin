@@ -24,6 +24,8 @@ export function tokensCss(): string {
   v('ease-out', motion.easeOut);
   v('ease-in-out', motion.easeInOut);
   v('ease-spring', motion.spring);
+  v('ease-lift', motion.lift);
+  v('dur-lift', motion.durLift);
   for (const [k, val] of Object.entries(layout)) v(`layout-${k}`, `${val}px`);
   const theme = (vars: Record<string, string>) => Object.entries(vars).map(([k, val]) => `  --${k}: ${val};`);
   return [

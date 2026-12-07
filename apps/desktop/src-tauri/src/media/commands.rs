@@ -28,8 +28,9 @@ use yorin_stremio::{addons, anime, library as slib, models::Ref, routes, AddonRe
 
 use super::quick::{QualityPref, ReleaseKey};
 use super::{
-    anilist, anime_detect, jellyfin, nuvio, people, people::SeasonArt, shares, subfiles, subtitlecat, torbox,
-    MediaState, Offer, Resolved, Session,
+    anilist, anime_detect, jellyfin, nuvio, people,
+    people::{SeasonArt, TitleInfo},
+    shares, subfiles, subtitlecat, torbox, MediaState, Offer, Resolved, Session,
 };
 use crate::{
     commands::AppError,
@@ -52,8 +53,63 @@ fn sid(s: &str) -> Result<i64, AppError> {
         .map_err(|_| AppError::NotFound(format!("Invalid source id {s}")))
 }
 
+/// A remote image through `yorin://img` (the built app's CSP allows no remote hosts; `tauri dev` serves the page
+/// from Vite without that CSP, so raw URLs only ever worked there). A URL that is already `…img?u=` is unwrapped
+/// and wrapped again, so one stored by an older build (or on another platform, whose image route has another
+/// base) still loads.
 fn img(u: Option<&str>) -> Option<String> {
-    img_url(u)
+    img_url(unwrap_img(u).as_deref())
+}
+
+/// The same image in the size a big poster needs: the add-ons and AniList hand out card-sized art (Cinemeta's
+/// `poster/small` is 300 px wide, AniList's `cover/medium` 230 px), which the title page's poster blew up.
+fn hd_poster(u: Option<&str>) -> Option<String> {
+    let u = unwrap_img(u)?;
+    for (small, big) in [
+        ("images.metahub.space/poster/small/", "images.metahub.space/poster/large/"),
+        ("images.metahub.space/poster/medium/", "images.metahub.space/poster/large/"),
+        ("/anilistcdn/media/anime/cover/small/", "/anilistcdn/media/anime/cover/large/"),
+        ("/anilistcdn/media/anime/cover/medium/", "/anilistcdn/media/anime/cover/large/"),
+    ] {
+        if u.contains(small) {
+            return Some(u.replacen(small, big, 1));
+        }
+    }
+    Some(tmdb_size(&u, "w780"))
+}
+
+/// A backdrop in full size (Cinemeta's `background/small` is 480 px wide; TMDB's `w300`/`w780` are thumbnails).
+fn hd_backdrop(u: Option<&str>) -> Option<String> {
+    let u = unwrap_img(u)?;
+    if u.contains("images.metahub.space/background/small/") {
+        return Some(u.replacen("/background/small/", "/background/medium/", 1));
+    }
+    Some(tmdb_size(&u, "original"))
+}
+
+/// `image.tmdb.org/t/p/w185/x.jpg` → `…/t/p/{size}/x.jpg` (only `w…` sizes; `original` stays).
+fn tmdb_size(u: &str, size: &str) -> String {
+    const BASE: &str = "image.tmdb.org/t/p/";
+    let Some(at) = u.find(BASE) else {
+        return u.to_string();
+    };
+    let rest = &u[at + BASE.len()..];
+    match rest.split_once('/') {
+        Some((current, path)) if current.starts_with('w') && current[1..].chars().all(|c| c.is_ascii_digit()) => {
+            format!("{}{size}/{path}", &u[..at + BASE.len()])
+        }
+        _ => u.to_string(),
+    }
+}
+
+/// Cast photos through `yorin://img` (see [`img`]), applied when the page reads them, so stored data is covered.
+fn proxied_cast(cast: Vec<CastMember>) -> Vec<CastMember> {
+    cast.into_iter()
+        .map(|c| CastMember {
+            photo_url: img(c.photo_url.as_deref()),
+            ..c
+        })
+        .collect()
 }
 
 pub(super) fn img_of(u: Option<&str>) -> Option<String> {
@@ -974,7 +1030,7 @@ pub struct Link {
     pub url: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 pub struct Rating {
     pub value: f64,
     pub source: String,
@@ -1016,13 +1072,22 @@ pub(super) struct StoredMeta {
     pub(super) writers: Vec<String>,
     #[serde(default)]
     pub(super) seasons: Vec<SeasonArt>,
-    /// `META_VERSION` when written; an older row is fetched again once (it lacks cast photos, logo, season art).
+    /// Full-size poster and backdrop for the page (the `media` columns keep the card-sized art).
+    #[serde(default)]
+    pub(super) poster_url: Option<String>,
+    #[serde(default)]
+    pub(super) backdrop_url: Option<String>,
+    /// The info panel's facts (format, dates, scores, next episode…).
+    #[serde(default)]
+    pub(super) info: TitleInfo,
+    /// `META_VERSION` when written; an older row is fetched again once (it lacks cast photos, logo, season art,
+    /// full-size art and the info panel's facts).
     #[serde(default)]
     pub(super) version: u32,
 }
 
 /// Bumped when `StoredMeta` gains data an earlier fetch didn't store.
-pub(super) const META_VERSION: u32 = 2;
+pub(super) const META_VERSION: u32 = 3;
 
 #[derive(Debug, Clone, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -1063,6 +1128,50 @@ pub struct MediaDetails {
     pub seasons: Vec<SeasonArt>,
     /// Fetched before the page stored cast photos, logos and season art: the page fetches it again once, quietly.
     pub meta_stale: bool,
+    /// The info panel's facts; only what a service answered is set.
+    pub info: TitleInfo,
+    /// When it was added to the library (epoch ms; 0 when it is not in the library).
+    pub date_added: f64,
+    /// When an episode was last watched (epoch ms).
+    pub last_watched_at: Option<f64>,
+}
+
+/// The title's pages on other sites: the stored ones, then one per known id (AniList, MyAnimeList, IMDb, TMDB,
+/// Trakt, Kitsu), one per site.
+fn site_links(kind: MediaKind, stored: Vec<Link>, ids: &HashMap<String, String>) -> Vec<Link> {
+    let tv = if kind == MediaKind::Movie { "movie" } else { "tv" };
+    let id = |k: &str| ids.get(k).map(|v| v.trim()).filter(|v| !v.is_empty());
+    let known = [
+        ("AniList", id("anilist").map(|i| format!("https://anilist.co/anime/{i}"))),
+        ("MyAnimeList", id("mal").map(|i| format!("https://myanimelist.net/anime/{i}"))),
+        ("IMDb", id("imdb").map(|i| format!("https://www.imdb.com/title/{i}/"))),
+        ("TMDB", id("tmdb").map(|i| format!("https://www.themoviedb.org/{tv}/{i}"))),
+        (
+            "Trakt",
+            id("imdb")
+                .filter(|_| kind != MediaKind::Anime)
+                .map(|i| format!("https://trakt.tv/search/imdb/{i}")),
+        ),
+        ("Kitsu", id("kitsu").map(|i| format!("https://kitsu.app/anime/{i}"))),
+    ];
+    let mut out: Vec<Link> = vec![];
+    for (label, url) in known {
+        if let Some(url) = url {
+            out.push(Link {
+                label: label.into(),
+                url,
+            });
+        }
+    }
+    for l in stored {
+        match out.iter_mut().find(|x| x.label == l.label) {
+            // A stored link for the same site wins only when no id said where it is.
+            Some(_) => {}
+            None => out.push(l),
+        }
+    }
+    out.retain(|l| l.url.starts_with("https://") || l.url.starts_with("http://"));
+    out
 }
 
 fn status_text(status: i64) -> Option<String> {
@@ -1100,8 +1209,14 @@ pub async fn media_details(state: St<'_>, id: u32) -> Result<MediaDetails, AppEr
         .unwrap_or_default();
     let external_ids: HashMap<String, String> = db::external_ids(&conn, m.id)?.into_iter().collect();
     let category_ids = db::category_ids(&conn, m.id)?;
+    let last_watched_at = db::last_seen(&conn, m.id)?.map(|t| t as f64);
     drop(conn);
-    Ok(MediaDetails {
+    let links = site_links(m.kind, meta.links, &external_ids);
+    let mut info = meta.info;
+    if info.ratings.is_empty() {
+        info.ratings.extend(meta.rating.clone());
+    }
+    Ok(proxied_details(MediaDetails {
         id,
         kind: m.kind,
         provider: provider_of(&state, m.source_id),
@@ -1122,26 +1237,46 @@ pub async fn media_details(state: St<'_>, id: u32) -> Result<MediaDetails, AppEr
         status: meta.status.clone().or_else(|| status_text(m.status)),
         year: m.year.map(|y| y as f64),
         year_range: meta.year_range,
-        thumbnail_url: img(m.thumbnail_url.as_deref()),
-        background_url: img(m.background_url.as_deref()),
+        // The big poster and the backdrop in full size; cards keep the stored card-sized art.
+        thumbnail_url: meta.poster_url.or_else(|| hd_poster(m.thumbnail_url.as_deref())),
+        background_url: meta.backdrop_url.or_else(|| hd_backdrop(m.background_url.as_deref())),
         studio: meta.studio,
         director: meta.director,
         runtime_minutes: meta.runtime_minutes,
         certification: None,
-        rating: meta.rating,
+        rating: meta.rating.or_else(|| info.ratings.first().cloned()),
         cast: meta.cast,
         facts: meta.facts,
-        links: meta.links,
+        links,
         trailer_url: meta.trailer_url,
         external_ids,
         favorite: m.favorite,
         category_ids,
         has_dub: meta.has_dub,
         initialized: m.initialized,
-        logo_url: img(meta.logo_url.as_deref()),
+        logo_url: meta.logo_url,
         directors: meta.directors,
         writers: meta.writers,
-        seasons: meta
+        seasons: meta.seasons,
+        meta_stale: m.initialized
+            && meta.version < META_VERSION
+            && !jellyfin::is_server(&state, m.source_id)
+            && !shares::is_share(&state, m.source_id),
+        info,
+        date_added: if m.favorite { m.date_added as f64 } else { 0.0 },
+        last_watched_at,
+    }))
+}
+
+/// Every image of the page through `yorin://img`, as the command hands it over: whatever was stored (raw, or
+/// wrapped by an older build) comes out loadable under the built app's CSP.
+fn proxied_details(d: MediaDetails) -> MediaDetails {
+    MediaDetails {
+        thumbnail_url: img(d.thumbnail_url.as_deref()),
+        background_url: img(d.background_url.as_deref()),
+        logo_url: img(d.logo_url.as_deref()),
+        cast: proxied_cast(d.cast),
+        seasons: d
             .seasons
             .into_iter()
             .map(|s| SeasonArt {
@@ -1149,11 +1284,22 @@ pub async fn media_details(state: St<'_>, id: u32) -> Result<MediaDetails, AppEr
                 ..s
             })
             .collect(),
-        meta_stale: m.initialized
-            && meta.version < META_VERSION
-            && !jellyfin::is_server(&state, m.source_id)
-            && !shares::is_share(&state, m.source_id),
-    })
+        ..d
+    }
+}
+
+/// The AniList entry behind an anime from the add-ons: a stored id, else ani.zip by the Kitsu id in its Stremio id.
+/// (An IMDb id names the whole show, AniList a season: no guess from it.)
+async fn anime_anilist_id(state: &MediaState, id: i64, stremio_id: &str) -> Option<i64> {
+    let stored = db::external_ids(&state.conn(), id)
+        .ok()
+        .and_then(|ids| ids.into_iter().find(|(k, _)| k == "anilist"))
+        .and_then(|(_, v)| v.parse().ok());
+    if stored.is_some() {
+        return stored;
+    }
+    let kitsu = stremio_id.strip_prefix("kitsu:")?.split(':').next()?;
+    people::anilist_id_from(state, "kitsu_id", kitsu).await
 }
 
 fn runtime_minutes(raw: Option<&str>) -> Option<f64> {
@@ -1310,7 +1456,41 @@ pub async fn refresh_media(state: &MediaState, id: i64) -> Result<usize, AppErro
         push("IMDb rating", meta.imdb_rating.map(|r| format!("{r:.1}")));
         push("Awards", meta.awards.clone());
         let imdb = meta.imdb_id.clone().or_else(|| slib::imdb_id_from_url(&m.url));
-        let extras = people::stremio_extras(state, !meta.is_movie(), imdb.as_deref(), meta.tmdb_id).await;
+        let mut extras = people::stremio_extras(state, !meta.is_movie(), imdb.as_deref(), meta.tmdb_id).await;
+        // Anime from the add-ons: AniList's characters, facts and full-size art fill what TMDB and TVmaze lacked.
+        if m.kind == MediaKind::Anime {
+            if let Some(aid) = anime_anilist_id(state, id, &reference.id).await {
+                extras.merge(people::anilist_extras(state, aid).await);
+            }
+        }
+        let mut info = TitleInfo {
+            country: meta.country.clone(),
+            awards: meta.awards.clone(),
+            start_date: meta.released.as_ref().map(|r| r.chars().take(10).collect()),
+            episode_minutes: runtime_minutes(meta.runtime.as_deref()).map(|m| m as u32),
+            ratings: meta
+                .imdb_rating
+                .map(|v| Rating {
+                    value: v,
+                    source: "IMDb".into(),
+                })
+                .into_iter()
+                .collect(),
+            ..Default::default()
+        };
+        info.fill(std::mem::take(&mut extras.info));
+        let mut links: Vec<Link> = imdb
+            .iter()
+            .map(|i| Link {
+                label: "IMDb".into(),
+                url: format!("https://www.imdb.com/title/{i}/"),
+            })
+            .collect();
+        for l in std::mem::take(&mut extras.links) {
+            if !links.iter().any(|x| x.label == l.label) {
+                links.push(l);
+            }
+        }
         let mut conn = state.conn();
         let stored = StoredMeta {
             year_range: meta.release_info.clone(),
@@ -1337,13 +1517,7 @@ pub async fn refresh_media(state: &MediaState, id: i64) -> Result<usize, AppErro
                 extras.cast
             },
             facts,
-            links: imdb
-                .iter()
-                .map(|i| Link {
-                    label: "IMDb".into(),
-                    url: format!("https://www.imdb.com/title/{i}/"),
-                })
-                .collect(),
+            links,
             trailer_url: meta.trailer_urls().into_iter().next(),
             web_url: Some(slib::web_url(&m.url, imdb.as_deref())),
             has_dub: false,
@@ -1360,6 +1534,13 @@ pub async fn refresh_media(state: &MediaState, id: i64) -> Result<usize, AppErro
                 extras.writers
             },
             seasons: extras.seasons,
+            poster_url: extras.poster_url.or_else(|| hd_poster(meta.poster.as_deref())),
+            backdrop_url: meta
+                .background
+                .as_deref()
+                .and_then(|b| hd_backdrop(Some(b)))
+                .or(extras.backdrop_url),
+            info,
             version: META_VERSION,
         };
         db::set_meta_json(&conn, id, &serde_json::to_string(&stored).unwrap_or_default())?;
@@ -1448,6 +1629,7 @@ pub async fn refresh_media(state: &MediaState, id: i64) -> Result<usize, AppErro
                 url: format!("https://myanimelist.net/anime/{i}"),
             })
             .into_iter()
+            .chain(extras.links)
             .collect(),
         web_url: base_url
             .as_ref()
@@ -1456,6 +1638,14 @@ pub async fn refresh_media(state: &MediaState, id: i64) -> Result<usize, AppErro
         status: text(&detail, "status"),
         version: META_VERSION,
         cast: extras.cast,
+        poster_url: extras.poster_url,
+        // The source's own background first (a full backdrop), then ani.zip's fanart, then AniList's banner.
+        backdrop_url: text(&detail, "background").or(extras.backdrop_url),
+        info: TitleInfo {
+            studios: studios.clone(),
+            ..Default::default()
+        }
+        .filled(extras.info),
         director: extras.directors.first().cloned(),
         directors: extras.directors,
         writers: extras.writers,
@@ -4620,6 +4810,150 @@ pub async fn media_switch_source<R: Runtime>(
 mod tests {
     use super::*;
     use yorin_stremio::streams::TorrentRef;
+
+    /// Every image URL in a JSON value whose key names an image (`…Url` except page links, cast photos, season
+    /// posters).
+    fn image_urls(v: &Value, key: &str, out: &mut Vec<String>) {
+        match v {
+            Value::Object(map) => {
+                for (k, x) in map {
+                    image_urls(x, k, out);
+                }
+            }
+            Value::Array(list) => list.iter().for_each(|x| image_urls(x, key, out)),
+            Value::String(s) if key.ends_with("Url") && !["webUrl", "trailerUrl", "url"].contains(&key) => {
+                out.push(s.clone())
+            }
+            _ => {}
+        }
+    }
+
+    /// The built app's CSP blocks remote images (`tauri dev` doesn't apply it): what `media_details` hands the page
+    /// may hold no raw http(s) image, whatever was stored (raw, or wrapped for another platform's image route).
+    #[test]
+    fn details_have_no_raw_remote_images() {
+        let raw = MediaDetails {
+            id: 1,
+            kind: MediaKind::Tv,
+            provider: "stremio".into(),
+            source_name: "Cinemeta".into(),
+            url: "tt1".into(),
+            web_url: Some("https://www.imdb.com/title/tt1/".into()),
+            title: "Show".into(),
+            description: None,
+            genres: vec![],
+            status: None,
+            year: None,
+            year_range: None,
+            thumbnail_url: hd_poster(Some("https://images.metahub.space/poster/small/tt1/img")),
+            background_url: Some("http://yorin.localhost/img?u=https%3A%2F%2Fimage.tmdb.org%2Ft%2Fp%2Foriginal%2Fb.jpg".into()),
+            studio: None,
+            director: None,
+            runtime_minutes: None,
+            certification: None,
+            rating: None,
+            cast: vec![
+                CastMember {
+                    name: "A".into(),
+                    role: None,
+                    photo_url: Some("https://image.tmdb.org/t/p/w185/a.jpg".into()),
+                },
+                CastMember {
+                    name: "B".into(),
+                    role: None,
+                    photo_url: Some("yorin://localhost/img?u=https%3A%2F%2Fstatic.tvmaze.com%2Fb.jpg".into()),
+                },
+            ],
+            facts: vec![],
+            links: vec![Link {
+                label: "IMDb".into(),
+                url: "https://www.imdb.com/title/tt1/".into(),
+            }],
+            trailer_url: Some("https://youtube.com/watch?v=x".into()),
+            external_ids: HashMap::new(),
+            favorite: false,
+            category_ids: vec![],
+            has_dub: false,
+            initialized: true,
+            logo_url: Some("https://images.metahub.space/logo/medium/tt1/img".into()),
+            directors: vec![],
+            writers: vec![],
+            seasons: vec![SeasonArt {
+                number: 1,
+                name: None,
+                poster_url: Some("https://static.tvmaze.com/s1.jpg".into()),
+            }],
+            meta_stale: false,
+            info: TitleInfo::default(),
+            date_added: 0.0,
+            last_watched_at: None,
+        };
+        let json = serde_json::to_value(proxied_details(raw)).unwrap();
+        let mut urls = vec![];
+        image_urls(&json, "", &mut urls);
+        assert_eq!(urls.len(), 6, "{urls:?}");
+        let base = crate::manga::MangaState::asset_base();
+        for u in &urls {
+            assert!(u.starts_with(&format!("{base}img?u=")), "not proxied: {u}");
+            assert!(!u[base.len()..].contains("img%3Fu%3D"), "wrapped twice: {u}");
+        }
+        let poster = json["thumbnailUrl"].as_str().unwrap();
+        assert!(poster.contains("poster%2Flarge"), "{poster}");
+    }
+
+    #[test]
+    fn page_art_in_full_size() {
+        assert_eq!(
+            hd_poster(Some("https://images.metahub.space/poster/small/tt1/img")).as_deref(),
+            Some("https://images.metahub.space/poster/large/tt1/img")
+        );
+        assert_eq!(
+            hd_poster(Some("https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1-a.jpg")).as_deref(),
+            Some("https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1-a.jpg")
+        );
+        assert_eq!(
+            hd_poster(Some("https://image.tmdb.org/t/p/w342/p.jpg")).as_deref(),
+            Some("https://image.tmdb.org/t/p/w780/p.jpg")
+        );
+        assert_eq!(
+            hd_backdrop(Some("https://image.tmdb.org/t/p/w780/b.jpg")).as_deref(),
+            Some("https://image.tmdb.org/t/p/original/b.jpg")
+        );
+        assert_eq!(
+            hd_backdrop(Some("https://images.metahub.space/background/small/tt1/img")).as_deref(),
+            Some("https://images.metahub.space/background/medium/tt1/img")
+        );
+        // Unknown hosts, and a wrapped URL, come back as their remote URL.
+        assert_eq!(hd_poster(Some("https://cdn.example/x.jpg")).as_deref(), Some("https://cdn.example/x.jpg"));
+        assert_eq!(
+            hd_poster(Some("yorin://localhost/img?u=https%3A%2F%2Fcdn.example%2Fx.jpg")).as_deref(),
+            Some("https://cdn.example/x.jpg")
+        );
+        assert_eq!(hd_poster(None), None);
+    }
+
+    #[test]
+    fn site_links_from_ids() {
+        let ids: HashMap<String, String> = [("anilist", "154587"), ("mal", "52991"), ("imdb", "tt22248376")]
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
+        let stored = vec![
+            Link {
+                label: "MyAnimeList".into(),
+                url: "https://myanimelist.net/anime/52991".into(),
+            },
+            Link {
+                label: "TVDB".into(),
+                url: "https://thetvdb.com/dereferrer/series/424536".into(),
+            },
+        ];
+        let links = site_links(MediaKind::Anime, stored, &ids);
+        let labels: Vec<&str> = links.iter().map(|l| l.label.as_str()).collect();
+        assert_eq!(labels, ["AniList", "MyAnimeList", "IMDb", "TVDB"]);
+        let movie = site_links(MediaKind::Movie, vec![], &ids);
+        assert!(movie.iter().any(|l| l.url == "https://trakt.tv/search/imdb/tt22248376"));
+    }
 
     /// A Stremio title found to be anime keeps its row: the kind becomes anime with the AniList, MAL and IMDb ids,
     /// and opening its catalog card again (stored as TV) doesn't turn it back (`docs/stremio-anime-detect.md`).

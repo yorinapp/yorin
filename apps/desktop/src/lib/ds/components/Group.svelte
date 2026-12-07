@@ -5,7 +5,7 @@
 </script>
 
 <section class="group">
-  {#if header}<h3 class="t-overline">{header}</h3>{/if}
+  {#if header}<h3>{header}</h3>{/if}
   <div class="rows">{@render children()}</div>
   {#if footer}<p class="foot">{footer}</p>{/if}
 </section>
@@ -14,19 +14,23 @@
   .group {
     display: flex;
     flex-direction: column;
-    gap: 7px;
+    gap: 10px;
   }
   h3 {
-    padding-left: 16px;
+    margin: 0;
+    padding-left: 4px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--color-text-2);
   }
   .rows {
     background: var(--color-card);
     border-radius: var(--radius-lg);
     overflow: hidden;
-    box-shadow: 0 0 0 0.5px var(--color-hairline);
+    box-shadow: inset 0 0 0 1px var(--color-hairline);
   }
   .foot {
-    padding: 0 16px;
+    padding: 0 4px;
     font-size: 12px;
     color: var(--color-text-2);
   }

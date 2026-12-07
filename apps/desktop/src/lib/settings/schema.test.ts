@@ -22,6 +22,19 @@ describe('settings schema', () => {
     expect('extra' in s).toBe(false);
   });
 
+  it('defaults the new look settings and migrates Reduce motion', () => {
+    expect(defaults.sectionsLayout).toBe('horizontal');
+    expect(defaults.sectionsStyle).toBe('flat');
+    expect(defaults.backdropBlur).toBe(0);
+    expect(defaults.motion).toBe(true);
+    expect(defaults.blur).toBe(true);
+    expect(sanitize({ reduceMotion: 'on' }).motion).toBe(false);
+    expect(sanitize({ reduceMotion: 'system' }).motion).toBe(true);
+    expect(sanitize({ reduceMotion: 'on', motion: true }).motion).toBe(true);
+    expect(sanitize({ sectionsLayout: 'diagonal' }).sectionsLayout).toBe('horizontal');
+    expect(sanitize({ sectionsLayout: 'vertical', blur: false }).blur).toBe(false);
+  });
+
   it('never allows every mode off, and moves off a disabled mode', () => {
     expect(sanitize({ enabledModes: { manga: false, anime: false, movies: false } }).enabledModes).toEqual(
       defaults.enabledModes,

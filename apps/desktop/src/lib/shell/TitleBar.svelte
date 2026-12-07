@@ -70,7 +70,7 @@
 
 <style>
   .bar {
-    --page-x-bar: 12px;
+    --page-x-bar: 14px;
     position: sticky;
     top: 0;
     z-index: 50;
@@ -90,32 +90,52 @@
     padding-left: 24px;
   }
   .bar.scrolled {
-    background: color-mix(in srgb, var(--color-bg) 78%, transparent);
-    backdrop-filter: blur(24px) saturate(1.8);
-    -webkit-backdrop-filter: blur(24px) saturate(1.8);
+    background: var(--glass-bg-strong);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
     box-shadow: 0 0.5px 0 var(--color-separator);
   }
-  /* Over a hero image: light glyphs and a glass field. */
+  /* Over a hero image: light glyphs and dark glass, whatever the theme. */
   .hero {
     color: #fff;
     --color-text: #fff;
     --color-text-2: rgb(255 255 255 / 0.85);
-    --color-text-3: rgb(255 255 255 / 0.7);
+    --color-text-3: rgb(255 255 255 / 0.72);
     --color-hover: rgb(255 255 255 / 0.14);
     --color-fill: rgb(255 255 255 / 0.14);
     --color-fill-2: rgb(255 255 255 / 0.22);
     --color-separator: rgb(255 255 255 / 0.2);
-  }
-  .hero .jump {
-    backdrop-filter: blur(20px) saturate(1.6);
-    -webkit-backdrop-filter: blur(20px) saturate(1.6);
-    box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.22);
+    --glass-bg: var(--scrim-glass);
+    --glass-bg-strong: var(--scrim-glass-strong);
+    --glass-edge: rgb(255 255 255 / 0.14);
   }
   .left,
   .right {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: 4px;
+  }
+  /* The history buttons and quiet status sit on small glass squares, as in the hero mockup. */
+  .left :global(button),
+  .right > :global(button) {
+    border-radius: 10px;
+    background: var(--glass-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+  }
+  .left :global(button:hover),
+  .right > :global(button:hover) {
+    background: var(--glass-bg-strong);
+  }
+  .scrolled .left :global(button),
+  .scrolled .right > :global(button) {
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .scrolled .left :global(button:hover),
+  .scrolled .right > :global(button:hover) {
+    background: var(--color-hover);
   }
   .right {
     justify-content: flex-end;
@@ -125,20 +145,29 @@
   .jump {
     display: flex;
     align-items: center;
-    gap: 8px;
-    height: 32px;
-    padding: 0 6px 0 11px;
-    border: none;
-    border-radius: 10px;
-    background: var(--color-fill);
-    color: var(--color-text-3);
+    gap: 10px;
+    height: 36px;
+    padding: 0 7px 0 12px;
+    border: 1px solid var(--glass-edge);
+    border-radius: 12px;
+    background: var(--glass-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    color: var(--color-text-2);
     font-size: 13px;
+    font-weight: 500;
     transition:
       background var(--dur-fast),
-      box-shadow var(--dur-fast);
+      color var(--dur-fast),
+      border-color var(--dur-fast),
+      transform var(--dur-lift) var(--ease-lift);
   }
   .jump:hover {
-    background: var(--color-fill-2);
+    background: var(--glass-bg-strong);
+    color: var(--color-text);
+  }
+  .jump:active {
+    transform: scale(0.99);
   }
   .jump span {
     flex: 1;
@@ -149,10 +178,13 @@
     place-items: center;
     width: 32px;
     height: 32px;
-    border-radius: var(--radius-sm);
+    border-radius: 10px;
     color: var(--color-text-2);
+    background: var(--glass-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
   }
   .dl:hover {
-    background: var(--color-hover);
+    background: var(--glass-bg-strong);
   }
 </style>

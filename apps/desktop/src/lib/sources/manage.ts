@@ -338,3 +338,33 @@ export function validateRepoUrl(url: string, existing: { url: string }[], needJs
   if (existing.some((r) => sameRepo(r.url, v))) return 'This repo is already added.';
   return null;
 }
+
+// ── Tabs and totals ───────────────────────────────────────────────────────────────────────────
+
+/** The page's tabs: every section together (the sidebar's one Sources item opens it), or one library kind. */
+export type ManageTab = ManageKind | 'all';
+
+/** `?kind=` as a tab; anything else is null (the page then opens on All). */
+export const asTab = (v: string | null): ManageTab | null =>
+  v === 'all' || v === 'manga' || v === 'anime' || v === 'movies' ? v : null;
+
+/** The sections an item serves, for its dots on the All tab: media repos, add-ons, plugins and servers serve both videos. */
+export function sectionsOf(domain: Domain, types: string[] = []): ManageKind[] {
+  if (domain === 'manga' || domain === 'suwayomi') return ['manga'];
+  if (domain === 'jellyfin' || domain === 'share') return ['anime', 'movies'];
+  return types.length ? mediaKinds(types) : ['anime', 'movies'];
+}
+
+/** The sidebar's Sources item: installed sources and add-ons, servers, and installed sources with an update. */
+export function sourceTotals(
+  exts: { installed: boolean; hasUpdate: boolean }[],
+  addons: number,
+  servers: number,
+): { sources: number; servers: number; updates: number } {
+  const installed = exts.filter((e) => e.installed);
+  return {
+    sources: installed.length + addons,
+    servers,
+    updates: installed.filter((e) => e.hasUpdate).length,
+  };
+}

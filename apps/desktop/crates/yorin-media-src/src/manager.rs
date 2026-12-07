@@ -128,7 +128,17 @@ pub struct Manager {
     env: HostEnv,
     installed: RwLock<HashMap<i64, Arc<Installed>>>,
     broken: RwLock<HashMap<i64, Broken>>,
+    /// Each repo's last index (or why it failed) and when, so opening Sources doesn't download every index again.
+    index_cache: std::sync::Mutex<HashMap<String, CachedIndex>>,
 }
+
+/// A repo index (or why fetching it failed) and when it was fetched.
+type CachedIndex = (std::time::Instant, Result<RepoIndex, String>);
+
+/// How long a fetched repo index is reused by [`Manager::catalog`] without `reload`.
+const INDEX_TTL: std::time::Duration = std::time::Duration::from_secs(600);
+/// How long a repo whose index failed is not asked again (an unreachable repo cost every listing its timeout).
+const INDEX_FAILED_TTL: std::time::Duration = std::time::Duration::from_secs(300);
 
 /// `url?v=<token>`, so a CDN can't hand back a stale file.
 pub fn cache_busting(url: &str, token: &str) -> String {
@@ -157,6 +167,7 @@ impl Manager {
             env,
             installed: RwLock::new(HashMap::new()),
             broken: RwLock::new(HashMap::new()),
+            index_cache: std::sync::Mutex::new(HashMap::new()),
         }
     }
 
@@ -192,21 +203,41 @@ impl Manager {
         repo::parse(&data, url)
     }
 
-    /// Everything all repos offer, merged with what is installed.
+    /// A repo's index for listing: the cached one while it's fresh (a failure is remembered too), else fetched.
+    async fn listed_index(&self, url: &str, reload: bool) -> Result<RepoIndex, String> {
+        if !reload {
+            let cache = self.index_cache.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some((at, result)) = cache.get(url) {
+                let ttl = if result.is_ok() { INDEX_TTL } else { INDEX_FAILED_TTL };
+                if at.elapsed() < ttl {
+                    return result.clone();
+                }
+            }
+        }
+        let result = self.fetch_index(url, reload).await.map_err(|e| e.to_string());
+        self.index_cache
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(url.to_string(), (std::time::Instant::now(), result.clone()));
+        result
+    }
+
+    /// Everything all repos offer, merged with what is installed. The repos are asked at the same time.
     pub async fn catalog(&self, reload: bool) -> Catalog {
         let mut catalog = Catalog::default();
-        for record in self.store.repos() {
-            match self.fetch_index(&record.url, reload).await {
-                Ok(index) => {
-                    let installed = self.installed.read().map(|m| m.clone()).unwrap_or_default();
-                    catalog
-                        .available
-                        .extend(index.entries.into_iter().map(|entry| Available {
-                            installed: installed.get(&entry.id()).map(|i| i.entry.clone()),
-                            entry,
-                        }));
-                }
-                Err(e) => catalog.failures.push((record.url.clone(), e.to_string())),
+        let repos = self.store.repos();
+        let results =
+            futures_util::future::join_all(repos.iter().map(|record| self.listed_index(&record.url, reload))).await;
+        let installed = self.installed.read().map(|m| m.clone()).unwrap_or_default();
+        for (record, result) in repos.iter().zip(results) {
+            match result {
+                Ok(index) => catalog
+                    .available
+                    .extend(index.entries.into_iter().map(|entry| Available {
+                        installed: installed.get(&entry.id()).map(|i| i.entry.clone()),
+                        entry,
+                    })),
+                Err(e) => catalog.failures.push((record.url.clone(), e)),
             }
         }
         catalog

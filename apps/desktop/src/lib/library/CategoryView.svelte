@@ -1,8 +1,10 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { slide } from 'svelte/transition';
   import Icon from '$lib/ds/components/Icon.svelte';
-  import Tabs from '$lib/ds/components/Tabs.svelte';
+  import { reducedMotion } from '$lib/ds/components/motion';
   import { keys } from '$lib/keys/scopes.svelte';
+  import { ui } from '$lib/stores/ui.svelte';
   import { checkItem, openMenu } from '$lib/manga/menu';
   import { SwipeSteps, stepKey, type CategoryLayout } from './layout';
 
@@ -10,7 +12,7 @@
    * A library's categories in the chosen layout (Settings › Library › Category layout), shared by the Manga, Anime
    * and Movies & TV libraries:
    *
-   * - Tabs: the tab row, sticky under the title bar.
+   * - Tabs: a row of category pills with counts (the active one slides), sticky under the title bar.
    * - Sections: each category as a collapsible section with a sticky header.
    * - Title only: a sticky header with the category's name and count (a dropdown switches) and `trailing` on the
    *   right; ←/→ and a horizontal trackpad swipe go to the previous or next category.
@@ -63,6 +65,26 @@
     if (dir) step(dir);
   }
 
+  // The pills: one highlight that slides to the active pill; arrow keys move between them (roving tabindex).
+  let pills: HTMLButtonElement[] = $state([]);
+  let hl = $state<{ x: number; y: number; w: number; h: number } | null>(null);
+  $effect(() => {
+    void ui.width;
+    const i = categories.findIndex((c) => c.key === current);
+    const el = pills[i];
+    hl = el ? { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight } : null;
+  });
+  function pillKey(e: KeyboardEvent, i: number) {
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const n = (i + d + categories.length) % categories.length;
+    current = categories[n]!.key;
+    pills[n]?.focus();
+  }
+  const fold = (node: Element) => slide(node, { duration: reducedMotion() ? 0 : 300 });
+
   function pick(e: MouseEvent) {
     openMenu(
       e,
@@ -71,19 +93,34 @@
       ),
     );
   }
+  // Sections layout: picking a category (the sidebar's links) scrolls to its section and opens it.
+  let sectionsEl = $state<HTMLDivElement>();
+  let seenCurrent: string | undefined;
+  $effect(() => {
+    const key = current;
+    if (layout !== 'sections' || !sectionsEl) return;
+    if (seenCurrent === undefined) {
+      seenCurrent = key;
+      return;
+    }
+    seenCurrent = key;
+    if (collapsed.includes(key)) oncollapse?.(key);
+    const el = sectionsEl.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
 </script>
 
 {#if layout === 'sections'}
-  <div class="sections">
+  <div class="sections" bind:this={sectionsEl}>
     {#each categories as c (c.key)}
       {@const open = !collapsed.includes(c.key)}
-      <section>
+      <section data-key={c.key}>
         <button type="button" class="shead" aria-expanded={open} onclick={() => oncollapse?.(c.key)}>
           <span class="chev" class:open><Icon name="forward" size={14} stroke={2.4} /></span>
           <span class="sname">{c.label}</span>
           <span class="scount tabular">{c.count}</span>
         </button>
-        {#if open}<div class="sbody">{@render body(c.key)}</div>{/if}
+        {#if open}<div class="sbody" transition:fold>{@render body(c.key)}</div>{/if}
       </section>
     {/each}
   </div>
@@ -106,13 +143,31 @@
       </div>
     {:else if layout === 'tabs' && categories.length > 1}
       <div class="sticky tabs">
-        <div class="tabrow">
-          <Tabs
-            {label}
-            value={current}
-            onchange={(v) => (current = v)}
-            tabs={categories.map((c) => ({ value: c.key, label: c.label, count: c.count }))}
-          />
+        <div class="tabrow" role="tablist" aria-label={label}>
+          {#if hl}
+            <span
+              class="hl"
+              aria-hidden="true"
+              style:transform="translate({hl.x}px, {hl.y}px)"
+              style:width="{hl.w}px"
+              style:height="{hl.h}px"
+            ></span>
+          {/if}
+          {#each categories as c, i (c.key)}
+            <button
+              bind:this={pills[i]}
+              type="button"
+              role="tab"
+              class="pill"
+              class:on={c.key === current}
+              aria-selected={c.key === current}
+              tabindex={c.key === current ? 0 : -1}
+              onclick={() => (current = c.key)}
+              onkeydown={(e) => pillKey(e, i)}
+            >
+              {c.label}<span class="n tabular">{c.count}</span>
+            </button>
+          {/each}
         </div>
         {#if trailing}{@render trailing()}{/if}
       </div>
@@ -136,13 +191,63 @@
     gap: 8px;
     margin: -8px calc(-1 * var(--page-x)) 0;
     padding: 8px var(--page-x) 0;
-    background: color-mix(in srgb, var(--color-bg) 86%, transparent);
-    backdrop-filter: blur(20px) saturate(1.6);
-    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    background: var(--glass-bg-strong);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+  }
+  .tabs {
+    padding-bottom: 10px;
   }
   .tabrow {
+    position: relative;
     flex: 1;
     min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    isolation: isolate;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    padding: 0 14px;
+    border: none;
+    border-radius: var(--radius-pill);
+    background: var(--color-fill);
+    color: var(--color-text-2);
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    transition:
+      color var(--dur-base),
+      background var(--dur-base);
+  }
+  .pill:hover:not(.on) {
+    background: var(--color-fill-2);
+    color: var(--color-text);
+  }
+  .pill.on {
+    background: transparent;
+    color: var(--mode-on, #fff);
+  }
+  .pill .n {
+    font-size: 11px;
+    opacity: 0.65;
+  }
+  /* The active pill's colour, one element sliding under the row. */
+  .hl {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    left: 0;
+    border-radius: var(--radius-pill);
+    background: var(--mode-accent, var(--color-primary));
+    box-shadow: var(--glow-soft);
+    transition:
+      transform var(--dur-page) var(--ease-lift),
+      width var(--dur-slow) var(--ease-out);
   }
   .title {
     justify-content: space-between;
@@ -200,9 +305,9 @@
     padding: 8px var(--page-x);
     border: none;
     border-bottom: 0.5px solid var(--color-separator);
-    background: color-mix(in srgb, var(--color-bg) 86%, transparent);
-    backdrop-filter: blur(20px) saturate(1.6);
-    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    background: var(--glass-bg-strong);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
     color: var(--color-text);
     text-align: left;
     cursor: pointer;
@@ -210,7 +315,7 @@
   .chev {
     display: grid;
     color: var(--color-text-2);
-    transition: transform var(--dur-fast);
+    transition: transform var(--dur-slow) var(--ease-lift);
   }
   .chev.open {
     transform: rotate(90deg);

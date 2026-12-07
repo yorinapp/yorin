@@ -75,7 +75,7 @@
     display: grid;
     grid-template-columns: repeat(var(--n), 1fr);
     padding: 3px;
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--color-fill);
     isolation: isolate;
   }
@@ -86,13 +86,11 @@
     bottom: 3px;
     left: 3px;
     width: calc((100% - 6px) / var(--n));
-    border-radius: 8px;
-    background: var(--color-elevated);
-    box-shadow:
-      0 1px 3px rgb(0 0 0 / 0.12),
-      0 0 0 0.5px rgb(0 0 0 / 0.04);
+    border-radius: 9px;
+    background: var(--seg-thumb, var(--color-text));
+    box-shadow: 0 4px 12px -4px rgb(0 0 0 / 0.3);
     transform: translateX(calc(var(--i) * 100%));
-    transition: transform var(--dur-slow) var(--ease-spring);
+    transition: transform var(--dur-page) var(--ease-lift);
   }
   button {
     display: inline-flex;
@@ -102,11 +100,11 @@
     height: 28px;
     padding: 0 12px;
     border: none;
-    border-radius: 8px;
+    border-radius: 9px;
     background: transparent;
     color: var(--color-text-2);
     font-size: 13px;
-    font-weight: 600;
+    font-weight: 700;
     white-space: nowrap;
     transition: color var(--dur-base);
   }
@@ -118,7 +116,8 @@
   button:hover {
     color: var(--color-text);
   }
-  button.on {
-    color: var(--seg-accent, var(--color-text));
+  button.on,
+  button.on:hover {
+    color: var(--seg-accent, var(--color-bg));
   }
 </style>

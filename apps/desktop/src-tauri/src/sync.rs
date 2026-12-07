@@ -159,9 +159,11 @@ async fn run_once<R: Runtime>(app: &AppHandle<R>) -> Result<SyncStatus, AppError
     let _ = app.emit(EVENT_SYNC, ());
     let dev = device(&prefs, app.package_info().version.to_string());
     let db = manga.db.clone();
+    // This desktop's settings that travel (`desktop.*`), stamped with when each last changed.
+    let shared = crate::desktop_settings::shared(app, yorin_db::manga::now_ms());
     let result = tauri::async_runtime::spawn_blocking(move || {
         let mut conn = db.lock().unwrap_or_else(|e| e.into_inner());
-        yorin_sync::run(&mut conn, &folder, &dev, yorin_db::manga::now_ms())
+        yorin_sync::run_with_settings(&mut conn, &folder, &dev, yorin_db::manga::now_ms(), &shared)
     })
     .await
     .map_err(|e| AppError::Io(e.to_string()))?;
@@ -188,6 +190,8 @@ async fn run_once<R: Runtime>(app: &AppHandle<R>) -> Result<SyncStatus, AppError
     }
     match result {
         Ok(report) => {
+            // Other desktops' newer settings land here (the phones' own keys are left alone).
+            crate::desktop_settings::adopt_remote(app, &report.remote_settings);
             let error = report.errors.first().cloned();
             let _ = prefs.update(|p| {
                 p.sync.last_sync = yorin_db::manga::now_ms() as f64;

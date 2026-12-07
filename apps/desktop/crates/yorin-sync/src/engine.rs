@@ -2,6 +2,7 @@
 //! device's merged state; the same for media. Safe to run any number of times on any number of devices: merging
 //! is idempotent and each device writes only its own files.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde::Serialize;
@@ -11,7 +12,7 @@ use crate::file::{FileError, MediaSyncFile, SyncDevice, SyncFile};
 use crate::folder::{file_name, SyncFolder};
 use crate::manga_db::{self, SyncApplyReport};
 use crate::media_db::{self, MediaSyncApplyReport};
-use crate::model::{Millis, SyncExtras, SyncPositionDevice};
+use crate::model::{Millis, Stamped, SyncExtras, SyncPositionDevice, SyncSettingValue};
 use crate::SyncError;
 
 /// An unchanged file is still rewritten after this long, so the others see the device is alive
@@ -95,12 +96,59 @@ pub struct SyncReport {
     pub remote_covers: Vec<RemoteCover>,
     /// Files that could not be read, with why.
     pub errors: Vec<String>,
+    /// The other devices' settings (`x.st`), merged per key (latest wins). The app takes the ones it shares
+    /// ([`SharedSettings::prefix`]) and leaves the rest alone.
+    pub remote_settings: BTreeMap<String, Stamped<SyncSettingValue>>,
+}
+
+/// Settings this device publishes in its extras (`x.st`), each stamped with when it last changed. Only keys under
+/// `prefix` are published or merged (desktop: `desktop.`); the phones keep an allowlist of their own keys and
+/// ignore these, and their keys are never published by this device.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SharedSettings {
+    pub prefix: String,
+    pub own: BTreeMap<String, Stamped<SyncSettingValue>>,
+}
+
+impl SharedSettings {
+    /// This device's settings merged with the other devices' ones under the prefix: what it publishes.
+    pub fn published(
+        &self,
+        remote: &BTreeMap<String, Stamped<SyncSettingValue>>,
+    ) -> BTreeMap<String, Stamped<SyncSettingValue>> {
+        if self.prefix.is_empty() {
+            return BTreeMap::new();
+        }
+        let mut out: BTreeMap<String, Stamped<SyncSettingValue>> = self
+            .own
+            .iter()
+            .filter(|(k, _)| k.starts_with(&self.prefix))
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        for (k, v) in remote.iter().filter(|(k, _)| k.starts_with(&self.prefix)) {
+            let merged = out.get(k).map_or_else(|| v.clone(), |o| o.merged(v));
+            out.insert(k.clone(), merged);
+        }
+        out
+    }
 }
 
 /// One full pass, as iOS `SyncEngine.run` (manga, then media): read every other device's files, merge into the
 /// database, write this device's files (skipped when unchanged, except the 6 h heartbeat). `folder` is the folder
 /// the user picked; `Shiori Sync` is created inside it.
 pub fn run(conn: &mut Connection, folder: &Path, device: &Device, now_ms: i64) -> Result<SyncReport, SyncError> {
+    run_with_settings(conn, folder, device, now_ms, &SharedSettings::default())
+}
+
+/// [`run`], also publishing this device's shared settings (merged with the other devices' ones under the same
+/// prefix) in its extras. The merged remote settings come back in [`SyncReport::remote_settings`].
+pub fn run_with_settings(
+    conn: &mut Connection,
+    folder: &Path,
+    device: &Device,
+    now_ms: i64,
+    shared: &SharedSettings,
+) -> Result<SyncReport, SyncError> {
     let folder = SyncFolder::new(folder);
     let me = device.sync_device();
     let position = device.position_device();
@@ -140,8 +188,14 @@ pub fn run(conn: &mut Connection, folder: &Path, device: &Device, now_ms: i64) -
             })
         })
         .collect();
-    // Desktop keeps no settings or covers of its own, so it publishes no extras.
-    let file = SyncFile::new(me.clone(), now_ms, snapshot, None);
+    // Desktop keeps no covers of its own; it publishes only its shared settings (none: no extras, `"x"` left out).
+    let published = shared.published(&extras.settings);
+    report.remote_settings = extras.settings;
+    let own_extras = SyncExtras {
+        settings: published,
+        covers: BTreeMap::new(),
+    };
+    let file = SyncFile::new(me.clone(), now_ms, snapshot, Some(own_extras));
     let unchanged = own.as_ref().is_some_and(|previous| {
         previous.snapshot == file.snapshot
             && previous.extras == file.extras

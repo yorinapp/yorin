@@ -807,3 +807,84 @@ fn merge_keeps_the_latest_update_fetch_time() {
     let merged = merge::merge_chapters([&none, &a, &b].into_iter());
     assert_eq!(merged[0].info.as_ref().unwrap().date_fetch, Some(9));
 }
+
+// MARK: Desktop settings in the extras
+
+fn shared(entries: &[(&str, &str, i64)]) -> yorin_sync::SharedSettings {
+    yorin_sync::SharedSettings {
+        prefix: "desktop.".into(),
+        own: entries
+            .iter()
+            .map(|(k, v, t)| {
+                (
+                    (*k).to_string(),
+                    Stamped::new(yorin_sync::model::SyncSettingValue::String((*v).into()), *t),
+                )
+            })
+            .collect(),
+    }
+}
+
+#[test]
+fn desktop_settings_travel_between_desktops_and_leave_phone_keys_alone() {
+    use yorin_sync::model::SyncSettingValue;
+    let folder = TempFolder::new();
+    std::fs::create_dir_all(folder.devices()).unwrap();
+    // The phone's file carries its own settings, which a desktop never republishes.
+    std::fs::write(folder.devices().join("AAA.json"), fixture("ios-devices-format3.json")).unwrap();
+    let mut a = TestDevice::new("MAC-A", "Mac A");
+    let mut b = TestDevice::new("MAC-B", "Mac B");
+
+    let a_own = shared(&[
+        ("desktop.themeMode", "\"dark\"", 200),
+        ("desktop.density", "\"cozy\"", 100),
+    ]);
+    let report = yorin_sync::run_with_settings(&mut a.conn, &folder.0, &a.device, MAC_NOW, &a_own).unwrap();
+    assert!(!report.remote_settings.is_empty(), "the phone's settings are read");
+    assert!(report.remote_settings.keys().all(|k| !k.starts_with("desktop.")));
+    let file = SyncFile::decode(&std::fs::read(folder.devices().join("MAC-A.json")).unwrap()).unwrap();
+    let published = file.extras.unwrap().settings;
+    assert_eq!(
+        published.keys().collect::<Vec<_>>(),
+        ["desktop.density", "desktop.themeMode"]
+    );
+
+    // B changed the theme earlier and the density later: per key, the latest change wins.
+    let b_own = shared(&[
+        ("desktop.themeMode", "\"light\"", 150),
+        ("desktop.density", "\"compact\"", 300),
+    ]);
+    let report = yorin_sync::run_with_settings(&mut b.conn, &folder.0, &b.device, MAC_NOW, &b_own).unwrap();
+    assert_eq!(report.remote_settings["desktop.themeMode"].updated_at, 200);
+    let file = SyncFile::decode(&std::fs::read(folder.devices().join("MAC-B.json")).unwrap()).unwrap();
+    let published = file.extras.unwrap().settings;
+    assert_eq!(
+        published["desktop.themeMode"].value,
+        SyncSettingValue::String("\"dark\"".into())
+    );
+    assert_eq!(
+        published["desktop.density"].value,
+        SyncSettingValue::String("\"compact\"".into())
+    );
+    assert!(published.keys().all(|k| k.starts_with("desktop.")));
+
+    // Unchanged on the next pass: no rewrite.
+    let again = yorin_sync::run_with_settings(&mut a.conn, &folder.0, &a.device, MAC_NOW + 60_000, &a_own).unwrap();
+    assert!(
+        again.wrote_manga,
+        "A adopts B's newer density, so its merged extras change once"
+    );
+    let a_merged = shared(&[
+        ("desktop.themeMode", "\"dark\"", 200),
+        ("desktop.density", "\"compact\"", 300),
+    ]);
+    let settled =
+        yorin_sync::run_with_settings(&mut a.conn, &folder.0, &a.device, MAC_NOW + 120_000, &a_merged).unwrap();
+    assert!(!settled.wrote_manga);
+
+    // Without shared settings a desktop still leaves "x" out.
+    let mut c = TestDevice::new("MAC-C", "Mac C");
+    c.run(&folder, MAC_NOW);
+    let file = SyncFile::decode(&std::fs::read(folder.devices().join("MAC-C.json")).unwrap()).unwrap();
+    assert_eq!(file.extras, None);
+}

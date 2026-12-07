@@ -145,5 +145,6 @@ pub fn settings_save<R: Runtime>(app: AppHandle<R>, json: String) -> Result<(), 
     let tmp = path.with_extension("json.tmp");
     fs::write(&tmp, json)?;
     fs::rename(tmp, path)?;
+    crate::desktop_settings::on_saved(&app, yorin_db::manga::now_ms());
     Ok(())
 }

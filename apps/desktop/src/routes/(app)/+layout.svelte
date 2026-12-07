@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { afterNavigate, goto } from '$app/navigation';
+  import { afterNavigate, goto, onNavigate } from '$app/navigation';
+  import { reducedMotion } from '$lib/ds/components/motion';
   import { page } from '$app/state';
   import { setMode } from '$lib/commands';
   import { keys } from '$lib/keys/scopes.svelte';
@@ -127,6 +128,20 @@
   // Narrow windows fold the sidebar to icons automatically.
   const collapsed = $derived(settings.value.sidebarCollapsed || ui.width < 1040);
 
+  // Page transitions: the old page fades up and out while the new one rises in (View Transitions API, where the
+  // webview has it; elsewhere `.content` keeps its own entrance). Only a new path animates, never a query change.
+  const viewTransitions = typeof document !== 'undefined' && 'startViewTransition' in document;
+  onNavigate((nav) => {
+    if (!viewTransitions || reducedMotion()) return;
+    if (!nav.to || nav.from?.url.pathname === nav.to.url.pathname) return;
+    return new Promise((resolve) => {
+      document.startViewTransition(async () => {
+        resolve();
+        await nav.complete;
+      });
+    });
+  });
+
   afterNavigate(() => {
     scroller?.scrollTo({ top: 0 });
     scrolled = false;
@@ -186,7 +201,7 @@
   <main bind:this={scroller} onscroll={() => (scrolled = (scroller?.scrollTop ?? 0) > 4)}>
     <TitleBar {scrolled} sidebarHidden={collapsed} overHero={heroRoute} />
     {#key page.url.pathname}
-      <div class="content">
+      <div class="content" class:vt={viewTransitions}>
         {@render children()}
       </div>
     {/key}
@@ -221,6 +236,10 @@
     margin-top: calc(var(--layout-titlebar) * -1);
     min-height: calc(100% - 0px);
     animation: page-in var(--dur-page) var(--ease-out);
+  }
+  .content.vt {
+    view-transition-name: page;
+    animation: none;
   }
   @keyframes page-in {
     from {

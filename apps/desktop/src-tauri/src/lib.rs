@@ -5,6 +5,7 @@ mod account;
 mod backups;
 mod commands;
 #[cfg(debug_assertions)]
+mod desktop_settings;
 mod dev;
 mod downloads;
 mod jobs;
@@ -82,7 +83,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         manga::commands::library_update_start::<tauri::Wry>,
         manga::commands::backup_preview,
         manga::commands::backup_restore::<tauri::Wry>,
-        manga::commands::backup_export,
+        manga::commands::backup_export::<tauri::Wry>,
         manga::commands::local_import::<tauri::Wry>,
         manga::commands::dialog_pick_file,
         manga::commands::dialog_pick_folder,

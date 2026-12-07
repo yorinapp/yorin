@@ -66,23 +66,27 @@
   .win {
     position: relative;
     display: flex;
-    height: 74px;
-    border-radius: 12px;
+    height: 88px;
+    border-radius: 14px;
     overflow: hidden;
     box-shadow:
-      0 0 0 0.5px var(--color-separator),
+      inset 0 0 0 2px var(--color-separator),
       var(--shadow-1);
     transition:
-      box-shadow var(--dur-base),
-      transform var(--dur-slow) var(--ease-spring);
+      box-shadow var(--dur-slow) var(--ease-out),
+      transform var(--dur-lift) var(--ease-lift);
   }
   .pc:hover .win {
-    transform: translateY(-2px);
+    transform: translateY(-3px);
+  }
+  :global(:root[data-reduce-motion='on']) .pc:hover .win {
+    transform: none;
   }
   .selected .win {
     box-shadow:
       0 0 0 2px var(--color-bg),
-      0 0 0 4px var(--color-primary);
+      0 0 0 4px var(--color-primary),
+      0 12px 30px -12px var(--color-primary);
   }
   .side {
     width: 28%;
@@ -146,8 +150,8 @@
     border-radius: 50%;
   }
   .name {
-    font-size: 12.5px;
-    font-weight: 500;
+    font-size: 13px;
+    font-weight: 700;
     color: var(--color-text-2);
     padding-left: 2px;
   }

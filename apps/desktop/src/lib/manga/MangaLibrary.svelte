@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { libraryJump } from '$lib/library/jump.svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { api, errorText } from '$lib/api';
@@ -12,10 +13,13 @@
   import Skeleton from '$lib/ds/components/Skeleton.svelte';
   import { contextMenu, menuState, type MenuItem } from '$lib/ds/components/contextmenu.svelte';
   import { gridNav } from '$lib/ds/components/gridnav';
+  import { tooltip } from '$lib/ds/components/tooltip.svelte';
   import Page from '$lib/components/Page.svelte';
   import { keys } from '$lib/keys/scopes.svelte';
   import CategoryView from '$lib/library/CategoryView.svelte';
-  import { toggled, viewFor, visibleCategories as shownCategories } from '$lib/library/layout';
+  import CustomizeSheet from '$lib/library/CustomizeSheet.svelte';
+  import { quickFilterLabels, shownIds } from '$lib/settings/layout';
+  import { toggled, viewFor, visibleCategories as shownCategories, withView } from '$lib/library/layout';
   import { hiddenCategories } from '$lib/media/library-prefs.svelte';
   import { settings } from '$lib/settings/settings.svelte';
   import { downloads } from '$lib/downloads/store.svelte';
@@ -30,12 +34,15 @@
   import VirtualGrid from './VirtualGrid.svelte';
   import { nextToRead } from './chapters';
   import { ago, plural, shortDate } from './format';
+  import type { LibraryFilters, TriFilterKey } from './library';
   import {
     activeFilterCount,
     filterEntries,
     inCategory,
     inSearchOrder,
     libraryDefaults,
+    librarySources,
+    libraryTrackers,
     range,
     sortEntries,
     visibleCategories,
@@ -58,8 +65,10 @@
    * search and multi-select.
    */
   const prefs = $derived(libraryPrefs());
-  const filtered = $derived(filterEntries(library.entries, prefs.filters));
   const ctx = $derived(smartContext());
+  /** Downloaded titles for the Downloaded filter (and badge). */
+  const fctx = $derived({ downloadedIds: ctx.downloadedIds });
+  const filtered = $derived(filterEntries(library.entries, prefs.filters, fctx));
   // Smart tabs hold the whole library (each tab filters with its own view); counts are of the whole library.
   const smart = $derived(smartTabs(library.entries, prefs.smartCategories, ctx));
   const smartCounts = $derived(new Map(smart.map((t) => [t.id, t.entries.length])));
@@ -89,6 +98,12 @@
       category = Number(urlCategory);
     }
   });
+  // A sidebar category click while the library is open (also the same one again).
+  const jumpStart = libraryJump.tick;
+  $effect(() => {
+    if (libraryJump.tick > jumpStart && !Number.isNaN(Number(libraryJump.key)))
+      category = Number(libraryJump.key);
+  });
   const smartTab = $derived(smart.find((t) => t.id === category));
   let query = $state('');
   let searchIds = $state<number[] | null>(null);
@@ -96,6 +111,7 @@
   let optionsOpen = $state(false);
   let optionsTab = $state<'filter' | 'sort' | 'display'>('filter');
   let categoriesOpen = $state(false);
+  let customizeOpen = $state(false);
   let moveOpen = $state(false);
   let selected = $state<number[]>([]);
   let anchor = $state<number | null>(null);
@@ -140,8 +156,8 @@
     const v = viewFor(baseView, perCategory, prefs.views, String(id));
     const st = smart.find((t) => t.id === id);
     const list = st
-      ? st.entries.filter((e) => filterEntries([e], v.filters).length > 0)
-      : filterEntries(inCategory(library.entries, id), v.filters);
+      ? st.entries.filter((e) => filterEntries([e], v.filters, fctx).length > 0)
+      : filterEntries(inCategory(library.entries, id), v.filters, fctx);
     return sortEntries(list, v.sort, v.ascending, (e) => libraryTitle(e.title, 'manga'));
   }
   const items = $derived.by(() => {
@@ -150,23 +166,31 @@
       return filterEntries(
         inSearchOrder(library.entries, searchIds ?? [], (e) => englishMatches(e.title, 'manga', q)),
         view.filters,
+        fctx,
       );
     }
     return itemsOf(category);
   });
   const filtersOn = $derived(activeFilterCount(view.filters));
   const langOf = $derived(new Map(installedSources.list.map((s) => [String(s.id), s.lang])));
-  const downloadedIds = $derived(prefs.downloadedBadge ? smartContext().downloadedIds : new Set<number>());
+  const downloadedIds = $derived(prefs.downloadedBadge ? ctx.downloadedIds : new Set<number>());
+  const quickIds = $derived(shownIds(settings.value.layout.quickFilters));
+  const panels = $derived(shownIds(settings.value.layout.mangaPanels));
   $effect(() => {
-    if (prefs.downloadedBadge) downloads.start();
-    if (prefs.languageBadge && !installedSources.loaded) void installedSources.load();
+    if (
+      prefs.downloadedBadge ||
+      optionsOpen ||
+      view.filters.downloaded !== 0 ||
+      quickIds.includes('downloaded')
+    ) {
+      downloads.start();
+    }
+    if ((prefs.languageBadge || optionsOpen) && !installedSources.loaded) void installedSources.load();
   });
   const selectedSet = $derived(new Set(selected));
-  const sources = $derived.by(() => {
-    const m: Record<string, string> = {};
-    for (const e of library.entries) m[e.sourceId] = e.sourceName;
-    return Object.entries(m).sort((a, b) => a[1].localeCompare(b[1]));
-  });
+  // Named from the installed sources (Suwayomi ones with their server), never by a bare id.
+  const sources = $derived(librarySources(library.entries, installedSources.list));
+  const trackers = $derived(libraryTrackers(library.entries));
   const currentName = $derived(tabs.find((t) => t.id === category)?.name ?? 'this category');
   // A smart category isn't a category the core knows: its tab updates the library.
   const updateCategory = $derived(searching || smartTab ? null : category);
@@ -319,14 +343,36 @@
   }
 
   const compact = $derived(prefs.display === 'compact');
+
+  // ── Header, quick filters, Up next ──
+  const unreadTitles = $derived(library.entries.filter((e) => e.unread > 0).length);
+  const summary = $derived(
+    library.loaded && library.entries.length
+      ? `${plural(library.entries.length, 'title')} · ${unreadTitles} with unread chapters · ${plural(tabs.length, 'category', 'categories')}`
+      : undefined,
+  );
+  /** The library's own tri-state filters as chips (Customize picks which and their order): on (only) or off. */
+  function toggleFilter(key: TriFilterKey) {
+    const filters: LibraryFilters = { ...view.filters, [key]: view.filters[key] ? 0 : 1 };
+    const r = withView(baseView, perCategory, prefs.views, String(category), { filters });
+    setLibraryPrefs({ ...r.base, views: r.views });
+  }
+  /** Up next: the three titles read most recently that still have unread chapters. */
+  const upNext = $derived(
+    library.entries
+      .filter((e) => e.lastRead > 0 && e.unread > 0)
+      .sort((a, b) => b.lastRead - a.lastRead)
+      .slice(0, 3),
+  );
 </script>
 
-<Page title="Library" eyebrow="Manga">
+<Page title="Library" eyebrow="Manga" subtitle={summary}>
   {#snippet actions()}
     <div class="search">
       <SearchField bind:value={query} bind:el={searchEl} placeholder="Titles, authors, genres…" />
     </div>
     <IconButton icon="puzzle" label="Manage sources" onclick={() => goto('/sources?kind=manga')} />
+    <IconButton icon="wand" label="Customize the library" onclick={() => (customizeOpen = true)} />
     <IconButton
       icon="sliders"
       label="Filter, sort and display"
@@ -367,6 +413,68 @@
       }}
     />
   {/snippet}
+
+  {#if library.loaded && library.entries.length && !searching}
+    {#each panels as panel (panel)}
+      {#if panel === 'quickFilters' && quickIds.length}
+        <div class="filters" role="group" aria-label="Quick filters">
+          {#each quickIds as key (key)}
+            {@const t = view.filters[key]}
+            {@const label = quickFilterLabels[key]}
+            <button
+              type="button"
+              class="fchip"
+              class:on={t !== 0}
+              aria-pressed={t !== 0}
+              onclick={() => toggleFilter(key)}
+            >
+              {t === 2 ? `Not ${label.toLowerCase()}` : label}
+            </button>
+          {/each}
+          {#if filtersOn}
+            <button
+              type="button"
+              class="fchip clear"
+              onclick={() => setLibraryPrefs({ filters: structuredClone(libraryDefaults.filters) })}
+            >
+              Clear
+            </button>
+          {/if}
+        </div>
+      {:else if panel === 'upNext' && upNext.length && !selected.length}
+        <section class="upnext" aria-label="Up next">
+          {#each upNext as e, i (e.id)}
+            {@const name = libraryTitle(e.title, 'manga')}
+            <div class="un-wrap">
+              <button type="button" class="un" onclick={() => void continueReading(e)}>
+                <span class="un-art">
+                  <Cover src={e.thumbnailUrl} seed={String(e.id)} title={name} ratio="auto" />
+                </span>
+                <span class="un-scrim"></span>
+                <span class="un-kick">{i === 0 ? 'Up next' : 'Continue'}</span>
+                <span class="un-title">{name}</span>
+                <span class="un-meta">
+                  {plural(e.unread, 'unread chapter')} · read {ago(e.lastRead)} ago
+                </span>
+                <span class="un-bar">
+                  <span style:width="{e.total ? (e.readCount / e.total) * 100 : 0}%"></span>
+                </span>
+              </button>
+              <a
+                class="info-btn"
+                class:always={i === 0}
+                href={mangaHref(e.id)}
+                aria-label="Open {name}"
+                use:tooltip={{ text: 'Open title page' }}
+              >
+                <Icon name="info" size={15} stroke={2.2} />
+              </a>
+            </div>
+          {/each}
+        </section>
+      {/if}
+    {/each}
+  {/if}
 
   {#if searching}
     <p class="t-2 found">
@@ -527,6 +635,9 @@
             downloaded={prefs.downloadedBadge && downloadedIds.has(e.id)}
             language={prefs.languageBadge ? langOf.get(e.sourceId) || undefined : undefined}
             {compact}
+            progress={e.total ? e.readCount / e.total : 0}
+            playLabel="Continue reading"
+            onplay={() => void continueReading(e)}
             selected={selectedSet.has(e.id)}
             selecting={selected.length > 0}
             menu={() => menu(e)}
@@ -570,9 +681,17 @@
   bind:open={optionsOpen}
   bind:tab={optionsTab}
   {sources}
+  {trackers}
+  entries={library.entries}
+  downloadedIds={ctx.downloadedIds}
   categoryKey={perCategory ? String(category) : ''}
   categoryName={currentName}
+  oncustomize={() => {
+    optionsOpen = false;
+    customizeOpen = true;
+  }}
 />
+<CustomizeSheet bind:open={customizeOpen} library="manga" />
 <CategoriesSheet bind:open={categoriesOpen} />
 <CategoryPicker
   bind:open={moveOpen}
@@ -588,6 +707,171 @@
 <style>
   .search {
     width: 280px;
+  }
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: -10px;
+  }
+  .fchip {
+    height: 30px;
+    padding: 0 13px;
+    border: 1px dashed var(--color-separator);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--color-text-2);
+    font-size: 12px;
+    font-weight: 600;
+    transition:
+      background var(--dur-fast),
+      color var(--dur-fast),
+      border-color var(--dur-fast);
+  }
+  .fchip:hover {
+    color: var(--color-text);
+    background: var(--color-hover);
+  }
+  .fchip.on {
+    border-style: solid;
+    border-color: var(--mode-accent);
+    background: color-mix(in srgb, var(--mode-accent) 12%, transparent);
+    color: var(--color-text);
+  }
+  .fchip.clear {
+    border-color: transparent;
+  }
+  /* Up next: the most recent title wide, two more beside it; cover art behind a dark wash. */
+  .upnext {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+  }
+  .un-wrap {
+    position: relative;
+    display: flex;
+    min-width: 0;
+  }
+  .un-wrap > .un {
+    flex: 1;
+    min-width: 0;
+  }
+  .info-btn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    color: #fff;
+    background: rgb(11 10 28 / 0.45);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
+    backdrop-filter: blur(10px) saturate(1.3);
+    -webkit-backdrop-filter: blur(10px) saturate(1.3);
+    opacity: 0;
+    transform: scale(0.9);
+    transition:
+      opacity var(--dur-fast),
+      transform var(--dur-lift) var(--ease-lift),
+      background var(--dur-fast);
+  }
+  .info-btn.always,
+  .un-wrap:hover .info-btn,
+  .un-wrap:focus-within .info-btn {
+    opacity: 1;
+    transform: none;
+  }
+  .info-btn:hover {
+    background: rgb(11 10 28 / 0.7);
+  }
+  .info-btn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--color-focus);
+  }
+  .un {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: 150px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: flex-start;
+    gap: 3px;
+    padding: 16px 16px 18px;
+    border: none;
+    border-radius: var(--radius-lg);
+    background: var(--color-card);
+    color: #fff;
+    text-align: left;
+    transition:
+      transform var(--dur-lift) var(--ease-lift),
+      box-shadow var(--dur-slow) var(--ease-out);
+  }
+  .un:hover {
+    transform: var(--lift);
+    box-shadow: var(--glow);
+  }
+  .un-art {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    --art-radius: 0;
+  }
+  .un-art :global(.poster) {
+    height: 100%;
+  }
+  .un-art :global(img) {
+    object-position: center 25%;
+  }
+  .un-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(0deg, rgb(11 10 28 / 0.9), rgb(11 10 28 / 0.15) 75%);
+  }
+  .un-kick {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--mode-accent) 60%, #fff);
+  }
+  .un-title {
+    font-size: 18px;
+    font-weight: 800;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .un-meta {
+    font-size: 12px;
+    color: rgb(255 255 255 / 0.75);
+  }
+  .un-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 4px;
+    background: rgb(255 255 255 / 0.15);
+  }
+  .un-bar span {
+    display: block;
+    height: 100%;
+    background: var(--mode-accent);
+  }
+  @media (max-width: 1100px) {
+    .upnext {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .un-wrap:nth-child(3) {
+      display: none;
+    }
   }
   .found {
     margin-top: -12px;
@@ -623,7 +907,7 @@
     gap: 16px;
     height: 62px;
     padding: 0 16px;
-    border-bottom: 0.5px solid var(--color-separator);
+    border-bottom: 1px solid var(--color-hairline);
     transition: background var(--dur-fast);
   }
   .row:hover {

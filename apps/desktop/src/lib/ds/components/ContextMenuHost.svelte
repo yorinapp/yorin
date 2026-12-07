@@ -41,11 +41,17 @@
     );
     const outside = (e: MouseEvent) => !el?.contains(e.target as Node) && menuState.close();
     const blur = () => menuState.close();
+    // Scrolling the page closes it (a long menu's own scroll doesn't).
+    const scrolled = (e: Event) => !el?.contains(e.target as Node) && menuState.close();
+    window.addEventListener('scroll', scrolled, true);
+    window.addEventListener('wheel', scrolled, { capture: true, passive: true });
     window.addEventListener('mousedown', outside, true);
     window.addEventListener('blur', blur);
     window.addEventListener('resize', blur);
     return () => {
       popScope();
+      window.removeEventListener('scroll', scrolled, true);
+      window.removeEventListener('wheel', scrolled, true);
       window.removeEventListener('mousedown', outside, true);
       window.removeEventListener('blur', blur);
       window.removeEventListener('resize', blur);

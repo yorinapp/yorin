@@ -1,5 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import MediaUpdates from '$lib/media/MediaUpdates.svelte';
+  import type { MediaMode } from '$lib/media/api';
+  import { settings } from '$lib/settings/settings.svelte';
   import { goto } from '$app/navigation';
   import { api, errorText } from '$lib/api';
   import type { UpdateEntry } from '$lib/api/types';
@@ -105,176 +108,188 @@
   const running = $derived(!!p?.running);
 </script>
 
-<Page title="Updates" eyebrow="Manga" subtitle="New chapters from your library">
-  {#snippet actions()}
-    <!-- Like the phone, an update checks only the titles that are due (Settings › Library › Global update);
+{#if settings.value.mode !== 'manga'}
+  <MediaUpdates mode={settings.value.mode as MediaMode} />
+{:else}
+  <Page title="Updates" eyebrow="Manga" subtitle="New chapters from your library">
+    {#snippet actions()}
+      <!-- Like the phone, an update checks only the titles that are due (Settings › Library › Global update);
          "Update everything" is for when every title should be checked now. -->
-    <Button
-      variant="secondary"
-      disabled={running}
-      title="Check every title in the library, whatever the update settings say"
-      onclick={() => void updateJob.start(null, true)}
-    >
-      Update everything
-    </Button>
-    <Button
-      variant="primary"
-      icon="refresh"
-      loading={running}
-      disabled={running}
-      onclick={() => void updateJob.start()}
-    >
-      {running ? 'Updating…' : 'Update library'}
-    </Button>
-  {/snippet}
+      <Button
+        variant="secondary"
+        disabled={running}
+        title="Check every title in the library, whatever the update settings say"
+        onclick={() => void updateJob.start(null, true)}
+      >
+        Update everything
+      </Button>
+      <Button
+        variant="primary"
+        icon="refresh"
+        loading={running}
+        disabled={running}
+        onclick={() => void updateJob.start()}
+      >
+        {running ? 'Updating…' : 'Update library'}
+      </Button>
+    {/snippet}
 
-  {#if p && (p.running || p.finishedAt)}
-    <div class="job" class:live={p.running}>
-      {#if p.running}
-        <div class="job-top">
-          <span class="spin" aria-hidden="true"></span>
-          <span class="job-text">
-            <strong>Checking {p.done + 1 > p.total ? p.total : p.done + 1} of {p.total}</strong>
-            <span class="t-2">{p.current ? libraryTitle(p.current, 'manga') : 'Starting…'}</span>
-          </span>
-          {#if p.newChapters}<span class="found tabular">{plural(p.newChapters, 'new chapter')}</span>{/if}
-        </div>
-        <ProgressBar value={p.total ? p.done / p.total : 0} height={4} />
-      {:else if p.finishedAt}
-        <div class="job-top">
-          <span class="ok" class:warn={p.errors.length > 0}>
-            <Icon name={p.errors.length ? 'alert' : 'check'} size={14} stroke={2.6} />
-          </span>
-          <span class="job-text">
-            <strong>
-              {p.newChapters ? `Found ${plural(p.newChapters, 'new chapter')}` : 'Everything is up to date'}
-            </strong>
-            <span class="t-2">
-              Checked {plural(p.total, 'title')}{p.skipped ? ` · ${p.skipped} skipped` : ''} · {ago(
-                p.finishedAt,
-              ) === 'now'
-                ? 'just now'
-                : `${ago(p.finishedAt)} ago`}
+    {#if p && (p.running || p.finishedAt)}
+      <div class="job" class:live={p.running}>
+        {#if p.running}
+          <div class="job-top">
+            <span class="spin" aria-hidden="true"></span>
+            <span class="job-text">
+              <strong>Checking {p.done + 1 > p.total ? p.total : p.done + 1} of {p.total}</strong>
+              <span class="t-2">{p.current ? libraryTitle(p.current, 'manga') : 'Starting…'}</span>
             </span>
-          </span>
-          {#if p.errors.length}
-            <Button
-              size="sm"
-              variant="ghost"
-              trailingIcon="chevron-down"
-              onclick={() => (showErrors = !showErrors)}
-            >
-              {plural(p.errors.length, 'problem')}
-            </Button>
-          {/if}
-        </div>
-      {/if}
-      {#if p.errors.length && (showErrors || p.running)}
-        <ul class="errors">
-          {#each p.errors as e (e.mangaId)}
-            <li>
-              <a href={mangaHref(e.mangaId)}>{libraryTitle(e.title, 'manga')}</a>
-              <span class="t-2">{e.message}</span>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-    </div>
-  {/if}
-
-  {#if error}
-    <EmptyState icon="alert" title="Updates didn't load" message={error}>
-      {#snippet actions()}<Button variant="primary" onclick={load}>Try again</Button>{/snippet}
-    </EmptyState>
-  {:else if !rows}
-    <div class="groups">
-      {#each [0, 1, 2, 3] as i (i)}<Skeleton height="58px" radius="14px" />{/each}
-    </div>
-  {:else if !rows.length}
-    <EmptyState
-      icon="updates"
-      title="No new chapters"
-      message="When titles in your library get new chapters, they show up here. Update the library to check now."
-    />
-  {:else}
-    <div class="groups" use:gridNav>
-      {#each groups as g (g.key)}
-        <section>
-          <div class="gh">
-            <h2 class="t-overline">{g.label}</h2>
-            {#if g.items.some((u) => !u.read)}
-              <button type="button" class="link" onclick={() => markGroupRead(g.items)}>Mark all read</button>
+            {#if p.newChapters}<span class="found tabular">{plural(p.newChapters, 'new chapter')}</span>{/if}
+          </div>
+          <ProgressBar value={p.total ? p.done / p.total : 0} height={4} />
+        {:else if p.finishedAt}
+          <div class="job-top">
+            <span class="ok" class:warn={p.errors.length > 0}>
+              <Icon name={p.errors.length ? 'alert' : 'check'} size={14} stroke={2.6} />
+            </span>
+            <span class="job-text">
+              <strong>
+                {p.newChapters ? `Found ${plural(p.newChapters, 'new chapter')}` : 'Everything is up to date'}
+              </strong>
+              <span class="t-2">
+                Checked {plural(p.total, 'title')}{p.skipped ? ` · ${p.skipped} skipped` : ''} · {ago(
+                  p.finishedAt,
+                ) === 'now'
+                  ? 'just now'
+                  : `${ago(p.finishedAt)} ago`}
+              </span>
+            </span>
+            {#if p.errors.length}
+              <Button
+                size="sm"
+                variant="ghost"
+                trailingIcon="chevron-down"
+                onclick={() => (showErrors = !showErrors)}
+              >
+                {plural(p.errors.length, 'problem')}
+              </Button>
             {/if}
           </div>
-          <div class="list">
-            {#each g.items as u (u.chapterId)}
-              <div
-                class="row"
-                class:read={u.read}
-                use:contextMenu={[
-                  { label: 'Read', icon: 'manga', run: () => void goto(readerHref(u.mangaId, u.chapterId)) },
-                  { label: 'Open title', icon: 'forward', run: () => void goto(mangaHref(u.mangaId)) },
-                  { separator: true },
-                  {
-                    label: u.read ? 'Mark unread' : 'Mark read',
-                    icon: 'check-circle',
-                    run: () => void setRead(u, !u.read),
-                  },
-                  {
-                    label: u.bookmark ? 'Remove bookmark' : 'Bookmark',
-                    icon: 'bookmark',
-                    run: () => void setBookmark(u, !u.bookmark),
-                  },
-                ]}
-              >
-                <a class="hit" href={mangaHref(u.mangaId)} data-grid-item>
-                  <span class="thumb">
-                    <Cover
-                      src={u.thumbnailUrl}
-                      seed={String(u.mangaId)}
-                      title={libraryTitle(u.mangaTitle, 'manga')}
+        {/if}
+        {#if p.errors.length && (showErrors || p.running)}
+          <ul class="errors">
+            {#each p.errors as e (e.mangaId)}
+              <li>
+                <a href={mangaHref(e.mangaId)}>{libraryTitle(e.title, 'manga')}</a>
+                <span class="t-2">{e.message}</span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
+    {/if}
+
+    {#if error}
+      <EmptyState icon="alert" title="Updates didn't load" message={error}>
+        {#snippet actions()}<Button variant="primary" onclick={load}>Try again</Button>{/snippet}
+      </EmptyState>
+    {:else if !rows}
+      <div class="groups">
+        {#each [0, 1, 2, 3] as i (i)}<Skeleton height="58px" radius="14px" />{/each}
+      </div>
+    {:else if !rows.length}
+      <EmptyState
+        icon="updates"
+        title="No new chapters"
+        message="When titles in your library get new chapters, they show up here. Update the library to check now."
+      />
+    {:else}
+      <div class="groups" use:gridNav>
+        {#each groups as g (g.key)}
+          <section>
+            <div class="gh">
+              <h2 class="t-overline">{g.label}</h2>
+              {#if g.items.some((u) => !u.read)}
+                <button type="button" class="link" onclick={() => markGroupRead(g.items)}>
+                  Mark all read
+                </button>
+              {/if}
+            </div>
+            <div class="list">
+              {#each g.items as u (u.chapterId)}
+                <div
+                  class="row"
+                  class:read={u.read}
+                  use:contextMenu={[
+                    {
+                      label: 'Read',
+                      icon: 'manga',
+                      run: () => void goto(readerHref(u.mangaId, u.chapterId)),
+                    },
+                    { label: 'Open title', icon: 'forward', run: () => void goto(mangaHref(u.mangaId)) },
+                    { separator: true },
+                    {
+                      label: u.read ? 'Mark unread' : 'Mark read',
+                      icon: 'check-circle',
+                      run: () => void setRead(u, !u.read),
+                    },
+                    {
+                      label: u.bookmark ? 'Remove bookmark' : 'Bookmark',
+                      icon: 'bookmark',
+                      run: () => void setBookmark(u, !u.bookmark),
+                    },
+                  ]}
+                >
+                  <a class="hit" href={mangaHref(u.mangaId)} data-grid-item>
+                    <span class="thumb">
+                      <Cover
+                        src={u.thumbnailUrl}
+                        seed={String(u.mangaId)}
+                        title={libraryTitle(u.mangaTitle, 'manga')}
+                      />
+                    </span>
+                    <span class="main">
+                      <span class="name">{libraryTitle(u.mangaTitle, 'manga')}</span>
+                      <span class="label">
+                        {#if !u.read}<i class="dot"></i>{/if}{u.chapterName}{#if u.scanlator}<span
+                            class="sep"
+                          >
+                            ·
+                          </span>{u.scanlator}{/if}{#if u.lastPageRead > 0 && !u.read}<span class="sep">
+                            ·
+                          </span>Page {u.lastPageRead + 1}{/if}
+                      </span>
+                    </span>
+                  </a>
+                  {#if u.bookmark}<span class="bm"><Icon name="bookmark" size={14} fill /></span>{/if}
+                  <span class="when tabular">{clock(u.dateFetch)}</span>
+                  <span class="acts">
+                    <IconButton
+                      icon={u.read ? 'circle-x' : 'check-circle'}
+                      label={u.read ? 'Mark unread' : 'Mark read'}
+                      size="sm"
+                      onclick={() => setRead(u, !u.read)}
                     />
                   </span>
-                  <span class="main">
-                    <span class="name">{libraryTitle(u.mangaTitle, 'manga')}</span>
-                    <span class="label">
-                      {#if !u.read}<i class="dot"></i>{/if}{u.chapterName}{#if u.scanlator}<span class="sep">
-                          ·
-                        </span>{u.scanlator}{/if}{#if u.lastPageRead > 0 && !u.read}<span class="sep">
-                          ·
-                        </span>Page {u.lastPageRead + 1}{/if}
-                    </span>
-                  </span>
-                </a>
-                {#if u.bookmark}<span class="bm"><Icon name="bookmark" size={14} fill /></span>{/if}
-                <span class="when tabular">{clock(u.dateFetch)}</span>
-                <span class="acts">
                   <IconButton
-                    icon={u.read ? 'circle-x' : 'check-circle'}
-                    label={u.read ? 'Mark unread' : 'Mark read'}
-                    size="sm"
-                    onclick={() => setRead(u, !u.read)}
+                    icon="manga"
+                    label="Read"
+                    variant="filled"
+                    onclick={() => goto(readerHref(u.mangaId, u.chapterId))}
                   />
-                </span>
-                <IconButton
-                  icon="manga"
-                  label="Read"
-                  variant="filled"
-                  onclick={() => goto(readerHref(u.mangaId, u.chapterId))}
-                />
-              </div>
-            {/each}
+                </div>
+              {/each}
+            </div>
+          </section>
+        {/each}
+        {#if more}
+          <div class="more">
+            <Button variant="ghost" loading={loadingMore} onclick={loadMore}>Show older</Button>
           </div>
-        </section>
-      {/each}
-      {#if more}
-        <div class="more">
-          <Button variant="ghost" loading={loadingMore} onclick={loadMore}>Show older</Button>
-        </div>
-      {/if}
-    </div>
-  {/if}
-</Page>
+        {/if}
+      </div>
+    {/if}
+  </Page>
+{/if}
 
 <style>
   .job {

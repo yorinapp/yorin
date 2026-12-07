@@ -16,12 +16,15 @@
     owner,
     localId,
     sheet = $bindable(false),
+    hideAdd = false,
     linked = $bindable(0),
     oncaughtup,
   }: {
     owner: Owner;
     localId: number;
     sheet?: boolean;
+    /** The page has its own Track button: no "Track" chip while nothing is linked. */
+    hideAdd?: boolean;
     /** How many trackers this title is linked to (for the title page's Track button). */
     linked?: number;
     oncaughtup?: () => void;
@@ -104,7 +107,7 @@
         {/if}
       </button>
     {/each}
-    {#if !tracking.links.length}
+    {#if !tracking.links.length && !hideAdd}
       <button type="button" class="chip add" onclick={() => (sheet = true)}>
         <Icon name="list-checks" size={15} stroke={2} /><span>Track</span>
       </button>

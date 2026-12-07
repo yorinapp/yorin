@@ -16,6 +16,7 @@
   import Wordmark from '$lib/ds/brand/Wordmark.svelte';
   import Button from '$lib/ds/components/Button.svelte';
   import Group from '$lib/ds/components/Group.svelte';
+  import CustomizeSheet from '$lib/library/CustomizeSheet.svelte';
   import IconSquare from '$lib/ds/components/IconSquare.svelte';
   import Kbd from '$lib/ds/components/Kbd.svelte';
   import ListRow from '$lib/ds/components/ListRow.svelte';
@@ -45,6 +46,8 @@
   let editing = $state<'light' | 'dark'>(settings.scheme);
   let find = $state('');
   let info = $state<AppInfo | null>(null);
+  let customizeOpen = $state(false);
+  let customizePage = $state<'library' | 'home'>('library');
   const hits = $derived(find.trim() ? searchSettings(settingsPages, find) : []);
 
   $effect(() => {
@@ -91,7 +94,7 @@
 
 <div class="settings">
   <aside>
-    <h1 class="t-title2">Settings</h1>
+    <h1>Settings</h1>
     <SearchField bind:value={find} placeholder="Find a setting" />
     <nav aria-label="Settings sections">
       {#if find.trim()}
@@ -104,7 +107,7 @@
                 class:active={p.id === section}
                 aria-current={p.id === section ? 'page' : undefined}
               >
-                <IconSquare icon={p.icon} color={p.color} size={24} />
+                <IconSquare icon={p.icon} color={p.color} size={28} />
                 <span class="hit">
                   <span>{p.label}</span>
                   {#if h.match}<small>{h.match}</small>{/if}
@@ -126,7 +129,7 @@
                   class:active={p.id === section}
                   aria-current={p.id === section ? 'page' : undefined}
                 >
-                  <IconSquare icon={p.icon} color={p.color} size={24} />
+                  <IconSquare icon={p.icon} color={p.color} size={28} />
                   <span>{p.label}</span>
                 </a>
               </li>
@@ -138,7 +141,7 @@
   </aside>
 
   <section class="detail">
-    <h2 class="t-title2">{current.label}</h2>
+    <h2 class="page-title">{current.label}</h2>
 
     {#if section === 'general'}
       <Group header="Modes" footer="Turning a mode off hides it everywhere. Your library stays.">
@@ -183,9 +186,22 @@
               onchange={(v) => settings.set('checkUpdates', v)}
             />{/snippet}
         </ListRow>
+        <ListRow
+          title="Install updates automatically"
+          subtitle="Downloads in the background; the new version starts the next time you open Yorin"
+          icon="refresh"
+          color="green"
+        >
+          {#snippet trailing()}<Toggle
+              label="Install updates automatically"
+              checked={settings.value.autoUpdate}
+              disabled={!settings.value.checkUpdates}
+              onchange={(v) => settings.set('autoUpdate', v)}
+            />{/snippet}
+        </ListRow>
       </Group>
     {:else if section === 'appearance'}
-      <Group header="Appearance">
+      <Group header="Light and dark">
         <ListRow title="Theme" icon="monitor" color="indigo">
           {#snippet trailing()}
             <Segmented
@@ -221,7 +237,7 @@
 
       <section class="palettes">
         <div class="ph">
-          <h3 class="t-overline">Palette</h3>
+          <h3>Theme</h3>
           <Segmented
             label="Editing"
             size="sm"
@@ -281,21 +297,206 @@
             />
           {/snippet}
         </ListRow>
+      </Group>
+
+      <Group
+        header="Look and motion"
+        footer="Motion: page transitions, lifts and sliding highlights. It stays calm whenever the system asks for reduced motion."
+      >
         <ListRow
-          title="Reduce motion"
-          subtitle="Follows the system unless set here"
-          icon="sparkles"
-          color="purple"
+          title="Sections style"
+          subtitle="Manga, Anime and Movies &amp; TV in the sidebar"
+          icon="grid"
+          color="pink"
         >
           {#snippet trailing()}
             <Segmented
-              label="Reduce motion"
+              label="Sections style"
               size="sm"
-              value={settings.value.reduceMotion}
-              onchange={(v) => settings.set('reduceMotion', v)}
+              value={settings.value.sectionsStyle}
+              onchange={(v) => settings.set('sectionsStyle', v)}
               options={[
+                { value: 'flat', label: 'Flat' },
+                { value: 'tiles', label: 'Tiles' },
+              ]}
+            />
+          {/snippet}
+        </ListRow>
+        <ListRow
+          title="Sections layout"
+          subtitle="Manga, Anime and Movies & TV in the sidebar"
+          icon="sidebar"
+          color="blue"
+        >
+          {#snippet trailing()}
+            <Segmented
+              label="Sections layout"
+              size="sm"
+              value={settings.value.sectionsLayout}
+              onchange={(v) => settings.set('sectionsLayout', v)}
+              options={[
+                { value: 'horizontal', label: 'Horizontal' },
+                { value: 'vertical', label: 'Vertical' },
+              ]}
+            />
+          {/snippet}
+        </ListRow>
+        <ListRow title="Section counts" subtitle="How many titles each library has" icon="list" color="blue">
+          {#snippet trailing()}
+            <Segmented
+              label="Section counts"
+              size="sm"
+              value={settings.value.sectionCounts}
+              onchange={(v) => settings.set('sectionCounts', v)}
+              options={[
+                { value: 'auto', label: 'Vertical only' },
+                { value: 'always', label: 'Always' },
+                { value: 'never', label: 'Never' },
+              ]}
+            />
+          {/snippet}
+        </ListRow>
+        <ListRow title="Motion" subtitle="Fluid transitions and hover effects" icon="sparkles" color="purple">
+          {#snippet trailing()}<Toggle
+              label="Motion"
+              checked={settings.value.motion}
+              onchange={(v) => settings.set('motion', v)}
+            />{/snippet}
+        </ListRow>
+        <ListRow
+          title="Blur behind panels"
+          subtitle="Frosted glass on the top bar and over artwork"
+          icon="layers"
+          color="cyan"
+        >
+          {#snippet trailing()}<Toggle
+              label="Blur behind panels"
+              checked={settings.value.blur}
+              onchange={(v) => settings.set('blur', v)}
+            />{/snippet}
+        </ListRow>
+        <ListRow
+          title="Logo in the sidebar"
+          subtitle="Yorin and 夜輪 above the sections"
+          icon="moon"
+          color="indigo"
+        >
+          {#snippet trailing()}<Toggle
+              label="Logo in the sidebar"
+              checked={settings.value.sidebarLogo}
+              onchange={(v) => settings.set('sidebarLogo', v)}
+            />{/snippet}
+        </ListRow>
+        <ListRow title="Backdrop blur" subtitle="Background art on title pages" icon="eye-off" color="gray">
+          {#snippet trailing()}
+            <div class="slider">
+              <Slider
+                label="Backdrop blur"
+                min={0}
+                max={40}
+                step={2}
+                value={settings.value.backdropBlur}
+                format={(v) => (v === 0 ? 'Off' : `${v}`)}
+                onchange={(v) => settings.set('backdropBlur', v)}
+              />
+            </div>
+          {/snippet}
+        </ListRow>
+      </Group>
+
+      <Group
+        header="Fine-tuning"
+        footer="Small touches to make Yorin feel like yours. They sync and go into backups with your other settings."
+      >
+        <ListRow title="Corners" subtitle="Cards, covers and buttons" icon="square" color="orange">
+          {#snippet trailing()}
+            <Segmented
+              label="Corners"
+              size="sm"
+              value={settings.value.corners}
+              onchange={(v) => settings.set('corners', v)}
+              options={[
+                { value: 'square', label: 'Square' },
+                { value: 'default', label: 'Default' },
+                { value: 'round', label: 'Round' },
+              ]}
+            />
+          {/snippet}
+        </ListRow>
+        <ListRow
+          title="Accent glow"
+          subtitle="Under hovered covers and the active section"
+          icon="sparkles"
+          color="pink"
+        >
+          {#snippet trailing()}
+            <Segmented
+              label="Accent glow"
+              size="sm"
+              value={settings.value.glow}
+              onchange={(v) => settings.set('glow', v)}
+              options={[
+                { value: 'off', label: 'Off' },
+                { value: 'subtle', label: 'Subtle' },
+                { value: 'strong', label: 'Strong' },
+              ]}
+            />
+          {/snippet}
+        </ListRow>
+        <ListRow title="Animation speed" subtitle="Transitions and hovers" icon="gauge" color="purple">
+          {#snippet trailing()}
+            <Segmented
+              label="Animation speed"
+              size="sm"
+              value={settings.value.animSpeed}
+              onchange={(v) => settings.set('animSpeed', v)}
+              options={[
+                { value: 'relaxed', label: 'Relaxed' },
+                { value: 'normal', label: 'Normal' },
+                { value: 'snappy', label: 'Snappy' },
+              ]}
+            />
+          {/snippet}
+        </ListRow>
+        <ListRow title="Cover hover" subtitle="When you point at a cover" icon="grid" color="teal">
+          {#snippet trailing()}
+            <Segmented
+              label="Cover hover"
+              size="sm"
+              value={settings.value.coverHover}
+              onchange={(v) => settings.set('coverHover', v)}
+              options={[
+                { value: 'lift', label: 'Lift' },
+                { value: 'still', label: 'Still' },
+              ]}
+            />
+          {/snippet}
+        </ListRow>
+        <ListRow title="Glass" subtitle="How see-through the frosted panels are" icon="layers" color="cyan">
+          {#snippet trailing()}
+            <Segmented
+              label="Glass"
+              size="sm"
+              value={settings.value.glass}
+              onchange={(v) => settings.set('glass', v)}
+              options={[
+                { value: 'clear', label: 'Clear' },
+                { value: 'default', label: 'Default' },
+                { value: 'solid', label: 'Solid' },
+              ]}
+            />
+          {/snippet}
+        </ListRow>
+        <ListRow title="Font" subtitle="The interface font" icon="tag" color="indigo">
+          {#snippet trailing()}
+            <Segmented
+              label="Font"
+              size="sm"
+              value={settings.value.uiFont}
+              onchange={(v) => settings.set('uiFont', v)}
+              options={[
+                { value: 'outfit', label: 'Yorin' },
                 { value: 'system', label: 'System' },
-                { value: 'on', label: 'Always' },
               ]}
             />
           {/snippet}
@@ -526,6 +727,34 @@
               />{/snippet}
           </ListRow>
         </Group>
+        <Group
+          header="Layout"
+          footer="Which quick filters, Library panels and Home rows show, and their order. Travels with backups and folder sync to your other computers."
+        >
+          <ListRow
+            title="Customize the library"
+            subtitle="Quick filters and panels"
+            icon="wand"
+            color="purple"
+            chevron
+            onclick={() => {
+              customizePage = 'library';
+              customizeOpen = true;
+            }}
+          />
+          <ListRow
+            title="Customize Home"
+            subtitle="Rows and their order"
+            icon="home"
+            color="blue"
+            chevron
+            onclick={() => {
+              customizePage = 'home';
+              customizeOpen = true;
+            }}
+          />
+        </Group>
+        <CustomizeSheet bind:open={customizeOpen} bind:page={customizePage} library={settings.value.mode} />
         <CategorySettings />
         {#if settings.value.enabledModes.anime}<MediaCategorySettings section="anime" />{/if}
         {#if settings.value.enabledModes.movies}<MediaCategorySettings section="movies" />{/if}
@@ -561,8 +790,13 @@
   }
   .settings {
     display: grid;
-    grid-template-columns: 280px 1fr;
+    grid-template-columns: 290px 1fr;
     min-height: 100vh;
+    background: radial-gradient(
+      900px 360px at 85% -5%,
+      color-mix(in srgb, var(--mode-accent, var(--color-primary)) 12%, transparent),
+      transparent 65%
+    );
   }
   aside {
     position: sticky;
@@ -572,14 +806,20 @@
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    padding: calc(var(--layout-titlebar) + 18px) 16px 24px var(--page-x);
-    border-right: 0.5px solid var(--color-separator);
+    gap: 12px;
+    padding: calc(var(--layout-titlebar) + 24px) 16px 24px var(--page-x);
+  }
+  aside h1 {
+    margin: 0 0 2px;
+    font-size: 34px;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.02em;
   }
   nav {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
   }
   ul {
     list-style: none;
@@ -592,29 +832,45 @@
   nav a {
     display: flex;
     align-items: center;
-    gap: 11px;
-    height: 36px;
-    padding: 0 8px;
-    border-radius: 9px;
+    gap: 12px;
+    height: 42px;
+    padding: 0 10px 0 7px;
+    border-radius: 12px;
+    color: var(--color-text-2);
     font-size: 14px;
-    font-weight: 500;
-    transition: background var(--dur-fast);
+    font-weight: 600;
+    transition:
+      background var(--dur-fast),
+      color var(--dur-fast);
+  }
+  nav a :global(.sq) {
+    transition: transform var(--dur-lift) var(--ease-lift);
   }
   nav a:hover {
     background: var(--color-hover);
+    color: var(--color-text);
+  }
+  nav a:hover :global(.sq) {
+    transform: rotate(-6deg) scale(1.06);
   }
   nav a.active {
-    background: var(--color-primary);
-    color: var(--color-on-primary);
+    background: var(--color-fill-2);
+    color: var(--color-text);
   }
   .detail {
-    padding: calc(var(--layout-titlebar) + 18px) var(--page-x) 64px;
-    max-width: 820px;
+    padding: calc(var(--layout-titlebar) + 24px) var(--page-x) 64px;
+    max-width: 900px;
     width: 100%;
     display: flex;
     flex-direction: column;
-    gap: 28px;
+    gap: 26px;
     animation: yorin-fade-up var(--dur-page) var(--ease-out);
+  }
+  .page-title {
+    margin: 4px 0 0;
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
   }
   .palettes {
     display: flex;
@@ -625,19 +881,25 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding-left: 16px;
+    padding-left: 4px;
+  }
+  .ph h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--color-text-2);
   }
   .pgrid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
     gap: 18px 14px;
-    padding: 16px;
+    padding: 18px;
     border-radius: var(--radius-lg);
     background: var(--color-card);
-    box-shadow: 0 0 0 0.5px var(--color-hairline);
+    box-shadow: inset 0 0 0 1px var(--color-hairline);
   }
   .pfoot {
-    padding-left: 16px;
+    padding-left: 4px;
   }
   .slider {
     width: 220px;

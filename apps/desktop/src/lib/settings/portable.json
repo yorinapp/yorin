@@ -1,0 +1,53 @@
+{
+  "$comment": "Which desktop settings travel to backups and folder sync (as desktop.<key>, a JSON string each) and which stay on this computer. Every key of the settings schema is in exactly one of synced or local (schema.test.ts checks it); localFields are device-only fields inside a synced group, by dotted path. Read by the webview and by the Rust side (src-tauri/src/desktop_settings.rs).",
+  "synced": [
+    "themeMode",
+    "lightPalette",
+    "darkPalette",
+    "pureBlack",
+    "textScale",
+    "motion",
+    "blur",
+    "sidebarLogo",
+    "backdropBlur",
+    "corners",
+    "glow",
+    "animSpeed",
+    "coverHover",
+    "uiFont",
+    "glass",
+    "sectionsLayout",
+    "sectionsStyle",
+    "sectionCounts",
+    "translucency",
+    "englishTitles",
+    "enabledModes",
+    "language",
+    "density",
+    "reader",
+    "library",
+    "videoLibrary",
+    "categoryLayout",
+    "hiddenCategories",
+    "player",
+    "seasonStyle",
+    "layout"
+  ],
+  "local": [
+    "version",
+    "mode",
+    "sidebarCollapsed",
+    "updateChannel",
+    "checkUpdates",
+    "autoUpdate",
+    "onboarded",
+    "seenRelease",
+    "librarySource"
+  ],
+  "localFields": {
+    "library": ["category"],
+    "videoLibrary.anime": ["category"],
+    "videoLibrary.movies": ["category"],
+    "player": ["audioOutput"]
+  }
+}

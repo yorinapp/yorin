@@ -36,6 +36,75 @@
   box-sizing: border-box;
 }
 
+/*
+ * The vibrant look on top of the theme: frosted glass (top bar, chips over art), the mode accent's glow, and the
+ * tile gradient each section wears. Everything derives from the theme variables, so every palette, light and dark,
+ * keeps its own colours. Settings › Appearance › Blur behind panels turns the glass solid.
+ */
+:root {
+  --glass-blur: blur(20px) saturate(1.6);
+  --glass-bg: color-mix(in srgb, var(--color-bg) 58%, transparent);
+  --glass-bg-strong: color-mix(in srgb, var(--color-bg) 78%, transparent);
+  --glass-edge: color-mix(in srgb, var(--color-text) 12%, transparent);
+  /* Over artwork the glass is always dark, whatever the theme. */
+  --scrim-glass: rgb(11 10 28 / 0.45);
+  --scrim-glass-strong: rgb(11 10 28 / 0.7);
+  --glow: 0 18px 40px -14px color-mix(in srgb, var(--mode-accent, var(--color-primary)) 80%, transparent);
+  --glow-soft: 0 8px 22px -8px color-mix(in srgb, var(--mode-accent, var(--color-primary)) 70%, transparent);
+  --lift: translateY(-6px);
+}
+:root[data-blur='off'] {
+  --glass-blur: none;
+  --glass-bg: color-mix(in srgb, var(--color-bg) 94%, transparent);
+  --glass-bg-strong: color-mix(in srgb, var(--color-bg) 97%, transparent);
+  --scrim-glass: rgb(11 10 28 / 0.78);
+  --scrim-glass-strong: rgb(11 10 28 / 0.88);
+}
+:root[data-reduce-motion='on'] {
+  --lift: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --lift: none;
+  }
+}
+
+/* A section's tile: its accent as a soft diagonal gradient (Manga / Anime / Movies & TV, the Sources dots). */
+.mode-tile {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--tile, var(--mode-accent)) 72%, #fff),
+    color-mix(in srgb, var(--tile, var(--mode-accent)) 78%, #000)
+  );
+  color: #fff;
+}
+
+/* Page transitions (View Transitions API, started in routes/(app)/+layout.svelte): only the page crossfades and
+   slides; the sidebar and window stay put. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(page) {
+  animation: yorin-page-out 160ms var(--ease-out) both;
+}
+::view-transition-new(page) {
+  animation: yorin-page-in var(--dur-page) var(--ease-out) both;
+}
+@keyframes yorin-page-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes yorin-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
 html {
   font-size: calc(16px * var(--text-scale, 1));
   -webkit-text-size-adjust: 100%;
@@ -301,4 +370,56 @@ textarea:focus-visible {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* ── Settings › Appearance › Fine-tuning ── */
+:root[data-corners='square'] {
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+}
+:root[data-corners='round'] {
+  --radius-sm: 14px;
+  --radius-md: 22px;
+  --radius-lg: 28px;
+  --radius-xl: 36px;
+}
+:root[data-glow='off'] {
+  --glow: 0 10px 24px -12px rgb(0 0 0 / 0.45);
+  --glow-soft: none;
+}
+:root[data-glow='strong'] {
+  --glow: 0 22px 54px -12px color-mix(in srgb, var(--mode-accent, var(--color-primary)) 100%, transparent);
+  --glow-soft: 0 10px 30px -6px color-mix(in srgb, var(--mode-accent, var(--color-primary)) 90%, transparent);
+}
+:root[data-anim='relaxed'] {
+  --dur-fast: 180ms;
+  --dur-base: 270ms;
+  --dur-slow: 360ms;
+  --dur-page: 620ms;
+  --dur-lift: 480ms;
+}
+:root[data-anim='snappy'] {
+  --dur-fast: 80ms;
+  --dur-base: 120ms;
+  --dur-slow: 160ms;
+  --dur-page: 260ms;
+  --dur-lift: 200ms;
+}
+:root[data-cover-hover='still'] {
+  --lift: none;
+}
+:root[data-font='system'] {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+}
+:root[data-glass='clear'] {
+  --glass-bg: color-mix(in srgb, var(--color-bg) 36%, transparent);
+  --glass-bg-strong: color-mix(in srgb, var(--color-bg) 58%, transparent);
+  --scrim-glass: rgb(11 10 28 / 0.28);
+}
+:root[data-glass='solid'] {
+  --glass-bg: color-mix(in srgb, var(--color-bg) 86%, transparent);
+  --glass-bg-strong: color-mix(in srgb, var(--color-bg) 94%, transparent);
+  --scrim-glass: rgb(11 10 28 / 0.72);
 }

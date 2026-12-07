@@ -10,6 +10,7 @@ import {
   videoLibraryDefaults,
   type VideoLibraryPrefs,
 } from '$lib/media/library-view.ts';
+import { layoutDefaults, sanitizeLayout, type LayoutPrefs } from './layout.ts';
 
 /** Every persisted setting, with its default. Add a key here and it is typed, validated and persisted. */
 export type Settings = {
@@ -22,7 +23,35 @@ export type Settings = {
   pureBlack: boolean;
   /** Root font scale, 0.9…1.3. */
   textScale: number;
-  reduceMotion: 'system' | 'on';
+  /**
+   * Settings › Appearance › Motion: page transitions, lifts and sliding highlights. Off, the app moves as little as
+   * possible (as when the system asks for reduced motion, which is always respected). Replaces `reduceMotion`.
+   */
+  motion: boolean;
+  /** Settings › Appearance › Blur behind panels: frosted glass on the top bar and over artwork. */
+  blur: boolean;
+  /** Settings › Appearance › Logo in the sidebar: off keeps the top row to the window buttons and the toggle. */
+  sidebarLogo: boolean;
+  /** Settings › Appearance › Backdrop blur: how much a title page's background art is blurred, in px (0 = sharp). */
+  backdropBlur: number;
+  /** Settings › Appearance › Fine-tuning: corner roundness. */
+  corners: 'square' | 'default' | 'round';
+  /** Accent glow under hovered covers and the active section. */
+  glow: 'off' | 'subtle' | 'strong';
+  /** How fast transitions and hovers run. */
+  animSpeed: 'relaxed' | 'normal' | 'snappy';
+  /** Covers lift on hover, or stay still. */
+  coverHover: 'lift' | 'still';
+  /** The interface font: Outfit (Yorin's) or the system font. */
+  uiFont: 'outfit' | 'system';
+  /** How see-through the frosted panels are. */
+  glass: 'clear' | 'default' | 'solid';
+  /** Settings › Appearance › Sections layout: the Manga / Anime / Movies & TV tiles in one row, or as a list. */
+  sectionsLayout: 'horizontal' | 'vertical';
+  /** Settings › Appearance › Sections style: the flat bar (as before the redesign) or coloured tiles. */
+  sectionsStyle: 'flat' | 'tiles';
+  /** Settings › Appearance › Section counts: titles per library next to each section (auto = in the vertical layout). */
+  sectionCounts: 'auto' | 'always' | 'never';
   /** Translucent sidebar (macOS vibrancy / Windows Mica) when the OS supports it. */
   translucency: boolean;
   /**
@@ -37,6 +66,8 @@ export type Settings = {
   sidebarCollapsed: boolean;
   updateChannel: 'stable' | 'beta' | 'test';
   checkUpdates: boolean;
+  /** Settings › General › Install updates automatically: download in the background; installed on the next restart. */
+  autoUpdate: boolean;
   onboarded: boolean;
   /** The last release whose What's new was shown. */
   seenRelease: string;
@@ -62,6 +93,8 @@ export type Settings = {
   player: PlayerPrefs;
   /** A series' seasons as poster cards (Nuvio) or plain text tabs; the toggle beside them remembers it. */
   seasonStyle: 'cards' | 'tabs';
+  /** Which quick filters, Library panels and Home rows show, and their order (`./layout.ts`). */
+  layout: LayoutPrefs;
 };
 
 export const defaults: Settings = {
@@ -71,7 +104,19 @@ export const defaults: Settings = {
   darkPalette: 'yorin',
   pureBlack: false,
   textScale: 1,
-  reduceMotion: 'system',
+  motion: true,
+  blur: true,
+  sidebarLogo: false,
+  backdropBlur: 0,
+  corners: 'default',
+  glow: 'subtle',
+  animSpeed: 'normal',
+  coverHover: 'lift',
+  uiFont: 'outfit',
+  glass: 'default',
+  sectionsLayout: 'horizontal',
+  sectionsStyle: 'flat',
+  sectionCounts: 'auto',
   translucency: true,
   englishTitles: false,
   enabledModes: { manga: true, anime: true, movies: true },
@@ -81,6 +126,7 @@ export const defaults: Settings = {
   sidebarCollapsed: false,
   updateChannel: 'test',
   checkUpdates: true,
+  autoUpdate: true,
   onboarded: false,
   seenRelease: '',
   reader: readerDefaults,
@@ -91,6 +137,7 @@ export const defaults: Settings = {
   hiddenCategories: { manga: [], anime: [], movies: [] },
   player: playerDefaults,
   seasonStyle: 'cards',
+  layout: layoutDefaults,
 };
 
 const oneOf =
@@ -110,7 +157,19 @@ const validators: { [K in keyof Settings]: (v: unknown) => boolean } = {
   darkPalette: isPalette,
   pureBlack: isBool,
   textScale: (v) => typeof v === 'number' && v >= 0.9 && v <= 1.3,
-  reduceMotion: oneOf('system', 'on'),
+  motion: isBool,
+  blur: isBool,
+  sidebarLogo: isBool,
+  backdropBlur: (v) => typeof v === 'number' && v >= 0 && v <= 40,
+  corners: oneOf('square', 'default', 'round'),
+  glow: oneOf('off', 'subtle', 'strong'),
+  animSpeed: oneOf('relaxed', 'normal', 'snappy'),
+  coverHover: oneOf('lift', 'still'),
+  uiFont: oneOf('outfit', 'system'),
+  glass: oneOf('clear', 'default', 'solid'),
+  sectionsLayout: oneOf('horizontal', 'vertical'),
+  sectionsStyle: oneOf('flat', 'tiles'),
+  sectionCounts: oneOf('auto', 'always', 'never'),
   translucency: isBool,
   englishTitles: isBool,
   enabledModes: (v) =>
@@ -124,6 +183,7 @@ const validators: { [K in keyof Settings]: (v: unknown) => boolean } = {
   sidebarCollapsed: isBool,
   updateChannel: oneOf('stable', 'beta', 'test'),
   checkUpdates: isBool,
+  autoUpdate: isBool,
   onboarded: isBool,
   seenRelease: (v) => typeof v === 'string',
   reader: (v) => typeof v === 'object' && v !== null,
@@ -138,6 +198,7 @@ const validators: { [K in keyof Settings]: (v: unknown) => boolean } = {
   hiddenCategories: (v) => typeof v === 'object' && v !== null,
   player: (v) => typeof v === 'object' && v !== null,
   seasonStyle: oneOf('cards', 'tabs'),
+  layout: (v) => typeof v === 'object' && v !== null,
 };
 
 /** Keeps each stored value that validates and falls back to the default for the rest. */
@@ -150,9 +211,12 @@ export function sanitize(raw: unknown): Settings {
       (out as Record<string, unknown>)[key] = structuredClone(input[key]);
     }
   }
+  // Before the Motion switch: "Reduce motion: Always" means motion off.
+  if (!('motion' in input) && input.reduceMotion === 'on') out.motion = false;
   out.reader = sanitizeReaderPrefs(input.reader);
   out.library = sanitizeLibraryPrefs(input.library);
   out.player = sanitizePlayerPrefs(input.player);
+  out.layout = sanitizeLayout(input.layout);
   const video = (input.videoLibrary ?? {}) as Record<string, unknown>;
   out.videoLibrary = {
     anime: sanitizeVideoLibrary(video.anime),

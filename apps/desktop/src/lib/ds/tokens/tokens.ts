@@ -75,8 +75,8 @@ export const space = {
   11: 80,
 } as const;
 
-/** Corner radii. Cards use 18 like the iOS sheets and onboarding cards; the brand stage 28. */
-export const radius = { xs: 6, sm: 8, md: 12, lg: 18, xl: 28, pill: 999 } as const;
+/** Corner radii, the rounded "vibrant" look: posters 16, cards 20, the brand stage 28, pills fully round. */
+export const radius = { xs: 8, sm: 10, md: 16, lg: 20, xl: 28, pill: 999 } as const;
 
 export const shadow = {
   1: '0 1px 2px rgb(0 0 0 / 0.06), 0 1px 1px rgb(0 0 0 / 0.04)',
@@ -93,13 +93,16 @@ export const motion = {
   durPage: '420ms',
   easeOut: 'cubic-bezier(0.22, 1, 0.36, 1)',
   easeInOut: 'cubic-bezier(0.65, 0, 0.35, 1)',
+  /** Lifts and pops (posters, tiles, pills): overshoots a little, then settles. */
+  lift: 'cubic-bezier(0.3, 1.4, 0.5, 1)',
+  durLift: '320ms',
   spring:
     'linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017 19.4%, 1.067, 1.099 24.3%, 1.108 26%, 1.103 27.9%, 1.077 32.1%, 0.997 41.3%, 0.981 45.4%, 0.976 49.5%, 0.983 56.3%, 1.001 68.3%, 1)',
 } as const;
 
 export const layout = {
   titlebar: 52,
-  sidebar: 236,
+  sidebar: 252,
   sidebarCollapsed: 68,
   contentMax: 1480,
 } as const;

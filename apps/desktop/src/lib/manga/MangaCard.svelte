@@ -1,11 +1,14 @@
 <script lang="ts">
   import Icon from '$lib/ds/components/Icon.svelte';
   import { contextMenu, type MenuItem } from '$lib/ds/components/contextmenu.svelte';
+  import { openMenu } from './menu';
   import Cover from './Cover.svelte';
 
   /**
-   * A manga cover in a grid (library, browse, relations). Comfortable puts the title under the cover; compact
-   * sets it on the cover. Selection shows a ring and a check; info sits in quiet badges.
+   * A manga or video poster in a grid (library, browse, relations). Comfortable puts the title under the cover;
+   * compact sets it on the cover. Hover lifts it with the section's glow and, where the caller gives the actions,
+   * shows Play and "…" (the same menu as right-click). Selection shows a ring and a check; info sits in quiet badges,
+   * the progress as a thin bar along the bottom of the cover.
    */
   let {
     id,
@@ -22,6 +25,9 @@
     compact = false,
     selected = false,
     selecting = false,
+    progress,
+    playLabel = 'Continue',
+    onplay,
     menu,
     onselect,
   }: {
@@ -34,7 +40,7 @@
     source?: string;
     /** A title from one of your servers: the server type's icon in the top right corner, its name as the label. */
     serverBadge?: { icon: string; label: string };
-    /** A download mark (bottom left): something of it is downloaded. */
+    /** A downloaded tick (bottom left): something of it is downloaded. */
     downloaded?: boolean;
     /** A short language tag beside it (EN, SUB, DUB). */
     language?: string;
@@ -43,6 +49,12 @@
     selected?: boolean;
     /** In selection mode a plain click toggles instead of opening. */
     selecting?: boolean;
+    /** Read or watched so far, 0…1: a bar along the cover's bottom edge (left out at 0). */
+    progress?: number;
+    /** The hover Play button's label (screen readers and tooltip). */
+    playLabel?: string;
+    /** Hover Play: continue reading or watching. */
+    onplay?: () => void;
     menu?: () => MenuItem[];
     /** Called for modifier clicks (and every click while selecting); return true when handled. */
     onselect?: (e: MouseEvent) => boolean;
@@ -54,56 +66,95 @@
       if (onselect(e)) e.preventDefault();
     }
   }
+  const hover = $derived(!selecting && (!!onplay || !!menu));
+  let coverH = $state(0);
 </script>
 
-<a
-  class="card"
-  class:compact
-  class:selected
-  {href}
-  data-grid-item
-  aria-current={selected ? 'true' : undefined}
-  onclick={click}
-  use:contextMenu={menu ?? []}
->
-  <div class="cover">
-    <Cover src={thumbnailUrl} seed={String(id)} {title} />
-    <div class="badges">
-      {#if unread > 0}<span class="b unread tabular">{unread}</span>{/if}
-      {#if inLibrary}<span class="b lib" title="In your library">
-          <Icon name="check" size={11} stroke={3} />
-        </span>{/if}
-    </div>
-    {#if source}<span class="b src">{source}</span>{:else if serverBadge}<span
-        class="b srv"
-        role="img"
-        title={serverBadge.label}
-        aria-label={serverBadge.label}
-      >
-        <Icon name={serverBadge.icon} size={12} stroke={2.2} />
-      </span>{/if}
-    {#if downloaded || language}
-      <div class="foot" class:raised={compact}>
-        {#if downloaded}<span class="b dl" role="img" title="Downloaded" aria-label="Downloaded">
-            <Icon name="download" size={11} stroke={2.6} />
+<div class="wrap" class:compact class:selected>
+  <a
+    class="card"
+    {href}
+    data-grid-item
+    aria-current={selected ? 'true' : undefined}
+    onclick={click}
+    use:contextMenu={menu ?? []}
+  >
+    <div class="cover" bind:clientHeight={coverH}>
+      <Cover src={thumbnailUrl} seed={String(id)} {title} />
+      {#if hover}<span class="shade" aria-hidden="true"></span>{/if}
+      <div class="badges">
+        {#if unread > 0}<span class="b unread tabular" aria-label="{unread} new">{unread}</span>{/if}
+        {#if inLibrary}<span class="b lib" title="In your library">
+            <Icon name="check" size={11} stroke={3} />
           </span>{/if}
-        {#if language}<span class="b lang">{language}</span>{/if}
       </div>
+      {#if source}<span class="b src">{source}</span>{:else if serverBadge}<span
+          class="b srv"
+          role="img"
+          title={serverBadge.label}
+          aria-label={serverBadge.label}
+        >
+          <Icon name={serverBadge.icon} size={12} stroke={2.2} />
+        </span>{/if}
+      {#if downloaded || language}
+        <div class="foot" class:raised={compact}>
+          {#if downloaded}<span class="b dl" role="img" title="Downloaded" aria-label="Downloaded">
+              <Icon name="check" size={11} stroke={3} />
+            </span>{/if}
+          {#if language}<span class="b lang">{language}</span>{/if}
+        </div>
+      {/if}
+      {#if compact}
+        <span class="overlay"><span class="name clamp-2">{title}</span></span>
+      {/if}
+      {#if progress && progress > 0}
+        <span class="bar" aria-hidden="true"><span style:width="{Math.min(1, progress) * 100}%"></span></span>
+      {/if}
+      {#if selecting}
+        <span class="tick" class:on={selected}><Icon name="check" size={13} stroke={3} /></span>
+      {/if}
+    </div>
+    {#if !compact}
+      <span class="name clamp-2">{title}</span>
+      {#if subtitle}<span class="sub">{subtitle}</span>{/if}
     {/if}
-    {#if compact}
-      <span class="overlay"><span class="name clamp-2">{title}</span></span>
-    {/if}
-    {#if selecting}
-      <span class="tick" class:on={selected}><Icon name="check" size={13} stroke={3} /></span>
-    {/if}
-  </div>
-  {#if !compact}
-    <span class="name clamp-2">{title}</span>
-    {#if subtitle}<span class="sub">{subtitle}</span>{/if}
+  </a>
+  {#if hover}
+    <!-- Mouse shortcuts over the cover; the keyboard has Enter and the context menu for the same actions. -->
+    <div class="actions" style:height={coverH ? `${coverH}px` : undefined}>
+      {#if onplay}
+        <button
+          type="button"
+          class="play"
+          tabindex="-1"
+          aria-label="{playLabel} {title}"
+          title={playLabel}
+          onclick={onplay}
+        >
+          <Icon name="play" size={16} fill />
+        </button>
+      {/if}
+      {#if menu}
+        <button
+          type="button"
+          class="more"
+          tabindex="-1"
+          aria-label="More for {title}"
+          title="More"
+          onclick={(e) => openMenu(e, menu())}
+        >
+          <Icon name="more" size={16} stroke={2.2} />
+        </button>
+      {/if}
+    </div>
   {/if}
-</a>
+</div>
 
 <style>
+  .wrap {
+    position: relative;
+    min-width: 0;
+  }
   .card {
     display: flex;
     flex-direction: column;
@@ -115,20 +166,21 @@
   .cover {
     position: relative;
     border-radius: var(--radius-md);
+    overflow: hidden;
     box-shadow:
       0 0 0 0.5px var(--color-hairline),
       var(--shadow-1);
     transition:
-      transform var(--dur-slow) var(--ease-spring),
+      transform var(--dur-lift) var(--ease-lift),
       box-shadow var(--dur-slow) var(--ease-out);
     margin-bottom: 6px;
   }
-  .card:hover .cover,
+  .wrap:hover .cover,
   .card:focus-visible .cover {
-    transform: translateY(-3px) scale(1.015);
+    transform: var(--lift);
     box-shadow:
       0 0 0 0.5px var(--color-hairline),
-      var(--shadow-poster);
+      var(--glow);
   }
   .card:active .cover {
     transform: scale(0.98);
@@ -140,43 +192,106 @@
       0 0 0 2.5px var(--mode-accent, var(--color-primary)),
       var(--shadow-1);
   }
+  /* Hover: a dark wash from the bottom and the two buttons (opacity only). */
+  .shade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(0deg, rgb(11 10 28 / 0.82), rgb(11 10 28 / 0) 55%);
+    opacity: 0;
+    transition: opacity var(--dur-slow) var(--ease-out);
+    pointer-events: none;
+  }
+  .wrap:hover .shade {
+    opacity: 1;
+  }
+  .actions {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    /* The cover's measured height (set inline), so the buttons sit at its bottom whatever its ratio. */
+    aspect-ratio: 2 / 3;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 12px;
+    pointer-events: none;
+    opacity: 0;
+    transform: var(--lift);
+    transition: opacity var(--dur-slow) var(--ease-out);
+  }
+  .wrap:hover .actions {
+    opacity: 1;
+  }
+  .compact .actions {
+    align-items: flex-start;
+  }
+  .actions button {
+    pointer-events: auto;
+    display: grid;
+    place-items: center;
+    border: none;
+    border-radius: 999px;
+    transition: transform var(--dur-lift) var(--ease-lift);
+  }
+  .actions button:hover {
+    transform: scale(1.08);
+  }
+  .play {
+    width: 40px;
+    height: 40px;
+    background: #fff;
+    color: #0b0a1c;
+    box-shadow: 0 8px 20px -6px rgb(0 0 0 / 0.5);
+  }
+  .more {
+    width: 32px;
+    height: 32px;
+    margin-left: auto;
+    background: rgb(255 255 255 / 0.18);
+    color: #fff;
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+  }
   .badges {
     position: absolute;
-    top: 7px;
-    left: 7px;
+    top: 8px;
+    left: 8px;
     display: flex;
     gap: 4px;
   }
   .b {
     height: 20px;
     min-width: 20px;
-    padding: 0 6px;
-    border-radius: 10px;
+    padding: 0 7px;
+    border-radius: 999px;
     display: inline-grid;
     place-items: center;
     font-size: 11px;
-    font-weight: 700;
+    font-weight: 800;
     line-height: 1;
   }
   .foot {
     position: absolute;
-    left: 7px;
-    bottom: 7px;
+    left: 8px;
+    bottom: 10px;
     z-index: 1;
     display: flex;
     gap: 4px;
   }
   .foot.raised {
     bottom: auto;
-    top: 31px;
+    top: 32px;
   }
   .dl {
+    width: 22px;
+    height: 22px;
     padding: 0;
-    background: rgb(0 0 0 / 0.55);
-    color: #fff;
+    background: rgb(11 10 28 / 0.7);
+    color: var(--sys-green);
   }
   .lang {
-    background: rgb(0 0 0 / 0.55);
+    background: rgb(11 10 28 / 0.6);
     color: #fff;
     font-size: 10px;
     letter-spacing: 0.04em;
@@ -185,44 +300,57 @@
   .unread {
     background: var(--mode-accent, var(--color-primary));
     color: var(--mode-on, #fff);
+    box-shadow: 0 4px 14px -4px var(--mode-accent, var(--color-primary));
   }
   .lib {
     padding: 0;
-    background: rgb(0 0 0 / 0.55);
+    background: rgb(11 10 28 / 0.6);
     color: #fff;
   }
   .src {
     position: absolute;
-    top: 7px;
-    right: 7px;
+    top: 8px;
+    right: 8px;
     max-width: calc(100% - 50px);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     display: block;
     line-height: 20px;
-    background: rgb(0 0 0 / 0.55);
+    background: rgb(11 10 28 / 0.6);
     color: #fff;
     font-weight: 600;
   }
   .srv {
     position: absolute;
-    top: 7px;
-    right: 7px;
-    width: 22px;
-    height: 22px;
+    top: 8px;
+    right: 8px;
+    width: 24px;
+    height: 24px;
     padding: 0;
-    border-radius: 7px;
-    background: rgb(0 0 0 / 0.55);
+    background: rgb(11 10 28 / 0.6);
     color: #fff;
     box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.18);
-    backdrop-filter: blur(6px);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+  }
+  .bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 4px;
+    background: rgb(255 255 255 / 0.18);
+  }
+  .bar span {
+    display: block;
+    height: 100%;
+    background: var(--mode-accent, var(--color-primary));
   }
   .overlay {
     position: absolute;
     inset: auto 0 0 0;
-    padding: 28px 9px 8px;
-    border-radius: 0 0 var(--radius-md) var(--radius-md);
+    padding: 28px 9px 10px;
     background: linear-gradient(180deg, transparent, rgb(0 0 0 / 0.78));
     color: #fff;
   }
@@ -232,8 +360,8 @@
   }
   .tick {
     position: absolute;
-    right: 7px;
-    bottom: 7px;
+    right: 8px;
+    bottom: 8px;
     width: 22px;
     height: 22px;
     border-radius: 50%;
@@ -250,7 +378,7 @@
   }
   .name {
     font-size: 13.5px;
-    font-weight: 600;
+    font-weight: 700;
     line-height: 1.3;
   }
   .sub {

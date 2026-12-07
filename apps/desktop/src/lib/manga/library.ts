@@ -12,6 +12,12 @@ export type LibraryFilters = {
   started: Tri;
   completed: Tri;
   bookmarked: Tri;
+  /** Titles with a finished chapter download. */
+  downloaded: Tri;
+  /** Titles on any tracker. */
+  tracked: Tri;
+  /** Per tracker (`manga_sync.sync_id` as a string): only titles on it, or none of them. */
+  trackers: Record<string, Tri>;
   /** Sources whose titles are hidden (so newly installed sources show by default). */
   hiddenSources: string[];
 };
@@ -63,7 +69,16 @@ export const libraryDefaults: LibraryPrefs = {
   collapsed: [],
   sort: 'lastRead',
   ascending: false,
-  filters: { unread: 0, started: 0, completed: 0, bookmarked: 0, hiddenSources: [] },
+  filters: {
+    unread: 0,
+    started: 0,
+    completed: 0,
+    bookmarked: 0,
+    downloaded: 0,
+    tracked: 0,
+    trackers: {},
+    hiddenSources: [],
+  },
   category: -1,
   smartCategories: [],
   hideCoveredDefault: false,
@@ -127,8 +142,13 @@ export function sanitizeLibraryPrefs(raw: unknown): LibraryPrefs {
 
 function sanitizeFilters(fv: Record<string, unknown>): LibraryFilters {
   const out = structuredClone(libraryDefaults.filters);
-  for (const k of ['unread', 'started', 'completed', 'bookmarked'] as const) {
+  for (const k of triFilterKeys) {
     if (isTri(fv[k])) out[k] = fv[k];
+  }
+  if (typeof fv.trackers === 'object' && fv.trackers !== null) {
+    for (const [id, t] of Object.entries(fv.trackers as Record<string, unknown>)) {
+      if (isTri(t) && t !== 0) out.trackers[id] = t;
+    }
   }
   if (Array.isArray(fv.hiddenSources)) {
     out.hiddenSources = fv.hiddenSources.filter((s): s is string => typeof s === 'string');
@@ -138,26 +158,142 @@ function sanitizeFilters(fv: Record<string, unknown>): LibraryFilters {
 
 const pass = (tri: Tri, value: boolean) => tri === 0 || (tri === 1 ? value : !value);
 
+/** The library's own tri-state filters (Filter › Status and the quick filter chips). */
+export type TriFilterKey = 'unread' | 'started' | 'completed' | 'bookmarked' | 'downloaded' | 'tracked';
+export const triFilterKeys: TriFilterKey[] = [
+  'unread',
+  'started',
+  'completed',
+  'bookmarked',
+  'downloaded',
+  'tracked',
+];
+
 /** Completed or finished on the source. */
 export const isCompleted = (e: Pick<LibraryEntry, 'status'>) => e.status === 2 || e.status === 4;
 
-export function filterEntries(entries: LibraryEntry[], f: LibraryFilters): LibraryEntry[] {
+/** What the filters need beyond the entry: titles with downloaded chapters (without it, Downloaded is ignored). */
+export type FilterContext = { downloadedIds?: ReadonlySet<number> };
+
+export function filterEntries(
+  entries: LibraryEntry[],
+  f: LibraryFilters,
+  ctx: FilterContext = {},
+): LibraryEntry[] {
   const hidden = new Set(f.hiddenSources);
+  const trackers = Object.entries(f.trackers ?? {}).filter(([, t]) => t !== 0);
+  const downloaded = ctx.downloadedIds;
   return entries.filter(
     (e) =>
       !hidden.has(e.sourceId) &&
       pass(f.unread, e.unread > 0) &&
       pass(f.started, e.readCount > 0) &&
       pass(f.completed, isCompleted(e)) &&
-      pass(f.bookmarked, e.bookmarks > 0),
+      pass(f.bookmarked, e.bookmarks > 0) &&
+      (!downloaded || pass(f.downloaded ?? 0, downloaded.has(e.id))) &&
+      pass(f.tracked ?? 0, (e.tracks ?? []).length > 0) &&
+      trackers.every(([id, t]) =>
+        pass(
+          t,
+          (e.tracks ?? []).some((x) => String(x.syncId) === id),
+        ),
+      ),
   );
 }
 
 export function activeFilterCount(f: LibraryFilters): number {
   return (
-    [f.unread, f.started, f.completed, f.bookmarked].filter((t) => t !== 0).length +
+    triFilterKeys.filter((k) => (f[k] ?? 0) !== 0).length +
+    Object.values(f.trackers ?? {}).filter((t) => t !== 0).length +
     (f.hiddenSources.length ? 1 : 0)
   );
+}
+
+/** Trackers by `manga_sync.sync_id` (Mihon's numbering, which iOS keeps). */
+export const trackerNames: Record<number, string> = {
+  1: 'MyAnimeList',
+  2: 'AniList',
+  3: 'Kitsu',
+  4: 'Shikimori',
+  5: 'Bangumi',
+  6: 'Komga',
+  7: 'MangaUpdates',
+  8: 'Kavita',
+  9: 'Suwayomi',
+};
+
+/** The trackers titles in the library are on, with how many titles each, by name. */
+export function libraryTrackers(entries: LibraryEntry[]): { id: string; name: string; count: number }[] {
+  const counts = new Map<number, number>();
+  for (const e of entries) {
+    for (const id of new Set((e.tracks ?? []).map((t) => t.syncId)))
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return [...counts]
+    .map(([id, count]) => ({ id: String(id), name: trackerNames[id] ?? `Tracker ${id}`, count }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** A source of the library as the Filter tab lists it. */
+export type LibrarySourceRow = {
+  id: string;
+  /** "<name> · <server>" for a Suwayomi source. */
+  name: string;
+  lang: string;
+  iconUrl: string | null;
+  local: boolean;
+  /** Not installed here (any more): named from the database, else "Unknown source". */
+  missing: boolean;
+  count: number;
+};
+
+type InstalledSource = {
+  id: string;
+  name: string;
+  lang: string;
+  iconUrl?: string | null;
+  isLocal?: boolean;
+  serverName?: string | null;
+};
+
+const numeric = /^-?\d+$/;
+
+/**
+ * The sources of the library's titles with names, icons and languages from the installed sources (Suwayomi ones as
+ * "<name> · <server>", Local by name), else the name the database kept; never a bare id. Sorted by name.
+ */
+export function librarySources(entries: LibraryEntry[], installed: InstalledSource[]): LibrarySourceRow[] {
+  const byId = new Map(installed.map((s) => [s.id, s]));
+  const rows = new Map<string, LibrarySourceRow>();
+  for (const e of entries) {
+    const row = rows.get(e.sourceId);
+    if (row) {
+      row.count += 1;
+      continue;
+    }
+    const s = byId.get(e.sourceId);
+    const local = e.sourceId === '0' || !!s?.isLocal;
+    const stored = e.sourceName.trim();
+    const name = s
+      ? s.serverName
+        ? `${s.name} · ${s.serverName}`
+        : s.name
+      : local
+        ? 'Local source'
+        : stored && stored !== e.sourceId && !numeric.test(stored)
+          ? stored
+          : 'Unknown source';
+    rows.set(e.sourceId, {
+      id: e.sourceId,
+      name,
+      lang: s?.lang ?? '',
+      iconUrl: s?.iconUrl ?? null,
+      local,
+      missing: !s && !local,
+      count: 1,
+    });
+  }
+  return [...rows.values()].sort((a, b) => collator.compare(a.name, b.name));
 }
 
 const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true });

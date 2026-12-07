@@ -6,6 +6,7 @@ struct BrowseScreen: View {
     let mode: MediaMode
 
     @Environment(\.palette) private var palette
+    @Environment(AppModel.self) private var app
     @State private var customizing = false
     @State private var debugCustomize = false
     private var store = BrowseStyleStore.shared
@@ -21,7 +22,9 @@ struct BrowseScreen: View {
                 traditional
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
-                            BrowseOptionsMenu(mode: mode, customize: { customizing = true }, extra: {})
+                            BrowseOptionsMenu(mode: mode, customize: { customizing = true }, extra: {
+                                if mode == .manga { mangaExtras }
+                            })
                         }
                     }
                     .sheet(isPresented: $customizing) {
@@ -42,6 +45,26 @@ struct BrowseScreen: View {
                 debugCustomize = true
             }
         #endif
+    }
+
+    /// Traditional manga Browse keeps only the Sources button in the bar; the rest sits in the options menu, as on
+    /// Modern Browse (more buttons crowded the bar and the menu stopped opening).
+    @ViewBuilder
+    private var mangaExtras: some View {
+        NavigationLink(value: Route.manageSources(.manga)) {
+            Label("Manage sources", systemImage: "slider.horizontal.3")
+        }
+        NavigationLink {
+            MigrationSourcesView()
+        } label: {
+            Label("Migration", systemImage: "arrow.left.arrow.right")
+        }
+        NavigationLink(value: Route.sourceHealth) {
+            Label(
+                app.health.problemCount > 0 ? "Source health (\(app.health.problemCount))" : "Source health",
+                systemImage: "stethoscope"
+            )
+        }
     }
 
     @ViewBuilder

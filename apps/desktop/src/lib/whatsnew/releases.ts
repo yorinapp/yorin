@@ -19,6 +19,42 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    id: '2026-12-desktop-0.1.15',
+    version: '0.1.15',
+    title: 'A new look, made yours',
+    date: 'December 2026',
+    highlights: [
+      {
+        icon: 'palette',
+        color: 'pink',
+        title: 'A new look',
+        detail:
+          'Rounder, more colourful screens with frosted glass and smooth transitions: a trending carousel on Home, covers that lift on hover, and a new Library, title pages, Sources and Settings. Your themes stay as they are.',
+      },
+      {
+        icon: 'sliders',
+        color: 'purple',
+        title: 'Make it yours',
+        detail:
+          'Settings › Appearance: Flat or Tiles sections, horizontal or vertical, section counts, backdrop blur, and fine-tuning for corners, glow, animation speed, glass and font. Customize picks which filters, panels and Home rows show, in your order.',
+      },
+      {
+        icon: 'filter',
+        color: 'blue',
+        title: 'Filters and richer title pages',
+        detail:
+          'A wide Filter, Sort and Display sheet with your sources by name, Downloaded and Tracked filters and per-tracker filters. Title pages show sharp art, scores, the next episode, studio, links and your library info, with Track right next to Read and Play.',
+      },
+      {
+        icon: 'refresh',
+        color: 'green',
+        title: 'Automatic updates',
+        detail:
+          'Yorin downloads updates in the background and starts the new version next time you open it (Settings › General). Your settings now also travel in backups and folder sync to your other computers.',
+      },
+    ],
+  },
+  {
     id: '2026-12-desktop-0.1.14',
     version: '0.1.14',
     title: 'Tidy sources',

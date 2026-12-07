@@ -1,5 +1,5 @@
 import { applyTheme, type Scheme } from '$lib/ds/tokens/theme.ts';
-import { cachedSettings, loadSettings, saveSettings } from '$lib/ipc';
+import { cacheSettings, cachedSettings, loadSettings, onSettingsChanged, saveSettings } from '$lib/ipc';
 import { defaults, sanitize, type Settings } from './schema';
 
 /** The live, persisted settings. Read `settings.value.x`; write with `settings.set('x', v)`. */
@@ -24,6 +24,19 @@ class SettingsStore {
       console.warn('settings: load failed, using defaults', err);
     }
     this.loaded = true;
+    // A restored backup or another desktop (folder sync) changed the file: take it in.
+    void onSettingsChanged(() => void this.reload());
+  }
+
+  /** Reads the settings file again (without writing it back). */
+  async reload() {
+    try {
+      clearTimeout(this.#timer);
+      this.value = sanitize(await loadSettings());
+      cacheSettings($state.snapshot(this.value));
+    } catch (err) {
+      console.warn('settings: reload failed', err);
+    }
   }
 
   set<K extends keyof Settings>(key: K, v: Settings[K]) {
@@ -56,7 +69,16 @@ class SettingsStore {
     const scheme = this.scheme;
     applyTheme(root, scheme === 'dark' ? v.darkPalette : v.lightPalette, scheme, v.pureBlack);
     root.style.setProperty('--text-scale', String(v.textScale));
-    root.dataset.reduceMotion = v.reduceMotion === 'on' ? 'on' : 'off';
+    root.dataset.reduceMotion = v.motion ? 'off' : 'on';
+    root.dataset.blur = v.blur ? 'on' : 'off';
+    root.style.setProperty('--backdrop-blur', `${v.backdropBlur}px`);
+    root.style.setProperty('--backdrop-blur-n', String(v.backdropBlur));
+    root.dataset.corners = v.corners;
+    root.dataset.glow = v.glow;
+    root.dataset.anim = v.animSpeed;
+    root.dataset.coverHover = v.coverHover;
+    root.dataset.font = v.uiFont;
+    root.dataset.glass = v.glass;
     root.dataset.mode = v.mode;
   }
 }

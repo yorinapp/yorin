@@ -12,6 +12,7 @@ base64 = "0.22"
 cbc = "0.1"
 ctr = "0.9"
 ecb = "0.1"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 md-5 = "0.10"
 rquickjs = { version = "0.15", features = ["classes"] }
 serde.workspace = true

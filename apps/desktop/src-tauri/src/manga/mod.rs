@@ -32,6 +32,9 @@ pub struct LoadedExtension {
     pub info: db::InstalledExtension,
 }
 
+/// How long a repo whose index couldn't be fetched is skipped when listing extensions.
+pub const INDEX_RETRY: std::time::Duration = std::time::Duration::from_secs(300);
+
 /// One entry of a repo's `index.json` (Tachiyomi `index.min.json` shape).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -101,6 +104,9 @@ pub struct MangaState {
     pub sources: RwLock<HashMap<i64, (Arc<LoadedExtension>, usize)>>,
     pub broken: RwLock<HashMap<String, String>>,
     pub indexes: RwLock<HashMap<String, Vec<IndexEntry>>>,
+    /// When fetching a repo's index last failed: listing extensions doesn't wait for it again until a refresh or
+    /// [INDEX_RETRY] later (an unreachable repo made every Sources page load and action wait for its timeout).
+    pub index_failed: RwLock<HashMap<String, std::time::Instant>>,
     /// Page lists of opened chapters, for the page protocol.
     pub pages: Mutex<HashMap<i64, Vec<yorin_js::models::Page>>>,
     pub update: Mutex<LibraryUpdateProgress>,
@@ -156,6 +162,7 @@ impl MangaState {
             sources: RwLock::new(HashMap::new()),
             broken: RwLock::new(HashMap::new()),
             indexes: RwLock::new(HashMap::new()),
+            index_failed: RwLock::new(HashMap::new()),
             pages: Mutex::new(HashMap::new()),
             update: Mutex::new(LibraryUpdateProgress::default()),
             suwayomi,
@@ -259,6 +266,32 @@ impl MangaState {
     }
 
     pub async fn fetch_index(&self, url: &str) -> Result<Vec<IndexEntry>, AppError> {
+        let result = self.fetch_index_inner(url).await;
+        let mut failed = self.index_failed.write().unwrap_or_else(|e| e.into_inner());
+        match result {
+            Ok(_) => failed.remove(url),
+            Err(_) => failed.insert(url.to_string(), std::time::Instant::now()),
+        };
+        result
+    }
+
+    /// Whether listing extensions should fetch this repo's index now: never fetched (or a refresh), and not one
+    /// that failed in the last [INDEX_RETRY].
+    pub fn needs_index(&self, url: &str, refresh: bool) -> bool {
+        if refresh {
+            return true;
+        }
+        if self.indexes.read().unwrap_or_else(|e| e.into_inner()).contains_key(url) {
+            return false;
+        }
+        self.index_failed
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(url)
+            .is_none_or(|at| at.elapsed() >= INDEX_RETRY)
+    }
+
+    async fn fetch_index_inner(&self, url: &str) -> Result<Vec<IndexEntry>, AppError> {
         let resp = self
             .net
             .send(Request {

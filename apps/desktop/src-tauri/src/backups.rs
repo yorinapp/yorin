@@ -47,11 +47,13 @@ pub async fn back_up_now<R: Runtime>(app: &AppHandle<R>) -> Result<String, AppEr
     let dir = folder(app, &prefs)?;
     std::fs::create_dir_all(&dir)?;
     let names: Vec<(i64, String)> = state.source_names();
+    let settings = crate::desktop_settings::backup_settings(app);
     let db = state.db.clone();
     let bytes = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<u8>, AppError> {
         let conn = db.lock().unwrap_or_else(|e| e.into_inner());
         let ctx = yorin_backup::ExportContext {
             source_names: names,
+            settings,
             ..Default::default()
         };
         Ok(yorin_backup::export_with(

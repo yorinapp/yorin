@@ -51,8 +51,8 @@
     align-items: center;
     gap: 12px;
     width: 100%;
-    min-height: 48px;
-    padding: 9px 16px;
+    min-height: 54px;
+    padding: 11px 18px;
     border: none;
     background: none;
     text-align: left;
@@ -81,7 +81,7 @@
   }
   .title {
     font-size: 14px;
-    font-weight: 500;
+    font-weight: 600;
   }
   .sub {
     font-size: 12px;

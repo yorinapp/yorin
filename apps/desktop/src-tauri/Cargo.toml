@@ -49,7 +49,7 @@ url = "2"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 rfd = { version = "0.15", default-features = false, features = ["tokio", "xdg-portal"] }
 tauri-plugin-opener = "2"
-tauri = { version = "2", features = ["macos-private-api", "tray-icon"] }
+tauri = { version = "2", features = ["macos-private-api", "tray-icon", "image-png"] }
 tauri-plugin-notification = "2"
 souvlaki = { version = "0.8", default-features = false, features = ["use_zbus"] }
 notify = { version = "8", default-features = false, features = ["macos_fsevent"] }

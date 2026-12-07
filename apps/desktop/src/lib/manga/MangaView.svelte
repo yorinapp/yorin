@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { page as navPage } from '$app/state';
+  import { navMemory } from '$lib/shell/navMemory.svelte';
+  import { settings } from '$lib/settings/settings.svelte';
   import TrackingChips from '$lib/tracking/TrackingChips.svelte';
   import { goto } from '$app/navigation';
   import { api, challengeOf, errorText } from '$lib/api';
   import type { Chapter, MangaDetails, UpdateSchedule } from '$lib/api/types';
   import Button from '$lib/ds/components/Button.svelte';
-  import Chip from '$lib/ds/components/Chip.svelte';
   import EmptyState from '$lib/ds/components/EmptyState.svelte';
   import Icon from '$lib/ds/components/Icon.svelte';
   import IconButton from '$lib/ds/components/IconButton.svelte';
@@ -15,7 +17,6 @@
   import RecommendSheet from '$lib/account/RecommendSheet.svelte';
   import { account } from '$lib/account/store.svelte';
   import { gridNav } from '$lib/ds/components/gridnav';
-  import MetaLine from '$lib/components/title/MetaLine.svelte';
   import { keys } from '$lib/keys/scopes.svelte';
   import { ui } from '$lib/stores/ui.svelte';
   import CategoryPicker from './CategoryPicker.svelte';
@@ -458,6 +459,13 @@
   const canDownload = $derived(!!manga && manga.sourceId !== '0');
   $effect(() => downloads.start());
   const allBookmarked = $derived(selChapters.length > 0 && selChapters.every((c) => c.bookmark));
+  // Opened from Home and in the library: the sidebar shows it under Library.
+  $effect(() => {
+    if (manga?.inLibrary) navMemory.claimForLibrary(navPage.url, settings.value.mode);
+  });
+  // The Track button by Read opens the same sheet as the tracker chips.
+  let trackingOpen = $state(false);
+  let trackedOn = $state(0);
 </script>
 
 {#if loadError}
@@ -487,14 +495,13 @@
             {#if libraryOtherTitle(manga.title, 'manga')}
               <p class="alt-title">{libraryOtherTitle(manga.title, 'manga')}</p>
             {/if}
-            <MetaLine
-              parts={[
-                manga.author ?? undefined,
-                manga.initialized ? statusLabel(manga.status) : undefined,
-                chapters.length ? plural(chapters.length, 'chapter') : undefined,
-                readCount && readCount < chapters.length ? `${readCount} read` : undefined,
-              ]}
-            />
+            <!-- Glass pills over the art: author, status, chapters, how far, then the genres. -->
+            <p class="tags">
+              {#each [manga.author, manga.initialized ? statusLabel(manga.status) : null, chapters.length ? plural(chapters.length, 'chapter') : null, readCount && readCount < chapters.length ? `${readCount} read` : null].filter((x): x is string => !!x) as t (t)}
+                <span class="tag">{t}</span>
+              {/each}
+              {#each manga.genres as g (g)}<span class="tag genre">{g}</span>{/each}
+            </p>
             {#if manga.description}
               <p class="synopsis" class:clamp-3={!expanded}>{manga.description}</p>
               {#if manga.description.length > 180}
@@ -506,11 +513,6 @@
               <Skeleton width="70%" />
               <Skeleton width="50%" />
             {/if}
-            {#if manga.genres.length}
-              <div class="chips">
-                {#each manga.genres as g (g)}<Chip>{g}</Chip>{/each}
-              </div>
-            {/if}
             <div class="actions">
               <Button
                 variant="mode"
@@ -521,21 +523,28 @@
               >
                 {primaryLabel}
               </Button>
+              <Button
+                variant="glass"
+                size="lg"
+                icon="list-checks"
+                onclick={() => (trackingOpen = true)}
+                title="Sync your progress with AniList, MyAnimeList, MangaUpdates and other trackers"
+              >
+                {trackedOn > 0 ? `Tracking · ${trackedOn}` : 'Track'}
+              </Button>
               {#if manga.inLibrary}
-                <Button variant="secondary" size="lg" icon="check" onclick={(e) => moreMenu(e)}>
+                <Button variant="glass" size="lg" icon="check" onclick={(e) => moreMenu(e)}>
                   In library
                 </Button>
               {:else}
-                <Button variant="secondary" size="lg" icon="plus" onclick={addToLibrary}>
-                  Add to library
-                </Button>
+                <Button variant="glass" size="lg" icon="plus" onclick={addToLibrary}>Add to library</Button>
               {/if}
               <IconButton
                 icon="refresh"
                 label={refreshing ? 'Refreshing…' : 'Refresh details and chapters'}
                 shortcut="Mod+R"
                 size="lg"
-                variant="filled"
+                variant="glass"
                 class={refreshing ? 'spinning' : ''}
                 disabled={refreshing}
                 onclick={() => refresh()}
@@ -545,11 +554,11 @@
                   icon="external"
                   label="Open in browser"
                   size="lg"
-                  variant="filled"
+                  variant="glass"
                   onclick={() => manga?.webUrl && void api.openExternal(manga.webUrl)}
                 />
               {/if}
-              <IconButton icon="more" label="More" size="lg" variant="filled" onclick={moreMenu} />
+              <IconButton icon="more" label="More" size="lg" variant="glass" onclick={moreMenu} />
             </div>
             <ContinueHint
               kind="manga"
@@ -560,7 +569,14 @@
               }}
             />
             <div class="tracking-chips">
-              <TrackingChips owner="manga" localId={id} oncaughtup={() => load(true)} />
+              <TrackingChips
+                owner="manga"
+                localId={id}
+                hideAdd
+                bind:sheet={trackingOpen}
+                bind:linked={trackedOn}
+                oncaughtup={() => load(true)}
+              />
             </div>
           {:else}
             <Skeleton width="30%" />
@@ -838,75 +854,128 @@
   .missing {
     padding: calc(var(--layout-titlebar) + 48px) var(--page-x);
   }
+  /* Hero: the cover's colours under a dark frosted scrim (dark in every theme), cover and title over it. */
   .head {
+    --hero-base: var(--color-bg);
+    --color-text: #fff;
+    --color-text-2: rgb(255 255 255 / 0.8);
+    --color-text-3: rgb(255 255 255 / 0.6);
+    --color-hairline: rgb(255 255 255 / 0.14);
+    --color-separator: rgb(255 255 255 / 0.16);
+    --color-hover: rgb(255 255 255 / 0.14);
+    --color-fill: rgb(255 255 255 / 0.12);
+    --color-fill-2: rgb(255 255 255 / 0.2);
+    --color-accent-text: var(--mode-accent);
     position: relative;
-    padding: calc(var(--layout-titlebar) + 28px) var(--page-x) 36px;
+    padding: calc(var(--layout-titlebar) + 40px) var(--page-x) 36px;
     overflow: hidden;
     isolation: isolate;
+    background: #0b0a1c;
+    color: var(--color-text);
+  }
+  :global([data-theme='light']) .head {
+    --hero-base: #0b0a1c;
+    border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+    margin-bottom: 18px;
   }
   .backdrop {
     position: absolute;
     inset: 0;
     z-index: -2;
-    opacity: 0.6;
+    opacity: 0.7;
   }
   .head::after {
     content: '';
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--color-bg) 35%, transparent),
-      var(--color-bg) 92%
-    );
+    background:
+      radial-gradient(
+        900px 500px at 78% 20%,
+        color-mix(in srgb, var(--mode-accent) 20%, transparent),
+        transparent 62%
+      ),
+      linear-gradient(0deg, var(--hero-base) 0%, transparent 46%),
+      linear-gradient(90deg, rgb(11 10 28 / 0.9) 0%, rgb(11 10 28 / 0.55) 44%, rgb(11 10 28 / 0.15) 76%),
+      linear-gradient(180deg, rgb(11 10 28 / 0.5) 0%, transparent 22%);
   }
   .inner {
     display: grid;
-    grid-template-columns: clamp(180px, 18vw, 250px) 1fr;
-    gap: clamp(24px, 3vw, 44px);
+    grid-template-columns: clamp(160px, 15vw, 220px) 1fr;
+    gap: clamp(24px, 3vw, 40px);
     align-items: end;
     max-width: var(--layout-contentMax);
     margin: 0 auto;
   }
   .cover {
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lg);
+    --art-radius: var(--radius-lg);
+    overflow: hidden;
     box-shadow:
-      0 30px 60px -24px rgb(0 0 0 / 0.5),
-      0 0 0 0.5px var(--color-hairline);
+      0 30px 60px -20px rgb(0 0 0 / 0.8),
+      0 0 0 1px rgb(255 255 255 / 0.1);
+    transform: rotate(-1deg);
     animation: yorin-fade-up 0.6s var(--ease-spring) both;
   }
   .info {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    max-width: 760px;
+    gap: 12px;
+    max-width: 820px;
     animation: yorin-fade-up 0.6s 60ms var(--ease-out) both;
+  }
+  .info h1 {
+    font-size: clamp(34px, 4vw, 56px);
+    font-weight: 900;
+    line-height: 0.98;
+    letter-spacing: -0.025em;
+    text-shadow: 0 2px 30px rgb(0 0 0 / 0.3);
   }
   .eyebrow {
     display: flex;
     align-items: center;
     gap: 6px;
     font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
+    font-weight: 800;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--mode-accent, var(--color-accent-text));
   }
-  .info :global(.meta) {
-    color: var(--color-text-2);
-  }
   /* The other name (the original while English titles are on). */
   .alt-title {
-    margin: -2px 0 2px;
+    margin: -4px 0 0;
     font-size: 15px;
     color: var(--color-text-2);
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+  }
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
+    padding: 0 11px;
+    border-radius: var(--radius-pill);
+    background: rgb(255 255 255 / 0.1);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: rgb(237 234 255);
+    white-space: nowrap;
+  }
+  .tag.genre {
+    background: color-mix(in srgb, var(--mode-accent) 18%, rgb(255 255 255 / 0.06));
   }
   .synopsis {
     font-size: 15px;
-    line-height: 1.55;
+    line-height: 1.6;
     max-width: 640px;
-    margin-top: 4px;
+    color: rgb(255 255 255 / 0.82);
   }
   .more,
   .link {
@@ -915,17 +984,11 @@
     background: none;
     padding: 0;
     color: var(--color-accent-text);
-    font-weight: 600;
+    font-weight: 700;
     font-size: 13px;
   }
   .more {
-    margin-top: -4px;
-  }
-  .chips {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-    margin: 4px 0 6px;
+    margin-top: -8px;
   }
   .actions {
     display: flex;
@@ -933,6 +996,35 @@
     gap: 10px;
     flex-wrap: wrap;
     margin-top: 6px;
+  }
+  .actions :global(.btn.lg) {
+    --h: 48px;
+  }
+  /* The glass buttons beside Read: a light frosted fill and a clear edge, so they stand out over dark and busy
+     covers in every theme (a dark tint vanished on dark art). */
+  .actions :global(.glass) {
+    background: rgb(255 255 255 / 0.16);
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.3) inset,
+      0 6px 18px -8px rgb(0 0 0 / 0.6);
+    font-weight: 700;
+  }
+  .actions :global(.glass:hover:not(:disabled)) {
+    background: rgb(255 255 255 / 0.26);
+  }
+  .actions :global(.btn.mode) {
+    padding: 0 26px;
+    font-weight: 800;
+    transition:
+      transform var(--dur-lift) var(--ease-lift),
+      box-shadow var(--dur-slow) var(--ease-out);
+  }
+  .actions :global(.btn.mode:hover:not(:disabled)) {
+    transform: translateY(-2px);
+  }
+  .actions :global(.ib) {
+    width: 48px;
+    height: 48px;
   }
   .actions :global(.spinning .yorin-icon) {
     animation: spin 0.9s linear infinite;
@@ -943,7 +1035,7 @@
     }
   }
   .body {
-    padding: 0 var(--page-x) 96px;
+    padding: 22px var(--page-x) 96px;
     max-width: var(--layout-contentMax);
     margin: 0 auto;
     display: flex;
@@ -979,7 +1071,7 @@
     height: 58px;
     padding: 0 14px;
     border: none;
-    border-radius: 12px;
+    border-radius: 16px;
     background: none;
     text-align: left;
     min-width: 0;

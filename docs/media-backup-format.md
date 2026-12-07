@@ -146,7 +146,7 @@ mapper copies those columns unchanged. Our `position_ms` / `duration_ms` therefo
 | Field | Name | Type |
 |---|---|---|
 | 1 | formatVersion | int, always written; currently 1 |
-| 2 | appId | string: `shiori-ios` or `shiori-android` |
+| 2 | appId | string: `shiori-ios`, `shiori-android` or `shiori-desktop` |
 | 3 | stremioAddons | repeated `StremioAddon { 1 transportUrl, 2 manifestJson, 3 position, 4 enabled, 5 addedAt }` |
 | 4 | mediaSourceRepos | repeated `MediaSourceRepo { 1 url, 2 name, 3 kind, 4 signingKey }` |
 | 5 | settings | repeated `Setting { 1 key, then exactly one of: 2 bool, 3 sint64 (zigzag), 4 double, 5 string, 6 repeated string }` |
@@ -156,8 +156,11 @@ mapper copies those columns unchanged. Our `position_ms` / `duration_ms` therefo
 - `MediaSourceRepo.kind` is the string `shiori` (our signed `kind:"media"` index) or `zangetsu`.
 - A `Setting` value field is always written, even when false, 0 or empty: its field number is the
   type. An empty string list can't be told apart from no value and reads as an empty list.
-- Settings are media (watching) preferences only. The app passes them in when it makes a backup and
-  applies them after a restore (`RestoreResult.settings`); they aren't stored in the database.
+- Settings are app preferences. The app passes them in when it makes a backup and applies the ones it
+  knows after a restore (`RestoreResult.settings`); they aren't stored in the database. Phones write media
+  (watching) keys; desktop writes its own settings as `desktop.<key>` strings, each a JSON value
+  (`apps/desktop/src/lib/settings/portable.json` lists which keys travel). Readers skip keys they don't know,
+  so iOS and Android ignore `desktop.*` and desktop ignores the phones' keys.
 
 ## Which episodes
 

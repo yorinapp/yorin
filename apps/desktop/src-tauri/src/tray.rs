@@ -37,6 +37,14 @@ pub fn init<R: Runtime>(app: &AppHandle<R>, visible: bool) -> tauri::Result<()> 
                 let _ = app.emit(EVENT_TRAY, action.to_string());
             }
         });
+    // macOS: a template image (the moon and star as an outline-only mask), which the menu bar tints like its own
+    // icons; elsewhere the app icon.
+    #[cfg(target_os = "macos")]
+    {
+        let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/tray-template.png"))?;
+        builder = builder.icon_templated(icon);
+    }
+    #[cfg(not(target_os = "macos"))]
     if let Some(icon) = app.default_window_icon() {
         builder = builder.icon(icon.clone());
     }

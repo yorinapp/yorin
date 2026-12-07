@@ -19,6 +19,8 @@ import {
   inCategory,
   inSearchOrder,
   libraryDefaults,
+  librarySources,
+  libraryTrackers,
   range,
   sanitizeLibraryPrefs,
   sortEntries,
@@ -74,6 +76,56 @@ describe('library filters', () => {
     const out = filterEntries(es, { ...f, hiddenSources: ['s2'] });
     expect(out.map((e) => e.id)).toEqual([1, 2, 4]);
     expect(activeFilterCount({ ...f, hiddenSources: ['s2', 's3'] })).toBe(1);
+  });
+
+  it('filters downloaded, tracked and by tracker', () => {
+    const tracked = [
+      entry(1, { tracks: [{ syncId: 2, status: 1 }] }),
+      entry(2),
+      entry(3, { tracks: [{ syncId: 1, status: 1 }] }),
+    ];
+    const downloadedIds = new Set([2]);
+    expect(filterEntries(tracked, { ...f, downloaded: 1 }, { downloadedIds }).map((e) => e.id)).toEqual([2]);
+    expect(filterEntries(tracked, { ...f, downloaded: 2 }, { downloadedIds }).map((e) => e.id)).toEqual([
+      1, 3,
+    ]);
+    // Without download state the filter waits instead of hiding everything.
+    expect(filterEntries(tracked, { ...f, downloaded: 1 })).toHaveLength(3);
+    expect(filterEntries(tracked, { ...f, tracked: 1 }).map((e) => e.id)).toEqual([1, 3]);
+    expect(filterEntries(tracked, { ...f, trackers: { '2': 1 } }).map((e) => e.id)).toEqual([1]);
+    expect(filterEntries(tracked, { ...f, trackers: { '2': 2 } }).map((e) => e.id)).toEqual([2, 3]);
+    expect(activeFilterCount({ ...f, tracked: 1, trackers: { '1': 2, '2': 0 } })).toBe(2);
+    expect(libraryTrackers(tracked)).toEqual([
+      { id: '2', name: 'AniList', count: 1 },
+      { id: '1', name: 'MyAnimeList', count: 1 },
+    ]);
+  });
+});
+
+describe('library sources', () => {
+  it('names sources from the installed list, never by a bare id', () => {
+    const es = [
+      entry(1, { sourceId: '123', sourceName: '' }),
+      entry(2, { sourceId: '123', sourceName: '' }),
+      entry(3, { sourceId: '456', sourceName: '456' }),
+      entry(4, { sourceId: '0', sourceName: '' }),
+      entry(5, { sourceId: '789', sourceName: '' }),
+      entry(6, { sourceId: '999', sourceName: 'Old Source' }),
+    ];
+    const rows = librarySources(es, [
+      { id: '123', name: 'MangaDex', lang: 'en', iconUrl: 'icon.png' },
+      { id: '789', name: 'Comick', lang: 'en', serverName: 'Home server' },
+    ]);
+    expect(rows.map((r) => [r.id, r.name, r.count])).toEqual([
+      ['789', 'Comick · Home server', 1],
+      ['0', 'Local source', 1],
+      ['123', 'MangaDex', 2],
+      ['999', 'Old Source', 1],
+      ['456', 'Unknown source', 1],
+    ]);
+    expect(rows.find((r) => r.id === '123')?.iconUrl).toBe('icon.png');
+    expect(rows.find((r) => r.id === '0')?.local).toBe(true);
+    expect(rows.find((r) => r.id === '456')?.missing).toBe(true);
   });
 });
 

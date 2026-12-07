@@ -47,10 +47,10 @@
   --space-9: 48px;
   --space-10: 64px;
   --space-11: 80px;
-  --radius-xs: 6px;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 18px;
+  --radius-xs: 8px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
   --radius-xl: 28px;
   --radius-pill: 999px;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.06), 0 1px 1px rgb(0 0 0 / 0.04);
@@ -64,8 +64,10 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-spring: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017 19.4%, 1.067, 1.099 24.3%, 1.108 26%, 1.103 27.9%, 1.077 32.1%, 0.997 41.3%, 0.981 45.4%, 0.976 49.5%, 0.983 56.3%, 1.001 68.3%, 1);
+  --ease-lift: cubic-bezier(0.3, 1.4, 0.5, 1);
+  --dur-lift: 320ms;
   --layout-titlebar: 52px;
-  --layout-sidebar: 236px;
+  --layout-sidebar: 252px;
   --layout-sidebarCollapsed: 68px;
   --layout-contentMax: 1480px;
   --color-bg: #F6F1E6;
@@ -108,10 +110,13 @@
   --sys-gray: #8E8E93;
   --mode-manga: #3436A0;
   --mode-manga-glow: #3436A0;
+  --mode-manga-on: #FFFFFF;
   --mode-anime: #FF2D55;
   --mode-anime-glow: #FF5C8A;
+  --mode-anime-on: #FFFFFF;
   --mode-movies: #F28A00;
   --mode-movies-glow: #FFB547;
+  --mode-movies-on: #FFFFFF;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
@@ -155,9 +160,12 @@
     --sys-gray: #98989D;
     --mode-manga: #FFC27A;
     --mode-manga-glow: #FFC27A;
+    --mode-manga-on: #1E1F55;
     --mode-anime: #FF375F;
     --mode-anime-glow: #FF5C8A;
+    --mode-anime-on: #FFFFFF;
     --mode-movies: #FF9F0A;
     --mode-movies-glow: #FFB547;
+    --mode-movies-on: #FFFFFF;
   }
 }

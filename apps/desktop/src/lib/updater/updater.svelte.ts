@@ -22,6 +22,10 @@ type PluginUpdate = {
   downloadAndInstall: (
     cb: (e: { event: string; data?: { contentLength?: number; chunkLength?: number } }) => void,
   ) => Promise<void>;
+  download: (
+    cb: (e: { event: string; data?: { contentLength?: number; chunkLength?: number } }) => void,
+  ) => Promise<void>;
+  install: () => Promise<void>;
 };
 
 class Updater {
@@ -92,7 +96,43 @@ class Updater {
     }
   }
 
+  /** An update downloaded but not installed yet (Windows: the installer runs at restart or when Yorin closes). */
+  #pending = false;
+
+  /**
+   * Settings › Install updates automatically: fetch an available update in the background. macOS and Linux install
+   * it right away (it takes effect at the next launch); Windows only downloads, because its installer closes the
+   * app, and installs when you restart from the update card or close Yorin.
+   */
+  async autoInstall(windows: boolean): Promise<void> {
+    if (this.state.kind !== 'available' || this.#mock) return;
+    if (!windows) return this.install();
+    const version = this.state.version;
+    let total = 0;
+    let received = 0;
+    try {
+      await this.#update?.download((e) => {
+        if (e.event === 'Started') total = e.data?.contentLength ?? 0;
+        if (e.event === 'Progress') received += e.data?.chunkLength ?? 0;
+        this.state = { kind: 'downloading', version, received, total };
+      });
+      this.#pending = true;
+      this.state = { kind: 'ready', version };
+    } catch (err) {
+      this.state = { kind: 'error', message: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
+  /** Runs a downloaded Windows update now (the installer closes Yorin and reopens it). */
+  async installPending(): Promise<boolean> {
+    if (!this.#pending || !this.#update) return false;
+    this.#pending = false;
+    await this.#update.install();
+    return true;
+  }
+
   async restart(): Promise<void> {
+    if (await this.installPending().catch(() => false)) return;
     if (this.#mock) {
       location.reload();
       return;

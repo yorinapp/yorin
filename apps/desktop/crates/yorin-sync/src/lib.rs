@@ -11,9 +11,12 @@
 //! every other one; per field the latest change wins (`merge`); changes taken from other devices land with their
 //! times because the change-tracking triggers are suppressed while sync writes (`sync_flags.suppress`).
 //!
-//! **Extras.** Desktop has no iOS app settings and no custom covers, so it publishes no extras (`"x"` left out,
-//! as a device without an extras store does on iOS). Other devices' merged settings and covers are read and the
-//! covers are reported ([`SyncReport::remote_covers`]), so nothing of theirs is lost or changed.
+//! **Extras.** Desktop has no iOS app settings and no custom covers. It publishes only its own settings under a
+//! prefix (`desktop.*`, [`run_with_settings`]), merged per key with the other desktops' (latest wins); without any
+//! it leaves `"x"` out, as a device without an extras store does on iOS. The phones read `x.st` through an
+//! allowlist of their own keys, so `desktop.*` never reaches them. Other devices' merged settings and covers are
+//! read and reported ([`SyncReport::remote_settings`], [`SyncReport::remote_covers`]); nothing of theirs is lost
+//! or changed.
 
 mod engine;
 mod file;
@@ -28,7 +31,7 @@ pub mod model;
 mod position;
 mod stamps;
 
-pub use engine::{run, Device, RemoteCover, RemoteDevice, SyncReport, HEARTBEAT_MS};
+pub use engine::{run, run_with_settings, Device, RemoteCover, RemoteDevice, SharedSettings, SyncReport, HEARTBEAT_MS};
 pub use file::{FileError, MediaSyncFile, SyncDevice, SyncFile};
 pub use folder::{forget_device, is_placeholder, placeholder_target, SyncFolder, DIRECTORY_NAME};
 pub use manga_db::{apply_manga, manga_snapshot, SyncApplyReport};

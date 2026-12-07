@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { libraryJump } from '$lib/library/jump.svelte';
   import { goto } from '$app/navigation';
   import { untrack } from 'svelte';
   import { page } from '$app/state';
@@ -16,6 +17,9 @@
   import Shelf from '$lib/components/Shelf.svelte';
   import { keys } from '$lib/keys/scopes.svelte';
   import CategoryView from '$lib/library/CategoryView.svelte';
+  import CustomizeSheet from '$lib/library/CustomizeSheet.svelte';
+  import type { OptionsTab } from '$lib/library/OptionsSheet.svelte';
+  import { shownIds } from '$lib/settings/layout';
   import { smartKey, toggled, validKey, viewFor, visibleCategories, withView } from '$lib/library/layout';
   import { smartName } from '$lib/manga/smart';
   import Cover from '$lib/manga/Cover.svelte';
@@ -95,10 +99,18 @@
   $effect(() => {
     if (fromUrl) category = fromUrl;
   });
+  // A sidebar category click while the library is open (also the same one again).
+  const jumpStart = libraryJump.tick;
+  $effect(() => {
+    if (libraryJump.tick > jumpStart && libraryJump.key) category = libraryJump.key;
+  });
   let kindFilter = $state<'all' | 'tv' | 'movie'>('all');
   let selected = $state<number[]>([]);
   let pickerOpen = $state(false);
   let optionsOpen = $state(false);
+  let optionsTab = $state<OptionsTab>('display');
+  let customizeOpen = $state(false);
+  const panels = $derived(shownIds(settings.value.layout.videoPanels));
   let categoriesOpen = $state(false);
   /** The quick status and categories popover: where it opens and for which titles. */
   let quick = $state<{ x: number; y: number; up: boolean; ids: number[] } | null>(null);
@@ -382,6 +394,23 @@
       checkItem('Reverse order', current.reverse, () => setView({ reverse: !current.reverse })),
     ]);
   }
+  const summary = $derived(
+    loaded && entries.length
+      ? [
+          plural(entries.length, 'title'),
+          `${entries.filter((e) => e.newEpisodes > 0).length} with new episodes`,
+          cont.length ? `${cont.length} in progress` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : undefined,
+  );
+  /** Hover Play on a poster resumes where Continue watching would. */
+  const resumeOf = $derived(new Map(cont.map((c) => [c.mediaId, c])));
+  const playFor = (e: MediaLibraryEntry) => {
+    const c = resumeOf.get(e.id);
+    return c ? () => void goto(pressHref(c.episodeId, c.mediaId)) : undefined;
+  };
   /** All, then the statuses in the library's order without the ones switched off in Settings. */
   const statusChips = $derived<{ value: StatusFilter; label: string }[]>([
     { value: 'all', label: 'All' },
@@ -391,7 +420,7 @@
   ]);
 </script>
 
-<Page title="Library" eyebrow={info.label}>
+<Page title="Library" eyebrow={info.label} subtitle={summary}>
   {#snippet actions()}
     {#if mode === 'movies'}
       <Segmented
@@ -406,7 +435,16 @@
       />
     {/if}
     <IconButton icon="sort" label="Sort" onclick={sortMenu} />
-    <IconButton icon="sliders" label="Display" onclick={() => (optionsOpen = true)} />
+    <IconButton icon="wand" label="Customize the library" onclick={() => (customizeOpen = true)} />
+    <IconButton
+      icon="sliders"
+      label="Filter, sort and display"
+      active={current.status !== 'all'}
+      onclick={() => {
+        optionsTab = current.status !== 'all' ? 'filter' : 'display';
+        optionsOpen = true;
+      }}
+    />
     <IconButton
       icon="search"
       label={mode === 'anime' ? 'Search anime' : 'Search movies and TV shows'}
@@ -415,59 +453,63 @@
     <IconButton icon="puzzle" label="Manage sources" onclick={() => goto(`/sources?kind=${mode}`)} />
   {/snippet}
 
-  {#if cont.length && !selected.length}
-    <Shelf title="Continue watching">
-      {#each cont as c (c.episodeId)}
-        <ContinueStill
-          item={c}
-          width={300}
-          menu={() => [
-            { label: 'Resume', icon: 'play', run: () => void goto(pressHref(c.episodeId, c.mediaId)) },
-            {
-              label: 'Where to watch…',
-              icon: 'layers',
-              run: () => void goto(watchHref(c.episodeId, { press: 'ask', media: c.mediaId })),
-            },
-            { label: 'Open title', icon: 'forward', run: () => void goto(mediaHref(c.kind, c.mediaId)) },
-          ]}
-        />
-      {/each}
-    </Shelf>
-  {/if}
-
-  {#if sources.length && !selected.length}
-    <ServerStrip list={sources} onadd={() => addServer()} onsignin={addServer} />
-  {/if}
-
-  {#if sourceOptions.length || !chip}
-    <div class="chips">
-      {#if !chip}
-        <div class="sources" role="group" aria-label="Status">
-          {#each statusChips as o (o.value)}
-            {@const n = o.value === 'all' ? null : (statusCounts.get(o.value) ?? 0)}
-            {#if o.value === 'all' || n || current.status === o.value}
-              <Chip selected={current.status === o.value} onclick={() => setView({ status: o.value })}>
-                {o.label}{n !== null ? ` · ${n}` : ''}
-              </Chip>
-            {/if}
+  {#each panels as panel (panel)}
+    {#if panel === 'upNext'}
+      {#if cont.length && !selected.length}
+        <Shelf title="Up next">
+          {#each cont as c (c.episodeId)}
+            <ContinueStill
+              item={c}
+              width={300}
+              menu={() => [
+                { label: 'Resume', icon: 'play', run: () => void goto(pressHref(c.episodeId, c.mediaId)) },
+                {
+                  label: 'Where to watch…',
+                  icon: 'layers',
+                  run: () => void goto(watchHref(c.episodeId, { press: 'ask', media: c.mediaId })),
+                },
+                { label: 'Open title', icon: 'forward', run: () => void goto(mediaHref(c.kind, c.mediaId)) },
+              ]}
+            />
           {/each}
+        </Shelf>
+      {/if}
+    {:else if panel === 'servers'}
+      {#if sources.length && !selected.length}
+        <ServerStrip list={sources} onadd={() => addServer()} onsignin={addServer} />
+      {/if}
+    {:else if panel === 'status'}
+      {#if sourceOptions.length || !chip}
+        <div class="chips">
+          {#if !chip}
+            <div class="sources" role="group" aria-label="Status">
+              {#each statusChips as o (o.value)}
+                {@const n = o.value === 'all' ? null : (statusCounts.get(o.value) ?? 0)}
+                {#if o.value === 'all' || n || current.status === o.value}
+                  <Chip selected={current.status === o.value} onclick={() => setView({ status: o.value })}>
+                    {o.label}{n !== null ? ` · ${n}` : ''}
+                  </Chip>
+                {/if}
+              {/each}
+            </div>
+          {/if}
+          {#if sourceOptions.length}
+            <div class="sources" role="group" aria-label="Source">
+              {#each sourceOptions as o (o.value)}
+                <Chip
+                  selected={sourceFilter === o.value}
+                  icon={o.type ? serverLook[o.type].icon : undefined}
+                  onclick={() => setSourceFilter(o.value)}
+                >
+                  {o.label}
+                </Chip>
+              {/each}
+            </div>
+          {/if}
         </div>
       {/if}
-      {#if sourceOptions.length}
-        <div class="sources" role="group" aria-label="Source">
-          {#each sourceOptions as o (o.value)}
-            <Chip
-              selected={sourceFilter === o.value}
-              icon={o.type ? serverLook[o.type].icon : undefined}
-              onclick={() => setSourceFilter(o.value)}
-            >
-              {o.label}
-            </Chip>
-          {/each}
-        </div>
-      {/if}
-    </div>
-  {/if}
+    {/if}
+  {/each}
 
   {#if chip}
     <ServerLibrary
@@ -539,6 +581,9 @@
           downloaded={vp.badges.downloaded && downloadedIds.has(e.id)}
           language={vp.badges.language && e.language ? e.language : undefined}
           {compact}
+          progress={e.kind !== 'movie' && e.totalEpisodes ? e.seenEpisodes / e.totalEpisodes : 0}
+          playLabel="Resume"
+          onplay={playFor(e)}
           selected={selectedSet.has(e.id)}
           selecting={selected.length > 0}
           menu={menuFor(e)}
@@ -621,7 +666,28 @@
   />
 {/if}
 <MediaCategoriesSheet bind:open={categoriesOpen} section={mode} {counts} onchange={() => void load(mode)} />
-<VideoLibraryOptions bind:open={optionsOpen} section={mode} />
+<VideoLibraryOptions
+  bind:open={optionsOpen}
+  bind:tab={optionsTab}
+  bind:kind={kindFilter}
+  section={mode}
+  view={current}
+  {setView}
+  statuses={statusChips.map((o) => ({
+    ...o,
+    count: o.value === 'all' ? null : (statusCounts.get(o.value) ?? 0),
+  }))}
+  {sourceOptions}
+  {sourceFilter}
+  onsource={setSourceFilter}
+  categoryName={tabs.find((t) => t.key === category)?.label ?? ''}
+  perCategoryOn={perCategory}
+  oncustomize={() => {
+    optionsOpen = false;
+    customizeOpen = true;
+  }}
+/>
+<CustomizeSheet bind:open={customizeOpen} library={mode} />
 
 <AddServerSheet bind:open={addServerOpen} prefill={addPrefill} onadded={() => void loadServers()} />
 
@@ -659,7 +725,7 @@
     align-items: center;
     gap: 16px;
     padding: 10px 16px;
-    border-bottom: 0.5px solid var(--color-separator);
+    border-bottom: 1px solid var(--color-hairline);
     transition: background var(--dur-fast);
   }
   .row:last-child {

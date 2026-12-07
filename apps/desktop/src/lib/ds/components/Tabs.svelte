@@ -64,8 +64,8 @@
     border: none;
     background: none;
     color: var(--color-text-2);
-    font-size: 14px;
-    font-weight: 600;
+    font-size: 15px;
+    font-weight: 700;
     white-space: nowrap;
     transition: color var(--dur-base);
   }
@@ -85,8 +85,9 @@
     height: 2px;
     border-radius: 2px;
     background: var(--mode-accent, var(--color-primary));
+    box-shadow: 0 0 10px var(--mode-accent, var(--color-primary));
     transition:
-      transform var(--dur-slow) var(--ease-spring),
-      width var(--dur-slow) var(--ease-spring);
+      transform var(--dur-page) var(--ease-lift),
+      width var(--dur-slow) var(--ease-out);
   }
 </style>

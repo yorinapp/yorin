@@ -273,43 +273,8 @@ struct BrowseView: View {
                 }
                 .accessibilityLabel("Sources")
             }
-            ToolbarItem(placement: .topBarLeading) {
-                NavigationLink {
-                    MigrationSourcesView()
-                } label: {
-                    Image(systemName: "arrow.left.arrow.right")
-                }
-                .accessibilityLabel("Migration")
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink(value: Route.manageSources(.manga)) {
-                    Image(systemName: "slider.horizontal.3")
-                }
-                .accessibilityLabel("Manage sources")
-            }
-            ToolbarItem(placement: .topBarLeading) {
-                NavigationLink(value: Route.sourceHealth) {
-                    SourceHealthToolbarIcon(problems: model.health.problemCount)
-                }
-                .accessibilityLabel(model.health.problemCount > 0
-                    ? "Source health, \(model.health.problemCount) failing" : "Source health")
-            }
         }
         .pushesSources($showingExtensions, route: .mangaSources)
-    }
-}
-
-/// The Source health button: a red dot while a library source needs attention.
-private struct SourceHealthToolbarIcon: View {
-    let problems: Int
-
-    var body: some View {
-        Image(systemName: "stethoscope")
-            .overlay(alignment: .topTrailing) {
-                if problems > 0 {
-                    Circle().fill(.red).frame(width: 8, height: 8).offset(x: 3, y: -2)
-                }
-            }
     }
 }
 

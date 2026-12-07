@@ -3,6 +3,7 @@ import type { ExtensionInfo, LibraryEntry } from '$lib/api/types';
 import type { MediaLibraryEntry, PluginRepo, StremioAddon } from '$lib/media/types';
 import {
   addonsFor,
+  asTab,
   describeRemoval,
   isOrphan,
   itemKey,
@@ -14,7 +15,9 @@ import {
   planRemoval,
   pluginRepoItem,
   runRemoval,
+  sectionsOf,
   serverItem,
+  sourceTotals,
   suwayomiTitleCounts,
   sourcesOfRepo,
   validateRepoUrl,
@@ -228,5 +231,35 @@ describe('repo address', () => {
     expect(validateRepoUrl(`  ${A.replace('a.example', 'A.EXAMPLE')} `, [{ url: A }], true)).toMatch(
       /already/,
     );
+  });
+});
+
+describe('tabs and totals', () => {
+  it('reads ?kind= as a tab, anything else opens All', () => {
+    expect(asTab('all')).toBe('all');
+    expect(asTab('movies')).toBe('movies');
+    expect(asTab('novels')).toBeNull();
+    expect(asTab(null)).toBeNull();
+  });
+
+  it('marks each item with the sections it serves', () => {
+    expect(sectionsOf('manga')).toEqual(['manga']);
+    expect(sectionsOf('suwayomi')).toEqual(['manga']);
+    expect(sectionsOf('jellyfin')).toEqual(['anime', 'movies']);
+    expect(sectionsOf('media', ['anime'])).toEqual(['anime']);
+    expect(sectionsOf('plugin')).toEqual(['anime', 'movies']);
+  });
+
+  it('counts installed sources with add-ons, servers, and updates', () => {
+    const t = sourceTotals(
+      [
+        { installed: true, hasUpdate: true },
+        { installed: true, hasUpdate: false },
+        { installed: false, hasUpdate: true },
+      ],
+      3,
+      2,
+    );
+    expect(t).toEqual({ sources: 5, servers: 2, updates: 1 });
   });
 });

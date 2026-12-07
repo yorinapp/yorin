@@ -1795,6 +1795,12 @@ export type MediaDetails_Deserialize = {
 	seasons: SeasonArt_Deserialize[],
 	/**  Fetched before the page stored cast photos, logos and season art: the page fetches it again once, quietly. */
 	metaStale: boolean,
+	/**  The info panel's facts; only what a service answered is set. */
+	info: TitleInfo_Deserialize,
+	/**  When it was added to the library (epoch ms; 0 when it is not in the library). */
+	dateAdded: number | null,
+	/**  When an episode was last watched (epoch ms). */
+	lastWatchedAt?: number | null,
 };
 
 export type MediaDetails_Serialize = {
@@ -1834,6 +1840,12 @@ export type MediaDetails_Serialize = {
 	seasons: SeasonArt_Serialize[],
 	/**  Fetched before the page stored cast photos, logos and season art: the page fetches it again once, quietly. */
 	metaStale: boolean,
+	/**  The info panel's facts; only what a service answered is set. */
+	info: TitleInfo_Serialize,
+	/**  When it was added to the library (epoch ms; 0 when it is not in the library). */
+	dateAdded: number | null,
+	/**  When an episode was last watched (epoch ms). */
+	lastWatchedAt: number | null,
 };
 
 export type MediaExtension = MediaExtension_Serialize | MediaExtension_Deserialize;
@@ -2079,6 +2091,29 @@ export type MpvTarget_Serialize = {
 	headers: { [key in string]: string },
 	userAgent: string | null,
 	referrer: string | null,
+};
+
+/**  The next episode to air, when a service knows it. */
+export type NextAiring = NextAiring_Serialize | NextAiring_Deserialize;
+
+/**  The next episode to air, when a service knows it. */
+export type NextAiring_Deserialize = {
+	number?: number | null,
+	season?: number | null,
+	/**  When it airs (epoch ms; AniList and TVmaze know the time). */
+	atMs?: number | null,
+	/**  The day it airs (`2026-12-12`) when only the date is known (TMDB). */
+	date?: string | null,
+};
+
+/**  The next episode to air, when a service knows it. */
+export type NextAiring_Serialize = {
+	number: number | null,
+	season: number | null,
+	/**  When it airs (epoch ms; AniList and TVmaze know the time). */
+	atMs: number | null,
+	/**  The day it airs (`2026-12-12`) when only the date is known (TMDB). */
+	date: string | null,
 };
 
 export type NextEpisode = {
@@ -3314,6 +3349,78 @@ export type TitleAlias = {
 	/**  "manga" | "anime" */
 	kind: string,
 	english: string,
+};
+
+/**
+ *  The title page's info panel: only what a service answered is set. Dates are ISO (`2023-09-29`, `2023-09`,
+ *  `2023`); ratings are out of 10 with their source.
+ */
+export type TitleInfo = TitleInfo_Serialize | TitleInfo_Deserialize;
+
+/**
+ *  The title page's info panel: only what a service answered is set. Dates are ISO (`2023-09-29`, `2023-09`,
+ *  `2023`); ratings are out of 10 with their source.
+ */
+export type TitleInfo_Deserialize = {
+	/**  `TV`, `Movie`, `OVA`, `TV short`… */
+	format?: string | null,
+	/**  Planned episodes (AniList, TMDB), not only the ones out yet. */
+	episodes?: number | null,
+	seasons?: number | null,
+	episodeMinutes?: number | null,
+	/**  `Fall 2023` (anime). */
+	season?: string | null,
+	startDate?: string | null,
+	endDate?: string | null,
+	nextEpisode?: NextAiring_Deserialize | null,
+	/**  What an anime is based on: `Manga`, `Light novel`, `Original`… */
+	sourceMaterial?: string | null,
+	country?: string | null,
+	language?: string | null,
+	/**  The title in its own language (`葬送のフリーレン`). */
+	nativeTitle?: string | null,
+	romajiTitle?: string | null,
+	englishTitle?: string | null,
+	synonyms?: string[],
+	studios?: string[],
+	networks?: string[],
+	ratings?: Rating[],
+	certification?: string | null,
+	tagline?: string | null,
+	awards?: string | null,
+};
+
+/**
+ *  The title page's info panel: only what a service answered is set. Dates are ISO (`2023-09-29`, `2023-09`,
+ *  `2023`); ratings are out of 10 with their source.
+ */
+export type TitleInfo_Serialize = {
+	/**  `TV`, `Movie`, `OVA`, `TV short`… */
+	format: string | null,
+	/**  Planned episodes (AniList, TMDB), not only the ones out yet. */
+	episodes: number | null,
+	seasons: number | null,
+	episodeMinutes: number | null,
+	/**  `Fall 2023` (anime). */
+	season: string | null,
+	startDate: string | null,
+	endDate: string | null,
+	nextEpisode: NextAiring_Serialize | null,
+	/**  What an anime is based on: `Manga`, `Light novel`, `Original`… */
+	sourceMaterial: string | null,
+	country: string | null,
+	language: string | null,
+	/**  The title in its own language (`葬送のフリーレン`). */
+	nativeTitle: string | null,
+	romajiTitle: string | null,
+	englishTitle: string | null,
+	synonyms: string[],
+	studios: string[],
+	networks: string[],
+	ratings: Rating[],
+	certification: string | null,
+	tagline: string | null,
+	awards: string | null,
 };
 
 /**  `manga` or `media`, and the local id. */

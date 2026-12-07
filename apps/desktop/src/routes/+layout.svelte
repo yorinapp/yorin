@@ -50,15 +50,42 @@
     }
   });
 
+  // Windows: an update downloaded in the background installs when the main window closes.
+  $effect(() => {
+    if (!isTauri || platform !== 'windows' || isPopout) return;
+    let off: (() => void) | undefined;
+    let gone = false;
+    void import('@tauri-apps/api/window').then(async ({ getCurrentWindow }) => {
+      const un = await getCurrentWindow().onCloseRequested(async () => {
+        await updater.installPending().catch(() => false);
+      });
+      if (gone) un();
+      else off = un;
+    });
+    return () => {
+      gone = true;
+      off?.();
+    };
+  });
+
   // Quiet background update check at launch (mocked in the browser so the flow can be seen). Not in the pop-out.
   $effect(() => {
     if (!settings.loaded || !settings.value.checkUpdates || isPopout) return;
-    const t = setTimeout(() => {
-      void updater
-        .check()
-        .then(() => updater.state.kind === 'error' && console.info('updater:', updater.state));
-    }, 2500);
-    return () => clearTimeout(t);
+    const run = () => {
+      // Don't interrupt an update that is already downloading or waiting for a restart.
+      if (updater.state.kind === 'downloading' || updater.state.kind === 'ready') return;
+      void updater.check().then(() => {
+        if (updater.state.kind === 'error') console.info('updater:', updater.state);
+        else if (settings.value.autoUpdate) void updater.autoInstall(platform === 'windows');
+      });
+    };
+    const t = setTimeout(run, 2500);
+    // Again every 6 hours while Yorin stays open.
+    const every = setInterval(run, 6 * 60 * 60 * 1000);
+    return () => {
+      clearTimeout(t);
+      clearInterval(every);
+    };
   });
   import { trackingApi } from '$lib/tracking';
   import { startTitleAliases } from '$lib/tracking/aliases.svelte';

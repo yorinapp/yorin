@@ -17,8 +17,7 @@
   const KEY = 'yorin.launchIntro';
 
   const started = performance.now();
-  const reduced =
-    settings.value.reduceMotion === 'on' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = !settings.value.motion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const light = settings.scheme === 'light';
 
   function firstShowing(): boolean {

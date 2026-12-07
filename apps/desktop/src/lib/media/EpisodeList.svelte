@@ -272,12 +272,15 @@
   {#if seasons.length > 1}
     <div class="season-head">
       <h3>Seasons</h3>
-      <IconButton
-        icon={seasonStyle === 'cards' ? 'list' : 'grid'}
-        label={seasonStyle === 'cards' ? 'Show seasons as tabs' : 'Show seasons as cards'}
-        size="sm"
+      <button
+        type="button"
+        class="viewbtn"
+        title={seasonStyle === 'cards' ? 'Show seasons as tabs' : 'Show seasons as cards with posters'}
         onclick={() => settings.set('seasonStyle', seasonStyle === 'cards' ? 'tabs' : 'cards')}
-      />
+      >
+        <Icon name={seasonStyle === 'cards' ? 'list' : 'grid'} size={14} stroke={2.2} />
+        <span>{seasonStyle === 'cards' ? 'Show as tabs' : 'Show posters'}</span>
+      </button>
     </div>
     {#if seasonStyle === 'cards'}
       <div class="season-cards" role="tablist" aria-label="Seasons" bind:this={seasonTrack} use:gridNav>
@@ -575,6 +578,26 @@
     font-size: 15px;
     font-weight: 650;
   }
+  .viewbtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 999px;
+    background: var(--color-fill);
+    color: var(--color-text-2);
+    font-size: 12.5px;
+    font-weight: 600;
+    transition:
+      background var(--dur-base),
+      color var(--dur-base);
+  }
+  .viewbtn:hover {
+    background: var(--color-fill-2);
+    color: var(--color-text);
+  }
   .season-cards {
     display: grid;
     grid-auto-flow: column;
@@ -598,17 +621,18 @@
   }
   .season-art {
     display: block;
-    border-radius: 10px;
-    --art-radius: 10px;
+    border-radius: 14px;
+    --art-radius: 14px;
     overflow: hidden;
-    box-shadow: 0 0 0 0.5px var(--color-hairline);
+    box-shadow: 0 0 0 1px var(--color-hairline);
     transition:
-      box-shadow var(--dur-fast),
-      transform var(--dur-fast) var(--ease-spring);
-    margin-bottom: 5px;
+      box-shadow var(--dur-slow) var(--ease-out),
+      transform var(--dur-lift) var(--ease-lift),
+      opacity var(--dur-base);
+    margin-bottom: 6px;
   }
   .season-card:hover .season-art {
-    transform: translateY(-2px);
+    transform: var(--lift);
   }
   .season-card.on .season-art {
     box-shadow:
@@ -641,19 +665,31 @@
     gap: 8px;
     flex-wrap: wrap;
   }
+  /* Season pills: the current one is solid (text colour on the page colour), the rest quiet. */
   .seasons button {
-    height: 32px;
-    padding: 0 14px;
+    height: 34px;
+    padding: 0 16px;
     border: none;
-    border-radius: 16px;
+    border-radius: var(--radius-pill);
     background: var(--color-fill);
-    color: var(--color-text);
-    font-weight: 600;
+    color: var(--color-text-2);
+    font-weight: 700;
     font-size: 13px;
+    transition:
+      background var(--dur-base) var(--ease-out),
+      color var(--dur-base),
+      transform var(--dur-lift) var(--ease-lift);
+  }
+  .seasons button:hover:not(.on) {
+    background: var(--color-fill-2);
+    color: var(--color-text);
+  }
+  .seasons button:active {
+    transform: scale(0.96);
   }
   .seasons button.on {
-    background: var(--mode-accent);
-    color: var(--mode-on);
+    background: var(--color-text);
+    color: var(--color-bg);
   }
   .subdub {
     align-self: flex-start;
@@ -665,18 +701,19 @@
     min-height: 40px;
   }
   .head h2 {
-    font-size: 17px;
-    font-weight: 650;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
   }
   .grow {
     flex: 1;
   }
   .find {
     width: 240px;
-    height: 32px;
-    padding: 0 12px;
+    height: 34px;
+    padding: 0 14px;
     border: none;
-    border-radius: 10px;
+    border-radius: var(--radius-pill);
     background: var(--color-fill);
     color: var(--color-text);
   }
@@ -700,8 +737,8 @@
   }
   .list {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
-    gap: 4px 24px;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 4px 12px;
   }
   .rowwrap {
     display: flex;
@@ -724,9 +761,9 @@
     display: flex;
     align-items: center;
     gap: 14px;
-    padding: 9px 10px;
+    padding: 10px;
     border: none;
-    border-radius: 14px;
+    border-radius: 16px;
     background: none;
     text-align: left;
     min-width: 0;
@@ -787,26 +824,30 @@
   .still {
     position: relative;
     flex: none;
-    width: 152px;
-    border-radius: 8px;
+    width: clamp(120px, 38%, 150px);
+    border-radius: 12px;
     overflow: hidden;
-    --art-radius: 8px;
+    --art-radius: 12px;
+    box-shadow: 0 0 0 1px var(--color-hairline);
+    transition: transform var(--dur-lift) var(--ease-lift);
   }
-  .seen .still :global(.cover) {
-    opacity: 0.5;
+  .row:hover .still {
+    transform: scale(1.03);
   }
+  /* Watched: a dark scrim with a tick over the still. */
   .check {
     position: absolute;
     inset: 0;
     display: grid;
     place-items: center;
     color: #fff;
+    background: rgb(11 10 28 / 0.55);
   }
   .foot {
     position: absolute;
-    left: 6px;
-    right: 6px;
-    bottom: 4px;
+    left: 0;
+    right: 0;
+    bottom: 0;
   }
   .hover {
     position: absolute;
@@ -829,7 +870,7 @@
     min-width: 0;
   }
   .name {
-    font-weight: 600;
+    font-weight: 700;
     font-size: 14px;
     line-height: 1.3;
   }
@@ -871,7 +912,7 @@
     position: relative;
     aspect-ratio: 1;
     border: none;
-    border-radius: 12px;
+    border-radius: 14px;
     background: var(--color-fill);
     display: grid;
     place-items: center;

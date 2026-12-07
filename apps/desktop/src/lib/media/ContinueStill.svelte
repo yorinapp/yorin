@@ -76,6 +76,14 @@
       </span>
     </div>
   </a>
+  <a
+    class="i"
+    href={mediaHref(item.kind, item.mediaId)}
+    aria-label="Open {libraryTitle(item.title, item.kind)}"
+    use:tooltip={{ text: 'Open title page' }}
+  >
+    <Icon name="info" size={14} stroke={2.4} />
+  </a>
   <button
     type="button"
     class="x"
@@ -92,6 +100,7 @@
     position: relative;
     flex: none;
   }
+  .i,
   .x {
     position: absolute;
     top: 8px;
@@ -113,11 +122,22 @@
       transform var(--dur-slow) var(--ease-spring),
       background var(--dur-fast);
   }
+  .i {
+    right: 40px;
+  }
   .cw:hover .x,
-  .cw:focus-within .x {
+  .cw:focus-within .x,
+  .cw:hover .i,
+  .cw:focus-within .i {
     opacity: 1;
     transform: translateY(-3px);
   }
+  .i:focus-visible,
+  .x:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--color-focus);
+  }
+  .i:hover,
   .x:hover {
     background: rgb(0 0 0 / 0.8);
   }

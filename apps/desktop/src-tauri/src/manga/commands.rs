@@ -121,17 +121,14 @@ pub async fn repo_remove(state: St<'_>, url: String) -> Result<(), AppError> {
 #[specta::specta]
 pub async fn extensions_list(state: St<'_>, refresh: bool) -> Result<Vec<ExtensionInfo>, AppError> {
     let repos = db::repos(&state.conn())?;
-    for r in &repos {
-        let missing = !state
-            .indexes
-            .read()
-            .unwrap_or_else(|e| e.into_inner())
-            .contains_key(&r.url);
-        if refresh || missing {
-            // A repo that can't be reached keeps its last index (or none); installed extensions still list.
-            let _ = state.fetch_index(&r.url).await;
-        }
-    }
+    // Fetch the repos that need it at the same time. A repo that can't be reached keeps its last index (or none),
+    // installed extensions still list, and it isn't waited for again for a while (State::needs_index).
+    let due: Vec<&str> = repos
+        .iter()
+        .map(|r| r.url.as_str())
+        .filter(|url| state.needs_index(url, refresh))
+        .collect();
+    futures_util::future::join_all(due.into_iter().map(|url| state.fetch_index(url))).await;
     let installed = db::installed_extensions(&state.conn())?;
     let broken = state.broken.read().unwrap_or_else(|e| e.into_inner()).clone();
     let indexes = state.indexes.read().unwrap_or_else(|e| e.into_inner()).clone();
@@ -795,8 +792,29 @@ pub async fn chapters_mark_previous_read<R: Runtime>(
 #[specta::specta]
 pub async fn library_list(state: St<'_>) -> Result<Vec<LibraryEntry>, AppError> {
     let mut lib = db::library(&state.conn())?;
+    // The database's `sources` table only knows sources that were browsed or synced: name the rest from what is
+    // installed (extensions, Aidoku, Suwayomi as "<name> (Suwayomi · <server>)"), never by a bare id.
+    let names: std::collections::HashMap<String, String> = state
+        .source_names()
+        .into_iter()
+        .map(|(id, name)| (id.to_string(), name))
+        .collect();
     for e in &mut lib {
         e.thumbnail_url = MangaState::cover_url(e.id, e.thumbnail_url.as_deref());
+        if e.source_name.trim().is_empty() || e.source_name == e.source_id {
+            if let Some(label) = e
+                .source_id
+                .parse()
+                .ok()
+                .and_then(|id| suwayomi::source_label(&state, id))
+            {
+                e.source_name = label;
+            } else if let Some(name) = names.get(&e.source_id) {
+                e.source_name = name.clone();
+            } else if e.source_id == LOCAL_SOURCE_ID.to_string() {
+                e.source_name = "Local".into();
+            }
+        }
     }
     Ok(lib)
 }
@@ -1284,6 +1302,13 @@ pub async fn backup_restore<R: Runtime>(
     .await
     .map_err(|e| AppError::Backup(e.to_string()))??;
     changed(&app);
+    if options.settings {
+        // A desktop backup's own settings (`desktop.*`); a phone's media settings are not ours to apply.
+        let ours = crate::desktop_settings::from_backup(&summary.settings);
+        if !ours.is_empty() {
+            crate::desktop_settings::restore(&app, &ours, yorin_db::manga::now_ms());
+        }
+    }
     Ok(RestoreSummary {
         mangas: summary.mangas,
         chapters: summary.chapters_added,
@@ -1298,9 +1323,16 @@ pub async fn backup_restore<R: Runtime>(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn backup_export(state: St<'_>, path: String, options: ExportOptions) -> Result<(), AppError> {
+pub async fn backup_export<R: Runtime>(
+    app: AppHandle<R>,
+    state: St<'_>,
+    path: String,
+    options: ExportOptions,
+) -> Result<(), AppError> {
     let db = state.db.clone();
     let names: Vec<(i64, String)> = state.source_names();
+    // The desktop settings that travel, as `desktop.*` (the phones ignore them).
+    let settings = crate::desktop_settings::backup_settings(&app);
     let bytes = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<u8>, AppError> {
         let conn = db.lock().unwrap_or_else(|e| e.into_inner());
         let opts = yorin_backup::ExportOptions {
@@ -1313,6 +1345,7 @@ pub async fn backup_export(state: St<'_>, path: String, options: ExportOptions) 
         };
         let ctx = yorin_backup::ExportContext {
             source_names: names,
+            settings,
             ..Default::default()
         };
         Ok(yorin_backup::export_with(&conn, &opts, &ctx)?)

@@ -26,6 +26,7 @@ import type {
   StremioAddon,
   SubtitleOption,
   AudioPreference,
+  TitleInfo,
 } from './types';
 import { langName as langNameOf } from './languages';
 import { audioMatchFor, matchOrder } from './streams';
@@ -83,6 +84,67 @@ const person = (name: string, role: string | null = null): CastMember => ({
   role,
   photoUrl: role ? coverUrl(`person-${name}`, '', 120, 120) : null,
 });
+
+/** The info panel's facts, as AniList (anime) or TMDB (movies, TV) would give them. */
+function mockInfo(s: Seed): TitleInfo {
+  const base: TitleInfo = {
+    format: null,
+    episodes: null,
+    seasons: null,
+    episodeMinutes: s.runtime,
+    season: null,
+    startDate: `${s.year}-04-10`,
+    endDate: null,
+    nextEpisode: null,
+    sourceMaterial: null,
+    country: 'Netherlands',
+    language: 'English',
+    nativeTitle: null,
+    romajiTitle: null,
+    englishTitle: null,
+    synonyms: [],
+    studios: s.studio ? [s.studio] : ['Blender Studio'],
+    networks: [],
+    ratings: [],
+    certification: null,
+    tagline: null,
+    awards: null,
+  };
+  if (s.kind === 'anime')
+    return {
+      ...base,
+      format: 'TV',
+      episodes: (s.episodes?.length ?? 0) + 4,
+      season: `Spring ${s.year}`,
+      endDate: null,
+      nextEpisode:
+        s.status === 'Airing'
+          ? {
+              number: (s.episodes?.length ?? 0) + 1,
+              season: null,
+              atMs: Date.now() + 3 * 86_400_000 + 5 * 3_600_000,
+              date: null,
+            }
+          : null,
+      sourceMaterial: 'Original',
+      country: 'Japan',
+      language: 'Japanese',
+      nativeTitle: s.key === 'caminandes' ? 'カミナンデス' : null,
+      romajiTitle: `${s.title} no Bouken`,
+      englishTitle: `${s.title}: The Llama Tales`,
+      ratings: [{ value: 8.2, source: 'AniList' }],
+    };
+  return {
+    ...base,
+    format: s.kind === 'movie' ? 'Movie' : null,
+    seasons: s.kind === 'tv' ? 2 : null,
+    networks: s.kind === 'tv' ? ['Blender Cloud'] : [],
+    ratings: [...(s.rating ? [{ value: s.rating, source: 'IMDb' }] : []), { value: 7.6, source: 'TMDB' }],
+    certification: s.kind === 'movie' ? 'PG' : 'TV-PG',
+    tagline: 'Made with Blender, for everyone.',
+    awards: s.kind === 'movie' ? 'Best Animated Short, 3 wins' : null,
+  };
+}
 
 /** A transparent title logo, like Cinemeta's (`meta.logo`), for the browser preview. */
 function mockLogo(title: string): string {
@@ -1344,7 +1406,19 @@ export const mockMediaApi: MediaApi = {
       rating: s.rating ? { value: s.rating, source: s.kind === 'anime' ? 'AniList' : 'IMDb' } : null,
       cast: s.cast ?? [],
       facts,
-      links: [{ label: 'Blender Studio', url: `https://studio.blender.org/films/${s.key}/` }],
+      links: [
+        ...(s.kind === 'anime'
+          ? [
+              { label: 'AniList', url: 'https://anilist.co/' },
+              { label: 'MyAnimeList', url: 'https://myanimelist.net/' },
+            ]
+          : [
+              { label: 'IMDb', url: 'https://www.imdb.com/' },
+              { label: 'TMDB', url: 'https://www.themoviedb.org/' },
+              { label: 'Trakt', url: 'https://trakt.tv/' },
+            ]),
+        { label: 'Blender Studio', url: `https://studio.blender.org/films/${s.key}/` },
+      ],
       trailerUrl: s.kind === 'anime' ? null : 'https://www.youtube.com/@BlenderStudio',
       externalIds: s.kind === 'anime' ? {} : { imdb: 'tt0000000' },
       favorite: row.favorite,
@@ -1363,6 +1437,9 @@ export const mockMediaApi: MediaApi = {
             }))
           : [],
       metaStale: false,
+      info: mockInfo(s),
+      dateAdded: row.favorite ? Date.now() - 41 * 86_400_000 : 0,
+      lastWatchedAt: row.favorite ? Date.now() - 2 * 86_400_000 : null,
     };
     return details;
   },

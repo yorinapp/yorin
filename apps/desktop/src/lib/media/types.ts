@@ -281,6 +281,47 @@ export interface MediaDetails {
   seasons: SeasonArt[];
   /** Fetched before cast photos, logos and season art were stored: the page fetches it again once. */
   metaStale: boolean;
+  /** The info panel's facts (AniList, TMDB, TVmaze, the add-on); only what a service answered is set. */
+  info: TitleInfo;
+  /** Added to the library (epoch ms); 0 when not in the library. */
+  dateAdded: number;
+  /** An episode was last watched (epoch ms). */
+  lastWatchedAt: number | null;
+}
+
+/** The next episode to air: `atMs` when the time is known, else `date` (`2026-12-12`). */
+export interface NextEpisode {
+  number: number;
+  season: number | null;
+  atMs: number | null;
+  date: string | null;
+}
+
+/** Dates are ISO (`2023-09-29`, `2023-09`, `2023`); ratings are out of 10. */
+export interface TitleInfo {
+  format: string | null;
+  episodes: number | null;
+  seasons: number | null;
+  episodeMinutes: number | null;
+  /** `Fall 2023` (anime). */
+  season: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  nextEpisode: NextEpisode | null;
+  /** `Manga`, `Light novel`, `Original`… (anime). */
+  sourceMaterial: string | null;
+  country: string | null;
+  language: string | null;
+  nativeTitle: string | null;
+  romajiTitle: string | null;
+  englishTitle: string | null;
+  synonyms: string[];
+  studios: string[];
+  networks: string[];
+  ratings: { value: number; source: string }[];
+  certification: string | null;
+  tagline: string | null;
+  awards: string | null;
 }
 
 export interface Episode {
