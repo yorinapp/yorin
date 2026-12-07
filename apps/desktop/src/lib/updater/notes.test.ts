@@ -16,4 +16,9 @@ describe('releaseNotes', () => {
       { text: ' b', bold: false },
     ]);
   });
+  it("reads bullets under subheadings of What's new and stops at the next section", () => {
+    const body =
+      "Yorin 1.0\n\n## What's new\n\nSummary.\n\n### New\n\n- **A**\n\n### Fixed\n\n- B\n\n## Install\n\n- C";
+    expect(releaseNotes(body)).toEqual(['**A**', 'B']);
+  });
 });

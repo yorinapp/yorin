@@ -157,10 +157,14 @@ export function releaseNotes(body: string): string[] {
   const lines = body.split('\n');
   const start = lines.findIndex((l) => /^#{1,3}\s*what'?s new/i.test(l.trim()));
   if (start < 0) return ['Fixes and improvements.'];
+  // Subheadings inside it (### New, ### Improved, ### Fixed) are part of it; the next heading of the same or a higher
+  // level (## Install) ends it.
+  const level = lines[start]!.trim().match(/^#+/)![0].length;
   const out: string[] = [];
   for (const raw of lines.slice(start + 1)) {
     const l = raw.trim();
-    if (/^#{1,3}\s/.test(l)) break;
+    const h = l.match(/^(#{1,6})\s/);
+    if (h && h[1]!.length <= level) break;
     if (!/^[-*]\s+/.test(l)) continue;
     out.push(
       l
