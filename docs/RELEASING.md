@@ -233,9 +233,9 @@ git log -1 --format='%an <%ae> / %cn <%ce>'     # must show only the noreply add
 git push origin main
 ```
 
-Apps built before the move still ask for `<old-owner>/shiori-android` and `<old-owner>/shiori-ios`; GitHub redirects the
-moved repos, so they keep updating. Never create a new repo under an old name (`<old-owner>/shiori-android`, `<old-owner>/shiori-ios`): that
-would break the redirect.
+Apps built before the move still ask for the old Android and iOS repos under the old personal account; GitHub
+redirects the moved repos, so they keep updating. Never create a new repo under one of those old names: that would
+break the redirect.
 
 ## Public commit author
 

@@ -29,6 +29,7 @@ stop and tell the user.
 - One concern per commit; each compiles on its own.
 - Imperative title in the style of the history, e.g. `Restore the window size on launch`. Body only for context
   the title can't carry.
+- No `Co-authored-by` lines and no AI, Claude or session trailers, whoever wrote the change.
 
 ## Pull requests
 
@@ -42,26 +43,3 @@ the decisions they made along the way.
 ...
 </details>
 ```
-
-## AI disclosure
-
-Attribute every commit by where its ideas came from, not who typed or reviewed it. A change has four elements:
-
-- **Cause**: what is wrong, or the concrete behavior needed. Restating the request doesn't count.
-- **Approach**: how the change solves it.
-- **Design**: structure and where code lives.
-- **Correctness**: bugs, edge cases or constraints caught before the change was final.
-
-The user supplied an element only if they gave its content or the reason that decides it, e.g. "put it in the
-cache, not the provider". Requests, approvals, rejections without a reason, and naming or style nits don't count.
-
-| Tier | When | Author | Trailer |
-| --- | --- | --- | --- |
-| 1 | User supplied the cause or the approach | User | none |
-| 2 | Agent supplied both; user supplied another element | Agent | `Co-authored-by: <user> <email>` |
-| 3 | User supplied no element | Agent | none |
-
-- Agent author: `git commit --author="<agent name> <agent noreply email>"`, with your own name and no-reply
-  address. Never use the user's identity as author for tiers 2 and 3.
-- Decide the tier yourself and apply it; don't announce it or ask the user to confirm it. If unsure, use the lower
-  one. Re-check it when amending. Never amend pushed commits.

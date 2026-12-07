@@ -44,3 +44,6 @@ supabase/.temp/
 
 # Supabase CLI temp files, anywhere
 **/supabase/.temp/
+
+# graphify knowledge graph (local, rebuilt with `graphify update .`)
+graphify-out/

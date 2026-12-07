@@ -25,7 +25,7 @@ icon, splash, About, What's new and the brand word in the base strings. Everythi
 depends on keeps the Shiori (or Mihon) name on purpose, so existing installs keep updating with nothing lost:
 
 - applicationIds `app.yorin.friends` and `app.yorin`, and the signing key,
-- `SHIORI_UPDATE_REPO` (`<old-owner>/shiori-android`, now `yorinapp/yorin-android`, reached through GitHub's redirect)
+- `SHIORI_UPDATE_REPO` (once the old Android repo under the old personal account, now `yorinapp/yorin-android`, reached through GitHub's redirect)
   and the release asset names `Yorin-Friends-arm64.apk`,
   `Yorin-arm64.apk` and their `-armeabi-v7a.apk` twins: the updater of every installed build looks for exactly
   these,
@@ -41,7 +41,8 @@ Release titles can say Yorin (`--title "Yorin $name ($code)"`); the tag scheme a
 
 Both builds list `https://api.github.com/repos/<SHIORI_UPDATE_REPO>/releases?per_page=20` every time they come to
 the foreground. `SHIORI_UPDATE_REPO` is a BuildConfig field in `app/build.gradle.kts` (`yorinapp/yorin-android`; builds before 0.22.6 ask for
-`<old-owner>/shiori-android`, which GitHub redirects; `OWNER/REPO` turns the check off).
+the old Android repo under the old personal account, which GitHub redirects; never create a new repo under that old
+name; `OWNER/REPO` turns the check off).
 
 A build is offered the newest release that:
 

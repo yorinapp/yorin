@@ -107,6 +107,7 @@ Please read the [Code of Conduct](CODE_OF_CONDUCT.md). Report security issues pr
 | [`apps/desktop`](apps/desktop) | Mac, Windows and Linux app | Tauri 2, Rust, Svelte 5, libmpv |
 | [`apps/web`](apps/web) | The website, [yorin.app](https://yorin.app) | SvelteKit |
 | [`apps/admin`](apps/admin) | Account admin for the maintainers | SvelteKit on Cloudflare Workers |
+| [`apps/api-proxy`](apps/api-proxy) | api.yorin.app: forwards the account API to Supabase | Cloudflare Worker |
 | [`backend/yorin`](backend/yorin) | Accounts backend: sync, QR sign-in, friends ([run your own](backend/yorin/README.md)) | Supabase (Postgres, edge functions) |
 | [`contracts/fixtures`](contracts/fixtures) | Golden fixtures every app's tests must pass (backups, sync) | JSON |
 | [`brand/press-kit`](brand/press-kit) | Logos, app icons, wordmark, colours and social images | `node brand/press-kit/generate.mjs` |

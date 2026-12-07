@@ -4,7 +4,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use serde::Serialize;
-use yorin_db::rusqlite::{params, Connection, OptionalExtension, Row};
+use yorin_db::rusqlite::{params, Connection, OptionalExtension, Row, TransactionBehavior};
 
 use crate::merge::{self, SyncMergeResult};
 use crate::model::{
@@ -50,7 +50,9 @@ pub fn apply_manga(
     remotes: &[&SyncSnapshot],
     device: Option<&SyncPositionDevice>,
 ) -> Result<(SyncApplyReport, SyncSnapshot), SyncError> {
-    let tx = conn.transaction()?;
+    // A writer from the start: the app writes on its own connection meanwhile (WAL), and a read transaction that
+    // later wants to write would fail with SQLITE_BUSY_SNAPSHOT instead of waiting for the busy timeout.
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let local = LocalState::read(&tx, device)?;
     let mut all = vec![&local.snapshot];
     all.extend_from_slice(remotes);

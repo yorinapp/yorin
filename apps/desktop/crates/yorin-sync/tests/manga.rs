@@ -888,3 +888,36 @@ fn desktop_settings_travel_between_desktops_and_leave_phone_keys_alone() {
     let file = SyncFile::decode(&std::fs::read(folder.devices().join("MAC-C.json")).unwrap()).unwrap();
     assert_eq!(file.extras, None);
 }
+
+// MARK: Sync on its own connection
+
+/// The desktop runs a pass on its own connection to the app's database (WAL), so the app keeps reading meanwhile:
+/// a pass applies the phone's changes while another connection is in the middle of a read, and the app sees them.
+#[test]
+fn a_pass_on_its_own_connection_writes_while_the_app_reads() {
+    let folder = TempFolder::new();
+    std::fs::create_dir_all(folder.devices()).unwrap();
+    std::fs::write(folder.devices().join("AAA.json"), fixture("ios-devices-format3.json")).unwrap();
+    let db = TempFolder::new();
+    let path = db.0.join("yorin.db");
+    let app = yorin_db::open(&path).unwrap();
+    let mut sync = yorin_db::open(&path).unwrap();
+
+    app.execute_batch("BEGIN").unwrap();
+    let before: i64 = app.query_row("SELECT COUNT(*) FROM mangas", [], |r| r.get(0)).unwrap();
+    let device = TestDevice::new("WIN", "Windows PC").device;
+    let report = yorin_sync::run(&mut sync, &folder.0, &device, MAC_NOW).unwrap();
+    assert_eq!(report.manga.manga_added, 1);
+    let during: i64 = app.query_row("SELECT COUNT(*) FROM mangas", [], |r| r.get(0)).unwrap();
+    assert_eq!(during, before, "the app's open read keeps its snapshot");
+    app.execute_batch("COMMIT").unwrap();
+
+    let after: i64 = app.query_row("SELECT COUNT(*) FROM mangas", [], |r| r.get(0)).unwrap();
+    assert_eq!(after, before + 1);
+    // The app writes again once the pass is done, with its change tracking back on.
+    app.execute("UPDATE mangas SET title = 'Renamed'", []).unwrap();
+    let suppressed: i64 = app
+        .query_row("SELECT suppress FROM sync_flags", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(suppressed, 0);
+}

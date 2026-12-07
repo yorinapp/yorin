@@ -19,6 +19,21 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    id: '2026-12-desktop-0.1.16',
+    version: '0.1.16',
+    title: 'Faster with folder sync',
+    date: 'December 2026',
+    highlights: [
+      {
+        icon: 'refresh',
+        color: 'orange',
+        title: 'No more waiting during sync',
+        detail:
+          'With folder sync on, Library covers, Home, Discover and Updates could wait 20 seconds or more while a sync ran, above all on Windows. Sync now works beside the app instead of blocking it.',
+      },
+    ],
+  },
+  {
     id: '2026-12-desktop-0.1.15',
     version: '0.1.15',
     title: 'A new look, made yours',

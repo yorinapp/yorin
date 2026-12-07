@@ -53,6 +53,11 @@ pub struct SyncService {
     wake: tokio::sync::Notify,
     status: Mutex<SyncStatus>,
     watcher: Mutex<Option<notify::RecommendedWatcher>>,
+    /// Sync's own connection to `yorin.db`, opened at the first pass. A pass reads and writes every file in the
+    /// folder (slow on cloud folders, and on Windows), and on the app's shared connection it held that connection
+    /// the whole time: covers, the library and every other page waited for it. On its own connection (WAL) the
+    /// app keeps reading, and only waits for sync's short write transaction.
+    conn: Mutex<Option<yorin_db::rusqlite::Connection>>,
 }
 
 fn service<R: Runtime>(app: &AppHandle<R>) -> Option<Arc<SyncService>> {
@@ -158,12 +163,18 @@ async fn run_once<R: Runtime>(app: &AppHandle<R>) -> Result<SyncStatus, AppError
     }
     let _ = app.emit(EVENT_SYNC, ());
     let dev = device(&prefs, app.package_info().version.to_string());
-    let db = manga.db.clone();
+    let db_path = manga.data_dir.join("yorin.db");
+    let service = s.clone();
     // This desktop's settings that travel (`desktop.*`), stamped with when each last changed.
     let shared = crate::desktop_settings::shared(app, yorin_db::manga::now_ms());
-    let result = tauri::async_runtime::spawn_blocking(move || {
-        let mut conn = db.lock().unwrap_or_else(|e| e.into_inner());
-        yorin_sync::run_with_settings(&mut conn, &folder, &dev, yorin_db::manga::now_ms(), &shared)
+    let result = tauri::async_runtime::spawn_blocking(move || -> Result<yorin_sync::SyncReport, String> {
+        let mut slot = service.conn.lock().unwrap_or_else(|e| e.into_inner());
+        if slot.is_none() {
+            *slot = Some(yorin_db::open(&db_path).map_err(|e| e.to_string())?);
+        }
+        let conn = slot.as_mut().expect("opened above");
+        yorin_sync::run_with_settings(conn, &folder, &dev, yorin_db::manga::now_ms(), &shared)
+            .map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| AppError::Io(e.to_string()))?;

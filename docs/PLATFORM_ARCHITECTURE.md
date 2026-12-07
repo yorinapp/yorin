@@ -10,6 +10,12 @@ Written 2026-11-29. It builds on `docs/MEDIA_PLAN.md`, `docs/DESKTOP_PLAN.md`,
 `RELEASING-SHIORI.md` and `docs/WEBSITE_PLAN.md`. This is planning only. Nothing here moves code
 until the media work (batch 3) is done and the user approves the migration.
 
+> **Status, 2026-12-07: parts of this plan were dropped.** There is no root `core/`, no `packages/ui`, none of
+> the `contracts/` subfolders except `contracts/fixtures`, and no UniFFI. Behaviour is shared through formats and
+> golden fixtures only; each app keeps its own UI. The Rust crates live in `apps/desktop/crates`, and the only one
+> the mobile apps use is `yorin-torrent` (iOS `TorrentCore`, Android `torrent-core`). Sections 2, 3, 5 and 6 below
+> describe the original plan; trust each app's README and the tree where they differ.
+
 **House rules carried into every section**
 
 - One maintainer working with AI agents: fewer moving parts beats elegance.
@@ -30,7 +36,7 @@ until the media work (batch 3) is done and the user approves the migration.
 | A2 | Android placement | Decided (updated 2026-12-03: upstream Mihon is no longer merged; `apps/android` is the only home and the `mihon` repo is archived) | `apps/android` as a **git subtree** of the Mihon fork with full history, plus an `upstream` remote for mihonapp/mihon. |
 | A3 | Public satellites | Decided | Kept separate on purpose: `shiori-extensions` (community), release repos `yorin-ios`, `yorin-android`, `yorin-desktop`. Public source is exported by CI as squashed commits. |
 | A4 | Social | Decided | A **build flavor** on every platform (iOS compile-time flag like Android's `-Pshiori.social`), replacing the long-lived iOS `friends` branch. |
-| A5 | Shared code | Decided | Contracts and golden fixtures first (cheap, high value). Rust `core/` is used by desktop from day one and reaches mobile through **UniFFI**, one crate at a time, starting with the backup codec. |
+| A5 | Shared code | Decided, then narrowed (2026-12-07: no `core/`, no UniFFI; see Status above) | Contracts and golden fixtures first (cheap, high value). Rust `core/` is used by desktop from day one and reaches mobile through **UniFFI**, one crate at a time, starting with the backup codec. |
 | A6 | Tooling | Decided | Native build systems per app; **`just`** as the one task runner; GitHub Actions with path filters. |
 | A7 | Versioning | Decided | One product version (`0.21.3`), per-platform build numbers (iOS and Android both at 51 today). |
 | A8 | Releases | Decided | One `release` workflow, run by hand, that builds and publishes to the three release repos and redeploys the website. |

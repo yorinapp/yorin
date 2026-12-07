@@ -66,10 +66,22 @@ fn img(u: Option<&str>) -> Option<String> {
 fn hd_poster(u: Option<&str>) -> Option<String> {
     let u = unwrap_img(u)?;
     for (small, big) in [
-        ("images.metahub.space/poster/small/", "images.metahub.space/poster/large/"),
-        ("images.metahub.space/poster/medium/", "images.metahub.space/poster/large/"),
-        ("/anilistcdn/media/anime/cover/small/", "/anilistcdn/media/anime/cover/large/"),
-        ("/anilistcdn/media/anime/cover/medium/", "/anilistcdn/media/anime/cover/large/"),
+        (
+            "images.metahub.space/poster/small/",
+            "images.metahub.space/poster/large/",
+        ),
+        (
+            "images.metahub.space/poster/medium/",
+            "images.metahub.space/poster/large/",
+        ),
+        (
+            "/anilistcdn/media/anime/cover/small/",
+            "/anilistcdn/media/anime/cover/large/",
+        ),
+        (
+            "/anilistcdn/media/anime/cover/medium/",
+            "/anilistcdn/media/anime/cover/large/",
+        ),
     ] {
         if u.contains(small) {
             return Some(u.replacen(small, big, 1));
@@ -1142,10 +1154,19 @@ fn site_links(kind: MediaKind, stored: Vec<Link>, ids: &HashMap<String, String>)
     let tv = if kind == MediaKind::Movie { "movie" } else { "tv" };
     let id = |k: &str| ids.get(k).map(|v| v.trim()).filter(|v| !v.is_empty());
     let known = [
-        ("AniList", id("anilist").map(|i| format!("https://anilist.co/anime/{i}"))),
-        ("MyAnimeList", id("mal").map(|i| format!("https://myanimelist.net/anime/{i}"))),
+        (
+            "AniList",
+            id("anilist").map(|i| format!("https://anilist.co/anime/{i}")),
+        ),
+        (
+            "MyAnimeList",
+            id("mal").map(|i| format!("https://myanimelist.net/anime/{i}")),
+        ),
         ("IMDb", id("imdb").map(|i| format!("https://www.imdb.com/title/{i}/"))),
-        ("TMDB", id("tmdb").map(|i| format!("https://www.themoviedb.org/{tv}/{i}"))),
+        (
+            "TMDB",
+            id("tmdb").map(|i| format!("https://www.themoviedb.org/{tv}/{i}")),
+        ),
         (
             "Trakt",
             id("imdb")
@@ -4846,7 +4867,9 @@ mod tests {
             year: None,
             year_range: None,
             thumbnail_url: hd_poster(Some("https://images.metahub.space/poster/small/tt1/img")),
-            background_url: Some("http://yorin.localhost/img?u=https%3A%2F%2Fimage.tmdb.org%2Ft%2Fp%2Foriginal%2Fb.jpg".into()),
+            background_url: Some(
+                "http://yorin.localhost/img?u=https%3A%2F%2Fimage.tmdb.org%2Ft%2Fp%2Foriginal%2Fb.jpg".into(),
+            ),
             studio: None,
             director: None,
             runtime_minutes: None,
@@ -4908,7 +4931,10 @@ mod tests {
             Some("https://images.metahub.space/poster/large/tt1/img")
         );
         assert_eq!(
-            hd_poster(Some("https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1-a.jpg")).as_deref(),
+            hd_poster(Some(
+                "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1-a.jpg"
+            ))
+            .as_deref(),
             Some("https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1-a.jpg")
         );
         assert_eq!(
@@ -4924,7 +4950,10 @@ mod tests {
             Some("https://images.metahub.space/background/medium/tt1/img")
         );
         // Unknown hosts, and a wrapped URL, come back as their remote URL.
-        assert_eq!(hd_poster(Some("https://cdn.example/x.jpg")).as_deref(), Some("https://cdn.example/x.jpg"));
+        assert_eq!(
+            hd_poster(Some("https://cdn.example/x.jpg")).as_deref(),
+            Some("https://cdn.example/x.jpg")
+        );
         assert_eq!(
             hd_poster(Some("yorin://localhost/img?u=https%3A%2F%2Fcdn.example%2Fx.jpg")).as_deref(),
             Some("https://cdn.example/x.jpg")

@@ -374,7 +374,11 @@ pub fn parse_tmdb(root: &Value) -> Extras {
             .filter(|m| *m > 0)
             .map(|m| m as u32),
         start_date: date(root, if is_tv { "first_air_date" } else { "release_date" }),
-        end_date: if is_tv && ended { date(root, "last_air_date") } else { None },
+        end_date: if is_tv && ended {
+            date(root, "last_air_date")
+        } else {
+            None
+        },
         next_episode: next["episode_number"].as_f64().map(|number| NextAiring {
             number,
             season: next["season_number"].as_f64(),
@@ -389,7 +393,9 @@ pub fn parse_tmdb(root: &Value) -> Extras {
         native_title: original.filter(|o| Some(o) != shown.as_ref()),
         studios: names(&root["production_companies"]).into_iter().take(3).collect(),
         networks: names(&root["networks"]).into_iter().take(3).collect(),
-        ratings: rating(root["vote_average"].as_f64(), 10.0, "TMDB").into_iter().collect(),
+        ratings: rating(root["vote_average"].as_f64(), 10.0, "TMDB")
+            .into_iter()
+            .collect(),
         certification,
         tagline: text(root, "tagline"),
         ..Default::default()
@@ -597,20 +603,23 @@ pub fn parse_anizip(root: &Value) -> Extras {
     let m = &root["mappings"];
     let id = |key: &str| {
         m.get(key)
-            .and_then(|v| v.as_i64().map(|n| n.to_string()).or_else(|| v.as_str().map(str::to_string)))
+            .and_then(|v| {
+                v.as_i64()
+                    .map(|n| n.to_string())
+                    .or_else(|| v.as_str().map(str::to_string))
+            })
             .filter(|s| !s.is_empty())
     };
     let movie = text(m, "type").as_deref() == Some("MOVIE");
     let links = [
-        ("IMDb", id("imdb_id").map(|i| format!("https://www.imdb.com/title/{i}/"))),
+        (
+            "IMDb",
+            id("imdb_id").map(|i| format!("https://www.imdb.com/title/{i}/")),
+        ),
         (
             "TMDB",
-            id("themoviedb_id").map(|i| {
-                format!(
-                    "https://www.themoviedb.org/{}/{i}",
-                    if movie { "movie" } else { "tv" }
-                )
-            }),
+            id("themoviedb_id")
+                .map(|i| format!("https://www.themoviedb.org/{}/{i}", if movie { "movie" } else { "tv" })),
         ),
         (
             "TVDB",
@@ -677,7 +686,11 @@ async fn tmdb(state: &MediaState, key: &str, is_tv: bool, imdb: Option<&str>, tm
 async fn tvmaze(state: &MediaState, imdb: &str) -> Option<Extras> {
     let show = get_json(state, format!("{TVMAZE}/lookup/shows?imdb={imdb}")).await?;
     let id = show["id"].as_i64()?;
-    let root = get_json(state, format!("{TVMAZE}/shows/{id}?embed[]=cast&embed[]=seasons&embed[]=nextepisode")).await?;
+    let root = get_json(
+        state,
+        format!("{TVMAZE}/shows/{id}?embed[]=cast&embed[]=seasons&embed[]=nextepisode"),
+    )
+    .await?;
     Some(parse_tvmaze(&root))
 }
 
@@ -883,7 +896,10 @@ mod tests {
         });
         let e = parse_tmdb(&movie);
         assert_eq!(e.poster_url.as_deref(), Some("https://image.tmdb.org/t/p/w780/p.jpg"));
-        assert_eq!(e.backdrop_url.as_deref(), Some("https://image.tmdb.org/t/p/original/b.jpg"));
+        assert_eq!(
+            e.backdrop_url.as_deref(),
+            Some("https://image.tmdb.org/t/p/original/b.jpg")
+        );
         assert_eq!(e.info.certification.as_deref(), Some("PG-13"));
         assert_eq!(e.info.ratings[0].value, 8.4);
         assert_eq!(e.info.native_title, None);
@@ -903,7 +919,10 @@ mod tests {
         assert_eq!(i.certification.as_deref(), Some("TV-MA"));
         assert_eq!(i.end_date.as_deref(), Some("2013-09-29"));
         assert_eq!(i.networks, vec!["AMC"]);
-        assert_eq!((i.seasons, i.episodes, i.episode_minutes), (Some(5), Some(62), Some(47)));
+        assert_eq!(
+            (i.seasons, i.episodes, i.episode_minutes),
+            (Some(5), Some(62), Some(47))
+        );
     }
 
     #[test]

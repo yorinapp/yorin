@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde::Serialize;
-use yorin_db::rusqlite::{params, Connection, OptionalExtension};
+use yorin_db::rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 
 use crate::media_model::{
     MediaSyncEntry, MediaSyncEpisode, MediaSyncEpisodeInfo, MediaSyncKey, MediaSyncSnapshot, MediaSyncTrack,
@@ -48,7 +48,9 @@ pub fn apply_media(
     remotes: &[&MediaSyncSnapshot],
     device: Option<&SyncPositionDevice>,
 ) -> Result<(MediaSyncApplyReport, MediaSyncSnapshot), SyncError> {
-    let tx = conn.transaction()?;
+    // A writer from the start: the app writes on its own connection meanwhile (WAL), and a read transaction that
+    // later wants to write would fail with SQLITE_BUSY_SNAPSHOT instead of waiting for the busy timeout.
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let local = LocalState::read(&tx, device)?;
     let mut all = vec![&local.snapshot];
     all.extend_from_slice(remotes);

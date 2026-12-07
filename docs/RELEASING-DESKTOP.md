@@ -32,9 +32,9 @@ hls.js in the webview and bundles no libmpv or FFmpeg.
 
 ### 1.1 The public release repo
 
-`yorinapp/yorin-desktop` (moved from `<old-owner>/yorin-desktop`: transfer it in its Settings › Danger Zone › Transfer
+`yorinapp/yorin-desktop` (moved from the old personal account: transfer it in its Settings › Danger Zone › Transfer
 ownership › `yorinapp`). GitHub redirects the old URLs, so apps installed with the old updater endpoint
-(`https://github.com/<old-owner>/yorin-desktop/releases/latest/download/latest.json`) keep updating, and builds from now on
+(`latest.json` of the latest release in the old repo under the old personal account) keep updating, and builds from now on
 use the `yorinapp` endpoint in `tauri.conf.json`. Never create a new repo under the old name: that breaks the redirect.
 
 From scratch it would be:

@@ -52,7 +52,7 @@ in the app's own Keychain, so the new bundle ID starts a new anonymous player.
 What other services or data formats depend on keeps its old name on purpose:
 
 - module and type names (`Tachiyomi`, `TachiyomiTests`, `Tachiyomi.xcodeproj`, `Brand.isShiori`, ...),
-- `UpdateConfig.repo` (`<old-owner>/shiori-ios`, now `yorinapp/yorin-ios`: GitHub redirects the old name), and the old
+- `UpdateConfig.repo` (once the old iOS repo under the old personal account, now `yorinapp/yorin-ios`: GitHub redirects the old name), and the old
   asset names in old releases, which the older builds look for,
 - URL schemes and OAuth redirects (`tachiyomi://`, e.g. `tachiyomi://myanimelist-auth`, `tachiyomi://trakt-auth`),
 - UserDefaults keys, database and file names, sync folders such as "Shiori Sync", backup formats (`ShioriExtras`,
@@ -87,8 +87,8 @@ Never upload a Friends build under a plain name. `Yorin.ipa` is always the plain
 ## Update check
 
 `UpdateConfig.repo` in `App/Updater/UpdateRules.swift` is `yorinapp/yorin-ios`. Builds before 0.22.8 ask for
-`<old-owner>/shiori-ios`; GitHub redirects the API, release and raw URLs of a transferred repo, so they keep updating
-(never create a new repo named `<old-owner>/shiori-ios`: that would break the redirect). Setting it to `OWNER/REPO` turns
+the old iOS repo under the old personal account; GitHub redirects the API, release and raw URLs of a transferred repo,
+so they keep updating (never create a new repo under that old name: that would break the redirect). Setting it to `OWNER/REPO` turns
 the check off. The app requests `https://api.github.com/repos/yorinapp/yorin-ios/releases?per_page=20` without auth
 on a cold launch (at most hourly) and on every return to the foreground (at most every 6 hours). Settings → About →
 Check for updates always checks. Rate limits and being offline are ignored unless the check was forced.
@@ -122,7 +122,7 @@ Each variant also has an AltStore-format source, so SideStore can list Yorin and
 | Yorin Friends | `https://raw.githubusercontent.com/yorinapp/yorin-ios/main/sidestore/yorin-friends.json` |
 | Yorin | `https://raw.githubusercontent.com/yorinapp/yorin-ios/main/sidestore/yorin.json` |
 
-(Installed builds still open the `<old-owner>/shiori-ios` URL of the same file, which redirects.)
+(Installed builds still open the same file's URL in the old iOS repo under the old personal account, which redirects.)
 
 They are separate files so someone can add only the build they use. The old `tachiyomi-friends.json`,
 `shiori-friends.json` and `shiori.json` stay as they are for the old bundle IDs. They are v1 sources
