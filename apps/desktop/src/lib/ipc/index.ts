@@ -70,3 +70,13 @@ export function cachedSettings(): unknown {
     return null;
   }
 }
+
+/** Whether the main window got its Mica / vibrancy backdrop (Windows 11, macOS); false in the browser and elsewhere. */
+export async function windowGlass(): Promise<boolean> {
+  if (!isTauri) return false;
+  try {
+    return await (await bindings()).windowGlass();
+  } catch {
+    return false;
+  }
+}

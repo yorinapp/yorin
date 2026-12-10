@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Site footer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:Outfit;src:url(/_blob/03e56197d09b3cdcfe569e50f329e77c) format('woff');font-weight:100 900;font-display:swap}
+body{margin:0}
+</style>
+</helmet>
+<footer style="background: var(--bg, #0F1030); color: var(--ink, #F6F1E6); border-top: 1px solid var(--line, rgba(246,241,230,.16)); font-family: Outfit, system-ui, sans-serif; padding: 56px 0 40px">
+<div style="max-width: 1240px; margin: 0 auto; padding: 0 max(20px, 4vw); display: flex; flex-direction: column; gap: 40px">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 12px; grid-column: span 1">
+<img src="/_blob/0c039182cc8e345ea3ce1089226b6724" alt="" style="width: 56px; height: 56px">
+<strong style="font-size: 22px; letter-spacing: -.02em">For a good time.</strong>
+<span style="font-size: 15px; color: var(--mut, rgba(246,241,230,.74))">夜輪 · YOH-rin</span>
+</div>
+<nav aria-label="Product" style="display: flex; flex-direction: column; gap: 10px; font-size: 15px">
+<strong style="font-size: 15px">Yorin</strong>
+<a href="Features.dc.html" style="color: var(--mut, rgba(246,241,230,.74))">Features</a>
+<a href="Downloads.dc.html" style="color: var(--mut, rgba(246,241,230,.74))">Download</a>
+<a href="https://yorin.app/changelog" style="color: var(--mut, rgba(246,241,230,.74))">Changelog</a>
+<a href="Main.dc.html#faq" style="color: var(--mut, rgba(246,241,230,.74))">FAQ</a>
+</nav>
+<nav aria-label="Help" style="display: flex; flex-direction: column; gap: 10px; font-size: 15px">
+<strong style="font-size: 15px">Help</strong>
+<a href="https://yorin.app/guides" style="color: var(--mut, rgba(246,241,230,.74))">Guides</a>
+<a href="https://yorin.app/privacy" style="color: var(--mut, rgba(246,241,230,.74))">Privacy</a>
+<a href="https://yorin.app/legal" style="color: var(--mut, rgba(246,241,230,.74))">Legal</a>
+<a href="https://yorin.app/credits" style="color: var(--mut, rgba(246,241,230,.74))">Credits</a>
+</nav>
+<nav aria-label="Community" style="display: flex; flex-direction: column; gap: 10px; font-size: 15px">
+<strong style="font-size: 15px">Community</strong>
+<a href="https://github.com/yorinapp/yorin" style="color: var(--mut, rgba(246,241,230,.74))">Source code on GitHub</a>
+<a href="https://github.com/yorinapp/yorin/issues" style="color: var(--mut, rgba(246,241,230,.74))">Report a problem</a>
+<a href="https://discord.gg/T8rUAeHfu2" style="color: var(--mut, rgba(246,241,230,.74))">Discord</a>
+</nav>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px; border-top: 1px solid var(--line, rgba(246,241,230,.16)); padding-top: 24px; font-size: 14px; color: var(--mut, rgba(246,241,230,.74))">
+<span>Yorin ships no content. Titles and covers shown on this site are made up; books are from Project Gutenberg.</span>
+<span>Open source. The Android app is based on Mihon (Apache-2.0). © Yorin contributors</span>
+</div>
+</div>
+</footer>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":420}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

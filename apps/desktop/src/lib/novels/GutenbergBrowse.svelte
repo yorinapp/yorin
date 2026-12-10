@@ -131,7 +131,7 @@
 
 <Page
   title="Project Gutenberg"
-  eyebrow="Novels · Built in"
+  eyebrow="Books · Built in"
   subtitle="Free public-domain books from gutenberg.org"
 >
   {#snippet actions()}

@@ -105,7 +105,7 @@ export function dependentsLine(e: SetupEntry): string {
     format === 'nuvio'
       ? ['Plugin repository', 'provider']
       : format === 'lnreader'
-        ? ['Novel repository', 'plugin']
+        ? ['Book repository', 'plugin']
         : format === 'shiori' || format === 'zangetsu'
           ? ['Source repository', 'source']
           : ['Extension repository', 'extension'];

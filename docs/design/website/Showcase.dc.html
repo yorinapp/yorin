@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Device showcase</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:Outfit;src:url(/_blob/03e56197d09b3cdcfe569e50f329e77c) format('woff');font-weight:100 900;font-display:swap}
+body{margin:0}
+</style>
+</helmet>
+<div style="font-family: Outfit, system-ui, sans-serif; color: var(--ink, #F6F1E6); display: flex; flex-direction: column; gap: 18px; width: 100%">
+
+<div style="display: flex; flex-direction: column; gap: 10px; align-items: center">
+<div role="group" aria-label="Section" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 6px; border-radius: 999px; border: 1px solid var(--line, rgba(246,241,230,.16))">
+<sc-for list="{{secTabs}}" as="t" hint-placeholder-count="4"><button class="seg" aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="{{t.st}}"><span style="width: 9px; height: 9px; border-radius: 50%; background: {{t.dot}}"></span>{{t.label}}</button></sc-for>
+</div>
+<div role="group" aria-label="Device" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 6px">
+<sc-for list="{{devTabs}}" as="t" hint-placeholder-count="6"><button class="seg" aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="{{t.st}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.icon}}"></path></svg>{{t.label}}</button></sc-for>
+</div>
+<div role="group" aria-label="Screen" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 6px">
+<sc-for list="{{scrTabs}}" as="t" hint-placeholder-count="4"><button class="seg" aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="{{t.st}}">{{t.label}}</button></sc-for>
+</div>
+</div>
+
+<div ref="{{setStage}}" style="{{stageStyle}}">
+<div role="img" aria-label="{{stageLabel}}" style="{{innerStyle}}">
+
+<sc-if value="{{f.phone}}" hint-placeholder-val="{{ true }}">
+<div style="{{phoneShell}}">
+<div style="{{av}}; position: absolute; inset: 12px; border-radius: 36px; overflow: hidden; background: var(--abg); color: var(--aink); font-size: 12px; display: flex; flex-direction: column">
+<sc-if value="{{f.ios}}" hint-placeholder-val="{{ true }}"><div style="{{islandStyle}}"></div></sc-if>
+<sc-if value="{{f.android}}" hint-placeholder-val="{{ false }}"><div style="{{punchStyle}}"></div></sc-if>
+<sc-if value="{{f.statusBar}}" hint-placeholder-val="{{ true }}">
+<div style="height: 44px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 6px 26px 0; font-weight: 600; font-size: 13px"><span>{{clock}}</span><span style="display: flex; gap: 5px; align-items: center"><span style="width: 15px; height: 9px; border-radius: 2px; background: linear-gradient(90deg, currentColor 25%, transparent 25% 37%, currentColor 37% 62%, transparent 62% 75%, currentColor 75%)"></span><span style="width: 22px; height: 11px; border-radius: 3px; border: 1.5px solid currentColor; padding: 1px; display: flex"><span style="flex: 1; background: currentColor; border-radius: 1px"></span></span></span></div>
+</sc-if>
+
+<sc-if value="{{v.pHome}}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1; padding: 2px 16px 0; display: flex; flex-direction: column; gap: 12px; overflow: hidden">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 27px; font-weight: 700; letter-spacing: -.02em">Library</span><span style="display: flex; gap: 8px"><span style="width: 30px; height: 30px; border-radius: 50%; background: var(--as2); display: grid; place-items: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg></span><span style="width: 30px; height: 30px; border-radius: 50%; background: var(--as2); display: grid; place-items: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"></path></svg></span></span></div>
+<div style="display: flex; gap: 6px"><sc-for list="{{modeChips}}" as="m" hint-placeholder-count="4"><span style="{{m.st}}">{{m.label}}</span></sc-for></div>
+<div style="background: var(--asf); border-radius: 16px; padding: 10px; display: flex; gap: 10px; align-items: center">
+<div style="position: relative; width: 42px; height: 63px; border-radius: 6px; overflow: hidden; flex: none"><dc-import name="Cover" c="{{S.hero}}" hint-size="100%,100%"></dc-import></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><span style="font-size: 10.5px; color: var(--amut)">Continue</span><strong style="font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{S.heroName}}</strong><span style="font-size: 11px; color: var(--amut)">{{S.contLine}}</span><span style="height: 3px; border-radius: 2px; background: var(--aline); display: block"><span style="display: block; height: 100%; width: {{S.contPct}}; background: var(--aacc); border-radius: 2px"></span></span></div>
+<span style="width: 34px; height: 34px; border-radius: 50%; background: var(--aacc); color: var(--aon); display: grid; place-items: center; flex: none"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"></path></svg></span>
+</div>
+<div style="display: flex; gap: 16px; font-size: 12px; border-bottom: 1px solid var(--aline)"><span style="padding-bottom: 7px; border-bottom: 2px solid var(--atx); color: var(--atx); font-weight: 600">All 24</span><span style="color: var(--amut)">Reading</span><span style="color: var(--amut)">Planned</span><span style="color: var(--amut)">Done</span></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px">
+<sc-for list="{{S.items}}" as="it" hint-placeholder-count="6">
+<div style="display: flex; flex-direction: column; gap: 5px"><div style="position: relative; aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden"><dc-import name="Cover" c="{{it}}" hint-size="100%,100%"></dc-import><sc-if value="{{it.badge}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; left: 5px; top: 5px; background: var(--aacc); color: var(--aon); font-size: 10px; font-weight: 700; border-radius: 6px; padding: 1px 6px">{{it.badge}}</span></sc-if></div><span style="font-size: 11px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{it.name}}</span></div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{v.pBrowse}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; padding: 2px 16px 0; display: flex; flex-direction: column; gap: 12px; overflow: hidden">
+<span style="font-size: 27px; font-weight: 700; letter-spacing: -.02em">{{S.browseTitle}}</span>
+<div style="height: 36px; border-radius: 11px; background: var(--as2); display: flex; align-items: center; gap: 8px; padding: 0 11px; color: var(--amut); font-size: 13px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>{{S.searchHint}}</div>
+<div style="display: flex; gap: 6px"><sc-for list="{{S.chipsP}}" as="c" hint-placeholder-count="3"><span style="{{c.st}}">{{c.label}}</span></sc-for></div>
+<sc-for list="{{S.rowsP}}" as="row" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="display: flex; justify-content: space-between; align-items: baseline"><strong style="font-size: 15px">{{row.title}}</strong><span style="font-size: 11px; color: var(--atx); font-weight: 600">See all</span></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px"><sc-for list="{{row.items}}" as="it" hint-placeholder-count="3"><div style="display: flex; flex-direction: column; gap: 4px"><div style="position: relative; aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden"><dc-import name="Cover" c="{{it}}" hint-size="100%,100%"></dc-import></div><span style="font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{it.name}}</span></div></sc-for></div></div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{v.pTitle}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; position: relative; overflow: hidden">
+<div style="position: absolute; left: -20px; right: -20px; top: -60px; height: 280px; filter: blur(18px); opacity: .6"><dc-import name="Cover" c="{{S.hero}}" plain="{{ true }}" hint-size="100%,100%"></dc-import></div>
+<div style="position: absolute; inset: 0; background: linear-gradient(180deg, transparent 0, var(--abg) 210px)"></div>
+<div style="position: relative; padding: 0 16px; display: flex; flex-direction: column; gap: 11px">
+<div style="display: flex; justify-content: space-between"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="5" cy="12" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle></svg></div>
+<div style="display: flex; gap: 12px; align-items: flex-end">
+<div style="position: relative; width: 96px; height: 144px; border-radius: 10px; overflow: hidden; flex: none; box-shadow: 0 12px 24px -10px rgba(0,0,0,.5)"><dc-import name="Cover" c="{{S.hero}}" hint-size="100%,100%"></dc-import></div>
+<div style="display: flex; flex-direction: column; gap: 4px; padding-bottom: 2px"><strong style="font-size: 19px; line-height: 1.15; letter-spacing: -.01em">{{S.heroName}}</strong><span style="font-size: 12px; color: var(--amut)">{{S.heroBy}}</span><span style="font-size: 11px; color: var(--amut)">{{S.status}}</span><span style="display: inline-flex; align-self: flex-start; gap: 4px; align-items: center; font-size: 10.5px; font-weight: 600; color: var(--atx); border: 1px solid var(--aline); border-radius: 99px; padding: 2px 8px; margin-top: 3px"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M5 12l5 5 9-10"></path></svg>{{S.tracker}}</span></div>
+</div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{S.genres}}" as="g" hint-placeholder-count="3"><span style="font-size: 10.5px; padding: 3px 9px; border-radius: 99px; background: var(--as2)">{{g}}</span></sc-for></div>
+<div style="display: flex; gap: 8px"><span style="flex: 1; height: 38px; border-radius: 99px; background: var(--aacc); color: var(--aon); display: flex; align-items: center; justify-content: center; gap: 7px; font-weight: 650; font-size: 13px"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"></path></svg>{{S.primary}}</span><span style="width: 38px; height: 38px; border-radius: 50%; background: var(--as2); display: grid; place-items: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span><span style="width: 38px; height: 38px; border-radius: 50%; background: var(--as2); display: grid; place-items: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg></span></div>
+<p style="margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--amut)">{{S.desc}}</p>
+<div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 650; padding-top: 2px"><span>{{S.countLabel}}</span><span style="color: var(--amut); font-weight: 500; font-size: 11px">{{S.source}}</span></div>
+<div>
+<sc-for list="{{S.list}}" as="r" hint-placeholder-count="5">
+<div style="display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--aline); opacity: {{r.op}}">
+<div style="flex: 1; min-width: 0"><div style="font-weight: 600; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.n}} · {{r.name}}</div><div style="font-size: 10.5px; color: var(--amut)">{{r.meta}}</div><sc-if value="{{r.cur}}" hint-placeholder-val="{{ false }}"><div style="height: 3px; border-radius: 2px; background: var(--aline); margin-top: 5px"><div style="height: 100%; width: {{r.pct}}; background: var(--aacc); border-radius: 2px"></div></div></sc-if></div>
+<sc-if value="{{r.isNew}}" hint-placeholder-val="{{ false }}"><span style="font-size: 10px; font-weight: 700; color: var(--aon); background: var(--aacc); padding: 2px 7px; border-radius: 6px">New</span></sc-if>
+<sc-if value="{{r.read}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></sc-if>
+</div>
+</sc-for>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{v.pManga}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: #0B0B10; color: #fff">
+<div style="position: absolute; left: 10px; right: 10px; top: 92px; aspect-ratio: 2 / 3; background: #FBFAF6">
+<svg viewBox="0 0 200 300" style="width: 100%; height: 100%; display: block"><g fill="none" stroke="#111" stroke-width="2"><rect x="8" y="8" width="184" height="96"></rect><rect x="8" y="110" width="88" height="92"></rect><rect x="102" y="110" width="90" height="92"></rect><rect x="8" y="208" width="184" height="84"></rect></g><circle cx="150" cy="38" r="16" fill="#E4E2EA"></circle><path d="M8 90 L40 72 L70 86 L104 64 L140 84 L192 70 V104 H8Z" fill="#2A2A30"></path><g fill="#fff" stroke="#111" stroke-width="1.4"><ellipse cx="40" cy="36" rx="7" ry="9"></ellipse><ellipse cx="78" cy="24" rx="6" ry="8"></ellipse><ellipse cx="112" cy="44" rx="7" ry="9"></ellipse><ellipse cx="60" cy="56" rx="5" ry="6"></ellipse></g><circle cx="52" cy="168" r="22" fill="#fff" stroke="#111" stroke-width="2"></circle><path d="M30 162 q4 -30 26 -28 q20 2 18 24 q-8 -10 -20 -10 q-12 0 -24 14z" fill="#111"></path><ellipse cx="45" cy="170" rx="2" ry="3" fill="#111"></ellipse><ellipse cx="59" cy="170" rx="2" ry="3" fill="#111"></ellipse><path d="M48 182 q4 3 8 0" stroke="#111" stroke-width="1.4" fill="none"></path><ellipse cx="68" cy="128" rx="22" ry="11" fill="#fff" stroke="#111" stroke-width="1.4"></ellipse><text x="68" y="131" text-anchor="middle" font-size="9" font-family="Outfit, sans-serif" font-weight="700">Look!</text><g stroke="#111" stroke-width=".8"><path d="M192 110 L120 160"></path><path d="M192 130 L124 166"></path><path d="M192 150 L128 172"></path><path d="M180 110 L118 152"></path><path d="M192 170 L132 178"></path></g><path d="M118 202 q8 -46 30 -48 q22 2 26 48z" fill="#111"></path><circle cx="148" cy="146" r="14" fill="#111"></circle><path d="M8 292 V250 Q100 232 192 250 V292Z" fill="#DCDCE2"></path><g fill="#fff" stroke="#111" stroke-width="1.2"><ellipse cx="44" cy="226" rx="5" ry="6"></ellipse><ellipse cx="88" cy="218" rx="4" ry="5"></ellipse><ellipse cx="128" cy="230" rx="5" ry="6"></ellipse><ellipse cx="166" cy="220" rx="4" ry="5"></ellipse></g><path d="M86 292 v-26 a6 6 0 0 1 12 0 v26z M104 292 v-22 a5 5 0 0 1 10 0 v22z" fill="#111"></path><ellipse cx="150" cy="262" rx="34" ry="12" fill="#fff" stroke="#111" stroke-width="1.2"></ellipse><text x="150" y="265" text-anchor="middle" font-size="7" font-family="Outfit, sans-serif">They're all going up…</text></svg>
+</div>
+<div style="position: absolute; left: 0; right: 0; top: 0; padding: 50px 18px 12px; background: rgba(12,12,18,.86); display: flex; align-items: center; gap: 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 650; font-size: 13px">{{S.heroName}}</span><span style="display: block; font-size: 11px; opacity: .75">{{S.readTitle}}</span></span></div>
+<div style="position: absolute; left: 14px; right: 14px; bottom: 26px; padding: 10px 12px; border-radius: 18px; background: rgba(12,12,18,.86); display: flex; align-items: center; gap: 10px"><span style="font-size: 11px; font-variant-numeric: tabular-nums">12</span><span style="flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,.25); position: relative"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: 48%; border-radius: 3px; background: #FFC27A"></span><span style="position: absolute; left: 48%; top: -5px; width: 15px; height: 15px; margin-left: -7px; border-radius: 50%; background: #fff"></span></span><span style="font-size: 11px">24</span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"></path></svg><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"></path></svg><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path></svg></div>
+</div>
+</sc-if>
+
+<sc-if value="{{v.pText}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: {{paper.bg}}; color: {{paper.ink}}; padding: 56px 22px 20px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; font-size: 11px; opacity: .75; font-family: Outfit, sans-serif"><span>Pride and Prejudice</span><span>Aa</span></div>
+<div style="font-family: Georgia, 'Times New Roman', serif; font-size: 20px; margin-top: 8px">Chapter 1</div>
+<div style="font-family: Georgia, 'Times New Roman', serif; font-size: 14px; line-height: 1.62; display: flex; flex-direction: column; gap: 9px; overflow: hidden; flex: 1">
+<sc-for list="{{prose}}" as="p" hint-placeholder-count="5"><p style="margin: 0; text-indent: 1.2em">{{p}}</p></sc-for>
+</div>
+<div style="font-family: Outfit, sans-serif; font-size: 11px; display: flex; justify-content: space-between; opacity: .8"><span>Chapter 1 of 61</span><span>3 min left in chapter</span></div>
+<div style="height: 3px; border-radius: 2px; background: {{paper.line}}"><div style="width: 40%; height: 100%; border-radius: 2px; background: #C98A2E"></div></div>
+</div>
+</sc-if>
+
+<sc-if value="{{f.navBar}}" hint-placeholder-val="{{ true }}">
+<div style="{{navBarStyle}}">
+<sc-for list="{{navItems}}" as="n" hint-placeholder-count="5">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 3px; flex: 1; color: {{n.color}}"><span style="{{n.pill}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{n.icon}}"></path></svg></span><span style="font-size: 10px; font-weight: {{n.weight}}">{{n.label}}</span></div>
+</sc-for>
+</div>
+</sc-if>
+<div style="{{homeBarStyle}}"></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{f.phoneL}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; border-radius: 52px; background: #15151C; box-shadow: inset 0 0 0 2px #34343F, 0 30px 60px -20px rgba(0,0,0,.55)">
+<div style="position: absolute; inset: 12px; border-radius: 40px; overflow: hidden; background: #000; color: #fff">
+<dc-import name="Cover" c="{{S.hero}}" plain="{{ true }}" hint-size="100%,100%"></dc-import>
+<div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.6), transparent 30%, transparent 55%, rgba(0,0,0,.75))"></div>
+<sc-if value="{{f.ios}}" hint-placeholder-val="{{ true }}"><div style="position: absolute; left: 10px; top: 50%; width: 26px; height: 90px; margin-top: -45px; border-radius: 14px; background: #000"></div></sc-if>
+<div style="position: absolute; left: 52px; right: 40px; top: 18px; display: flex; align-items: center; gap: 12px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg><span style="flex: 1"><span style="display: block; font-weight: 650; font-size: 14px">{{S.heroName}}</span><span style="display: block; font-size: 11.5px; opacity: .8">{{S.readTitle}}</span></span><span style="font-size: 11px; font-weight: 700; border: 1.5px solid #fff; border-radius: 4px; padding: 1px 4px">CC</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"></rect><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor"></rect></svg></div>
+<div style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 44px"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 108-8H8M8 1L5 4l3 3"></path><text x="12" y="15.5" text-anchor="middle" font-size="7" fill="currentColor" stroke="none" font-family="Outfit, sans-serif">10</text></svg><span style="width: 62px; height: 62px; border-radius: 50%; background: rgba(255,255,255,.2); display: grid; place-items: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg></span><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 11-8-8h4M16 1l3 3-3 3"></path><text x="12" y="15.5" text-anchor="middle" font-size="7" fill="currentColor" stroke="none" font-family="Outfit, sans-serif">10</text></svg></div>
+<div style="position: absolute; right: 44px; bottom: 62px; padding: 9px 16px; border-radius: 99px; background: rgba(255,255,255,.92); color: #111; font-weight: 650; font-size: 12.5px">Skip intro</div>
+<div style="position: absolute; left: 52px; right: 44px; bottom: 26px; display: flex; align-items: center; gap: 12px; font-size: 11.5px; font-variant-numeric: tabular-nums"><span>{{S.time}}</span><span style="flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.3); position: relative"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: 70%; background: rgba(255,255,255,.35); border-radius: 2px"></span><span style="position: absolute; left: 0; top: 0; bottom: 0; width: {{S.pct}}; background: var(--vacc); border-radius: 2px"></span><span style="position: absolute; left: {{S.pct}}; top: -5px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #fff"></span></span><span>{{S.total}}</span></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{f.tv}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 0; top: 0; width: 964px; height: 551px; border-radius: 14px; background: #0A0A0E; box-shadow: inset 0 0 0 2px #2A2A33, 0 30px 60px -20px rgba(0,0,0,.6)">
+<div style="{{tvVars}}; position: absolute; inset: 10px; border-radius: 4px; overflow: hidden; background: var(--abg); color: var(--aink); font-size: 15px">
+<sc-if value="{{v.tvNav}}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; left: 0; right: 0; top: 0; height: 66px; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 0 44px; background: linear-gradient(180deg, rgba(8,9,30,.85), transparent)">
+<img src="/_blob/96333c901f3d883a03d225fed3ef7f30" alt="" style="width: 30px; height: 30px; margin-right: 14px">
+<sc-for list="{{tvTabs}}" as="t" hint-placeholder-count="5"><span style="{{t.st}}">{{t.label}}</span></sc-for>
+<span style="margin-left: auto; font-size: 17px; font-weight: 500">9:30</span>
+</div>
+</sc-if>
+
+<sc-if value="{{v.tvHome}}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; inset: 0">
+<div style="position: absolute; right: 0; top: 0; width: 64%; height: 300px"><dc-import name="Cover" c="{{S.hero}}" plain="{{ true }}" hint-size="100%,100%"></dc-import></div>
+<div style="position: absolute; left: 0; right: 0; top: 0; height: 302px; background: linear-gradient(90deg, var(--abg) 36%, transparent 75%), linear-gradient(0deg, var(--abg), transparent 40%)"></div>
+<div style="position: absolute; left: 44px; top: 86px; width: 420px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 14px; color: var(--atx); font-weight: 600">{{S.tvKicker}}</span>
+<strong style="font-size: 42px; line-height: 1; letter-spacing: -.02em">{{S.heroName}}</strong>
+<span style="font-size: 15px; color: var(--amut)">{{S.status}}</span>
+<div style="display: flex; gap: 12px; margin-top: 8px"><span style="padding: 12px 24px; border-radius: 99px; background: #fff; color: #111; font-weight: 700; font-size: 16px; transform: scale(1.06); box-shadow: 0 10px 24px -8px rgba(0,0,0,.6)">{{S.primary}}</span><span style="padding: 12px 22px; border-radius: 99px; background: rgba(255,255,255,.14); font-weight: 600; font-size: 16px">Details</span></div>
+</div>
+<div style="position: absolute; left: 44px; right: 0; top: 318px; display: flex; flex-direction: column; gap: 12px">
+<strong style="font-size: 18px">{{S.tvRow}}</strong>
+<div style="display: flex; gap: 16px">
+<sc-for list="{{S.items}}" as="it" hint-placeholder-count="6"><div style="{{it.tvStyle}}"><dc-import name="Cover" c="{{it}}" hint-size="100%,100%"></dc-import></div></sc-for>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{v.tvBrowse}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 44px; right: 0; top: 80px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; gap: 12px; align-items: center"><span style="width: 420px; height: 46px; border-radius: 99px; background: var(--as2); display: flex; align-items: center; gap: 10px; padding: 0 20px; color: var(--amut)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>{{S.searchHint}}</span><sc-for list="{{S.chipsP}}" as="c" hint-placeholder-count="3"><span style="padding: 10px 18px; border-radius: 99px; background: var(--as2); font-size: 15px">{{c.label}}</span></sc-for></div>
+<sc-for list="{{S.rowsTv}}" as="row" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 10px"><strong style="font-size: 18px">{{row.title}}</strong><div style="display: flex; gap: 16px"><sc-for list="{{row.items}}" as="it" hint-placeholder-count="7"><div style="{{it.tvStyle}}"><dc-import name="Cover" c="{{it}}" hint-size="100%,100%"></dc-import></div></sc-for></div></div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{v.tvTitle}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0">
+<div style="position: absolute; inset: 0; opacity: .5"><dc-import name="Cover" c="{{S.hero}}" plain="{{ true }}" hint-size="100%,100%"></dc-import></div>
+<div style="position: absolute; inset: 0; background: linear-gradient(90deg, var(--abg) 30%, rgba(15,16,48,.55))"></div>
+<div style="position: absolute; left: 44px; top: 90px; width: 400px; display: flex; flex-direction: column; gap: 12px">
+<strong style="font-size: 40px; line-height: 1; letter-spacing: -.02em">{{S.heroName}}</strong>
+<span style="font-size: 15px; color: var(--amut)">{{S.heroBy}} · {{S.status}}</span>
+<p style="margin: 0; font-size: 15px; line-height: 1.45; color: var(--amut)">{{S.desc}}</p>
+<div style="display: flex; gap: 12px; margin-top: 6px"><span style="padding: 12px 24px; border-radius: 99px; background: #fff; color: #111; font-weight: 700; font-size: 16px; transform: scale(1.06)">{{S.primary}}</span><span style="padding: 12px 20px; border-radius: 99px; background: rgba(255,255,255,.14); font-weight: 600; font-size: 16px">{{S.tracker}}</span></div>
+</div>
+<div style="position: absolute; right: 36px; top: 90px; width: 400px; display: flex; flex-direction: column; gap: 8px">
+<strong style="font-size: 17px; margin-bottom: 4px">{{S.countLabel}}</strong>
+<sc-for list="{{S.list4}}" as="r" hint-placeholder-count="4">
+<div style="{{r.tvRow}}"><div style="position: relative; width: 104px; height: 58px; border-radius: 8px; overflow: hidden; flex: none"><dc-import name="Cover" c="{{S.hero}}" plain="{{ true }}" hint-size="100%,100%"></dc-import></div><div style="flex: 1; min-width: 0"><div style="font-weight: 650; font-size: 15px">{{r.n}} · {{r.name}}</div><div style="font-size: 13px; color: var(--amut)">{{r.meta}}</div><sc-if value="{{r.cur}}" hint-placeholder-val="{{ false }}"><div style="height: 4px; border-radius: 2px; background: var(--aline); margin-top: 6px"><div style="height: 100%; width: {{r.pct}}; background: var(--aacc); border-radius: 2px"></div></div></sc-if></div></div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{v.tvVideo}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; color: #fff">
+<dc-import name="Cover" c="{{S.hero}}" plain="{{ true }}" hint-size="100%,100%"></dc-import>
+<div style="position: absolute; inset: 0; background: linear-gradient(180deg, transparent 50%, rgba(0,0,0,.8))"></div>
+<div style="position: absolute; left: 48px; right: 48px; bottom: 36px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: end"><span><span style="display: block; font-size: 26px; font-weight: 700">{{S.heroName}}</span><span style="display: block; font-size: 16px; opacity: .8">{{S.readTitle}}</span></span><span style="padding: 12px 24px; border-radius: 99px; background: #fff; color: #111; font-weight: 700; font-size: 16px; transform: scale(1.06); box-shadow: 0 0 0 3px rgba(255,255,255,.35)">Skip intro</span></div>
+<div style="display: flex; align-items: center; gap: 16px; font-size: 15px; font-variant-numeric: tabular-nums"><span>{{S.time}}</span><span style="flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,.3); position: relative"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: {{S.pct}}; background: var(--vacc); border-radius: 3px"></span></span><span>{{S.total}}</span></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{v.tvManga}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: #08080C; color: #fff; display: flex; align-items: center; justify-content: center; gap: 40px">
+<span style="font-size: 15px; opacity: .7">◀ Previous</span>
+<div style="width: 340px; aspect-ratio: 2 / 3; background: #FBFAF6"><svg viewBox="0 0 200 300" style="width: 100%; height: 100%; display: block"><g fill="none" stroke="#111" stroke-width="2"><rect x="8" y="8" width="184" height="96"></rect><rect x="8" y="110" width="88" height="92"></rect><rect x="102" y="110" width="90" height="92"></rect><rect x="8" y="208" width="184" height="84"></rect></g><circle cx="150" cy="38" r="16" fill="#E4E2EA"></circle><path d="M8 90 L40 72 L70 86 L104 64 L140 84 L192 70 V104 H8Z" fill="#2A2A30"></path><circle cx="52" cy="168" r="22" fill="#fff" stroke="#111" stroke-width="2"></circle><path d="M30 162 q4 -30 26 -28 q20 2 18 24 q-8 -10 -20 -10 q-12 0 -24 14z" fill="#111"></path><ellipse cx="68" cy="128" rx="22" ry="11" fill="#fff" stroke="#111" stroke-width="1.4"></ellipse><text x="68" y="131" text-anchor="middle" font-size="9" font-family="Outfit, sans-serif" font-weight="700">Look!</text><path d="M118 202 q8 -46 30 -48 q22 2 26 48z" fill="#111"></path><circle cx="148" cy="146" r="14" fill="#111"></circle><path d="M8 292 V250 Q100 232 192 250 V292Z" fill="#DCDCE2"></path><ellipse cx="150" cy="262" rx="34" ry="12" fill="#fff" stroke="#111" stroke-width="1.2"></ellipse><text x="150" y="265" text-anchor="middle" font-size="7" font-family="Outfit, sans-serif">They're all going up…</text></svg></div>
+<span style="font-size: 15px; opacity: .7">Next ▶</span>
+<span style="position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); font-size: 14px; opacity: .75">{{S.readTitle}} · page 12 of 24</span>
+</div>
+</sc-if>
+
+<sc-if value="{{v.tvNone}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 0 160px">
+<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#FFC27A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 5v16M8 7h7"></path></svg>
+<strong style="font-size: 30px; letter-spacing: -.02em">Novels live on your phone, tablet and computer.</strong>
+<span style="font-size: 17px; color: var(--amut)">On Android TV, Yorin is for manga, anime, movies and TV. Your novels and reading position are waiting on your other devices.</span>
+</div>
+</sc-if>
+</div>
+<div style="position: absolute; left: 50%; top: 551px; width: 200px; margin-left: -100px; height: 40px; background: linear-gradient(180deg, #24242C, #15151B); clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%)"></div>
+</div>
+</sc-if>
+
+<sc-if value="{{f.desk}}" hint-placeholder-val="{{ false }}">
+<div style="{{av}}; position: absolute; inset: 0; border-radius: {{winRadius}}; overflow: hidden; background: var(--abg); color: var(--aink); box-shadow: 0 0 0 1px rgba(0,0,0,.25), 0 34px 70px -24px rgba(0,0,0,.6); display: flex; flex-direction: column; font-size: 13px">
+<div style="height: 40px; flex: none; position: relative; display: flex; align-items: center; background: var(--asf); border-bottom: 1px solid var(--aline)">
+<sc-if value="{{f.mac}}" hint-placeholder-val="{{ true }}"><div style="display: flex; gap: 8px; padding-left: 16px"><span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840"></span></div><span style="position: absolute; left: 50%; transform: translateX(-50%); font-weight: 600; font-size: 13px; color: var(--amut)">{{deskTitle}}</span></sc-if>
+<sc-if value="{{f.win}}" hint-placeholder-val="{{ false }}"><img src="/_blob/0c039182cc8e345ea3ce1089226b6724" alt="" style="width: 16px; height: 16px; margin-left: 14px"><span style="margin-left: 10px; font-size: 12px">{{deskTitle}}</span><span style="margin-left: auto; display: flex"><span style="width: 46px; height: 40px; display: grid; place-items: center"><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor"><path d="M0 5h10"></path></svg></span><span style="width: 46px; height: 40px; display: grid; place-items: center"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor"><rect x=".5" y=".5" width="9" height="9"></rect></svg></span><span style="width: 46px; height: 40px; display: grid; place-items: center"><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor"><path d="M0 0l10 10M10 0L0 10"></path></svg></span></span></sc-if>
+<sc-if value="{{f.linux}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; left: 50%; transform: translateX(-50%); font-weight: 700; font-size: 13px">{{deskTitle}}</span><span style="margin-left: auto; margin-right: 10px; width: 24px; height: 24px; border-radius: 50%; background: var(--as2); display: grid; place-items: center"><svg width="9" height="9" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.6"><path d="M1 1l8 8M9 1L1 9"></path></svg></span></sc-if>
+</div>
+<div style="flex: 1; display: flex; min-height: 0">
+<sc-if value="{{v.dSide}}" hint-placeholder-val="{{ true }}">
+<aside style="width: 212px; flex: none; background: var(--asf); border-right: 1px solid var(--aline); padding: 14px 12px; display: flex; flex-direction: column; gap: 12px">
+<sc-if value="{{appDark}}" hint-placeholder-val="{{ true }}"><img src="/_blob/7dded1ede6bab54d9c7f3d8b426eaee8" alt="" style="height: 22px; width: auto; align-self: flex-start; margin: 2px 6px"></sc-if>
+<sc-if value="{{appLight}}" hint-placeholder-val="{{ false }}"><img src="/_blob/05d406babb760784dbf3cfca88ff1355" alt="" style="height: 22px; width: auto; align-self: flex-start; margin: 2px 6px"></sc-if>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; border-radius: 12px; background: var(--as2)"><sc-for list="{{modeChipsD}}" as="m" hint-placeholder-count="4"><span style="{{m.st}}">{{m.label}}</span></sc-for></div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{sideItems}}" as="n" hint-placeholder-count="7"><div style="{{n.st}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{n.icon}}"></path></svg>{{n.label}}</div></sc-for>
+</div>
+<div style="margin-top: auto; border-radius: 14px; background: var(--as2); padding: 10px; display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 11px; color: var(--amut); display: flex; align-items: center; gap: 6px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 2h8a2 2 0 012 2v16a2 2 0 01-2 2H8a2 2 0 01-2-2V4a2 2 0 012-2z"></path></svg>Continue on · from iPhone</span>
+<div style="display: flex; gap: 8px; align-items: center"><div style="position: relative; width: 30px; height: 45px; border-radius: 5px; overflow: hidden; flex: none"><dc-import name="Cover" c="{{S.hero}}" hint-size="100%,100%"></dc-import></div><span style="min-width: 0"><span style="display: block; font-weight: 600; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{S.heroName}}</span><span style="display: block; font-size: 11px; color: var(--amut)">{{S.contOn}}</span></span></div>
+<span style="text-align: center; padding: 6px; border-radius: 99px; background: var(--aacc); color: var(--aon); font-weight: 650; font-size: 12px">Continue here</span>
+</div>
+</aside>
+</sc-if>
+
+<sc-if value="{{v.dHome}}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1; min-width: 0; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 14px"><strong style="font-size: 26px; letter-spacing: -.02em; flex: 1">Library</strong><span style="width: 260px; height: 34px; border-radius: 10px; background: var(--as2); display: flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--amut)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg><span style="flex: 1">Search library</span><span style="font-size: 11px; border: 1px solid var(--aline); border-radius: 5px; padding: 0 5px">{{kbd}}</span></span></div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
+<sc-for list="{{S.cont2}}" as="c" hint-placeholder-count="2"><div style="display: flex; gap: 12px; align-items: center; background: var(--asf); border-radius: 16px; padding: 10px"><div style="position: relative; width: 44px; height: 66px; border-radius: 6px; overflow: hidden; flex: none"><dc-import name="Cover" c="{{c.cv}}" hint-size="100%,100%"></dc-import></div><span style="flex: 1; min-width: 0"><span style="display: block; font-size: 11px; color: var(--amut)">Continue</span><span style="display: block; font-weight: 650; font-size: 14px">{{c.cv.name}}</span><span style="display: block; font-size: 12px; color: var(--amut)">{{c.line}}</span><span style="display: block; height: 3px; border-radius: 2px; background: var(--aline); margin-top: 6px"><span style="display: block; height: 100%; width: {{c.pct}}; background: var(--aacc); border-radius: 2px"></span></span></span></div></sc-for>
+</div>
+<div style="display: flex; gap: 6px"><span style="padding: 5px 12px; border-radius: 99px; background: var(--aacc); color: var(--aon); font-weight: 600; font-size: 12px">All 24</span><span style="padding: 5px 12px; border-radius: 99px; background: var(--as2); font-size: 12px">Reading</span><span style="padding: 5px 12px; border-radius: 99px; background: var(--as2); font-size: 12px">Planned</span><span style="padding: 5px 12px; border-radius: 99px; background: var(--as2); font-size: 12px">Unread and ongoing</span></div>
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px">
+<sc-for list="{{S.items}}" as="it" hint-placeholder-count="6"><div style="display: flex; flex-direction: column; gap: 6px"><div style="position: relative; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden"><dc-import name="Cover" c="{{it}}" hint-size="100%,100%"></dc-import><sc-if value="{{it.badge}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; left: 6px; top: 6px; background: var(--aacc); color: var(--aon); font-size: 11px; font-weight: 700; border-radius: 6px; padding: 1px 7px">{{it.badge}}</span></sc-if></div><span style="font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{it.name}}</span></div></sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{v.dBrowse}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; min-width: 0; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 14px"><strong style="font-size: 26px; letter-spacing: -.02em">{{S.browseTitle}}</strong><span style="flex: 1; height: 36px; border-radius: 10px; background: var(--as2); display: flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--amut)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>{{S.searchHint}}</span></div>
+<div style="display: flex; gap: 6px"><sc-for list="{{S.chipsP}}" as="c" hint-placeholder-count="3"><span style="{{c.st}}">{{c.label}}</span></sc-for></div>
+<sc-for list="{{S.rowsD}}" as="row" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="display: flex; justify-content: space-between"><strong style="font-size: 16px">{{row.title}}</strong><span style="font-size: 12px; color: var(--atx); font-weight: 600">See all</span></div>
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px"><sc-for list="{{row.items}}" as="it" hint-placeholder-count="6"><div style="display: flex; flex-direction: column; gap: 5px"><div style="position: relative; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden"><dc-import name="Cover" c="{{it}}" hint-size="100%,100%"></dc-import></div><span style="font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{it.name}}</span></div></sc-for></div></div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{v.dTitle}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; min-width: 0; position: relative; overflow: hidden">
+<div style="position: absolute; left: -30px; right: -30px; top: -40px; height: 220px; filter: blur(22px); opacity: .55"><dc-import name="Cover" c="{{S.hero}}" plain="{{ true }}" hint-size="100%,100%"></dc-import></div>
+<div style="position: absolute; inset: 0; background: linear-gradient(180deg, transparent, var(--abg) 190px)"></div>
+<div style="position: relative; padding: 26px 28px; display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 12px"><div style="position: relative; width: 150px; height: 225px; border-radius: 12px; overflow: hidden; box-shadow: 0 16px 30px -12px rgba(0,0,0,.55)"><dc-import name="Cover" c="{{S.hero}}" hint-size="100%,100%"></dc-import></div><p style="margin: 0; font-size: 12px; line-height: 1.45; color: var(--amut)">{{S.desc}}</p></div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<strong style="font-size: 30px; letter-spacing: -.02em; line-height: 1.05">{{S.heroName}}</strong>
+<span style="color: var(--amut)">{{S.heroBy}} · {{S.status}}</span>
+<div style="display: flex; gap: 6px"><sc-for list="{{S.genres}}" as="g" hint-placeholder-count="3"><span style="font-size: 12px; padding: 3px 10px; border-radius: 99px; background: var(--as2)">{{g}}</span></sc-for></div>
+<div style="display: flex; gap: 8px; align-items: center"><span style="height: 36px; padding: 0 18px; border-radius: 99px; background: var(--aacc); color: var(--aon); display: inline-flex; align-items: center; gap: 7px; font-weight: 650"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"></path></svg>{{S.primary}}</span><span style="height: 36px; padding: 0 14px; border-radius: 99px; background: var(--as2); display: inline-flex; align-items: center; gap: 6px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12l5 5 9-10"></path></svg>In library</span><span style="height: 36px; padding: 0 14px; border-radius: 99px; background: var(--as2); display: inline-flex; align-items: center; gap: 6px; color: var(--atx); font-weight: 600">{{S.tracker}} · {{S.trackLine}}</span></div>
+<div style="display: flex; justify-content: space-between; margin-top: 6px; font-weight: 650"><span>{{S.countLabel}}</span><span style="font-weight: 500; color: var(--amut); font-size: 12px">{{S.source}}</span></div>
+<div>
+<sc-for list="{{S.list}}" as="r" hint-placeholder-count="5"><div style="display: flex; align-items: center; gap: 14px; padding: 8px 4px; border-top: 1px solid var(--aline); opacity: {{r.op}}"><span style="width: 64px; font-weight: 650">{{r.n}}</span><span style="flex: 1; min-width: 0">{{r.name}}<sc-if value="{{r.cur}}" hint-placeholder-val="{{ false }}"><span style="display: block; height: 3px; border-radius: 2px; background: var(--aline); margin-top: 5px; width: 60%"><span style="display: block; height: 100%; width: {{r.pct}}; background: var(--aacc); border-radius: 2px"></span></span></sc-if></span><span style="color: var(--amut); font-size: 12px">{{r.meta}}</span><sc-if value="{{r.isNew}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 700; color: var(--aon); background: var(--aacc); padding: 2px 7px; border-radius: 6px">New</span></sc-if></div></sc-for>
+</div>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{v.dManga}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; position: relative; background: #0B0B10; color: #fff; display: flex; justify-content: center; align-items: center; gap: 0">
+<div style="height: 500px; aspect-ratio: 2 / 3; background: #FBFAF6"><svg viewBox="0 0 200 300" style="width: 100%; height: 100%; display: block"><g fill="none" stroke="#111" stroke-width="2"><rect x="8" y="8" width="88" height="140"></rect><rect x="102" y="8" width="90" height="140"></rect><rect x="8" y="154" width="184" height="138"></rect></g><circle cx="52" cy="84" r="26" fill="#fff" stroke="#111" stroke-width="2"></circle><path d="M26 78 q4 -34 30 -32 q24 2 22 28 q-10 -12 -24 -12 q-14 0 -28 16z" fill="#111"></path><ellipse cx="44" cy="88" rx="2" ry="3.4" fill="#111"></ellipse><ellipse cx="60" cy="88" rx="2" ry="3.4" fill="#111"></ellipse><ellipse cx="147" cy="40" rx="30" ry="14" fill="#fff" stroke="#111" stroke-width="1.4"></ellipse><text x="147" y="43" text-anchor="middle" font-size="8" font-family="Outfit, sans-serif">Make a wish.</text><path d="M120 148 q6 -52 30 -54 q24 2 28 54z" fill="#111"></path><circle cx="148" cy="86" r="15" fill="#111"></circle><rect x="8" y="154" width="184" height="138" fill="#1E1E26"></rect><circle cx="100" cy="206" r="30" fill="#F4F2EA"></circle><g fill="#fff"><ellipse cx="40" cy="190" rx="5" ry="7"></ellipse><ellipse cx="66" cy="232" rx="4" ry="5"></ellipse><ellipse cx="150" cy="186" rx="5" ry="7"></ellipse><ellipse cx="170" cy="240" rx="4" ry="5"></ellipse><ellipse cx="124" cy="252" rx="3" ry="4"></ellipse></g><path d="M8 292 V270 Q100 254 192 270 V292Z" fill="#000"></path></svg></div>
+<div style="height: 500px; aspect-ratio: 2 / 3; background: #FBFAF6"><svg viewBox="0 0 200 300" style="width: 100%; height: 100%; display: block"><g fill="none" stroke="#111" stroke-width="2"><rect x="8" y="8" width="184" height="96"></rect><rect x="8" y="110" width="88" height="92"></rect><rect x="102" y="110" width="90" height="92"></rect><rect x="8" y="208" width="184" height="84"></rect></g><circle cx="150" cy="38" r="16" fill="#E4E2EA"></circle><path d="M8 90 L40 72 L70 86 L104 64 L140 84 L192 70 V104 H8Z" fill="#2A2A30"></path><circle cx="52" cy="168" r="22" fill="#fff" stroke="#111" stroke-width="2"></circle><path d="M30 162 q4 -30 26 -28 q20 2 18 24 q-8 -10 -20 -10 q-12 0 -24 14z" fill="#111"></path><ellipse cx="68" cy="128" rx="22" ry="11" fill="#fff" stroke="#111" stroke-width="1.4"></ellipse><text x="68" y="131" text-anchor="middle" font-size="9" font-family="Outfit, sans-serif" font-weight="700">Look!</text><path d="M118 202 q8 -46 30 -48 q22 2 26 48z" fill="#111"></path><circle cx="148" cy="146" r="14" fill="#111"></circle><path d="M8 292 V250 Q100 232 192 250 V292Z" fill="#DCDCE2"></path><ellipse cx="150" cy="262" rx="34" ry="12" fill="#fff" stroke="#111" stroke-width="1.2"></ellipse><text x="150" y="265" text-anchor="middle" font-size="7" font-family="Outfit, sans-serif">They're all going up…</text></svg></div>
+<div style="position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: 420px; padding: 10px 16px; border-radius: 16px; background: rgba(20,20,28,.9); display: flex; align-items: center; gap: 12px; font-size: 12px"><span>24–25</span><span style="flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,.25); position: relative"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: 60%; background: #FFC27A; border-radius: 3px"></span></span><span>40</span><span style="opacity: .8">{{S.readTitle}}</span></div>
+</div>
+</sc-if>
+
+<sc-if value="{{v.dVideo}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; position: relative; background: #000; color: #fff">
+<dc-import name="Cover" c="{{S.hero}}" plain="{{ true }}" hint-size="100%,100%"></dc-import>
+<div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.55), transparent 25%, transparent 60%, rgba(0,0,0,.8))"></div>
+<div style="position: absolute; left: 24px; top: 18px"><span style="display: block; font-weight: 700; font-size: 17px">{{S.heroName}}</span><span style="display: block; font-size: 13px; opacity: .8">{{S.readTitle}}</span></div>
+<div style="position: absolute; right: 28px; bottom: 86px; padding: 9px 18px; border-radius: 99px; background: rgba(255,255,255,.92); color: #111; font-weight: 650">Skip intro</div>
+<div style="position: absolute; left: 24px; right: 24px; bottom: 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 12px; font-size: 12px; font-variant-numeric: tabular-nums"><span>{{S.time}}</span><span style="flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.3); position: relative"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: {{S.pct}}; background: var(--vacc); border-radius: 2px"></span></span><span>{{S.total}}</span></div>
+<div style="display: flex; align-items: center; gap: 20px"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M5 5l9 7-9 7zM16 5h3v14h-3z"></path></svg><span style="font-size: 12px; opacity: .85">Next: {{S.nextUp}}</span><span style="margin-left: auto; font-size: 12px; font-weight: 700; border: 1.5px solid #fff; border-radius: 4px; padding: 0 4px">CC</span><span style="font-size: 12px; opacity: .85">Japanese · English subs</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"></rect><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor"></rect></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{v.dText}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; background: {{paper.bg}}; color: {{paper.ink}}; display: flex; justify-content: center; position: relative; overflow: hidden">
+<div style="width: 560px; padding: 34px 0; display: flex; flex-direction: column; gap: 12px">
+<div style="font-family: Outfit, sans-serif; font-size: 12px; opacity: .75; display: flex; justify-content: space-between"><span>Pride and Prejudice · Jane Austen</span><span>Chapter 1 of 61</span></div>
+<div style="font-family: Georgia, 'Times New Roman', serif; font-size: 26px">Chapter 1</div>
+<div style="font-family: Georgia, 'Times New Roman', serif; font-size: 17px; line-height: 1.7; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{prose}}" as="p" hint-placeholder-count="5"><p style="margin: 0; text-indent: 1.4em">{{p}}</p></sc-for>
+</div>
+</div>
+<div style="position: absolute; right: 20px; top: 20px; width: 38px; height: 38px; border-radius: 50%; border: 1px solid {{paper.line}}; display: grid; place-items: center; font-family: Georgia, serif">Aa</div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: {{paper.line}}"><div style="width: 40%; height: 100%; background: #C98A2E"></div></div>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+</div>
+</div>
+
+<p style="margin: 0 auto; text-align: center; max-width: 62ch; color: var(--mut, rgba(246,241,230,.74)); font-size: 16px" aria-live="polite">{{caption}}</p>
+<p style="margin: 0 auto; text-align: center; color: var(--mut, rgba(246,241,230,.74)); font-size: 13px">Sample titles and covers, made up for this page. Pride and Prejudice is from Project Gutenberg.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":null},"$preview":{"width":1280,"height":1180}}'>
+class Component extends DCLogic {
+  componentDidMount() {
+    var ua = navigator.userAgent || '';
+    var plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+    var dev = 'iphone';
+    if (/android/i.test(ua)) dev = /tv|aft|bravia|googletv/i.test(ua) ? 'tv' : 'android';
+    else if (/iphone|ipod|ipad/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) dev = 'iphone';
+    else if (/mac/i.test(plat) || /Macintosh/.test(ua)) dev = 'mac';
+    else if (/win/i.test(plat) || /Windows/.test(ua)) dev = 'windows';
+    else if (/linux|x11|cros/i.test(plat + ua)) dev = 'linux';
+    this.setState({ dev: dev });
+  }
+  componentWillUnmount() { if (this._ro) this._ro.disconnect(); }
+  renderVals() {
+    var self = this;
+    if (!this._setStage) {
+      this._setStage = function (el) {
+        if (el === self._el) return;
+        if (self._ro) self._ro.disconnect();
+        self._el = el;
+        if (el && window.ResizeObserver) {
+          self._ro = new ResizeObserver(function () { var w = el.clientWidth; if (Math.abs(w - (self.state.avail || 0)) > 1) self.setState({ avail: w }); });
+          self._ro.observe(el);
+        }
+      };
+    }
+    var theme = this.props.theme || 'dark';
+    var light = theme === 'light';
+    var sec = this.state.sec || 'anime';
+    var dev = this.state.dev || 'iphone';
+    var scr = this.state.scr || 'home';
+    function cv(id, name, t1, t2, tag, kind, bg, p1, p2, p3, ink) { return { id: id, name: name, t1: t1, t2: t2, tag: tag, kind: kind, bg: bg, p1: p1, p2: p2, p3: p3, ink: ink }; }
+    var C = {
+      m1: cv('m1', 'Paper Lantern Club', 'Paper Lantern', 'Club', 'MIKA ARAI', 'petals', 'linear-gradient(170deg,#FFD9C2,#F49A8B)', '#FFF4E0', '#E2546B', '#7A2245', '#3A0F22'),
+      m2: cv('m2', 'Iron Tide', 'Iron', 'Tide', 'REN KAITO', 'wave', 'linear-gradient(180deg,#0E2A47,#1F6F8B)', '#F4D35E', '#2A9DB5', '#0B1B2E', '#FFF6E0'),
+      m3: cv('m3', 'The Last Bento', 'The Last', 'Bento', 'COMEDY', 'figure', 'linear-gradient(160deg,#FFF1A8,#FFC94D)', '#FF6B35', '#FFFFFF', '#2B2D42', '#2B2D42'),
+      m4: cv('m4', 'Seventh Moon Courier', 'Seventh Moon', 'Courier', 'VOL. 3', 'moon', 'linear-gradient(180deg,#1B1446,#4B2A7B)', '#F7E7B4', '#2E1E5C', '#160E33', '#F7E7B4'),
+      m5: cv('m5', 'Afterschool Orbit', 'Afterschool', 'Orbit', 'SCI-FI', 'orbit', 'linear-gradient(170deg,#0B3D3A,#127A6B)', '#FFB86B', '#BFF5E6', '#07302C', '#EFFFF8'),
+      m6: cv('m6', 'Ghost of Hollow Pier', 'Ghost of', 'Hollow Pier', 'HORROR', 'forest', 'linear-gradient(180deg,#2B3040,#5B6378)', '#E8E6DF', '#3B4256', '#1A1D27', '#F2F0EA'),
+      a1: cv('a1', 'Starfall Academy', 'Starfall', 'Academy', 'SEASON 2', 'city', 'linear-gradient(180deg,#0B1240,#3A2C8C 60%,#E86A92)', '#FFE3A3', '#1A1550', '#0A0A26', '#FFFFFF'),
+      a2: cv('a2', 'Tidebound', 'Tide-', 'bound', 'TV ANIME', 'wave', 'linear-gradient(180deg,#7FD3E8,#2F7FC1)', '#FFFFFF', '#1F5FA0', '#0D3566', '#FFFFFF'),
+      a3: cv('a3', 'Ronin of Neon Street', 'Ronin of', 'Neon Street', 'ACTION', 'city', 'linear-gradient(180deg,#160B2E,#7A1E6B)', '#FF4FA3', '#2A0E45', '#0E061C', '#FFE6F4'),
+      a4: cv('a4', 'Kumo & Kettle', 'Kumo &', 'Kettle', 'TV ANIME', 'figure', 'linear-gradient(170deg,#E9F5D8,#A8D5A2)', '#FFFFFF', '#6BAA75', '#2F4A3A', '#1F3326'),
+      a5: cv('a5', 'Signal Garden', 'Signal', 'Garden', 'FANTASY', 'petals', 'linear-gradient(160deg,#FCE1F0,#C9A7F2)', '#FFFFFF', '#8E5BD6', '#4A2A80', '#2E1A52'),
+      a6: cv('a6', 'Blue Hour Racers', 'Blue Hour', 'Racers', 'SPORTS', 'moon', 'linear-gradient(180deg,#0F2350,#3B6FB6)', '#FFD27A', '#1B3770', '#0A1838', '#FFFFFF'),
+      t1: cv('t1', 'Copper Valley', 'Copper', 'Valley', 'SEASON 1', 'forest', 'linear-gradient(180deg,#F6B26B,#B85C38)', '#FFF0C8', '#7A3B22', '#3D1B10', '#FFF7E8'),
+      t2: cv('t2', 'The Quiet Harbor', 'The Quiet', 'Harbor', 'A FILM', 'wave', 'linear-gradient(180deg,#C9D6DF,#52616B)', '#F0F5F9', '#3E4C59', '#1E2A33', '#FFFFFF'),
+      t3: cv('t3', 'Northbound', 'North-', 'bound', 'THRILLER', 'forest', 'linear-gradient(180deg,#DCE8F2,#8FA9C0)', '#FFFFFF', '#4C6A85', '#1F3347', '#10202E'),
+      t4: cv('t4', 'Glasshouse', 'Glass-', 'house', 'SERIES', 'city', 'linear-gradient(180deg,#123B3A,#2C7A6F)', '#D6F5EC', '#0F2E2C', '#071A19', '#E9FFF8'),
+      t5: cv('t5', 'Saltwater Kings', 'Saltwater', 'Kings', 'A FILM', 'figure', 'linear-gradient(180deg,#F2E3C6,#D9A566)', '#9C2F2F', '#F2E3C6', '#2A1A0D', '#2A1A0D'),
+      t6: cv('t6', 'The Long Static', 'The Long', 'Static', 'SCI-FI', 'orbit', 'linear-gradient(180deg,#111118,#3A3A46)', '#E8E8E8', '#8A8AA0', '#000000', '#F0F0F0'),
+      n1: cv('n1', 'Pride and Prejudice', 'Pride and', 'Prejudice', 'JANE AUSTEN', 'book', 'linear-gradient(180deg,#F3E9D2,#E6D3AE)', '#7A2E3A', '#C9A86A', '#7A2E3A', '#3A1F14'),
+      n2: cv('n2', 'Moby Dick', 'Moby', 'Dick', 'HERMAN MELVILLE', 'book', 'linear-gradient(180deg,#1E3A5F,#14283F)', '#E7D7A8', '#E7D7A8', '#E7D7A8', '#F3E9D2'),
+      n3: cv('n3', 'Frankenstein', 'Franken-', 'stein', 'MARY SHELLEY', 'book', 'linear-gradient(180deg,#2F3B2F,#1C241C)', '#B9C9A0', '#B9C9A0', '#B9C9A0', '#E9F0DC'),
+      n4: cv('n4', 'The Time Machine', 'The Time', 'Machine', 'H. G. WELLS', 'book', 'linear-gradient(180deg,#5B3A6B,#3A2346)', '#F0D78C', '#F0D78C', '#F0D78C', '#FFF4D6'),
+      n5: cv('n5', 'Lanternfall', 'Lantern-', 'fall', 'WEB NOVEL', 'moon', 'linear-gradient(180deg,#26163F,#B0476B)', '#FFE0B0', '#3A1F52', '#1A0E2A', '#FFF1E0'),
+      n6: cv('n6', 'A Witch Who Keeps Bees', 'A Witch Who', 'Keeps Bees', 'LIGHT NOVEL', 'petals', 'linear-gradient(160deg,#FFF3C4,#F2C14E)', '#FFFFFF', '#D98E04', '#6B4200', '#3D2600'),
+      n7: cv('n7', 'The Odyssey', 'The', 'Odyssey', 'HOMER', 'book', 'linear-gradient(180deg,#8C3B1F,#5E2412)', '#F2D2A0', '#F2D2A0', '#F2D2A0', '#FFF0DC'),
+      n8: cv('n8', 'Little Women', 'Little', 'Women', 'LOUISA MAY ALCOTT', 'book', 'linear-gradient(180deg,#E9EEF2,#C9D4DE)', '#3B5068', '#8BA0B5', '#3B5068', '#1F2B38')
+    };
+    function L(ids, badges) { return ids.map(function (k, i) { var c = Object.assign({}, C[k]); c.badge = badges && badges[i] ? badges[i] : ''; return c; }); }
+    function rows(spec) { return spec.map(function (r) { return { n: r[0], name: r[1], meta: r[2], isNew: r[3] === 'new', cur: r[3] === 'cur', read: r[3] === 'read', op: r[3] === 'read' ? '.55' : '1', pct: r[4] || '0%' }; }); }
+    var SEC = {
+      manga: { label: 'Manga', browseTitle: 'Browse', searchHint: 'Search all sources', readLabel: 'Reader', kind: 'manga',
+        hero: C.m1, heroBy: 'Mika Arai', status: 'Ongoing · 48 chapters', genres: ['Slice of life', 'Comedy', 'School'],
+        desc: 'Five friends, one leaky club room and a summer of paper lanterns. A gentle comedy about making things by hand.',
+        primary: 'Continue · Ch. 47', countLabel: '48 chapters', tracker: 'AniList', trackLine: 'Reading, 46/48', source: 'Example Source (EN)',
+        contLine: 'Ch. 47 · 12 pages left', contPct: '50%', contOn: 'Ch. 47, page 12', readTitle: 'Ch. 47 · Rain check', tvKicker: 'Continue reading', tvRow: 'Up next in your library',
+        items: L(['m1', 'm4', 'm2', 'm5', 'm3', 'm6'], ['1', '3', '', '12', '', '2']),
+        chips: ['Example Source', 'My manga server', 'Local files'],
+        rowA: ['Popular', ['m4', 'm2', 'm5', 'm6', 'm3', 'm1', 'm4']], rowB: ['Latest updates', ['m3', 'm6', 'm1', 'm2', 'm4', 'm5', 'm2']],
+        cont2: [['m1', 'Ch. 47 · 12 pages left', '50%'], ['m4', 'Ch. 19 · just started', '8%']],
+        list: rows([['Ch. 48', 'Lanterns over the river', 'Today · 24 pages', 'new'], ['Ch. 47', 'Rain check', 'Page 12 of 24', 'cur', '50%'], ['Ch. 46', 'The paper crane problem', 'Nov 26', 'read'], ['Ch. 45', 'Club room, after hours', 'Nov 19', 'read'], ['Ch. 44', 'Summer homework', 'Nov 12', 'read']]) },
+      anime: { label: 'Anime', browseTitle: 'Discover', searchHint: 'Search anime', readLabel: 'Player', kind: 'video',
+        hero: C.a1, heroBy: 'Studio Kitebird', status: 'Season 2 · 12 episodes · Airing', genres: ['Sci-fi', 'School', 'Action'],
+        desc: 'A school for pilots on a station that circles a dying star. This season, the second-years fly for real.',
+        primary: 'Continue · E4', countLabel: 'Season 2 · 12 episodes', tracker: 'AniList', trackLine: 'Watching, 3/12', source: 'Example Video Source',
+        contLine: 'S2 E4 · 14:48 left', contPct: '38%', contOn: 'S2 E4 at 9:12', readTitle: 'S2 E4 · Night drill', time: '9:12', total: '24:00', pct: '38%', nextUp: 'E5 · The comet’s tail', tvKicker: 'Continue watching', tvRow: 'Continue watching',
+        items: L(['a1', 'a3', 'a2', 'a4', 'a5', 'a6'], ['1', '', '2', '', '1', '']),
+        chips: ['Trending', 'This season', 'Schedule'],
+        rowA: ['Trending', ['a3', 'a2', 'a5', 'a1', 'a6', 'a4', 'a3']], rowB: ['This season', ['a4', 'a6', 'a1', 'a5', 'a2', 'a3', 'a6']],
+        cont2: [['a1', 'S2 E4 · 14:48 left', '38%'], ['a4', 'E9 · next episode', '0%']],
+        list: rows([['E1', 'Arrival', '24 min', 'read'], ['E2', 'Roommates', '24 min', 'read'], ['E3', 'Gravity class', '24 min', 'read'], ['E4', 'Night drill', '9:12 of 24:00', 'cur', '38%'], ['E5', 'The comet’s tail', 'Out today', 'new']]) },
+      movies: { label: 'Movies & TV', browseTitle: 'Discover', searchHint: 'Search movies and shows', readLabel: 'Player', kind: 'video',
+        hero: C.t1, heroBy: 'Created by Dana Whitlow', status: 'Series · 2 seasons · 2024', genres: ['Drama', 'Western', 'Mystery'],
+        desc: 'A drought, a dry well and a family that will not sell. A slow-burn mystery in the hills.',
+        primary: 'Continue · S1 E4', countLabel: 'Season 1 · 8 episodes', tracker: 'Trakt', trackLine: 'Watching', source: 'My home server',
+        contLine: 'S1 E4 · 17 min left', contPct: '64%', contOn: 'S1 E4 at 31:05', readTitle: 'S1 E4 · Dry season', time: '31:05', total: '48:00', pct: '64%', nextUp: 'E5 · Floodgate', tvKicker: 'Continue watching', tvRow: 'Continue watching',
+        items: L(['t1', 't2', 't4', 't3', 't5', 't6'], ['', '', '3', '', '', '1']),
+        chips: ['Trending', 'Movies', 'Shows'],
+        rowA: ['Trending this week', ['t2', 't4', 't3', 't6', 't5', 't1', 't4']], rowB: ['Popular shows', ['t4', 't1', 't5', 't3', 't6', 't2', 't1']],
+        cont2: [['t1', 'S1 E4 · 17 min left', '64%'], ['t2', '1 h 12 min left', '30%']],
+        list: rows([['E1', 'The well', '52 min', 'read'], ['E2', 'Fence lines', '47 min', 'read'], ['E3', 'Rust', '49 min', 'read'], ['E4', 'Dry season', '31:05 of 48:00', 'cur', '64%'], ['E5', 'Floodgate', '51 min', '']]) },
+      novels: { label: 'Novels', browseTitle: 'Explore', searchHint: 'Search novels and books', readLabel: 'Reader', kind: 'text',
+        hero: C.n1, heroBy: 'Jane Austen', status: 'Project Gutenberg · 61 chapters', genres: ['Classic', 'Romance', 'Public domain'],
+        desc: 'The Bennet sisters, a new neighbour at Netherfield, and the most famous first line in English fiction.',
+        primary: 'Continue · Chapter 1', countLabel: '61 chapters', tracker: 'Hardcover', trackLine: 'Reading', source: 'Project Gutenberg',
+        contLine: 'Chapter 1 · 3 min left', contPct: '40%', contOn: 'Chapter 1, 40%', readTitle: 'Chapter 1', tvKicker: '', tvRow: '',
+        items: L(['n1', 'n6', 'n5', 'n2', 'n3', 'n4'], ['', '2', '5', '', '', '']),
+        chips: ['Trending', 'Project Gutenberg', 'Book server'],
+        rowA: ['Trending light novels', ['n6', 'n5', 'n1', 'n2', 'n3', 'n4', 'n7']], rowB: ['From Project Gutenberg', ['n2', 'n3', 'n4', 'n7', 'n8', 'n1', 'n2']],
+        cont2: [['n1', 'Chapter 1 · 3 min left', '40%'], ['n6', 'Chapter 12 · new', '0%']],
+        list: rows([['Ch. 1', 'Chapter 1', '3 min left', 'cur', '40%'], ['Ch. 2', 'Chapter 2', '6 min', ''], ['Ch. 3', 'Chapter 3', '11 min', ''], ['Ch. 4', 'Chapter 4', '7 min', ''], ['Ch. 5', 'Chapter 5', '5 min', '']]) }
+    };
+    var S0 = SEC[sec];
+    var form = dev === 'tv' ? 'tv' : (dev === 'mac' || dev === 'windows' || dev === 'linux') ? 'desk' : 'phone';
+    var landscape = form === 'phone' && scr === 'read' && S0.kind === 'video';
+    var ACC = {
+      dark: { manga: ['#FFC27A', '#1E1F55', '#FFC27A'], anime: ['#FF5C8A', '#1A0710', '#FF5C8A'], movies: ['#FF9F0A', '#1F1300', '#FF9F0A'], novels: ['#FFC27A', '#1A1208', '#FFC27A'] },
+      light: { manga: ['#3436A0', '#FFFFFF', '#3436A0'], anime: ['#C4113A', '#FFFFFF', '#C4113A'], movies: ['#9A4D00', '#FFFFFF', '#9A4D00'], novels: ['#FFC27A', '#1A1208', '#8A5200'] }
+    };
+    function vars(isLight, s) {
+      var a = ACC[isLight ? 'light' : 'dark'][s];
+      var base = isLight ? '--abg:#F6F1E6;--asf:#FFFFFF;--as2:#ECE6DA;--aink:#16173A;--amut:#55566F;--aline:rgba(22,23,58,.12)' : '--abg:#0F1030;--asf:#17183F;--as2:#24255A;--aink:#F6F1E6;--amut:rgba(246,241,230,.72);--aline:rgba(246,241,230,.13)';
+      return base + ';--aacc:' + a[0] + ';--aon:' + a[1] + ';--atx:' + a[2] + ';--vacc:' + ACC.dark[s][0];
+    }
+    var S = Object.assign({}, S0);
+    S.heroName = S0.hero.name;
+    S.chipsP = S0.chips.map(function (c, i) { return { label: c, st: 'padding:5px 12px;border-radius:99px;font-size:12px;white-space:nowrap;' + (i === 0 ? 'background:var(--aacc);color:var(--aon);font-weight:600' : 'background:var(--as2)') }; });
+    S.rowsP = [S0.rowA, S0.rowB].map(function (r) { return { title: r[0], items: L(r[1].slice(0, 3)) }; });
+    S.rowsD = [S0.rowA, S0.rowB].map(function (r) { return { title: r[0], items: L(r[1].slice(0, 6)) }; });
+    function tvItems(ids, focusFirst) { return L(ids).map(function (c, i) { c.tvStyle = 'position:relative;flex:none;width:118px;height:177px;border-radius:12px;overflow:hidden;' + (focusFirst && i === 0 ? 'transform:scale(1.08);box-shadow:0 0 0 3px #fff,0 16px 30px -10px rgba(0,0,0,.7);margin:0 6px' : 'opacity:.92'); return c; }); }
+    S.rowsTv = [[S0.rowA, true], [S0.rowB, false]].map(function (r) { return { title: r[0][0], items: tvItems(r[0][1], r[1]) }; });
+    S.items = S0.items.map(function (c, i) { var o = Object.assign({}, c); o.tvStyle = 'position:relative;flex:none;width:118px;height:177px;border-radius:12px;overflow:hidden;' + (i === 0 ? 'transform:scale(1.08);box-shadow:0 0 0 3px #fff,0 16px 30px -10px rgba(0,0,0,.7);margin:0 6px' : ''); return o; });
+    S.cont2 = S0.cont2.map(function (c) { return { cv: C[c[0]], line: c[1], pct: c[2] }; });
+    S.list4 = S0.list.slice(S0.kind === 'manga' ? 0 : 1, (S0.kind === 'manga' ? 0 : 1) + 4).map(function (r) { var o = Object.assign({}, r); o.tvRow = 'display:flex;gap:12px;align-items:center;padding:8px;border-radius:14px;' + (r.cur ? 'background:rgba(255,255,255,.14);box-shadow:0 0 0 2px #fff' : ''); return o; });
+    var I = { lib: 'M4 5h4v14H4zM10 5h4v14h-4zM16 6l3.5-1 3 13.5-3.5 1z', upd: 'M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0', hist: 'M12 3a9 9 0 110 18 9 9 0 010-18zM12 7v5l3 2', browse: 'M12 3a9 9 0 110 18 9 9 0 010-18zM15.5 8.5l-2 5-5 2 2-5z', more: 'M5 12h.01M12 12h.01M19 12h.01', home: 'M4 11l8-7 8 7v9H4z', dl: 'M12 4v11M7 10l5 5 5-5M5 20h14', set: 'M12 9a3 3 0 110 6 3 3 0 010-6zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4' };
+    var pActive = scr === 'browse' ? 3 : 0;
+    var isAndroid = dev === 'android';
+    var navItems = [['Library', I.lib], ['Updates', I.upd], ['History', I.hist], [S0.browseTitle, I.browse], ['More', I.more]].map(function (n, i) {
+      var on = i === pActive;
+      return { label: n[0], icon: n[1], color: on ? (isAndroid ? 'var(--aink)' : 'var(--atx)') : 'var(--amut)', weight: on ? '650' : '500',
+        pill: isAndroid ? 'width:56px;height:30px;border-radius:15px;display:grid;place-items:center;' + (on ? 'background:color-mix(in srgb,var(--aacc) 30%,transparent)' : '') : 'display:grid;place-items:center' };
+    });
+    var dActive = scr === 'browse' ? 4 : 1;
+    var sideItems = [['Home', I.home], ['Library', I.lib], ['Updates', I.upd], ['History', I.hist], [S0.browseTitle, I.browse], ['Downloads', I.dl], ['Settings', I.set]].map(function (n, i) {
+      return { label: n[0], icon: n[1], st: 'display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:9px;font-size:13px;' + (i === dActive ? 'background:var(--as2);color:var(--atx);font-weight:650' : 'color:var(--aink)') };
+    });
+    var modeKeys = ['manga', 'anime', 'movies', 'novels'];
+    var modeShort = { manga: 'Manga', anime: 'Anime', movies: 'Movies & TV', novels: 'Novels' };
+    var modeChips = modeKeys.map(function (k) { return { label: modeShort[k], st: 'padding:5px 10px;border-radius:99px;font-size:11px;white-space:nowrap;' + (k === sec ? 'background:var(--aacc);color:var(--aon);font-weight:650' : 'background:var(--as2);color:var(--aink)') }; });
+    var modeChipsD = modeKeys.map(function (k) { return { label: modeShort[k], st: 'text-align:center;padding:5px 4px;border-radius:9px;font-size:11.5px;white-space:nowrap;' + (k === sec ? 'background:var(--aacc);color:var(--aon);font-weight:650' : 'color:var(--aink)') }; });
+    var tvActive = scr === 'browse' ? 2 : scr === 'title' ? 1 : 0;
+    var tvTabs = ['Home', 'Library', S0.browseTitle, 'Search', 'Settings'].map(function (t, i) { return { label: t, st: 'padding:8px 16px;border-radius:99px;font-size:16px;' + (i === tvActive ? 'background:#fff;color:#111;font-weight:650' : 'opacity:.8') }; });
+    var dims = form === 'tv' ? [964, 592] : form === 'desk' ? [980, 620] : landscape ? [720, 340] : [340, 712];
+    var avail = this.state.avail || 1100;
+    var sc = Math.min(1, (avail - 4) / dims[0]);
+    var activeSt = function (on) { return on ? 'background:var(--ink,#F6F1E6);color:var(--bg,#0F1030)' : 'background:transparent;color:var(--mut,rgba(246,241,230,.74))'; };
+    var dotDark = { manga: '#FFC27A', anime: '#FF5C8A', movies: '#FF9F0A', novels: '#FFC27A' };
+    var dotLight = { manga: '#3436A0', anime: '#C4113A', movies: '#9A4D00', novels: '#8A5200' };
+    var secTabs = modeKeys.map(function (k) { return { label: modeShort[k], on: k === sec ? 'true' : 'false', dot: (light ? dotLight : dotDark)[k], st: activeSt(k === sec), pick: function () { self.setState({ sec: k }); } }; });
+    var P = { phone: 'M8 2h8a2 2 0 012 2v16a2 2 0 01-2 2H8a2 2 0 01-2-2V4a2 2 0 012-2zM11 18h2', tv: 'M4 4h16a2 2 0 012 2v9a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2zM8 21h8', laptop: 'M5 5h14a1 1 0 011 1v9H4V6a1 1 0 011-1zM2 18h20', monitor: 'M4 4h16a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V5a1 1 0 011-1zM9 20h6M12 16v4', term: 'M4 4h16a1 1 0 011 1v14a1 1 0 01-1 1H4a1 1 0 01-1-1V5a1 1 0 011-1zM7 9l3 3-3 3M12 15h5' };
+    var devList = [['iphone', 'iPhone', P.phone], ['android', 'Android', P.phone], ['tv', 'Android TV', P.tv], ['mac', 'Mac', P.laptop], ['windows', 'Windows', P.monitor], ['linux', 'Linux', P.term]];
+    var devTabs = devList.map(function (d) { return { label: d[1], icon: d[2], on: d[0] === dev ? 'true' : 'false', st: activeSt(d[0] === dev), pick: function () { self.setState({ dev: d[0] }); } }; });
+    var scrList = [['home', 'Library'], ['browse', S0.browseTitle], ['title', 'Title page'], ['read', S0.readLabel]];
+    var scrTabs = scrList.map(function (s) { return { label: s[1], on: s[0] === scr ? 'true' : 'false', st: activeSt(s[0] === scr), pick: function () { self.setState({ scr: s[0] }); } }; });
+    var tvNone = form === 'tv' && sec === 'novels';
+    var v = {
+      pHome: scr === 'home', pBrowse: scr === 'browse', pTitle: scr === 'title', pManga: scr === 'read' && S0.kind === 'manga', pText: scr === 'read' && S0.kind === 'text',
+      tvNav: !tvNone && scr !== 'read', tvHome: !tvNone && scr === 'home', tvBrowse: !tvNone && scr === 'browse', tvTitle: !tvNone && scr === 'title',
+      tvVideo: !tvNone && scr === 'read' && S0.kind === 'video', tvManga: !tvNone && scr === 'read' && S0.kind === 'manga', tvNone: tvNone,
+      dSide: scr !== 'read', dHome: scr === 'home', dBrowse: scr === 'browse', dTitle: scr === 'title',
+      dManga: scr === 'read' && S0.kind === 'manga', dVideo: scr === 'read' && S0.kind === 'video', dText: scr === 'read' && S0.kind === 'text'
+    };
+    var immersive = scr === 'read';
+    var devName = { iphone: 'iPhone', android: 'Android', tv: 'Android TV', mac: 'the Mac app', windows: 'the Windows app', linux: 'the Linux app' }[dev];
+    var capScr = {
+      home: 'Library: everything you follow, with Continue at the top and new chapters and episodes counted on each cover.',
+      browse: { manga: 'Browse the sources you added, or search all of them at once.', anime: 'Discover trending and seasonal anime, with an airing schedule.', movies: 'Discover what is trending, then watch from the services and servers you added.', novels: 'Explore trending novels and public-domain classics from Project Gutenberg.' }[sec],
+      title: 'Title page: chapters or episodes, your progress, and your tracker, in one place.',
+      read: { manga: 'Minimal reader: just the page, a slider and up to three buttons.', video: 'Player: skip intro, subtitles or dub, and the next episode plays by itself.', text: 'Novel reader: your font, size, spacing and paper. It picks up where you left off.' }[S0.kind]
+    }[scr];
+    var caption = tvNone ? 'Novels are on phones, tablets and computers. On Android TV, Yorin is for manga, anime, movies and TV.' : capScr + (form === 'tv' ? ' On Android TV, built for the remote: the focused item grows.' : '');
+    return {
+      setStage: this._setStage,
+      stageStyle: 'position:relative;width:100%;height:' + Math.round(dims[1] * sc + 8) + 'px',
+      innerStyle: 'position:absolute;left:50%;top:0;width:' + dims[0] + 'px;height:' + dims[1] + 'px;transform:translateX(-50%) scale(' + sc.toFixed(4) + ');transform-origin:top center',
+      stageLabel: S.heroName + ' in Yorin on ' + devName + ': ' + scrList.filter(function (s) { return s[0] === scr; })[0][1],
+      f: { phone: form === 'phone' && !landscape, phoneL: landscape, ios: dev === 'iphone', android: isAndroid, tv: form === 'tv', desk: form === 'desk', mac: dev === 'mac', win: dev === 'windows', linux: dev === 'linux', statusBar: !immersive, navBar: !immersive },
+      v: v, S: S,
+      av: vars(light, sec), tvVars: vars(false, sec),
+      appDark: !light, appLight: light,
+      phoneShell: 'position:absolute;inset:0;border-radius:52px;background:' + (dev === 'iphone' ? '#1C1C22' : '#121216') + ';box-shadow:inset 0 0 0 2px ' + (dev === 'iphone' ? '#3A3A44' : '#2A2A30') + ',0 30px 60px -20px rgba(0,0,0,.55)',
+      islandStyle: 'position:absolute;left:50%;top:11px;width:96px;height:28px;margin-left:-48px;border-radius:15px;background:#000;z-index:5',
+      punchStyle: 'position:absolute;left:50%;top:14px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#000;z-index:5',
+      navBarStyle: isAndroid ? 'height:72px;flex:none;display:flex;align-items:center;padding:0 6px 10px;background:var(--asf)' : 'height:78px;flex:none;display:flex;align-items:flex-start;padding:8px 6px 0;border-top:1px solid var(--aline);background:color-mix(in srgb,var(--asf) 90%,transparent)',
+      homeBarStyle: 'position:absolute;left:50%;bottom:8px;width:' + (isAndroid ? '90' : '120') + 'px;height:4px;margin-left:-' + (isAndroid ? '45' : '60') + 'px;border-radius:2px;background:' + (immersive && S0.kind !== 'text' ? '#fff' : 'var(--aink)') + ';opacity:.85',
+      clock: isAndroid ? '9:30' : '9:41',
+      navItems: navItems, sideItems: sideItems, modeChips: modeChips, modeChipsD: modeChipsD, tvTabs: tvTabs,
+      winRadius: dev === 'windows' ? '8px' : '12px', deskTitle: 'Yorin', kbd: dev === 'mac' ? '⌘K' : 'Ctrl K',
+      paper: light ? { bg: '#F4ECD8', ink: '#3B2F23', line: 'rgba(59,47,35,.18)' } : { bg: '#15151D', ink: '#DCD8CF', line: 'rgba(220,216,207,.18)' },
+      prose: [
+        'It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.',
+        'However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered the rightful property of some one or other of their daughters.',
+        '“My dear Mr. Bennet,” said his lady to him one day, “have you heard that Netherfield Park is let at last?”',
+        'Mr. Bennet replied that he had not.',
+        '“But it is,” returned she; “for Mrs. Long has just been here, and she told me all about it.”',
+        'Mr. Bennet made no answer.'
+      ],
+      secTabs: secTabs, devTabs: devTabs, scrTabs: scrTabs,
+      caption: caption
+    };
+  }
+}
+</script>
+</body>
+</html>

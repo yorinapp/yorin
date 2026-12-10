@@ -143,7 +143,7 @@
 
 <Page
   title={kind === 'history' ? 'History' : 'Updates'}
-  eyebrow="Novels"
+  eyebrow="Books"
   subtitle={kind === 'history' ? 'Pick up where you left off' : 'New chapters from your library'}
 >
   {#snippet actions()}

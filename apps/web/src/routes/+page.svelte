@@ -1,86 +1,143 @@
 <script lang="ts">
   import CrescentO from '$lib/brand/CrescentO.svelte';
-  import Icon, { type IconName } from '$lib/components/Icon.svelte';
   import PhoneFrame from '$lib/components/PhoneFrame.svelte';
+  import Shot from '$lib/components/Shot.svelte';
+  import TypeIcon, { type TypeName } from '$lib/components/TypeIcon.svelte';
+  import DeviceIcon from '$lib/components/DeviceIcon.svelte';
   import Seo from '$lib/components/Seo.svelte';
-  import Shot, { type ShotName } from '$lib/components/Shot.svelte';
-  import WindowFrame from '$lib/components/WindowFrame.svelte';
-  import { links, site } from '$lib/site.ts';
+  import Showcase from '$lib/components/Showcase.svelte';
+  import { device, groupOf } from '$lib/device.svelte.ts';
+  import { deviceIcons, groupNames, groups, otherFiles } from '$lib/downloads.ts';
+  import { site } from '$lib/site.ts';
 
   let { data } = $props();
 
-  const modes: {
-    id: 'manga' | 'anime' | 'movies';
+  const ctaLabel = $derived.by(() => {
+    const g = device.ready ? groupOf(device.key) : null;
+    if (!g) return 'Download Yorin';
+    return `Download for ${device.key === 'ipad' ? 'iPad' : g === 'iphone' ? 'iPhone' : groupNames[g]}`;
+  });
+
+  // The constellation: six kinds orbit the crescent. Each links to the showcase with its section picked.
+  type Kind = {
+    icon: TypeName;
+    label: string;
+    section: 'manga' | 'anime' | 'movies' | 'novels';
+    /** Tile colour in the dark theme and in the light one. */
+    c: string;
+    cl: string;
+  };
+  const kinds: Kind[] = [
+    { icon: 'manga', label: 'Manga', section: 'manga', c: 'var(--mode-manga)', cl: '#3436a0' },
+    { icon: 'manhwa', label: 'Manhwa', section: 'manga', c: '#8f94ff', cl: '#4a4fc2' },
+    { icon: 'anime', label: 'Anime', section: 'anime', c: 'var(--mode-anime)', cl: '#c4113a' },
+    { icon: 'movie', label: 'Movies', section: 'movies', c: 'var(--mode-movies)', cl: '#9a4d00' },
+    { icon: 'tv', label: 'TV shows', section: 'movies', c: '#5cc8e8', cl: '#0b6e8a' },
+    { icon: 'novel', label: 'Books', section: 'novels', c: 'var(--mode-novels)', cl: '#8a5200' },
+  ];
+  const PERIOD = 150;
+  const orbs = kinds.map((k, i) => {
+    const a0 = -90 + i * 60;
+    return { ...k, a0, delay: (((a0 + 360) % 360) / 360) * PERIOD };
+  });
+  function pick(section: Kind['section']) {
+    window.dispatchEvent(new CustomEvent('yorin:section', { detail: section }));
+  }
+
+  const sections: {
     name: string;
-    jp: string;
-    icon: IconName;
-    lead: string;
-    points: string[];
-    shot: ShotName;
-    frame: 'phone' | 'window';
+    icon: TypeName;
+    color: string;
+    line: string;
+    facts: string[];
   }[] = [
     {
-      id: 'manga',
       name: 'Manga',
-      jp: '漫画',
-      icon: 'book',
-      lead: 'A reader that gets out of the way, for the sources you choose to add.',
-      points: [
-        'Paged, webtoon and long-strip reading',
-        'New chapters gathered for you',
-        'Downloads for offline',
+      icon: 'manga',
+      color: 'var(--mode-manga)',
+      line: 'Follow ongoing series and get new chapters first thing. Paged, long strip or two pages side by side.',
+      facts: [
+        'New chapters in your Updates feed',
+        'Downloads for offline reading',
+        'Move to another source, keep your progress',
       ],
-      shot: 'android-reader-strip',
-      frame: 'phone',
     },
     {
-      id: 'anime',
       name: 'Anime',
-      jp: 'アニメ',
-      icon: 'play',
-      lead: 'Episodes, the airing schedule and a player made for watching at night.',
-      points: [
-        'Discover: trending, this season, airing today',
-        'Airing times with reminders',
-        'Subtitles styled your way',
-      ],
-      shot: 'desktop-anime',
-      frame: 'window',
+      icon: 'anime',
+      color: 'var(--mode-anime)',
+      line: 'Seasonal charts, an airing schedule and a player made for binge nights.',
+      facts: ['Sub or dub in one tap', 'Skip intro and outro', 'Next episode plays by itself'],
     },
     {
-      id: 'movies',
       name: 'Movies & TV',
-      jp: '映画・ドラマ',
-      icon: 'film',
-      lead: 'Films and series through Stremio add-ons, with seasons, episodes and one Play button.',
-      points: ['Popular, top rated and new', 'Trakt picks made for you', 'Tracked with Trakt or Simkl'],
-      shot: 'android-movie',
-      frame: 'phone',
+      icon: 'movie',
+      color: 'var(--mode-movies)',
+      line: 'See what is trending, follow your shows and watch from the services and servers you add.',
+      facts: ['Seasons and episodes for every show', 'Picture in picture', 'Watch offline'],
+    },
+    {
+      name: 'Books',
+      icon: 'novel',
+      color: 'var(--mode-novels)',
+      line: 'Web novels, light novels, your own EPUBs and public-domain classics, in a calm reader.',
+      facts: [
+        'Your font, size, spacing and paper',
+        'Project Gutenberg classics',
+        'New chapters with the rest of your library',
+      ],
     },
   ];
 
-  const trackers = ['AniList', 'MyAnimeList', 'Kitsu', 'Trakt', 'Simkl'];
+  const pattern = '0112121101221222122121221222212221222';
+  const streak = [...pattern].map(Number);
 
-  const accountPoints: { icon: IconName; title: string; text: string }[] = [
+  const trackers = ['AniList', 'MyAnimeList', 'Kitsu', 'MangaUpdates', 'Trakt', 'Simkl', 'Hardcover'];
+
+  const platformCards: { g: (typeof groups)[number]; name?: string; how: string }[] = [
+    { g: 'iphone', how: 'Installed with SideStore, free. Updates arrive in the app.' },
+    { g: 'android', how: 'One APK. Follow updates with Obtainium if you like.' },
+    { g: 'androidtv', how: 'A home screen built for the remote.' },
     {
-      icon: 'cloud',
-      title: 'Backup and sync',
-      text: 'Your library and progress, backed up and in step on your phone, TV and computer.',
+      g: 'mac',
+      name: 'Desktop',
+      how: 'Mac (Apple Silicon and Intel), Windows 10 and 11, and Linux (AppImage or .deb). Updates itself.',
+    },
+  ];
+
+  const steps = [
+    { t: 'Install Yorin', d: 'On as many devices as you like. It is free, and it keeps itself up to date.' },
+    {
+      t: 'Add what you like',
+      d: 'Add a repository, the add-ons you already use, your own server or the files on your device. You choose every source.',
+    },
+    { t: 'Read, watch, track', d: 'Progress follows you to your other devices and to your trackers.' },
+  ];
+
+  const faq = [
+    {
+      q: 'Is Yorin really free?',
+      a: 'Yes. There is no price and no subscription, and Yorin is open source: every line of the apps is on GitHub.',
     },
     {
-      icon: 'qr',
-      title: 'Sign in with your phone',
-      text: 'A new device shows a QR code; approve it in Yorin on your phone. No password to type on a TV.',
+      q: 'Where do the manga, shows and books come from?',
+      a: 'From the sources you choose. Yorin ships with none: you add repositories, add-ons, your own servers or your own files, and Yorin reads from them. Public-domain classics from Project Gutenberg are there too.',
     },
     {
-      icon: 'users',
-      title: 'Friends',
-      text: 'Add friends with a code, send each other recommendations, and see their activity if they share it.',
+      q: 'Do I need an account?',
+      a: 'No. Everything works without one. A Yorin account is optional: it syncs your library and progress and sets up a new device for you. Folder sync through Dropbox, OneDrive or iCloud Drive needs no account at all.',
     },
     {
-      icon: 'lock',
-      title: 'Optional and private',
-      text: 'Sign in with Google or Discord, or never. Export or delete everything at any time.',
+      q: 'Why SideStore on iPhone?',
+      a: 'Yorin is not in the App Store. SideStore installs it with your own Apple ID; with a free Apple ID it refreshes the app every 7 days, in the background.',
+    },
+    {
+      q: 'Can I bring my library from another app?',
+      a: 'Yes. Yorin restores backups from Mihon and Aniyomi, and it can build your library from your AniList, MyAnimeList or Trakt lists.',
+    },
+    {
+      q: 'Android warns me before installing. Is that normal?',
+      a: 'Play Protect may warn about any app from outside Google Play. Every Yorin release is signed with the same key, so you can choose to install anyway.',
     },
   ];
 
@@ -98,1134 +155,965 @@
     license: 'https://www.apache.org/licenses/LICENSE-2.0',
     image: `${site.origin}/og.png`,
   }).replace(/</g, '\\u003c');
-
-  const faqs: { q: string; a: string; link?: { href: string; label: string } }[] = [
-    {
-      q: 'Is Yorin free?',
-      a: 'Yes. No price, no ads, no subscription and no account to create. Yorin is open source under the Apache 2.0 licence.',
-    },
-    {
-      q: 'Does Yorin come with manga, anime or movies?',
-      a: 'No. Yorin hosts and ships no content. You add sources and Stremio add-ons yourself; they are run by third parties, and Yorin is only the app you read and watch them in.',
-    },
-    {
-      q: 'Where do I find sources?',
-      a: 'Sources come from extension repositories that their communities maintain. A community page collects the repository URLs that work with Yorin’s formats (manga, anime, Aidoku source lists and Android APK repos): copy one and paste it into Yorin’s repository settings.',
-      link: { href: links.sourcesHub, label: 'Repository list' },
-    },
-    {
-      q: 'Why isn’t it on the App Store or Google Play?',
-      a: 'Yorin is distributed outside the stores. On iPhone you install it with SideStore; on Android and Android TV you install the APK from GitHub (or let Obtainium do it); on Mac, Windows and Linux you run the installer. The download page walks you through each.',
-    },
-    {
-      q: 'How do updates work?',
-      a: 'The apps check GitHub for new releases themselves. On iPhone the update installs through SideStore; on Android the app downloads the new APK for you; the desktop app updates itself in place.',
-    },
-    {
-      q: 'Do I need an account?',
-      a: 'No. Your library lives on your device. A Yorin account (Google or Discord sign-in) is optional: it backs up your library and syncs it between your devices, and adds friends. Signing in to AniList, MyAnimeList, Kitsu, Trakt or Simkl is optional too, and only needed for tracking.',
-    },
-    {
-      q: 'Can I bring my library from another app?',
-      a: 'Yes. Yorin restores Mihon and Aniyomi backups, and its own backups move between iPhone and Android.',
-    },
-    {
-      q: 'Is there a desktop app?',
-      a: 'Yes: Yorin for Mac (macOS 12 or later), Windows 10 and 11, and Linux, with the same library, modes and trackers. It updates itself. Get it on the download page.',
-    },
-    {
-      q: 'Does it work on Android TV?',
-      a: 'Yes. Install the TV APK (armeabi-v7a), which is what most TVs and TV boxes need; Android 8.0 or later. With a Yorin account you can sign in on the TV by scanning a QR code with your phone.',
-    },
-    {
-      q: 'I had Yorin (or Shiori) before. Why do I need to reinstall?',
-      a: 'In December 2026 the apps moved to new app IDs, so the new version installs next to the old one instead of updating it. Sign in to your Yorin account in the new app, or restore a backup from the old one, then delete the old app. It only happens once.',
-    },
-  ];
+  const faqLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faq.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  }).replace(/</g, '\\u003c');
 </script>
 
-<Seo
-  path="/"
-  description="Yorin is one calm, free app for manga, anime, movies and TV, with tracking, recommendations and optional sync. On iPhone, Android, Android TV, Mac, Windows and Linux. Open source."
-/>
-
+<Seo path="/" />
 <svelte:head>
   <!-- eslint-disable-next-line svelte/no-at-html-tags -- static JSON built above, `<` escaped -->
   {@html `<script type="application/ld+json">${jsonLd}</script>`}
+  <!-- eslint-disable-next-line svelte/no-at-html-tags -- static JSON built above, `<` escaped -->
+  {@html `<script type="application/ld+json">${faqLd}</script>`}
 </svelte:head>
 
 <!-- Hero -->
-<section class="hero">
-  <div class="container hero-grid">
+<section class="container hero-sec" aria-labelledby="hero-h">
+  <div class="hero">
     <div class="hero-copy">
-      <p class="eyebrow">
-        <span class="jp" lang="ja">{site.kana}</span><span class="dot"></span>{site.pronunciation}
+      <p class="kana"><span lang="ja">夜輪</span> · YOH-rin</p>
+      <h1 id="hero-h">Yorin: For a good time.</h1>
+      <p class="hero-lede">
+        Manga, anime, movies &amp; TV, and books in one calm app. Free for everyone, on every screen you own.
       </p>
-      <h1>Your nights,<br />in one ring.</h1>
-      <p class="lede">
-        One calm app for manga, anime, movies and TV, with your trackers and recommendations built in. On
-        iPhone, Android, Android TV, Mac, Windows and Linux.
-      </p>
-      <div class="ctas">
-        <a class="btn btn-primary" href="/download"><Icon name="download" size={19} /> Download Yorin</a>
-        <a class="btn btn-ghost" href="#modes">See what’s inside</a>
+      <div class="cta">
+        <a class="btn btn-primary btn-lg" href="/download">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+          </svg>
+          {ctaLabel}
+        </a>
+        <a class="btn btn-ghost btn-lg" href="#showcase">See it on your device</a>
       </div>
-      <p class="meta">
-        Free · Open source · No account needed{#if data.version}&nbsp;· v{data.version}{/if}
+      <ul class="types" aria-label="What Yorin is for">
+        {#each [{ n: 'manga', l: 'Manga' }, { n: 'anime', l: 'Anime' }, { n: 'movie', l: 'Movies' }, { n: 'tv', l: 'TV shows' }, { n: 'novel', l: 'Books' }] as t (t.n)}
+          <li><TypeIcon name={t.n as TypeName} size={18} />{t.l}</li>
+        {/each}
+      </ul>
+      <p class="fine">
+        Free and open source · No account needed · iPhone, iPad, Android, Android TV and desktop (Mac,
+        Windows, Linux)
       </p>
     </div>
-    <div class="hero-visual">
-      <div class="hv-window">
-        <WindowFrame label="Yorin">
-          <Shot name="desktop-home" sizes="(max-width: 960px) 85vw, 600px" eager />
-        </WindowFrame>
-      </div>
-      <div class="hv-phone">
-        <PhoneFrame>
-          <Shot name="android-library-manga" sizes="(max-width: 960px) 30vw, 180px" eager />
-        </PhoneFrame>
-      </div>
+    <div
+      class="orbit"
+      role="group"
+      aria-label="What Yorin holds: manga, manhwa, anime, movies, TV shows and books"
+    >
+      <div class="o-glow"></div>
+      <div class="o-ring"></div>
+      <div class="o-ring o-ring2"></div>
+      <div class="o-mark"><CrescentO size={200} label="" /></div>
+      {#each orbs as o (o.label)}
+        <div class="orb" style="--a0:{o.a0}deg;--c:{o.c};--cl:{o.cl};animation-delay:-{o.delay.toFixed(2)}s">
+          <span class="line" aria-hidden="true"></span>
+          <a
+            class="kind"
+            href="#showcase"
+            aria-label="{o.label}: see it in the {o.section === 'movies'
+              ? 'movies and TV'
+              : o.section} library on your device"
+            onclick={() => pick(o.section)}
+          >
+            <span class="glass"><TypeIcon name={o.icon} size={48} stroke={1.9} /></span>
+            <span class="lab">{o.label}</span>
+          </a>
+        </div>
+      {/each}
     </div>
   </div>
 </section>
 
-<!-- Modes -->
-<section class="section" id="modes">
-  <div class="container">
-    <div class="section-head" data-reveal>
-      <p class="eyebrow">Three modes</p>
-      <h2>Everything you read and watch, one library.</h2>
-      <p>
-        Switch between Manga, Anime and Movies &amp; TV. Each mode has its own colour and its own tools, and
-        they all share your library, history and trackers.
+<!-- Four libraries -->
+<section class="band" aria-labelledby="sec-h">
+  <div class="container stack">
+    <div class="head">
+      <p class="eyebrow">Four libraries</p>
+      <h2 id="sec-h" class="h2">Whatever you're into, it's here.</h2>
+      <p class="lede">
+        Each with its own colour, its own reader or player, and the same calm look everywhere.
       </p>
     </div>
-    <div class="modes">
-      {#each modes as m, i (m.id)}
-        <article
-          class="card mode"
-          style:--c="var(--mode-{m.id})"
-          data-reveal
-          style:--reveal-delay="{i * 90}ms"
-        >
-          <div class="visual" class:wide={m.frame === 'window'}>
-            {#if m.frame === 'phone'}
-              <PhoneFrame peek><Shot name={m.shot} sizes="220px" /></PhoneFrame>
-            {:else}
-              <div class="strip"><Shot name={m.shot} sizes="(max-width: 960px) 90vw, 330px" /></div>
-            {/if}
+    <div class="g4">
+      {#each sections as s (s.name)}
+        <article class="tile sec-card" style:--c={s.color}>
+          <div class="vis">
+            <span class="vis-icon">
+              <TypeIcon name={s.icon} size={92} stroke={1.2} />
+            </span>
           </div>
-          <div class="mode-body">
-            <div class="mode-title">
-              <span class="badge"><Icon name={m.icon} size={18} /></span>
-              <h3>{m.name}</h3>
-              <span class="jp mode-jp" lang="ja">{m.jp}</span>
-            </div>
-            <p>{m.lead}</p>
-            <ul>
-              {#each m.points as pt (pt)}
-                <li><Icon name="check" size={16} stroke={2.2} />{pt}</li>
-              {/each}
-            </ul>
-          </div>
+          <h3><span class="ti"><TypeIcon name={s.icon} size={22} /></span>{s.name}</h3>
+          <p class="mut">{s.line}</p>
+          <ul class="facts">
+            {#each s.facts as f (f)}
+              <li>
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="3"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12l5 5 9-10" />
+                </svg>{f}
+              </li>
+            {/each}
+          </ul>
         </article>
       {/each}
     </div>
   </div>
 </section>
 
-<!-- Features -->
-<section class="section features" id="features">
-  <div class="container">
-    <div class="section-head" data-reveal>
-      <p class="eyebrow">Built in</p>
-      <h2>The parts around the watching, done properly.</h2>
+<!-- Showcase -->
+<section id="showcase" class="show" aria-labelledby="show-h">
+  <div class="container stack">
+    <div class="head center">
+      <p class="eyebrow">On your device</p>
+      <h2 id="show-h" class="h2">See it on your device.</h2>
+      <p class="lede">Pick a section, a device and a screen. We started with the one you're holding.</p>
     </div>
-    <div class="bento">
-      <article class="card tile t-track" data-reveal>
-        <span class="tile-icon"><Icon name="listCheck" /></span>
-        <h3>Tracking that keeps up</h3>
-        <p>
-          Finish a chapter or an episode and your lists update, with Undo. AniList, MyAnimeList and Kitsu for
-          manga and anime; Trakt and Simkl for movies and TV.
-        </p>
-        <ul class="chips" aria-label="Supported trackers">
-          {#each trackers as t (t)}<li class="chip">{t}</li>{/each}
-        </ul>
-        <div class="tile-shot"><Shot name="android-tracking" sizes="(max-width: 960px) 80vw, 380px" /></div>
-      </article>
-
-      <article class="card tile t-discover" data-reveal style:--reveal-delay="80ms">
-        <span class="tile-icon"><Icon name="compass" /></span>
-        <h3>Discover &amp; recommendations</h3>
-        <p>
-          Trending, this season, airing today and “Because you watched”, with Trakt picks for films and shows.
-        </p>
-        <div class="tile-shot wide-shot">
-          <Shot name="desktop-continue" sizes="(max-width: 960px) 90vw, 500px" />
-        </div>
-      </article>
-
-      <article class="card tile t-player" data-reveal>
-        <div class="player">
-          <PhoneFrame landscape>
-            <Shot name="android-player" sizes="(max-width: 960px) 90vw, 720px" />
-          </PhoneFrame>
-        </div>
-        <div class="player-copy">
-          <span class="tile-icon"><Icon name="play" /></span>
-          <h3>A player worth staying up for</h3>
-          <p>
-            Clean controls with episode previews, subtitle styles with a live preview, two-tap subtitle sync,
-            OpenSubtitles built in, a sleep timer and the next episode ready before you need it.
-          </p>
-        </div>
-      </article>
-
-      <article class="card tile t-addons" data-reveal style:--reveal-delay="80ms">
-        <span class="tile-icon"><Icon name="puzzle" /></span>
-        <h3>Stremio add-ons</h3>
-        <p>
-          Add any add-on by link, then reorder, switch off or configure it. Play gathers streams from all of
-          them, and Yorin remembers your choice per title.
-        </p>
-        <div class="tile-shot"><Shot name="android-addons" sizes="(max-width: 960px) 80vw, 300px" /></div>
-      </article>
-
-      <article class="card tile t-backup" data-reveal>
-        <span class="tile-icon"><Icon name="archive" /></span>
-        <h3>Backups &amp; sync</h3>
-        <p>
-          Full backups that move between iPhone and Android and open Mihon and Aniyomi backups. Sync through
-          an optional Yorin account, or on iPhone through a folder you control.
-        </p>
-        <div class="tile-shot"><Shot name="android-backups" sizes="(max-width: 960px) 80vw, 380px" /></div>
-      </article>
-
-      <article class="card tile t-private" data-reveal style:--reveal-delay="80ms">
-        <span class="tile-icon"><Icon name="shield" /></span>
-        <h3>Private by default</h3>
-        <p>
-          No ads, no analytics, and no account needed. Your library stays on your device unless you turn on
-          sync, and trackers only hear from Yorin if you sign in to them.
-        </p>
-        <ul class="nos" aria-label="What Yorin never does">
-          <li><b>0</b><span>accounts needed</span></li>
-          <li><b>0</b><span>ads</span></li>
-          <li><b>0</b><span>analytics or trackers</span></li>
-        </ul>
-      </article>
-    </div>
-    <p class="all-features" data-reveal>
-      <a class="text-link" href="/features">See every feature <Icon name="arrowRight" size={15} /></a>
-    </p>
+    <Showcase />
   </div>
 </section>
 
-<!-- Yorin account -->
-<section class="section account" id="account">
-  <div class="container account-grid">
-    <div class="account-copy" data-reveal>
-      <p class="eyebrow">Yorin account · optional</p>
-      <h2>Pick up on any screen.</h2>
-      <p class="account-lede">
-        Sign in once and your library follows you: start on the phone, finish on the TV, keep going on the
-        computer. Yorin works fully without it, and it stays off until you turn it on.
-      </p>
-      <ul class="account-points">
-        {#each accountPoints as pt (pt.title)}
-          <li>
-            <span class="ap-icon"><Icon name={pt.icon} size={19} /></span>
-            <span>
-              <strong>{pt.title}</strong>
-              <span>{pt.text}</span>
-            </span>
-          </li>
-        {/each}
-      </ul>
-      <a class="text-link" href="/privacy">What the account stores <Icon name="arrowRight" size={15} /></a>
+<!-- Highlights -->
+<section class="band" aria-labelledby="hl-h">
+  <div class="container stack">
+    <div class="head">
+      <p class="eyebrow">Across your devices</p>
+      <h2 id="hl-h" class="h2">Pick up anywhere, right where you stopped.</h2>
     </div>
-    <div class="devices" aria-hidden="true" data-reveal style:--reveal-delay="100ms">
-      <div class="ring"></div>
-      <div class="ring r2"></div>
-      <div class="hub"><CrescentO size={56} label="" /></div>
-      <span class="dev d-phone"><Icon name="phone" size={22} /><small>Phone</small></span>
-      <span class="dev d-tv"><Icon name="tv" size={22} /><small>TV</small></span>
-      <span class="dev d-desk"><Icon name="monitor" size={22} /><small>Desktop</small></span>
-      <span class="dev d-qr"><Icon name="qr" size={22} /><small>QR sign-in</small></span>
+    <div class="bento">
+      <article class="tile s4 setup">
+        <div class="copy">
+          <h3>One account sets up every new device.</h3>
+          <p class="mut">
+            Sign in by scanning a QR code on your new phone, TV or computer. Yorin brings your library,
+            progress, repositories, sources, add-ons, servers and plugins along. Skip any row on one device
+            with Don't set up here.
+          </p>
+          <p class="small mut">
+            Optional. Everything works without an account, and folder sync works without one too.
+          </p>
+        </div>
+        <figure class="cap">
+          <Shot name="desktop-setup" sizes="(min-width: 980px) 480px, 90vw" />
+        </figure>
+      </article>
+
+      <article class="tile s2">
+        <figure class="cap">
+          <Shot name="desktop-continue" sizes="(min-width: 980px) 330px, 90vw" />
+        </figure>
+        <h3>Continue on</h3>
+        <p class="mut">
+          Stop on your phone at 14:32 and your TV or laptop offers 14:32. Pages and chapters work the same
+          way.
+        </p>
+      </article>
+
+      <article class="tile s2">
+        <div class="mr">
+          <div class="mr-phone">
+            <PhoneFrame peek><Shot name="android-reader-paged" sizes="170px" /></PhoneFrame>
+          </div>
+        </div>
+        <h3>Minimal reader, your way</h3>
+        <p class="mut">
+          Just the page. Put the slider on the left, right or bottom, set its height and pick up to three
+          buttons.
+        </p>
+        <p class="only"><TypeIcon name="manga" size={16} />iPhone and Android only</p>
+      </article>
+
+      <article class="tile s2">
+        <div
+          class="habits"
+          role="img"
+          aria-label="Reading habits: 3 of 4 chapters read today, and a streak of days"
+        >
+          <div class="goal">
+            <div class="goal-in">
+              <span><strong>3/4</strong><br /><span class="tiny mut">today</span></span>
+            </div>
+          </div>
+          <div class="streak">
+            {#each streak as lv, i (i)}<span class="sq" data-lv={lv}></span>{/each}
+          </div>
+        </div>
+        <h3>Reading habits</h3>
+        <p class="mut">
+          A daily goal from your Binge queue, streaks, a nudge at the end of a chapter, and an optional
+          reading lock with a PIN.
+        </p>
+      </article>
+
+      <article class="tile s2">
+        <div class="trk">
+          {#each trackers as t (t)}
+            <span class="tchip">
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M5 12l5 5 9-10" />
+              </svg>{t}
+            </span>
+          {/each}
+        </div>
+        <h3>Trackers, kept up to date</h3>
+        <p class="mut">
+          Progress and scores update as you read and watch, and finished episodes are retried if you were
+          offline. Build your library from your lists in one go.
+        </p>
+      </article>
     </div>
   </div>
 </section>
 
 <!-- Platforms -->
-<section class="section" id="platforms">
-  <div class="container">
-    <div class="section-head" data-reveal>
-      <p class="eyebrow">Get Yorin</p>
-      <h2>On your phone. On your desk.</h2>
-    </div>
-    <div class="platforms">
-      <article class="card platform" data-reveal>
-        <div class="pf-head">
-          <span class="pf-icon"><Icon name="phone" size={22} /></span>
-          <span class="status ok">Available</span>
-        </div>
-        <h3>iPhone</h3>
-        <p>Installs with SideStore. iOS 17 or later.</p>
-        <p class="ver">{data.iosVersion ? `Version ${data.iosVersion}` : 'Latest release on GitHub'}</p>
-        <a class="btn btn-ghost btn-sm" href="/download#ios">
-          Install on iPhone <Icon name="arrowRight" size={16} />
-        </a>
-      </article>
-      <article class="card platform" data-reveal style:--reveal-delay="80ms">
-        <div class="pf-head">
-          <span class="pf-icon"><Icon name="phone" size={22} /></span>
-          <span class="status ok">Available</span>
-        </div>
-        <h3>Android &amp; Android TV</h3>
-        <p>One APK for phones and tablets, one for TVs. Android 8.0 or later, with updates in the app.</p>
-        <p class="ver">
-          {data.androidVersion ? `Version ${data.androidVersion}` : 'Latest release on GitHub'}
-        </p>
-        <a class="btn btn-ghost btn-sm" href="/download#android">
-          Get the APK <Icon name="arrowRight" size={16} />
-        </a>
-      </article>
-      <article class="card platform" data-reveal style:--reveal-delay="160ms">
-        <div class="pf-head">
-          <span class="pf-icon"><Icon name="monitor" size={22} /></span>
-          <span class="status ok">Available</span>
-        </div>
-        <h3>Mac, Windows &amp; Linux</h3>
-        <p>macOS 12+, Windows 10/11 and Linux, with a mini player, sync and updates in the app.</p>
-        <p class="ver">
-          {data.desktopVersion ? `Version ${data.desktopVersion}` : 'Latest release on GitHub'}
-        </p>
-        <a class="btn btn-ghost btn-sm" href="/download#desktop">
-          Download <Icon name="arrowRight" size={16} />
-        </a>
-      </article>
-    </div>
-  </div>
-</section>
-
-<!-- Open source -->
-<section class="section" id="open-source">
-  <div class="container">
-    <div class="card oss" data-reveal>
-      <div class="oss-copy">
-        <p class="eyebrow">Open source</p>
-        <h2>Made in the open.</h2>
-        <p>
-          Yorin is free software under the Apache 2.0 licence: the iPhone, Android and desktop apps live in
-          one repository on GitHub. The Android app builds on <a href="https://mihon.app" rel="noopener">
-            Mihon
-          </a>. Report a bug, suggest a feature, send a pull request, or just come and say hi.
-        </p>
-        <div class="oss-actions">
-          <a class="btn btn-primary" href={links.source} rel="noopener">
-            <Icon name="github" size={18} /> Yorin on GitHub
-          </a>
-          <a class="btn btn-ghost" href={links.discord} rel="noopener">
-            <Icon name="discord" size={18} /> Join the Discord
-          </a>
-        </div>
+<section class="plat" aria-labelledby="pl-h">
+  <div class="container stack">
+    <div class="head-row">
+      <div class="head">
+        <p class="eyebrow">Platforms</p>
+        <h2 id="pl-h" class="h2">On every screen you own.</h2>
       </div>
-      <ul class="oss-facts">
-        <li>
-          <Icon name="scale" size={20} />
-          <span><strong>Apache 2.0</strong><span>Use it, study it, change it</span></span>
-        </li>
-        <li>
-          <Icon name="code" size={20} />
-          <span><strong>Swift, Kotlin, Rust</strong><span>SwiftUI, Compose, Tauri and Svelte</span></span>
-        </li>
-        <li>
-          <Icon name="pullRequest" size={20} />
-          <span><strong>Contributions welcome</strong><span>Issues and pull requests on GitHub</span></span>
-        </li>
-        <li>
-          <Icon name="message" size={20} />
-          <span><strong>Community</strong><span>Help, ideas and release news on Discord</span></span>
-        </li>
-      </ul>
+      <a class="btn btn-primary" href="/download">Get Yorin</a>
+    </div>
+    <div class="g3">
+      {#each platformCards as p (p.g)}
+        <div class="pcard">
+          <span class="pico"><DeviceIcon d={deviceIcons[p.g]} size={24} /></span>
+          <div class="ptext">
+            <strong>{p.name ?? groupNames[p.g]}</strong>
+            <span class="mut">{p.how}</span>
+            <code>
+              {p.name ? '.dmg · .exe · .AppImage · .deb' : otherFiles(p.g, data.downloads)[0]?.file}
+            </code>
+          </div>
+        </div>
+      {/each}
     </div>
   </div>
 </section>
 
-<!-- FAQ -->
-<section class="section" id="faq">
+<!-- How it works and FAQ -->
+<section id="faq" class="band faq-sec" aria-labelledby="how-h">
   <div class="container faq-grid">
-    <div class="section-head" data-reveal>
-      <p class="eyebrow">FAQ</p>
-      <h2>Questions, answered.</h2>
-      <p>
-        Anything else? Ask on <a href={links.discord} rel="noopener">Discord</a> or open an issue on
-        <a href={links.issues} rel="noopener">GitHub</a>.
+    <div class="stack" style="gap: 28px">
+      <div class="head">
+        <p class="eyebrow">How it works</p>
+        <h2 id="how-h" class="h2">Three steps, no fuss.</h2>
+      </div>
+      <ol class="steps">
+        {#each steps as st, i (st.t)}
+          <li>
+            <span class="num">{i + 1}</span>
+            <div>
+              <strong>{st.t}</strong>
+              <p class="mut">{st.d}</p>
+            </div>
+          </li>
+        {/each}
+      </ol>
+      <p class="callout mut">
+        Yorin ships no content. What you read and watch comes from the sources, servers and files you choose
+        to add.
       </p>
     </div>
-    <div class="faq" data-reveal>
-      {#each faqs as f (f.q)}
+    <div class="faq">
+      <div class="head" style="margin-bottom: 8px">
+        <p class="eyebrow">Questions</p>
+      </div>
+      {#each faq as q (q.q)}
         <details>
-          <summary>{f.q}<span class="plus"><Icon name="plus" size={18} /></span></summary>
-          <p>
-            {f.a}
-            {#if f.link}<a href={f.link.href} rel="noopener">
-                {f.link.label}
-                <Icon name="arrowRight" size={14} />
-              </a>{/if}
-          </p>
+          <summary>{q.q}</summary>
+          <p class="mut">{q.a}</p>
         </details>
       {/each}
     </div>
   </div>
 </section>
 
-<!-- Closing CTA -->
-<section class="container">
-  <div class="cta card" data-reveal>
-    <CrescentO size={72} label="" />
-    <h2>{site.tagline}</h2>
-    <p>Free on iPhone, Android, Android TV, Mac, Windows and Linux.</p>
-    <a class="btn btn-primary" href="/download"><Icon name="download" size={19} /> Download Yorin</a>
+<!-- End -->
+<section class="end" aria-labelledby="end-h">
+  <div class="container center" style="gap: 22px">
+    <h2 id="end-h">Tonight's plans: sorted.</h2>
+    <p class="mut" style="max-width: 44ch">
+      Free on iPhone, iPad, Android, Android TV and desktop (Mac, Windows, Linux).
+    </p>
+    <a class="btn btn-primary btn-lg" href="/download">{ctaLabel}</a>
   </div>
 </section>
 
 <style>
-  .jp {
-    font-family: var(--font-jp);
-    letter-spacing: 0.04em;
-  }
-
-  /* Hero */
-  .hero {
-    padding-top: clamp(24px, 6vw, 72px);
-  }
-  .hero-grid {
-    display: grid;
-    grid-template-columns: 0.9fr 1.1fr;
-    align-items: center;
-    gap: var(--space-8);
-  }
-  .eyebrow .dot {
-    width: 4px;
-    height: 4px;
-    border-radius: 50%;
-    background: currentColor;
-    opacity: 0.6;
-  }
-  .eyebrow .jp {
-    letter-spacing: 0.2em;
-  }
-  h1 {
-    margin: var(--space-5) 0 var(--space-6);
-    font-size: clamp(46px, 7.4vw, 92px);
-    font-weight: 650;
-    line-height: 0.98;
-    letter-spacing: -0.04em;
-  }
-  .hero .lede {
-    max-width: 520px;
-  }
-  .ctas {
+  .stack {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-    margin-top: var(--space-8);
+    flex-direction: column;
+    gap: clamp(28px, 4vw, 44px);
   }
-  .meta {
-    margin-top: var(--space-5);
-    font-size: 14px;
-    color: var(--color-text-3);
+  .head {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
   }
-  .hero-visual {
-    position: relative;
-    padding: var(--space-6) var(--space-9) var(--space-10) 0;
+  .head.center,
+  .center {
+    align-items: center;
+    text-align: center;
   }
-  .hv-phone {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    width: 30%;
-    max-width: 200px;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .hero-copy > :global(*) {
-      animation: rise 900ms var(--ease-out) both;
-    }
-    .hero-copy > :global(:nth-child(2)) {
-      animation-delay: 60ms;
-    }
-    .hero-copy > :global(:nth-child(3)) {
-      animation-delay: 120ms;
-    }
-    .hero-copy > :global(:nth-child(4)) {
-      animation-delay: 180ms;
-    }
-    .hero-copy > :global(:nth-child(5)) {
-      animation-delay: 240ms;
-    }
-    .hero-visual {
-      animation: fade 1400ms var(--ease-out) 150ms both;
-    }
-  }
-  @keyframes rise {
-    from {
-      opacity: 0;
-      transform: translateY(16px);
-    }
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-      transform: scale(0.96);
-    }
-  }
-
-  /* Modes */
-  .modes {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: var(--space-5);
-  }
-  .mode {
-    overflow: hidden;
+  .center {
     display: flex;
     flex-direction: column;
   }
-  .mode::before {
-    content: '';
+  .lede {
+    color: var(--color-mut);
+    font-size: 18px;
+    max-width: 52ch;
+  }
+  .mut {
+    color: var(--color-mut);
+  }
+  .small {
+    font-size: 15px;
+  }
+  .tiny {
+    font-size: 12px;
+  }
+  .h2 {
+    font-size: clamp(30px, 3.6vw, 46px);
+    letter-spacing: -0.03em;
+    line-height: 1.08;
+    max-width: 20ch;
+  }
+  h3 {
+    font-size: 22px;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+  .btn-lg {
+    --btn-h: 56px;
+    padding: 0 28px;
+    font-size: 17px;
+  }
+  .band {
+    background: var(--color-bg-2);
+    border-block: 1px solid var(--color-line);
+    padding: var(--section-y) 0;
+  }
+  .head-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: end;
+    gap: 16px;
+  }
+  .tile {
+    background: var(--color-card-solid);
+    border: 1px solid var(--color-line);
+    border-radius: 24px;
+    padding: 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.04),
+      0 24px 40px -30px rgb(0 0 0 / 0.55);
+  }
+
+  /* Hero */
+  .hero-sec {
+    padding-top: clamp(40px, 6vw, 72px);
+    padding-bottom: clamp(56px, 8vw, 96px);
+  }
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: 40px;
+    align-items: center;
+  }
+  .hero-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .kana {
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    color: var(--color-accent-text);
+  }
+  h1 {
+    font-size: clamp(48px, 6.2vw, 84px);
+    font-weight: 650;
+    letter-spacing: -0.045em;
+    line-height: 0.98;
+  }
+  .hero-lede {
+    font-size: clamp(18px, 1.6vw, 21px);
+    color: var(--color-mut);
+    max-width: 34ch;
+  }
+  .cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+  }
+  .types {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    list-style: none;
+    font-size: 15px;
+    font-weight: 500;
+  }
+  .types li {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--color-text);
+  }
+  .types :global(svg) {
+    color: var(--color-accent-text);
+  }
+  .fine {
+    font-size: 14px;
+    color: var(--color-mut);
+  }
+  /* The constellation: tiles orbit an ellipse; --a is the angle, animated, so position, depth and line follow. */
+  .orbit {
+    --rx: 38cqw;
+    --ry: 27cqw;
+    --s: clamp(54px, 13.5cqw, 86px);
+    position: relative;
+    container-type: inline-size;
+    width: 100%;
+    max-width: 640px;
+    aspect-ratio: 8 / 7;
+    justify-self: center;
+  }
+  .o-glow {
     position: absolute;
-    inset: 0 0 auto 0;
-    height: 220px;
+    inset: 14% 6%;
+    border-radius: 50%;
     background: radial-gradient(
-      70% 90% at 50% 0%,
-      color-mix(in srgb, var(--c) 30%, transparent),
+      closest-side,
+      color-mix(in srgb, var(--color-primary) 14%, transparent),
       transparent
     );
-    pointer-events: none;
   }
-  .visual {
-    position: relative;
-    height: 230px;
-    display: flex;
-    justify-content: center;
-    align-items: flex-end;
-    padding: var(--space-7) var(--space-6) 0;
-    overflow: hidden;
+  .o-ring {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: calc(var(--rx) * 2);
+    height: calc(var(--ry) * 2);
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    border: 1px solid color-mix(in srgb, var(--color-text) 14%, transparent);
   }
-  .visual :global(.phone) {
-    width: 200px;
-    transition: transform 500ms var(--ease-out);
+  .o-ring2 {
+    width: calc(var(--rx) * 2 + 7cqw);
+    height: calc(var(--ry) * 2 + 7cqw);
+    border-color: color-mix(in srgb, var(--color-text) 7%, transparent);
   }
-  .mode:hover .visual :global(.phone) {
-    transform: translateY(-6px);
+  .o-mark {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 27cqw;
+    height: 27cqw;
+    transform: translate(-50%, -50%);
+    z-index: 5;
   }
-  .visual.wide {
-    align-items: flex-end;
-    padding: var(--space-7) var(--space-6) 0;
-  }
-  .visual.wide .strip {
-    border-radius: var(--radius-md) var(--radius-md) 0 0;
-  }
-  .strip {
+  .o-mark :global(svg) {
     width: 100%;
-    overflow: hidden;
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-poster);
+    height: 100%;
+    filter: drop-shadow(0 18px 28px rgb(0 0 0 / 0.35));
   }
-  .mode-body {
-    padding: var(--space-6) var(--space-6) var(--space-7);
+  .orb {
+    --x: calc(var(--rx) * cos(var(--a)));
+    --y: calc(var(--ry) * sin(var(--a)));
+    --a: var(--a0);
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0;
+    height: 0;
+    z-index: calc(5 + 4 * sin(var(--a)));
+    animation: orbit 150s linear infinite;
+  }
+  @keyframes orbit {
+    from {
+      --a: 0deg;
+    }
+    to {
+      --a: 360deg;
+    }
+  }
+  .line {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 0;
+    width: hypot(var(--x), var(--y));
+    transform-origin: 0 0;
+    transform: rotate(atan2(var(--y), var(--x)));
+    border-top: 1.5px dotted color-mix(in srgb, var(--color-text) 22%, transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent 15cqw, #000 19cqw);
+    mask-image: linear-gradient(90deg, transparent 15cqw, #000 19cqw);
+    transition: border-color 0.2s;
+  }
+  .orb:has(.kind:hover) .line,
+  .orb:has(.kind:focus-visible) .line {
+    border-top-color: color-mix(in srgb, var(--color-text) 55%, transparent);
+  }
+  .kind {
+    position: absolute;
+    left: calc(var(--s) / -2);
+    top: calc(var(--s) / -2);
+    width: var(--s);
+    display: block;
+    text-decoration: none;
+    color: var(--color-text);
+    transform: translate(var(--x), var(--y)) scale(calc(0.94 + 0.08 * sin(var(--a))));
+    opacity: calc(0.84 + 0.16 * sin(var(--a)));
+    outline: none;
+  }
+  .glass {
     display: grid;
-    gap: var(--space-3);
+    place-items: center;
+    width: var(--s);
+    height: var(--s);
+    border-radius: 28%;
+    color: #f6f1e6;
+    background: linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--c) 36%, #1e1f55),
+      color-mix(in srgb, var(--c) 9%, #121338)
+    );
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.14),
+      inset 0 1px 0 rgb(255 255 255 / 0.22),
+      0 16px 26px -12px rgb(0 0 0 / 0.55);
+    transition:
+      transform 0.25s ease,
+      box-shadow 0.25s ease;
   }
-  .mode-title {
+  .glass :global(svg) {
+    width: 52%;
+    height: 52%;
+  }
+  .lab {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-size: clamp(11px, 2.9cqw, 14px);
+    font-weight: 600;
+    color: var(--color-mut);
+  }
+  .kind:hover,
+  .kind:focus-visible {
+    opacity: 1;
+  }
+  .kind:hover .glass,
+  .kind:focus-visible .glass {
+    transform: translateY(-5px);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.26),
+      inset 0 1px 0 rgb(255 255 255 / 0.3),
+      0 22px 30px -12px rgb(0 0 0 / 0.6);
+  }
+  .kind:focus-visible .glass {
+    outline: 2px solid var(--color-accent-text);
+    outline-offset: 3px;
+  }
+  .kind:hover .lab,
+  .kind:focus-visible .lab {
+    color: var(--color-text);
+  }
+  .orbit:has(.kind:hover) .orb,
+  .orbit:has(.kind:focus-visible) .orb {
+    animation-play-state: paused;
+  }
+  :global(:root[data-theme='light']) .glass {
+    color: var(--cl);
+    background: linear-gradient(150deg, color-mix(in srgb, var(--cl) 16%, #fff), #fff);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--cl) 22%, transparent),
+      0 16px 26px -14px rgb(30 31 85 / 0.35);
+  }
+  @media (prefers-color-scheme: light) {
+    :global(:root:not([data-theme='dark'])) .glass {
+      color: var(--cl);
+      background: linear-gradient(150deg, color-mix(in srgb, var(--cl) 16%, #fff), #fff);
+      box-shadow:
+        inset 0 0 0 1px color-mix(in srgb, var(--cl) 22%, transparent),
+        0 16px 26px -14px rgb(30 31 85 / 0.35);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .orb {
+      animation: none;
+    }
+  }
+  @media (max-width: 520px) {
+    .orbit {
+      --rx: 39cqw;
+      --ry: 26cqw;
+      aspect-ratio: 1 / 0.9;
+    }
+  }
+
+  /* Section cards */
+  .g4 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 20px;
+  }
+  .sec-card {
+    padding: 22px;
+    gap: 14px;
+  }
+  .vis {
+    position: relative;
+    height: 176px;
+    border-radius: 16px;
+    overflow: hidden;
+    background:
+      radial-gradient(80% 90% at 50% 0%, color-mix(in srgb, var(--c) 22%, transparent), transparent 75%),
+      color-mix(in srgb, var(--c) 6%, var(--color-bg));
+    border: 1px solid color-mix(in srgb, var(--c) 22%, var(--color-line));
+  }
+  .vis-icon {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--c);
+    opacity: 0.55;
+  }
+  .sec-card h3 {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
+    gap: 10px;
   }
-  .badge {
+  .ti {
     display: grid;
     place-items: center;
     width: 34px;
     height: 34px;
     border-radius: 10px;
-    background: color-mix(in srgb, var(--c) 18%, transparent);
     color: var(--c);
+    background: color-mix(in srgb, var(--c) 14%, transparent);
   }
-  .mode h3 {
-    font-size: var(--text-title3);
-  }
-  .mode-jp {
-    margin-left: auto;
-    font-size: 13px;
-    color: var(--color-text-3);
-  }
-  .mode p {
-    color: var(--color-text-2);
-  }
-  .mode ul {
+  .facts {
     list-style: none;
-    display: grid;
-    gap: var(--space-2);
-    margin-top: var(--space-2);
-    font-size: 15px;
-  }
-  .mode li {
     display: flex;
-    align-items: center;
-    gap: var(--space-2);
+    flex-direction: column;
+    gap: 8px;
+    font-size: 15px;
+    margin-top: 2px;
   }
-  .mode li :global(svg) {
+  .facts li {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+  }
+  .facts svg {
+    flex: none;
     color: var(--c);
   }
 
-  /* Features */
+  /* Showcase */
+  .show {
+    padding: var(--section-y) 0;
+  }
+
+  /* Highlights */
   .bento {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: var(--space-5);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 20px;
   }
-  .tile {
-    padding: var(--space-7);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    overflow: hidden;
-  }
-  .tile h3 {
-    font-size: var(--text-title3);
-  }
-  .tile p {
-    color: var(--color-text-2);
-  }
-  .tile-icon {
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
-    background: var(--color-primary-soft);
-    color: var(--color-accent-text);
-    margin-bottom: var(--space-2);
-  }
-  .t-track,
-  .t-discover,
-  .t-backup,
-  .t-private {
-    grid-column: span 3;
-  }
-  .t-player {
+  .s4 {
     grid-column: span 4;
-    padding: 0;
   }
-  .t-addons {
+  .s2 {
     grid-column: span 2;
   }
-  .chips {
-    list-style: none;
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin-top: auto;
-    padding-top: var(--space-3);
-  }
-  .nos {
-    list-style: none;
+  .setup {
+    padding: 32px;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: var(--space-3);
-    margin-top: auto;
-    padding-top: var(--space-5);
-  }
-  .nos li {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    padding: var(--space-4);
-    border-radius: 16px;
-    background: color-mix(in srgb, currentColor 5%, transparent);
-    box-shadow: 0 0 0 1px var(--color-hairline);
-  }
-  .nos b {
-    font-size: 2.4rem;
-    line-height: 1;
-    font-weight: 700;
-  }
-  .nos span {
-    font-size: 0.85rem;
-    opacity: 0.75;
-  }
-  .tile-shot {
-    display: flex;
-    justify-content: center;
-    margin: auto 0 calc(var(--space-7) * -1);
-    padding-top: var(--space-5);
-    max-height: 290px;
-    overflow: hidden;
-    -webkit-mask-image: linear-gradient(#000 72%, transparent);
-    mask-image: linear-gradient(#000 72%, transparent);
-  }
-  .tile-shot :global(img) {
-    width: min(100%, 380px);
-    border-radius: 18px 18px 0 0;
-    box-shadow:
-      0 0 0 1px var(--color-hairline),
-      var(--shadow-3);
-  }
-  .tile-shot.wide-shot {
-    max-height: none;
-    margin-bottom: 0;
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
-  .wide-shot :global(img) {
-    width: 100%;
-    border-radius: var(--radius-md);
-  }
-  .player {
-    padding: var(--space-7) var(--space-7) 0;
-  }
-  .player-copy {
-    padding: var(--space-6) var(--space-7) var(--space-7);
-    display: grid;
-    gap: var(--space-3);
-  }
-
-  /* Yorin account */
-  .account-grid {
-    display: grid;
-    grid-template-columns: 1.1fr 0.9fr;
-    gap: var(--space-9);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 32px;
     align-items: center;
   }
-  .account-copy {
-    display: grid;
-    gap: var(--space-5);
-    justify-items: start;
+  .setup h3 {
+    font-size: 28px;
   }
-  .account-copy h2 {
-    font-size: clamp(32px, 4.4vw, 52px);
-    letter-spacing: -0.03em;
-  }
-  .account-lede {
-    max-width: 560px;
-    font-size: var(--text-headline);
-    color: var(--color-text-2);
-  }
-  .account-points {
-    list-style: none;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-5) var(--space-6);
-    margin-top: var(--space-2);
-  }
-  .account-points li {
+  .copy {
     display: flex;
-    gap: var(--space-3);
+    flex-direction: column;
+    gap: 14px;
   }
-  .account-points li > span:last-child {
-    display: grid;
-    gap: 2px;
+  .cap {
+    margin: 0;
+    overflow: hidden;
+    border-radius: 14px;
+    border: 1px solid var(--color-line);
+    background: var(--color-bg);
   }
-  .account-points strong {
+  .mr {
+    display: flex;
+    justify-content: center;
+    padding: 4px 0 0;
+    max-height: 190px;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(#000 70%, transparent);
+    mask-image: linear-gradient(#000 70%, transparent);
+  }
+  .mr-phone {
+    width: 170px;
+  }
+  .only {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    align-self: flex-start;
+    padding: 5px 12px 5px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--color-line);
+    font-size: 13px;
     font-weight: 600;
   }
-  .account-points li > span:last-child > span {
-    font-size: 15px;
-    color: var(--color-text-2);
+  .habits {
+    display: flex;
+    gap: 18px;
+    align-items: center;
+    min-height: 104px;
   }
-  .ap-icon {
+  .goal {
+    position: relative;
+    flex: none;
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    background: conic-gradient(var(--color-primary) 0 75%, var(--color-line) 75% 100%);
+  }
+  .goal-in {
+    position: absolute;
+    inset: 11px;
+    border-radius: 50%;
+    background: var(--color-card-solid);
     display: grid;
     place-items: center;
-    flex: none;
-    width: 38px;
-    height: 38px;
-    border-radius: 12px;
-    background: var(--color-primary-soft);
-    color: var(--color-accent-text);
+    text-align: center;
+    line-height: 1.1;
   }
-  .all-features {
-    margin-top: var(--space-7);
+  .goal-in strong {
+    font-size: 22px;
   }
-  .text-link {
+  .streak {
+    display: grid;
+    grid-template-columns: repeat(7, 13px);
+    gap: 4px;
+  }
+  .sq {
+    width: 13px;
+    height: 13px;
+    border-radius: 4px;
+    background: var(--color-primary);
+  }
+  .sq[data-lv='0'] {
+    background: var(--color-line);
+  }
+  .sq[data-lv='1'] {
+    background: color-mix(in srgb, var(--color-primary) 45%, transparent);
+  }
+  .trk {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 104px;
+    align-content: flex-start;
+  }
+  .tchip {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--color-accent-text);
-  }
-  .devices {
-    position: relative;
-    aspect-ratio: 1;
-    width: min(100%, 420px);
-    justify-self: center;
-  }
-  .ring {
-    position: absolute;
-    inset: 12%;
-    border-radius: 50%;
-    border: 1px solid var(--color-separator);
-  }
-  .ring.r2 {
-    inset: 30%;
-    border-style: dashed;
-    opacity: 0.7;
-  }
-  .hub {
-    position: absolute;
-    inset: 50% auto auto 50%;
-    translate: -50% -50%;
-    display: grid;
-    place-items: center;
-    width: 108px;
-    height: 108px;
-    border-radius: 32px;
-    background:
-      radial-gradient(
-        70% 70% at 50% 30%,
-        color-mix(in srgb, var(--brand-star) 22%, transparent),
-        transparent
-      ),
-      var(--color-card);
-    box-shadow:
-      0 0 0 1px var(--color-hairline),
-      var(--shadow-3);
-  }
-  .dev {
-    position: absolute;
-    translate: -50% -50%;
-    display: grid;
-    justify-items: center;
-    gap: 6px;
-    padding: 14px 16px 10px;
-    min-width: 84px;
-    border-radius: 18px;
-    background: var(--color-card);
-    box-shadow:
-      0 0 0 1px var(--color-hairline),
-      var(--shadow-2, 0 8px 24px rgb(0 0 0 / 0.18));
-    color: var(--color-text);
-  }
-  .dev small {
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--color-text-3);
-  }
-  .d-phone {
-    left: 50%;
-    top: 12%;
-  }
-  .d-tv {
-    left: 88%;
-    top: 50%;
-  }
-  .d-desk {
-    left: 50%;
-    top: 88%;
-  }
-  .d-qr {
-    left: 12%;
-    top: 50%;
-    color: var(--color-accent-text);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .ring.r2 {
-      animation: spin 60s linear infinite;
-    }
-  }
-  @keyframes spin {
-    to {
-      rotate: 360deg;
-    }
-  }
-
-  /* Open source */
-  .oss {
-    display: grid;
-    grid-template-columns: 1.2fr 1fr;
-    gap: var(--space-8);
-    padding: clamp(28px, 5vw, 56px);
-    overflow: hidden;
-    background:
-      radial-gradient(
-        60% 90% at 100% 0%,
-        color-mix(in srgb, var(--mode-anime) 10%, transparent),
-        transparent
-      ),
-      var(--color-card);
-  }
-  .oss-copy {
-    display: grid;
-    gap: var(--space-4);
-    align-content: start;
-  }
-  .oss-copy h2 {
-    font-size: clamp(30px, 4vw, 46px);
-    letter-spacing: -0.03em;
-  }
-  .oss-copy p:not(.eyebrow) {
-    color: var(--color-text-2);
-    max-width: 560px;
-  }
-  .oss-copy p a,
-  .faq-grid .section-head a {
-    color: var(--color-accent-text);
-  }
-  .oss-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-    margin-top: var(--space-3);
-  }
-  .oss-facts {
-    list-style: none;
-    display: grid;
-    gap: var(--space-3);
-    align-content: center;
-  }
-  .oss-facts li {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    padding: var(--space-4) var(--space-5);
-    border-radius: var(--radius-lg);
-    background: var(--color-fill);
-  }
-  .oss-facts li :global(svg) {
-    color: var(--color-accent-text);
-  }
-  .oss-facts li > span {
-    display: grid;
-  }
-  .oss-facts strong {
-    font-weight: 600;
-  }
-  .oss-facts li > span > span {
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: var(--color-bg);
+    border: 1px solid var(--color-line);
     font-size: 14px;
-    color: var(--color-text-3);
+    font-weight: 500;
+  }
+  .tchip svg {
+    color: var(--color-ok);
   }
 
   /* Platforms */
-  .platforms {
+  .plat {
+    padding: var(--section-y) 0;
+  }
+  .g3 {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: var(--space-5);
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 20px;
   }
-  .platform {
-    padding: var(--space-7);
+  .pcard {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
+    gap: 16px;
+    align-items: flex-start;
+    padding: 22px;
+    border-radius: 20px;
+    border: 1px solid var(--color-line);
+    background: var(--color-card-solid);
   }
-  .platform .btn {
-    margin-top: var(--space-4);
-    align-self: flex-start;
-  }
-  .pf-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: var(--space-3);
-  }
-  .pf-icon {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 14px;
-    background: var(--color-fill);
-    color: var(--color-text);
-  }
-  .status {
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    padding: 5px 10px;
-    border-radius: var(--radius-pill);
-    background: var(--color-fill);
-    color: var(--color-text-2);
-  }
-  .status.ok {
-    background: color-mix(in srgb, #30d158 16%, transparent);
-    color: color-mix(in srgb, #30d158 75%, var(--color-text));
-  }
-  .platform h3 {
-    font-size: var(--text-title3);
-  }
-  .platform p {
-    color: var(--color-text-2);
-  }
-  .platform .ver {
-    font-size: 14px;
-    color: var(--color-text-3);
-  }
-
-  /* FAQ */
-  .faq-grid {
-    display: grid;
-    grid-template-columns: 1fr 1.5fr;
-    gap: var(--space-9);
-    align-items: start;
-  }
-  .faq {
-    border-top: 1px solid var(--color-separator);
-  }
-  details {
-    border-bottom: 1px solid var(--color-separator);
-  }
-  summary {
-    list-style: none;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--space-4);
-    padding: var(--space-5) 0;
-    font-size: 18px;
-    font-weight: 550;
-    cursor: pointer;
-  }
-  summary::-webkit-details-marker {
-    display: none;
-  }
-  .plus {
+  .pico {
     display: grid;
     place-items: center;
     flex: none;
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    background: var(--color-fill);
-    color: var(--color-text-2);
-    transition: transform var(--dur-slow) var(--ease-out);
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--color-bg-2);
   }
-  details[open] .plus {
-    transform: rotate(45deg);
+  .ptext {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
   }
-  details p {
-    padding: 0 var(--space-9) var(--space-5) 0;
-    color: var(--color-text-2);
+  .ptext strong {
+    font-size: 18px;
   }
-  details p a {
-    color: var(--color-accent-text);
-    font-weight: 600;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    white-space: nowrap;
+  .ptext span {
+    font-size: 15px;
   }
-  @media (prefers-reduced-motion: no-preference) {
-    details[open] p {
-      animation: rise 400ms var(--ease-out);
-    }
+  .ptext code {
+    padding: 0;
+    background: none;
+    font-size: 13px;
+    color: var(--color-mut);
   }
 
-  /* Closing CTA */
-  .cta {
-    margin-top: var(--space-10);
-    padding: clamp(48px, 8vw, 88px) var(--space-6);
+  /* How it works and FAQ */
+  .faq-grid {
     display: grid;
-    justify-items: center;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 56px;
+  }
+  .steps {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .steps li {
+    display: flex;
+    gap: 18px;
+  }
+  .num {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    font-weight: 700;
+  }
+  .steps strong {
+    font-size: 19px;
+  }
+  .steps p {
+    margin-top: 4px;
+  }
+  .callout {
+    padding: 18px 20px;
+    border-radius: 16px;
+    border: 1px solid var(--color-line);
+    font-size: 15px;
+  }
+  .faq details {
+    border-top: 1px solid var(--color-line);
+    padding: 16px 0;
+  }
+  .faq details:last-child {
+    border-bottom: 1px solid var(--color-line);
+  }
+  .faq summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 18px;
+    min-height: 32px;
+  }
+  .faq p {
+    margin-top: 10px;
+    max-width: 68ch;
+  }
+  .end {
+    padding: calc(var(--section-y) * 1.1) 0;
     text-align: center;
-    gap: var(--space-4);
-    overflow: hidden;
-    background:
-      radial-gradient(60% 80% at 50% 0%, color-mix(in srgb, var(--brand-star) 18%, transparent), transparent),
-      var(--color-card);
   }
-  .cta h2 {
-    font-size: clamp(30px, 4.6vw, 48px);
-    margin-top: var(--space-3);
-  }
-  .cta p {
-    color: var(--color-text-2);
-    margin-bottom: var(--space-3);
+  .end h2 {
+    font-size: clamp(38px, 5vw, 64px);
+    letter-spacing: -0.04em;
   }
 
-  @media (max-width: 960px) {
-    .hero-grid {
-      grid-template-columns: 1fr;
+  @media (max-width: 980px) {
+    .setup {
+      grid-template-columns: minmax(0, 1fr);
     }
-    .hero-copy {
-      text-align: center;
+    .hero {
+      grid-template-columns: minmax(0, 1fr);
     }
-    .hero .lede {
-      margin-inline: auto;
-    }
-    .ctas {
-      justify-content: center;
-    }
-    .modes,
-    .platforms {
-      grid-template-columns: 1fr;
-    }
-    .t-track,
-    .t-discover,
-    .t-backup,
-    .t-private,
-    .t-player,
-    .t-addons {
-      grid-column: span 6;
-    }
-    .faq-grid {
-      grid-template-columns: 1fr;
-      gap: 0;
-    }
-    .account-grid,
-    .oss {
-      grid-template-columns: 1fr;
-    }
-    .devices {
-      width: min(100%, 360px);
-    }
-  }
-  @media (min-width: 640px) and (max-width: 960px) {
-    .modes,
-    .platforms {
-      grid-template-columns: 1fr 1fr;
-    }
-    .t-addons,
-    .t-private {
-      grid-column: span 3;
-    }
-    .t-backup {
-      grid-column: span 3;
+    .bento > * {
+      grid-column: 1 / -1;
     }
   }
   @media (max-width: 520px) {
-    .ctas .btn {
-      flex: 1 1 100%;
+    .habits {
+      flex-direction: column;
+      align-items: flex-start;
     }
-    .tile {
-      padding: var(--space-6);
-    }
-    .player-copy {
-      padding: var(--space-5) var(--space-6) var(--space-6);
-    }
-    details p {
-      padding-right: 0;
-    }
-    .player {
-      padding: var(--space-5) var(--space-5) 0;
-    }
-    .account-points {
-      grid-template-columns: 1fr;
-    }
-    .oss-actions .btn {
-      flex: 1 1 100%;
-    }
-    .dev {
-      min-width: 72px;
-      padding: 10px 12px 8px;
-    }
-    .hub {
-      width: 88px;
-      height: 88px;
-      border-radius: 26px;
-    }
-    .tile-shot {
-      margin-bottom: calc(var(--space-6) * -1);
+    .setup {
+      padding: 24px;
     }
   }
 </style>

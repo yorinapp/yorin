@@ -13,7 +13,7 @@
 
   --text-caption: 12px;
   --text-footnote: 13px;
-  --text-body: 16px;
+  --text-body: 17px;
   --text-headline: 17px;
   --text-title3: 22px;
   --text-title2: 28px;
@@ -54,7 +54,8 @@
 
   --content-max: 1160px;
   --gutter: clamp(16px, 4vw, 32px);
-  --header-h: 64px;
+  --header-h: 72px;
+  --section-y: clamp(64px, 8vw, 104px);
 
   /* Brand constants (palette.json, Crescent O). */
   --brand-navy: #1e1f55;
@@ -69,7 +70,7 @@
   --color-bg-raised: rgb(22 23 54);
   --color-surface: rgb(33 29 54);
   --color-card: rgb(29 29 60 / 0.72);
-  --color-card-solid: rgb(30 30 60);
+  --color-card-solid: #1a1b4a;
   --color-elevated: rgb(54 51 74);
   --color-glass: rgb(15 16 48 / 0.72);
   --color-text: #f6f1e6;
@@ -87,13 +88,20 @@
   --color-accent-text: #ffc27a;
   --color-focus: rgb(255 194 122 / 0.6);
   --mode-manga: #ffc27a;
-  --mode-anime: #ff375f;
+  --mode-anime: #ff5c8a;
   --mode-anime-glow: #ff5c8a;
   --mode-movies: #ff9f0a;
   --mode-movies-glow: #ffb547;
-  --glow-a: rgb(80 82 220 / 0.32);
-  --glow-b: rgb(255 194 122 / 0.12);
-  --glow-c: rgb(255 92 138 / 0.1);
+  --mode-novels: #ffc27a;
+  /* Redesign tokens (docs/design/website): second background, solid card, visible line, readable muted text. */
+  --color-bg-2: #141541;
+  --color-line: rgb(246 241 230 / 0.16);
+  --color-mut: rgb(246 241 230 / 0.74);
+  --color-ok: #8fe3b0;
+  --color-soon: #ffc27a;
+  --glow-a: rgb(80 82 220 / 0.22);
+  --glow-b: rgb(255 194 122 / 0.07);
+  --glow-c: rgb(255 92 138 / 0.04);
   --star-dot: rgb(246 241 230 / 0.5);
 }
 
@@ -105,7 +113,7 @@
     --color-bg-raised: rgb(250 247 240);
     --color-surface: rgb(231 227 225);
     --color-card: rgb(253 252 249 / 0.8);
-    --color-card-solid: rgb(253 252 249);
+    --color-card-solid: #ffffff;
     --color-elevated: rgb(254 254 253);
     --color-glass: rgb(246 241 230 / 0.76);
     --color-text: #16173a;
@@ -123,13 +131,19 @@
     --color-accent-text: #3436a0;
     --color-focus: rgb(52 54 160 / 0.55);
     --mode-manga: #3436a0;
-    --mode-anime: #e0234a;
+    --mode-anime: #c4113a;
     --mode-anime-glow: #ff5c8a;
-    --mode-movies: #d67200;
+    --mode-movies: #9a4d00;
     --mode-movies-glow: #ffb547;
+    --mode-novels: #8a5200;
+    --color-bg-2: #eee7d8;
+    --color-line: rgb(22 23 58 / 0.14);
+    --color-mut: #4a4b66;
+    --color-ok: #1e6b3e;
+    --color-soon: #8a5200;
     --glow-a: rgb(52 54 160 / 0.14);
-    --glow-b: rgb(255 194 122 / 0.28);
-    --glow-c: rgb(255 92 138 / 0.1);
+    --glow-b: rgb(255 194 122 / 0.16);
+    --glow-c: rgb(255 92 138 / 0.04);
     --star-dot: rgb(22 23 58 / 0.18);
   }
 }
@@ -139,7 +153,7 @@
   --color-bg-raised: rgb(250 247 240);
   --color-surface: rgb(231 227 225);
   --color-card: rgb(253 252 249 / 0.8);
-  --color-card-solid: rgb(253 252 249);
+  --color-card-solid: #ffffff;
   --color-elevated: rgb(254 254 253);
   --color-glass: rgb(246 241 230 / 0.76);
   --color-text: #16173a;
@@ -157,12 +171,18 @@
   --color-accent-text: #3436a0;
   --color-focus: rgb(52 54 160 / 0.55);
   --mode-manga: #3436a0;
-  --mode-anime: #e0234a;
+  --mode-anime: #c4113a;
   --mode-anime-glow: #ff5c8a;
-  --mode-movies: #d67200;
+  --mode-movies: #9a4d00;
   --mode-movies-glow: #ffb547;
+  --mode-novels: #8a5200;
+  --color-bg-2: #eee7d8;
+  --color-line: rgb(22 23 58 / 0.14);
+  --color-mut: #4a4b66;
+  --color-ok: #1e6b3e;
+  --color-soon: #8a5200;
   --glow-a: rgb(52 54 160 / 0.14);
-  --glow-b: rgb(255 194 122 / 0.28);
-  --glow-c: rgb(255 92 138 / 0.1);
+  --glow-b: rgb(255 194 122 / 0.16);
+  --glow-c: rgb(255 92 138 / 0.04);
   --star-dot: rgb(22 23 58 / 0.18);
 }

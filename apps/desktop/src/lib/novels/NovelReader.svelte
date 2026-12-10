@@ -157,7 +157,7 @@
   let voices = $state<VoiceInfo[]>([]);
   /** Read aloud was on when a chapter ended: speak the next one from its start. */
   let ttsContinue = false;
-  const title = $derived(open ? `${open.novelTitle} · ${chapterLabel(open.chapter, open.kind)}` : 'Novel');
+  const title = $derived(open ? `${open.novelTitle} · ${chapterLabel(open.chapter, open.kind)}` : 'Book');
   const dur = (ms: number) => (reducedMotion() ? 0 : ms);
 
   // ── Saving ────────────────────────────────────────────────────────────────────────────────────

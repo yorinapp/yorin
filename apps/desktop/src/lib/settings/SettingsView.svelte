@@ -227,8 +227,13 @@
               onchange={(v) => settings.set('pureBlack', v)}
             />{/snippet}
         </ListRow>
-        {#if platform === 'windows'}
-          <ListRow title="Translucent sidebar" subtitle="Mica on Windows 11" icon="sidebar" color="cyan">
+        {#if platform === 'windows' || platform === 'macos'}
+          <ListRow
+            title="Translucent sidebar"
+            subtitle={platform === 'macos' ? 'Native vibrancy' : 'Mica on Windows 11'}
+            icon="sidebar"
+            color="cyan"
+          >
             {#snippet trailing()}<Toggle
                 label="Translucent sidebar"
                 checked={settings.value.translucency}

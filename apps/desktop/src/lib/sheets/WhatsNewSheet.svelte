@@ -337,10 +337,10 @@
                   <div class="sw-card">
                     <IconSquare icon="novels" color="orange" />
                     <span class="sw-text">
-                      <strong>Novels</strong><span>Web novels, light novels and books</span>
+                      <strong>Books</strong><span>Web novels, light novels and books</span>
                     </span>
                     <Toggle
-                      label="Novels"
+                      label="Books"
                       checked={settings.value.enabledModes.novels}
                       onchange={(v) =>
                         settings.set('enabledModes', { ...settings.value.enabledModes, novels: v })}

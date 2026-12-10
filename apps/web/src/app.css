@@ -1,5 +1,12 @@
 @import './lib/styles/tokens.css';
 
+/* The hero constellation animates this angle. */
+@property --a {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+
 /* Self-hosted fonts (SIL OFL 1.1, see THIRD_PARTY.md), subset to what the site uses. Never loaded from a CDN. */
 @font-face {
   font-family: 'Outfit';
@@ -299,4 +306,36 @@ code {
     opacity: 1;
     transform: none;
   }
+}
+
+/* Pill tabs (home showcase, feature highlight, reader demo): a button row where one is pressed. */
+.seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-mut);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    color var(--dur-base),
+    background-color var(--dur-base);
+}
+.seg:hover {
+  color: var(--color-text);
+  background: var(--color-line);
+}
+.seg[aria-pressed='true'] {
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+.seg .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
 }

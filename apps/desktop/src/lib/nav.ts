@@ -25,7 +25,7 @@ export const modes: { id: ModeId; label: string; short: string; verb: string; no
   { id: 'manga', label: 'Manga', short: 'Manga', verb: 'Reading', noun: 'chapters' },
   { id: 'anime', label: 'Anime', short: 'Anime', verb: 'Watching', noun: 'episodes' },
   { id: 'movies', label: 'Movies & TV', short: 'Movies & TV', verb: 'Watching', noun: 'episodes' },
-  { id: 'novels', label: 'Novels', short: 'Novels', verb: 'Reading', noun: 'chapters' },
+  { id: 'novels', label: 'Books', short: 'Books', verb: 'Reading', noun: 'chapters' },
 ];
 
 export function modeInfo(id: ModeId) {

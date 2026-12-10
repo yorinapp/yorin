@@ -46,10 +46,10 @@
   {/each}
 
   <p class="fine">
-    Posters and stills are the films’ own artwork, released with them under the same licences. Screenshots are
-    cropped and resized; the works themselves are unchanged. Covers on Android come from the app’s Local
-    source; film details and ratings are what the Cinemeta add-on returns. The Yorin apps ship none of these
-    works.
+    Stills in the screenshots are the films’ own artwork, released with them under the same licences.
+    Screenshots are cropped and resized; the works themselves are unchanged. Covers on Android come from the
+    app’s Local source; film details and ratings are what the Cinemeta add-on returns. The Yorin apps ship
+    none of these works.
   </p>
 </div>
 

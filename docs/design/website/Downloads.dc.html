@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yorin downloads</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:Outfit;src:url(/_blob/03e56197d09b3cdcfe569e50f329e77c) format('woff');font-weight:100 900;font-display:swap}
+body{margin:0}
+.yo{--bg:#0F1030;--bg2:#141541;--card:#1A1B4A;--line:rgba(246,241,230,.16);--ink:#F6F1E6;--mut:rgba(246,241,230,.74);--acc:#FFC27A;--onacc:#1E1F55;background:var(--bg);color:var(--ink);font-family:Outfit,'Zen Kaku Gothic New',-apple-system,'Segoe UI',system-ui,sans-serif;font-size:17px;line-height:1.55;min-height:100vh;overflow-x:clip}
+.yo.light{--bg:#F6F1E6;--bg2:#EEE7D8;--card:#FFFFFF;--line:rgba(22,23,58,.14);--ink:#16173A;--mut:#4A4B66;--acc:#3436A0;--onacc:#FFFFFF}
+.yo *{box-sizing:border-box;min-width:0}.yo a{color:inherit}.yo h1,.yo h2,.yo h3{margin:0;letter-spacing:-.025em;line-height:1.08}
+.yo :focus-visible{outline:3px solid var(--acc);outline-offset:3px;border-radius:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 24px;border-radius:999px;background:var(--acc);color:var(--onacc)!important;font-family:inherit;font-size:16px;font-weight:600;text-decoration:none;border:0;cursor:pointer;transition:transform .32s cubic-bezier(.3,1.4,.5,1)}
+.btn:hover{transform:translateY(-2px)}.btn.ghost{background:transparent;color:var(--ink)!important;box-shadow:inset 0 0 0 1.5px var(--line)}.btn.ghost:hover{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.nav a{text-decoration:none;color:var(--mut);padding:10px 4px}.nav a:hover,.nav a[aria-current=page]{color:var(--ink)}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(20px,4vw);padding-right:max(20px,4vw)}
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}
+.yo code{font-family:ui-monospace,'SF Mono','Cascadia Code',Menlo,Consolas,monospace;font-size:14px;overflow-wrap:anywhere}
+.yo select{font-family:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.hnav{order:9;flex-basis:100%;justify-content:center;padding-bottom:8px}}
+@media(prefers-reduced-motion:reduce){.yo *{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div class="{{rootClass}}">
+<dc-import name="Header" theme="{{theme}}" on-toggle-theme="{{toggleTheme}}" current="download" device="{{hdrDev}}" hint-size="100%,72px"></dc-import>
+<main>
+
+<div style="background: var(--bg2); border-bottom: 1px solid var(--line)">
+<div class="wrap" style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding-top: 10px; padding-bottom: 10px; font-size: 15px">
+<label for="preview-dev" style="color: var(--mut)">Prototype only: preview this page as</label>
+<select id="preview-dev" value="{{pick}}" onChange="{{onPick}}">
+<option value="auto">This device (detected)</option>
+<option value="iphone">iPhone</option>
+<option value="ipad">iPad</option>
+<option value="android">Android phone</option>
+<option value="androidtv">Android TV</option>
+<option value="mac-arm">Mac, Apple Silicon</option>
+<option value="mac-intel">Mac, Intel</option>
+<option value="mac-unknown">Mac, chip unknown</option>
+<option value="windows">Windows</option>
+<option value="linux">Linux</option>
+<option value="unknown">Unknown device</option>
+</select>
+</div>
+</div>
+
+<section class="wrap" style="padding-top: 56px; padding-bottom: 40px; display: flex; flex-direction: column; gap: 28px" aria-labelledby="dl-h">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h1 id="dl-h" style="font-size: clamp(44px, 6vw, 80px); letter-spacing: -.04em">Get Yorin.</h1>
+<p style="margin: 0; font-size: 19px; color: var(--mut)" aria-live="polite">{{detectLine}}</p>
+</div>
+<p style="margin: 0; font-size: 15px; color: var(--mut)">Latest: iPhone and Android 0.22.13 · desktop 0.1.17 (sample numbers)</p>
+</div>
+
+<sc-if value="{{known}}" hint-placeholder-val="{{ true }}">
+<article style="background: var(--card); border: 1px solid var(--line); border-radius: 32px; padding: clamp(24px, 4vw, 44px)" aria-labelledby="pick-h">
+<div class="main">
+<div style="display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; align-items: center; gap: 14px"><span style="width: 56px; height: 56px; border-radius: 16px; background: var(--bg2); display: grid; place-items: center; flex: none"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{d.icon}}"></path></svg></span><span style="font-size: 16px; color: var(--mut)">{{d.kicker}}</span></div>
+<h2 id="pick-h" style="font-size: clamp(32px, 3.6vw, 46px)">{{d.title}}</h2>
+<p style="margin: 0; color: var(--mut); max-width: 46ch">{{d.lead}}</p>
+<div style="display: flex; flex-direction: column; gap: 10px; max-width: 460px">
+<sc-for list="{{d.actions}}" as="a" hint-placeholder-count="2">
+<a href="{{a.href}}" style="{{a.st}}"><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 650; font-size: 17px">{{a.label}}</span><span style="font-size: 13px; opacity: .85; overflow-wrap: anywhere">{{a.file}}</span></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg></a>
+</sc-for>
+</div>
+<sc-if value="{{d.hasHelp}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 14px 16px; border-radius: 16px; background: var(--bg2); font-size: 15px; max-width: 460px">{{d.help}}</p></sc-if>
+</div>
+<div style="display: flex; flex-direction: column; gap: 16px">
+<h3 style="font-size: 20px">{{d.stepsTitle}}</h3>
+<ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 16px">
+<sc-for list="{{d.steps}}" as="s" hint-placeholder-count="4">
+<li style="display: flex; gap: 14px"><span style="width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; font-weight: 650; font-size: 15px; flex: none">{{s.n}}</span><div style="display: flex; flex-direction: column; gap: 8px; padding-top: 3px"><span>{{s.t}}</span><sc-if value="{{s.code}}" hint-placeholder-val="{{ false }}"><code style="display: block; padding: 10px 12px; border-radius: 10px; background: var(--bg2)">{{s.code}}</code></sc-if></div></li>
+</sc-for>
+</ol>
+<sc-for list="{{d.notes}}" as="nt" hint-placeholder-count="1"><p style="margin: 0; font-size: 15px; color: var(--mut); border-top: 1px solid var(--line); padding-top: 14px">{{nt}}</p></sc-for>
+</div>
+</div>
+</article>
+</sc-if>
+
+<sc-if value="{{unknown}}" hint-placeholder-val="{{ false }}">
+<article style="background: var(--card); border: 1px solid var(--line); border-radius: 32px; padding: clamp(24px, 4vw, 44px); display: flex; flex-direction: column; gap: 20px" aria-labelledby="unk-h">
+<h2 id="unk-h" style="font-size: clamp(28px, 3.2vw, 40px)">Which device is it for?</h2>
+<p style="margin: 0; color: var(--mut); max-width: 56ch">We couldn't tell what you're using, so here's everything. Pick a device to see its file and the steps.</p>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px">
+<sc-for list="{{chooser}}" as="c" hint-placeholder-count="6"><button onClick="{{c.pick}}" style="min-height: 88px; display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 20px; border: 1.5px solid var(--line); background: var(--bg2); color: var(--ink); font-family: inherit; font-size: 17px; font-weight: 600; cursor: pointer; text-align: left"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="{{c.icon}}"></path></svg>{{c.name}}</button></sc-for>
+</div>
+</article>
+</sc-if>
+</section>
+
+<section class="wrap" style="padding-bottom: 72px" aria-label="Other platforms">
+<sc-if value="{{known}}" hint-placeholder-val="{{ true }}">
+<button onClick="{{toggleOthers}}" aria-expanded="{{othersStr}}" aria-controls="others" class="btn ghost" style="min-height: 52px">{{othersLabel}}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="{{chev}}"><path d="M6 9l6 6 6-6"></path></svg></button>
+</sc-if>
+<sc-if value="{{showOthers}}" hint-placeholder-val="{{ false }}">
+<div id="others" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 20px">
+<sc-for list="{{others}}" as="o" hint-placeholder-count="5">
+<div style="background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 22px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 12px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{o.icon}}"></path></svg><h3 style="font-size: 21px">{{o.name}}</h3></div>
+<p style="margin: 0; font-size: 15px; color: var(--mut)">{{o.line}}</p>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{o.files}}" as="fl" hint-placeholder-count="2"><li><a href="{{fl.href}}" style="display: flex; justify-content: space-between; gap: 10px; align-items: center; min-height: 44px; padding: 8px 12px; border-radius: 12px; background: var(--bg2); text-decoration: none"><span style="display: flex; flex-direction: column"><span style="font-weight: 600; font-size: 15px">{{fl.label}}</span><code style="font-size: 12.5px; color: var(--mut)">{{fl.file}}</code></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg></a></li></sc-for>
+</ul>
+<sc-if value="{{o.qr}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; gap: 14px; align-items: center"><div role="img" aria-label="QR code that opens yorin.app/download on a phone (placeholder pattern)" style="width: 100px; height: 100px; flex: none; background: #fff; border-radius: 10px; padding: 6px; display: grid; grid-template-columns: repeat(25, minmax(0, 1fr))"><sc-for list="{{qr}}" as="q" hint-placeholder-count="625"><span style="background: {{q.c}}"></span></sc-for></div><span style="font-size: 14px; color: var(--mut)">On a computer? Scan this with your phone to open this page there.</span></div>
+</sc-if>
+<button onClick="{{o.show}}" style="align-self: flex-start; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--ink); font-family: inherit; font-size: 15px; font-weight: 600; text-decoration: underline; cursor: pointer">Show the install steps</button>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</section>
+
+<section style="background: var(--bg2); padding: 64px 0" aria-labelledby="after-h">
+<div class="wrap" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 10px"><h2 id="after-h" style="font-size: 30px">After you install</h2><p style="margin: 0; color: var(--mut)">Every Yorin app updates itself. Add the sources you choose, sign in to your trackers, and, if you like, a Yorin account to set up your other devices.</p></div>
+<div style="display: flex; flex-direction: column; gap: 10px"><h3 style="font-size: 20px">Moving from another app?</h3><p style="margin: 0; color: var(--mut)">Restore a Mihon or Aniyomi backup from Settings, or import your tracker lists.</p></div>
+<div style="display: flex; flex-direction: column; gap: 10px"><h3 style="font-size: 20px">Every release</h3><p style="margin: 0; color: var(--mut)">Release notes and every file are on GitHub.</p><a href="https://github.com/yorinapp/yorin-desktop/releases" style="font-weight: 600">All releases on GitHub</a></div>
+</div>
+</section>
+</main>
+<dc-import name="Footer" hint-size="100%,360px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1800}}'>
+class Component extends DCLogic {
+  componentDidMount() {
+    var self = this;
+    var root = document.documentElement.getAttribute('data-theme');
+    var dark = root ? root === 'dark' : !(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+    var ua = navigator.userAgent || '';
+    var uad = navigator.userAgentData;
+    var plat = (uad && uad.platform) || navigator.platform || '';
+    var dev = 'unknown';
+    if (/android/i.test(ua)) dev = /tv|aft|bravia|googletv/i.test(ua) ? 'androidtv' : 'android';
+    else if (/iphone|ipod/i.test(ua)) dev = 'iphone';
+    else if (/ipad/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) dev = 'ipad';
+    else if (/mac/i.test(plat) || /Macintosh/.test(ua)) dev = 'mac-unknown';
+    else if (/win/i.test(plat) || /Windows/.test(ua)) dev = 'windows';
+    else if (/linux|x11|cros/i.test(plat + ua)) dev = 'linux';
+    if (dev === 'mac-unknown') {
+      try {
+        var gl = document.createElement('canvas').getContext('webgl');
+        var ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+        var r = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
+        if (/Apple M\d/.test(r)) dev = 'mac-arm';
+        else if (/Intel|AMD|Radeon/i.test(r)) dev = 'mac-intel';
+      } catch (e) {}
+      if (uad && uad.getHighEntropyValues) {
+        uad.getHighEntropyValues(['architecture']).then(function (v) {
+          if (v.architecture === 'arm') self.setState({ detected: 'mac-arm' });
+          else if (v.architecture === 'x86') self.setState({ detected: 'mac-intel' });
+        }).catch(function () {});
+      }
+    }
+    this.setState({ theme: dark ? 'dark' : 'light', detected: dev });
+  }
+  renderVals() {
+    var self = this;
+    var theme = this.state.theme || 'dark';
+    var light = theme === 'light';
+    var pick = this.state.pick || 'auto';
+    var dev = pick === 'auto' ? (this.state.detected || 'unknown') : pick;
+    var IOS = 'https://github.com/yorinapp/yorin-ios/releases/latest';
+    var AND = 'https://github.com/yorinapp/yorin-android/releases/latest';
+    var DESK = 'https://github.com/yorinapp/yorin-desktop/releases/latest';
+    var ic = { phone: 'M8 2h8a2 2 0 012 2v16a2 2 0 01-2 2H8a2 2 0 01-2-2V4a2 2 0 012-2zM11 18h2', tablet: 'M5 2h14a2 2 0 012 2v16a2 2 0 01-2 2H5a2 2 0 01-2-2V4a2 2 0 012-2zM11 18h2', tv: 'M4 4h16a2 2 0 012 2v9a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2zM8 21h8', laptop: 'M5 5h14a1 1 0 011 1v9H4V6a1 1 0 011-1zM2 18h20', monitor: 'M4 4h16a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V5a1 1 0 011-1zM9 20h6M12 16v4', term: 'M4 4h16a1 1 0 011 1v14a1 1 0 01-1 1H4a1 1 0 01-1-1V5a1 1 0 011-1zM7 9l3 3-3 3M12 15h5' };
+    var P = 'display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:68px;padding:12px 22px;border-radius:20px;text-decoration:none;';
+    var prim = P + 'background:var(--acc);color:var(--onacc)';
+    var sec = P + 'background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)';
+    function steps(list) { return list.map(function (s, i) { return typeof s === 'string' ? { n: String(i + 1), t: s, code: '' } : { n: String(i + 1), t: s[0], code: s[1] }; }); }
+    var sideSteps = steps(['Set up SideStore on this device. It takes about ten minutes, once.', 'Tap Install with SideStore. SideStore opens and installs Yorin.', 'Open Yorin. With a free Apple ID, keep SideStore refreshed: it re-signs Yorin every 7 days, in the background.', 'New versions arrive inside Yorin.']);
+    var macSteps = steps(['Open the .dmg and drag Yorin to Applications.', 'The first time, macOS may say it cannot check the app. Open System Settings › Privacy & Security and choose Open Anyway.', 'That is all: Yorin updates itself from now on.']);
+    var D = {
+      iphone: { kicker: 'For your iPhone', icon: ic.phone, title: 'Install with SideStore', lead: 'Yorin is not in the App Store. SideStore installs it with your own Apple ID, and Yorin keeps itself up to date after that.', actions: [{ label: 'Install with SideStore', file: 'Yorin.ipa · 0.22.13', href: IOS, st: prim }, { label: 'Add the Yorin source to SideStore', file: 'Updates show up in SideStore too', href: IOS, st: sec }, { label: 'Download Yorin.ipa', file: 'For AltStore or other sideloading tools', href: IOS, st: sec }], hasHelp: false, help: '', stepsTitle: 'Four steps, the first one once', steps: sideSteps, notes: ['New to SideStore? Its own guide at docs.sidestore.io walks you through the setup.'] },
+      ipad: { kicker: 'For your iPad', icon: ic.tablet, title: 'Install with SideStore', lead: 'The same app as on iPhone, with room for two-page spreads, a sidebar and the keyboard.', actions: [{ label: 'Install with SideStore', file: 'Yorin.ipa · 0.22.13', href: IOS, st: prim }, { label: 'Download Yorin.ipa', file: 'For AltStore or other sideloading tools', href: IOS, st: sec }], hasHelp: false, help: '', stepsTitle: 'Four steps, the first one once', steps: sideSteps, notes: ['Already have Yorin on your iPhone? Sign in with your Yorin account and the iPad sets itself up.'] },
+      android: { kicker: 'For your Android phone', icon: ic.phone, title: 'Download the APK', lead: 'One file, and Yorin tells you when a new version is out.', actions: [{ label: 'Download APK', file: 'Yorin-arm64.apk · 0.22.13', href: AND, st: prim }, { label: 'Add to Obtainium', file: 'Filter: ^Yorin-arm64\\.apk$', href: AND, st: sec }], hasHelp: true, help: 'Setting up an Android TV too? It needs Yorin-armeabi-v7a.apk, under Other platforms. Then Send to TV moves your library from this phone.', stepsTitle: 'Three steps', steps: steps(['Download the APK and open it.', 'If Android asks, allow your browser to install apps.', 'Play Protect may warn about an app from outside Google Play. Every release is signed with the same key; choose to install anyway.']), notes: ['Android 8 or later, 64-bit.'] },
+      androidtv: { kicker: 'For your Android TV', icon: ic.tv, title: 'Download the TV APK', lead: 'The Android app with a home screen built for the remote.', actions: [{ label: 'Download TV APK', file: 'Yorin-armeabi-v7a.apk · 0.22.13', href: AND, st: prim }], hasHelp: true, help: 'Already using Yorin on your phone? After installing, use Send to TV on the phone to move your library across in one go.', stepsTitle: 'Four steps', steps: steps(['On the TV, open a downloader app or a file manager.', 'Download Yorin-armeabi-v7a.apk from yorin.app/download, or copy it over on a USB stick.', 'Allow installs from that app when Android TV asks.', 'Open Yorin from your apps row.']), notes: ['Novels stay on your phone, tablet and computer; the TV is for manga, anime, movies and TV.'] },
+      'mac-arm': { kicker: 'For your Mac with Apple Silicon', icon: ic.laptop, title: 'Download for Mac', lead: 'We checked: this Mac has an Apple chip. macOS 12 or later.', actions: [{ label: 'Download for Mac', file: 'Yorin_0.1.17_macos_arm64.dmg', href: DESK, st: prim }, { label: 'Intel Mac instead?', file: 'Yorin_0.1.17_macos_x64.dmg', href: DESK, st: sec }], hasHelp: false, help: '', stepsTitle: 'Three steps', steps: macSteps, notes: [] },
+      'mac-intel': { kicker: 'For your Intel Mac', icon: ic.laptop, title: 'Download for Mac', lead: 'We checked: this Mac has an Intel processor. macOS 12 or later.', actions: [{ label: 'Download for Mac', file: 'Yorin_0.1.17_macos_x64.dmg', href: DESK, st: prim }, { label: 'Apple Silicon instead?', file: 'Yorin_0.1.17_macos_arm64.dmg', href: DESK, st: sec }], hasHelp: false, help: '', stepsTitle: 'Three steps', steps: macSteps, notes: [] },
+      'mac-unknown': { kicker: 'For your Mac', icon: ic.laptop, title: 'Download for Mac', lead: 'Your browser keeps the chip to itself, so pick the one this Mac has.', actions: [{ label: 'Apple Silicon (M1 or newer)', file: 'Yorin_0.1.17_macos_arm64.dmg · most Macs from 2021 on', href: DESK, st: prim }, { label: 'Intel', file: 'Yorin_0.1.17_macos_x64.dmg', href: DESK, st: prim }], hasHelp: true, help: 'Not sure? Apple menu › About This Mac. "Chip: Apple M…" means Apple Silicon; "Processor: Intel" means Intel.', stepsTitle: 'Three steps', steps: macSteps, notes: [] },
+      windows: { kicker: 'For your Windows PC', icon: ic.monitor, title: 'Download for Windows', lead: 'Windows 10 or 11, 64-bit. Installs for you alone, no admin rights needed.', actions: [{ label: 'Download for Windows', file: 'Yorin_0.1.17_windows_x64-setup.exe', href: DESK, st: prim }], hasHelp: false, help: '', stepsTitle: 'Three steps', steps: steps(['Run the installer.', 'If SmartScreen says "Windows protected your PC", choose More info › Run anyway.', 'That is all: Yorin updates itself from now on.']), notes: [] },
+      linux: { kicker: 'For Linux', icon: ic.term, title: 'Download for Linux', lead: 'An AppImage that runs on most distributions and updates itself, or a .deb for Debian and Ubuntu.', actions: [{ label: 'Download AppImage', file: 'Yorin_0.1.17_linux_x64.AppImage', href: DESK, st: prim }, { label: 'Download .deb', file: 'Yorin_0.1.17_linux_x64.deb', href: DESK, st: sec }], hasHelp: false, help: '', stepsTitle: 'Two ways', steps: steps([['Make the AppImage executable, then run it:', 'chmod +x Yorin_0.1.17_linux_x64.AppImage'], ['Or install the .deb. It updates when you install the next one.', 'sudo apt install ./Yorin_0.1.17_linux_x64.deb']]), notes: [] }
+    };
+    var names = { iphone: 'an iPhone', ipad: 'an iPad', android: 'an Android phone', androidtv: 'an Android TV', 'mac-arm': 'a Mac with Apple Silicon', 'mac-intel': 'an Intel Mac', 'mac-unknown': 'a Mac', windows: 'Windows', linux: 'Linux' };
+    var known = !!D[dev];
+    var group = dev === 'ipad' ? 'iphone' : dev.indexOf('mac') === 0 ? 'mac' : dev;
+    var desktop = group === 'mac' || group === 'windows' || group === 'linux';
+    var all = [
+      { key: 'iphone', name: 'iPhone & iPad', icon: ic.phone, line: 'With SideStore, free.', files: [{ label: 'Install with SideStore', file: 'Yorin.ipa', href: IOS }], qr: desktop },
+      { key: 'android', name: 'Android', icon: ic.phone, line: 'Android 8 or later, 64-bit.', files: [{ label: 'Download APK', file: 'Yorin-arm64.apk', href: AND }], qr: desktop },
+      { key: 'androidtv', name: 'Android TV', icon: ic.tv, line: 'A home screen built for the remote.', files: [{ label: 'Download TV APK', file: 'Yorin-armeabi-v7a.apk', href: AND }], qr: false },
+      { key: 'mac', name: 'Mac', icon: ic.laptop, line: 'macOS 12 or later.', files: [{ label: 'Apple Silicon', file: 'Yorin_0.1.17_macos_arm64.dmg', href: DESK }, { label: 'Intel', file: 'Yorin_0.1.17_macos_x64.dmg', href: DESK }], qr: false },
+      { key: 'windows', name: 'Windows', icon: ic.monitor, line: 'Windows 10 or 11, 64-bit.', files: [{ label: 'Installer', file: 'Yorin_0.1.17_windows_x64-setup.exe', href: DESK }], qr: false },
+      { key: 'linux', name: 'Linux', icon: ic.term, line: 'x64. AppImage or .deb.', files: [{ label: 'AppImage', file: 'Yorin_0.1.17_linux_x64.AppImage', href: DESK }, { label: 'Debian and Ubuntu', file: 'Yorin_0.1.17_linux_x64.deb', href: DESK }], qr: false }
+    ];
+    var showKey = { iphone: 'iphone', android: 'android', androidtv: 'androidtv', mac: 'mac-unknown', windows: 'windows', linux: 'linux' };
+    var others = all.filter(function (p) { return p.key !== group; }).map(function (p) {
+      var o = Object.assign({}, p);
+      o.show = function () { self.setState({ pick: showKey[p.key], others: false }); if (window.scrollTo) window.scrollTo({ top: 0, behavior: 'smooth' }); };
+      return o;
+    });
+    var chooser = all.map(function (p) { return { name: p.name, icon: p.icon, pick: function () { self.setState({ pick: showKey[p.key] }); } }; });
+    var qr = [];
+    var seed = 7;
+    function fin(x, y) { return (x < 7 && y < 7) || (x > 17 && y < 7) || (x < 7 && y > 17); }
+    for (var y = 0; y < 25; y++) {
+      for (var x = 0; x < 25; x++) {
+        var on;
+        if (fin(x, y)) {
+          var fx = x > 17 ? x - 18 : x, fy = y > 17 ? y - 18 : y;
+          on = fx === 0 || fx === 6 || fy === 0 || fy === 6 || (fx >= 2 && fx <= 4 && fy >= 2 && fy <= 4);
+        } else {
+          seed = seed * 16807 % 2147483647;
+          on = seed % 100 < 46;
+        }
+        qr.push({ c: on ? '#0F1030' : '#fff' });
+      }
+    }
+    var showOthers = known ? !!this.state.others : false;
+    var detectLine = pick !== 'auto' ? 'Previewing the page as ' + (names[dev] || 'an unknown device') + '.' : known ? 'Looks like you are on ' + names[dev] + '. Here is your download.' : 'Free on every device. Pick yours below.';
+    return {
+      theme: theme, rootClass: light ? 'yo light' : 'yo',
+      toggleTheme: function () { self.setState({ theme: light ? 'dark' : 'light' }); },
+      pick: pick, onPick: function (e) { self.setState({ pick: e.target.value, others: false }); },
+      hdrDev: pick === 'auto' ? 'auto' : dev,
+      known: known, unknown: !known, d: D[dev] || D.iphone,
+      detectLine: detectLine,
+      chooser: chooser, others: others, qr: qr,
+      showOthers: showOthers, othersStr: showOthers ? 'true' : 'false',
+      othersLabel: showOthers ? 'Hide other platforms' : 'Other platforms',
+      chev: showOthers ? 'transform:rotate(180deg)' : '',
+      toggleOthers: function () { self.setState({ others: !self.state.others }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

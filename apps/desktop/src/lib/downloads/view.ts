@@ -23,7 +23,7 @@ export const downloadTypes: { id: DownloadType; label: string; plural: string; i
   { id: 'tv', label: 'TV show', plural: 'TV', icon: 'tv' },
   { id: 'anime', label: 'Anime', plural: 'Anime', icon: 'anime' },
   { id: 'manga', label: 'Manga', plural: 'Manga', icon: 'manga' },
-  { id: 'novel', label: 'Novel', plural: 'Novels', icon: 'novels' },
+  { id: 'novel', label: 'Book', plural: 'Books', icon: 'novels' },
 ];
 
 /**

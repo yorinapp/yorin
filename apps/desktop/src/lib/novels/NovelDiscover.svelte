@@ -141,7 +141,7 @@
   }
 </script>
 
-<Page title="Discover" eyebrow="Novels" subtitle="Light novels, books and what your sources list">
+<Page title="Discover" eyebrow="Books" subtitle="Light novels, books and what your sources list">
   {#if nothing}
     <EmptyState
       icon="discover"

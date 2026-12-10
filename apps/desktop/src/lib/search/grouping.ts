@@ -13,7 +13,7 @@ export const searchTypes: { id: SearchType; label: string; icon: string }[] = [
   { id: 'tv', label: 'TV shows', icon: 'tv' },
   { id: 'anime', label: 'Anime', icon: 'anime' },
   { id: 'manga', label: 'Manga', icon: 'manga' },
-  { id: 'novel', label: 'Novels', icon: 'novels' },
+  { id: 'novel', label: 'Books', icon: 'novels' },
 ];
 
 /**

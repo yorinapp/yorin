@@ -74,6 +74,11 @@ tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
+# Mica / NSVisualEffectView with the error returned (Tauri's own set_effects swallows it); the version Tauri uses.
+window-vibrancy = "0.8"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+window-vibrancy = "0.8"
 
 [features]
 # Private Friends League parity (plan M6a). Off in every public build.

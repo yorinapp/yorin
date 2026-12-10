@@ -2,7 +2,6 @@
   import CrescentO from '$lib/brand/CrescentO.svelte';
   import { links, site } from '$lib/site.ts';
 
-  const year = 2026;
   const cols = [
     {
       title: 'Yorin',
@@ -10,31 +9,24 @@
         { href: '/features', label: 'Features' },
         { href: '/download', label: 'Download' },
         { href: '/changelog', label: 'Changelog' },
-        { href: '/guides/suwayomi', label: 'Suwayomi guide' },
         { href: '/#faq', label: 'FAQ' },
       ],
     },
     {
-      title: 'Releases',
+      title: 'Help',
       items: [
-        { href: links.iosReleases, label: 'iPhone on GitHub' },
-        { href: links.androidReleases, label: 'Android on GitHub' },
-        { href: links.desktopReleases, label: 'Desktop on GitHub' },
+        { href: '/guides/suwayomi', label: 'Guides' },
+        { href: '/privacy', label: 'Privacy' },
+        { href: '/legal', label: 'Legal' },
+        { href: '/credits', label: 'Credits' },
       ],
     },
     {
       title: 'Community',
       items: [
+        { href: links.source, label: 'Source code on GitHub' },
+        { href: links.issues, label: 'Report a problem' },
         { href: links.discord, label: 'Discord' },
-        { href: links.github, label: 'GitHub' },
-      ],
-    },
-    {
-      title: 'About',
-      items: [
-        { href: '/privacy', label: 'Privacy' },
-        { href: '/legal', label: 'Legal & disclaimer' },
-        { href: '/credits', label: 'Credits' },
       ],
     },
   ];
@@ -44,30 +36,33 @@
   <div class="container">
     <div class="top">
       <div class="about">
-        <a class="brand" href="/" aria-label="Yorin home">
-          <CrescentO size={36} label="" />
-          <span>
-            <strong>{site.name}</strong>
-            <span class="jp" lang="ja">{site.kana}</span>
-          </span>
-        </a>
-        <p>{site.tagline}</p>
-        <p class="small">Yorin hosts no content. Sources and add-ons are third-party and added by you.</p>
+        <CrescentO size={56} label="" />
+        <strong>{site.tagline}</strong>
+        <span class="jp"><span lang="ja">{site.kana}</span> · {site.pronunciation}</span>
       </div>
       {#each cols as col (col.title)}
         <nav aria-label={col.title}>
           <h2>{col.title}</h2>
           <ul>
             {#each col.items as item (item.href)}
-              <li><a href={item.href}>{item.label}</a></li>
+              <li>
+                <a href={item.href} rel={item.href.startsWith('http') ? 'noopener' : undefined}>
+                  {item.label}
+                </a>
+              </li>
             {/each}
           </ul>
         </nav>
       {/each}
     </div>
     <div class="bottom">
-      <span>© {year} {site.handle}</span>
-      <span>No cookies, no analytics.</span>
+      <span>
+        Yorin ships no content. Screenshots on this site show public-domain and openly licensed works only
+        (see <a href="/credits">Credits</a>). No cookies, no analytics.
+      </span>
+      <span>
+        Open source. The Android app is based on Mihon (Apache-2.0). © {site.handle}
+      </span>
     </div>
   </div>
 </footer>
@@ -75,55 +70,45 @@
 <style>
   footer {
     margin-top: var(--space-11);
-    border-top: 1px solid var(--color-hairline);
-    padding: var(--space-10) 0 calc(var(--space-7) + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-line);
+    background: var(--color-bg);
+    padding: 56px 0 calc(40px + env(safe-area-inset-bottom));
     font-size: 15px;
   }
   .top {
     display: grid;
-    grid-template-columns: 1.6fr repeat(4, 1fr);
-    gap: var(--space-8);
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 32px;
   }
-  .brand {
-    display: inline-flex;
-    align-items: center;
+  .about {
+    display: flex;
+    flex-direction: column;
     gap: 12px;
-    margin-bottom: var(--space-4);
   }
-  .brand strong {
-    font-size: 19px;
+  .about strong {
+    font-size: 22px;
     font-weight: 650;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
   }
   .jp {
-    margin-left: 6px;
+    color: var(--color-mut);
     font-family: var(--font-jp);
-    color: var(--color-text-3);
-  }
-  .about p {
-    color: var(--color-text-2);
-    max-width: 320px;
-  }
-  .about .small {
-    margin-top: var(--space-3);
-    font-size: 13px;
-    color: var(--color-text-3);
   }
   h2 {
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--color-text-3);
-    margin-bottom: var(--space-4);
+    font-size: 15px;
+    font-weight: 650;
+    letter-spacing: 0;
+    margin-bottom: 12px;
   }
   ul {
     list-style: none;
     display: grid;
-    gap: var(--space-3);
+    gap: 10px;
   }
   nav a {
-    color: var(--color-text-2);
+    color: var(--color-mut);
+    display: inline-block;
+    padding: 2px 0;
     transition: color var(--dur-base);
   }
   nav a:hover {
@@ -131,21 +116,20 @@
   }
   .bottom {
     display: flex;
-    justify-content: space-between;
-    gap: var(--space-4);
     flex-wrap: wrap;
-    margin-top: var(--space-10);
-    padding-top: var(--space-6);
-    border-top: 1px solid var(--color-hairline);
-    font-size: 13px;
-    color: var(--color-text-3);
+    justify-content: space-between;
+    gap: 12px 32px;
+    margin-top: 40px;
+    border-top: 1px solid var(--color-line);
+    padding-top: 24px;
+    font-size: 14px;
+    color: var(--color-mut);
   }
-  @media (max-width: 860px) {
-    .top {
-      grid-template-columns: 1fr 1fr;
-    }
-    .about {
-      grid-column: 1 / -1;
-    }
+  .bottom a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .bottom > span {
+    max-width: 64ch;
   }
 </style>

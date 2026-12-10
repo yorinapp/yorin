@@ -9,6 +9,8 @@ import type { InvokeOptions } from "@tauri-apps/api/core";
 export const commands = {
 	/**  The example command wired end to end: Rust → tauri-specta → `bindings.ts` → the About page. */
 	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo>("app_info", undefined, options),
+	/**  `true` when the main window's Mica (Windows 11) or vibrancy (macOS) is applied. */
+	windowGlass: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("window_glass", undefined, options),
 	/**  The persisted UI settings as JSON, or null on first run. The webview validates and fills defaults. */
 	settingsLoad: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("settings_load", undefined, options),
 	/**  Saves the settings atomically (write a temp file, then rename), so a crash never leaves half a file. */

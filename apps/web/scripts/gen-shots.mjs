@@ -5,7 +5,7 @@
 // cropping, WebP and JPEG run in Playwright's Chromium; AVIF uses macOS `sips` (skipped elsewhere, so run this
 // on a Mac). The outputs are committed; normal builds need neither.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
@@ -100,6 +100,127 @@ const shots = {
     widths: wide,
     alt: 'Yorin for desktop (in development): the Pepper&Carrot page in the light theme',
   },
+  // Phone captures (dark): iPhone 1206×2622, Android 1080×2220; the movie and anime players are landscape.
+  // Later keys replace the older android-* names. Alt text stays generic ("the player"): footage varies.
+  ...Object.fromEntries(
+    [
+      [
+        'ios',
+        'iPhone',
+        phone,
+        {
+          manga: ['library', 'browse', 'title', 'read'],
+          novels: ['library', 'browse', 'title', 'read'],
+          movies: ['library', 'browse', 'title', 'read'],
+          anime: ['library', 'read'],
+        },
+      ],
+      [
+        'android',
+        'Android',
+        phone,
+        {
+          manga: ['library', 'browse', 'title', 'read'],
+          novels: ['library', 'browse', 'title', 'read'],
+          movies: ['library', 'browse', 'title', 'read'],
+          anime: ['library', 'title', 'read'],
+        },
+      ],
+    ].flatMap(([plat, name, widths, bySec]) =>
+      Object.entries(bySec).flatMap(([sec, screens]) =>
+        screens.map((screen) => {
+          const label = { manga: 'manga', anime: 'anime', movies: 'movies and TV', novels: 'novels' }[sec];
+          const what = {
+            library: `the ${label} library`,
+            browse: `browsing and discovering ${label}`,
+            title: `a ${label} title page`,
+            read: sec === 'manga' ? 'the manga reader' : sec === 'novels' ? 'the novel reader' : 'the player',
+          }[screen];
+          const landscape = screen === 'read' && (sec === 'movies' || sec === 'anime');
+          return [
+            `${plat}-${screen}-${sec}`,
+            {
+              file: `${plat}/${sec}-${screen}-dark.png`,
+              widths: landscape ? [640, 1280] : widths,
+              alt: `Yorin on ${name}: ${what}`,
+            },
+          ];
+        }),
+      ),
+    ),
+  ),
+  'tv-home': {
+    file: 'tv/home-dark.png',
+    widths: [800, 1600],
+    alt: 'Yorin on Android TV: the home screen with Continue and your libraries',
+  },
+  'tv-title-anime': {
+    file: 'tv/anime-title-dark.png',
+    widths: [800, 1600],
+    alt: 'Yorin on Android TV: an anime title page with episodes',
+  },
+  'tv-library-anime': {
+    file: 'tv/anime-library-dark.png',
+    widths: [800, 1600],
+    alt: 'Yorin on Android TV: the anime library',
+  },
+  'tv-read-anime': {
+    file: 'tv/anime-player-dark.png',
+    widths: [800, 1600],
+    alt: 'Yorin on Android TV: the player',
+  },
+  'tv-library-movies': {
+    file: 'tv/movies-library-dark.png',
+    widths: [800, 1600],
+    alt: 'Yorin on Android TV: the movies and TV library',
+  },
+  'tv-browse-movies': {
+    file: 'tv/movies-browse-dark.png',
+    widths: [800, 1600],
+    alt: 'Yorin on Android TV: browsing movies and TV',
+  },
+  'tv-title-movies': {
+    file: 'tv/movies-title-dark.png',
+    widths: [800, 1600],
+    alt: 'Yorin on Android TV: a movies and TV title page',
+  },
+  'tv-read-movies': {
+    file: 'tv/movies-player-dark.png',
+    widths: [800, 1600],
+    alt: 'Yorin on Android TV: the player',
+  },
+  // Browser-build captures of the desktop app (2880×1800, dark), without the native window: WindowFrame draws it.
+  ...Object.fromEntries(
+    ['manga', 'anime', 'movies', 'novels'].flatMap((sec) => {
+      const label = { manga: 'Manga', anime: 'Anime', movies: 'Movies & TV', novels: 'Novels' }[sec];
+      const read = { manga: 'reader', anime: 'player', movies: 'player', novels: 'reader' }[sec];
+      return [
+        ['library', `the ${label} library`],
+        ['browse', `${label}: browsing and discovering`],
+        ['title', `a ${label} title page`],
+        ['read', `the ${label} ${read}`],
+      ].map(([screen, what]) => [
+        `desktop-${screen}-${sec}`,
+        {
+          file: `desktop/${sec}-${screen === 'read' ? read : screen}-dark.png`,
+          widths: wide,
+          alt: `Yorin for desktop: ${what}`,
+        },
+      ]);
+    }),
+  ),
+  'desktop-setup': {
+    file: 'desktop/account-continue-on-dark.png',
+    crop: [1170, 390, 1640, 380],
+    widths: [640, 1280],
+    alt: 'Settings › Account: Sync sources and extensions, and Set up from your account with 14 of 17 ready',
+  },
+  'desktop-continue-on-settings': {
+    file: 'desktop/account-continue-on-dark.png',
+    crop: [1170, 790, 1640, 270],
+    widths: [640, 1280],
+    alt: 'Settings › Account: Share what I’m playing with my devices, and Show what my other devices are playing',
+  },
 };
 
 mkdirSync(outDir, { recursive: true });
@@ -108,9 +229,15 @@ mkdirSync(tmp, { recursive: true });
 const hasSips = process.platform === 'darwin';
 const browser = await chromium.launch({ executablePath });
 const page = await browser.newPage();
-const manifest = {};
+// Entries whose raw capture is not in <dir> keep their existing files and manifest entry.
+const manifestPath = join(root, 'src/lib/shots.json');
+const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : {};
 try {
   for (const [name, s] of Object.entries(shots)) {
+    if (!existsSync(join(src, s.file))) {
+      console.warn(`skip ${name}: ${s.file} not in ${src}`);
+      continue;
+    }
     const dataUrl = 'data:image/png;base64,' + readFileSync(join(src, s.file)).toString('base64');
     const info = await page.evaluate(
       async ({ dataUrl, crop, widths }) => {
@@ -120,7 +247,8 @@ try {
         const [x, y, w, h] = crop ?? [0, 0, img.naturalWidth, img.naturalHeight];
         const out = [];
         for (const width of widths) {
-          const height = Math.round((h * width) / w);
+          // Even heights: Chrome on macOS paints AVIF images with an odd height black.
+          const height = 2 * Math.round((h * width) / w / 2);
           const c = document.createElement('canvas');
           c.width = width;
           c.height = height;
@@ -163,4 +291,4 @@ try {
   await browser.close();
   rmSync(tmp, { recursive: true, force: true });
 }
-writeFileSync(join(root, 'src/lib/shots.json'), JSON.stringify(manifest, null, 2) + '\n');
+writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');

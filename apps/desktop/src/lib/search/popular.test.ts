@@ -83,7 +83,7 @@ describe('search scope', () => {
   });
 });
 
-describe('books in the Novels section', () => {
+describe('books in the Books section', () => {
   const novel = (title: string) =>
     ({
       type: 'novel',

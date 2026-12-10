@@ -4,11 +4,12 @@ export const site = {
   name: 'Yorin',
   kana: '夜輪',
   pronunciation: 'YOH-rin',
-  tagline: 'Your nights, in one ring.',
+  tagline: 'For a good time.',
   description:
-    'Yorin is one calm app for manga, anime, movies and TV, with tracking and recommendations. Free on iPhone, Android phones and TVs, Mac, Windows and Linux.',
+    'Yorin: For a good time. Manga, anime, movies & TV and books in one calm app. Free and open source on iPhone, iPad, Android, Android TV, Mac, Windows and Linux.',
   origin: 'https://yorin.app',
   handle: 'Yorin contributors',
+  discord: 'https://discord.gg/T8rUAeHfu2',
 } as const;
 
 const gh = 'https://github.com/yorinapp';
@@ -52,7 +53,7 @@ export const links = {
   androidLatest: `${gh}/yorin-android/releases/latest`,
   desktopReleases: `${gh}/yorin-desktop/releases`,
   desktopLatest: `${gh}/yorin-desktop/releases/latest`,
-  discord: 'https://discord.gg/T8rUAeHfu2',
+  discord: site.discord,
   /** Community-maintained list of repository URLs (kept outside this project on purpose). */
   sourcesHub: 'https://github.com/harold0011/ext-index#repository-urls',
   github: 'https://github.com/yorinapp',

@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yorin home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:Outfit;src:url(/_blob/03e56197d09b3cdcfe569e50f329e77c) format('woff');font-weight:100 900;font-display:swap}
+body{margin:0}
+.yo{--bg:#0F1030;--bg2:#141541;--card:#1A1B4A;--line:rgba(246,241,230,.16);--ink:#F6F1E6;--mut:rgba(246,241,230,.74);--acc:#FFC27A;--onacc:#1E1F55;--manga:#FFC27A;--anime:#FF5C8A;--movies:#FF9F0A;--novels:#FFC27A;background:var(--bg);color:var(--ink);font-family:Outfit,'Zen Kaku Gothic New',-apple-system,'Segoe UI',system-ui,sans-serif;font-size:17px;line-height:1.55;min-height:100vh;overflow-x:clip}
+.yo.light{--bg:#F6F1E6;--bg2:#EEE7D8;--card:#FFFFFF;--line:rgba(22,23,58,.14);--ink:#16173A;--mut:#4A4B66;--acc:#3436A0;--onacc:#FFFFFF;--manga:#3436A0;--anime:#C4113A;--movies:#9A4D00;--novels:#8A5200}
+.yo *{box-sizing:border-box;min-width:0}.yo a{color:inherit}.yo h1,.yo h2,.yo h3{margin:0;letter-spacing:-.025em;line-height:1.08}
+.yo :focus-visible{outline:3px solid var(--acc);outline-offset:3px;border-radius:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 24px;border-radius:999px;background:var(--acc);color:var(--onacc)!important;font-family:inherit;font-size:16px;font-weight:600;text-decoration:none;border:0;cursor:pointer;transition:transform .32s cubic-bezier(.3,1.4,.5,1),box-shadow .18s}
+.btn:hover{transform:translateY(-2px)}.btn.ghost{background:transparent;color:var(--ink)!important;box-shadow:inset 0 0 0 1.5px var(--line)}.btn.ghost:hover{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.seg{min-height:44px;padding:0 16px;border-radius:999px;border:0;background:transparent;color:var(--mut);font-family:inherit;font-size:15px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.seg:hover{color:var(--ink);background:var(--line)}.seg[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.nav a{text-decoration:none;color:var(--mut);padding:10px 4px}.nav a:hover,.nav a[aria-current=page]{color:var(--ink)}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(20px,4vw);padding-right:max(20px,4vw)}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:40px;align-items:center}
+.g4{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px}.g3{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+.bento{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px}.s4{grid-column:span 4}.s2{grid-column:span 2}.s3{grid-column:span 3}
+.float{animation:fl 8s ease-in-out infinite}@keyframes fl{50%{transform:translateY(-10px)}}
+.faq details{border-top:1px solid var(--line);padding:18px 0}.faq summary{cursor:pointer;font-weight:600;font-size:19px;list-style-position:outside}.faq p{margin:10px 0 0;color:var(--mut);max-width:68ch}
+@media(max-width:980px){.hero{grid-template-columns:minmax(0,1fr)}.bento>*{grid-column:1/-1}}
+@media(max-width:760px){.hnav{order:9;flex-basis:100%;justify-content:center;padding-bottom:8px}}
+@media(prefers-reduced-motion:reduce){.yo *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</helmet>
+<div class="{{rootClass}}">
+<dc-import name="Header" theme="{{theme}}" on-toggle-theme="{{toggleTheme}}" current="home" hint-size="100%,72px"></dc-import>
+
+<main>
+<section class="wrap" style="padding-top: 56px; padding-bottom: 72px" aria-labelledby="hero-h">
+<div class="hero">
+<div style="display: flex; flex-direction: column; gap: 26px">
+<h1 id="hero-h" style="font-size: clamp(52px, 6.6vw, 88px); font-weight: 650; letter-spacing: -0.045em; line-height: 0.98">Yorin: For a good time.</h1>
+<p style="margin: 0; font-size: clamp(18px, 1.6vw, 21px); color: var(--mut); max-width: 34ch">Manga, anime, movies &amp; TV, and books in one calm app. Free for everyone, on every screen you own.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
+<a class="btn" href="Downloads.dc.html" style="min-height: 56px; padding: 0 28px; font-size: 17px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>{{ctaLabel}}</a>
+<a class="btn ghost" href="#showcase" style="min-height: 56px">See it on your device</a>
+</div>
+<p style="margin: 0; font-size: 15px; color: var(--mut)">Free and open source · No account needed · iPhone, iPad, Android, Android TV, Mac, Windows and Linux</p>
+</div>
+<div style="position: relative; width: 100%; max-width: 640px; aspect-ratio: 1 / 1; justify-self: center" role="img" aria-label="A ring of covers for manga, anime, movies and novels around the Yorin crescent">
+<div style="position: absolute; inset: 9%; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--acc) 22%, transparent), transparent 68%)"></div>
+<div style="position: absolute; inset: 13%; border-radius: 50%; border: 1.5px dashed var(--line)"></div>
+<sc-if value="{{dark}}" hint-placeholder-val="{{ true }}"><img src="/_blob/96333c901f3d883a03d225fed3ef7f30" alt="" style="position: absolute; left: 34%; top: 34%; width: 32%; height: 32%"></sc-if>
+<sc-if value="{{light}}" hint-placeholder-val="{{ false }}"><img src="/_blob/3db7e8ab28af6edfaf69457c3c6554f7" alt="" style="position: absolute; left: 34%; top: 34%; width: 32%; height: 32%"></sc-if>
+<sc-for list="{{ring}}" as="r" hint-placeholder-count="8">
+<div class="float" style="{{r.style}}">
+<div style="position: relative; width: 100%; height: 100%; border-radius: 10px; overflow: hidden; box-shadow: 0 18px 30px -12px rgba(0,0,0,.5)"><dc-import name="Cover" c="{{r.c}}" hint-size="100%,100%"></dc-import></div>
+</div>
+</sc-for>
+</div>
+</div>
+</section>
+
+<section style="background: var(--bg2); padding: 80px 0" aria-labelledby="sec-h">
+<div class="wrap" style="display: flex; flex-direction: column; gap: 36px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px">
+<h2 id="sec-h" style="font-size: clamp(34px, 4vw, 52px); max-width: 16ch">Whatever you're into, it's here.</h2>
+<p style="margin: 0; color: var(--mut); max-width: 44ch">Four libraries under one roof, each with its own colour, its own reader or player, and the same calm look everywhere.</p>
+</div>
+<div class="g4">
+<sc-for list="{{sections}}" as="s" hint-placeholder-count="4">
+<article style="background: var(--card); border-radius: 24px; padding: 22px; display: flex; flex-direction: column; gap: 16px; border: 1px solid var(--line)">
+<div style="position: relative; height: 170px">
+<div style="position: absolute; left: 0; top: 10px; width: 108px; height: 160px; border-radius: 10px; overflow: hidden; transform: rotate(-5deg)"><dc-import name="Cover" c="{{s.c1}}" hint-size="100%,100%"></dc-import></div>
+<div style="position: absolute; left: 84px; top: 0; width: 108px; height: 160px; border-radius: 10px; overflow: hidden; transform: rotate(4deg); box-shadow: -10px 12px 24px -10px rgba(0,0,0,.45)"><dc-import name="Cover" c="{{s.c2}}" hint-size="100%,100%"></dc-import></div>
+</div>
+<h3 style="font-size: 26px; color: {{s.color}}">{{s.name}}</h3>
+<p style="margin: 0; color: var(--mut); font-size: 16px">{{s.line}}</p>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 15px">
+<sc-for list="{{s.facts}}" as="f" hint-placeholder-count="3"><li style="display: flex; gap: 10px; align-items: baseline"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: {{s.color}}"><path d="M5 12l5 5 9-10"></path></svg>{{f}}</li></sc-for>
+</ul>
+</article>
+</sc-for>
+</div>
+</div>
+</section>
+
+<section id="showcase" style="padding: 88px 0 72px" aria-labelledby="show-h">
+<div class="wrap" style="display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center">
+<h2 id="show-h" style="font-size: clamp(34px, 4vw, 52px)">See it on your device.</h2>
+<p style="margin: 0; color: var(--mut); max-width: 56ch">Pick a section, a device and a screen. We started with the one you're holding.</p>
+</div>
+<dc-import name="Showcase" theme="{{theme}}" hint-size="100%,1000px"></dc-import>
+</div>
+</section>
+
+<section style="background: var(--bg2); padding: 88px 0" aria-labelledby="hl-h">
+<div class="wrap" style="display: flex; flex-direction: column; gap: 36px">
+<h2 id="hl-h" style="font-size: clamp(34px, 4vw, 52px); max-width: 18ch">Pick up anywhere, right where you stopped.</h2>
+<div class="bento">
+
+<article class="s4" style="background: var(--card); border: 1px solid var(--line); border-radius: 28px; padding: 32px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 28px; align-items: center">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<h3 style="font-size: 30px">One account sets up every new device.</h3>
+<p style="margin: 0; color: var(--mut)">Sign in by scanning a QR code on your new phone, TV or computer. Yorin brings your library, progress, repositories, sources, add-ons, servers and plugins along. Skip any row on one device with Don't set up here.</p>
+<p style="margin: 0; font-size: 15px; color: var(--mut)">Optional. Everything works without an account, and folder sync works without one too.</p>
+</div>
+<div style="background: var(--bg); border-radius: 22px; padding: 20px; border: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px" aria-label="Example: setting up from your account" role="img">
+<div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px"><strong style="font-size: 17px">Set up from your account</strong><span style="font-size: 13px; color: var(--mut)">Pixel tablet</span></div>
+<sc-for list="{{setupRows}}" as="row" hint-placeholder-count="5">
+<div style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 15px">
+<span style="width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: {{row.tint}}; color: {{row.tintInk}}; flex: none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{row.icon}}"></path></svg></span>
+<span style="flex: 1">{{row.name}}</span><span style="color: var(--mut); font-size: 14px">{{row.state}}</span>
+</div>
+</sc-for>
+</div>
+</article>
+
+<article class="s2" style="background: var(--card); border: 1px solid var(--line); border-radius: 28px; padding: 28px; display: flex; flex-direction: column; gap: 18px">
+<div style="background: var(--bg); border-radius: 18px; padding: 14px; display: flex; gap: 12px; align-items: center; border: 1px solid var(--line); box-shadow: 0 14px 30px -16px rgba(0,0,0,.5)" role="img" aria-label="A Continue on card: Starfall Academy, season 2 episode 4, from 14:32 on iPhone">
+<div style="position: relative; width: 74px; height: 46px; border-radius: 8px; overflow: hidden; flex: none"><dc-import name="Cover" c="{{coStarfall}}" plain="{{ true }}" hint-size="100%,100%"></dc-import></div>
+<div style="flex: 1; min-width: 0"><div style="font-size: 13px; color: var(--mut)">From iPhone · 2 min ago</div><div style="font-weight: 600; font-size: 15px">Starfall Academy</div><div style="font-size: 13px; color: var(--mut)">S2 E4 · from 14:32</div></div>
+<span style="background: var(--acc); color: var(--onacc); border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 600">Continue</span>
+</div>
+<h3 style="font-size: 26px">Continue on</h3>
+<p style="margin: 0; color: var(--mut)">Stop on your phone at 14:32 and your TV or laptop offers 14:32. Pages and chapters work the same way.</p>
+</article>
+
+<article class="s2" style="background: var(--card); border: 1px solid var(--line); border-radius: 28px; padding: 28px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; gap: 20px; align-items: center">
+<div style="position: relative; width: 132px; height: 236px; border-radius: 24px; background: #0B0B12; border: 5px solid #2A2B3A; overflow: hidden; flex: none" role="img" aria-label="{{mrLabel}}">
+<div style="position: absolute; left: 14px; right: 14px; top: 26px; bottom: 34px; background: #FBFAF6; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1.2fr 1fr 1fr; gap: 4px; padding: 5px">
+<div style="grid-column: 1 / 3; border: 1.5px solid #222; background: linear-gradient(180deg, #E8E6EE, #fff)"></div><div style="border: 1.5px solid #222"></div><div style="border: 1.5px solid #222; background: #D9D9DE"></div><div style="grid-column: 1 / 3; border: 1.5px solid #222"></div>
+</div>
+<div style="{{mrTrack}}"><div style="{{mrFill}}"></div></div>
+<div style="{{mrButtons}}"><span style="width: 16px; height: 16px; border-radius: 50%; background: #FFC27A"></span><span style="width: 16px; height: 16px; border-radius: 50%; background: rgba(255,255,255,.7)"></span><span style="width: 16px; height: 16px; border-radius: 50%; background: rgba(255,255,255,.7)"></span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px" role="group" aria-label="Page slider position">
+<span style="font-size: 14px; color: var(--mut)">Slider on the</span>
+<sc-for list="{{mrOpts}}" as="o" hint-placeholder-count="3"><button class="seg" aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for>
+</div>
+</div>
+<h3 style="font-size: 26px">Minimal reader, your way</h3>
+<p style="margin: 0; color: var(--mut)">Just the page. Put the slider on the left, right or bottom, set its height and pick up to three buttons.</p>
+</article>
+
+<article class="s2" style="background: var(--card); border: 1px solid var(--line); border-radius: 28px; padding: 28px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; gap: 18px; align-items: center" role="img" aria-label="Reading habits: a 12 day streak and 3 of 4 chapters read today">
+<div style="position: relative; width: 104px; height: 104px; flex: none; border-radius: 50%; background: conic-gradient(var(--acc) 0 75%, var(--line) 75% 100%)"><div style="position: absolute; inset: 12px; border-radius: 50%; background: var(--card); display: grid; place-items: center; text-align: center; line-height: 1.1"><span><strong style="font-size: 24px">3/4</strong><br><span style="font-size: 12px; color: var(--mut)">today</span></span></div></div>
+<div style="display: grid; grid-template-columns: repeat(7, 14px); gap: 4px">
+<sc-for list="{{streak}}" as="d" hint-placeholder-count="35"><span style="width: 14px; height: 14px; border-radius: 4px; background: {{d.bg}}"></span></sc-for>
+</div>
+</div>
+<h3 style="font-size: 26px">Reading habits</h3>
+<p style="margin: 0; color: var(--mut)">A daily goal from your Binge queue, streaks, a nudge at the end of a chapter, and an optional reading lock with a PIN.</p>
+</article>
+
+<article class="s2" style="background: var(--card); border: 1px solid var(--line); border-radius: 28px; padding: 28px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{trackers}}" as="t" hint-placeholder-count="7"><span style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); font-size: 14px; font-weight: 500"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>{{t}}</span></sc-for>
+</div>
+<h3 style="font-size: 26px">Trackers, kept up to date</h3>
+<p style="margin: 0; color: var(--mut)">Progress and scores update as you read and watch, and finished episodes are retried if you were offline. Build your library from your lists in one go.</p>
+</article>
+
+</div>
+</div>
+</section>
+
+<section style="padding: 88px 0" aria-labelledby="pl-h">
+<div class="wrap" style="display: flex; flex-direction: column; gap: 32px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px">
+<h2 id="pl-h" style="font-size: clamp(34px, 4vw, 52px); max-width: 15ch">On every screen you own.</h2>
+<a class="btn" href="Downloads.dc.html">Get Yorin</a>
+</div>
+<div class="g3">
+<sc-for list="{{platforms}}" as="p" hint-placeholder-count="6">
+<div style="display: flex; gap: 16px; align-items: flex-start; padding: 22px; border-radius: 22px; border: 1px solid var(--line); background: var(--card)">
+<span style="width: 48px; height: 48px; border-radius: 14px; background: var(--bg2); display: grid; place-items: center; flex: none"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{p.icon}}"></path></svg></span>
+<div style="display: flex; flex-direction: column; gap: 4px"><strong style="font-size: 19px">{{p.name}}</strong><span style="color: var(--mut); font-size: 15px">{{p.how}}</span><code style="font-size: 13px; color: var(--mut); overflow-wrap: anywhere">{{p.file}}</code></div>
+</div>
+</sc-for>
+</div>
+</div>
+</section>
+
+<section id="faq" style="background: var(--bg2); padding: 88px 0" aria-labelledby="how-h">
+<div class="wrap" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 56px">
+<div style="display: flex; flex-direction: column; gap: 28px">
+<h2 id="how-h" style="font-size: clamp(34px, 4vw, 52px)">How it works</h2>
+<ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 22px">
+<sc-for list="{{steps}}" as="st" hint-placeholder-count="3">
+<li style="display: flex; gap: 18px"><span style="width: 44px; height: 44px; border-radius: 50%; background: var(--acc); color: var(--onacc); display: grid; place-items: center; font-weight: 700; flex: none">{{st.n}}</span><div><strong style="font-size: 20px">{{st.t}}</strong><p style="margin: 4px 0 0; color: var(--mut)">{{st.d}}</p></div></li>
+</sc-for>
+</ol>
+<p style="margin: 0; padding: 18px 20px; border-radius: 18px; border: 1px solid var(--line); font-size: 15px; color: var(--mut)">Yorin ships no content. What you read and watch comes from the sources, servers and files you choose to add.</p>
+</div>
+<div class="faq">
+<h2 style="font-size: 32px; margin-bottom: 16px">Questions</h2>
+<sc-for list="{{faq}}" as="q" hint-placeholder-count="6">
+<details><summary>{{q.q}}</summary><p>{{q.a}}</p></details>
+</sc-for>
+</div>
+</div>
+</section>
+
+<section style="padding: 96px 0; text-align: center" aria-labelledby="end-h">
+<div class="wrap" style="display: flex; flex-direction: column; align-items: center; gap: 22px">
+<h2 id="end-h" style="font-size: clamp(40px, 5.4vw, 72px); letter-spacing: -0.04em">Tonight's plans: sorted.</h2>
+<p style="margin: 0; color: var(--mut); max-width: 44ch">Free on iPhone, iPad, Android, Android TV, Mac, Windows and Linux.</p>
+<a class="btn" href="Downloads.dc.html" style="min-height: 56px; padding: 0 30px">{{ctaLabel}}</a>
+</div>
+</section>
+</main>
+
+<dc-import name="Footer" hint-size="100%,360px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":6000}}'>
+class Component extends DCLogic {
+  componentDidMount() {
+    var root = document.documentElement.getAttribute('data-theme');
+    var dark = root ? root === 'dark' : !(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+    var ua = navigator.userAgent || '';
+    var plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+    var dev = 'unknown';
+    if (/android/i.test(ua)) dev = /tv|aft|bravia|googletv/i.test(ua) ? 'Android TV' : 'Android';
+    else if (/iphone|ipod/i.test(ua)) dev = 'iPhone';
+    else if (/ipad/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) dev = 'iPad';
+    else if (/mac/i.test(plat) || /Macintosh/.test(ua)) dev = 'Mac';
+    else if (/win/i.test(plat) || /Windows/.test(ua)) dev = 'Windows';
+    else if (/linux|x11|cros/i.test(plat + ua)) dev = 'Linux';
+    this.setState({ theme: dark ? 'dark' : 'light', dev: dev });
+  }
+  renderVals() {
+    var self = this;
+    var theme = this.state.theme || 'dark';
+    var dev = this.state.dev || 'unknown';
+    var mr = this.state.mr || 'right';
+    var C = {
+      lantern: { id: 'm1', t1: 'Paper Lantern', t2: 'Club', tag: 'MIKA ARAI', kind: 'petals', bg: 'linear-gradient(170deg,#FFD9C2,#F49A8B)', p1: '#FFF4E0', p2: '#E2546B', p3: '#7A2245', ink: '#3A0F22' },
+      moon: { id: 'm4', t1: 'Seventh Moon', t2: 'Courier', tag: 'VOL. 3', kind: 'moon', bg: 'linear-gradient(180deg,#1B1446,#4B2A7B)', p1: '#F7E7B4', p2: '#2E1E5C', p3: '#160E33', ink: '#F7E7B4' },
+      starfall: { id: 'a1', t1: 'Starfall', t2: 'Academy', tag: 'SEASON 2', kind: 'city', bg: 'linear-gradient(180deg,#0B1240,#3A2C8C 60%,#E86A92)', p1: '#FFE3A3', p2: '#1A1550', p3: '#0A0A26', ink: '#FFFFFF' },
+      kumo: { id: 'a4', t1: 'Kumo &', t2: 'Kettle', tag: 'TV ANIME', kind: 'figure', bg: 'linear-gradient(170deg,#E9F5D8,#A8D5A2)', p1: '#FFFFFF', p2: '#6BAA75', p3: '#2F4A3A', ink: '#1F3326' },
+      copper: { id: 't1', t1: 'Copper', t2: 'Valley', tag: 'SEASON 1', kind: 'forest', bg: 'linear-gradient(180deg,#F6B26B,#B85C38)', p1: '#FFF0C8', p2: '#7A3B22', p3: '#3D1B10', ink: '#FFF7E8' },
+      harbor: { id: 't2', t1: 'The Quiet', t2: 'Harbor', tag: 'A FILM', kind: 'wave', bg: 'linear-gradient(180deg,#C9D6DF,#52616B)', p1: '#F0F5F9', p2: '#3E4C59', p3: '#1E2A33', ink: '#FFFFFF' },
+      pride: { id: 'n1', t1: 'Pride and', t2: 'Prejudice', tag: 'JANE AUSTEN', kind: 'book', bg: 'linear-gradient(180deg,#F3E9D2,#E6D3AE)', p1: '#7A2E3A', p2: '#C9A86A', p3: '#7A2E3A', ink: '#3A1F14' },
+      bees: { id: 'n6', t1: 'A Witch Who', t2: 'Keeps Bees', tag: 'LIGHT NOVEL', kind: 'petals', bg: 'linear-gradient(160deg,#FFF3C4,#F2C14E)', p1: '#FFFFFF', p2: '#D98E04', p3: '#6B4200', ink: '#3D2600' }
+    };
+    var order = [C.lantern, C.starfall, C.copper, C.pride, C.moon, C.kumo, C.harbor, C.bees];
+    var ring = order.map(function (c, i) {
+      var a = (-90 + i * 45) * Math.PI / 180;
+      var R = 36.5, w = 17.5, h = 26.25;
+      var x = 50 + R * Math.cos(a) - w / 2, y = 50 + R * Math.sin(a) - h / 2;
+      var tilt = [-6, 4, -3, 6, -5, 3, -4, 5][i];
+      return { c: c, style: 'position:absolute;left:' + x.toFixed(2) + '%;top:' + y.toFixed(2) + '%;width:' + w + '%;height:' + h + '%;transform:rotate(' + tilt + 'deg);animation-delay:-' + (i * 1.1) + 's' };
+    });
+    var sections = [
+      { name: 'Manga', color: 'var(--manga)', c1: C.moon, c2: C.lantern, line: 'Follow ongoing series and get new chapters first thing. Paged, long strip or two pages side by side.', facts: ['New chapters in your Updates feed', 'Downloads for offline reading', 'Move to another source, keep your progress'] },
+      { name: 'Anime', color: 'var(--anime)', c1: C.kumo, c2: C.starfall, line: 'Seasonal charts, an airing schedule and a player made for binge nights.', facts: ['Sub or dub in one tap', 'Skip intro and outro', 'Next episode plays by itself'] },
+      { name: 'Movies & TV', color: 'var(--movies)', c1: C.harbor, c2: C.copper, line: 'See what is trending, follow your shows and watch from the services and servers you add.', facts: ['Seasons and episodes for every show', 'Picture in picture', 'Watch offline'] },
+      { name: 'Novels & books', color: 'var(--novels)', c1: C.bees, c2: C.pride, line: 'Web novels, light novels, your own EPUBs and public-domain classics, in a calm reader.', facts: ['Your font, size, spacing and paper', 'Project Gutenberg classics', 'New chapters with the rest of your library'] }
+    ];
+    var I = { repo: 'M4 7l8-4 8 4-8 4-8-4zM4 12l8 4 8-4M4 17l8 4 8-4', src: 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18', addon: 'M10 4h4v4h4v4h-4v4h-4v-4H6V8h4z', server: 'M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01', plug: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4', lib: 'M5 4h4v16H5zM11 4h4v16h-4zM17 5l3 .8-3 14.2', check: 'M5 12l5 5 9-10' };
+    var light = theme === 'light';
+    var setupRows = [
+      { name: 'Library and progress', state: '412 titles', icon: I.lib, tint: light ? '#E4E5FA' : '#2A2C6E', tintInk: light ? '#3436A0' : '#C9CBFF' },
+      { name: 'Repositories', state: '3 added', icon: I.repo, tint: light ? '#FDEBD3' : '#4A3418', tintInk: light ? '#8A5200' : '#FFC27A' },
+      { name: 'Sources and add-ons', state: '14 added', icon: I.addon, tint: light ? '#FBE0E6' : '#4A1626', tintInk: light ? '#C4113A' : '#FF8FAA' },
+      { name: 'Home server', state: "Don't set up here", icon: I.server, tint: light ? '#E8E8EC' : '#2B2C3A', tintInk: light ? '#4A4B66' : '#C9C9D6' },
+      { name: 'Novel plugins', state: '4 added', icon: I.plug, tint: light ? '#E1F3E8' : '#173A28', tintInk: light ? '#1E6B3E' : '#8FE3B0' }
+    ];
+    var mrOpts = ['left', 'right', 'bottom'].map(function (k) {
+      return { label: k.charAt(0).toUpperCase() + k.slice(1), on: mr === k ? 'true' : 'false', pick: function () { self.setState({ mr: k }); } };
+    });
+    var track = 'position:absolute;border-radius:99px;background:rgba(255,255,255,.28);';
+    var fillBase = 'position:absolute;border-radius:99px;background:#FFC27A;';
+    var mrTrack, mrFill, mrButtons;
+    if (mr === 'bottom') {
+      mrTrack = track + 'left:18px;right:18px;bottom:12px;height:6px';
+      mrFill = fillBase + 'left:0;top:0;bottom:0;width:46%';
+      mrButtons = 'position:absolute;right:16px;top:6px;display:flex;gap:5px';
+    } else {
+      var side = mr === 'left' ? 'left:5px;' : 'right:5px;';
+      mrTrack = track + side + 'top:46px;bottom:58px;width:5px';
+      mrFill = fillBase + 'left:0;right:0;top:0;height:46%';
+      mrButtons = 'position:absolute;' + side + 'bottom:10px;display:flex;flex-direction:column;gap:4px';
+    }
+    var streak = [];
+    var pattern = '0112121101221222122121221222212221222';
+    for (var i = 0; i < 35; i++) {
+      var lv = +pattern.charAt(i);
+      streak.push({ bg: lv === 0 ? 'var(--line)' : lv === 1 ? 'color-mix(in srgb, var(--acc) 45%, transparent)' : 'var(--acc)' });
+    }
+    var P = { phone: 'M8 2h8a2 2 0 012 2v16a2 2 0 01-2 2H8a2 2 0 01-2-2V4a2 2 0 012-2zM11 18h2', tablet: 'M6 2h12a2 2 0 012 2v16a2 2 0 01-2 2H6a2 2 0 01-2-2V4a2 2 0 012-2zM11 18h2', tv: 'M4 4h16a2 2 0 012 2v9a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2zM8 21h8', laptop: 'M5 5h14a1 1 0 011 1v9H4V6a1 1 0 011-1zM2 18h20', monitor: 'M4 4h16a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V5a1 1 0 011-1zM9 20h6M12 16v4', term: 'M4 4h16a1 1 0 011 1v14a1 1 0 01-1 1H4a1 1 0 01-1-1V5a1 1 0 011-1zM7 9l3 3-3 3M12 15h5' };
+    return {
+      theme: theme, dark: !light, light: light,
+      rootClass: light ? 'yo light' : 'yo',
+      toggleTheme: function () { self.setState({ theme: light ? 'dark' : 'light' }); },
+      ctaLabel: dev === 'unknown' ? 'Download Yorin' : 'Download for ' + dev,
+      ring: ring, sections: sections, setupRows: setupRows,
+      coStarfall: C.starfall,
+      mrOpts: mrOpts, mrTrack: mrTrack, mrFill: mrFill, mrButtons: mrButtons,
+      mrLabel: 'Minimal reader with the page slider on the ' + mr,
+      streak: streak,
+      trackers: ['AniList', 'MyAnimeList', 'Kitsu', 'MangaUpdates', 'Trakt', 'Simkl', 'Hardcover'],
+      platforms: [
+        { name: 'iPhone & iPad', how: 'Installed with SideStore, free. Updates arrive in the app.', file: 'Yorin.ipa', icon: P.phone },
+        { name: 'Android', how: 'One APK. Follow updates with Obtainium if you like.', file: 'Yorin-arm64.apk', icon: P.phone },
+        { name: 'Android TV', how: 'A home screen built for the remote.', file: 'Yorin-armeabi-v7a.apk', icon: P.tv },
+        { name: 'Mac', how: 'Apple Silicon and Intel, macOS 12 or later.', file: 'Yorin_0.1.17_macos_arm64.dmg', icon: P.laptop },
+        { name: 'Windows', how: 'Windows 10 and 11. No admin rights needed.', file: 'Yorin_0.1.17_windows_x64-setup.exe', icon: P.monitor },
+        { name: 'Linux', how: 'An AppImage that updates itself, or a .deb.', file: 'Yorin_0.1.17_linux_x64.AppImage', icon: P.term }
+      ],
+      steps: [
+        { n: '1', t: 'Install Yorin', d: 'On as many devices as you like. It is free, and it keeps itself up to date.' },
+        { n: '2', t: 'Add what you like', d: 'Add a repository, the add-ons you already use, your own server or the files on your device. You choose every source.' },
+        { n: '3', t: 'Read, watch, track', d: 'Progress follows you to your other devices and to your trackers.' }
+      ],
+      faq: [
+        { q: 'Is Yorin really free?', a: 'Yes. There is no price and no subscription, and Yorin is open source: every line of the apps is on GitHub.' },
+        { q: 'Where do the manga, shows and books come from?', a: 'From the sources you choose. Yorin ships with none: you add repositories, add-ons, your own servers or your own files, and Yorin reads from them. Public-domain classics from Project Gutenberg are there too.' },
+        { q: 'Do I need an account?', a: 'No. Everything works without one. A Yorin account is optional: it syncs your library and progress and sets up a new device for you. Folder sync through Dropbox, OneDrive or iCloud Drive needs no account at all.' },
+        { q: 'Why SideStore on iPhone?', a: 'Yorin is not in the App Store. SideStore installs it with your own Apple ID; with a free Apple ID it refreshes the app every 7 days, in the background.' },
+        { q: 'Can I bring my library from another app?', a: 'Yes. Yorin restores backups from Mihon and Aniyomi, and it can build your library from your AniList, MyAnimeList or Trakt lists.' },
+        { q: 'Android warns me before installing. Is that normal?', a: 'Play Protect may warn about any app from outside Google Play. Every Yorin release is signed with the same key, so you can choose to install anyway.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

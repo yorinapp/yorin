@@ -192,7 +192,7 @@
   void covers.load();
 </script>
 
-<Page title="Library" eyebrow="Novels" subtitle={summary}>
+<Page title="Library" eyebrow="Books" subtitle={summary}>
   {#snippet actions()}
     <div class="search">
       <SearchField bind:value={query} placeholder="Titles and authors" />
@@ -241,7 +241,7 @@
   {:else if searching || novelStore.categories.length === 0}
     {@render grid(items)}
   {:else}
-    <CategoryView categories={tabs} bind:current={category} {layout} label="Novel categories">
+    <CategoryView categories={tabs} bind:current={category} {layout} label="Book categories">
       {#snippet trailing()}
         <IconButton icon="pencil" label="Edit categories" size="sm" onclick={() => (categoriesOpen = true)} />
       {/snippet}

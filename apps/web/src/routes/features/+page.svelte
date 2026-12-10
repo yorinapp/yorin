@@ -1,320 +1,335 @@
 <script lang="ts">
-  import { afterNavigate, replaceState } from '$app/navigation';
-  import { page } from '$app/state';
   import Seo from '$lib/components/Seo.svelte';
-  import Icon, { type IconName } from '$lib/components/Icon.svelte';
-  import {
-    areas,
-    platforms,
-    statusLabels,
-    statusOn,
-    countOn,
-    type Feature,
-    type PlatformId,
-    type Status,
-  } from '$lib/features.ts';
+  import TypeIcon, { type TypeName } from '$lib/components/TypeIcon.svelte';
+  import { device, groupOf, type DeviceGroup } from '$lib/device.svelte.ts';
+  import { areas, platforms, statusLabels, statusOn, type PlatformId } from '$lib/features.ts';
 
-  let selected = $state<PlatformId | 'all'>('all');
+  const areaIcon: Record<string, TypeName> = {
+    reader: 'manga',
+    sources: 'manhwa',
+    media: 'movie',
+    novels: 'novel',
+    player: 'tv',
+  };
 
-  // Client only: the prerendered page has no query string, so it always starts with every app.
-  afterNavigate(() => {
-    const p = new URLSearchParams(location.search).get('platform');
-    selected = p && platforms.some((x) => x.id === p) ? (p as PlatformId) : 'all';
+  // The column to point out: the visitor's own device (picked on the first visit, changeable). 0 = none.
+  const columnOf: Record<DeviceGroup, PlatformId> = {
+    iphone: 'ios',
+    android: 'android',
+    androidtv: 'androidTv',
+    mac: 'desktop',
+    windows: 'desktop',
+    linux: 'desktop',
+  };
+  let picked = $state<PlatformId | 'none' | null>(null);
+  const mine = $derived.by(() => {
+    const g = device.ready ? groupOf(device.key) : null;
+    return g ? columnOf[g] : 'none';
   });
+  const hl = $derived<PlatformId | 'none'>(picked ?? mine);
 
-  function choose(id: PlatformId | 'all') {
-    selected = id;
-    const u = new URL(location.href);
-    if (id === 'all') u.searchParams.delete('platform');
-    else u.searchParams.set('platform', id);
-    replaceState(u, page.state);
-  }
-
-  const statusIcon: Record<Status, IconName> = { available: 'check', soon: 'clock', no: 'minus' };
-
-  const platform = $derived(platforms.find((p) => p.id === selected));
-  /** With one app picked, features it lacks are listed as text, so the legend drops their marker. */
-  const legend = $derived<Status[]>(platform ? ['available', 'soon'] : ['available', 'soon', 'no']);
-  const counts = $derived(platform ? countOn(platform.id) : null);
-
-  const view = $derived.by(() => {
-    const id = platform?.id;
-    return areas
-      .map((a) => {
-        if (!id) return { area: a, shown: a.features, hidden: [] as Feature[] };
-        const rank = (f: Feature) => (statusOn(f, id) === 'available' ? 0 : 1);
-        const shown = a.features.filter((f) => statusOn(f, id) !== 'no').sort((x, y) => rank(x) - rank(y));
-        const hidden = a.features.filter((f) => statusOn(f, id) === 'no');
-        return { area: a, shown, hidden };
-      })
-      .filter((v) => v.shown.length > 0);
-  });
+  // On a phone, the table is wide; the visitor's column comes first so it is on screen without scrolling.
+  const cols = $derived(
+    hl === 'none'
+      ? platforms
+      : [...platforms.filter((p) => p.id === hl), ...platforms.filter((p) => p.id !== hl)],
+  );
 </script>
 
 <Seo
   title="Features"
   path="/features"
-  description="Which Yorin app has what: manga, anime, movies and TV features on iPhone, Android, Android TV, Mac, Windows and Linux."
+  description="Which Yorin app has what: manga, anime, movies and TV and books on iPhone, iPad, Android, Android TV and desktop (Mac, Windows and Linux)."
 />
 
 <div class="container page">
-  <header class="head">
-    <p class="eyebrow">Features</p>
-    <h1>What each app can do</h1>
+  <div class="intro">
+    <h1>Everything Yorin does.</h1>
     <p class="lede">
-      Yorin is one app on iPhone, Android, Android TV, Mac, Windows and Linux. Most features are everywhere;
-      this page shows where each one is.
+      The same app on every device, with a few things that only make sense on one of them. Desktop is one app
+      for Mac, Windows and Linux; Android TV runs the Android app with a home screen built for the remote.
     </p>
-  </header>
-
-  <div class="filter" role="group" aria-label="Show features for">
-    <button type="button" class="pill" aria-pressed={selected === 'all'} onclick={() => choose('all')}>
-      All apps
-    </button>
-    {#each platforms as p (p.id)}
-      <button type="button" class="pill" aria-pressed={selected === p.id} onclick={() => choose(p.id)}>
-        {p.label}
-      </button>
-    {/each}
+    <div class="hl">
+      <span id="hl-l" class="small mut">Highlight</span>
+      <div role="group" aria-labelledby="hl-l" class="hl-btns">
+        <button type="button" class="seg" aria-pressed={hl === 'none'} onclick={() => (picked = 'none')}>
+          None
+        </button>
+        {#each platforms as p (p.id)}
+          <button type="button" class="seg" aria-pressed={hl === p.id} onclick={() => (picked = p.id)}>
+            {p.label}
+          </button>
+        {/each}
+      </div>
+    </div>
+    <div class="legend small mut">
+      <span><span class="mk y" aria-hidden="true">✓</span> Available</span>
+      <span><span class="mk s">Soon</span> Coming soon</span>
+      <span><span class="mk n" aria-hidden="true">–</span> Not on this platform</span>
+    </div>
+    <nav class="chips" aria-label="Feature areas">
+      {#each areas as a (a.id)}
+        <a href="#{a.id}" class="chip">{a.title}</a>
+      {/each}
+    </nav>
   </div>
 
-  <p class="summary" aria-live="polite">
-    {#if platform && counts}
-      {counts.available} features on {platform.label}{counts.soon ? `, ${counts.soon} more coming soon` : ''}.
-    {:else}
-      Pick an app to see only what it has.
-    {/if}
-  </p>
-
-  <nav class="jump" aria-label="Feature areas">
-    {#each view as v (v.area.id)}
-      <a class="chip" href="#{v.area.id}"><Icon name={v.area.icon} size={16} />{v.area.title}</a>
-    {/each}
-  </nav>
-
-  <ul class="legend" aria-label="Legend">
-    {#each legend as s (s)}
-      <li class="lg {s}"><Icon name={statusIcon[s]} size={14} stroke={2.25} />{statusLabels[s]}</li>
-    {/each}
-  </ul>
-
-  {#each view as { area, shown, hidden } (area.id)}
-    <section class="area" id={area.id} aria-labelledby="h-{area.id}">
-      <h2 id="h-{area.id}"><span class="aicon"><Icon name={area.icon} size={20} /></span>{area.title}</h2>
-      <p class="atext">{area.text}</p>
-      <ul class="grid">
-        {#each shown as f (f.id)}
-          <li class="card item">
-            <h3>{f.name}</h3>
-            <p>{f.text}</p>
-            {#if f.note}<p class="note">{f.note}</p>{/if}
-            {#if !platform}
-              <ul class="badges">
-                {#each platforms as p (p.id)}
+  {#each areas as area (area.id)}
+    <section id={area.id} class="area" aria-labelledby="{area.id}-h">
+      <div class="ahead">
+        <h2 id="{area.id}-h">
+          {#if areaIcon[area.id]}<span class="ai">
+              <TypeIcon name={areaIcon[area.id]!} size={26} />
+            </span>{/if}{area.title}
+        </h2>
+        <p class="mut">{area.text}</p>
+      </div>
+      <!-- A wide table that scrolls sideways: it must be reachable from the keyboard. -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="scroll" role="region" aria-label="{area.title}: features by app" tabindex="0">
+        <table class="ft">
+          <thead>
+            <tr>
+              <th scope="col" class="fcol"><span class="visually-hidden">Feature</span></th>
+              {#each cols as p (p.id)}
+                <th scope="col" class="st" class:on={hl === p.id}>{p.label}</th>
+              {/each}
+            </tr>
+          </thead>
+          <tbody>
+            {#each area.features as f (f.id)}
+              <tr>
+                <th scope="row" class="fcol">
+                  <div class="fw">
+                    <span class="nm">{f.name}</span>
+                    <span class="tx">{f.text}</span>
+                    {#if f.note}<span class="note">{f.note}</span>{/if}
+                  </div>
+                </th>
+                {#each cols as p (p.id)}
                   {@const s = statusOn(f, p.id)}
-                  <li
-                    class="badge {s}"
-                    title="{p.label}: {statusLabels[s]}"
-                    aria-label="{p.label}: {statusLabels[s]}"
-                  >
-                    <span aria-hidden="true">{p.short}</span>
-                    <Icon name={statusIcon[s]} size={13} stroke={2.25} />
-                  </li>
+                  <td class="st" class:on={hl === p.id}>
+                    {#if s === 'available'}
+                      <span class="mk y" aria-hidden="true">✓</span>
+                    {:else if s === 'soon'}
+                      <span class="mk s" aria-hidden="true">Soon</span>
+                    {:else}
+                      <span class="mk n" aria-hidden="true">–</span>
+                    {/if}
+                    <span class="visually-hidden">{statusLabels[s]}</span>
+                  </td>
                 {/each}
-              </ul>
-            {:else if statusOn(f, platform.id) === 'soon'}
-              <p class="status soon"><Icon name="clock" size={14} stroke={2.25} />Coming soon</p>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-      {#if hidden.length}
-        <p class="missing">Not on {platform?.label}: {hidden.map((f) => f.name).join(', ')}.</p>
-      {/if}
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
     </section>
   {/each}
+
+  <div class="ready">
+    <div>
+      <h2>Ready for a good time?</h2>
+      <p class="mut">Free on iPhone, iPad, Android, Android TV and desktop (Mac, Windows and Linux).</p>
+    </div>
+    <a class="btn btn-primary btn-lg" href="/download">Get Yorin</a>
+  </div>
 </div>
 
 <style>
   .page {
-    padding-top: clamp(32px, 6vw, 64px);
-    padding-bottom: var(--space-11);
+    padding-top: 56px;
+    padding-bottom: 88px;
   }
-  .head {
-    max-width: 720px;
-    margin-bottom: var(--space-7);
+  .mut {
+    color: var(--color-mut);
   }
-  .head h1 {
-    margin: var(--space-3) 0 var(--space-4);
-    font-size: clamp(36px, 5vw, 52px);
-    letter-spacing: -0.03em;
-    line-height: 1.05;
-  }
-  .filter,
-  .jump {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-  .pill {
-    height: 36px;
-    padding: 0 var(--space-4);
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--color-hairline);
-    background: var(--color-fill);
-    color: var(--color-text);
-    font: inherit;
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-    transition:
-      background var(--dur-base) var(--ease-out),
-      color var(--dur-base) var(--ease-out);
-  }
-  .pill:hover {
-    background: var(--color-fill-2);
-  }
-  .pill[aria-pressed='true'] {
-    background: var(--color-primary);
-    color: var(--color-on-primary);
-    border-color: transparent;
-  }
-  .pill:focus-visible,
-  .chip:focus-visible {
-    outline: 2px solid var(--color-focus);
-    outline-offset: 2px;
-  }
-  .summary {
-    margin-top: var(--space-4);
-    color: var(--color-text-2);
+  .small {
     font-size: 15px;
   }
-  .jump {
-    margin-top: var(--space-5);
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: var(--space-2);
-    scrollbar-width: thin;
-  }
-  .jump .chip {
-    flex: none;
-  }
-  .chip:hover {
-    background: var(--color-fill-2);
-  }
-  .legend {
-    list-style: none;
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-5);
-    margin-top: var(--space-4);
-    font-size: var(--text-footnote);
-    color: var(--color-text-2);
-  }
-  .lg {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .lg.soon {
-    color: var(--color-accent-text);
-  }
-  .area {
-    margin-top: var(--space-10);
-    scroll-margin-top: calc(var(--header-h) + var(--space-4));
-  }
-  .area h2 {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    font-size: var(--text-title2);
-  }
-  .aicon {
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    border-radius: var(--radius-md);
-    background: var(--color-primary-soft);
-    color: var(--color-accent-text);
-  }
-  .atext {
-    margin: var(--space-2) 0 var(--space-5);
-    color: var(--color-text-2);
-  }
-  .grid {
-    list-style: none;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-    gap: var(--space-4);
-  }
-  .item {
-    padding: var(--space-5);
+  .intro {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
-    border-radius: var(--radius-lg);
+    gap: 20px;
   }
-  .item h3 {
-    font-size: var(--text-headline);
+  h1 {
+    font-size: clamp(44px, 6vw, 80px);
+    letter-spacing: -0.04em;
+    max-width: 14ch;
   }
-  .item p {
-    color: var(--color-text-2);
-    font-size: 14px;
+  .lede {
+    font-size: 19px;
+    color: var(--color-mut);
+    max-width: 58ch;
   }
-  .item .note {
-    color: var(--color-text-3);
-    font-size: var(--text-footnote);
-  }
-  .badges {
-    list-style: none;
+  .hl {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-    margin-top: auto;
-    padding-top: var(--space-3);
-  }
-  .badge {
-    display: inline-flex;
     align-items: center;
+    gap: 8px 14px;
+  }
+  .hl-btns {
+    display: flex;
+    flex-wrap: wrap;
     gap: 4px;
-    padding: 2px 8px;
-    border-radius: var(--radius-pill);
-    font-size: var(--text-caption);
-    font-weight: 500;
-    background: var(--color-fill);
-    color: var(--color-text);
   }
-  .badge.soon {
-    background: var(--color-primary-soft);
-    color: var(--color-accent-text);
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
   }
-  .badge.no {
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .chip {
+    height: auto;
+    min-height: 40px;
+    padding: 0 16px;
     background: transparent;
-    color: var(--color-text-3);
-    border: 1px dashed var(--color-separator);
+    border-color: var(--color-line);
+    font-size: 15px;
+    font-weight: 400;
   }
-  .item .status {
-    display: inline-flex;
+  .chip:hover {
+    border-color: var(--color-text);
+  }
+  .area {
+    padding-top: 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .ahead {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    align-items: baseline;
+  }
+  .ahead h2 {
+    display: flex;
     align-items: center;
-    gap: 6px;
-    align-self: flex-start;
-    margin-top: auto;
-    padding: 2px 10px;
-    border-radius: var(--radius-pill);
-    font-size: var(--text-caption);
-    font-weight: 600;
-    background: var(--color-primary-soft);
+    gap: 12px;
+    font-size: 30px;
+    letter-spacing: -0.025em;
+  }
+  .ai {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
     color: var(--color-accent-text);
+    background: var(--color-primary-soft);
   }
-  .missing {
-    margin-top: var(--space-4);
-    color: var(--color-text-3);
+  .scroll {
+    position: relative;
+    overflow-x: auto;
+    border: 1px solid var(--color-line);
+    border-radius: 20px;
+    background: var(--color-card-solid);
+  }
+  .ft {
+    width: 100%;
+    min-width: 760px;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 15px;
+  }
+  .ft th,
+  .ft td {
+    padding: 14px 12px;
+    border-bottom: 1px solid var(--color-line);
+    text-align: left;
+    vertical-align: top;
+  }
+  .ft thead th {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-mut);
+    vertical-align: bottom;
+  }
+  .ft tbody tr:last-child th,
+  .ft tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .ft .st {
+    width: 9%;
+    text-align: center;
+  }
+  .fcol {
+    width: 46%;
+    font-weight: 400;
+  }
+  .fw {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .nm {
+    font-weight: 600;
+    font-size: 16px;
+  }
+  .tx {
+    color: var(--color-mut);
+  }
+  .note {
     font-size: 14px;
+    color: var(--color-mut);
+    font-style: italic;
   }
-  @media (prefers-reduced-motion: reduce) {
-    .pill {
-      transition: none;
+  .on {
+    background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  }
+  .mk.y {
+    color: var(--color-ok);
+    font-weight: 700;
+    font-size: 18px;
+  }
+  .mk.s {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-soon);
+    border: 1px solid currentColor;
+    border-radius: 99px;
+    padding: 1px 8px;
+  }
+  .mk.n {
+    color: var(--color-mut);
+  }
+  .ready {
+    margin-top: 72px;
+    padding: 40px;
+    border-radius: 32px;
+    background: var(--color-bg-2);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .ready h2 {
+    font-size: 32px;
+    margin-bottom: 6px;
+  }
+  .btn-lg {
+    --btn-h: 56px;
+    padding: 0 30px;
+  }
+  @media (max-width: 760px) {
+    /* Keep the feature name on screen while the table scrolls sideways. */
+    .fcol {
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      min-width: 220px;
+      background: var(--color-card-solid);
+      box-shadow: 1px 0 0 var(--color-line);
+    }
+    .ft .st {
+      min-width: 84px;
     }
   }
 </style>

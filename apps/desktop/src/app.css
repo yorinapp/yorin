@@ -167,7 +167,10 @@ body {
 }
 
 /* Inside Tauri with window effects on, the window itself is translucent behind the sidebar. */
+:root[data-vibrancy='on'],
 :root[data-vibrancy='on'] body {
+  /* app.html paints html opaque for the first frame (launch, no flash); html's colour fills the whole canvas, so
+     it has to go too or the window's Mica / vibrancy never shows. The content area (main) stays opaque. */
   background: transparent;
 }
 

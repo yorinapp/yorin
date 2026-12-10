@@ -41,7 +41,7 @@
   void covers.load();
 </script>
 
-<Page title="Home" eyebrow="{greeting} · Novels">
+<Page title="Home" eyebrow="{greeting} · Books">
   {#snippet actions()}
     <Button variant="secondary" icon="upload" onclick={() => void importEpubs()}>Import a book</Button>
     <Button variant="mode" icon="puzzle" onclick={() => goto('/sources?kind=novels')}>Sources</Button>

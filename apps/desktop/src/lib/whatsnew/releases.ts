@@ -21,6 +21,34 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    id: '2026-12-desktop-0.1.18',
+    version: '0.1.18',
+    title: 'Glass',
+    date: 'December 2026',
+    highlights: [
+      {
+        icon: 'palette',
+        color: 'indigo',
+        title: 'A glass sidebar on Windows 11 and macOS',
+        detail:
+          'The sidebar is now frosted glass, so your desktop shows softly through: Acrylic on Windows 11, the system sidebar material on macOS. Turn it off in Settings › Appearance › Translucent sidebar.',
+      },
+      {
+        icon: 'monitor',
+        color: 'green',
+        title: 'The close button works again on Windows',
+        detail: 'Clicking the close button closes Yorin, as it should, instead of only Quit in the tray.',
+      },
+      {
+        icon: 'novels',
+        color: 'orange',
+        title: 'Novels is now Books',
+        detail:
+          'The section is called Books everywhere: web novels, light novels, EPUBs and classics, all in one place. Nothing else changes.',
+      },
+    ],
+  },
+  {
     id: '2026-12-desktop-0.1.17',
     version: '0.1.17',
     title: 'Novels',

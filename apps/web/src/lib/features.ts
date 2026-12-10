@@ -16,9 +16,7 @@ export const platforms = [
   { id: 'ios', label: 'iPhone & iPad', short: 'iPhone', icon: 'phone' },
   { id: 'android', label: 'Android', short: 'Android', icon: 'phone' },
   { id: 'androidTv', label: 'Android TV', short: 'TV', icon: 'tv' },
-  { id: 'mac', label: 'Mac', short: 'Mac', icon: 'monitor' },
-  { id: 'windows', label: 'Windows', short: 'Windows', icon: 'monitor' },
-  { id: 'linux', label: 'Linux', short: 'Linux', icon: 'monitor' },
+  { id: 'desktop', label: 'Desktop', short: 'Desktop', icon: 'monitor' },
 ] as const satisfies readonly { id: string; label: string; short: string; icon: IconName }[];
 
 export type PlatformId = (typeof platforms)[number]['id'];
@@ -30,17 +28,14 @@ export const statusLabels: Record<Status, string> = {
 };
 
 /**
- * Where a feature is. `desktop` covers Mac, Windows and Linux (one app); `tv` defaults to `android`, since Android
- * TV runs the Android app with its own TV interface. `mac`, `windows` and `linux` override `desktop` for one OS.
+ * Where a feature is. `desktop` covers Mac, Windows and Linux (one app, one column on the site); `tv` defaults to
+ * `android`, since Android TV runs the Android app with its own TV interface.
  */
 type On = {
   ios: Status;
   android: Status;
   tv?: Status;
   desktop: Status;
-  mac?: Status;
-  windows?: Status;
-  linux?: Status;
 };
 
 export type Feature = {
@@ -342,19 +337,19 @@ export const areas: Area[] = [
   },
   {
     id: 'novels',
-    title: 'Novels',
+    title: 'Books',
     icon: 'book',
     text: 'Web novels, light novels and books, with their own library and a calm reader.',
     features: [
       {
         id: 'novel-sources',
-        name: 'Novel sources',
+        name: 'Book sources',
         text: 'Add the LNReader plugin repositories you choose, then browse, search and add novels from them.',
         on: { ios: Y, android: Y, tv: N, desktop: Y },
       },
       {
         id: 'novel-reader',
-        name: 'Novel reader',
+        name: 'Book reader',
         text: 'Paged or scrolling text with your choice of font, size, spacing, margins and paper, sepia, night or black pages. It picks up where you left off.',
         on: { ios: Y, android: Y, tv: N, desktop: Y },
       },
@@ -384,13 +379,13 @@ export const areas: Area[] = [
       },
       {
         id: 'novel-tracking',
-        name: 'Novel tracking',
+        name: 'Book tracking',
         text: 'Track light novels on AniList and MyAnimeList and books on Hardcover, and import your lists.',
         on: { ios: Y, android: Y, tv: N, desktop: Y },
       },
       {
         id: 'novel-sync',
-        name: 'Novels in backups and sync',
+        name: 'Books in backups and sync',
         text: 'Novels, reading positions and reader settings are kept in backups and synced across your devices.',
         on: { ios: Y, android: Y, tv: N, desktop: Y },
       },
@@ -511,6 +506,12 @@ export const areas: Area[] = [
         on: all,
       },
       {
+        id: 'account-setup',
+        name: 'Set up from your account',
+        text: 'Sign in on a new device and it gets your repositories, sources, add-ons, servers and plugins too. Skip any of them on one device.',
+        on: all,
+      },
+      {
         id: 'account-sync',
         name: 'Sync between devices',
         text: 'Library and progress stay in step across your phone, TV and computer.',
@@ -616,12 +617,8 @@ export function statusOn(f: Feature, p: PlatformId): Status {
       return o.android;
     case 'androidTv':
       return o.tv ?? o.android;
-    case 'mac':
-      return o.mac ?? o.desktop;
-    case 'windows':
-      return o.windows ?? o.desktop;
-    case 'linux':
-      return o.linux ?? o.desktop;
+    case 'desktop':
+      return o.desktop;
   }
 }
 

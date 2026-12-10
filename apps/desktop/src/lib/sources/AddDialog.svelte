@@ -319,7 +319,7 @@
     'Stremio add-ons',
     'Aidoku lists',
     'Nuvio and SkyStream repos',
-    'Novel plugin lists',
+    'Book plugin lists',
     'OPDS book servers',
     'Jellyfin and Emby',
     'Suwayomi',

@@ -1,7 +1,7 @@
 /**
- * Every work that appears in the site's app screenshots (static/shots). Screenshots may only show works listed
- * here: public domain, or under a Creative Commons licence that allows it. Keep this in sync with
- * scripts/gen-shots.mjs.
+ * Every work that appears on the site: in the app screenshots (static/shots), as cover and poster art on the home page
+ * (static/covers) and in the book list. Only public-domain works, or ones under a Creative Commons licence that allows
+ * it, may appear. Keep this in sync with scripts/gen-shots.mjs and scripts/gen-covers.mjs.
  */
 export type Credit = {
   title: string;
@@ -138,6 +138,132 @@ export const credits: { group: string; items: Credit[] }[] = [
         licence: 'CC BY 3.0',
         licenceUrl: ccBy('3.0'),
         url: 'https://www.caminandes.com',
+      },
+    ],
+  },
+  {
+    group: 'Books (Project Gutenberg)',
+    items: [
+      {
+        title: 'Alice’s Adventures in Wonderland',
+        year: '1865',
+        author: 'Lewis Carroll',
+        licence: 'Public domain',
+        licenceUrl: null,
+        url: 'https://www.gutenberg.org/ebooks/11',
+        note: 'Book covers in the screenshots are the ones Project Gutenberg generates for its public-domain editions.',
+      },
+      {
+        title: 'Frankenstein; or, The Modern Prometheus',
+        year: '1818',
+        author: 'Mary Wollstonecraft Shelley',
+        licence: 'Public domain',
+        licenceUrl: null,
+        url: 'https://www.gutenberg.org/ebooks/84',
+      },
+      {
+        title: 'Pride and Prejudice',
+        year: '1813',
+        author: 'Jane Austen',
+        licence: 'Public domain',
+        licenceUrl: null,
+        url: 'https://www.gutenberg.org/ebooks/1342',
+      },
+      {
+        title: 'The Time Machine',
+        year: '1895',
+        author: 'H. G. Wells',
+        licence: 'Public domain',
+        licenceUrl: null,
+        url: 'https://www.gutenberg.org/ebooks/35',
+      },
+      {
+        title: 'Treasure Island',
+        year: '1883',
+        author: 'Robert Louis Stevenson',
+        licence: 'Public domain',
+        licenceUrl: null,
+        url: 'https://www.gutenberg.org/ebooks/120',
+      },
+      {
+        title: 'Wuthering Heights',
+        year: '1847',
+        author: 'Emily Brontë',
+        licence: 'Public domain',
+        licenceUrl: null,
+        url: 'https://www.gutenberg.org/ebooks/768',
+      },
+      {
+        title: 'The Adventures of Sherlock Holmes',
+        year: '1892',
+        author: 'Arthur Conan Doyle',
+        licence: 'Public domain',
+        licenceUrl: null,
+        url: 'https://www.gutenberg.org/ebooks/1661',
+      },
+      {
+        title: 'The Picture of Dorian Gray',
+        year: '1890',
+        author: 'Oscar Wilde',
+        licence: 'Public domain',
+        licenceUrl: null,
+        url: 'https://www.gutenberg.org/ebooks/174',
+      },
+      {
+        title: 'Dracula',
+        year: '1897',
+        author: 'Bram Stoker',
+        licence: 'Public domain',
+        licenceUrl: null,
+        url: 'https://www.gutenberg.org/ebooks/345',
+      },
+      {
+        title: 'Moby Dick; or, The Whale',
+        year: '1851',
+        author: 'Herman Melville',
+        licence: 'Public domain',
+        licenceUrl: null,
+        url: 'https://www.gutenberg.org/ebooks/2701',
+      },
+      {
+        title: 'Narrative of the Life of Frederick Douglass',
+        year: '1845',
+        author: 'Frederick Douglass',
+        licence: 'Public domain',
+        licenceUrl: null,
+        url: 'https://www.gutenberg.org/ebooks/23',
+      },
+      {
+        title: 'The Hound of the Baskervilles',
+        year: '1902',
+        author: 'Arthur Conan Doyle',
+        licence: 'Public domain',
+        licenceUrl: null,
+        url: 'https://www.gutenberg.org/ebooks/2852',
+      },
+      {
+        title: 'A Tale of Two Cities',
+        year: '1859',
+        author: 'Charles Dickens',
+        licence: 'Public domain',
+        licenceUrl: null,
+        url: 'https://www.gutenberg.org/ebooks/98',
+      },
+      {
+        title: 'The Complete Works of William Shakespeare',
+        year: '1623',
+        author: 'William Shakespeare',
+        licence: 'Public domain',
+        licenceUrl: null,
+        url: 'https://www.gutenberg.org/ebooks/100',
+      },
+      {
+        title: 'Romeo and Juliet',
+        year: '1597',
+        author: 'William Shakespeare',
+        licence: 'Public domain',
+        licenceUrl: null,
+        url: 'https://www.gutenberg.org/ebooks/1513',
       },
     ],
   },

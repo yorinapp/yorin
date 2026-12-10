@@ -204,7 +204,7 @@
 
 <Page
   title={server?.name ?? 'Book server'}
-  eyebrow="Novels · Book server"
+  eyebrow="Books · Book server"
   subtitle={server ? maskedUrl(server.url) : undefined}
 >
   {#snippet actions()}

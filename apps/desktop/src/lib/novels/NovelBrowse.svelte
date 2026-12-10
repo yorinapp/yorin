@@ -140,7 +140,7 @@
 
 <Page
   title={source?.name ?? 'Source'}
-  eyebrow="Novels"
+  eyebrow="Books"
   subtitle={source ? [source.site, source.lang].filter(Boolean).join(' · ') : undefined}
 >
   {#snippet actions()}

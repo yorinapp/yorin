@@ -426,7 +426,7 @@
       ? novelStore.categories.find((c) => c.id === novel!.categoryIds[0])?.name
       : undefined,
   );
-  const pageTitle = $derived(novel?.title ?? 'Novel');
+  const pageTitle = $derived(novel?.title ?? 'Book');
 
   // ── Details from catalogs ─────────────────────────────────────────────────────────────────────
   // One request per catalog when nothing is cached; a fresh cache asks nothing. A stale cache shows at once and is

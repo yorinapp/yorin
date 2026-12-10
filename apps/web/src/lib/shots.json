@@ -1,86 +1,605 @@
 {
   "android-library-manga": {
     "width": 1080,
-    "height": 2400,
-    "widths": [360, 720],
-    "alt": "Yorin on Android: the manga library with Pepper&Carrot and Little Nemo in Slumberland"
+    "height": 2220,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on Android: the manga library"
   },
   "android-library-movies": {
     "width": 1080,
-    "height": 2400,
-    "widths": [360, 720],
-    "alt": "Yorin on Android: the Movies & TV library with Continue watching and Blender open movies"
+    "height": 2220,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on Android: the movies and TV library"
   },
   "android-manga": {
     "width": 1080,
     "height": 2400,
-    "widths": [360, 720],
+    "widths": [
+      360,
+      720
+    ],
     "alt": "Yorin on Android: the Pepper&Carrot series page with chapters"
   },
   "android-reader-strip": {
     "width": 1080,
     "height": 2400,
-    "widths": [360, 720],
+    "widths": [
+      360,
+      720
+    ],
     "alt": "Yorin on Android: reading Pepper&Carrot episode 2 in long-strip mode"
   },
   "android-reader-paged": {
     "width": 1080,
     "height": 2400,
-    "widths": [360, 720],
+    "widths": [
+      360,
+      720
+    ],
     "alt": "Yorin on Android: the paged reader with its page slider and tools"
   },
   "android-movie": {
     "width": 1080,
     "height": 2400,
-    "widths": [360, 720],
+    "widths": [
+      360,
+      720
+    ],
     "alt": "Yorin on Android: the movie page for Sintel with Play, tracking and details"
   },
   "android-player": {
     "width": 2400,
     "height": 1080,
-    "widths": [640, 1280],
+    "widths": [
+      640,
+      1280
+    ],
     "alt": "Yorin’s player on Android playing Big Buck Bunny with subtitles"
   },
   "android-tracking": {
     "width": 1080,
     "height": 1200,
-    "widths": [480, 960],
+    "widths": [
+      480,
+      960
+    ],
     "alt": "Tracking on a movie page: sign in to Trakt or Simkl to track it"
   },
   "android-addons": {
     "width": 1080,
     "height": 850,
-    "widths": [480, 960],
+    "widths": [
+      480,
+      960
+    ],
     "alt": "Stremio add-ons in Yorin: Cinemeta, OpenSubtitles and a test add-on, each with a switch"
   },
   "android-backups": {
     "width": 1080,
     "height": 900,
-    "widths": [480, 960],
+    "widths": [
+      480,
+      960
+    ],
     "alt": "Backup and restore in Yorin’s settings, with automatic backups"
   },
   "desktop-home": {
     "width": 2880,
     "height": 1800,
-    "widths": [800, 1600],
+    "widths": [
+      800,
+      1600
+    ],
     "alt": "Yorin for desktop (in development): Home with Spring and a Continue row across modes"
   },
   "desktop-continue": {
     "width": 2340,
     "height": 560,
-    "widths": [640, 1280],
+    "widths": [
+      640,
+      1280
+    ],
     "alt": "Continue across all modes: Spring, Little Nemo in Slumberland, Caminandes and Sprite Fright"
   },
   "desktop-anime": {
     "width": 2408,
     "height": 1000,
-    "widths": [480, 960],
+    "widths": [
+      480,
+      960
+    ],
     "alt": "Anime mode on desktop: Spring, a Blender open movie, ready to resume"
   },
   "desktop-manga": {
     "width": 2880,
     "height": 1800,
-    "widths": [800, 1600],
+    "widths": [
+      800,
+      1600
+    ],
     "alt": "Yorin for desktop (in development): the Pepper&Carrot page in the light theme"
+  },
+  "desktop-library-manga": {
+    "width": 2880,
+    "height": 1800,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin for desktop: the Manga library"
+  },
+  "desktop-browse-manga": {
+    "width": 2880,
+    "height": 1800,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin for desktop: Manga: browsing and discovering"
+  },
+  "desktop-title-manga": {
+    "width": 2880,
+    "height": 1800,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin for desktop: a Manga title page"
+  },
+  "desktop-read-manga": {
+    "width": 2880,
+    "height": 1800,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin for desktop: the Manga reader"
+  },
+  "desktop-library-anime": {
+    "width": 2880,
+    "height": 1800,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin for desktop: the Anime library"
+  },
+  "desktop-browse-anime": {
+    "width": 2880,
+    "height": 1800,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin for desktop: Anime: browsing and discovering"
+  },
+  "desktop-title-anime": {
+    "width": 2880,
+    "height": 1800,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin for desktop: a Anime title page"
+  },
+  "desktop-read-anime": {
+    "width": 2880,
+    "height": 1800,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin for desktop: the Anime player"
+  },
+  "desktop-library-movies": {
+    "width": 2880,
+    "height": 1800,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin for desktop: the Movies & TV library"
+  },
+  "desktop-browse-movies": {
+    "width": 2880,
+    "height": 1800,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin for desktop: Movies & TV: browsing and discovering"
+  },
+  "desktop-title-movies": {
+    "width": 2880,
+    "height": 1800,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin for desktop: a Movies & TV title page"
+  },
+  "desktop-read-movies": {
+    "width": 2880,
+    "height": 1800,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin for desktop: the Movies & TV player"
+  },
+  "desktop-library-novels": {
+    "width": 2880,
+    "height": 1800,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin for desktop: the Books library"
+  },
+  "desktop-browse-novels": {
+    "width": 2880,
+    "height": 1800,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin for desktop: Books: browsing and discovering"
+  },
+  "desktop-title-novels": {
+    "width": 2880,
+    "height": 1800,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin for desktop: a Books title page"
+  },
+  "desktop-read-novels": {
+    "width": 2880,
+    "height": 1800,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin for desktop: the Books reader"
+  },
+  "desktop-setup": {
+    "width": 1640,
+    "height": 380,
+    "widths": [
+      640,
+      1280
+    ],
+    "alt": "Settings › Account: Sync sources and extensions, and Set up from your account with 14 of 17 ready"
+  },
+  "desktop-continue-on-settings": {
+    "width": 1640,
+    "height": 270,
+    "widths": [
+      640,
+      1280
+    ],
+    "alt": "Settings › Account: Share what I’m playing with my devices, and Show what my other devices are playing"
+  },
+  "ios-library-manga": {
+    "width": 1206,
+    "height": 2622,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on iPhone: the manga library"
+  },
+  "ios-browse-manga": {
+    "width": 1206,
+    "height": 2622,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on iPhone: browsing and discovering manga"
+  },
+  "ios-title-manga": {
+    "width": 1206,
+    "height": 2622,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on iPhone: a manga title page"
+  },
+  "ios-read-manga": {
+    "width": 1206,
+    "height": 2622,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on iPhone: the manga reader"
+  },
+  "ios-library-novels": {
+    "width": 1206,
+    "height": 2622,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on iPhone: the novels library"
+  },
+  "ios-browse-novels": {
+    "width": 1206,
+    "height": 2622,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on iPhone: browsing and discovering novels"
+  },
+  "ios-title-novels": {
+    "width": 1206,
+    "height": 2622,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on iPhone: a novels title page"
+  },
+  "ios-read-novels": {
+    "width": 1206,
+    "height": 2622,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on iPhone: the novel reader"
+  },
+  "ios-library-anime": {
+    "width": 1206,
+    "height": 2622,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on iPhone: the anime library"
+  },
+  "ios-read-anime": {
+    "width": 2622,
+    "height": 1206,
+    "widths": [
+      640,
+      1280
+    ],
+    "alt": "Yorin on iPhone: the player"
+  },
+  "android-browse-manga": {
+    "width": 1080,
+    "height": 2220,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on Android: browsing and discovering manga"
+  },
+  "android-title-manga": {
+    "width": 1080,
+    "height": 2220,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on Android: a manga title page"
+  },
+  "android-read-manga": {
+    "width": 1080,
+    "height": 2220,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on Android: the manga reader"
+  },
+  "android-library-novels": {
+    "width": 1080,
+    "height": 2220,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on Android: the novels library"
+  },
+  "android-browse-novels": {
+    "width": 1080,
+    "height": 2220,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on Android: browsing and discovering novels"
+  },
+  "android-title-novels": {
+    "width": 1080,
+    "height": 2220,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on Android: a novels title page"
+  },
+  "android-read-novels": {
+    "width": 1080,
+    "height": 2220,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on Android: the novel reader"
+  },
+  "android-browse-movies": {
+    "width": 1080,
+    "height": 2220,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on Android: browsing and discovering movies and TV"
+  },
+  "android-title-movies": {
+    "width": 1080,
+    "height": 2220,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on Android: a movies and TV title page"
+  },
+  "android-read-movies": {
+    "width": 2220,
+    "height": 1080,
+    "widths": [
+      640,
+      1280
+    ],
+    "alt": "Yorin on Android: the player"
+  },
+  "android-library-anime": {
+    "width": 1080,
+    "height": 2220,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on Android: the anime library"
+  },
+  "android-title-anime": {
+    "width": 1080,
+    "height": 2220,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on Android: a anime title page"
+  },
+  "android-read-anime": {
+    "width": 2220,
+    "height": 1080,
+    "widths": [
+      640,
+      1280
+    ],
+    "alt": "Yorin on Android: the player"
+  },
+  "tv-home": {
+    "width": 1920,
+    "height": 1080,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin on Android TV: the home screen with Continue and your libraries"
+  },
+  "tv-title-anime": {
+    "width": 1920,
+    "height": 1080,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin on Android TV: an anime title page with episodes"
+  },
+  "ios-library-movies": {
+    "width": 1206,
+    "height": 2622,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on iPhone: the movies and TV library"
+  },
+  "ios-browse-movies": {
+    "width": 1206,
+    "height": 2622,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on iPhone: browsing and discovering movies and TV"
+  },
+  "ios-title-movies": {
+    "width": 1206,
+    "height": 2622,
+    "widths": [
+      360,
+      720
+    ],
+    "alt": "Yorin on iPhone: a movies and TV title page"
+  },
+  "ios-read-movies": {
+    "width": 2622,
+    "height": 1206,
+    "widths": [
+      640,
+      1280
+    ],
+    "alt": "Yorin on iPhone: the player"
+  },
+  "tv-library-anime": {
+    "width": 1920,
+    "height": 1080,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin on Android TV: the anime library"
+  },
+  "tv-read-anime": {
+    "width": 1920,
+    "height": 1080,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin on Android TV: the player"
+  },
+  "tv-library-movies": {
+    "width": 1920,
+    "height": 1080,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin on Android TV: the movies and TV library"
+  },
+  "tv-browse-movies": {
+    "width": 1920,
+    "height": 1080,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin on Android TV: browsing movies and TV"
+  },
+  "tv-title-movies": {
+    "width": 1920,
+    "height": 1080,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin on Android TV: a movies and TV title page"
+  },
+  "tv-read-movies": {
+    "width": 1920,
+    "height": 1080,
+    "widths": [
+      800,
+      1600
+    ],
+    "alt": "Yorin on Android TV: the player"
   }
 }

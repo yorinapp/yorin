@@ -21,21 +21,17 @@ describe('features data', () => {
       for (const p of platforms) expect(statuses, `${f.id}/${p.id}`).toContain(statusOn(f, p.id));
   });
 
-  it('expands desktop to mac, windows and linux, and tv defaults to android', () => {
+  it('has one desktop column, and tv defaults to android', () => {
     const f: Feature = {
       id: 'x',
       name: 'x',
       text: 'x',
       on: { ios: 'no', android: 'soon', desktop: 'available' },
     };
-    expect(statusOn(f, 'mac')).toBe('available');
-    expect(statusOn(f, 'windows')).toBe('available');
-    expect(statusOn(f, 'linux')).toBe('available');
+    expect(statusOn(f, 'desktop')).toBe('available');
     expect(statusOn(f, 'androidTv')).toBe('soon');
-    const g: Feature = { ...f, on: { ...f.on, tv: 'no', linux: 'soon' } };
+    const g: Feature = { ...f, on: { ...f.on, tv: 'no' } };
     expect(statusOn(g, 'androidTv')).toBe('no');
-    expect(statusOn(g, 'linux')).toBe('soon');
-    expect(statusOn(g, 'mac')).toBe('available');
   });
 
   it('keeps internals and the social build out of the text', () => {

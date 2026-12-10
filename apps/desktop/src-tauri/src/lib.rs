@@ -31,6 +31,7 @@ use tauri_specta::{collect_commands, Builder};
 pub fn specta_builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new().commands(collect_commands![
         commands::app_info::<tauri::Wry>,
+        window_glass,
         commands::settings_load::<tauri::Wry>,
         commands::settings_save::<tauri::Wry>,
         player::player_support,
@@ -456,6 +457,7 @@ pub fn run() {
             });
         })
         .manage(player::PlayerState::default())
+        .manage(GlassState::default())
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             match_launch_background(app);
@@ -612,9 +614,10 @@ fn init_background(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
 /// The window's colour before the webview paints: night (`backgroundColor` in tauri.conf.json), or the light
 /// cream when the system is light, so the launch intro (LaunchIntro.svelte) starts without a flash.
-/// Windows keeps its transparent Mica window.
+/// Windows and macOS keep their transparent window instead: the effect (Mica, vibrancy) is the backdrop, the page
+/// paints its own opaque colour over it until `data-vibrancy` turns on (app.html, app.css).
 fn match_launch_background(app: &tauri::App) {
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "linux")]
     {
         use tauri::{window::Color, Manager, Theme};
         let Some(window) = app.get_webview_window("main") else {
@@ -624,32 +627,82 @@ fn match_launch_background(app: &tauri::App) {
             let _ = window.set_background_color(Some(Color(0xF6, 0xF1, 0xE6, 0xFF)));
         }
     }
-    #[cfg(target_os = "windows")]
+    #[cfg(not(target_os = "linux"))]
     let _ = app;
 }
 
-/// Translucent sidebar: Windows 11 Mica. macOS and Linux keep a solid window: a transparent WKWebView window
-/// flickered in tiles of solid colour behind the content on macOS, so vibrancy is off there until it's solved.
+/// Whether the main window really got a translucent backdrop. The webview asks (`window_glass`) before it makes
+/// the page transparent, so Windows 10 (no Mica) and Linux keep the solid look instead of a see-through window.
+#[derive(Default)]
+struct GlassState(std::sync::atomic::AtomicBool);
+
+/// `true` when the main window's Mica (Windows 11) or vibrancy (macOS) is applied.
+#[tauri::command]
+#[specta::specta]
+fn window_glass(state: tauri::State<'_, GlassState>) -> bool {
+    state.0.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Translucent sidebar. Windows 11: Acrylic, the see-through blur of what's behind the window (Mica only tints with
+/// the wallpaper and reads as solid); Windows draws it flat while the window is inactive. macOS: an NSVisualEffectView with the
+/// Sidebar material under the webview. The result is logged: Tauri's own `set_effects` swallows it. Anything else,
+/// or a failure (Windows 10 has no Mica), leaves `GlassState` false and the page solid.
 fn apply_window_effects(app: &tauri::App) {
+    use tauri::Manager;
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    // Acrylic only on Windows 11: Windows 10's Acrylic lags while the window moves, and a transparent window
+    // without a working backdrop shows black there.
     #[cfg(target_os = "windows")]
-    {
-        use tauri::{
-            window::{Effect, EffectState, EffectsBuilder},
-            Manager,
-        };
-        let Some(window) = app.get_webview_window("main") else {
-            return;
-        };
-        let effect = Effect::Mica;
-        let _ = window.set_effects(
-            EffectsBuilder::new()
-                .effect(effect)
-                .state(EffectState::FollowsWindowActiveState)
-                .build(),
-        );
+    let result = if windows_build() >= 22000 {
+        window_vibrancy::apply_acrylic(&window, None).map_err(|e| e.to_string())
+    } else {
+        Err(format!("Windows build {} has no Acrylic", windows_build()))
+    };
+    #[cfg(target_os = "macos")]
+    let result = window_vibrancy::apply_vibrancy(
+        &window,
+        window_vibrancy::NSVisualEffectMaterial::Sidebar,
+        Some(window_vibrancy::NSVisualEffectState::FollowsWindowActiveState),
+        None,
+    )
+    .map_err(|e| e.to_string());
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let result: Result<(), String> = {
+        let _ = &window;
+        Err("no window effects on this platform".into())
+    };
+    match result {
+        Ok(()) => {
+            app.state::<GlassState>()
+                .0
+                .store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        Err(e) => tracing::warn!("window effect not applied, the window stays solid: {e}"),
     }
-    #[cfg(not(target_os = "windows"))]
-    let _ = app;
+}
+
+/// The Windows build number (22000 and later is Windows 11), from the registry; 0 when unknown.
+#[cfg(target_os = "windows")]
+fn windows_build() -> u32 {
+    use std::os::windows::process::CommandExt;
+    let out = std::process::Command::new("reg")
+        .args([
+            "query",
+            r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion",
+            "/v",
+            "CurrentBuildNumber",
+        ])
+        .creation_flags(0x0800_0000) // CREATE_NO_WINDOW: no console flashes
+        .output();
+    let text = out
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_default();
+    text.split_whitespace()
+        .filter_map(|w| w.parse::<u32>().ok())
+        .max()
+        .unwrap_or(0)
 }
 
 #[cfg(test)]

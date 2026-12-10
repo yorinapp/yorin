@@ -6,8 +6,8 @@ requests at runtime (fonts and images are self-hosted).
 
 | Route | Content |
 | --- | --- |
-| `/` | Hero, the three modes, features, Yorin account, platforms, open source, FAQ |
-| `/download` | "Reinstall once" note, iPhone (SideStore), Android phone/TV APKs and Obtainium, Mac/Windows/Linux, latest notes |
+| `/` | Hero, the four sections (manga, anime, movies & TV, novels), the device showcase, feature tiles, platforms, how it works, FAQ |
+| `/download` | One card for the visitor's device (files, QR code, steps), "Other platforms", the header's Download button opens a popover for the visitor's device |
 | `/changelog` | Release notes from the iOS, Android and desktop repos in one timeline, filterable by platform |
 | `/guides/suwayomi` | Setting up a Suwayomi server for Android extensions (linked from the apps' Add server screens) |
 | `/privacy`, `/legal` | Privacy and disclaimer |
@@ -77,6 +77,21 @@ No real account names, emails or tracker usernames.
 | --- | --- | --- |
 | `android/*.png` | 1080×2400 (player 2400×1080) | Plain debug build (`-Pshiori.social=false`) on a Pixel 7 AVD, demo-mode status bar at 9:30. Pepper&Carrot (peppercarrot.com, low-res pages) and Little Nemo (Commons) in `/sdcard/Mihon/local`; Blender films seeded into `media.db` as Cinemeta entries (`movie/tt…`) and played through the debug fixture add-on. |
 | `desktop/*.png` | 2880×1800 (1440×900 @2x) | `apps/desktop` in the browser on its mock data, with covers swapped in for the capture only (not committed); `/dev/player?src=hls&engine=hls.js` for the player. |
+
+### Showcase captures (names)
+
+The home page's "See it on your device" picks `<platform>-<screen>-<section>` from `src/lib/shots.json`
+(`src/lib/showcase.ts`): platform `ios | android | tv | desktop` (Mac, Windows and Linux are one `desktop` app), screen
+`library | browse | title | read`, section `manga | anime | movies | novels`, e.g. `ios-library-manga`,
+`desktop-read-novels`. A missing one falls back to the closest capture of that platform (then to another app, with a
+visible note), so a new capture only needs an entry in `scripts/gen-shots.mjs` and `pnpm shots`. Existing captures
+answer to their old names through `aliases` in `showcase.ts`. Desktop captures (`desktop-<screen>-<section>`, dark, no
+native window: `WindowFrame` draws it) come from `<dir>/desktop/<section>-<library|browse|title|reader|player>-dark.png`;
+`pnpm shots` skips entries whose raw file is missing and keeps their existing output.
+
+### Hero and sky
+
+The hero is a constellation of six type tiles orbiting the crescent (CSS only: an animated `--a` angle, see `src/routes/+page.svelte`); each tile links to `#showcase` and picks its section. Type icons (`TypeIcon.svelte`) and the night-sky background (`NightSky.svelte`) are our own SVG artwork.
 
 ### iPhone screenshots (not taken yet)
 

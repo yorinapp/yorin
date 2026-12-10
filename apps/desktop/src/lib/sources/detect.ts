@@ -134,7 +134,7 @@ export function kindLabel(kind: LinkKind): string {
     case 'mediaRepo':
       return 'Anime and movie repo';
     case 'novelRepo':
-      return 'Novel plugin repo';
+      return 'Book plugin repo';
     case 'nuvioRepo':
       return 'Nuvio repo';
     case 'skystreamRepo':

@@ -109,7 +109,7 @@
       t.kinds.includes('manga') ? 'Manga' : null,
       t.kinds.includes('anime') ? 'Anime' : null,
       t.kinds.includes('tv') ? 'Movies & TV' : null,
-      t.kinds.includes('novel') ? (t.kinds.length === 1 ? 'Books' : 'Novels') : null,
+      t.kinds.includes('novel') ? 'Books' : null,
     ]
       .filter(Boolean)
       .join(' · ');

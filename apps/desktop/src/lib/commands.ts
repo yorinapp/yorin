@@ -177,7 +177,7 @@ export function buildCommands(): Command[] {
         id: `novel-${e.id}`,
         group: 'Library' as const,
         label: e.title,
-        hint: 'Novel',
+        hint: 'Book',
         icon: 'novels',
         keywords: [e.title, e.author].filter(Boolean).join(' '),
         thumb: e.coverUrl,
@@ -190,7 +190,7 @@ export function buildCommands(): Command[] {
           id: 'act-novel-import',
           group: 'Actions',
           label: 'Import an EPUB or PDF',
-          hint: 'Novels',
+          hint: 'Books',
           icon: 'novels',
           keywords: 'book add novel file',
           run: () => void importEpubs(),
@@ -198,8 +198,8 @@ export function buildCommands(): Command[] {
         {
           id: 'act-novel-repo',
           group: 'Actions',
-          label: 'Add a novel plugin repo',
-          hint: 'Novels',
+          label: 'Add a book plugin repo',
+          hint: 'Books',
           icon: 'globe',
           keywords: 'source plugin repository light web novels',
           run: ({ goto }) => {

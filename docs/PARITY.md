@@ -83,6 +83,7 @@ are planned only in Friends-build work.
 | Folder sync ("Shiori Sync" folder) | `folder-sync` | ✅ `App/Sync` | ✅ `feature-sync`, `app/.../mihon/feature/foldersync` (Settings › Data and storage › Folder sync) | ✅ `src-tauri/src/sync.rs` | ➖ | `docs/ANDROID_FOLDER_SYNC.md` |
 | Yorin account: QR sign-in, devices (both builds) | – | ✅ `App/Account` | ✅ `mihon/feature/account` | ✅ `src/lib/account` | ➖ | |
 | Account sync (Yorin account) | `sync/merge-cases.json` | ✅ `App/Account/AccountController.swift` | ✅ `feature-account/…/SyncEngine.kt` | ✅ `src-tauri/src/account.rs` | ➖ | |
+| Set up from your account (a new device gets your repositories, sources, add-ons, servers and plugins; skip any row per device) | – | ✅ | ✅ (phone and TV) | ✅ | ➖ | `docs/setup-sync.md`; listed on yorin.app/features |
 | Continue on another device (handoff hint) | – | ✅ `App/Sync/Continuity.swift` (Handoff) | ✅ `mihon/feature/foldersync/ContinueElsewhere.kt` (manga and title pages) | ✅ `sync_hint` | ➖ | Android's TV title page has no hint yet |
 | Continue on (live: what plays or is read on your other devices, one tap resumes) | `continueOn` in `logic-cases.json` | ✅ `App/Account/ContinueOn` | ✅ `mihon/feature/account/continueon` (phone and TV) | ✅ `src-tauri/src/continue_on.rs`, `src/lib/continueOn` | ➖ | `docs/continue-on.md`; needs the `now_playing` migration live |
 | Device transfer / send to TV | – | ✅ `App/Settings/SendToTVView.swift` | ✅ `mihon/feature/transfer` | ➖ | ➖ | Not planned on desktop |
@@ -103,15 +104,15 @@ are planned only in Friends-build work.
 | Torrent streaming (opt-in) | – | ✅ `App/Media/Torrent` | ✅ `torrent-core` | ✅ `crates/yorin-torrent` (VPN check) | ➖ | |
 | Stream ranking | `logic-cases.json` → `ranker` (9 cases) | ✅ reference | ✅ (plus plugin-last and binge-group keys, neutral when streams carry neither) | ✅ `ranker.rs` + `sub_dub.rs` | ➖ | Plugin streams and binge groups are ordered outside the shared ranker (decision 2026-12-07) |
 
-## Novels
+## Books
 
 Web novels (LNReader plugins), light novels and books (EPUB, PDF, OPDS, Project Gutenberg); plan in
-`docs/NOVELS_PLAN.md`. Android TV has no Novels mode (➖ for TV). The shared runtime and reader are
+`docs/NOVELS_PLAN.md`. Android TV has no Books mode (➖ for TV). The shared runtime and reader are
 `shared/novel-runtime` and `shared/novel-reader`.
 
 | Feature | Contract | iOS | Android | Desktop | Web | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| Novels mode: library, title page, recents, search | `novels/ids.json` | ✅ `App/Novels` | ✅ `mihon/feature/novels/ui` | ✅ `src/lib/novels` | ➖ | Off by default (switch in Settings). TV ➖ |
+| Books mode: library, title page, recents, search | `novels/ids.json` | ✅ `App/Novels` | ✅ `mihon/feature/novels/ui` | ✅ `src/lib/novels` | ➖ | Off by default (switch in Settings). TV ➖ |
 | LNReader plugin repos, browse, filters, global search | `novels/plugins` | ✅ `Packages/MangaKit/Sources/NovelRuntime` | ✅ `mihon/feature/novels/runtime` | ✅ `crates/yorin-novel` | ➖ | Example plugins only in tests |
 | Reader (paged/scroll, themes, fonts, position restore) | `novels/blocks`, `novels/locator` | ✅ `App/Novels/NovelReaderView.swift` | ✅ `mihon/feature/novels/reader` | ✅ `src/lib/novels/NovelReader.svelte` | ➖ | Shared web reader `shared/novel-reader` |
 | Reader customisation (text, page, columns, colours, profiles, custom fonts, status line, auto-scroll) | `novels/reader/settings-cases.json` | ✅ `App/Novels/NovelReaderSettingsSheet.swift` | ✅ `mihon/feature/novels/reader/NovelReaderSettingsSheet.kt` | ✅ `src/lib/novels/ReaderSettingsPanel.svelte` | ➖ | Battery, volume keys, keep awake: phones only |
@@ -127,9 +128,9 @@ Web novels (LNReader plugins), light novels and books (EPUB, PDF, OPDS, Project 
 | Library updates, chapter downloads | – | ✅ `App/Novels/NovelRefresher.swift` | ✅ `mihon/feature/novels/update` | ✅ `src-tauri/src/novels` | ➖ | |
 | AniList / MyAnimeList novel tracking and import | – | ✅ `App/Novels/NovelTrackingManager.swift` | ✅ `mihon/feature/novels/tracking` | ✅ `crates/yorin-track` | ➖ | |
 | Hardcover tracker (books) | – | ✅ `App/Tracking/HardcoverTracker.swift` | ✅ `eu/kanade/tachiyomi/data/track/hardcover` | ✅ `crates/yorin-track/src/hardcover.rs` | ➖ | Personal token for now |
-| Novels in backups (7701–7703, reader settings) | `backup/novels_small` | ✅ | ✅ | ✅ | ➖ | |
-| Novels in account sync | `sync/novel-merge-cases.json` | ✅ | ✅ | ✅ | ➖ | Server migration `novel` kind to deploy |
-| Novels in folder sync | `docs/media-sync.md` | ✅ | ✅ `yorin/sync/NovelModel.kt` (`:feature-sync`) | ✅ | ➖ | |
+| Books in backups (7701–7703, reader settings) | `backup/novels_small` | ✅ | ✅ | ✅ | ➖ | |
+| Books in account sync | `sync/novel-merge-cases.json` | ✅ | ✅ | ✅ | ➖ | Server migration `novel` kind to deploy |
+| Books in folder sync | `docs/media-sync.md` | ✅ | ✅ `yorin/sync/NovelModel.kt` (`:feature-sync`) | ✅ | ➖ | |
 
 ## Player
 

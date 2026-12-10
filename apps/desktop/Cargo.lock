@@ -8273,7 +8273,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-account"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
@@ -8291,7 +8291,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-aidoku"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -8313,7 +8313,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-backup"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "flate2",
  "serde",
@@ -8325,7 +8325,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-browser-bridge"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "tauri",
  "tauri-plugin",
@@ -8334,7 +8334,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-core"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "chrono",
  "fancy-regex",
@@ -8344,7 +8344,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-db"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "rusqlite",
  "serde",
@@ -8355,7 +8355,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-desktop"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -8387,6 +8387,7 @@ dependencies = [
  "tokio-tungstenite",
  "tracing",
  "url",
+ "window-vibrancy",
  "yorin-account",
  "yorin-aidoku",
  "yorin-backup",
@@ -8415,7 +8416,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-downloads"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "bytes",
  "futures-util",
@@ -8432,7 +8433,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-html"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "fancy-regex",
  "html5ever",
@@ -8443,7 +8444,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-jellyfin"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "md-5",
  "serde",
@@ -8454,7 +8455,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-js"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -8472,7 +8473,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-media-core"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "serde",
  "serde_json",
@@ -8482,7 +8483,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-media-src"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "aes",
  "base64 0.22.1",
@@ -8504,7 +8505,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-net"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -8522,7 +8523,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-novel"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -8546,7 +8547,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-nuvio"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "base64 0.22.1",
  "futures-util",
@@ -8565,7 +8566,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-player"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "libloading 0.9.1",
  "objc2",
@@ -8585,7 +8586,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-shares"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "base64 0.22.1",
  "md-5",
@@ -8597,7 +8598,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-stremio"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "futures-util",
  "md-5",
@@ -8611,7 +8612,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-suwayomi"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "base64 0.22.1",
  "serde",
@@ -8622,7 +8623,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-sync"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "flate2",
  "serde",
@@ -8633,7 +8634,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-torbox"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "serde",
  "serde_json",
@@ -8643,7 +8644,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-torrent"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "anyhow",
  "libc",
@@ -8656,7 +8657,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-track"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",

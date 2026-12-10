@@ -147,8 +147,8 @@
             : scope === 'manga'
               ? 'Manga — your library and every source'
               : scope === 'novels'
-                ? 'Novels — your library and every installed plugin'
-                : 'Movies, shows, anime, manga and novels — your library and every source'}
+                ? 'Books — your library and every installed plugin'
+                : 'Movies, shows, anime, manga and books — your library and every source'}
         autofocus
         onkeydown={(e) => {
           if (e.key === 'Enter') {

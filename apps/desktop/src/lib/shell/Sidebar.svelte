@@ -385,6 +385,10 @@
   :global(:root[data-vibrancy='on']) .sidebar {
     background: var(--color-sidebar-glass);
   }
+  /* macOS: the vibrancy material is already a tinted blur, so only a light wash of the palette goes on top. */
+  :global(:root[data-vibrancy='on'][data-platform='macos']) .sidebar {
+    background: color-mix(in srgb, var(--color-sidebar) 30%, transparent);
+  }
   .collapsed {
     width: var(--layout-sidebarCollapsed);
   }

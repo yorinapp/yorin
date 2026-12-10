@@ -10,6 +10,7 @@
   import { isPopout } from '$lib/player/playback.svelte';
   import { openRoute, type NotificationRoute } from '$lib/shell/routes';
   import { keys } from '$lib/keys/scopes.svelte';
+  import { windowGlass } from '$lib/ipc';
   import { isTauri, platform } from '$lib/platform';
   import { settings } from '$lib/settings/settings.svelte';
   import { ui } from '$lib/stores/ui.svelte';
@@ -23,9 +24,24 @@
   void settings.init();
 
   $effect(() => settings.apply(root));
+  // Translucent sidebar only where the window really is translucent: Rust says so (`window_glass`) once Mica
+  // (Windows 11) or vibrancy (macOS) is applied; Windows 10 and Linux stay solid. The setting works live.
+  let glass = $state(false);
+  void windowGlass().then((v) => (glass = v));
   $effect(() => {
-    // Translucent sidebar only where the window really is translucent (Mica on Windows; off on macOS, see lib.rs).
-    root.dataset.vibrancy = isTauri && settings.value.translucency && platform === 'windows' ? 'on' : 'off';
+    root.dataset.vibrancy = glass && settings.value.translucency ? 'on' : 'off';
+  });
+
+  // The native backdrop follows the window's theme: a forced light/dark app theme sets it, so the material
+  // matches the palette instead of the system.
+  $effect(() => {
+    if (!isTauri || !glass) return;
+    const mode = settings.value.themeMode;
+    void import('@tauri-apps/api/window').then(({ getCurrentWindow }) =>
+      getCurrentWindow()
+        .setTheme(mode === 'system' ? null : mode)
+        .catch(() => {}),
+    );
   });
 
   // First run → welcome screens; after an update → What's new (once onboarding has settled).

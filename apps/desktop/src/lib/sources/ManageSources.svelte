@@ -541,7 +541,7 @@
         tabs: ['novels'],
         health: health({ hasUpdate: !!p?.hasUpdate }),
         meta: [langLabel(s.lang), `v${s.version}`].join(' · '),
-        subtitle: ['Novels', langLabel(s.lang), `v${s.version}`].join(' · '),
+        subtitle: ['Books', langLabel(s.lang), `v${s.version}`].join(' · '),
         about: [
           p ? `From ${novelRepos?.find((r) => r.url === p.repository)?.name ?? hostOf(p.repository)}` : '',
           s.site,
@@ -569,7 +569,7 @@
         tabs: ['novels'],
         health: health({ broken: b.reason }),
         meta: '',
-        subtitle: 'Novels',
+        subtitle: 'Books',
         about: [b.reason],
         href: null,
         fix: p
@@ -812,7 +812,7 @@
     } else if (n) {
       big = {
         title: n.name || hostOf(n.url),
-        subtitle: 'Novel plugin repo',
+        subtitle: 'Book plugin repo',
         items: novelAvailable(
           (novelCatalog?.plugins ?? []).filter((p) => sameRepo(p.repository, url)),
           novelRepos ?? [],
@@ -1276,7 +1276,7 @@
     ...kindModes.map((m) => ({ value: m.id as ManageTab, label: m.label, dot: `var(--mode-${m.id})` })),
     ...(novelsOn
       ? [
-          { value: 'novels' as ManageTab, label: 'Novels', dot: 'var(--mode-novels)' },
+          { value: 'novels' as ManageTab, label: 'Books', dot: 'var(--mode-novels)' },
           { value: 'books' as ManageTab, label: 'Books', dot: 'var(--sys-blue)' },
         ]
       : []),
