@@ -62,8 +62,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(sed -n 's/^ *MARKETING_VERSION: "\(.*\)"/\1/p' apps/ios/project.yml)
-          build=$(sed -n 's/^ *CURRENT_PROJECT_VERSION: //p' apps/ios/project.yml)
+          version=$(sed -n 's/^ *MARKETING_VERSION: "\(.*\)"/\1/p' apps/ios/project.yml | head -n1)
+          build=$(sed -n 's/^ *CURRENT_PROJECT_VERSION: //p' apps/ios/project.yml | head -n1)
           if [[ -z "$version" || -z "$build" ]]; then
             echo "::error::could not read MARKETING_VERSION / CURRENT_PROJECT_VERSION from apps/ios/project.yml"
             exit 1

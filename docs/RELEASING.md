@@ -40,12 +40,12 @@ anything is built or published.
 3. **Start the release** from the export clone (tags go on the exported commit), one tag per platform:
 
    ```sh
-   v=$(sed -n 's/^ *MARKETING_VERSION: "\(.*\)"/\1/p' apps/ios/project.yml)
-   b=$(sed -n 's/^ *CURRENT_PROJECT_VERSION: //p' apps/ios/project.yml)
+   v=$(sed -n 's/^ *MARKETING_VERSION: "\(.*\)"/\1/p' apps/ios/project.yml | head -n1)
+   b=$(sed -n 's/^ *CURRENT_PROJECT_VERSION: //p' apps/ios/project.yml | head -n1)
    git tag "ios-v$v-$b" && git push origin "ios-v$v-$b"
 
-   code=$(sed -n 's/^ *versionCode = //p' apps/android/app/build.gradle.kts)
-   name=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' apps/android/app/build.gradle.kts)
+   code=$(sed -n -E 's/^ *versionCode = (.* else )?([0-9]+)$/\2/p' apps/android/app/build.gradle.kts | head -n1)
+   name=$(sed -n -E 's/^ *versionName = (.* else )?"([^"]*)"$/\2/p' apps/android/app/build.gradle.kts | head -n1)
    git tag "android-v$name-$code" && git push origin "android-v$name-$code"
 
    d=$(jq -r .version apps/desktop/src-tauri/tauri.conf.json)
