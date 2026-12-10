@@ -112,7 +112,10 @@ struct SourceSheet: View {
                 .foregroundStyle(health.tone.dot)
             VStack(alignment: .leading, spacing: 2) {
                 Text(headline).font(.subheadline.weight(.semibold))
-                Text(detailLine).font(.footnote).foregroundStyle(.secondary)
+                // An empty Text still takes a line: a one-part message left a blank row under it.
+                if !detailLine.isEmpty {
+                    Text(detailLine).font(.footnote).foregroundStyle(.secondary)
+                }
             }
             Spacer(minLength: 8)
             if let action = health.action, action != .update {
@@ -258,26 +261,37 @@ struct SourceSheet: View {
             case .manga:
                 if let source = app.source(id: id), !source.preferenceDefinitions.isEmpty {
                     let definitions = source.preferenceDefinitions
+                    // The first two switches or pickers, drawn straight in the card like Pinned above; text fields and
+                    // multi-selects need the full page. (A Form per row nested a grouped list in the card and clipped it.)
+                    let preview = Array(definitions.filter(\.fitsInlineRow).prefix(2))
                     VStack(alignment: .leading, spacing: 0) {
                         SourcesSectionLabel("SOURCE SETTINGS")
                         VStack(spacing: 0) {
-                            ForEach(Array(definitions.prefix(2).enumerated()), id: \.offset) { index, definition in
+                            // The link only when the card leaves something out: "All 1 setting" under that one setting says nothing.
+                            let showsAll = preview.count == definitions.count
+                            ForEach(Array(preview.enumerated()), id: \.offset) { index, definition in
                                 if index > 0 {
                                     Divider().padding(.leading, 14)
                                 }
-                                Form { PreferenceRow(definition: definition, store: source.preferences) }
-                                    .scrollDisabled(true)
-                                    .frame(height: 64)
-                                    .scrollContentBackground(.hidden)
+                                PreferenceRow(definition: definition, store: source.preferences, inline: true)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 6)
+                                    .frame(minHeight: 50)
                             }
-                            Divider().padding(.leading, 14)
-                            NavigationLink {
-                                SourceSettingsView(sourceID: id)
-                            } label: {
-                                linkRow("All \(definitions.count) setting\(definitions.count == 1 ? "" : "s")")
+                            if !showsAll {
+                                if !preview.isEmpty {
+                                    Divider().padding(.leading, 14)
+                                }
+                                NavigationLink {
+                                    SourceSettingsView(sourceID: id)
+                                } label: {
+                                    // Nothing previewed (only text fields or multi-selects): just "Settings".
+                                    linkRow(preview.isEmpty ? "Settings" : "All \(definitions.count) settings")
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
                         }
+                        .tint(palette.primary)
                         .sourcesCard()
                         .padding(.horizontal, 16)
                     }

@@ -39,6 +39,7 @@ struct ReleaseNotes: Identifiable, Equatable {
     /// Newest first.
     static var all: [ReleaseNotes] {
         [
+            sourceSheet2026,
             booksRename2026,
             novels2026,
             manageSources2026,
@@ -584,6 +585,25 @@ extension ReleaseNotes {
 
 /// Newer entries live here to keep the main body within swiftlint's length limit.
 extension ReleaseNotes {
+    /// 0.22.15: the source sheet's settings and status card, tidied.
+    private static var sourceSheet2026: ReleaseNotes {
+        ReleaseNotes(
+            id: "2026-12-source-sheet",
+            version: "0.22.15",
+            title: "A tidier source sheet",
+            date: DateComponents(year: 2026, month: 12),
+            highlights: [
+                Highlight(
+                    systemImage: "slider.horizontal.3",
+                    color: .blue,
+                    title: "A tidier source sheet",
+                    detail: "A source's settings show as clean rows you can change right there, All settings appears "
+                        + "only when there is more to see, and the status card no longer leaves an empty line."
+                ),
+            ]
+        )
+    }
+
     /// 0.22.14: the Novels section is called Books.
     private static var booksRename2026: ReleaseNotes {
         ReleaseNotes(
