@@ -1306,6 +1306,10 @@ export const mockMediaApi: MediaApi = {
     await latency();
     return pluginRepos.map((r) => ({ ...r, providers: r.providers.map((p) => ({ ...p })) }));
   },
+  async linkText() {
+    await latency(80);
+    return '';
+  },
   async previewPluginRepo(link) {
     await latency(300);
     const url = pluginManifestUrl(link);

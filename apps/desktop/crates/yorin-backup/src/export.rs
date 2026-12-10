@@ -27,7 +27,7 @@ use crate::{scanlators, Error, ExportContext, ExportOptions, DESKTOP_APP_ID, STR
 
 /// Genres split on commas, trimmed, empties dropped (iOS `SManga.genres` / `MediaRecord.genres`). Swift trims
 /// `.whitespaces`: spaces and tabs, not line breaks.
-fn genres(genre: Option<String>) -> Vec<String> {
+pub(crate) fn genres(genre: Option<String>) -> Vec<String> {
     let is_space = |c: char| c == '\t' || (c.is_whitespace() && !matches!(c, '\n' | '\r' | '\u{0B}' | '\u{0C}'));
     genre
         .unwrap_or_default()
@@ -138,6 +138,9 @@ pub(crate) fn build(conn: &Connection, options: &ExportOptions, context: &Export
 
     if options.media {
         add_media(conn, &mut backup, options, context)?;
+    }
+    if options.novels {
+        crate::export_novels::add_novels(conn, &mut backup, options, context)?;
     }
     Ok(backup)
 }

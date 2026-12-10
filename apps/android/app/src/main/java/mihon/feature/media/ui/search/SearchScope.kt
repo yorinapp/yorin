@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilterChip
@@ -30,12 +32,13 @@ import kotlinx.coroutines.flow.filterNotNull
 import mihon.app.di.appGraph
 import mihon.feature.browse.modern.BrowseSearchHandoff
 import mihon.feature.media.ui.MediaMode
+import mihon.feature.novels.ui.NovelSearchScreen
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 
 /** What the Search tab searches. */
-enum class SearchScope { ALL, MANGA, ANIME, MOVIES_TV }
+enum class SearchScope { ALL, MANGA, ANIME, MOVIES_TV, NOVELS }
 
 object SearchScopes {
 
@@ -44,6 +47,7 @@ object SearchScopes {
         MediaMode.MANGA -> SearchScope.MANGA
         MediaMode.ANIME -> SearchScope.ANIME
         MediaMode.MOVIES_TV -> SearchScope.MOVIES_TV
+        MediaMode.NOVELS -> SearchScope.NOVELS
     }
 
     /** The section [scope] belongs to; none for Everything. */
@@ -52,7 +56,19 @@ object SearchScopes {
         SearchScope.MANGA -> MediaMode.MANGA
         SearchScope.ANIME -> MediaMode.ANIME
         SearchScope.MOVIES_TV -> MediaMode.MOVIES_TV
+        SearchScope.NOVELS -> MediaMode.NOVELS
     }
+
+    /** The hidden modes plus those whose feature switch is off. */
+    fun hiddenWith(hidden: Set<String>, mediaEnabled: Boolean, novelsEnabled: Boolean): Set<String> =
+        buildSet {
+            addAll(hidden)
+            if (!mediaEnabled) {
+                add(MediaMode.ANIME.name)
+                add(MediaMode.MOVIES_TV.name)
+            }
+            if (!novelsEnabled) add(MediaMode.NOVELS.name)
+        }
 
     fun includesManga(scope: SearchScope) = scope == SearchScope.ALL || scope == SearchScope.MANGA
 
@@ -68,17 +84,22 @@ object SearchScopes {
             SearchScope.ANIME -> setOf(SearchSection.ANIME)
             SearchScope.MOVIES_TV -> setOf(SearchSection.MOVIES, SearchSection.TV)
             SearchScope.MANGA -> setOf(SearchSection.MANGA)
+            SearchScope.NOVELS -> setOf(SearchSection.NOVELS, SearchSection.BOOKS)
         }
         return all.filter { it.mode?.name !in hidden }.toSet()
     }
 
     /**
-     * The scope Search opens on, like the desktop app: the section you're in ([from]), or, opened from somewhere
-     * without one (TV Home, Library, Settings), the scope [last] used in search. Everything when that one is hidden.
+     * The scope Search opens on: the current mode's ([from]), never Everything. When that mode is hidden, the first
+     * scope left; [last] (the scope last searched in) only stands in when there is no mode. Everything is a manual
+     * choice and the fallback when no mode scope is left.
      */
     fun initial(from: MediaMode?, last: SearchScope?, hidden: Set<String> = emptySet()): SearchScope {
-        val scope = from?.let(::default) ?: last ?: SearchScope.ALL
-        return scope.takeIf { it in available(hidden) } ?: SearchScope.ALL
+        val offered = available(hidden)
+        val wanted = from?.let(::default) ?: last
+        return wanted?.takeIf { it != SearchScope.ALL && it in offered }
+            ?: offered.firstOrNull { it != SearchScope.ALL }
+            ?: SearchScope.ALL
     }
 
     /** The scopes to offer: Everything, then each mode that isn't [hidden]. */
@@ -96,6 +117,7 @@ object SearchScopes {
             SearchSection.MOVIES, SearchSection.TV -> MediaMode.MOVIES_TV
             SearchSection.ANIME -> MediaMode.ANIME
             SearchSection.MANGA -> MediaMode.MANGA
+            SearchSection.NOVELS, SearchSection.BOOKS -> MediaMode.NOVELS
         }
 }
 
@@ -118,15 +140,24 @@ val LocalSearchScope = staticCompositionLocalOf<SearchScopeState?> { null }
 @Composable
 fun ScopedSearch(mode: MediaMode, manga: @Composable () -> Unit) {
     val enabled by LocalContext.current.appGraph.mediaPreferences.enabled.collectAsState()
-    if (!enabled) {
+    val novelsEnabled by LocalContext.current.appGraph.mediaPreferences.novelsEnabled.collectAsState()
+    if (!enabled && !novelsEnabled) {
         manga()
         return
     }
     val prefs = LocalContext.current.appGraph.mediaPreferences
-    val scope = rememberSaveable { mutableStateOf(SearchScopes.initial(mode, null, prefs.hiddenModes.get())) }
+    // Not saved across tab visits: reopening Search or switching the mode starts on that mode's scope again.
+    val scope = remember(mode) {
+        mutableStateOf(
+            SearchScopes.initial(
+                mode,
+                null,
+                SearchScopes.hiddenWith(prefs.hiddenModes.get(), enabled, novelsEnabled),
+            ),
+        )
+    }
     val query = rememberSaveable { mutableStateOf("") }
     val state = remember { SearchScopeState(scope, query) }
-    // The scope last searched in: Search opened from a place without a section (TV Home) starts there.
     LaunchedEffect(state.scope) { prefs.searchScope.set(state.scope) }
     LaunchedEffect(state) {
         BrowseSearchHandoff.pending.filterNotNull().collect { (from, text) ->
@@ -137,14 +168,22 @@ fun ScopedSearch(mode: MediaMode, manga: @Composable () -> Unit) {
         }
     }
     CompositionLocalProvider(LocalSearchScope provides state) {
-        if (state.scope == SearchScope.MANGA) manga() else MediaSearchScreen(state)
+        when (state.scope) {
+            SearchScope.MANGA -> manga()
+            SearchScope.NOVELS -> NovelSearchScreen(state)
+            else -> MediaSearchScreen(state)
+        }
     }
 }
 
 @Composable
 fun SearchScopeChips(state: SearchScopeState, modifier: Modifier = Modifier) {
     val haptic = LocalHapticFeedback.current
-    val hidden by LocalContext.current.appGraph.mediaPreferences.hiddenModes.collectAsState()
+    val prefs = LocalContext.current.appGraph.mediaPreferences
+    val storedHidden by prefs.hiddenModes.collectAsState()
+    val mediaOn by prefs.enabled.collectAsState()
+    val novelsOn by prefs.novelsEnabled.collectAsState()
+    val hidden = SearchScopes.hiddenWith(storedHidden, mediaOn, novelsOn)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -154,8 +193,12 @@ fun SearchScopeChips(state: SearchScopeState, modifier: Modifier = Modifier) {
     ) {
         // Everything first, then the sections that are on.
         SearchScopes.available(hidden).forEach { scope ->
+            // The chosen chip scrolls into view, so it never sits off-screen when the screen opens.
+            val requester = remember { BringIntoViewRequester() }
+            val selected = state.scope == scope
+            LaunchedEffect(selected) { if (selected) requester.bringIntoView() }
             FilterChip(
-                selected = state.scope == scope,
+                selected = selected,
                 onClick = {
                     if (state.scope != scope) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     state.scope = scope
@@ -164,6 +207,7 @@ fun SearchScopeChips(state: SearchScopeState, modifier: Modifier = Modifier) {
                 shape = CircleShape,
                 border = null,
                 colors = iosChipColors(),
+                modifier = Modifier.bringIntoViewRequester(requester),
             )
         }
     }
@@ -176,5 +220,6 @@ fun SearchScope.label(): String = stringResource(
         SearchScope.MANGA -> MR.strings.media_mode_manga
         SearchScope.ANIME -> MR.strings.media_mode_anime
         SearchScope.MOVIES_TV -> MR.strings.media_mode_movies_tv
+        SearchScope.NOVELS -> MR.strings.media_mode_novels
     },
 )

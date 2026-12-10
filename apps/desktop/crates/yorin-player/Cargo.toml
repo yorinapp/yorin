@@ -39,3 +39,6 @@ objc2-quartz-core = { version = "0.3", features = [
 objc2-open-gl = { version = "0.3", features = ["CGLTypes", "CGLCurrent"] }
 objc2-core-video = { version = "0.3", features = ["CVBase"] }
 objc2-core-foundation = { version = "0.3", features = ["CFDate"] }
+
+[lints]
+workspace = true

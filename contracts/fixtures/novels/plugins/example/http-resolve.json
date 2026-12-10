@@ -1,0 +1,52 @@
+{
+  "_comment": "Recorded answers for plugin-resolve.js (expected-resolve.json). Several recordings for the same request are answered in turn: the n-th request gets the n-th one, the last one repeats.",
+  "site": "https://example.test",
+  "recordings": [
+    {
+      "method": "GET",
+      "url": "https://example.test/book/123",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "bodyFile": "responses/resolve-book-123-first.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/book/123",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "bodyFile": "responses/resolve-book-123-second.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/landing/7",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "bodyFile": "responses/resolve-landing-7.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/landing/8",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "bodyFile": "responses/resolve-landing-8.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/book/blocked",
+      "status": 403,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cf-mitigated": "challenge"
+      },
+      "bodyFile": "responses/challenge.html"
+    }
+  ]
+}

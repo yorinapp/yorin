@@ -10,6 +10,7 @@ use serde_json::Value;
 use crate::json::{self, as_obj, int, opt, req, string, DResult, Obj, J};
 use crate::media_model::MediaSyncSnapshot;
 use crate::model::{Millis, SyncExtras, SyncSnapshot};
+use crate::novel_model::NovelSyncSnapshot;
 
 /// One app install taking part in sync (`SyncDevice`; every key written and required).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -170,6 +171,66 @@ impl MediaSyncFile {
                 device,
                 written_at: int(req(o, "at")?, "at")?,
                 snapshot: MediaSyncSnapshot::from_j(req(o, "s")?)?,
+            })
+        };
+        read().map_err(FileError::Invalid)
+    }
+}
+
+/// `Shiori Sync/novels/<installID>.json.gz`: one device's novels snapshot, gzipped JSON.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NovelSyncFile {
+    pub format: i64,
+    pub min_reader: i64,
+    pub device: SyncDevice,
+    pub written_at: Millis,
+    pub snapshot: NovelSyncSnapshot,
+}
+
+impl NovelSyncFile {
+    pub const FORMAT_VERSION: i64 = 1;
+    pub const MIN_READER_VERSION: i64 = 1;
+
+    pub fn new(device: SyncDevice, written_at: Millis, snapshot: NovelSyncSnapshot) -> Self {
+        Self {
+            format: Self::FORMAT_VERSION,
+            min_reader: Self::MIN_READER_VERSION,
+            device,
+            written_at,
+            snapshot,
+        }
+    }
+
+    /// The JSON before compression.
+    pub fn json(&self) -> Vec<u8> {
+        let mut o = Obj::new();
+        o.put("fv", J::Int(self.format));
+        o.put("mr", J::Int(self.min_reader));
+        o.put("d", self.device.to_j());
+        o.put("at", J::Int(self.written_at));
+        o.put("s", self.snapshot.to_j());
+        json::encode(&o.done(), false).into_bytes()
+    }
+
+    /// Gzipped JSON .
+    pub fn encoded(&self) -> Vec<u8> {
+        let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        encoder.write_all(&self.json()).expect("writing to memory");
+        encoder.finish().expect("writing to memory")
+    }
+
+    /// Reads a file, gzipped or plain JSON.
+    pub fn decode(data: &[u8]) -> Result<Self, FileError> {
+        let value = parse(data)?;
+        let (format, device) = check_header(&value, Self::FORMAT_VERSION)?;
+        let read = || -> DResult<Self> {
+            let o = as_obj(&value, "file")?;
+            Ok(Self {
+                format,
+                min_reader: int(req(o, "mr")?, "mr")?,
+                device,
+                written_at: int(req(o, "at")?, "at")?,
+                snapshot: NovelSyncSnapshot::from_j(req(o, "s")?)?,
             })
         };
         read().map_err(FileError::Invalid)

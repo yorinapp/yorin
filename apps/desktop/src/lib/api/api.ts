@@ -64,6 +64,16 @@ export interface MangaApi {
   setMangaCategories(mangaIds: number[], categoryIds: number[]): Promise<void>;
   removeFromLibrary(mangaIds: number[]): Promise<void>;
 
+  // Source migration
+  /** The chapter numbers (-1 = unknown) a title's source lists now, without storing them. */
+  remoteChapters(mangaId: number): Promise<number[]>;
+  /**
+   * Moves (`replace`) or copies a library title onto the same series from another source (a stored search
+   * result): syncs the target's chapters, then carries over what `flags` say (1 chapters, 2 categories, 4 tracking).
+   * Returns the target's id.
+   */
+  migrateManga(fromId: number, toId: number, flags: number, replace: boolean): Promise<number>;
+
   // Reader
   openChapter(mangaId: number, chapterId: number): Promise<ReaderOpenResult>;
   saveProgress(chapterId: number, page: number, total: number, read: boolean): Promise<void>;

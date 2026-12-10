@@ -1,0 +1,201 @@
+{
+  "plugin": "plugin-bookfiles.js",
+  "describe": {
+    "id": "example-bookfiles",
+    "name": "Example Book Files",
+    "version": "1.0.0",
+    "site": "https://novels.example",
+    "filters": {},
+    "pluginSettings": {},
+    "hasPages": false,
+    "bookFiles": true
+  },
+  "calls": [
+    {
+      "name": "getBookFiles keeps the valid entries, cleaned; format is a hint kept only when known",
+      "method": "getBookFiles",
+      "args": [
+        "novel/short-tale"
+      ],
+      "expected": [
+        {
+          "url": "https://files.example.org/books/short-tale.epub",
+          "format": "epub",
+          "name": "A Short Tale.epub",
+          "size": 48213,
+          "headers": {
+            "x-token": "t-123",
+            "accept": "application/epub+zip"
+          }
+        },
+        {
+          "url": "https://novels.example/files/short-tale.pdf",
+          "format": "pdf",
+          "name": "short-tale.pdf"
+        },
+        {
+          "url": "https://cdn.example.org/short-tale-illustrated.epub",
+          "format": "epub",
+          "name": "The Very Long Title of a Short Tale, The Very Long Title of a Short Tale, The Very Long Title of a Short Tale, The Very Long Title of a Short Tale, The Very Long Title of a Short Tale, The Very Long T"
+        },
+        {
+          "url": "https://novels.example/downloads/short-tale-print.pdf?edition=2",
+          "format": "pdf"
+        },
+        {
+          "url": "https://files.example.org/books/short-tale.mobi",
+          "format": "mobi"
+        },
+        {
+          "url": "https://files.example.org/books/no-format.epub"
+        },
+        {
+          "url": "https://files.example.org/books/short-tale-kepub.epub"
+        },
+        {
+          "url": "https://files.example.org/books/short-tale.fb2.zip",
+          "format": "fb2.zip",
+          "name": "Short Tale.fb2.zip"
+        },
+        {
+          "url": "https://files.example.org/books/short-tale.cbz"
+        },
+        {
+          "url": "https://files.example.org/books/big.pdf",
+          "format": "pdf"
+        }
+      ]
+    },
+    {
+      "name": "getBookFiles returns at most 20",
+      "method": "getBookFiles",
+      "args": [
+        "novel/many-volumes"
+      ],
+      "expected": [
+        {
+          "url": "https://files.example.org/books/volume-01.epub",
+          "format": "epub",
+          "name": "Volume 1"
+        },
+        {
+          "url": "https://files.example.org/books/volume-02.epub",
+          "format": "epub",
+          "name": "Volume 2"
+        },
+        {
+          "url": "https://files.example.org/books/volume-03.epub",
+          "format": "epub",
+          "name": "Volume 3"
+        },
+        {
+          "url": "https://files.example.org/books/volume-04.epub",
+          "format": "epub",
+          "name": "Volume 4"
+        },
+        {
+          "url": "https://files.example.org/books/volume-05.epub",
+          "format": "epub",
+          "name": "Volume 5"
+        },
+        {
+          "url": "https://files.example.org/books/volume-06.epub",
+          "format": "epub",
+          "name": "Volume 6"
+        },
+        {
+          "url": "https://files.example.org/books/volume-07.epub",
+          "format": "epub",
+          "name": "Volume 7"
+        },
+        {
+          "url": "https://files.example.org/books/volume-08.epub",
+          "format": "epub",
+          "name": "Volume 8"
+        },
+        {
+          "url": "https://files.example.org/books/volume-09.epub",
+          "format": "epub",
+          "name": "Volume 9"
+        },
+        {
+          "url": "https://files.example.org/books/volume-10.epub",
+          "format": "epub",
+          "name": "Volume 10"
+        },
+        {
+          "url": "https://files.example.org/books/volume-11.epub",
+          "format": "epub",
+          "name": "Volume 11"
+        },
+        {
+          "url": "https://files.example.org/books/volume-12.epub",
+          "format": "epub",
+          "name": "Volume 12"
+        },
+        {
+          "url": "https://files.example.org/books/volume-13.epub",
+          "format": "epub",
+          "name": "Volume 13"
+        },
+        {
+          "url": "https://files.example.org/books/volume-14.epub",
+          "format": "epub",
+          "name": "Volume 14"
+        },
+        {
+          "url": "https://files.example.org/books/volume-15.epub",
+          "format": "epub",
+          "name": "Volume 15"
+        },
+        {
+          "url": "https://files.example.org/books/volume-16.epub",
+          "format": "epub",
+          "name": "Volume 16"
+        },
+        {
+          "url": "https://files.example.org/books/volume-17.epub",
+          "format": "epub",
+          "name": "Volume 17"
+        },
+        {
+          "url": "https://files.example.org/books/volume-18.epub",
+          "format": "epub",
+          "name": "Volume 18"
+        },
+        {
+          "url": "https://files.example.org/books/volume-19.epub",
+          "format": "epub",
+          "name": "Volume 19"
+        },
+        {
+          "url": "https://files.example.org/books/volume-20.epub",
+          "format": "epub",
+          "name": "Volume 20"
+        }
+      ]
+    },
+    {
+      "name": "getBookFiles with no files",
+      "method": "getBookFiles",
+      "args": [
+        "novel/no-files"
+      ],
+      "expected": []
+    }
+  ],
+  "withoutBookFiles": {
+    "plugin": "plugin.js",
+    "id": "example-novels",
+    "method": "getBookFiles",
+    "args": [
+      "novel/short-tale"
+    ],
+    "expected": {
+      "error": {
+        "message": "This source has no book files.",
+        "kind": "plugin"
+      }
+    }
+  }
+}

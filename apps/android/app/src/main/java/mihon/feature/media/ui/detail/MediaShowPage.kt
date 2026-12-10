@@ -43,6 +43,7 @@ import eu.kanade.presentation.components.AppBarTitle
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 import mihon.app.di.appGraph
+import mihon.feature.foldersync.MediaContinueElsewhere
 import mihon.feature.media.core.AniListShowClient
 import mihon.feature.media.core.ShowCharacter
 import mihon.feature.media.core.ShowPerson
@@ -298,6 +299,21 @@ fun ShowPage(
             animeSeasonItems(seasonRow, seasonActions)
         }
         item(key = "actions") { ShowActionRow(actionTiles(state, kind, trailer, actions)) }
+        state.media?.id?.let { mediaId ->
+            item(key = "continueElsewhere") {
+                MediaContinueElsewhere(
+                    mediaId = mediaId,
+                    refreshKey = state.episodes,
+                    // The hint may be for a season that is not shown: look in every episode.
+                    onOpen = { episodeId ->
+                        actions.onPlay(
+                            state.decorated().firstOrNull { it.id == episodeId }
+                                ?: state.episodes.firstOrNull { it.id == episodeId },
+                        )
+                    },
+                )
+            }
+        }
         if (state.offersMoveToAnime && actions.onMoveToAnime != null) {
             item(key = "moveToAnime") { MoveToAnimeLine(actions.onMoveToAnime) }
         }
@@ -476,7 +492,7 @@ private fun showMenu(
 
 /** "More like this": TMDB's recommendations from the details, else TMDB / Trakt by id; null while loading. */
 @Composable
-private fun rememberMoreLikeThis(state: MediaDetailViewModel.State, kind: ShowKind): List<TvRec>? {
+internal fun rememberMoreLikeThis(state: MediaDetailViewModel.State, kind: ShowKind): List<TvRec>? {
     val context = LocalContext.current
     val recommendations = remember { context.appGraph.tvRecommendations }
     val info = state.info

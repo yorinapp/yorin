@@ -53,7 +53,7 @@
         globalSearch.remember(typed);
         if (h.type === 'media') void openCard(h.card);
         else if (h.type === 'manga') void goto(mangaHref(h.manga.id));
-        else void goto(h.href);
+        else if (h.type !== 'book') void goto(h.href);
       },
     };
   }
@@ -104,8 +104,11 @@
     if (actionsOnly) return cmds;
     const rows: Row[] = [];
     for (const s of globalSearch.sections(Infinity)) {
-      for (const h of s.hits.slice(0, PER_SECTION)) rows.push({ c: hitCommand(h, s.label), group: s.label });
-      if (s.hits.length > PER_SECTION) rows.push(seeAll(s, s.hits.length));
+      // Catalogue books open a sheet on the Search page, not from here.
+      const own = s.hits.filter((h) => h.type !== 'book');
+      for (const h of own.slice(0, PER_SECTION)) rows.push({ c: hitCommand(h, s.label), group: s.label });
+      if (s.hits.length > PER_SECTION || (own.length && own.length < s.hits.length))
+        rows.push(seeAll(s, s.hits.length));
     }
     // Titles first when the query names one; pages and commands first when it doesn't.
     const titleFirst = rows.length > 0 && !(cmds[0] && (fuzzyScore(query, cmds[0].c.label) ?? 0) >= 800);

@@ -56,6 +56,7 @@ export const tauriMediaApi: MediaApi = {
   reorderAddons: (keys) => done(commands.stremioReorder(keys)),
 
   pluginRepos: () => cast(commands.pluginRepos()),
+  linkText: (link) => cast(commands.linkText(link)),
   previewPluginRepo: (link) => cast(commands.pluginPreview(link)),
   addPluginRepo: (link) => cast(commands.pluginAdd(link)),
   updatePluginRepo: (url) => cast(commands.pluginUpdate(url)),

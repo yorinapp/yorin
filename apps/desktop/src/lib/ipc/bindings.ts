@@ -86,6 +86,17 @@ export const commands = {
 	categoriesReorder: (ids: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("categories_reorder", { ids }, options),
 	mangaSetCategories: (mangaIds: number[], categoryIds: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("manga_set_categories", { mangaIds, categoryIds }, options),
 	libraryRemove: (mangaIds: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("library_remove", { mangaIds }, options),
+	/**
+	 *  The chapter numbers a title's source lists now, without storing anything (migration compares them with the
+	 *  current entry). Numbers are recognised from names as the sync does; -1 = not recognised.
+	 */
+	mangaRemoteChapters: (mangaId: number, options?: InvokeOptions) => __TAURI_INVOKE<(number | null)[]>("manga_remote_chapters", { mangaId }, options),
+	/**
+	 *  Migrates (`replace`) or copies a library title onto the same series on another source: fetches the target's
+	 *  details and chapters and syncs them, then carries over what `flags` say (1 chapters, 2 categories, 4 tracking).
+	 *  The target is a stored title (a search result). Returns the target's id.
+	 */
+	mangaMigrate: (fromId: number, toId: number, flags: number, replace: boolean, options?: InvokeOptions) => __TAURI_INVOKE<number>("manga_migrate", { fromId, toId, flags, replace }, options),
 	readerOpen: (mangaId: number, chapterId: number, options?: InvokeOptions) => __TAURI_INVOKE<ReaderOpenResult_Serialize>("reader_open", { mangaId, chapterId }, options),
 	readerSaveProgress: (chapterId: number, page: number, total: number, read: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("reader_save_progress", { chapterId, page, total, read }, options),
 	readerSetBookmarks: (chapterId: number, pages: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("reader_set_bookmarks", { chapterId, pages }, options),
@@ -190,6 +201,11 @@ export const commands = {
 	/**  The repository behind a link, before adding it. */
 	pluginPreview: (link: string, options?: InvokeOptions) => __TAURI_INVOKE<PluginRepoPreview_Serialize>("plugin_preview", { link }, options),
 	/**
+	 *  The text a link answers (an http or https address), for telling what the link is before anything is added. Same
+	 *  network client, timeout and size cap as the repository previews.
+	 */
+	linkText: (link: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("link_text", { link }, options),
+	/**
 	 *  Adds (or updates) the repository and downloads its providers; a bundle adds every repository it lists (one that
 	 *  fails is skipped; all failing is the first error).
 	 */
@@ -240,6 +256,199 @@ export const commands = {
 	mediaEndSession: (sessionId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("media_end_session", { sessionId }, options),
 	/**  The P2P chip: peers, speed, buffered. `None` when the session plays no torrent. */
 	mediaTorrentStatus: (sessionId: string, options?: InvokeOptions) => __TAURI_INVOKE<TorrentStatus_Serialize | null>("media_torrent_status", { sessionId }, options),
+	/**  Searches Open Library, Google Books and AniList's light novels for `query` and merges the answers. */
+	novelBookSearch: (query: string, options?: InvokeOptions) => __TAURI_INVOKE<NovelBookResults_Serialize>("novel_book_search", { query }, options),
+	/**  A Discover row: `anilist` (trending light novels) or `openlibrary` (trending today). */
+	novelBookDiscover: (row: string, options?: InvokeOptions) => __TAURI_INVOKE<NovelBook_Serialize[]>("novel_book_discover", { row }, options),
+	/**  Project Gutenberg, every OPDS server and every installed plugin, in that order. */
+	novelCopyPlaces: (options?: InvokeOptions) => __TAURI_INVOKE<NovelCopyPlace[]>("novel_copy_places", undefined, options),
+	/**  The results of one place that match `book` (title, and author where the place gives one). */
+	novelFindCopy: (kind: string, sourceId: string, book: NovelBook_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<NovelCopy_Serialize[]>("novel_find_copy", { kind, sourceId, book }, options),
+	/**
+	 *  Saves what the catalogues know about `book` on the novel added from a copy: its ids (`novel_external_id`), and the
+	 *  light novel tag when AniList lists it as one and the novel has no tag of its own yet (web novel).
+	 */
+	novelAttachBook: (novelId: number, book: NovelBook_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_attach_book", { novelId, book }, options),
+	/**
+	 *  The details for a title page: from the cache when fresh; otherwise the linked entry is fetched, or, when nothing was
+	 *  ever linked, the entry is matched automatically (only a good match is linked).
+	 */
+	novelDetails: (novelId: number, options?: InvokeOptions) => __TAURI_INVOKE<NovelDetailsView_Serialize>("novel_details", { novelId }, options),
+	/**  Fetches again (a stale cache in the background, or the retry after an error); never changes a manual link. */
+	novelDetailsRefresh: (novelId: number, options?: InvokeOptions) => __TAURI_INVOKE<NovelDetailsView_Serialize>("novel_details_refresh", { novelId }, options),
+	/**  The "Change match" search: results of this kind of entry's catalogs, the likeliest first. */
+	novelDetailsSearch: (novelId: number, query: string, options?: InvokeOptions) => __TAURI_INVOKE<NovelDetailsResults_Serialize>("novel_details_search", { novelId, query }, options),
+	/**  Links the chosen catalog entry by hand (never overridden by auto-match) and returns its details. */
+	novelDetailsLink: (novelId: number, catalog: string, id: string, options?: InvokeOptions) => __TAURI_INVOKE<NovelDetailsView_Serialize>("novel_details_link", { novelId, catalog, id }, options),
+	/**  Forgets the link and the cached details; the page does not auto-match again. */
+	novelDetailsUnlink: (novelId: number, options?: InvokeOptions) => __TAURI_INVOKE<NovelDetailsView_Serialize>("novel_details_unlink", { novelId }, options),
+	/**  The sources whose covers are "Catalog first" (the others never look anything up). */
+	novelCoverModes: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("novel_cover_modes", undefined, options),
+	/**  A source's "Covers" setting: `catalog` (Catalog first) or `source` (the default). */
+	novelCoverModeSet: (sourceId: string, catalog: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_cover_mode_set", { sourceId, catalog }, options),
+	/**
+	 *  The matched catalog cover of a novel of a "Catalog first" source (through the image route), or none: no match, the
+	 *  source is on "Source", or the user unlinked. Uses the linked details' cache when there is one; otherwise one lookup
+	 *  (the auto-match rules), remembered per (source, url) including "no match". The page asks at most two at a time.
+	 */
+	novelCatalogCover: (novelId: number, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("novel_catalog_cover", { novelId }, options),
+	novelRepos: (options?: InvokeOptions) => __TAURI_INVOKE<NovelRepo[]>("novel_repos", undefined, options),
+	/**  Adds a plugin repository by the URL of its `plugins.json`. Nothing is built in. */
+	novelRepoAdd: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<NovelRepo>("novel_repo_add", { url }, options),
+	novelRepoRemove: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_repo_remove", { url }, options),
+	/**  Reads the repository's index again (cache-busted) and returns it with its current name. */
+	novelRepoRefresh: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<NovelRepo>("novel_repo_refresh", { url }, options),
+	/**  Everything the repositories offer merged with what is installed. `reload` asks the repositories again. */
+	novelCatalog: (reload: boolean, options?: InvokeOptions) => __TAURI_INVOKE<NovelCatalog_Serialize>("novel_catalog", { reload }, options),
+	/**  Installs a plugin from a repository, or updates it to the repository's version. */
+	novelPluginInstall: (repository: string, pluginId: string, options?: InvokeOptions) => __TAURI_INVOKE<NovelSource_Serialize>("novel_plugin_install", { repository, pluginId }, options),
+	/**  Removes a plugin and its stored data. Novels from it stay in the library and read from their downloads. */
+	novelPluginUninstall: (sourceId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_plugin_uninstall", { sourceId }, options),
+	/**  The installed plugins and the ones that are broken. */
+	novelSources: (options?: InvokeOptions) => __TAURI_INVOKE<NovelSources_Serialize>("novel_sources", undefined, options),
+	/**  The plugin's filters as it declares them, as JSON text: `{key: {type, label, value, options?}}` (`{}` for none). */
+	novelSourceFilters: (sourceId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("novel_source_filters", { sourceId }, options),
+	/**  The plugin's declared settings in declared order, with the saved values. */
+	novelSourceSettings: (sourceId: string, options?: InvokeOptions) => __TAURI_INVOKE<NovelSetting_Serialize[]>("novel_source_settings", { sourceId }, options),
+	/**  Saves one setting (`value_json` is the JSON value) in that plugin's storage as `{created, value}`. */
+	novelSourceSettingSet: (sourceId: string, key: string, valueJson: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_source_setting_set", { sourceId, key, valueJson }, options),
+	/**  Forgets every saved setting of the plugin: its declared defaults apply again. */
+	novelSourceSettingsReset: (sourceId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_source_settings_reset", { sourceId }, options),
+	/**  The hosts the source asked for (and its own site) with their "Load through browser" switch. */
+	novelSourceBrowserHosts: (sourceId: string, options?: InvokeOptions) => __TAURI_INVOKE<NovelBrowserHost[]>("novel_source_browser_hosts", { sourceId }, options),
+	/**  The switch of one host the source used. Off also closes the host's hidden web view. */
+	novelSourceBrowserHostSet: (sourceId: string, host: string, enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_source_browser_host_set", { sourceId, host, enabled }, options),
+	/**
+	 *  A check that may pass by itself: loads `url` in the hidden web view and waits up to 15 s for a page that is no
+	 *  longer a check. True means it passed and the call can be retried silently; false means the visible check window
+	 *  is needed. Nothing is clicked or solved.
+	 */
+	novelChallengeAuto: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("novel_challenge_auto", { url }, options),
+	/**
+	 *  Popular (or, with `latest`, the latest) novels of a plugin, 1-based `page`. `filters_json` is
+	 *  `{key: {type, value}}` for the filters the user changed.
+	 */
+	novelBrowse: (sourceId: string, page: number, latest: boolean, filtersJson: string | null, options?: InvokeOptions) => __TAURI_INVOKE<NovelCard_Serialize[]>("novel_browse", { sourceId, page, latest, filtersJson }, options),
+	novelSearch: (sourceId: string, query: string, page: number, options?: InvokeOptions) => __TAURI_INVOKE<NovelCard_Serialize[]>("novel_search", { sourceId, query, page }, options),
+	/**  Suggestions for a filter that autocompletes (the plugin's `getFilterSuggestions`), as JSON text. */
+	novelFilterSuggestions: (sourceId: string, key: string, query: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("novel_filter_suggestions", { sourceId, key, query }, options),
+	novelGet: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<Novel_Serialize>("novel_get", { id }, options),
+	/**
+	 *  Calls the plugin's `parseNovel` (and `parsePage` for paged plugins), then stores the details and merges the
+	 *  chapters. A book answers as it is.
+	 */
+	novelRefresh: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<NovelRefresh_Serialize>("novel_refresh", { id }, options),
+	/**  Chapters in the source's order (its first item first). */
+	novelChapters: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<NovelChapter_Serialize[]>("novel_chapters", { id }, options),
+	/**  A novel's annotations, oldest first; `chapter_url` narrows them to one chapter. */
+	novelAnnotations: (novelId: number, chapterUrl: string | null, options?: InvokeOptions) => __TAURI_INVOKE<NovelAnnotation[]>("novel_annotations", { novelId, chapterUrl }, options),
+	/**  Adds or updates an annotation and returns it as stored. */
+	novelAnnotationSave: (annotation: NovelAnnotationSave_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<NovelAnnotation>("novel_annotation_save", { annotation }, options),
+	novelAnnotationDelete: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_annotation_delete", { id }, options),
+	/**
+	 *  A book's table of contents: the EPUB's own (nav or NCX) mapped to its chapters, or "Section n" when it has none.
+	 *  Empty for a PDF and other files (a PDF's outline is not read yet) and for a web novel, whose list is its chapters.
+	 */
+	novelContents: (novelId: number, options?: InvokeOptions) => __TAURI_INVOKE<NovelContentsNode_Serialize[]>("novel_contents", { novelId }, options),
+	/**
+	 *  A chapter ready for the reader: its HTML (a download, else the plugin, else the EPUB item), the saved position
+	 *  and its neighbours.
+	 */
+	novelChapterOpen: (chapterId: number, options?: InvokeOptions) => __TAURI_INVOKE<NovelChapterOpen_Serialize>("novel_chapter_open", { chapterId }, options),
+	/**
+	 *  One reading-position write from the reader (it throttles them). Not called while reading incognito. `mark_read`
+	 *  is the reader's rule (the last block was visible, or a page turn past the end) and never un-reads a chapter.
+	 *  Returns whether the chapter is read now.
+	 */
+	novelSavePosition: (chapterId: number, locator: string | null, progress: number | null, markRead: boolean, readMs: number | null, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("novel_save_position", { chapterId, locator, progress, markRead, readMs }, options),
+	novelChaptersSetRead: (chapterIds: number[], read: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_chapters_set_read", { chapterIds, read }, options),
+	novelChaptersSetBookmark: (chapterIds: number[], bookmark: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_chapters_set_bookmark", { chapterIds, bookmark }, options),
+	/**  "Mark previous as read": every chapter before this one in the source's order. */
+	novelChaptersMarkPreviousRead: (chapterId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_chapters_mark_previous_read", { chapterId }, options),
+	/**  The library (`kinds` empty or null = every kind) with counts and progress, by title. */
+	novelLibrary: (kinds: NovelKind[] | null, options?: InvokeOptions) => __TAURI_INVOKE<NovelLibraryEntry_Serialize[]>("novel_library", { kinds }, options),
+	/**
+	 *  Adds to or removes from the library. Adding stamps the date and puts it in `category_ids`; removing clears its
+	 *  categories.
+	 */
+	novelSetFavorite: (id: number, favorite: boolean, categoryIds: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_set_favorite", { id, favorite, categoryIds }, options),
+	/**  "Web novel", "Light novel" or "Book": the user's tag (labels and filters only). */
+	novelSetKind: (id: number, kind: NovelKind, options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_set_kind", { id, kind }, options),
+	novelLibraryRemove: (ids: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_library_remove", { ids }, options),
+	novelCategories: (options?: InvokeOptions) => __TAURI_INVOKE<NovelCategory[]>("novel_categories", undefined, options),
+	novelCategoryCreate: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<NovelCategory>("novel_category_create", { name }, options),
+	novelCategoryRename: (id: number, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_category_rename", { id, name }, options),
+	novelCategoryDelete: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_category_delete", { id }, options),
+	novelCategoriesReorder: (ids: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_categories_reorder", { ids }, options),
+	/**  Replaces the categories of each novel. */
+	novelSetCategories: (novelIds: number[], categoryIds: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_set_categories", { novelIds, categoryIds }, options),
+	/**  The reading history, newest first, one entry per novel (the chapter last read). */
+	novelHistory: (limit: number, options?: InvokeOptions) => __TAURI_INVOKE<NovelHistoryItem_Serialize[]>("novel_history", { limit }, options),
+	/**  Clears one novel's history (its read marks stay). */
+	novelHistoryRemove: (novelId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_history_remove", { novelId }, options),
+	novelHistoryClear: (options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_history_clear", undefined, options),
+	/**  New chapters of library novels from the last `days` days, newest first. */
+	novelUpdates: (days: number, limit: number, options?: InvokeOptions) => __TAURI_INVOKE<NovelUpdateItem_Serialize[]>("novel_updates", { days, limit }, options),
+	/**
+	 *  Imports EPUB and PDF files: each is copied into the app's storage (`novels/books/<sha256>.epub` or `.pdf`) and joins the library.
+	 *  A file imported before matches by its hash, and a missing file is put back. Pick files with `dialog_pick_file`
+	 *  (extensions `epub`, `pdf`).
+	 */
+	novelImport: (paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<NovelImportResult_Serialize>("novel_import", { paths }, options),
+	/**  Removes a book: its rows (progress, history) and its file. */
+	novelRemoveBook: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_remove_book", { id }, options),
+	/**  The book files the novel's plugin offers (needs `describe().bookFiles`). */
+	novelBookFiles: (novelId: number, options?: InvokeOptions) => __TAURI_INVOKE<NovelBookFile_Serialize[]>("novel_book_files", { novelId }, options),
+	/**  Opens a book's file in the system's default app (a format Yorin does not read itself). */
+	novelBookOpenExternal: (novelId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_book_open_external", { novelId }, options),
+	/**  Shows a book's file in the system's file manager. */
+	novelBookReveal: (novelId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_book_reveal", { novelId }, options),
+	/**  Keeps the picked file as the custom font; returns its family name (the file's name). */
+	novelFontImport: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("novel_font_import", { path }, options),
+	/**  The imported font as a data URL; none when there is none. */
+	novelFontLoad: (options?: InvokeOptions) => __TAURI_INVOKE<NovelFontData | null>("novel_font_load", undefined, options),
+	novelFontClear: (options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_font_clear", undefined, options),
+	/**
+	 *  Downloads `url`, one of the files `novel_book_files` listed for the novel, and imports it as a book entry of the
+	 *  plugin's source (url `<novel path>#file:<file url>`). The same file again replaces that entry's file. The book is
+	 *  in the library afterwards, and takes a files-only entry's place (`yorin_novel::place`).
+	 * 
+	 *  The download is registered (cancel handle, one at a time per file) before anything else happens, so a cancel and
+	 *  a second press both reach it while the plugin is still resolving the file.
+	 */
+	novelBookFileDownload: (novelId: number, url: string, options?: InvokeOptions) => __TAURI_INVOKE<NovelBookFileDownloaded_Serialize>("novel_book_file_download", { novelId, url }, options),
+	/**  Stops a download in progress (it leaves no entry and no file). */
+	novelBookFileCancel: (novelId: number, url: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_book_file_cancel", { novelId, url }, options),
+	/**
+	 *  One step of the download sheet's flow for the diagnostics trace. A no-op unless the trace is on; unknown names are
+	 *  dropped.
+	 */
+	novelTrace: (event: string, ok: boolean | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_trace", { event, ok }, options),
+	novelOpdsServers: (options?: InvokeOptions) => __TAURI_INVOKE<NovelOpdsServer[]>("novel_opds_servers", undefined, options),
+	/**
+	 *  Adds a server, or (with `source_id`) edits it. The source id follows the address and the user, so changing
+	 *  either makes it a new server: its saved password moves along unless a new one is given. `password` `None` keeps
+	 *  the saved one, `Some("")` clears it. The server is asked once; a catalog that does not answer is saved all the
+	 *  same, with a `warning`.
+	 */
+	novelOpdsServerSave: (sourceId: string | null, name: string, url: string, user: string, password: string | null, options?: InvokeOptions) => __TAURI_INVOKE<NovelOpdsSaved_Serialize>("novel_opds_server_save", { sourceId, name, url, user, password }, options),
+	/**  Removes a server and its password. Books already added stay in the library (they are files on this computer). */
+	novelOpdsServerRemove: (sourceId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_opds_server_remove", { sourceId }, options),
+	/**  A page of a server's catalog; `url` `None` is the start page. */
+	novelOpdsFeed: (sourceId: string, url: string | null, options?: InvokeOptions) => __TAURI_INVOKE<NovelOpdsFeed_Serialize>("novel_opds_feed", { sourceId, url }, options),
+	/**  Searches a server's catalog (its OpenSearch template, first page). */
+	novelOpdsSearch: (sourceId: string, query: string, options?: InvokeOptions) => __TAURI_INVOKE<NovelOpdsFeed_Serialize>("novel_opds_search", { sourceId, query }, options),
+	/**
+	 *  Downloads the book `entry_id` of the catalog page `feed_url` (an EPUB, else a PDF) and adds it to the library
+	 *  as a book with this server's source id and the entry's id as its url. A book already added comes back as it is.
+	 */
+	novelOpdsAdd: (sourceId: string, feedUrl: string, entryId: string, options?: InvokeOptions) => __TAURI_INVOKE<Novel_Serialize>("novel_opds_add", { sourceId, feedUrl, entryId }, options),
+	/**  Popular books (no `query`) or a search, 25 at a time; `cursor` is a page's `next`. */
+	novelGutenbergList: (query: string | null, cursor: string | null, options?: InvokeOptions) => __TAURI_INVOKE<NovelGutenbergPage_Serialize>("novel_gutenberg_list", { query, cursor }, options),
+	/**  A book's page: summary, language, what it comes as. */
+	novelGutenbergDetails: (number: string, options?: InvokeOptions) => __TAURI_INVOKE<NovelPublication_Serialize>("novel_gutenberg_details", { number }, options),
+	/**  Downloads the book's EPUB (the "epub3.images" file when there is one) and adds it to the library. */
+	novelGutenbergAdd: (number: string, options?: InvokeOptions) => __TAURI_INVOKE<Novel_Serialize>("novel_gutenberg_add", { number }, options),
 	/**  The VPN check for Settings (always fresh). */
 	torrentVpnStatus: (options?: InvokeOptions) => __TAURI_INVOKE<VpnStatus_Serialize>("torrent_vpn_status", undefined, options),
 	/**
@@ -318,6 +527,8 @@ export const commands = {
 	trackerLoginPaste: (tracker: TrackerId, input: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("tracker_login_paste", { tracker, input }, options),
 	trackerLoginCancel: (options?: InvokeOptions) => __TAURI_INVOKE<null>("tracker_login_cancel", undefined, options),
 	trackerLoginPassword: (tracker: TrackerId, username: string, password: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("tracker_login_password", { tracker, username, password }, options),
+	/**  Logs in with a pasted API token (Hardcover): checked with the tracker before it is kept in the OS keychain. */
+	trackerLoginToken: (tracker: TrackerId, token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("tracker_login_token", { tracker, token }, options),
 	trackerLogout: (tracker: TrackerId, options?: InvokeOptions) => __TAURI_INVOKE<null>("tracker_logout", { tracker }, options),
 	trackGet: (owner: string, localId: number, options?: InvokeOptions) => __TAURI_INVOKE<TitleTracking_Serialize>("track_get", { owner, localId }, options),
 	/**
@@ -375,7 +586,7 @@ export const commands = {
 	 *  of one title, for the rows' buttons.
 	 */
 	downloadsFor: (kind: string, ownerId: number, options?: InvokeOptions) => __TAURI_INVOKE<DownloadStatus_Serialize[]>("downloads_for", { kind, ownerId }, options),
-	/**  Queues chapters (`chapter`) or episodes/movies (`episode`) by id. Already finished ones are left alone. */
+	/**  Queues chapters (`chapter`), novel chapters (`novel`) or episodes/movies (`episode`) by id. Already finished ones are left alone. */
 	downloadsEnqueue: (kind: string, ids: number[], options?: InvokeOptions) => __TAURI_INVOKE<number>("downloads_enqueue", { kind, ids }, options),
 	downloadsPause: (ids: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("downloads_pause", { ids }, options),
 	/**
@@ -455,6 +666,20 @@ export const commands = {
 	accountDevices: (options?: InvokeOptions) => __TAURI_INVOKE<Device[]>("account_devices", undefined, options),
 	accountDeviceRemove: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Device[]>("account_device_remove", { id }, options),
 	accountSyncNow: (options?: InvokeOptions) => __TAURI_INVOKE<AccountStatus_Serialize>("account_sync_now", undefined, options),
+	setupStatus: (options?: InvokeOptions) => __TAURI_INVOKE<SetupStatus_Serialize>("setup_status", undefined, options),
+	/**  Settings › Account › "Sync sources and extensions". Turning it on syncs at once. */
+	setupSetEnabled: (enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<SetupStatus_Serialize>("setup_set_enabled", { enabled }, options),
+	/**  Works through the failed rows again (one key, or all). */
+	setupRetry: (key: string | null, options?: InvokeOptions) => __TAURI_INVOKE<SetupStatus_Serialize>("setup_retry", { key }, options),
+	/**
+	 *  "Don't set up here" (`skip`) or "Set up here" for one row. On this computer only: it is not synced or backed up.
+	 *  Setting up again works only that row through (and what waits on it, for a repository), so the row lands where it
+	 *  belongs; with setup sync off nothing is installed and the row returns to the group it was skipped out of. A row
+	 *  that fails to set up shows in the result, not as an error of this action.
+	 */
+	setupSkip: (key: string, skip: boolean, options?: InvokeOptions) => __TAURI_INVOKE<SetupStatus_Serialize>("setup_skip", { key, skip }, options),
+	/**  The webview's language list for Get more and the big-repo view: what the account carries as `langs`. */
+	setupLanguages: (codes: string[] | null, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("setup_languages", { codes }, options),
 	/**  Redeems a closed-beta invite code. On `approved` it syncs at once. */
 	accountRedeemInvite: (code: string, options?: InvokeOptions) => __TAURI_INVOKE<Redeem>("account_redeem_invite", { code }, options),
 	accountFriends: (options?: InvokeOptions) => __TAURI_INVOKE<Friend_Serialize[]>("account_friends", undefined, options),
@@ -472,6 +697,29 @@ export const commands = {
 	 *  movies and shows), else a search.
 	 */
 	accountOpenItem: (kind: string, item: SharedItem_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<OpenTarget>("account_open_item", { kind, item }, options),
+	/**  The cards for Home: at most three, playing first, then newest. */
+	continueOnCards: (options?: InvokeOptions) => __TAURI_INVOKE<ContinueCard_Serialize[]>("continue_on_cards", undefined, options),
+	/**  Hides that device's record until it publishes a newer one. */
+	continueOnDismiss: (deviceId: string, at: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("continue_on_dismiss", { deviceId, at }, options),
+	/**
+	 *  Resumes a card here: writes its position into the local chapter or episode and says where to go (`resume` false:
+	 *  only the title page).
+	 */
+	continueOnOpen: (deviceId: string, resume: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ContinueOnTarget_Serialize>("continue_on_open", { deviceId, resume }, options),
+	/**  The title page's hint from the now-playing record of another device, in the shape of the folder-sync hint. */
+	continueOnHint: (kind: string, id: number, options?: InvokeOptions) => __TAURI_INVOKE<ContinueHint | null>("continue_on_hint", { kind, id }, options),
+	/**
+	 *  Settings › Account › "Share what I'm playing with my devices". Off: stops publishing and deletes this device's
+	 *  row.
+	 */
+	continueOnSetSharing: (enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("continue_on_set_sharing", { enabled }, options),
+	/**
+	 *  Settings › Account › "Show what my other devices are playing". Off: the cards and hint go, the socket closes
+	 *  and polling stops; on: it subscribes and reads at once. Sharing is untouched.
+	 */
+	continueOnSetShow: (enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("continue_on_set_show", { enabled }, options),
+	/**  The reader closed: the record stays at the last page as `paused`. */
+	continueOnReaderClosed: (chapterId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("continue_on_reader_closed", { chapterId }, options),
 };
 
 /* Types */
@@ -481,11 +729,43 @@ export type AccountPrefs = AccountPrefs_Serialize | AccountPrefs_Deserialize;
 /**  Settings › Yorin account (beta): off until the user turns it on. */
 export type AccountPrefs_Deserialize = {
 	enabled?: boolean,
+	/**  Settings › Account › "Share what I'm playing with my devices" (Continue on): on by default, per device. */
+	shareNowPlaying?: boolean,
+	/**
+	 *  "Show what my other devices are playing": on by default, per device. Off hides the cards and the title hint,
+	 *  and stops the Realtime socket and the polling. Independent of sharing.
+	 */
+	continueOnShow?: boolean,
+	/**  "Continue on" cards the user hid, until that device publishes something newer. */
+	dismissedNowPlaying?: Dismissal[],
+	/**
+	 *  Settings › Account › "Sync sources and extensions" (setup sync): on by default. Off, this computer neither
+	 *  pushes setup rows nor applies them.
+	 */
+	syncSetup?: boolean,
+	/**  The source languages Get more opens first (`langs` in setup sync); empty until the user changed them. */
+	sourceLanguages?: string[],
 };
 
 /**  Settings › Yorin account (beta): off until the user turns it on. */
 export type AccountPrefs_Serialize = {
 	enabled: boolean,
+	/**  Settings › Account › "Share what I'm playing with my devices" (Continue on): on by default, per device. */
+	shareNowPlaying: boolean,
+	/**
+	 *  "Show what my other devices are playing": on by default, per device. Off hides the cards and the title hint,
+	 *  and stops the Realtime socket and the polling. Independent of sharing.
+	 */
+	continueOnShow: boolean,
+	/**  "Continue on" cards the user hid, until that device publishes something newer. */
+	dismissedNowPlaying: Dismissal[],
+	/**
+	 *  Settings › Account › "Sync sources and extensions" (setup sync): on by default. Off, this computer neither
+	 *  pushes setup rows nor applies them.
+	 */
+	syncSetup: boolean,
+	/**  The source languages Get more opens first (`langs` in setup sync); empty until the user changed them. */
+	sourceLanguages: string[],
 };
 
 export type AccountStatus = AccountStatus_Serialize | AccountStatus_Deserialize;
@@ -504,6 +784,10 @@ export type AccountStatus_Deserialize = {
 	profile?: Profile_Deserialize | null,
 	sync: CloudSync_Deserialize,
 	deviceId: string,
+	/**  Settings › Account › "Share what I'm playing with my devices" (Continue on), per device. */
+	shareNowPlaying: boolean,
+	/**  Settings › Account › "Show what my other devices are playing" (Continue on), per device. */
+	continueOnShow: boolean,
 	/**
 	 *  The closed beta: `waitlist` or `blocked` once a sync was refused, `approved` after one went through, null
 	 *  before the first sync.
@@ -525,6 +809,10 @@ export type AccountStatus_Serialize = {
 	profile: Profile_Serialize | null,
 	sync: CloudSync_Serialize,
 	deviceId: string,
+	/**  Settings › Account › "Share what I'm playing with my devices" (Continue on), per device. */
+	shareNowPlaying: boolean,
+	/**  Settings › Account › "Show what my other devices are playing" (Continue on), per device. */
+	continueOnShow: boolean,
 	/**
 	 *  The closed beta: `waitlist` or `blocked` once a sync was refused, `approved` after one went through, null
 	 *  before the first sync.
@@ -610,10 +898,21 @@ export type AnimeCheck = {
 	offerMove: boolean,
 };
 
+/**  `novel_annotation.kind`: 0 bookmark, 1 highlight. */
+export type AnnotationKind = "bookmark" | "highlight";
+
 /**  Errors that cross IPC as a tagged enum, so the UI can pick the right affordance. */
 export type AppError = { kind: "Io"; message: string } | { kind: "Settings"; message: string } | { kind: "Player"; message: string } | 
 /**  A Cloudflare check: the UI offers the visible challenge window for `url`. */
 { kind: "Challenge"; message: {
+	host: string,
+	url: string,
+} } | 
+/**
+ *  The site refused with its own block page (Cloudflare's "Sorry, you have been blocked"): no check passes it,
+ *  so the UI offers Try again and the system browser for `url`, never the challenge window.
+ */
+{ kind: "Blocked"; message: {
 	host: string,
 	url: string,
 } } | { kind: "Source"; message: string } | { kind: "Timeout"; message: string } | { kind: "Network"; message: string } | { kind: "NotFound"; message: string } | { kind: "Integrity"; message: string } | { kind: "Db"; message: string } | { kind: "Backup"; message: string };
@@ -894,6 +1193,50 @@ export type CloudSync_Serialize = {
 	lastApplied: number,
 };
 
+export type ContinueCard = ContinueCard_Serialize | ContinueCard_Deserialize;
+
+export type ContinueCard_Deserialize = {
+	deviceId: string,
+	deviceName: string,
+	/**  When that device wrote the record (server clock, ms): with `device_id` it names a card. */
+	at: number | null,
+	kind: NowPlayingKind,
+	playing: boolean,
+	title: string,
+	cover?: string | null,
+	/**  "S1 E4", "Ch. 12". */
+	unitLabel: string,
+	/**  Media: milliseconds, reading: the 0-based page, as of `now`. */
+	position: number | null,
+	/**  Media: the runtime in ms, reading: the page count, 0 when unknown. */
+	length: number | null,
+	sourceName?: string | null,
+	providerName?: string | null,
+	/**  The server's clock when this was computed (ms): the running clock continues from it. */
+	now: number | null,
+};
+
+export type ContinueCard_Serialize = {
+	deviceId: string,
+	deviceName: string,
+	/**  When that device wrote the record (server clock, ms): with `device_id` it names a card. */
+	at: number | null,
+	kind: NowPlayingKind,
+	playing: boolean,
+	title: string,
+	cover: string | null,
+	/**  "S1 E4", "Ch. 12". */
+	unitLabel: string,
+	/**  Media: milliseconds, reading: the 0-based page, as of `now`. */
+	position: number | null,
+	/**  Media: the runtime in ms, reading: the page count, 0 when unknown. */
+	length: number | null,
+	sourceName: string | null,
+	providerName: string | null,
+	/**  The server's clock when this was computed (ms): the running clock continues from it. */
+	now: number | null,
+};
+
 export type ContinueHint = {
 	targetId: number,
 	name: string,
@@ -931,6 +1274,43 @@ export type ContinueItem_Serialize = {
 	durationMs: number | null,
 	lastSeenAt: number | null,
 };
+
+/**  Where tapping a card goes. */
+export type ContinueOnTarget = ContinueOnTarget_Serialize | ContinueOnTarget_Deserialize;
+
+/**  Where tapping a card goes. */
+export type ContinueOnTarget_Deserialize = 
+/**  The reader at the record's page. */
+{ kind: "reader"; mangaId: number; chapterId: number } | 
+/**  The player at the record's position. `note` says which provider plays when it is not the original. */
+{ kind: "watch"; episodeId: number; mediaId: number; note?: string | null } | 
+/**  The title is here, that chapter is not fetched yet. */
+{ kind: "manga"; mangaId: number } | 
+/**  A title page of a media title here, the episode is not listed yet. */
+{ kind: "media"; mediaId: number; 
+/**  `anime`, `tv` or `movie`: the title page's route. */
+mediaKind: string; note?: string | null } | 
+/**  Manga and novels need their source, and it isn't installed here. */
+{ kind: "missingSource"; sourceId: string; sourceName: string; title: string; deviceName: string; unitLabel: string; position: number | null; novel: boolean } | 
+/**  Nothing for this title here: search for it by name. */
+{ kind: "search"; query: string; scope: string };
+
+/**  Where tapping a card goes. */
+export type ContinueOnTarget_Serialize = 
+/**  The reader at the record's page. */
+{ kind: "reader"; mangaId: number; chapterId: number } | 
+/**  The player at the record's position. `note` says which provider plays when it is not the original. */
+{ kind: "watch"; episodeId: number; mediaId: number; note: string | null } | 
+/**  The title is here, that chapter is not fetched yet. */
+{ kind: "manga"; mangaId: number } | 
+/**  A title page of a media title here, the episode is not listed yet. */
+{ kind: "media"; mediaId: number; 
+/**  `anime`, `tv` or `movie`: the title page's route. */
+mediaKind: string; note: string | null } | 
+/**  Manga and novels need their source, and it isn't installed here. */
+{ kind: "missingSource"; sourceId: string; sourceName: string; title: string; deviceName: string; unitLabel: string; position: number | null; novel: boolean } | 
+/**  Nothing for this title here: search for it by name. */
+{ kind: "search"; query: string; scope: string };
 
 export type CorePrefs = CorePrefs_Serialize | CorePrefs_Deserialize;
 
@@ -1082,13 +1462,19 @@ export type DiscoverRow_Serialize = {
 	items: DiscoverCard_Serialize[],
 };
 
+/**  A dismissed card: hidden until that device publishes a newer record. */
+export type Dismissal = {
+	deviceId: string,
+	at: number | null,
+};
+
 export type DownloadItem = DownloadItem_Serialize | DownloadItem_Deserialize;
 
 export type DownloadItem_Deserialize = {
 	id: number,
-	/**  `chapter` or `episode`. */
+	/**  `chapter`, `novel` (a novel chapter) or `episode`. */
 	kind: string,
-	/**  `manga`, `anime`, `tv` or `movie` (the accent). */
+	/**  `manga`, `novel`, `anime`, `tv` or `movie` (the accent). */
 	mode: string,
 	ownerId: number,
 	targetId: number,
@@ -1111,9 +1497,9 @@ export type DownloadItem_Deserialize = {
 
 export type DownloadItem_Serialize = {
 	id: number,
-	/**  `chapter` or `episode`. */
+	/**  `chapter`, `novel` (a novel chapter) or `episode`. */
 	kind: string,
-	/**  `manga`, `anime`, `tv` or `movie` (the accent). */
+	/**  `manga`, `novel`, `anime`, `tv` or `movie` (the accent). */
 	mode: string,
 	ownerId: number,
 	targetId: number,
@@ -1459,7 +1845,9 @@ export type IndexSource_Serialize = {
 };
 
 /**  What a title is, for tracker scope and progress units. */
-export type Kind = "manga" | "anime" | "tv" | "movie";
+export type Kind = "manga" | "anime" | "tv" | "movie" | 
+/**  Web novels, light novels and books (`novel_track`): chapters like manga, on AniList, MyAnimeList and Hardcover. */
+"novel";
 
 export type LibraryEntry = LibraryEntry_Serialize | LibraryEntry_Deserialize;
 
@@ -1626,7 +2014,9 @@ export type LoginKind =
 /**  Username and password in the app. */
 "password" | 
 /**  A code shown in the app, entered on the tracker's site (Simkl). */
-"pin";
+"pin" | 
+/**  A personal API token pasted in the app (Hardcover). */
+"token";
 
 export type LoginStart = LoginStart_Serialize | LoginStart_Deserialize;
 
@@ -2128,7 +2518,7 @@ export type NotificationPrefs_Deserialize = {
 	newEpisodes?: boolean,
 	airing?: boolean,
 	downloads?: boolean,
-	/**  Hours between background checks for new chapters and episodes (plan §1.7: 6). 0 turns them off. */
+	/**  Hours between background checks for new chapters and episodes (24, as iOS's library update interval). 0 turns them off. */
 	checkHours?: number,
 	lastCheck?: number | null,
 };
@@ -2138,12 +2528,1008 @@ export type NotificationPrefs_Serialize = {
 	newEpisodes: boolean,
 	airing: boolean,
 	downloads: boolean,
-	/**  Hours between background checks for new chapters and episodes (plan §1.7: 6). 0 turns them off. */
+	/**  Hours between background checks for new chapters and episodes (24, as iOS's library update interval). 0 turns them off. */
 	checkHours: number,
 	lastCheck: number | null,
 };
 
+export type Novel = Novel_Serialize | Novel_Deserialize;
+
+/**  A bookmark with a location or a highlight, with its note. */
+export type NovelAnnotation = {
+	id: number,
+	novelId: number,
+	chapterUrl: string,
+	/**  The reader's locator JSON. */
+	locator: string,
+	kind: AnnotationKind,
+	/**  0 to 3, an index into the reader's highlight palette. */
+	color: number,
+	/**  The quoted text (at most 1000 characters). */
+	text: string,
+	note: string,
+	createdAt: number | null,
+	updatedAt: number | null,
+};
+
+/**
+ *  What the reader saves. With `id` that row is updated; without it the annotation upserts on
+ *  (novel, chapter, locator, kind).
+ */
+export type NovelAnnotationSave = NovelAnnotationSave_Serialize | NovelAnnotationSave_Deserialize;
+
+/**
+ *  What the reader saves. With `id` that row is updated; without it the annotation upserts on
+ *  (novel, chapter, locator, kind).
+ */
+export type NovelAnnotationSave_Deserialize = {
+	id?: number | null,
+	novelId: number,
+	chapterUrl: string,
+	locator: string,
+	kind: AnnotationKind,
+	color: number,
+	text: string,
+	note: string,
+};
+
+/**
+ *  What the reader saves. With `id` that row is updated; without it the annotation upserts on
+ *  (novel, chapter, locator, kind).
+ */
+export type NovelAnnotationSave_Serialize = {
+	id: number | null,
+	novelId: number,
+	chapterUrl: string,
+	locator: string,
+	kind: AnnotationKind,
+	color: number,
+	text: string,
+	note: string,
+};
+
+/**  A book as the catalogues describe it: what the result sheet shows, and what is saved with a copy. */
+export type NovelBook = NovelBook_Serialize | NovelBook_Deserialize;
+
+export type NovelBookFile = NovelBookFile_Serialize | NovelBookFile_Deserialize;
+
+/**
+ *  A finished download: the book entry, and whether it took the novel's place (a files-only entry left the library
+ *  for it; the title page then opens the book in the entry's place in the history).
+ */
+export type NovelBookFileDownloaded = NovelBookFileDownloaded_Serialize | NovelBookFileDownloaded_Deserialize;
+
+/**
+ *  A finished download: the book entry, and whether it took the novel's place (a files-only entry left the library
+ *  for it; the title page then opens the book in the entry's place in the history).
+ */
+export type NovelBookFileDownloaded_Deserialize = {
+	book: Novel_Deserialize,
+	replaced: boolean,
+};
+
+/**
+ *  A finished download: the book entry, and whether it took the novel's place (a files-only entry left the library
+ *  for it; the title page then opens the book in the entry's place in the history).
+ */
+export type NovelBookFileDownloaded_Serialize = {
+	book: Novel_Serialize,
+	replaced: boolean,
+};
+
+export type NovelBookFile_Deserialize = {
+	url: string,
+	/**  The plugin's hint, else the url's extension; none when neither says (the UI shows "File"). */
+	format?: string | null,
+	/**  The plugin's name for it, else the last part of the url. */
+	name: string,
+	size?: number | null,
+};
+
+export type NovelBookFile_Serialize = {
+	url: string,
+	/**  The plugin's hint, else the url's extension; none when neither says (the UI shows "File"). */
+	format: string | null,
+	/**  The plugin's name for it, else the last part of the url. */
+	name: string,
+	size: number | null,
+};
+
+export type NovelBookResults = NovelBookResults_Serialize | NovelBookResults_Deserialize;
+
+export type NovelBookResults_Deserialize = {
+	books: NovelBook_Deserialize[],
+	/**  Catalogues that did not answer ("Google Books"), so the sheet can say so; the rest still count. */
+	failed: string[],
+};
+
+export type NovelBookResults_Serialize = {
+	books: NovelBook_Serialize[],
+	/**  Catalogues that did not answer ("Google Books"), so the sheet can say so; the rest still count. */
+	failed: string[],
+};
+
+/**  A book as the catalogues describe it: what the result sheet shows, and what is saved with a copy. */
+export type NovelBook_Deserialize = {
+	title: string,
+	authors: string[],
+	year?: number | null,
+	/**  Through the app's image route. */
+	coverUrl?: string | null,
+	description?: string | null,
+	isbn?: string | null,
+	openlibrary?: string | null,
+	google?: string | null,
+	anilist?: string | null,
+	lightNovel: boolean,
+};
+
+/**  A book as the catalogues describe it: what the result sheet shows, and what is saved with a copy. */
+export type NovelBook_Serialize = {
+	title: string,
+	authors: string[],
+	year: number | null,
+	/**  Through the app's image route. */
+	coverUrl: string | null,
+	description: string | null,
+	isbn: string | null,
+	openlibrary: string | null,
+	google: string | null,
+	anilist: string | null,
+	lightNovel: boolean,
+};
+
+/**  A plugin whose file changed on disk or no longer loads: it is not run until installed again. */
+export type NovelBrokenPlugin = {
+	sourceId: string,
+	name: string,
+	reason: string,
+};
+
+export type NovelBrowserHost = {
+	host: string,
+	/**  "Load through browser" is on for this host. */
+	enabled: boolean,
+};
+
+/**  A browse or search result. The novel is already stored (`novel_id`), so the title page opens at once. */
+export type NovelCard = NovelCard_Serialize | NovelCard_Deserialize;
+
+/**  A browse or search result. The novel is already stored (`novel_id`), so the title page opens at once. */
+export type NovelCard_Deserialize = {
+	novelId: number,
+	sourceId: string,
+	url: string,
+	title: string,
+	coverUrl?: string | null,
+	inLibrary: boolean,
+};
+
+/**  A browse or search result. The novel is already stored (`novel_id`), so the title page opens at once. */
+export type NovelCard_Serialize = {
+	novelId: number,
+	sourceId: string,
+	url: string,
+	title: string,
+	coverUrl: string | null,
+	inLibrary: boolean,
+};
+
+export type NovelCatalog = NovelCatalog_Serialize | NovelCatalog_Deserialize;
+
+export type NovelCatalog_Deserialize = {
+	plugins: NovelPlugin_Deserialize[],
+	failures: NovelRepoFailure_Deserialize[],
+};
+
+export type NovelCatalog_Serialize = {
+	plugins: NovelPlugin_Serialize[],
+	failures: NovelRepoFailure_Serialize[],
+};
+
+export type NovelCategory = {
+	id: number,
+	name: string,
+	sort: number,
+};
+
+export type NovelChapter = NovelChapter_Serialize | NovelChapter_Deserialize;
+
+/**
+ *  What the reader needs to show a chapter. Send `html` and `base_url` to the reader's `open` message, with
+ *  `chapter_key` as its `chapter` and `locator` parsed from JSON.
+ */
+export type NovelChapterOpen = NovelChapterOpen_Serialize | NovelChapterOpen_Deserialize;
+
+/**
+ *  What the reader needs to show a chapter. Send `html` and `base_url` to the reader's `open` message, with
+ *  `chapter_key` as its `chapter` and `locator` parsed from JSON.
+ */
+export type NovelChapterOpen_Deserialize = {
+	chapter: NovelChapter_Deserialize,
+	novelId: number,
+	novelTitle: string,
+	kind: NovelKind,
+	/**  The chapter's HTML. A plugin chapter's images already go through `yorin-book://`. */
+	html: string,
+	baseUrl?: string | null,
+	/**  An EPUB chapter's own CSS, for the reader's `css` when publisher styles are on (empty otherwise). */
+	css: string,
+	/**  The id as text, the opaque `chapter` the reader echoes back in every locator and message. */
+	chapterKey: string,
+	locator?: string | null,
+	fromDownload: boolean,
+	previousId?: number | null,
+	nextId?: number | null,
+	/**  1-based place in the list, and the list's length. */
+	index: number,
+	total: number,
+	/**  The URL of the reader page to load in a frame (`yorin-book://…/reader/`). */
+	readerUrl: string,
+	/**  `epub` (also every plugin chapter) or `pdf`. A PDF has no `html`: the page renders `pdf_url` itself. */
+	format: string,
+	/**  `yorin-book://…/pdf/<novel id>`: the PDF file, for pdf.js. */
+	pdfUrl?: string | null,
+};
+
+/**
+ *  What the reader needs to show a chapter. Send `html` and `base_url` to the reader's `open` message, with
+ *  `chapter_key` as its `chapter` and `locator` parsed from JSON.
+ */
+export type NovelChapterOpen_Serialize = {
+	chapter: NovelChapter_Serialize,
+	novelId: number,
+	novelTitle: string,
+	kind: NovelKind,
+	/**  The chapter's HTML. A plugin chapter's images already go through `yorin-book://`. */
+	html: string,
+	baseUrl: string | null,
+	/**  An EPUB chapter's own CSS, for the reader's `css` when publisher styles are on (empty otherwise). */
+	css: string,
+	/**  The id as text, the opaque `chapter` the reader echoes back in every locator and message. */
+	chapterKey: string,
+	locator: string | null,
+	fromDownload: boolean,
+	previousId: number | null,
+	nextId: number | null,
+	/**  1-based place in the list, and the list's length. */
+	index: number,
+	total: number,
+	/**  The URL of the reader page to load in a frame (`yorin-book://…/reader/`). */
+	readerUrl: string,
+	/**  `epub` (also every plugin chapter) or `pdf`. A PDF has no `html`: the page renders `pdf_url` itself. */
+	format: string,
+	/**  `yorin-book://…/pdf/<novel id>`: the PDF file, for pdf.js. */
+	pdfUrl: string | null,
+};
+
+export type NovelChapter_Deserialize = {
+	id: number,
+	novelId: number,
+	url: string,
+	name: string,
+	number?: number | null,
+	volume?: number | null,
+	/**  Position in the source's list (0 first). */
+	order: number,
+	dateUpload: number | null,
+	dateFetch: number | null,
+	read: boolean,
+	bookmark: boolean,
+	/**  The saved reading position (a locator JSON), if any. */
+	locator?: string | null,
+	/**  0..1 inside the chapter. */
+	progress: number | null,
+	lastRead: number | null,
+	downloaded: boolean,
+};
+
+export type NovelChapter_Serialize = {
+	id: number,
+	novelId: number,
+	url: string,
+	name: string,
+	number: number | null,
+	volume: number | null,
+	/**  Position in the source's list (0 first). */
+	order: number,
+	dateUpload: number | null,
+	dateFetch: number | null,
+	read: boolean,
+	bookmark: boolean,
+	/**  The saved reading position (a locator JSON), if any. */
+	locator: string | null,
+	/**  0..1 inside the chapter. */
+	progress: number | null,
+	lastRead: number | null,
+	downloaded: boolean,
+};
+
+/**  One entry of a book's table of contents (nested: a heading holds its sections, at most 3 levels). */
+export type NovelContentsNode = NovelContentsNode_Serialize | NovelContentsNode_Deserialize;
+
+/**  One entry of a book's table of contents (nested: a heading holds its sections, at most 3 levels). */
+export type NovelContentsNode_Deserialize = {
+	title: string,
+	/**  The spine chapter it opens; none for a heading without a page. */
+	chapterId?: number | null,
+	href: string,
+	/**  1 to 3. */
+	level: number,
+	/**  Words in its pages (0 when unknown); the page turns them into minutes at the reader's pace. */
+	words: number,
+	/**  `read`, `current` (started, not finished) or `unread`. */
+	readState: string,
+	/**  0..1 inside the chapter. */
+	progress: number | null,
+	children: NovelContentsNode_Deserialize[],
+};
+
+/**  One entry of a book's table of contents (nested: a heading holds its sections, at most 3 levels). */
+export type NovelContentsNode_Serialize = {
+	title: string,
+	/**  The spine chapter it opens; none for a heading without a page. */
+	chapterId: number | null,
+	href: string,
+	/**  1 to 3. */
+	level: number,
+	/**  Words in its pages (0 when unknown); the page turns them into minutes at the reader's pace. */
+	words: number,
+	/**  `read`, `current` (started, not finished) or `unread`. */
+	readState: string,
+	/**  0..1 inside the chapter. */
+	progress: number | null,
+	children: NovelContentsNode_Serialize[],
+};
+
+/**  One result of a place that is the book looked for. */
+export type NovelCopy = NovelCopy_Serialize | NovelCopy_Deserialize;
+
+/**  Where a copy can be looked for. */
+export type NovelCopyPlace = {
+	/**  `gutenberg`, `opds` or `plugin`. */
+	kind: string,
+	sourceId: string,
+	name: string,
+};
+
+/**  One result of a place that is the book looked for. */
+export type NovelCopy_Deserialize = {
+	kind: string,
+	sourceId: string,
+	sourceName: string,
+	/**  Gutenberg: the ebook number; OPDS: the entry id; plugin: the novel's path. */
+	id: string,
+	/**  OPDS: the catalog page the entry was found on (`novel_opds_add` needs it). */
+	feedUrl?: string | null,
+	title: string,
+	authors: string[],
+	coverUrl?: string | null,
+	/**  `EPUB`, `PDF`: what a catalog gives; plugins read online. */
+	formats: string[],
+	canAdd: boolean,
+	inLibrary: boolean,
+	novelId?: number | null,
+};
+
+/**  One result of a place that is the book looked for. */
+export type NovelCopy_Serialize = {
+	kind: string,
+	sourceId: string,
+	sourceName: string,
+	/**  Gutenberg: the ebook number; OPDS: the entry id; plugin: the novel's path. */
+	id: string,
+	/**  OPDS: the catalog page the entry was found on (`novel_opds_add` needs it). */
+	feedUrl: string | null,
+	title: string,
+	authors: string[],
+	coverUrl: string | null,
+	/**  `EPUB`, `PDF`: what a catalog gives; plugins read online. */
+	formats: string[],
+	canAdd: boolean,
+	inLibrary: boolean,
+	novelId: number | null,
+};
+
+/**  What a catalog knows about the work, as the page shows it. */
+export type NovelDetails = NovelDetails_Serialize | NovelDetails_Deserialize;
+
+export type NovelDetailsResults = NovelDetailsResults_Serialize | NovelDetailsResults_Deserialize;
+
+export type NovelDetailsResults_Deserialize = {
+	/**  Best match for the entry first. */
+	results: NovelDetails_Deserialize[],
+	failed: string[],
+};
+
+export type NovelDetailsResults_Serialize = {
+	/**  Best match for the entry first. */
+	results: NovelDetails_Serialize[],
+	failed: string[],
+};
+
+export type NovelDetailsSeries = NovelDetailsSeries_Serialize | NovelDetailsSeries_Deserialize;
+
+export type NovelDetailsSeries_Deserialize = {
+	name: string,
+	position?: number | null,
+};
+
+export type NovelDetailsSeries_Serialize = {
+	name: string,
+	position: number | null,
+};
+
+/**
+ *  `linked` (details shown), `none` (nothing matched well enough: "Find details"), `unlinked` (the user unlinked) or
+ *  `error` (the catalog did not answer: a quiet retry).
+ */
+export type NovelDetailsView = NovelDetailsView_Serialize | NovelDetailsView_Deserialize;
+
+/**
+ *  `linked` (details shown), `none` (nothing matched well enough: "Find details"), `unlinked` (the user unlinked) or
+ *  `error` (the catalog did not answer: a quiet retry).
+ */
+export type NovelDetailsView_Deserialize = {
+	status: string,
+	/**  The link was chosen by the user (never auto-replaced). */
+	manual: boolean,
+	details?: NovelDetails_Deserialize | null,
+	/**  Cached longer than the TTL: refresh in the background (`novel_details_refresh`). */
+	stale: boolean,
+	message?: string | null,
+};
+
+/**
+ *  `linked` (details shown), `none` (nothing matched well enough: "Find details"), `unlinked` (the user unlinked) or
+ *  `error` (the catalog did not answer: a quiet retry).
+ */
+export type NovelDetailsView_Serialize = {
+	status: string,
+	/**  The link was chosen by the user (never auto-replaced). */
+	manual: boolean,
+	details: NovelDetails_Serialize | null,
+	/**  Cached longer than the TTL: refresh in the background (`novel_details_refresh`). */
+	stale: boolean,
+	message: string | null,
+};
+
+/**  What a catalog knows about the work, as the page shows it. */
+export type NovelDetails_Deserialize = {
+	/**  `openlibrary`, `googlebooks` or `anilist`. */
+	catalog: string,
+	/**  "Open Library", "Google Books", "AniList". */
+	catalogName: string,
+	id: string,
+	title: string,
+	authors: string[],
+	year?: number | null,
+	/**  Through the app's image route. */
+	coverUrl?: string | null,
+	description?: string | null,
+	genres: string[],
+	/**  0 to 5. */
+	rating?: number | null,
+	ratingCount?: number | null,
+	pages?: number | null,
+	publisher?: string | null,
+	series?: NovelDetailsSeries_Deserialize | null,
+	isbn?: string | null,
+	linkUrl?: string | null,
+};
+
+/**  What a catalog knows about the work, as the page shows it. */
+export type NovelDetails_Serialize = {
+	/**  `openlibrary`, `googlebooks` or `anilist`. */
+	catalog: string,
+	/**  "Open Library", "Google Books", "AniList". */
+	catalogName: string,
+	id: string,
+	title: string,
+	authors: string[],
+	year: number | null,
+	/**  Through the app's image route. */
+	coverUrl: string | null,
+	description: string | null,
+	genres: string[],
+	/**  0 to 5. */
+	rating: number | null,
+	ratingCount: number | null,
+	pages: number | null,
+	publisher: string | null,
+	series: NovelDetailsSeries_Serialize | null,
+	isbn: string | null,
+	linkUrl: string | null,
+};
+
+export type NovelFontData = {
+	/**  `data:font/ttf;base64,…` */
+	url: string,
+};
+
+export type NovelGutenbergPage = NovelGutenbergPage_Serialize | NovelGutenbergPage_Deserialize;
+
+export type NovelGutenbergPage_Deserialize = {
+	items: NovelPublication_Deserialize[],
+	/**  Pass it back as `cursor` for the next page. */
+	next?: string | null,
+};
+
+export type NovelGutenbergPage_Serialize = {
+	items: NovelPublication_Serialize[],
+	/**  Pass it back as `cursor` for the next page. */
+	next: string | null,
+};
+
+export type NovelHistoryItem = NovelHistoryItem_Serialize | NovelHistoryItem_Deserialize;
+
+export type NovelHistoryItem_Deserialize = {
+	novelId: number,
+	chapterId: number,
+	kind: NovelKind,
+	title: string,
+	coverUrl?: string | null,
+	chapterName: string,
+	chapterNumber?: number | null,
+	chapterRead: boolean,
+	chapterProgress: number | null,
+	lastRead: number | null,
+	readDurationMs: number | null,
+	/**  `sha256:<hex>` for a book with a file, else the plugin's path (see `Novel.url`). */
+	url: string,
+	/**  The stored file's format; none for a web novel. */
+	fileFormat?: string | null,
+};
+
+export type NovelHistoryItem_Serialize = {
+	novelId: number,
+	chapterId: number,
+	kind: NovelKind,
+	title: string,
+	coverUrl: string | null,
+	chapterName: string,
+	chapterNumber: number | null,
+	chapterRead: boolean,
+	chapterProgress: number | null,
+	lastRead: number | null,
+	readDurationMs: number | null,
+	/**  `sha256:<hex>` for a book with a file, else the plugin's path (see `Novel.url`). */
+	url: string,
+	/**  The stored file's format; none for a web novel. */
+	fileFormat: string | null,
+};
+
+export type NovelImportResult = NovelImportResult_Serialize | NovelImportResult_Deserialize;
+
+export type NovelImportResult_Deserialize = {
+	imported: Novel_Deserialize[],
+	/**  How many of them were already there (their file is back if it was missing). */
+	already: number,
+	errors: string[],
+};
+
+export type NovelImportResult_Serialize = {
+	imported: Novel_Serialize[],
+	/**  How many of them were already there (their file is back if it was missing). */
+	already: number,
+	errors: string[],
+};
+
+/**  `novel.kind`: 0 web novel, 1 light novel, 2 book. */
+export type NovelKind = "web" | "light" | "book";
+
+export type NovelLibraryEntry = NovelLibraryEntry_Serialize | NovelLibraryEntry_Deserialize;
+
+export type NovelLibraryEntry_Deserialize = {
+	id: number,
+	sourceId: string,
+	sourceName?: string | null,
+	kind: NovelKind,
+	title: string,
+	author?: string | null,
+	coverUrl?: string | null,
+	status: number,
+	categoryIds: number[],
+	total: number,
+	unread: number,
+	readCount: number,
+	newChapters: number,
+	/**  0..1 over the chapters: read ones plus the progress of the ones in progress. */
+	progress: number | null,
+	dateAdded: number | null,
+	lastRead: number | null,
+	latestFetch: number | null,
+	fileMissing: boolean,
+	/**  `sha256:<hex>` for a book with a file, else the plugin's path (see `Novel.url`). */
+	url: string,
+	/**  The stored file's format; none for a web novel. */
+	fileFormat?: string | null,
+};
+
+export type NovelLibraryEntry_Serialize = {
+	id: number,
+	sourceId: string,
+	sourceName: string | null,
+	kind: NovelKind,
+	title: string,
+	author: string | null,
+	coverUrl: string | null,
+	status: number,
+	categoryIds: number[],
+	total: number,
+	unread: number,
+	readCount: number,
+	newChapters: number,
+	/**  0..1 over the chapters: read ones plus the progress of the ones in progress. */
+	progress: number | null,
+	dateAdded: number | null,
+	lastRead: number | null,
+	latestFetch: number | null,
+	fileMissing: boolean,
+	/**  `sha256:<hex>` for a book with a file, else the plugin's path (see `Novel.url`). */
+	url: string,
+	/**  The stored file's format; none for a web novel. */
+	fileFormat: string | null,
+};
+
+export type NovelNavLink = NovelNavLink_Serialize | NovelNavLink_Deserialize;
+
+export type NovelNavLink_Deserialize = {
+	title: string,
+	href: string,
+	summary?: string | null,
+};
+
+export type NovelNavLink_Serialize = {
+	title: string,
+	href: string,
+	summary: string | null,
+};
+
+export type NovelOpdsFeed = NovelOpdsFeed_Serialize | NovelOpdsFeed_Deserialize;
+
+export type NovelOpdsFeed_Deserialize = {
+	/**  The page's address (what `novel_opds_add` names the page by). */
+	url: string,
+	title: string,
+	navigation: NovelNavLink_Deserialize[],
+	publications: NovelPublication_Deserialize[],
+	groups: NovelOpdsGroup_Deserialize[],
+	next?: string | null,
+	previous?: string | null,
+	canSearch: boolean,
+};
+
+export type NovelOpdsFeed_Serialize = {
+	/**  The page's address (what `novel_opds_add` names the page by). */
+	url: string,
+	title: string,
+	navigation: NovelNavLink_Serialize[],
+	publications: NovelPublication_Serialize[],
+	groups: NovelOpdsGroup_Serialize[],
+	next: string | null,
+	previous: string | null,
+	canSearch: boolean,
+};
+
+export type NovelOpdsGroup = NovelOpdsGroup_Serialize | NovelOpdsGroup_Deserialize;
+
+export type NovelOpdsGroup_Deserialize = {
+	title: string,
+	href?: string | null,
+	navigation: NovelNavLink_Deserialize[],
+	publications: NovelPublication_Deserialize[],
+};
+
+export type NovelOpdsGroup_Serialize = {
+	title: string,
+	href: string | null,
+	navigation: NovelNavLink_Serialize[],
+	publications: NovelPublication_Serialize[],
+};
+
+export type NovelOpdsSaved = NovelOpdsSaved_Serialize | NovelOpdsSaved_Deserialize;
+
+export type NovelOpdsSaved_Deserialize = {
+	server: NovelOpdsServer,
+	/**  Set when the server did not answer as a catalog (it is saved anyway, to be edited). */
+	warning?: string | null,
+};
+
+export type NovelOpdsSaved_Serialize = {
+	server: NovelOpdsServer,
+	/**  Set when the server did not answer as a catalog (it is saved anyway, to be edited). */
+	warning: string | null,
+};
+
+export type NovelOpdsServer = {
+	sourceId: string,
+	name: string,
+	url: string,
+	host: string,
+	user: string,
+	hasPassword: boolean,
+};
+
+/**  A plugin a repository offers, with what is installed. */
+export type NovelPlugin = NovelPlugin_Serialize | NovelPlugin_Deserialize;
+
+/**  A plugin a repository offers, with what is installed. */
+export type NovelPlugin_Deserialize = {
+	sourceId: string,
+	pluginId: string,
+	name: string,
+	site: string,
+	lang: string,
+	version: string,
+	iconUrl?: string | null,
+	repository: string,
+	installed: boolean,
+	installedVersion?: string | null,
+	hasUpdate: boolean,
+};
+
+/**  A plugin a repository offers, with what is installed. */
+export type NovelPlugin_Serialize = {
+	sourceId: string,
+	pluginId: string,
+	name: string,
+	site: string,
+	lang: string,
+	version: string,
+	iconUrl: string | null,
+	repository: string,
+	installed: boolean,
+	installedVersion: string | null,
+	hasUpdate: boolean,
+};
+
+/**  A book in a catalog (OPDS server or Project Gutenberg). */
+export type NovelPublication = NovelPublication_Serialize | NovelPublication_Deserialize;
+
+/**  A book in a catalog (OPDS server or Project Gutenberg). */
+export type NovelPublication_Deserialize = {
+	/**  The entry's id: the library url once added (Gutenberg: the ebook number). */
+	id: string,
+	title: string,
+	authors: string[],
+	summary?: string | null,
+	language?: string | null,
+	/**  Through the app's image route; `None` without a cover. */
+	coverUrl?: string | null,
+	/**  What can be downloaded: `EPUB`, `PDF`. */
+	formats: string[],
+	canDownload: boolean,
+	inLibrary: boolean,
+	novelId?: number | null,
+};
+
+/**  A book in a catalog (OPDS server or Project Gutenberg). */
+export type NovelPublication_Serialize = {
+	/**  The entry's id: the library url once added (Gutenberg: the ebook number). */
+	id: string,
+	title: string,
+	authors: string[],
+	summary: string | null,
+	language: string | null,
+	/**  Through the app's image route; `None` without a cover. */
+	coverUrl: string | null,
+	/**  What can be downloaded: `EPUB`, `PDF`. */
+	formats: string[],
+	canDownload: boolean,
+	inLibrary: boolean,
+	novelId: number | null,
+};
+
+export type NovelRefresh = NovelRefresh_Serialize | NovelRefresh_Deserialize;
+
+export type NovelRefresh_Deserialize = {
+	novel: Novel_Deserialize,
+	/**  New chapters (0 on the first fetch). */
+	added: number,
+};
+
+export type NovelRefresh_Serialize = {
+	novel: Novel_Serialize,
+	/**  New chapters (0 on the first fetch). */
+	added: number,
+};
+
+export type NovelRepo = {
+	url: string,
+	name: string,
+};
+
+export type NovelRepoFailure = NovelRepoFailure_Serialize | NovelRepoFailure_Deserialize;
+
+export type NovelRepoFailure_Deserialize = {
+	repository: string,
+	message: string,
+	/**  The address of the browser check behind the failure, for the row's "Pass the check". */
+	check?: string | null,
+};
+
+export type NovelRepoFailure_Serialize = {
+	repository: string,
+	message: string,
+	/**  The address of the browser check behind the failure, for the row's "Pass the check". */
+	check: string | null,
+};
+
+/**  One declared plugin setting with its saved value (`null` when nothing is saved). */
+export type NovelSetting = NovelSetting_Serialize | NovelSetting_Deserialize;
+
+export type NovelSettingOption = {
+	label: string,
+	value: string,
+};
+
+/**  One declared plugin setting with its saved value (`null` when nothing is saved). */
+export type NovelSetting_Deserialize = {
+	key: string,
+	label: string,
+	/**  `Text`, `Switch`, `Select` or `CheckboxGroup`; anything else is shown as `Text`. */
+	kind: string,
+	options: NovelSettingOption[],
+	/**  The declared default, as JSON text. */
+	default: string,
+	/**  The saved value as JSON text, or `None` when the user saved nothing. */
+	value?: string | null,
+};
+
+/**  One declared plugin setting with its saved value (`null` when nothing is saved). */
+export type NovelSetting_Serialize = {
+	key: string,
+	label: string,
+	/**  `Text`, `Switch`, `Select` or `CheckboxGroup`; anything else is shown as `Text`. */
+	kind: string,
+	options: NovelSettingOption[],
+	/**  The declared default, as JSON text. */
+	default: string,
+	/**  The saved value as JSON text, or `None` when the user saved nothing. */
+	value: string | null,
+};
+
+/**  An installed plugin, ready to browse. */
+export type NovelSource = NovelSource_Serialize | NovelSource_Deserialize;
+
+/**  An installed plugin, ready to browse. */
+export type NovelSource_Deserialize = {
+	sourceId: string,
+	pluginId: string,
+	name: string,
+	site: string,
+	lang: string,
+	version: string,
+	iconUrl?: string | null,
+	hasPages: boolean,
+	hasFilters: boolean,
+	/**  The plugin declares `pluginSettings` (from `describe()`, not the repository's `hasSettings`). */
+	hasSettings: boolean,
+};
+
+/**  An installed plugin, ready to browse. */
+export type NovelSource_Serialize = {
+	sourceId: string,
+	pluginId: string,
+	name: string,
+	site: string,
+	lang: string,
+	version: string,
+	iconUrl: string | null,
+	hasPages: boolean,
+	hasFilters: boolean,
+	/**  The plugin declares `pluginSettings` (from `describe()`, not the repository's `hasSettings`). */
+	hasSettings: boolean,
+};
+
+export type NovelSources = NovelSources_Serialize | NovelSources_Deserialize;
+
+export type NovelSources_Deserialize = {
+	installed: NovelSource_Deserialize[],
+	broken: NovelBrokenPlugin[],
+};
+
+export type NovelSources_Serialize = {
+	installed: NovelSource_Serialize[],
+	broken: NovelBrokenPlugin[],
+};
+
+export type NovelUpdateItem = NovelUpdateItem_Serialize | NovelUpdateItem_Deserialize;
+
+export type NovelUpdateItem_Deserialize = {
+	novelId: number,
+	chapterId: number,
+	kind: NovelKind,
+	title: string,
+	coverUrl?: string | null,
+	chapterName: string,
+	chapterNumber?: number | null,
+	dateFetch: number | null,
+	dateUpload: number | null,
+	read: boolean,
+	bookmark: boolean,
+	downloaded: boolean,
+};
+
+export type NovelUpdateItem_Serialize = {
+	novelId: number,
+	chapterId: number,
+	kind: NovelKind,
+	title: string,
+	coverUrl: string | null,
+	chapterName: string,
+	chapterNumber: number | null,
+	dateFetch: number | null,
+	dateUpload: number | null,
+	read: boolean,
+	bookmark: boolean,
+	downloaded: boolean,
+};
+
+export type Novel_Deserialize = {
+	id: number,
+	sourceId: string,
+	sourceName?: string | null,
+	kind: NovelKind,
+	/**  The plugin's path or a book's `sha256:<hex>`. */
+	url: string,
+	title: string,
+	author?: string | null,
+	artist?: string | null,
+	description?: string | null,
+	genres: string[],
+	/**  Tachiyomi numbers: 1 ongoing, 2 completed, 3 licensed, 4 publishing finished, 5 cancelled, 6 on hiatus. */
+	status: number,
+	coverUrl?: string | null,
+	favorite: boolean,
+	initialized: boolean,
+	dateAdded: number | null,
+	lastUpdate: number | null,
+	categoryIds: number[],
+	/**  The page on the plugin's site, for "Open in browser" (none for books). */
+	webUrl?: string | null,
+	/**  A book whose file is gone: "File missing: import it again". */
+	fileMissing: boolean,
+	/**  The source offers whole-book files for its novels (`describe().bookFiles`). */
+	hasBookFiles: boolean,
+	/**  The format of a book's stored file (`epub`, `pdf`, `mobi`, `fb2.zip`, ...); none for a web novel. */
+	fileFormat?: string | null,
+};
+
+export type Novel_Serialize = {
+	id: number,
+	sourceId: string,
+	sourceName: string | null,
+	kind: NovelKind,
+	/**  The plugin's path or a book's `sha256:<hex>`. */
+	url: string,
+	title: string,
+	author: string | null,
+	artist: string | null,
+	description: string | null,
+	genres: string[],
+	/**  Tachiyomi numbers: 1 ongoing, 2 completed, 3 licensed, 4 publishing finished, 5 cancelled, 6 on hiatus. */
+	status: number,
+	coverUrl: string | null,
+	favorite: boolean,
+	initialized: boolean,
+	dateAdded: number | null,
+	lastUpdate: number | null,
+	categoryIds: number[],
+	/**  The page on the plugin's site, for "Open in browser" (none for books). */
+	webUrl: string | null,
+	/**  A book whose file is gone: "File missing: import it again". */
+	fileMissing: boolean,
+	/**  The source offers whole-book files for its novels (`describe().bookFiles`). */
+	hasBookFiles: boolean,
+	/**  The format of a book's stored file (`epub`, `pdf`, `mobi`, `fb2.zip`, ...); none for a web novel. */
+	fileFormat: string | null,
+};
+
 export type NowPlaying = NowPlaying_Serialize | NowPlaying_Deserialize;
+
+export type NowPlayingKind = "manga" | "media" | "novel";
 
 export type NowPlaying_Deserialize = {
 	title: string,
@@ -2717,6 +4103,96 @@ export type SeasonArt_Serialize = {
 export type SettingOption = {
 	value: string,
 	label: string,
+};
+
+/**
+ *  A line of the dialog. `reason` is the contract's (`secret`, `sign_in`, `platform`, `unknown`, `invalid`) or
+ *  `error` with the `message`.
+ */
+export type SetupEntry = SetupEntry_Serialize | SetupEntry_Deserialize;
+
+/**
+ *  A line of the dialog. `reason` is the contract's (`secret`, `sign_in`, `platform`, `unknown`, `invalid`) or
+ *  `error` with the `message`.
+ */
+export type SetupEntry_Deserialize = {
+	key: string,
+	name: string,
+	reason?: string | null,
+	message?: string | null,
+	/**
+	 *  For a repository that failed or can't be used here: how many of its extensions, sources or plugins wait on it.
+	 *  They are not listed (or tried) one by one; one Retry on the repository tries them all.
+	 */
+	dependents?: number,
+};
+
+/**
+ *  A line of the dialog. `reason` is the contract's (`secret`, `sign_in`, `platform`, `unknown`, `invalid`) or
+ *  `error` with the `message`.
+ */
+export type SetupEntry_Serialize = {
+	key: string,
+	name: string,
+	reason: string | null,
+	message: string | null,
+	/**
+	 *  For a repository that failed or can't be used here: how many of its extensions, sources or plugins wait on it.
+	 *  They are not listed (or tried) one by one; one Retry on the repository tries them all.
+	 */
+	dependents: number,
+};
+
+/**  The last plan, as the dialog shows it. */
+export type SetupResult = SetupResult_Serialize | SetupResult_Deserialize;
+
+/**  The last plan, as the dialog shows it. */
+export type SetupResult_Deserialize = {
+	/**  Unix ms. */
+	at: number | null,
+	ready: SetupEntry_Deserialize[],
+	needsYou: SetupEntry_Deserialize[],
+	failed: SetupEntry_Deserialize[],
+	unavailable: SetupEntry_Deserialize[],
+	/**  Rows the user chose not to set up here: out of the groups and the counts, never tried, until set up again. */
+	skipped?: SetupEntry_Deserialize[],
+	/**  Items this run installed, updated or removed: the toast shows only when above 0. */
+	changed: number,
+};
+
+/**  The last plan, as the dialog shows it. */
+export type SetupResult_Serialize = {
+	/**  Unix ms. */
+	at: number | null,
+	ready: SetupEntry_Serialize[],
+	needsYou: SetupEntry_Serialize[],
+	failed: SetupEntry_Serialize[],
+	unavailable: SetupEntry_Serialize[],
+	/**  Rows the user chose not to set up here: out of the groups and the counts, never tried, until set up again. */
+	skipped: SetupEntry_Serialize[],
+	/**  Items this run installed, updated or removed: the toast shows only when above 0. */
+	changed: number,
+};
+
+/**  What Settings › Account and the Sources page show. */
+export type SetupStatus = SetupStatus_Serialize | SetupStatus_Deserialize;
+
+/**  What Settings › Account and the Sources page show. */
+export type SetupStatus_Deserialize = {
+	/**  Settings › Account › "Sync sources and extensions". */
+	enabled: boolean,
+	running: boolean,
+	/**  The last plan; `None` before the first sync that carried setup. */
+	result?: SetupResult_Deserialize | null,
+};
+
+/**  What Settings › Account and the Sources page show. */
+export type SetupStatus_Serialize = {
+	/**  Settings › Account › "Sync sources and extensions". */
+	enabled: boolean,
+	running: boolean,
+	/**  The last plan; `None` before the first sync that carried setup. */
+	result: SetupResult_Serialize | null,
 };
 
 /**  A title as recommendations and the feed carry it. */
@@ -3689,7 +5165,9 @@ export type Track_Serialize = {
 };
 
 /**  Tracker ids as stored in `manga_sync.sync_id`, `media_track.tracker_id` and backups (iOS `TrackerID`). */
-export type TrackerId = "myanimelist" | "anilist" | "kitsu" | "mangaupdates" | "simkl" | "trakt";
+export type TrackerId = "myanimelist" | "anilist" | "kitsu" | "mangaupdates" | "simkl" | "trakt" | 
+/**  Books (`novel_track` only): a personal API token the user pastes, no OAuth. */
+"hardcover";
 
 export type TrackerInfo = TrackerInfo_Serialize | TrackerInfo_Deserialize;
 

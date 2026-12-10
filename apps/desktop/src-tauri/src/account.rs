@@ -95,17 +95,17 @@ struct QrRun {
 /// The backend this build talks to, from `YORIN_ACCOUNT_URL` / `YORIN_ACCOUNT_KEY` at compile time (env vars, or
 /// the gitignored `apps/desktop/account.local.json` through build.rs). `None` in a build without them: the account
 /// feature stays off.
-fn build_project() -> Option<Project> {
+pub(crate) fn build_project() -> Option<Project> {
     Project::from_build(option_env!("YORIN_ACCOUNT_URL"), option_env!("YORIN_ACCOUNT_KEY"))
 }
 
 const NOT_CONFIGURED: &str = "Yorin accounts aren't set up in this build";
 
 pub struct AccountService {
-    client: Client,
+    pub(crate) client: Client,
     /// This build has a backend (`build_project`); without one nothing here touches the network.
-    available: bool,
-    db: Db,
+    pub(crate) available: bool,
+    pub(crate) db: Db,
     secrets: Arc<dyn Secrets>,
     /// Async so a refresh happens once while other calls wait for it.
     session: tokio::sync::Mutex<Option<Session>>,
@@ -122,11 +122,11 @@ pub struct AccountService {
     last_focus: Mutex<i64>,
 }
 
-fn service<R: Runtime>(app: &AppHandle<R>) -> Option<Arc<AccountService>> {
+pub(crate) fn service<R: Runtime>(app: &AppHandle<R>) -> Option<Arc<AccountService>> {
     app.try_state::<Arc<AccountService>>().map(|s| s.inner().clone())
 }
 
-fn enabled<R: Runtime>(app: &AppHandle<R>) -> bool {
+pub(crate) fn enabled<R: Runtime>(app: &AppHandle<R>) -> bool {
     app.try_state::<Arc<Prefs>>().is_some_and(|p| p.get().account.enabled)
 }
 
@@ -135,7 +135,7 @@ fn changed<R: Runtime>(app: &AppHandle<R>) {
 }
 
 impl AccountService {
-    fn signed_in(&self) -> Option<Session> {
+    pub(crate) fn signed_in(&self) -> Option<Session> {
         self.user.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
@@ -152,7 +152,7 @@ impl AccountService {
     }
 
     /// A fresh access token and the user id, refreshing first when it expires within a minute.
-    async fn token(&self) -> Result<(String, String), AccountError> {
+    pub(crate) async fn token(&self) -> Result<(String, String), AccountError> {
         let mut slot = self.session.lock().await;
         let Some(s) = slot.clone() else {
             return Err(AccountError::NotSignedIn);
@@ -198,9 +198,6 @@ pub fn start<R: Runtime>(app: &AppHandle<R>) {
     let secrets: Arc<dyn Secrets> = Arc::new(Keychain);
     let project = build_project();
     let http: Arc<dyn Http> = Arc::new(NetHttp(manga.net.clone()));
-    let saved: Option<Session> = project
-        .and_then(|_| secrets.get(KEYCHAIN_SESSION))
-        .and_then(|j| serde_json::from_str(&j).ok());
     let svc = Arc::new(AccountService {
         client: match project {
             Some(p) => Client::new(http, p),
@@ -209,8 +206,9 @@ pub fn start<R: Runtime>(app: &AppHandle<R>) {
         available: project.is_some(),
         db: manga.db.clone(),
         secrets,
-        session: tokio::sync::Mutex::new(saved.clone()),
-        user: Mutex::new(saved),
+        // Filled from the keychain right after launch (below): reading it blocks, and `setup` must not.
+        session: tokio::sync::Mutex::new(None),
+        user: Mutex::new(None),
         profile: Mutex::new(None),
         pkce: Mutex::new(None),
         qr: Mutex::new(None),
@@ -224,10 +222,26 @@ pub fn start<R: Runtime>(app: &AppHandle<R>) {
     if !svc.available {
         return;
     }
+    crate::continue_on::start(app, svc.clone());
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        // At launch, once the window has settled.
-        tokio::time::sleep(Duration::from_secs(4)).await;
+        let reader = svc.clone();
+        let saved: Option<Session> = tauri::async_runtime::spawn_blocking(move || {
+            reader
+                .secrets
+                .get(KEYCHAIN_SESSION)
+                .and_then(|j| serde_json::from_str(&j).ok())
+        })
+        .await
+        .ok()
+        .flatten();
+        if saved.is_some() && svc.signed_in().is_none() {
+            *svc.session.lock().await = saved.clone();
+            *svc.user.lock().unwrap_or_else(|e| e.into_inner()) = saved;
+            let _ = app.emit(EVENT_ACCOUNT, ());
+        }
+        // At launch, once the window has settled and the first screen is up: the sync is a full snapshot.
+        tokio::time::sleep(Duration::from_secs(10)).await;
         if enabled(&app) && svc.signed_in().is_some() {
             let _ = load_profile(&app, &svc).await;
             let _ = run_sync(&app, &svc).await;
@@ -255,6 +269,7 @@ pub fn nudge<R: Runtime>(app: &AppHandle<R>) {
 
 /// The window came to the front: sync (at most once a minute).
 pub fn focused<R: Runtime>(app: &AppHandle<R>) {
+    crate::continue_on::focus(app, true);
     let Some(s) = service(app) else { return };
     if s.signed_in().is_none() || !enabled(app) {
         return;
@@ -267,7 +282,7 @@ pub fn focused<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-fn this_device<R: Runtime>(app: &AppHandle<R>) -> ThisDevice {
+pub(crate) fn this_device<R: Runtime>(app: &AppHandle<R>) -> ThisDevice {
     let p = app.state::<Arc<Prefs>>().get().sync;
     ThisDevice {
         id: p.install_id,
@@ -317,7 +332,24 @@ async fn run_sync<R: Runtime>(app: &AppHandle<R>, svc: &AccountService) -> Resul
     changed(app);
     let result = async {
         let (token, user) = svc.token().await?;
-        let report = engine::run(&svc.client, &token, &user, &svc.db, &time::now_ms).await?;
+        let on = app.state::<Arc<Prefs>>().get().account.sync_setup;
+        let device = on.then(|| crate::setup_sync::Desktop { app: app.clone() });
+        let report = engine::run_with(
+            &svc.client,
+            &token,
+            &user,
+            &svc.db,
+            &time::now_ms,
+            device
+                .as_ref()
+                .map(|d| d as &dyn yorin_account::setup_sync::SetupDevice),
+        )
+        .await?;
+        if let Some(d) = &device {
+            if report.setup_changed > 0 {
+                d.announce();
+            }
+        }
         let dev = this_device(app);
         if let Err(e) = svc.client.touch_device(&token, &dev.id, &dev.app_version).await {
             eprintln!("account: touch_device: {e}");
@@ -354,9 +386,78 @@ async fn run_sync<R: Runtime>(app: &AppHandle<R>, svc: &AccountService) -> Resul
         if r.media_changed {
             let _ = app.emit(crate::media::commands::EVENT_MEDIA_CHANGED, ());
         }
+        if r.novel_changed {
+            let _ = app.emit(crate::novels::EVENT_NOVELS_CHANGED, ());
+        }
+        if r.setup_changed > 0 {
+            let notice = {
+                let conn = svc.db.lock().unwrap_or_else(|e| e.into_inner());
+                store::meta_get(&conn, yorin_account::setup_sync::META_RESULT)
+                    .ok()
+                    .flatten()
+                    .and_then(|j| serde_json::from_str::<yorin_account::setup_sync::SetupResult>(&j).ok())
+            };
+            if let Some(n) = notice {
+                let _ = app.emit(crate::setup_sync::EVENT_NOTICE, crate::setup_sync::notice(&n));
+            }
+        }
     }
     changed(app);
     result
+}
+
+impl AccountService {
+    /// A sync is running (its setup step included).
+    pub(crate) fn setup_running(&self) -> bool {
+        self.sync.lock().unwrap_or_else(|e| e.into_inner()).running
+    }
+
+    /// "Don't set up here" / "Set up here" for one setup row, on this computer only.
+    pub(crate) async fn skip_setup(&self, key: String, on: bool, restore: bool) -> Result<(), AppError> {
+        yorin_account::setup_sync::set_skipped(&self.db, key, on, restore).await?;
+        Ok(())
+    }
+
+    /// Whether setup rows are applied on this computer at all (signed in, "Sync sources and extensions" on).
+    pub(crate) fn setup_applies<R: Runtime>(&self, app: &AppHandle<R>) -> bool {
+        self.signed_in().is_some() && app.state::<Arc<Prefs>>().get().account.sync_setup
+    }
+
+    /// The last setup plan, as Settings › Account and the dialog show it.
+    pub(crate) async fn setup_result(&self) -> Option<yorin_account::setup_sync::SetupResult> {
+        let conn = self.db.lock().unwrap_or_else(|e| e.into_inner());
+        store::meta_get(&conn, yorin_account::setup_sync::META_RESULT)
+            .ok()
+            .flatten()
+            .and_then(|j| serde_json::from_str(&j).ok())
+    }
+
+    /// Works through the given setup rows again ("Retry"), outside a sync.
+    pub(crate) async fn apply_setup<R: Runtime>(
+        &self,
+        app: &AppHandle<R>,
+        only: Option<std::collections::BTreeSet<String>>,
+    ) -> Result<(), AppError> {
+        if self.signed_in().is_none() || !app.state::<Arc<Prefs>>().get().account.sync_setup {
+            return Ok(());
+        }
+        let device = crate::setup_sync::Desktop { app: app.clone() };
+        let r = yorin_account::setup_sync::apply(&device, &self.db, only.as_ref(), true, time::now_ms()).await?;
+        if r.changed > 0 {
+            device.announce();
+        }
+        changed(app);
+        Ok(())
+    }
+}
+
+/// Syncs now (a switch came on).
+pub(crate) fn nudge_now<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(s) = service(app) {
+        if s.signed_in().is_some() && enabled(app) {
+            s.now.notify_one();
+        }
+    }
 }
 
 /// Sign-in links (`yorin://auth-callback`) and device approvals (`yorin://login?code=`). Returns whether the link
@@ -437,6 +538,10 @@ pub struct AccountStatus {
     pub profile: Option<Profile>,
     pub sync: CloudSync,
     pub device_id: String,
+    /// Settings › Account › "Share what I'm playing with my devices" (Continue on), per device.
+    pub share_now_playing: bool,
+    /// Settings › Account › "Show what my other devices are playing" (Continue on), per device.
+    pub continue_on_show: bool,
     /// The closed beta: `waitlist` or `blocked` once a sync was refused, `approved` after one went through, null
     /// before the first sync.
     pub beta: Option<BetaStatus>,
@@ -499,6 +604,8 @@ fn status<R: Runtime>(app: &AppHandle<R>, svc: &AccountService) -> AccountStatus
             last_applied: n("applied"),
         },
         device_id: this_device(app).id,
+        share_now_playing: app.state::<Arc<Prefs>>().get().account.share_now_playing,
+        continue_on_show: app.state::<Arc<Prefs>>().get().account.continue_on_show,
         beta: user.as_ref().and(beta),
     }
 }
@@ -688,6 +795,8 @@ pub async fn account_approve(svc: Svc<'_>, code: String) -> Result<Approved, App
 #[specta::specta]
 pub async fn account_sign_out<R: Runtime>(app: AppHandle<R>, svc: Svc<'_>) -> Result<AccountStatus, AppError> {
     if let Ok((token, _)) = svc.token().await {
+        // This device's now-playing row goes with its session.
+        let _ = svc.client.now_playing_clear(&token, &this_device(&app).id).await;
         let _ = svc.client.logout(&token).await;
     }
     sign_out_locally(&svc).await?;
@@ -949,11 +1058,13 @@ pub async fn account_open_item(
         String::new()
     };
     let conn = svc.db.lock().unwrap_or_else(|e| e.into_inner());
+    // Novels are not shared (`find_local` never returns them).
     if let Some((owner, id, k)) = store::find_local(&conn, &key)? {
-        return Ok(match owner {
-            Owner::Manga => OpenTarget::Manga { id: id as u32 },
-            Owner::Media => OpenTarget::Media { kind: k, id: id as u32 },
-        });
+        match owner {
+            Owner::Manga => return Ok(OpenTarget::Manga { id: id as u32 }),
+            Owner::Media => return Ok(OpenTarget::Media { kind: k, id: id as u32 }),
+            Owner::Novel => {}
+        }
     }
     let title = if item.title.is_empty() {
         item.url.clone()
@@ -1071,6 +1182,7 @@ pub fn unit_finished<R: Runtime>(app: &AppHandle<R>, owner: Owner, unit_id: i64)
         let sql = match owner {
             Owner::Manga => "SELECT manga_id FROM chapters WHERE _id = ?",
             Owner::Media => "SELECT media_id FROM media_episode WHERE _id = ?",
+            Owner::Novel => "SELECT novel_id FROM novel_chapter WHERE _id = ?",
         };
         conn.query_row(sql, [unit_id], |r| r.get::<_, i64>(0)).ok()
     };

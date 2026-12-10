@@ -28,6 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import mihon.app.LaunchGate
 import mihon.core.metro.AppCoroutineScope
 import mihon.feature.media.runtime.InstalledMediaSource
 import mihon.feature.media.runtime.MediaRepoEntry
@@ -91,6 +92,8 @@ class AniyomiExtensionManager(
     init {
         AniyomiTorrents.install(network.client)
         scope.launch(Dispatchers.IO) {
+            // Scanning every installed package is not needed for the first screen
+            LaunchGate.awaitIdle()
             loadAll()
             ContextCompat.registerReceiver(
                 context,
@@ -101,7 +104,10 @@ class AniyomiExtensionManager(
         }
     }
 
-    suspend fun awaitLoaded() = loaded.await()
+    suspend fun awaitLoaded() {
+        if (!loaded.isCompleted) LaunchGate.demand()
+        loaded.await()
+    }
 
     fun source(sourceId: Long): AniyomiSourceHost? = sources.value[sourceId]?.host as? AniyomiSourceHost
 

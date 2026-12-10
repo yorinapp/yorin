@@ -17,6 +17,7 @@ import eu.kanade.tachiyomi.data.backup.restore.restorers.AnimeRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.CategoriesRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.ExtensionStoreRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaRestorer
+import eu.kanade.tachiyomi.data.backup.restore.restorers.NovelRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.PreferenceRestorer
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.util.system.createFileInCacheDir
@@ -27,6 +28,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.chunked
 import kotlinx.coroutines.launch
 import logcat.LogPriority
+import mihon.feature.common.utils.seriesKey
+import mihon.feature.queue.BingeQueue
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.source.repository.StubSourceRepository
@@ -56,6 +59,8 @@ class BackupRestorer(
     private val sourceManager: SourceManager,
     private val stubSourceRepository: StubSourceRepository,
     private val animeRestorer: AnimeRestorer,
+    private val novelRestorer: NovelRestorer,
+    private val bingeQueue: BingeQueue,
 ) {
 
     @AssistedFactory
@@ -125,6 +130,9 @@ class BackupRestorer(
         if (options.media) {
             restoreAmount += animeEntryCount
         }
+        if (options.novels) {
+            restoreAmount += backup.backupNovels.size
+        }
 
         coroutineScope {
             val restoreCategoriesJob = if (options.categories) {
@@ -132,12 +140,21 @@ class BackupRestorer(
             } else {
                 null
             }
-            if (options.appSettings) {
+            val restorePreferencesJob = if (options.appSettings) {
                 restoreAppPreferences(
                     backup.backupPreferences,
                     backup.backupCategories.takeIf { options.categories },
                     restoreCategoriesJob,
                 )
+            } else {
+                null
+            }
+            if (options.libraryEntries && backup.backupQueue.isNotEmpty()) {
+                // After the app preferences, which carry the queue too: the two queues are merged
+                launch {
+                    restorePreferencesJob?.join()
+                    bingeQueue.merge(backup.backupQueue.map { seriesKey(it.source, it.url) to it.dailyCount })
+                }
             }
             if (options.sourceSettings) {
                 restoreSourcePreferences(backup.backupSourcePreferences)
@@ -154,6 +171,9 @@ class BackupRestorer(
             }
             if (options.media) {
                 restoreAnime(uri, backup)
+            }
+            if (options.novels) {
+                restoreNovels(backup)
             }
 
             // TODO: optionally trigger online library + tracker update
@@ -238,6 +258,22 @@ class BackupRestorer(
             },
         ) { anime ->
             notifier.showRestoreProgress(anime.title, restoreProgress.incrementAndFetch(), restoreAmount, isSync)
+        }
+    }
+
+    private fun CoroutineScope.restoreNovels(backup: Backup) = launch {
+        novelRestorer.restore(
+            entries = backup.backupNovels,
+            backupCategories = backup.backupNovelCategories,
+            extras = backup.shioriExtras,
+            onError = { novel, e ->
+                val sourceName = backup.backupNovelSources.find { it.sourceId == novel.source }?.name
+                    ?.takeIf { it.isNotBlank() }
+                    ?: novel.source.toString()
+                errors.add(Date() to "${novel.title} [$sourceName]: ${e.message}")
+            },
+        ) { novel ->
+            notifier.showRestoreProgress(novel.title, restoreProgress.incrementAndFetch(), restoreAmount, isSync)
         }
     }
 

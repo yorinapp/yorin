@@ -39,6 +39,7 @@ struct ReleaseNotes: Identifiable, Equatable {
     /// Newest first.
     static var all: [ReleaseNotes] {
         [
+            novels2026,
             manageSources2026,
             libraryLayouts2026,
             torrents2026,
@@ -439,7 +440,77 @@ struct ReleaseNotes: Identifiable, Equatable {
 }
 
 extension ReleaseNotes {
-    /// 0.22.12: migrate many series at once, Manage sources.
+    /// 0.22.13: Novels, Continue on, Set up from your account, one Sources page, Reading habits, Minimal reader.
+    private static var novels2026: ReleaseNotes {
+        ReleaseNotes(
+            id: "2026-12-novels",
+            version: "0.22.13",
+            title: "Novels",
+            date: DateComponents(year: 2026, month: 12),
+            highlights: [
+                Highlight(
+                    systemImage: "books.vertical.fill",
+                    color: .orange,
+                    title: "Read web novels, light novels and books",
+                    detail: "Turn on Novels to get a library, sources, search and a reader with your own fonts, "
+                        + "themes and progress. Import an EPUB, or open one from Files, Books or Mail."
+                ),
+                Highlight(
+                    systemImage: "chart.bar.doc.horizontal.fill",
+                    color: .blue,
+                    title: "Track and sync novels",
+                    detail: "Link a novel to AniList or MyAnimeList from its page, import your novel lists, and "
+                        + "keep progress in backups, folder sync and your Yorin account."
+                ),
+                Highlight(
+                    systemImage: "arrow.triangle.2.circlepath",
+                    color: .green,
+                    title: "New chapters in Updates",
+                    detail: "Library updates refresh your web and light novels. Downloaded chapters show in "
+                        + "Downloads."
+                ),
+                Highlight(
+                    systemImage: "rectangle.stack.badge.play.fill",
+                    color: .purple,
+                    title: "Continue on",
+                    detail: "Your signed-in devices show what you were watching or reading, so you can pick it up "
+                        + "where you left off. A new switch, Show what my other devices are playing, hides the "
+                        + "cards on a device."
+                ),
+                Highlight(
+                    systemImage: "person.crop.circle.badge.checkmark",
+                    color: .teal,
+                    title: "Set up from your account",
+                    detail: "Sign in on a new device and Yorin brings your repositories, sources, add-ons, servers "
+                        + "and plugins along. Skip any row on one device with Don't set up here."
+                ),
+                Highlight(
+                    systemImage: "square.stack.3d.up.fill",
+                    color: .indigo,
+                    title: "Sources on one page",
+                    detail: "Manga, anime, movies and TV, novels and books in one place. Paste any link and Yorin "
+                        + "works out what it is."
+                ),
+                Highlight(
+                    systemImage: "flame.fill",
+                    color: .red,
+                    title: "Reading habits",
+                    detail: "A daily goal from your Binge queue, streaks, a nudge at the end of a chapter and an "
+                        + "optional reading lock with a PIN, under Settings › Reading habits."
+                ),
+                Highlight(
+                    systemImage: "slider.horizontal.below.rectangle",
+                    color: .pink,
+                    title: "Minimal reader, your way",
+                    detail: "Put the page slider on the left, right or bottom, set its height and pick up to three "
+                        + "buttons. Search follows the mode you are in, and Settings › Library › Category header "
+                        + "lets the bar stick or scroll away."
+                ),
+            ],
+            switches: [.novels]
+        )
+    }
+
     private static var manageSources2026: ReleaseNotes {
         ReleaseNotes(
             id: "2026-12-manage-sources",

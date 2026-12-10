@@ -41,10 +41,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -71,8 +73,10 @@ import mihon.feature.media.ui.extensions.MediaExtensionsScreen
 import mihon.feature.media.ui.extensions.MediaReposScreen
 import mihon.feature.media.ui.extensions.MediaSourceSettingsScreen
 import mihon.feature.media.ui.extensions.SourcesSection
+import mihon.feature.novels.ui.NovelManageSources
 import mihon.feature.suwayomi.ui.SuwayomiServerScreen
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.ChevronRight
 import mihon.icons.materialsymbols.rounded.Dns
 import mihon.icons.materialsymbols.rounded.Hub
 import mihon.icons.materialsymbols.rounded.RadioButtonChecked
@@ -98,6 +102,10 @@ class ManageSourcesScreen(private val mode: MediaMode = MediaMode.MANGA) : Scree
 
     @Composable
     override fun Content() {
+        if (mode == MediaMode.NOVELS) {
+            NovelManageSources()
+            return
+        }
         val navigator = LocalNavigator.currentOrThrow
         val viewModel = metroViewModel<ManageSourcesViewModel>()
         val state by viewModel.state.collectAsStateWithLifecycle()
@@ -170,8 +178,8 @@ class ManageSourcesScreen(private val mode: MediaMode = MediaMode.MANGA) : Scree
                                     state = section,
                                     all = state.items,
                                     selection = state.selection,
-                                    expanded = section.section in state.expanded,
                                     onToggleExpanded = { viewModel.toggleExpanded(section.section) },
+                                    onToggleGroup = viewModel::toggleGroup,
                                     onToggleSelected = viewModel::toggleSelected,
                                     onSelect = viewModel::startSelection,
                                     onRemove = { removing = viewModel.plan(listOf(it)) },
@@ -208,29 +216,49 @@ private fun SectionContent(
     state: ManageSectionState,
     all: List<ManagedItem>,
     selection: Set<String>?,
-    expanded: Boolean,
     onToggleExpanded: () -> Unit,
+    onToggleGroup: (String) -> Unit,
     onToggleSelected: (ManagedItem) -> Unit,
     onSelect: (ManagedItem) -> Unit,
     onRemove: (ManagedItem) -> Unit,
     onOpen: (VoyagerScreen) -> Unit,
 ) {
-    val title = when (state.section) {
-        ManageSection.REPOSITORIES -> stringResource(MR.strings.media_repositories)
-        ManageSection.INSTALLED -> stringResource(
-            if (tab == ManageTab.MANGA) MR.strings.manage_section_extensions else MR.strings.manage_section_sources,
-        )
-        ManageSection.SERVERS -> stringResource(MR.strings.manage_section_servers)
-    }
+    val title = stringResource(sectionTitle(tab, state.section))
+
+    @Composable
+    fun RowFor(item: ManagedItem) = ItemRow(
+        item = item,
+        installedCount = if (item.ref.isRepository) RepoMembership.count(item.ref, all) else null,
+        selected = selection?.contains(item.ref.key),
+        onToggleSelected = { onToggleSelected(item) },
+        onSelect = { onSelect(item) },
+        onRemove = { onRemove(item) },
+        settings = settingsScreen(item.ref),
+        onOpen = onOpen,
+    )
     Column {
         GroupedSectionHeader(
             title = "$title (${state.total})",
             trailing = { SectionAction(tab, state.section, onOpen) },
         )
+        if (state.groupHeaders) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                state.groups.forEach { group ->
+                    GroupedSection {
+                        GroupHeaderRow(group, onClick = { onToggleGroup(group.key) })
+                        group.items.forEach { item ->
+                            GroupedDivider(startInset = 60.dp)
+                            RowFor(item)
+                        }
+                    }
+                }
+            }
+            return@Column
+        }
         GroupedSection {
             if (state.items.isEmpty()) {
                 Text(
-                    stringResource(MR.strings.manage_nothing_yet),
+                    stringResource(emptyText(state.section)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(16.dp),
@@ -238,18 +266,9 @@ private fun SectionContent(
             }
             state.items.forEachIndexed { index, item ->
                 if (index > 0) GroupedDivider(startInset = 60.dp)
-                ItemRow(
-                    item = item,
-                    installedCount = if (item.ref.isRepository) RepoMembership.count(item.ref, all) else null,
-                    selected = selection?.contains(item.ref.key),
-                    onToggleSelected = { onToggleSelected(item) },
-                    onSelect = { onSelect(item) },
-                    onRemove = { onRemove(item) },
-                    settings = settingsScreen(item.ref),
-                    onOpen = onOpen,
-                )
+                RowFor(item)
             }
-            if (state.hidden > 0 || (expanded && state.total > ManageSourcesGrouping.FOLD_ABOVE)) {
+            if (state.folds) {
                 GroupedDivider(startInset = 16.dp)
                 Text(
                     text = if (state.hidden > 0) {
@@ -275,17 +294,7 @@ private fun SectionAction(tab: ManageTab, section: ManageSection, onOpen: (Voyag
     var addingServer by remember { mutableStateOf(false) }
     when (section) {
         ManageSection.REPOSITORIES -> Box {
-            val choices = when (tab) {
-                ManageTab.MANGA -> listOf(
-                    MR.strings.manage_add_apk_repo to { ExtensionStoresScreen() },
-                    MR.strings.manage_add_js_repo to { JsReposScreen() },
-                )
-                ManageTab.ANIME -> listOf(MR.strings.manage_add_source_repo to { MediaReposScreen() })
-                ManageTab.MOVIES_TV -> listOf(
-                    MR.strings.manage_add_source_repo to { MediaReposScreen() },
-                    MR.strings.manage_add_plugin_repo to { MediaExtensionsScreen(SourcesSection.PLUGINS, true) },
-                )
-            }
+            val choices = repoChoices(tab)
             TextButton(
                 onClick = { if (choices.size == 1) onOpen(choices.single().second()) else choosing = true },
             ) { Text(stringResource(MR.strings.action_add)) }
@@ -302,8 +311,7 @@ private fun SectionAction(tab: ManageTab, section: ManageSection, onOpen: (Voyag
             }
         }
         ManageSection.INSTALLED -> if (tab != ManageTab.MANGA) {
-            val shown = if (tab == ManageTab.MOVIES_TV) SourcesSection.ADDONS else SourcesSection.SOURCES
-            TextButton(onClick = { onOpen(MediaExtensionsScreen(shown)) }) {
+            TextButton(onClick = { onOpen(MediaExtensionsScreen(getMoreSection(tab))) }) {
                 Text(stringResource(MR.strings.manage_get_more))
             }
         }
@@ -319,7 +327,32 @@ private fun SectionAction(tab: ManageTab, section: ManageSection, onOpen: (Voyag
     }
 }
 
-private fun settingsScreen(ref: ManagedRef): VoyagerScreen? = when (ref) {
+/** The screens a section's Add button can open: a repository kind each. */
+internal fun repoChoices(tab: ManageTab): List<Pair<dev.icerock.moko.resources.StringResource, () -> VoyagerScreen>> =
+    when (tab) {
+        ManageTab.MANGA -> listOf(
+            MR.strings.manage_add_apk_repo to { ExtensionStoresScreen() },
+            MR.strings.manage_add_js_repo to { JsReposScreen() },
+        )
+        ManageTab.ANIME -> listOf(MR.strings.manage_add_source_repo to { MediaReposScreen() })
+        ManageTab.MOVIES_TV -> listOf(
+            MR.strings.manage_add_source_repo to { MediaReposScreen() },
+            MR.strings.manage_add_plugin_repo to { MediaExtensionsScreen(SourcesSection.PLUGINS, true) },
+        )
+    }
+
+/** What "Get more" opens on the Anime and Movies & TV tabs. */
+internal fun getMoreSection(tab: ManageTab) =
+    if (tab == ManageTab.MOVIES_TV) SourcesSection.ADDONS else SourcesSection.SOURCES
+
+internal fun sectionTitle(tab: ManageTab, section: ManageSection) = when (section) {
+    ManageSection.REPOSITORIES -> MR.strings.media_repositories
+    ManageSection.INSTALLED ->
+        if (tab == ManageTab.MANGA) MR.strings.manage_section_extensions else MR.strings.manage_section_sources
+    ManageSection.SERVERS -> MR.strings.manage_section_servers
+}
+
+internal fun settingsScreen(ref: ManagedRef): VoyagerScreen? = when (ref) {
     is ManagedRef.MangaExtension -> ExtensionDetailsScreen(ref.pkgName)
     is ManagedRef.MediaSource -> MediaSourceSettingsScreen(ref.sourceId)
     is ManagedRef.StremioAddon -> StremioAddonScreen(ref.addonKey)
@@ -443,12 +476,13 @@ private fun repoUrl(ref: ManagedRef): String? = when (ref) {
     is ManagedRef.JsRepo -> ref.url
     is ManagedRef.MediaRepo -> ref.url
     is ManagedRef.PluginRepo -> ref.url
+    is ManagedRef.NovelRepo -> ref.url
     else -> null
 }
 
 @Composable
-private fun ItemIcon(item: ManagedItem) {
-    val modifier = Modifier.size(32.dp).clip(RoundedCornerShape(7.dp))
+internal fun ItemIcon(item: ManagedItem, size: Dp = 32.dp) {
+    val modifier = Modifier.size(size).clip(RoundedCornerShape(size / 4))
     when (val icon = item.icon) {
         is Extension -> ExtensionIcon(icon, modifier)
         null -> Box(
@@ -471,7 +505,7 @@ private fun ItemIcon(item: ManagedItem) {
 }
 
 @Composable
-private fun SelectionBar(count: Int, onSelectAll: () -> Unit, onRemove: () -> Unit) {
+internal fun SelectionBar(count: Int, onSelectAll: () -> Unit, onRemove: () -> Unit) {
     Column(Modifier.background(MaterialTheme.colorScheme.card).navigationBarsPadding()) {
         HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
         Row(
@@ -495,7 +529,7 @@ private fun SelectionBar(count: Int, onSelectAll: () -> Unit, onRemove: () -> Un
  * library titles use a removed source. Manga titles can be migrated first; titles always stay in the library.
  */
 @Composable
-private fun RemoveDialog(
+internal fun RemoveDialog(
     plan: RemovalPlan,
     titlesBySource: Map<Long, Long>,
     onDismiss: () -> Unit,
@@ -580,4 +614,63 @@ private fun RemoveDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(MR.strings.action_cancel)) }
         },
     )
+}
+
+/** What an empty section says: servers aren't added through a repository. */
+internal fun emptyText(section: ManageSection) =
+    if (section == ManageSection.SERVERS) MR.strings.hub_servers_empty else MR.strings.manage_nothing_yet
+
+/** What rows without a repository are grouped as. */
+internal fun kindTitle(ref: ManagedRef): dev.icerock.moko.resources.StringResource = when (ref) {
+    is ManagedRef.MangaRepo -> MR.strings.manage_group_apk_repos
+    is ManagedRef.JsRepo -> MR.strings.manage_group_js_repos
+    is ManagedRef.MediaRepo -> MR.strings.manage_group_media_repos
+    is ManagedRef.PluginRepo -> MR.strings.hub_plugins
+    is ManagedRef.MangaExtension -> MR.strings.label_extensions
+    is ManagedRef.JsExtension -> MR.strings.tvui_add_js
+    is ManagedRef.MediaSource -> MR.strings.hub_sources
+    is ManagedRef.AniyomiExtension -> MR.strings.media_repo_format_aniyomi
+    is ManagedRef.StremioAddon -> MR.strings.hub_addons
+    is ManagedRef.NovelRepo -> MR.strings.manage_group_novel_repos
+    is ManagedRef.NovelPlugin -> MR.strings.media_mode_novels
+    is ManagedRef.OpdsServer -> MR.strings.manage_group_opds
+    is ManagedRef.MediaServer -> MR.strings.manage_group_media_servers
+    is ManagedRef.Share -> MR.strings.manage_group_shares
+    is ManagedRef.SuwayomiServer -> MR.strings.manage_group_suwayomi
+}
+
+/** A group's header: its repository's name, or its kind for rows from none. */
+@Composable
+internal fun groupTitle(group: ManageGroup): String = group.repoTitle ?: stringResource(kindTitle(group.sample.ref))
+
+@Composable
+private fun GroupHeaderRow(group: ManageGroup, onClick: () -> Unit) {
+    val title = groupTitle(group)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClickLabel = stringResource(MR.strings.manage_group_toggle, title), onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            group.total.toString(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Icon(
+            MaterialSymbols.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp).rotate(if (group.collapsed) 0f else 90f),
+        )
+    }
 }

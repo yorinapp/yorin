@@ -1,0 +1,227 @@
+{
+  "about": "detectLink(url, fetched?) cases. `fetched` is the body of the link as text, when the app fetched it; absent means the address alone. `expect` is a SourceLinkKind name. Synthetic addresses only.",
+  "cases": [
+    {
+      "name": "JS repo by address",
+      "url": "https://example.org/manga/index.json",
+      "expect": "mangaRepo"
+    },
+    {
+      "name": "JS repo by body",
+      "url": "https://example.org/anything",
+      "fetched": "[{\"name\":\"Example\",\"pkg\":\"en.example\",\"versionCode\":1,\"file\":\"en.example.js\",\"sha256\":\"00\"}]",
+      "expect": "mangaRepo"
+    },
+    {
+      "name": "Aidoku list by address",
+      "url": "https://example.org/manga/index.min.json",
+      "expect": "aidokuList"
+    },
+    {
+      "name": "Aidoku list by body",
+      "url": "https://example.org/list",
+      "fetched": "{\"name\":\"Example List\",\"sources\":[{\"id\":\"en.example\",\"name\":\"Example\",\"version\":1,\"downloadURL\":\"sources/en.example.aix\"}]}",
+      "expect": "aidokuList"
+    },
+    {
+      "name": "Empty sources object is an Aidoku list",
+      "url": "https://example.org/list",
+      "fetched": "{\"name\":\"Empty\",\"sources\":[]}",
+      "expect": "aidokuList"
+    },
+    {
+      "name": "Media repo by address",
+      "url": "https://example.org/media/media.json",
+      "expect": "mediaRepo"
+    },
+    {
+      "name": "Media repo by body (kind media)",
+      "url": "https://example.org/feed",
+      "fetched": "[{\"kind\":\"media\",\"pkg\":\"en.example\",\"name\":\"Example\"}]",
+      "expect": "mediaRepo"
+    },
+    {
+      "name": "Zangetsu-style repo by body",
+      "url": "https://example.org/feed2",
+      "fetched": "{\"sources\":[{\"id\":\"example\",\"name\":\"Example\",\"scriptUrl\":\"example.js\"}]}",
+      "expect": "mediaRepo"
+    },
+    {
+      "name": "Novel plugin repo by address",
+      "url": "https://example.org/novels/plugins.json",
+      "expect": "novelRepo"
+    },
+    {
+      "name": "Novel plugin repo by body",
+      "url": "https://example.org/list.json",
+      "fetched": "[{\"id\":\"example\",\"name\":\"Example\",\"url\":\"plugins/example.js\",\"site\":\"https://novels.example\",\"lang\":\"en\",\"version\":\"1.0.0\"}]",
+      "expect": "novelRepo"
+    },
+    {
+      "name": "Nuvio repo by body",
+      "url": "https://example.org/manifest.json",
+      "fetched": "{\"name\":\"Example Providers\",\"version\":\"1.0.0\",\"scrapers\":[{\"id\":\"example\",\"name\":\"Example\",\"filename\":\"providers/example.js\"}]}",
+      "expect": "nuvioRepo"
+    },
+    {
+      "name": "Nuvio manifest.json is an add-on without a body",
+      "url": "https://example.org/manifest.json",
+      "expect": "stremioAddon"
+    },
+    {
+      "name": "SkyStream repo by address",
+      "url": "https://example.org/repo/repo.json",
+      "expect": "skystreamRepo"
+    },
+    {
+      "name": "SkyStream repo by body",
+      "url": "https://example.org/r",
+      "fetched": "{\"name\":\"Example Plugins\",\"packageName\":\"test.example\",\"pluginLists\":[\"dist/plugins.json\"]}",
+      "expect": "skystreamRepo"
+    },
+    {
+      "name": "SkyStream plugin list by body",
+      "url": "https://example.org/repo/dist/plugins.json",
+      "fetched": "[{\"internalName\":\"ExampleProvider\",\"name\":\"Example\",\"url\":\"https://example.org/example.cs3\"}]",
+      "expect": "skystreamRepo"
+    },
+    {
+      "name": "CloudStream link",
+      "url": "cloudstreamrepo://example.org/repo",
+      "expect": "skystreamRepo"
+    },
+    {
+      "name": "Stremio link scheme",
+      "url": "stremio://example.org/manifest.json",
+      "expect": "stremioAddon"
+    },
+    {
+      "name": "Stremio add-on by body",
+      "url": "https://example.org/addon/manifest.json",
+      "fetched": "{\"id\":\"org.example.streams\",\"version\":\"1.0.0\",\"name\":\"Example Streams\",\"resources\":[\"stream\"],\"types\":[\"movie\"]}",
+      "expect": "stremioAddon"
+    },
+    {
+      "name": "Jellyfin by port",
+      "url": "http://example.org:8096",
+      "expect": "jellyfinServer"
+    },
+    {
+      "name": "Jellyfin by body",
+      "url": "https://example.org/media",
+      "fetched": "{\"ServerName\":\"Living room\",\"Version\":\"10.9.0\",\"Id\":\"abc\",\"ProductName\":\"Jellyfin Server\"}",
+      "expect": "jellyfinServer"
+    },
+    {
+      "name": "Emby by body",
+      "url": "https://example.org/emby",
+      "fetched": "{\"ProductName\":\"Emby Server\",\"Version\":\"4.8\",\"ServerName\":\"Den\"}",
+      "expect": "jellyfinServer"
+    },
+    {
+      "name": "OPDS by path",
+      "url": "https://example.org/opds",
+      "expect": "opdsServer"
+    },
+    {
+      "name": "OPDS 1 by body",
+      "url": "https://example.org/books",
+      "fetched": "<?xml version=\"1.0\"?><feed xmlns=\"http://www.w3.org/2005/Atom\" xmlns:opds=\"http://opds-spec.org/2010/catalog\"><title>Example</title></feed>",
+      "expect": "opdsServer"
+    },
+    {
+      "name": "OPDS 2 by body",
+      "url": "https://example.org/books2",
+      "fetched": "{\"metadata\":{\"title\":\"Example\"},\"links\":[{\"rel\":\"self\",\"href\":\"/opds\"}],\"publications\":[]}",
+      "expect": "opdsServer"
+    },
+    {
+      "name": "Suwayomi by port",
+      "url": "http://example.org:4567",
+      "expect": "suwayomiServer"
+    },
+    {
+      "name": "Suwayomi by GraphQL path",
+      "url": "https://example.org/api/graphql",
+      "expect": "suwayomiServer"
+    },
+    {
+      "name": "Suwayomi by body",
+      "url": "https://example.org/srv",
+      "fetched": "{\"name\":\"Suwayomi-Server\",\"version\":\"v1.0\"}",
+      "expect": "suwayomiServer"
+    },
+    {
+      "name": "Aniyomi index.pb",
+      "url": "https://example.org/anime/index.pb",
+      "expect": "unsupported"
+    },
+    {
+      "name": "Aniyomi repository by name",
+      "url": "https://example.org/owner/aniyomi-extensions/repo",
+      "expect": "unsupported"
+    },
+    {
+      "name": "Mihon-style packages are not runnable",
+      "url": "https://example.org/mihon/index.json",
+      "fetched": "[{\"name\":\"Tachiyomi: Example\",\"pkg\":\"eu.kanade.tachiyomi.extension.en.example\",\"apk\":\"example.apk\"}]",
+      "expect": "unsupported"
+    },
+    {
+      "name": "A web page",
+      "url": "https://example.org/about",
+      "fetched": "<html><body>Hello</body></html>",
+      "expect": "unknown"
+    },
+    {
+      "name": "Unknown JSON",
+      "url": "https://example.org/data",
+      "fetched": "{\"hello\":\"world\"}",
+      "expect": "unknown"
+    },
+    {
+      "name": "Plain text is not a link",
+      "url": "just some words",
+      "expect": "unknown"
+    },
+    {
+      "name": "Not a web address",
+      "url": "ftp://example.org/index.json",
+      "expect": "unknown"
+    },
+    {
+      "name": "Whitespace is trimmed",
+      "url": "  https://example.org/manga/index.json \n",
+      "expect": "mangaRepo"
+    },
+    {
+      "name": "Body wins over the address",
+      "url": "https://example.org/index.json",
+      "fetched": "[{\"id\":\"example\",\"url\":\"x.js\",\"site\":\"https://novels.example\"}]",
+      "expect": "novelRepo"
+    },
+    {
+      "name": "Novel plugin repo by address (plugins.min.json)",
+      "url": "https://example.org/novels/plugins.min.json",
+      "expect": "novelRepo"
+    },
+    {
+      "name": "LNReader plugin list by body at an unknown address",
+      "url": "https://example.org/lists/novels",
+      "fetched": "[{\"id\":\"example\",\"name\":\"Example\",\"site\":\"https://novels.example\",\"lang\":\"en\",\"version\":\"1.0.0\",\"url\":\"https://example.org/plugins/example.js\",\"iconUrl\":\"https://example.org/icons/example.png\"}]",
+      "expect": "novelRepo"
+    },
+    {
+      "name": "Nuvio object by body at an unknown address",
+      "url": "https://example.org/lists/providers",
+      "fetched": "{\"name\":\"Example Providers\",\"scrapers\":[{\"id\":\"example\",\"name\":\"Example\",\"filename\":\"providers/example.js\"}]}",
+      "expect": "nuvioRepo"
+    },
+    {
+      "name": "Unrelated JSON at an unknown address",
+      "url": "https://example.org/lists/other",
+      "fetched": "{\"title\":\"Example\",\"items\":[1,2,3]}",
+      "expect": "unknown"
+    }
+  ]
+}

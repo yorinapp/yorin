@@ -22,6 +22,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -57,6 +58,8 @@ import eu.kanade.tachiyomi.util.system.LocaleHelper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -91,12 +94,23 @@ import mihon.feature.media.ui.MediaPreferences
 import mihon.feature.media.ui.browse.itemSubtitle
 import mihon.feature.media.ui.detail.MediaDetailScreen
 import mihon.feature.media.ui.mediaErrorMessage
+import mihon.feature.novels.NovelFiles
+import mihon.feature.novels.NovelSync
+import mihon.feature.novels.books.BookCatalogClient
+import mihon.feature.novels.books.CatalogBook
+import mihon.feature.novels.runtime.NovelItem
+import mihon.feature.novels.runtime.NovelSourceManager
+import mihon.feature.novels.ui.BookMetadataSheet
+import mihon.feature.novels.ui.FindCopyViewModel
+import mihon.feature.novels.ui.NovelDetailScreen
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Hub
 import mihon.icons.materialsymbols.rounded.TravelExplore
 import shiori.domain.media.model.Media
 import shiori.domain.media.model.MediaSources
 import shiori.domain.media.repository.MediaRepository
+import shiori.domain.novel.model.Novel
+import shiori.domain.novel.repository.NovelRepository
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetFavorites
 import tachiyomi.domain.manga.model.Manga
@@ -107,6 +121,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.theme.GroupedSectionHeader
 import tachiyomi.presentation.core.util.collectAsState
+import java.io.File
 import java.time.LocalDate
 
 @Inject
@@ -119,6 +134,11 @@ class MediaSearchViewModel(
     private val libraryPreferences: LibraryPreferences,
     private val mediaRepository: MediaRepository,
     private val getFavorites: GetFavorites,
+    private val novelRepository: NovelRepository,
+    private val novelSources: NovelSourceManager,
+    private val novelSync: NovelSync,
+    private val novelFiles: NovelFiles,
+    private val bookCatalogs: BookCatalogClient,
     private val stremio: StremioProvider,
     private val addons: StremioAddonManager,
     mediaPreferences: MediaPreferences,
@@ -194,12 +214,25 @@ class MediaSearchViewModel(
         Loadable.Failed(e)
     }
 
-    /** A library title matching the query: a show, movie or anime ([media]), or a manga ([manga]). */
-    data class LibraryHit(val section: SearchSection, val media: Media? = null, val manga: Manga? = null) {
-        val key: String get() = media?.let { "media:${it.id}" } ?: "manga:${manga?.id}"
-        val title: String get() = media?.title ?: manga?.title.orEmpty()
-        val cover: String? get() = media?.thumbnailUrl ?: manga?.thumbnailUrl
+    /**
+     * A library title matching the query: a show, movie or anime ([media]), a manga ([manga]) or a novel or book
+     * ([novel], with its [novelCover]).
+     */
+    data class LibraryHit(
+        val section: SearchSection,
+        val media: Media? = null,
+        val manga: Manga? = null,
+        val novel: Novel? = null,
+        val novelCover: String? = null,
+    ) {
+        val key: String
+            get() = media?.let { "media:${it.id}" } ?: novel?.let { "novel:${it.id}" } ?: "manga:${manga?.id}"
+        val title: String get() = media?.title ?: novel?.title ?: manga?.title.orEmpty()
+        val cover: String? get() = media?.thumbnailUrl ?: novelCover ?: manga?.thumbnailUrl
     }
+
+    /** A plugin novel found by the query, with the plugin it came from. */
+    data class NovelResult(val sourceId: Long, val item: NovelItem)
 
     private val historyPreference = mediaPreferences.searchHistory
 
@@ -216,6 +249,10 @@ class MediaSearchViewModel(
 
     /** Whether searches also ask the Movies & TV add-ons' catalogs (the All and Movies & TV scopes, TV). */
     var includeMovies: Boolean = false
+
+    /** Whether searches also ask the installed novel plugins and the novel library (the All scope, Novels on). */
+    var includeNovels: Boolean = false
+    private var novelsSearched = false
     private var moviesSearched = false
 
     /** One source's results; [error] is the message to show instead. */
@@ -240,6 +277,10 @@ class MediaSearchViewModel(
         val library: List<LibraryHit> = emptyList(),
         /** The add-on catalogs' results; null while loading or when [includeMovies] is off. */
         val stremio: List<Pair<StremioSearchSection, List<StremioMetaPreview>>>? = null,
+        /** The first results of each novel plugin, when [includeNovels] is on. */
+        val novels: List<NovelResult> = emptyList(),
+        /** Books from the catalogues (Open Library, Google Books, AniList light novels), when [includeNovels] is on. */
+        val books: List<CatalogBook> = emptyList(),
     ) {
         /** The add-ons' results merged into Movies and TV shows (and Anime, for anime catalogs). */
         val stremioByType: List<Pair<SearchSection, List<StremioMetaPreview>>>
@@ -249,6 +290,27 @@ class MediaSearchViewModel(
                 },
             ) { it.id }
     }
+
+    /** The first results of every installed novel plugin; a plugin that fails is left out. */
+    private suspend fun searchNovelPlugins(text: String) = coroutineScope {
+        novelSources.installed().valid.map { plugin ->
+            async {
+                val found = try {
+                    novelSources.plugin(plugin.sourceId).searchNovels(text, 1).take(NOVELS_PER_PLUGIN)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                _state.update { state ->
+                    state.copy(novels = state.novels + found.map { NovelResult(plugin.sourceId, it) })
+                }
+            }
+        }.awaitAll()
+    }
+
+    /** Stores a plugin novel found by search and returns its id, to open its title page. */
+    suspend fun openNovel(result: NovelResult): Long = novelSync.open(result.sourceId, result.item).id
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
@@ -270,8 +332,13 @@ class MediaSearchViewModel(
     fun search(query: String) {
         typingJob?.cancel()
         // The same query again only searches again when the add-ons now take part and didn't before.
-        if (query.isNotBlank() && query.trim() == searchedQuery && (!includeMovies || moviesSearched)) return
+        if (query.isNotBlank() && query.trim() == searchedQuery && (!includeMovies || moviesSearched) &&
+            (!includeNovels || novelsSearched)
+        ) {
+            return
+        }
         moviesSearched = includeMovies
+        novelsSearched = includeNovels
         job?.cancel()
         if (query.isBlank()) {
             searchedQuery = null
@@ -287,8 +354,34 @@ class MediaSearchViewModel(
                     LibraryHit(SearchSections.ofKind(it.kind), media = it)
                 }
                 val manga = getFavorites.await().map { LibraryHit(SearchSection.MANGA, manga = it) }
+                val novels = if (includeNovels) {
+                    novelRepository.getLibrary().map { it.novel }.map { novel ->
+                        val cover = novelFiles.cover(novel)
+                        LibraryHit(
+                            SearchSection.NOVELS,
+                            novel = novel,
+                            novelCover = (cover as? File)?.absolutePath ?: cover as? String,
+                        )
+                    }
+                } else {
+                    emptyList()
+                }
                 _state.update {
-                    it.copy(library = SearchSections.rankLibrary(text, media + manga) { hit -> hit.title })
+                    it.copy(library = SearchSections.rankLibrary(text, media + manga + novels) { hit -> hit.title })
+                }
+            }
+            if (includeNovels) {
+                launch { searchNovelPlugins(query.trim()) }
+                launch {
+                    // Catalogue failures just leave the group out.
+                    val books = try {
+                        bookCatalogs.search(query.trim()).books
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                    _state.update { it.copy(books = books) }
                 }
             }
             if (includeMovies) {
@@ -393,6 +486,9 @@ fun MediaSearchScreen(scope: SearchScopeState) {
     val withManga = SearchScopes.includesManga(scope.scope)
     val movies = scope.scope == SearchScope.MOVIES_TV
     viewModel.includeMovies = scope.scope == SearchScope.ALL || movies
+    val novelsOn by LocalContext.current.appGraph.mediaPreferences.novelsEnabled.collectAsState()
+    viewModel.includeNovels = scope.scope == SearchScope.ALL && novelsOn
+    val coroutines = rememberCoroutineScope()
     val manga = if (withManga) {
         assistedMetroViewModel<GlobalSearchViewModel, GlobalSearchViewModel.Factory> {
             create(initialQuery = "", initialExtensionFilter = null)
@@ -438,7 +534,13 @@ fun MediaSearchScreen(scope: SearchScopeState) {
         onQueryChange(it)
         onSearch(it)
     }
-    val sections = searchCards(state, scope.scope, mangaState?.filteredItems, navigator)
+    val copies = metroViewModel<FindCopyViewModel>()
+    val copyState by copies.state.collectAsStateWithLifecycle()
+    val sections = searchCards(state, scope.scope, mangaState?.filteredItems, navigator, copies::show) { result ->
+        coroutines.launch {
+            runCatching { viewModel.openNovel(result) }.onSuccess { navigator.push(NovelDetailScreen(it)) }
+        }
+    }
     val popular by viewModel.popular.collectAsStateWithLifecycle()
     val hidden by LocalContext.current.appGraph.mediaPreferences.hiddenModes.collectAsState()
     val popularSections = SearchScopes.popular(scope.scope, hidden)
@@ -542,6 +644,19 @@ fun MediaSearchScreen(scope: SearchScopeState) {
             }
         }
     }
+    BookMetadataSheet(
+        state = copyState,
+        onFind = copies::find,
+        onAdd = copies::add,
+        onOpen = { id ->
+            copies.dismiss()
+            navigator.push(NovelDetailScreen(id))
+        },
+        onDismiss = copies::dismiss,
+        onRetry = copies::retry,
+        siteOf = copies::siteOf,
+        onCheckPassed = copies::checkPassed,
+    )
 }
 
 private class PopularRowCards(val section: SearchSection, val cards: List<SearchCard>?, val onSeeAll: () -> Unit)
@@ -606,12 +721,17 @@ private fun searchCards(
     scope: SearchScope,
     manga: Map<Source, SearchItemResult>?,
     navigator: Navigator,
+    openBook: (CatalogBook) -> Unit,
+    openNovel: (MediaSearchViewModel.NovelResult) -> Unit,
 ): List<Pair<SearchSection, List<SearchCard>>> {
     val kinds = SearchScopes.sections(scope)
     val library = state.library.filter { it.section in kinds }.map { hit ->
         SearchCard("lib-${hit.key}", hit.title, hit.cover, hit.section.label()) {
             val media = hit.media
-            if (media != null) {
+            val novel = hit.novel
+            if (novel != null) {
+                navigator.push(NovelDetailScreen(novel.id))
+            } else if (media != null) {
                 navigator.push(MediaDetailScreen(media.sourceId, media.url, media.title, media.thumbnailUrl))
             } else {
                 hit.manga?.let { navigator.push(MangaScreen(it.id, true)) }
@@ -644,14 +764,35 @@ private fun searchCards(
         .map { item ->
             SearchCard("manga-${item.id}", item.title, item.thumbnailUrl) { navigator.push(MangaScreen(item.id, true)) }
         }
+    val novels = state.novels.takeIf { SearchSection.NOVELS in kinds }.orEmpty().map { result ->
+        SearchCard("novel-${result.sourceId}-${result.item.path}", result.item.name, result.item.cover) {
+            openNovel(result)
+        }
+    }
+    val books = state.books.takeIf { SearchSection.BOOKS in kinds }.orEmpty().map { book ->
+        SearchCard(
+            "book-${book.anilist ?: book.openLibrary ?: book.title}",
+            book.title,
+            book.coverUrl,
+            listOfNotNull(book.authors.firstOrNull(), book.year?.toString()).joinToString(" · ").ifEmpty { null },
+        ) { openBook(book) }
+    }
     return SearchSections.group(
         listOf(SearchSection.LIBRARY to library) + stremio +
-            listOf(SearchSection.ANIME to anime, SearchSection.MANGA to mangaCards),
+            listOf(
+                SearchSection.ANIME to anime,
+                SearchSection.MANGA to mangaCards,
+                SearchSection.NOVELS to novels,
+                SearchSection.BOOKS to books,
+            ),
     ) { it.key }
 }
 
 /** The manga row takes the first few of every source, so one source doesn't fill it. */
 private const val MANGA_PER_SOURCE = 4
+
+/** The Novels row likewise takes the first few of every plugin. */
+private const val NOVELS_PER_PLUGIN = 4
 
 @Composable
 private fun animeLabel() = stringResource(MR.strings.media_mode_anime)

@@ -3,7 +3,7 @@ package mihon.feature.media.ui.search
 import shiori.domain.media.model.MediaKind
 
 /** The type sections search results are split into, Stremio style, in the order they show. */
-enum class SearchSection { LIBRARY, MOVIES, TV, ANIME, MANGA }
+enum class SearchSection { LIBRARY, MOVIES, TV, ANIME, MANGA, NOVELS, BOOKS }
 
 /**
  * Splitting search results by type: library matches first, then Movies, TV shows, Anime and Manga, each without

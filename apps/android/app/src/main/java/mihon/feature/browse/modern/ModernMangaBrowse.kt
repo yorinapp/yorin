@@ -41,11 +41,15 @@ import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import kotlinx.coroutines.flow.MutableStateFlow
+import mihon.feature.managesources.ExtensionsScreen
+import mihon.feature.managesources.ExtensionsTab
 import mihon.feature.media.discover.Loadable
 import mihon.feature.media.servers.ConnectedServersSection
 import mihon.feature.media.servers.ServerScope
 import mihon.feature.media.ui.MediaMode
 import mihon.feature.sourcehealth.SourceHealthScreen
+import mihon.feature.sources.SourceKind
+import mihon.feature.sources.SourcesScreen
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Add
 import mihon.icons.materialsymbols.rounded.Check
@@ -82,7 +86,7 @@ fun ModernMangaBrowse() {
                             AppBar.Action(
                                 title = stringResource(MR.strings.label_extensions),
                                 icon = MaterialSymbols.RoundedFilled.Extension,
-                                onClick = { navigator.push(ModernManageScreen(0)) },
+                                onClick = { navigator.push(SourcesScreen(SourceKind.MANGA)) },
                             ),
                         ) +
                             browseOptions(MediaMode.MANGA, onStyle = { picking = true }, onCustomize = {

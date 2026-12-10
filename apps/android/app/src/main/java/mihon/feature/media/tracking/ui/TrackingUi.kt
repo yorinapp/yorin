@@ -62,6 +62,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -170,6 +171,8 @@ fun TrackingSheet(
     onRemove: (TrackRow, Boolean) -> Unit,
     onAdd: (Long) -> Unit,
     onDismissRequest: () -> Unit,
+    /** Novels: the reading wording for statuses. */
+    reading: Boolean = false,
 ) {
     var removing by remember { mutableStateOf<TrackRow?>(null) }
     var picking by remember { mutableStateOf<Pair<TrackRow, TrackPicker>?>(null) }
@@ -220,6 +223,7 @@ fun TrackingSheet(
                         onRemove = { removing = row },
                         onRetry = { onRetry(row) },
                         onLogIn = onLogIn,
+                        reading = reading,
                         onToggleWatched = { onProgress(row, if (row.track.lastEpisodeSeen >= 1) 0 else 1) },
                     )
                 }
@@ -231,31 +235,36 @@ fun TrackingSheet(
         when (picker) {
             TrackPicker.STATUS -> {
                 var selection by remember { mutableLongStateOf(row.track.status) }
-                TrackStatusSelector(
-                    selection = selection,
-                    onSelectionChange = { selection = it },
-                    selections = Statuses.associate { it.value to TrackingTexts.status(it) },
-                    onConfirm = {
-                        AnimeStatus.from(selection)?.let { onStatus(row, it) }
-                        close()
-                    },
-                    onDismissRequest = close,
-                )
+                // The selectors are bare dialog content, drawn on whatever is behind them without a sheet.
+                AdaptiveSheet(onDismissRequest = close) {
+                    TrackStatusSelector(
+                        selection = selection,
+                        onSelectionChange = { selection = it },
+                        selections = Statuses.associate { it.value to TrackingTexts.status(it, reading) },
+                        onConfirm = {
+                            AnimeStatus.from(selection)?.let { onStatus(row, it) }
+                            close()
+                        },
+                        onDismissRequest = close,
+                    )
+                }
             }
             TrackPicker.PROGRESS -> if (row.kind == MediaKind.ANIME || row.kind == MediaKind.OTHER) {
                 val total = row.track.totalEpisodes.toInt()
                 var selection by remember { mutableIntStateOf(row.track.lastEpisodeSeen.toInt()) }
-                TrackChapterSelector(
-                    selection = selection,
-                    onSelectionChange = { selection = it },
-                    range = 0..(if (total > 0) total else maxOf(selection + 100, 100)),
-                    title = stringResource(MR.strings.media_track_progress),
-                    onConfirm = {
-                        onProgress(row, selection)
-                        close()
-                    },
-                    onDismissRequest = close,
-                )
+                AdaptiveSheet(onDismissRequest = close) {
+                    TrackChapterSelector(
+                        selection = selection,
+                        onSelectionChange = { selection = it },
+                        range = 0..(if (total > 0) total else maxOf(selection + 100, 100)),
+                        title = stringResource(MR.strings.media_track_progress),
+                        onConfirm = {
+                            onProgress(row, selection)
+                            close()
+                        },
+                        onDismissRequest = close,
+                    )
+                }
             } else {
                 AlertDialog(
                     onDismissRequest = close,
@@ -269,16 +278,18 @@ fun TrackingSheet(
                 var selection by remember {
                     mutableStateOf(row.track.score.takeIf { it > 0 }?.toInt()?.toString() ?: "-")
                 }
-                TrackScoreSelector(
-                    selection = selection,
-                    onSelectionChange = { selection = it },
-                    selections = options,
-                    onConfirm = {
-                        onScore(selection.toIntOrNull())
-                        close()
-                    },
-                    onDismissRequest = close,
-                )
+                AdaptiveSheet(onDismissRequest = close) {
+                    TrackScoreSelector(
+                        selection = selection,
+                        onSelectionChange = { selection = it },
+                        selections = options,
+                        onConfirm = {
+                            onScore(selection.toIntOrNull())
+                            close()
+                        },
+                        onDismissRequest = close,
+                    )
+                }
             }
         }
     }
@@ -325,6 +336,7 @@ private fun TrackerBlock(
     onRetry: () -> Unit,
     onLogIn: () -> Unit,
     onToggleWatched: () -> Unit,
+    reading: Boolean = false,
 ) {
     val track = row.track
     Column {
@@ -356,7 +368,7 @@ private fun TrackerBlock(
                 .padding(8.dp)
                 .height(IntrinsicSize.Min),
         ) {
-            DetailCell(stringResource(TrackingTexts.status(row.status)), Modifier.weight(1f)) {
+            DetailCell(stringResource(TrackingTexts.status(row.status, reading)), Modifier.weight(1f)) {
                 onPick(TrackPicker.STATUS)
             }
             VerticalDivider()
@@ -439,11 +451,11 @@ private fun TrackerMenu(onOpen: () -> Unit, onRemove: () -> Unit) {
 
 /** The manga tracker's logo for AniList / MAL / Kitsu (same ids, same logins); a brand tile for Trakt and Simkl. */
 @Composable
-private fun TrackerLogo(trackerId: Long, name: String, onClick: (() -> Unit)? = null) {
+internal fun TrackerLogo(trackerId: Long, name: String, onClick: (() -> Unit)? = null, size: Dp = 48.dp) {
     val context = LocalContext.current
     val logo = remember(trackerId) { context.appGraph.trackerManager.get(trackerId)?.getLogo() }
     val modifier = Modifier
-        .size(48.dp)
+        .size(size)
         .clip(MaterialTheme.shapes.medium)
         .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
     if (logo != null) {
@@ -534,6 +546,8 @@ fun TrackSearchDialog(
     search: suspend (String) -> List<AnimeSearchResult>,
     onPick: (AnimeSearchResult) -> Unit,
     onDismissRequest: () -> Unit,
+    /** The unit after a result's count: `ep` for episodes, `ch` for a novel's chapters. */
+    countUnit: String = "ep",
 ) {
     var query by remember { mutableStateOf(initialQuery) }
     var results by remember { mutableStateOf<List<AnimeSearchResult>?>(null) }
@@ -576,7 +590,7 @@ fun TrackSearchDialog(
                     )
                     else -> LazyColumn(Modifier.heightIn(max = 380.dp)) {
                         items(list, key = { it.remoteId }) { result ->
-                            SearchRow(result) { onPick(result) }
+                            SearchRow(result, countUnit) { onPick(result) }
                         }
                     }
                 }
@@ -590,7 +604,7 @@ fun TrackSearchDialog(
 }
 
 @Composable
-private fun SearchRow(result: AnimeSearchResult, onClick: () -> Unit) {
+private fun SearchRow(result: AnimeSearchResult, countUnit: String, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -614,7 +628,7 @@ private fun SearchRow(result: AnimeSearchResult, onClick: () -> Unit) {
             val meta = listOfNotNull(
                 result.year?.toString(),
                 result.format?.replace('_', ' '),
-                result.totalEpisodes.takeIf { it > 0 }?.let { "$it ep" },
+                result.totalEpisodes.takeIf { it > 0 }?.let { "$it $countUnit" },
             ).joinToString(" · ")
             if (meta.isNotEmpty()) {
                 Text(

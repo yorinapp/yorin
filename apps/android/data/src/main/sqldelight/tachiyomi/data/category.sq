@@ -1,9 +1,13 @@
+-- `sync_uuid` is the category's identity on other devices, made by a trigger (sync.sq). It is last and written like
+-- this because migration 20 adds it with ALTER TABLE, which is how SQLite words the table afterwards.
 CREATE TABLE category(
     id INTEGER NOT NULL PRIMARY KEY,
     name TEXT NOT NULL,
     `order` INTEGER NOT NULL UNIQUE,
     flags INTEGER NOT NULL
-);
+, sync_uuid TEXT);
+
+CREATE UNIQUE INDEX category_sync_uuid_index ON category(sync_uuid);
 
 -- Insert system category
 INSERT OR IGNORE INTO category(id, name, `order`, flags) VALUES (0, "", -1, 0);

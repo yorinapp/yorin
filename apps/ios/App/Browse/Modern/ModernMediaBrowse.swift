@@ -88,8 +88,8 @@ struct ModernMediaPage<Section: View>: View {
         .refreshable { await refresh() }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { showingExtensions = true } label: { Image(systemName: "shippingbox") }
-                    .accessibilityLabel("Sources")
+                Button { showingExtensions = true } label: { Label("Extensions", systemImage: "puzzlepiece.extension") }
+                    .accessibilityIdentifier("browse-extensions")
             }
             ToolbarItem(placement: .topBarTrailing) {
                 BrowseOptionsMenu(mode: mode, customize: { customizing = true }, extra: {
@@ -104,7 +104,7 @@ struct ModernMediaPage<Section: View>: View {
                 })
             }
         }
-        .pushesSources($showingExtensions, route: .mediaSourcesHub)
+        .pushesSources($showingExtensions, route: .extensions(ExtensionsTab(mode: mode)))
         .sheet(isPresented: $customizing) {
             CustomizeBrowseSheet(mode: mode)
         }
@@ -225,7 +225,10 @@ struct ModernAnimeBrowseView: View {
             }
         case BrowseSection.continueReading:
             if !ContinueWatchingStore.shared.visible(model.continueWatching).isEmpty {
-                ModernContinueWatching(items: ContinueWatchingStore.shared.visible(model.continueWatching), playback: $playback)
+                ModernContinueWatching(
+                    items: ContinueWatchingStore.shared.visible(model.continueWatching),
+                    playback: $playback
+                )
             }
         case BrowseSection.pinnedSources:
             if !sources.isEmpty {

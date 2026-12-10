@@ -25,7 +25,7 @@ const manga = (sourceId: string, title: string): SourceManga => ({
   thumbnailUrl: null,
   inLibrary: false,
 });
-const all = { movie: true, tv: true, anime: true, manga: true };
+const all = { movie: true, tv: true, anime: true, manga: true, novel: true };
 
 describe('search grouping', () => {
   it('normalises titles for duplicate checks', () => {

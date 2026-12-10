@@ -9,6 +9,7 @@
 
 pub mod anilist;
 pub mod discover;
+pub mod hardcover;
 pub mod http;
 pub mod import;
 pub mod kitsu;
@@ -60,6 +61,7 @@ pub async fn search(
         TrackerId::MangaUpdates => mangaupdates::search(ctx, session, kind, query).await,
         TrackerId::Trakt => trakt::search(ctx, session, kind, query).await,
         TrackerId::Simkl => simkl::search(ctx, session, kind, query).await,
+        TrackerId::Hardcover => hardcover::search(ctx, session, kind, query).await,
     }
 }
 
@@ -77,6 +79,7 @@ pub async fn bind(
         TrackerId::MangaUpdates => mangaupdates::bind(ctx, session, kind, hit).await,
         TrackerId::Trakt => trakt::bind(ctx, session, kind, hit).await,
         TrackerId::Simkl => simkl::bind(ctx, session, kind, hit).await,
+        TrackerId::Hardcover => hardcover::bind(ctx, session, kind, hit).await,
     }
 }
 
@@ -94,6 +97,7 @@ pub async fn pull(
         TrackerId::MangaUpdates => mangaupdates::pull(ctx, session, kind, entry).await,
         TrackerId::Trakt => trakt::pull(ctx, session, kind, entry).await,
         TrackerId::Simkl => simkl::pull(ctx, session, kind, entry).await,
+        TrackerId::Hardcover => hardcover::pull(ctx, session, kind, entry).await,
     }
 }
 
@@ -114,6 +118,7 @@ pub async fn push(
         TrackerId::MangaUpdates => mangaupdates::push(ctx, session, kind, entry, previous).await,
         TrackerId::Trakt => trakt::push(ctx, session, kind, entry, previous).await,
         TrackerId::Simkl => simkl::push(ctx, session, kind, entry, previous).await,
+        TrackerId::Hardcover => hardcover::push(ctx, session, kind, entry, previous).await,
     }
 }
 
@@ -131,6 +136,7 @@ pub async fn remove(
         TrackerId::MangaUpdates => mangaupdates::remove(ctx, session, kind, entry).await,
         TrackerId::Trakt => trakt::remove(ctx, session, kind, entry).await,
         TrackerId::Simkl => simkl::remove(ctx, session, kind, entry).await,
+        TrackerId::Hardcover => hardcover::remove(ctx, session, kind, entry).await,
     }
 }
 
@@ -142,6 +148,7 @@ pub async fn list(ctx: &Ctx<'_>, tracker: TrackerId, session: &Session, kind: Ki
         TrackerId::MangaUpdates => mangaupdates::list(ctx, session, kind).await,
         TrackerId::Trakt => trakt::list(ctx, session, kind).await,
         TrackerId::Simkl => simkl::list(ctx, session, kind).await,
+        TrackerId::Hardcover => hardcover::list(ctx, session, kind).await,
     }
 }
 

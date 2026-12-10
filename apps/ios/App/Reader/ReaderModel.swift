@@ -46,6 +46,8 @@ final class ReaderModel {
     var scrollTarget: String?
     /// A short note to show over the pages, such as whether a finished chapter synced to trackers.
     var toast: String?
+    /// The Reading plan's "that's N of this series today" card.
+    var nudge: PlanNudge?
     /// The page long-pressed, for J2K's page actions (share, save, screenshots).
     var pressedPage: ReaderPage?
     /// The page being bookmarked, while its note is asked for.
@@ -74,6 +76,8 @@ final class ReaderModel {
     @ObservationIgnored private var progressFlush: Task<Void, Never>?
     /// Chapters whose finish was already celebrated, so the transition page cheers once.
     @ObservationIgnored private var celebratedChapters: Set<Int64> = []
+    /// The chapter last shared with the account's other devices (Continue on).
+    @ObservationIgnored private var sharedChapterID: Int64?
 
     /// True the first time `chapter`'s transition page shows this session.
     func celebrateFinishing(_ chapter: ChapterRecord) -> Bool {
@@ -244,16 +248,36 @@ final class ReaderModel {
                         }
                     }
             }
+            let chapterChanged = page.chapterID != sharedChapterID
             currentPageIndex = page.index
             clock.activity(at: .now, calendar: .current)
             preload(around: page)
             await saveProgress(page: page, app: app)
+            shareNowPlaying(app: app, immediately: chapterChanged)
         case let .transition(_, next):
             chapterEndsReached += 1
             if let next {
                 await load(next)
             }
         }
+    }
+
+    /// Continue on: the chapter and page being read, for the account's other devices. Not in incognito.
+    func shareNowPlaying(app: AppModel, immediately: Bool) {
+        guard !incognito, let manga, let chapter = currentChapter, currentPageCount > 0 else { return }
+        sharedChapterID = chapter.id
+        let finished = next(after: chapter) == nil && currentPageIndex >= currentPageCount - 1
+        app.nowPlaying.shareReading(
+            app.nowPlaying.readingRecord(
+                manga: manga,
+                chapter: chapter,
+                page: currentPageIndex,
+                pageCount: currentPageCount,
+                sourceName: sourceName,
+                finished: finished
+            ),
+            immediately: immediately || finished
+        )
     }
 
     private func preload(around current: ReaderPage) {
@@ -371,10 +395,9 @@ final class ReaderModel {
         ReadingPositionSync.pageSaved(app: app)
         if finished {
             await HabitStore.shared.refresh(database: app.database)
-            if HabitSettings.shared.readerToast, toast == nil {
-                let summary = HabitStore.shared.summary()
-                toast = HabitSummary.toastText(today: summary.today, goal: summary.goal)
-            }
+            let followUp = await HabitPlan.shared.afterFinishing(app: app, manga: manga, wantsToast: toast == nil)
+            toast = followUp.toast ?? toast
+            nudge = followUp.nudge ?? nudge
         }
     }
 

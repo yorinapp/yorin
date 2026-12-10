@@ -1,0 +1,17 @@
+{
+  "kind": "books#volume",
+  "id": "gb2",
+  "volumeInfo": {
+    "title": "Moon Letters",
+    "subtitle": "Wayfarers, Book 2",
+    "authors": ["Ada Example"],
+    "publisher": "Example House",
+    "publishedDate": "2014-09",
+    "description": "Letters<br>to the moon.",
+    "industryIdentifiers": [{"type": "ISBN_13", "identifier": "9780000000002"}],
+    "pageCount": 410,
+    "categories": ["Fiction / Fantasy"],
+    "imageLinks": {"smallThumbnail": "http://books.example/c?id=gb2&zoom=5", "extraLarge": "http://books.example/c?id=gb2&zoom=0"},
+    "infoLink": "https://books.example/books?id=gb2"
+  }
+}

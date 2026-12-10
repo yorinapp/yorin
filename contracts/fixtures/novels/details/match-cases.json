@@ -1,0 +1,333 @@
+{
+  "_doc": "docs/NOVELS_PLAN.md, Details from catalogs. score = (60*title + 30*author + 10*year)/100 with integer maths, title 0..100 (equal 100; contained 95*short/long; else 60*shared/union words; another volume 0; one side without a volume x0.9), author 100 shared surname / 0 none / 50 unknown on a side, year 100 within one year else 50, minus 50 for a marker (summary, study guide, analysis, workbook, companion, omnibus, box set, boxed set, boxset, collection, trivia, cliffsnotes, sparknotes, critical essays) the entry's title lacks. Accept the best at or above the threshold (the first of equal scores). `scores` is per candidate in order.",
+  "threshold": 80,
+  "cases": [
+    {
+      "name": "exact title and author; the first of equal scores wins; a study guide of the same title is far below",
+      "query": {
+        "title": "The Lantern Year",
+        "author": "Ada Example"
+      },
+      "candidates": [
+        {
+          "catalog": "openlibrary",
+          "id": "OL100W",
+          "title": "The Lantern Year: A Novel",
+          "authors": [
+            "Ada Example"
+          ],
+          "year": 2011
+        },
+        {
+          "catalog": "googlebooks",
+          "id": "gb1",
+          "title": "The Lantern Year",
+          "authors": [
+            "Ada Example"
+          ],
+          "year": 2011
+        },
+        {
+          "catalog": "openlibrary",
+          "id": "OL101W",
+          "title": "The Lantern Year: A Study Guide",
+          "authors": [
+            "Study Press"
+          ],
+          "year": 2013
+        }
+      ],
+      "scores": [
+        95,
+        95,
+        15
+      ],
+      "match": "OL100W"
+    },
+    {
+      "name": "subtitle differences: only the main title counts; no author on the entry is neutral",
+      "query": {
+        "title": "Lantern Year: A Novel in Letters"
+      },
+      "candidates": [
+        {
+          "catalog": "openlibrary",
+          "id": "OL100W",
+          "title": "The Lantern Year",
+          "authors": [
+            "Ada Example"
+          ],
+          "year": 2011
+        }
+      ],
+      "scores": [
+        80
+      ],
+      "match": "OL100W"
+    },
+    {
+      "name": "series volume numbers: the same volume wins, another volume is rejected, a title without a number is a little lower",
+      "query": {
+        "title": "Wayfarers Book 2",
+        "author": "Ada Example"
+      },
+      "candidates": [
+        {
+          "catalog": "openlibrary",
+          "id": "OL200W",
+          "title": "Wayfarers, Book 1",
+          "authors": [
+            "Ada Example"
+          ]
+        },
+        {
+          "catalog": "openlibrary",
+          "id": "OL201W",
+          "title": "Wayfarers, Book 2",
+          "authors": [
+            "Ada Example"
+          ]
+        },
+        {
+          "catalog": "openlibrary",
+          "id": "OL202W",
+          "title": "Wayfarers",
+          "authors": [
+            "Ada Example"
+          ]
+        }
+      ],
+      "scores": [
+        35,
+        95,
+        89
+      ],
+      "match": "OL201W"
+    },
+    {
+      "name": "a bare trailing number is a volume too",
+      "query": {
+        "title": "Wayfarers 2",
+        "author": "Ada Example"
+      },
+      "candidates": [
+        {
+          "catalog": "openlibrary",
+          "id": "OL200W",
+          "title": "Wayfarers 1",
+          "authors": [
+            "Ada Example"
+          ]
+        },
+        {
+          "catalog": "openlibrary",
+          "id": "OL201W",
+          "title": "Wayfarers Book 2",
+          "authors": [
+            "Ada Example"
+          ]
+        }
+      ],
+      "scores": [
+        35,
+        95
+      ],
+      "match": "OL201W"
+    },
+    {
+      "name": "author mismatch is rejected even with the exact title",
+      "query": {
+        "title": "The Lantern Year",
+        "author": "Ada Example"
+      },
+      "candidates": [
+        {
+          "catalog": "openlibrary",
+          "id": "OL300W",
+          "title": "The Lantern Year",
+          "authors": [
+            "Zed Other"
+          ],
+          "year": 2011
+        }
+      ],
+      "scores": [
+        65
+      ],
+      "match": null
+    },
+    {
+      "name": "no result at all",
+      "query": {
+        "title": "The Lantern Year",
+        "author": "Ada Example"
+      },
+      "candidates": [],
+      "scores": [],
+      "match": null
+    },
+    {
+      "name": "unrelated results",
+      "query": {
+        "title": "The Lantern Year",
+        "author": "Ada Example"
+      },
+      "candidates": [
+        {
+          "catalog": "openlibrary",
+          "id": "OL400W",
+          "title": "Harbour Songs",
+          "authors": [
+            "Ada Example"
+          ],
+          "year": 2011
+        }
+      ],
+      "scores": [
+        35
+      ],
+      "match": null
+    },
+    {
+      "name": "a longer title that contains the entry's title is not the same work",
+      "query": {
+        "title": "Harbour",
+        "author": "Ada Example"
+      },
+      "candidates": [
+        {
+          "catalog": "openlibrary",
+          "id": "OL500W",
+          "title": "Harbour Lights",
+          "authors": [
+            "Ada Example"
+          ]
+        }
+      ],
+      "scores": [
+        63
+      ],
+      "match": null
+    },
+    {
+      "name": "an omnibus marker in the brackets costs 50 even though the main title is equal",
+      "query": {
+        "title": "Moon Letters",
+        "author": "Ada Example"
+      },
+      "candidates": [
+        {
+          "catalog": "googlebooks",
+          "id": "gb7",
+          "title": "Moon Letters (Omnibus Edition)",
+          "authors": [
+            "Ada Example"
+          ]
+        },
+        {
+          "catalog": "googlebooks",
+          "id": "gb8",
+          "title": "Moon Letters",
+          "authors": [
+            "Ada Example"
+          ]
+        }
+      ],
+      "scores": [
+        45,
+        95
+      ],
+      "match": "gb8"
+    },
+    {
+      "name": "AniList: an alternative title matches, no author known on the entry",
+      "query": {
+        "title": "Tsuki no Tegami"
+      },
+      "candidates": [
+        {
+          "catalog": "anilist",
+          "id": "321",
+          "title": "Moon Letters",
+          "authors": [
+            "Rin Example"
+          ],
+          "year": 2015,
+          "altTitles": [
+            "Tsuki no Tegami",
+            "月の手紙"
+          ]
+        }
+      ],
+      "scores": [
+        80
+      ],
+      "match": "321"
+    },
+    {
+      "name": "a year within one of the catalog's adds ten points of year",
+      "query": {
+        "title": "Lantern Year",
+        "year": 2011
+      },
+      "candidates": [
+        {
+          "catalog": "openlibrary",
+          "id": "OL100W",
+          "title": "The Lantern Year",
+          "authors": [
+            "Ada Example"
+          ],
+          "year": 2011
+        }
+      ],
+      "scores": [
+        85
+      ],
+      "match": "OL100W"
+    },
+    {
+      "name": "\"Last, First\" authors, case and punctuation do not matter",
+      "query": {
+        "title": "MOON LETTERS!!",
+        "author": "Example, Ada"
+      },
+      "candidates": [
+        {
+          "catalog": "googlebooks",
+          "id": "gb8",
+          "title": "Moon Letters",
+          "authors": [
+            "Ada Example"
+          ]
+        }
+      ],
+      "scores": [
+        95
+      ],
+      "match": "gb8"
+    },
+    {
+      "name": "several authors on the entry: one shared surname is enough",
+      "query": {
+        "title": "Moon Letters",
+        "author": "Bo Example & Cy Other"
+      },
+      "candidates": [
+        {
+          "catalog": "googlebooks",
+          "id": "gb8",
+          "title": "Moon Letters",
+          "authors": [
+            "Ada Example",
+            "Dee Third"
+          ]
+        }
+      ],
+      "scores": [
+        95
+      ],
+      "match": "gb8"
+    }
+  ]
+}

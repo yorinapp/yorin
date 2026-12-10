@@ -9,7 +9,12 @@ use yorin_db::rusqlite::{params, Connection};
 use yorin_sync::Device;
 
 pub fn fixture(name: &str) -> Vec<u8> {
-    std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name)).unwrap()
+    std::fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../../contracts/fixtures/folder-sync")
+            .join(name),
+    )
+    .unwrap()
 }
 
 /// A fixture as iOS writes it: one line, no trailing newline.
@@ -43,6 +48,10 @@ impl TempFolder {
 
     pub fn media(&self) -> PathBuf {
         self.0.join("Shiori Sync/media")
+    }
+
+    pub fn novels(&self) -> PathBuf {
+        self.0.join("Shiori Sync/novels")
     }
 }
 

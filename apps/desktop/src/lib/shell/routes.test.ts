@@ -5,7 +5,7 @@ vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 const { modeFor } = await import('./routes');
 
 describe('notification routes', () => {
-  const all = { manga: true, anime: true, movies: true };
+  const all = { manga: true, anime: true, movies: true, novels: true };
 
   it('switches to the mode a notification belongs to', () => {
     expect(modeFor({ path: '/title/anime/3', mode: 'anime' }, 'manga', all)).toBe('anime');

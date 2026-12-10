@@ -1,0 +1,18 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-08T17:16:02Z"},"title":"Yorin Continue on design","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":390,"h":844,"title":"Phone · Recents · light (iOS reference, Android same layout)"},
+"RecentsDark.dc.html":{"x":470,"y":0,"w":390,"h":844,"title":"Phone · Recents · dark"},
+"TitleHint.dc.html":{"x":940,"y":0,"w":390,"h":844,"title":"Phone · title page hint + missing source"},
+"Settings.dc.html":{"x":1410,"y":0,"w":390,"h":844,"title":"Phone · Settings › Account"},
+"TvHome.dc.html":{"x":0,"y":1190,"w":1280,"h":720,"title":"Android TV · Home, Continue on row (focused)"},
+"TvTitle.dc.html":{"x":1360,"y":1190,"w":1280,"h":720,"title":"Android TV · title page hint (new)"},
+"Desktop.dc.html":{"x":0,"y":2260,"w":1440,"h":900,"title":"Desktop · Home","expand":"fill"}
+},
+"order":["Main.dc.html","RecentsDark.dc.html","TitleHint.dc.html","Settings.dc.html","TvHome.dc.html","TvTitle.dc.html","Desktop.dc.html"],
+"notes":{
+"t1":{"x":0,"y":-300,"text":"Proposed: Continue on — phones","kind":"title1","maxW":1800},
+"s1":{"x":1880,"y":0,"w":360,"text":"Continue on (docs/continue-on.md)\n\nCards show what your OTHER signed-in devices are playing or reading. Playing = live clock + pulsing dot; paused = 'Continue from'. One card per device, max 3, newest first. Tap resumes at the position; × hides it until that device moves on.\n\nHidden: own device, finished, paused > 7 days, signed out, setting off on the other device.","fill":"blue"},
+"t2":{"x":0,"y":890,"text":"Android TV","kind":"title1","maxW":2640},
+"t3":{"x":0,"y":1960,"text":"Desktop","kind":"title1","maxW":1440}
+},
+"designSystems":[]}

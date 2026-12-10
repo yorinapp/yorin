@@ -13,6 +13,8 @@ pub enum Owner {
     Manga,
     /// `media_track`, keyed by `media._id`.
     Media,
+    /// `novel_track`, keyed by `novel._id`.
+    Novel,
 }
 
 impl Owner {
@@ -20,6 +22,7 @@ impl Owner {
         match self {
             Owner::Manga => "manga",
             Owner::Media => "media",
+            Owner::Novel => "novel",
         }
     }
 
@@ -27,6 +30,7 @@ impl Owner {
         match s {
             "manga" => Some(Owner::Manga),
             "media" => Some(Owner::Media),
+            "novel" => Some(Owner::Novel),
             _ => None,
         }
     }
@@ -52,6 +56,23 @@ pub struct TrackRow {
 fn manga_row(r: &Row) -> rusqlite::Result<TrackRow> {
     Ok(TrackRow {
         tracker_id: r.get("sync_id")?,
+        remote_id: r.get("remote_id")?,
+        library_id: r.get("library_id")?,
+        title: r.get("title")?,
+        progress: r.get("last_chapter_read")?,
+        total: r.get("total_chapters")?,
+        status: r.get("status")?,
+        score: r.get("score")?,
+        remote_url: r.get("remote_url")?,
+        start_date: r.get("start_date")?,
+        finish_date: r.get("finish_date")?,
+        private: r.get::<_, i64>("private")? != 0,
+    })
+}
+
+fn novel_row(r: &Row) -> rusqlite::Result<TrackRow> {
+    Ok(TrackRow {
+        tracker_id: r.get("tracker_id")?,
         remote_id: r.get("remote_id")?,
         library_id: r.get("library_id")?,
         title: r.get("title")?,
@@ -93,6 +114,10 @@ pub fn tracks(conn: &Connection, owner: Owner, local_id: i64) -> Result<Vec<Trac
             "SELECT * FROM media_track WHERE media_id = ?1 ORDER BY tracker_id",
             media_row,
         ),
+        Owner::Novel => (
+            "SELECT * FROM novel_track WHERE novel_id = ?1 ORDER BY tracker_id",
+            novel_row,
+        ),
     };
     let mut stmt = conn.prepare(sql)?;
     let rows = stmt.query_map([local_id], map)?.collect::<rusqlite::Result<Vec<_>>>()?;
@@ -114,6 +139,10 @@ pub fn save_track(conn: &Connection, owner: Owner, local_id: i64, t: &TrackRow) 
         }
         Owner::Media => {
             "INSERT INTO media_track(media_id, tracker_id, remote_id, library_id, title, last_episode_seen, total_episodes, \
+             status, score, remote_url, start_date, finish_date, private) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)"
+        }
+        Owner::Novel => {
+            "INSERT INTO novel_track(novel_id, tracker_id, remote_id, library_id, title, last_chapter_read, total_chapters, \
              status, score, remote_url, start_date, finish_date, private) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)"
         }
     };
@@ -146,6 +175,10 @@ pub fn delete_track(conn: &Connection, owner: Owner, local_id: i64, tracker_id: 
         )?,
         Owner::Media => conn.execute(
             "DELETE FROM media_track WHERE media_id = ?1 AND tracker_id = ?2",
+            params![local_id, tracker_id],
+        )?,
+        Owner::Novel => conn.execute(
+            "DELETE FROM novel_track WHERE novel_id = ?1 AND tracker_id = ?2",
             params![local_id, tracker_id],
         )?,
     };
@@ -260,7 +293,7 @@ pub fn next_due(conn: &Connection) -> Result<Option<i64>> {
 pub struct TrackedTitle {
     pub owner: String,
     pub local_id: i64,
-    /// `media.kind` (0 anime, 1 tv, 2 movie) for media, -1 for manga.
+    /// `media.kind` (0 anime, 1 tv, 2 movie) for media, -1 for manga and novels.
     pub media_kind: i64,
     pub title: String,
     pub cover: Option<String>,
@@ -323,6 +356,29 @@ pub fn tracked_titles(conn: &Connection) -> Result<Vec<TrackedTitle>> {
     for row in rows {
         out.push(row?);
     }
+    let mut stmt = conn.prepare(
+        "SELECT t.*, n._id AS local_id, n.title AS local_title, n.cover_url AS thumbnail_url, n.favorite, \
+           (SELECT MAX(c.number) FROM novel_chapter c WHERE c.novel_id = n._id AND c.read = 1) AS local_progress, \
+           (SELECT MAX(h.last_read) FROM novel_history h JOIN novel_chapter c ON c._id = h.chapter_id \
+              WHERE c.novel_id = n._id) AS last_activity \
+         FROM novel_track t JOIN novel n ON n._id = t.novel_id",
+    )?;
+    let rows = stmt.query_map([], |r| {
+        Ok(TrackedTitle {
+            owner: "novel".into(),
+            local_id: r.get("local_id")?,
+            media_kind: -1,
+            title: r.get("local_title")?,
+            cover: r.get("thumbnail_url")?,
+            favorite: r.get::<_, i64>("favorite")? != 0,
+            track: novel_row(r)?,
+            local_progress: r.get::<_, Option<f64>>("local_progress")?.unwrap_or(0.0),
+            last_activity: r.get::<_, Option<i64>>("last_activity")?.unwrap_or(0),
+        })
+    })?;
+    for row in rows {
+        out.push(row?);
+    }
     Ok(out)
 }
 
@@ -331,6 +387,11 @@ pub fn local_progress(conn: &Connection, owner: Owner, local_id: i64) -> Result<
     let v: Option<f64> = match owner {
         Owner::Manga => conn.query_row(
             "SELECT MAX(chapter_number) FROM chapters WHERE manga_id = ?1 AND read = 1",
+            [local_id],
+            |r| r.get(0),
+        )?,
+        Owner::Novel => conn.query_row(
+            "SELECT MAX(number) FROM novel_chapter WHERE novel_id = ?1 AND read = 1",
             [local_id],
             |r| r.get(0),
         )?,
@@ -347,7 +408,7 @@ pub fn local_progress(conn: &Connection, owner: Owner, local_id: i64) -> Result<
     Ok(v.unwrap_or(0.0))
 }
 
-/// Library titles (manga favourites, media favourites) without any link, for "Track your library".
+/// Library titles (manga, media and novel favourites) without any link, for "Track your library".
 pub fn untracked_library(conn: &Connection) -> Result<Vec<(String, i64, i64, String)>> {
     let mut out = vec![];
     let mut stmt = conn.prepare(
@@ -360,6 +421,12 @@ pub fn untracked_library(conn: &Connection) -> Result<Vec<(String, i64, i64, Str
         "SELECT _id, kind, title FROM media WHERE favorite = 1 AND NOT EXISTS (SELECT 1 FROM media_track t WHERE t.media_id = media._id)",
     )?;
     for r in stmt.query_map([], |r| Ok(("media".to_string(), r.get(0)?, r.get(1)?, r.get(2)?)))? {
+        out.push(r?);
+    }
+    let mut stmt = conn.prepare(
+        "SELECT _id, title FROM novel WHERE favorite = 1 AND NOT EXISTS (SELECT 1 FROM novel_track s WHERE s.novel_id = novel._id)",
+    )?;
+    for r in stmt.query_map([], |r| Ok(("novel".to_string(), r.get(0)?, -1, r.get(1)?)))? {
         out.push(r?);
     }
     Ok(out)
@@ -403,6 +470,59 @@ mod tests {
         let mut c = crate::open_in_memory().unwrap();
         crate::migrate(&mut c).unwrap();
         c
+    }
+
+    #[test]
+    fn novel_links_progress_and_untracked() {
+        let c = db();
+        c.execute(
+            "INSERT INTO novel(_id, source_id, url, title, favorite) VALUES (3, 9, '/n', 'Novel', 1)",
+            [],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO novel_chapter(_id, novel_id, url, name, number, read) VALUES (1, 3, '/1', 'One', 1, 1), (2, 3, '/2', 'Two', 2, 1), (3, 3, '/3', 'Three', 3, 0)",
+            [],
+        )
+        .unwrap();
+        assert_eq!(Owner::parse("novel"), Some(Owner::Novel));
+        assert_eq!(
+            untracked_library(&c).unwrap(),
+            vec![("novel".into(), 3, -1, "Novel".into())]
+        );
+        let t = TrackRow {
+            tracker_id: 2,
+            remote_id: 77,
+            title: "Novel".into(),
+            progress: 1.0,
+            status: 1,
+            ..Default::default()
+        };
+        save_track(&c, Owner::Novel, 3, &t).unwrap();
+        save_track(
+            &c,
+            Owner::Novel,
+            3,
+            &TrackRow {
+                progress: 2.0,
+                ..t.clone()
+            },
+        )
+        .unwrap();
+        assert_eq!(tracks(&c, Owner::Novel, 3).unwrap().len(), 1);
+        assert_eq!(local_progress(&c, Owner::Novel, 3).unwrap(), 2.0);
+        assert!(untracked_library(&c).unwrap().is_empty());
+        let titles = tracked_titles(&c).unwrap();
+        assert_eq!(
+            (
+                titles[0].owner.as_str(),
+                titles[0].local_progress,
+                titles[0].track.progress
+            ),
+            ("novel", 2.0, 2.0)
+        );
+        delete_track(&c, Owner::Novel, 3, 2).unwrap();
+        assert!(tracks(&c, Owner::Novel, 3).unwrap().is_empty());
     }
 
     #[test]

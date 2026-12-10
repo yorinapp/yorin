@@ -4,6 +4,7 @@
 mod account;
 mod backups;
 mod commands;
+mod continue_on;
 mod desktop_settings;
 #[cfg(debug_assertions)]
 mod dev;
@@ -13,9 +14,11 @@ mod manga;
 mod media;
 mod media_keys;
 mod notify;
+mod novels;
 mod player;
 mod power;
 mod prefs;
+mod setup_sync;
 mod snapshot;
 mod sync;
 mod torrent;
@@ -72,7 +75,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         manga::commands::categories_reorder,
         manga::commands::manga_set_categories::<tauri::Wry>,
         manga::commands::library_remove::<tauri::Wry>,
-        manga::commands::reader_open,
+        manga::commands::manga_remote_chapters,
+        manga::commands::manga_migrate::<tauri::Wry>,
+        manga::commands::reader_open::<tauri::Wry>,
         manga::commands::reader_save_progress::<tauri::Wry>,
         manga::commands::reader_set_bookmarks,
         manga::commands::history_list,
@@ -133,6 +138,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         manga::suwayomi::suwayomi_extension_action::<tauri::Wry>,
         media::nuvio::plugin_repos,
         media::nuvio::plugin_preview,
+        media::nuvio::link_text,
         media::nuvio::plugin_add,
         media::nuvio::plugin_update,
         media::nuvio::plugin_remove,
@@ -163,6 +169,83 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         media::commands::media_more_subtitles,
         media::commands::media_end_session,
         media::commands::media_torrent_status,
+        novels::books::novel_book_search,
+        novels::books::novel_book_discover,
+        novels::books::novel_copy_places,
+        novels::books::novel_find_copy,
+        novels::books::novel_attach_book::<tauri::Wry>,
+        novels::details::novel_details,
+        novels::details::novel_details_refresh,
+        novels::details::novel_details_search,
+        novels::details::novel_details_link,
+        novels::details::novel_details_unlink,
+        novels::details::novel_cover_modes,
+        novels::details::novel_cover_mode_set,
+        novels::details::novel_catalog_cover,
+        novels::commands::novel_repos,
+        novels::commands::novel_repo_add,
+        novels::commands::novel_repo_remove,
+        novels::commands::novel_repo_refresh,
+        novels::commands::novel_catalog,
+        novels::commands::novel_plugin_install,
+        novels::commands::novel_plugin_uninstall::<tauri::Wry>,
+        novels::commands::novel_sources,
+        novels::commands::novel_source_filters,
+        novels::commands::novel_source_settings,
+        novels::commands::novel_source_setting_set,
+        novels::commands::novel_source_settings_reset,
+        novels::commands::novel_source_browser_hosts,
+        novels::commands::novel_source_browser_host_set,
+        novels::commands::novel_challenge_auto,
+        novels::commands::novel_browse,
+        novels::commands::novel_search,
+        novels::commands::novel_filter_suggestions,
+        novels::commands::novel_get,
+        novels::commands::novel_refresh::<tauri::Wry>,
+        novels::commands::novel_chapters,
+        novels::annotations::novel_annotations,
+        novels::annotations::novel_annotation_save,
+        novels::annotations::novel_annotation_delete,
+        novels::commands::novel_contents,
+        novels::commands::novel_chapter_open,
+        novels::commands::novel_save_position::<tauri::Wry>,
+        novels::commands::novel_chapters_set_read::<tauri::Wry>,
+        novels::commands::novel_chapters_set_bookmark::<tauri::Wry>,
+        novels::commands::novel_chapters_mark_previous_read::<tauri::Wry>,
+        novels::commands::novel_library,
+        novels::commands::novel_set_favorite::<tauri::Wry>,
+        novels::commands::novel_set_kind::<tauri::Wry>,
+        novels::commands::novel_library_remove::<tauri::Wry>,
+        novels::commands::novel_categories,
+        novels::commands::novel_category_create::<tauri::Wry>,
+        novels::commands::novel_category_rename::<tauri::Wry>,
+        novels::commands::novel_category_delete::<tauri::Wry>,
+        novels::commands::novel_categories_reorder::<tauri::Wry>,
+        novels::commands::novel_set_categories::<tauri::Wry>,
+        novels::commands::novel_history,
+        novels::commands::novel_history_remove::<tauri::Wry>,
+        novels::commands::novel_history_clear::<tauri::Wry>,
+        novels::commands::novel_updates,
+        novels::commands::novel_import::<tauri::Wry>,
+        novels::commands::novel_remove_book::<tauri::Wry>,
+        novels::bookfiles::novel_book_files,
+        novels::bookfiles::novel_book_open_external::<tauri::Wry>,
+        novels::bookfiles::novel_book_reveal::<tauri::Wry>,
+        novels::fonts::novel_font_import::<tauri::Wry>,
+        novels::fonts::novel_font_load::<tauri::Wry>,
+        novels::fonts::novel_font_clear::<tauri::Wry>,
+        novels::bookfiles::novel_book_file_download::<tauri::Wry>,
+        novels::bookfiles::novel_book_file_cancel,
+        novels::bookfiles::novel_trace,
+        novels::opds::novel_opds_servers,
+        novels::opds::novel_opds_server_save::<tauri::Wry>,
+        novels::opds::novel_opds_server_remove::<tauri::Wry>,
+        novels::opds::novel_opds_feed,
+        novels::opds::novel_opds_search,
+        novels::opds::novel_opds_add::<tauri::Wry>,
+        novels::gutenberg::novel_gutenberg_list,
+        novels::gutenberg::novel_gutenberg_details,
+        novels::gutenberg::novel_gutenberg_add::<tauri::Wry>,
         torrent::torrent_vpn_status,
         torrent::torrent_free_space,
         media::commands::media_remember_stream,
@@ -188,6 +271,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         tracking::commands::tracker_login_paste::<tauri::Wry>,
         tracking::commands::tracker_login_cancel,
         tracking::commands::tracker_login_password::<tauri::Wry>,
+        tracking::commands::tracker_login_token::<tauri::Wry>,
         tracking::commands::tracker_logout::<tauri::Wry>,
         tracking::commands::track_get,
         tracking::commands::track_pull::<tauri::Wry>,
@@ -251,6 +335,11 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         account::account_devices,
         account::account_device_remove,
         account::account_sync_now::<tauri::Wry>,
+        setup_sync::setup_status::<tauri::Wry>,
+        setup_sync::setup_set_enabled::<tauri::Wry>,
+        setup_sync::setup_retry::<tauri::Wry>,
+        setup_sync::setup_skip::<tauri::Wry>,
+        setup_sync::setup_languages::<tauri::Wry>,
         account::account_redeem_invite::<tauri::Wry>,
         account::account_friends,
         account::account_friend_request,
@@ -261,6 +350,13 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         account::account_feed,
         account::account_recommend,
         account::account_open_item,
+        continue_on::continue_on_cards::<tauri::Wry>,
+        continue_on::continue_on_dismiss::<tauri::Wry>,
+        continue_on::continue_on_open,
+        continue_on::continue_on_hint::<tauri::Wry>,
+        continue_on::continue_on_set_sharing::<tauri::Wry>,
+        continue_on::continue_on_set_show::<tauri::Wry>,
+        continue_on::continue_on_reader_closed::<tauri::Wry>,
     ])
 }
 
@@ -295,7 +391,10 @@ pub fn run() {
     #[cfg(debug_assertions)]
     dev::override_endpoint(&mut context);
 
+    let browser_registry = std::sync::Arc::new(yorin_novel::browser::Registry::default());
+    let browser_registry_state = browser_registry.clone();
     tauri::Builder::default()
+        .manage(browser_registry_state)
         // A second launch focuses the running window; with the deep-link feature its tachiyomi:// URL (Windows,
         // Linux) reaches `on_open_url` below.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -306,12 +405,20 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_deep_link::init())
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                // Browser-mode web views (`browser-*`) must stay hidden, and check windows (`challenge-*`) are
+                // one-off: restoring a remembered state would show the hidden ones on top of the app.
+                .with_filter(|label| !label.starts_with("browser-") && !label.starts_with("challenge-"))
+                .build(),
+        )
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
+        // The one command pages in the hidden browser-mode windows may call (capabilities/browser.json).
+        .plugin(yorin_browser_bridge::init(browser_registry))
         .register_asynchronous_uri_scheme_protocol("yorin", |ctx, request, responder| {
             use tauri::Manager;
             let Some(state) = ctx.app_handle().try_state::<std::sync::Arc<manga::MangaState>>() else {
@@ -330,6 +437,24 @@ pub fn run() {
                 responder.respond(manga::protocol::handle(state, path, query).await);
             });
         })
+        .register_asynchronous_uri_scheme_protocol("yorin-book", |ctx, request, responder| {
+            use tauri::Manager;
+            let Some(state) = ctx.app_handle().try_state::<std::sync::Arc<novels::NovelsState>>() else {
+                responder.respond(
+                    tauri::http::Response::builder()
+                        .status(503)
+                        .body(Vec::new())
+                        .unwrap_or_default(),
+                );
+                return;
+            };
+            let state = state.inner().clone();
+            let path = request.uri().path().to_string();
+            let query = request.uri().query().unwrap_or_default().to_string();
+            tauri::async_runtime::spawn(async move {
+                responder.respond(novels::protocol::handle(state, path, query).await);
+            });
+        })
         .manage(player::PlayerState::default())
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
@@ -341,6 +466,7 @@ pub fn run() {
             notify::init(app);
             media_keys::init(app);
             apply_window_effects(app);
+            name_nightly_window(app);
             #[cfg(debug_assertions)]
             dev::self_test(app.handle());
             #[cfg(debug_assertions)]
@@ -360,6 +486,17 @@ pub fn run() {
                 }
             }
         });
+}
+
+/// The nightly (`app.yorin.desktop.nightly`, `tauri.nightly.conf.json`) titles its window "Yorin Nightly". The config
+/// can't: a `windows` array replaces the platform's whole one (macOS's overlay title bar included).
+fn name_nightly_window(app: &tauri::App) {
+    use tauri::Manager;
+    if app.config().identifier.ends_with(".nightly") {
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.set_title("Yorin Nightly");
+        }
+    }
 }
 
 /// Tracker logins come back as `tachiyomi://…` / `tachiyomi-ios://…`, Yorin account sign-ins and device approvals as
@@ -411,12 +548,25 @@ fn init_manga(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         state.net.clone(),
         &app.path().app_config_dir()?,
     ));
+    // Opt-in diagnostics for novel downloads (`YORIN_NOVEL_TRACE=1`): `<app log dir>/novel-trace.log`.
+    yorin_novel::trace::init(app.path().app_log_dir().ok());
+    let novels = std::sync::Arc::new(novels::NovelsState::new(
+        state.db.clone(),
+        state.net.clone(),
+        state.data_dir.clone(),
+        state.cache_dir.clone(),
+    ));
     app.manage(state.clone());
     app.manage(media.clone());
+    app.manage(novels.clone());
+    if let Some(registry) = app.try_state::<std::sync::Arc<yorin_novel::browser::Registry>>() {
+        novels.attach_browser(app.handle().clone(), registry.inner().clone());
+    }
     app.manage(tracking.clone());
     tracking::start_retry_loop(app.handle().clone(), tracking);
     std::thread::spawn(move || state.load_installed());
     std::thread::spawn(move || media.start());
+    std::thread::spawn(move || novels.start());
     Ok(())
 }
 
@@ -448,8 +598,12 @@ fn init_background(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(window) = app.get_webview_window("main") {
         let handle = app.handle().clone();
         window.on_window_event(move |event| {
-            if let tauri::WindowEvent::Focused(true) = event {
-                account::focused(&handle);
+            if let tauri::WindowEvent::Focused(focused) = event {
+                if *focused {
+                    account::focused(&handle);
+                } else {
+                    continue_on::focus(&handle, false);
+                }
             }
         });
     }

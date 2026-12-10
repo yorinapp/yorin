@@ -42,7 +42,7 @@ pub const WATCH_BUCKETS: [&str; 5] = ["Watching", "Plan to watch", "Completed", 
 
 /// The library status for a stored tracker status. Rereading / rewatching count as reading / watching.
 pub fn bucket(tracker: TrackerId, kind: Kind, status: i64) -> &'static str {
-    if kind == Kind::Manga {
+    if kind.reads() {
         let dropped = if tracker == TrackerId::MangaUpdates { 3 } else { 4 };
         return if status == manga_status::completed(tracker) {
             "Completed"
@@ -86,6 +86,7 @@ pub fn from_list(tracker: TrackerId, item: ListItem) -> ImportItem {
         TrackerId::MangaUpdates => "mangaupdates",
         TrackerId::Trakt => "trakt",
         TrackerId::Simkl => "simkl",
+        TrackerId::Hardcover => "hardcover",
     };
     if item.media.remote_id > 0 && !ids.iter().any(|(k, _)| k == own) {
         ids.insert(0, (own.to_string(), item.media.remote_id.to_string()));
@@ -120,6 +121,7 @@ fn kind_key(kind: Kind) -> &'static str {
         Kind::Anime => "anime",
         Kind::Tv => "tv",
         Kind::Movie => "movie",
+        Kind::Novel => "novel",
     }
 }
 

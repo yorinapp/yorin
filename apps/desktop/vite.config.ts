@@ -16,10 +16,14 @@ export default defineConfig({
   ],
   // `$lib` as before SvelteKit 3 (mirrored in tsconfig `paths`).
   resolve: { alias: { $lib: fileURLToPath(new URL('./src/lib', import.meta.url)) } },
+  // Set by tools/nightly/build.sh ("2026-12-09 · abc1234"); empty in the regular app.
+  define: { __YORIN_NIGHTLY__: JSON.stringify(process.env.YORIN_NIGHTLY_LABEL ?? '') },
   clearScreen: false,
   server: {
     port: 5174,
     strictPort: true,
+    // The browser build inlines the shared novel reader (`../../shared/novel-reader/dist`).
+    fs: { allow: ['.', '../../shared/novel-reader'] },
     host: host || false,
     hmr: host ? { protocol: 'ws', host, port: 5175 } : undefined,
     watch: { ignored: ['**/src-tauri/**', '**/crates/**', '**/target/**'] },

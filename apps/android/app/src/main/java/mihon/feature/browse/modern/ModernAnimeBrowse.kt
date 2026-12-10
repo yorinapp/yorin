@@ -68,6 +68,8 @@ import mihon.feature.media.ui.detail.MediaDetailScreen
 import mihon.feature.media.ui.extensions.MediaExtensionsScreen
 import mihon.feature.media.ui.library.ContinueWatchingRow
 import mihon.feature.media.ui.library.MediaLibraryEntry
+import mihon.feature.sources.SourceKind
+import mihon.feature.sources.SourcesScreen
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Add
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
@@ -229,7 +231,7 @@ fun ModernAnimeContent(padding: PaddingValues, onCustomize: () -> Unit) {
                     icon = icon,
                     onLanguage = { language = it },
                     onMenu = { menuFor = it },
-                    onMore = { navigator.push(MediaExtensionsScreen()) },
+                    onMore = { navigator.push(SourcesScreen(SourceKind.ANIME)) },
                     onOpenSource = { navigator.push(MediaSourceScreen(it)) },
                 )
             }

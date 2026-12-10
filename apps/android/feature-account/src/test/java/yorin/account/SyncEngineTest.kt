@@ -107,6 +107,18 @@ class SyncEngineTest {
             rows[SyncTable.PROGRESS to key] = LocalRow(SyncTable.PROGRESS, key, null, data, hint, target)
         }
 
+        fun novelChapter(item: String, url: String, read: Boolean, locator: String? = null, progress: Double = 0.0) {
+            val key = Keys.progress(item, Keys.chapter(url))
+            val data = buildJsonObject {
+                put("read", read)
+                locator?.let { put("locator", it) }
+                put("progress", progress)
+                put("position_ms", Math.round(progress * 1_000_000.0))
+            }
+            val target = rows[SyncTable.PROGRESS to key]?.target ?: Target.NovelChapter(nextId++)
+            rows[SyncTable.PROGRESS to key] = LocalRow(SyncTable.PROGRESS, key, null, data, 0, target)
+        }
+
         fun category(name: String, order: Long) {
             val key = Keys.category("manga", name)
             val data = buildJsonObject {
@@ -139,9 +151,14 @@ class SyncEngineTest {
                         )
                         rows[id] = row.copy(data = data)
                     }
-                    is LocalChange.Library -> {
+                    is LocalChange.Library -> if (c.owner == Keys.Owner.MANGA) {
                         val key = Keys.manga(c.sourceId, c.url)
                         title(key, c.favorite, categories = c.categories.orEmpty())
+                    }
+                    is LocalChange.NovelChapter -> {
+                        val key = rows.entries.first { it.value.target == Target.NovelChapter(c.id) }.key.second
+                        val (item, unit) = Keys.splitProgress(key)
+                        novelChapter(item, unit.removePrefix("ch:"), c.read, c.locator, c.progress)
                     }
                     is LocalChange.CreateCategory -> category(c.name, c.order ?: 0)
                     else -> Unit
@@ -341,6 +358,128 @@ class SyncEngineTest {
         engine.scan() shouldBe false
         engine.run("t", "u").pushed shouldBe 0
         engine.run("t", "u").applied shouldBe 0
+    }
+
+    @Test
+    fun `novel rows are applied as novel changes, with the chapter's locator and progress together`() = runTest {
+        val cloud = Cloud()
+        val item = "novel:3635821895227388696:/novel/the-quiet-tower/"
+        cloud.put(
+            SyncRow(
+                SyncTable.CATEGORIES,
+                "novel:reading",
+                null,
+                buildJsonObject {
+                    put("name", "Reading")
+                    put("order", 0)
+                    put("kind", "novel")
+                },
+                T0 - 5_000,
+                false,
+            ),
+        )
+        cloud.put(
+            SyncRow(
+                SyncTable.LIBRARY,
+                item,
+                "novel",
+                buildJsonObject {
+                    put("title", "The Quiet Tower")
+                    put("favorite", true)
+                    put("categories", JsonArray(listOf(JsonPrimitive("novel:reading"))))
+                    put("novel_kind", "light")
+                },
+                T0 - 5_000,
+                false,
+            ),
+        )
+        cloud.put(
+            SyncRow(
+                SyncTable.PROGRESS,
+                Keys.progress(item, "ch:/novel/the-quiet-tower/chapter-3/"),
+                null,
+                buildJsonObject {
+                    put("read", false)
+                    put("locator", "{\"v\":1,\"b\":12,\"o\":340}")
+                    put("progress", 0.25)
+                    put("position_ms", 250_000)
+                    put("read_at", T0 - 6_000)
+                },
+                T0 - 5_000,
+                false,
+            ),
+        )
+        val device = Device()
+        device.novelChapter(item, "/novel/the-quiet-tower/chapter-3/", read = false)
+        val engine = SyncEngine(cloud.server.api(), inMemoryStore(), device) { T0 }
+
+        engine.run("t", "u")
+
+        val library = device.changes.filterIsInstance<LocalChange.Library>().single()
+        library.owner shouldBe Keys.Owner.NOVEL
+        library.sourceId shouldBe 3635821895227388696
+        library.url shouldBe "/novel/the-quiet-tower/"
+        library.categories shouldBe listOf("Reading")
+        library.novelKind shouldBe "light"
+        device.changes.filterIsInstance<LocalChange.CreateCategory>().single().owner shouldBe Keys.Owner.NOVEL
+        val chapter = device.changes.filterIsInstance<LocalChange.NovelChapter>().single()
+        chapter.locator shouldBe "{\"v\":1,\"b\":12,\"o\":340}"
+        chapter.progress shouldBe 0.25
+        chapter.readAt shouldBe T0 - 6_000
+    }
+
+    @Test
+    fun `rows of a prefix or kind this build doesn't know are skipped and never pushed back`() = runTest {
+        val cloud = Cloud()
+        cloud.put(
+            SyncRow(
+                SyncTable.LIBRARY,
+                "book:1:/x",
+                "book",
+                buildJsonObject {
+                    put("title", "X")
+                    put("favorite", true)
+                },
+                T0 - 5_000,
+                false,
+            ),
+        )
+        cloud.put(
+            SyncRow(
+                SyncTable.PROGRESS,
+                Keys.progress("book:1:/x", "ch:/x/1"),
+                null,
+                buildJsonObject { put("read", true) },
+                T0 - 5_000,
+                false,
+            ),
+        )
+        cloud.put(
+            SyncRow(
+                SyncTable.CATEGORIES,
+                "book:shelf",
+                null,
+                buildJsonObject {
+                    put("name", "Shelf")
+                    put("kind", "book")
+                },
+                T0 - 5_000,
+                false,
+            ),
+        )
+        val device = Device()
+        device.title("manga:1:/a", favorite = true, hint = T0 - 60_000)
+        val engine = SyncEngine(cloud.server.api(), inMemoryStore(), device) { T0 }
+
+        val first = engine.run("t", "u")
+        val second = engine.run("t", "u")
+
+        device.changes shouldBe emptyList()
+        first.applied shouldBe 0
+        second.pushed shouldBe 0
+        // The cloud still holds them as they were
+        cloud.rows[SyncTable.CATEGORIES to "book:shelf"]!!.first.deleted shouldBe false
+        cloud.rows[SyncTable.LIBRARY to "book:1:/x"]!!.first.updatedAt shouldBe T0 - 5_000
     }
 
     @Test

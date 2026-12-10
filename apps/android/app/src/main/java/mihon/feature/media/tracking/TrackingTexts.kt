@@ -66,6 +66,19 @@ object TrackingTexts {
         error = notice.kind == TrackingNotice.Kind.FAILED || notice.kind == TrackingNotice.Kind.AUTH,
     )
 
+    /** [reading]: the manga wording (Reading, Plan to read, Rereading) for novels. */
+    fun status(status: AnimeStatus?, reading: Boolean) =
+        if (reading) novelStatus(status) else status(status)
+
+    private fun novelStatus(status: AnimeStatus?) = when (status) {
+        AnimeStatus.WATCHING, null -> MR.strings.reading
+        AnimeStatus.COMPLETED -> MR.strings.completed
+        AnimeStatus.ON_HOLD -> MR.strings.on_hold
+        AnimeStatus.DROPPED -> MR.strings.dropped
+        AnimeStatus.PLAN_TO_WATCH -> MR.strings.plan_to_read
+        AnimeStatus.REWATCHING -> MR.strings.repeating
+    }
+
     fun status(status: AnimeStatus?) = when (status) {
         AnimeStatus.WATCHING, null -> MR.strings.media_status_watching
         AnimeStatus.COMPLETED -> MR.strings.media_status_completed

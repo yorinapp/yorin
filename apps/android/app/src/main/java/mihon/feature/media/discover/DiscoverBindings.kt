@@ -18,7 +18,7 @@ object DiscoverBindings {
     @SingleIn(AppScope::class)
     fun providesAniListCatalogClient(context: Context, network: NetworkHelper): AniListCatalogClient =
         AniListCatalogClient(
-            http = OkHttpMediaHttp(network.client),
+            http = OkHttpMediaHttp(network),
             cache = FileCatalogCache(File(context.cacheDir, "anilist-catalog")),
         )
 }

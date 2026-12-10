@@ -28,6 +28,8 @@ internal data class MediaBridgeRequest(
     val method: String = "GET",
     val headers: Map<String, String> = emptyMap(),
     val body: String? = null,
+    /** A binary body; wins over [body]. */
+    val bodyBase64: String? = null,
     val timeoutMs: Long = MediaBridgeHttp.DEFAULT_TIMEOUT_MS,
     val followRedirects: Boolean = true,
     val responseType: String = "text",
@@ -85,10 +87,11 @@ internal class MediaBridgeHttp(
         var url = request.url.toHttpUrlOrNull() ?: throw IOException("invalid URL ${request.url}")
         var method = request.method.uppercase(Locale.ROOT)
         var body = request.body
+        var bodyBytes = request.bodyBase64?.let { Base64.getDecoder().decode(it) }
         var headers = request.headers
         for (hop in 0..MAX_REDIRECTS) {
             MediaNetworkGuard.check(url)
-            val response = client.newCall(build(url, method, headers + extraHeaders(url), body)).await()
+            val response = client.newCall(build(url, method, headers + extraHeaders(url), body, bodyBytes)).await()
             val next = if (request.followRedirects && response.isRedirect) {
                 response.header("Location")?.let(url::resolve)
             } else {
@@ -99,6 +102,7 @@ internal class MediaBridgeHttp(
             if (response.code == 303 || ((response.code == 301 || response.code == 302) && method == "POST")) {
                 method = "GET"
                 body = null
+                bodyBytes = null
                 headers = headers.filterKeys { !it.equals("Content-Type", ignoreCase = true) }
             }
             if (next.host != url.host) headers = headers.filterKeys { !it.equals("Authorization", ignoreCase = true) }
@@ -107,7 +111,13 @@ internal class MediaBridgeHttp(
         throw IOException("too many redirects")
     }
 
-    private fun build(url: HttpUrl, method: String, headers: Map<String, String>, body: String?): Request {
+    private fun build(
+        url: HttpUrl,
+        method: String,
+        headers: Map<String, String>,
+        body: String?,
+        bodyBytes: ByteArray?,
+    ): Request {
         val builder = Headers.Builder()
         headers.forEach { (name, value) ->
             // OkHttp decodes gzip only when it asked for it itself: a script's own Accept-Encoding would leave the
@@ -119,6 +129,7 @@ internal class MediaBridgeHttp(
         val built = builder.build()
         val requestBody: RequestBody? = when {
             method == "GET" || method == "HEAD" -> null
+            bodyBytes != null -> bodyBytes.toRequestBody(built["Content-Type"]?.toMediaTypeOrNull())
             body != null -> body.toRequestBody(built["Content-Type"]?.toMediaTypeOrNull())
             method in METHODS_WITH_BODY -> ByteArray(0).toRequestBody(null)
             else -> null

@@ -6,12 +6,15 @@ import kotlinx.serialization.json.JsonObject
 sealed interface Target {
     data class Manga(val id: Long) : Target
     data class Media(val id: Long) : Target
+    data class Novel(val id: Long) : Target
     data class Chapter(val id: Long) : Target
 
     /** Every copy of one episode (sub and dub, other URLs): they share a unit key. The one watched last first. */
     data class Episodes(val ids: List<Long>) : Target
     data class MangaCategory(val id: Long) : Target
     data class MediaCategory(val id: Long) : Target
+    data class NovelCategory(val id: Long) : Target
+    data class NovelChapter(val id: Long) : Target
 }
 
 /** One of this device's rows in contract shape. */
@@ -33,7 +36,7 @@ sealed interface LocalChange {
         val titleId: Long?,
         val sourceId: Long,
         val url: String,
-        /** `anime`, `movie`, `tv` for media. */
+        /** `anime`, `movie`, `tv` for media, `novel` for novels. */
         val kind: String?,
         val title: String,
         val cover: String?,
@@ -44,10 +47,21 @@ sealed interface LocalChange {
         val categories: List<String>?,
         /** Added where the title has none for that provider. */
         val externalIds: Map<String, String>,
+        /** Novels: the row's `novel_kind` (`web`, `light`, `book`), used only when the novel is created. */
+        val novelKind: String? = null,
     ) : LocalChange
 
     /** [readAt]: another device's last read time (ms) for the history; never moves a later local time back. */
     data class Chapter(val id: Long, val read: Boolean?, val lastPage: Long?, val readAt: Long? = null) : LocalChange
+
+    /** A novel chapter takes the row's read mark, locator and progress together; [readAt] goes to its history. */
+    data class NovelChapter(
+        val id: Long,
+        val read: Boolean,
+        val locator: String?,
+        val progress: Double,
+        val readAt: Long? = null,
+    ) : LocalChange
 
     /** [seenAt] goes to the history of the first id, the copy watched last here. */
     data class Episodes(

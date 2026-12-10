@@ -95,6 +95,14 @@ desktop-shots out="build-out/desktop-shots":
 desktop-export-schema:
     cd {{desktop}}/crates/yorin-db/tools/export-schema && swift run -j 4 export-schema ../../migrations
 
+# Novels: rebuild shared/novel-runtime/dist (LNReader host shim, vendor bundle, SHA256SUMS). Needs Node 20+.
+novel-runtime-build:
+    cd shared/novel-runtime && npm ci --prefix vendor --no-audit --no-fund && node scripts/build.mjs
+
+# Novels: run the host shim against the recorded example plugin (Node only, no network, no lock needed).
+novel-runtime-test:
+    cd shared/novel-runtime && node --test harness/*.test.mjs
+
 # Website (yorin.app) dev server on http://localhost:5180.
 web-dev:
     cd {{web}} && corepack pnpm install --frozen-lockfile && corepack pnpm dev
@@ -106,3 +114,31 @@ web-build:
 # Website typecheck, lint, unit tests and production build.
 web-check:
     cd {{web}} && corepack pnpm install --frozen-lockfile && corepack pnpm check && corepack pnpm lint && corepack pnpm test && corepack pnpm build
+
+# Shared novel reader (shared/novel-reader): typecheck and build dist/novel-reader.{js,css} + reader.html (committed).
+novel-reader-build:
+    cd shared/novel-reader && npm install --no-audit --no-fund && npx tsc --noEmit && node build.mjs
+
+# Shared novel reader: vitest over contracts/fixtures/novels/{blocks,locator} (Node, happy-dom).
+novel-reader-test:
+    cd shared/novel-reader && npm install --no-audit --no-fund && npx vitest run
+
+# Shared novel reader: real-browser layout check in headless Chrome (skips when none). Screenshots: add a dir argument.
+novel-reader-browser-check shots="":
+    cd shared/novel-reader && npm install --no-audit --no-fund && node build.mjs && node test/browser-check.mjs {{ if shots == "" { "" } else { "--shots " + shots } }}
+
+# Yorin Nightly (docs/RELEASING-NIGHTLY.md), only when asked: version, builds through the build slot (Android, iOS,
+# desktop; `--only android,ios,desktop`, `--dry-run`), then the feeds and a notes template in build-out/nightly/<tag>/.
+# Stops before publishing. Edit notes.md, then `just nightly-feeds`.
+nightly *args:
+    tools/nightly/build.sh {{args}}
+    node tools/nightly/feeds.mjs
+
+# Rewrites latest.json and the SideStore source of the newest nightly build (after editing its notes.md).
+nightly-feeds:
+    node tools/nightly/feeds.mjs
+
+# Publishes the newest nightly to yorinapp/yorin-nightly: release, assets, latest.json, SideStore source. Needs
+# `--confirm`; `--dry-run` prints the commands. Run by the maintainer or on request.
+nightly-publish *args:
+    tools/nightly/publish.sh {{args}}

@@ -16,6 +16,7 @@ tauri-build = { version = "2", features = [] }
 serde_json = "1"
 
 [dependencies]
+tracing = "0.1"
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -27,6 +28,8 @@ yorin-core = { path = "../crates/yorin-core" }
 yorin-db = { path = "../crates/yorin-db" }
 yorin-js = { path = "../crates/yorin-js" }
 yorin-net = { path = "../crates/yorin-net" }
+yorin-novel = { path = "../crates/yorin-novel" }
+yorin-browser-bridge = { path = "../crates/yorin-browser-bridge" }
 yorin-html = { path = "../crates/yorin-html" }
 yorin-media-core = { path = "../crates/yorin-media-core" }
 yorin-media-src = { path = "../crates/yorin-media-src" }
@@ -41,10 +44,13 @@ yorin-torbox = { path = "../crates/yorin-torbox" }
 yorin-track = { path = "../crates/yorin-track" }
 bytes = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }
+# The Supabase Realtime socket of "Continue on" (rustls with the bundled roots, like the app's HTTP; ring provider).
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
 keyring = { version = "3", features = ["apple-native", "windows-native", "linux-native"] }
 sha2 = "0.10"
-tokio = { version = "1", features = ["sync", "time", "rt", "fs", "macros"] }
+tokio = { version = "1", features = ["sync", "time", "rt", "fs", "macros", "io-util"] }
+base64 = "0.22"
 url = "2"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 rfd = { version = "0.15", default-features = false, features = ["tokio", "xdg-portal"] }
@@ -72,3 +78,6 @@ objc2 = "0.6"
 [features]
 # Private Friends League parity (plan M6a). Off in every public build.
 social = []
+
+[lints]
+workspace = true

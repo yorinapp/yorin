@@ -8,6 +8,7 @@ import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.core.common.preference.getEnum
 import tachiyomi.core.common.preference.getLongArray
+import tachiyomi.domain.updates.model.UpdatesGrouping
 
 @Inject
 @SingleIn(AppScope::class)
@@ -48,5 +49,15 @@ class UpdatesPreferences(
     val filterExcludedCategories: Preference<List<Long>> = preferenceStore.getLongArray(
         "pref_filter_updates_excluded_categories",
         emptyList(),
+    )
+
+    val groupChapters: Preference<UpdatesGrouping> = preferenceStore.getEnum(
+        "group_chapters_updates_type",
+        UpdatesGrouping.ByDay,
+    )
+
+    val collapseGrouped: Preference<Boolean> = preferenceStore.getBoolean(
+        "collapse_grouped_updates",
+        true,
     )
 }

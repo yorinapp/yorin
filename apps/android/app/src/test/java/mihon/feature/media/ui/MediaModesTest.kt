@@ -40,4 +40,18 @@ class MediaModesTest {
         (MediaMode.ANIME.kinds intersect MediaMode.MOVIES_TV.kinds) shouldBe emptySet()
         MediaMode.MANGA.isMedia shouldBe false
     }
+
+    @Test
+    fun `novels show only with their own switch`() {
+        MediaModes.visible(emptySet()) shouldBe listOf(MediaMode.MANGA, MediaMode.ANIME, MediaMode.MOVIES_TV)
+        MediaModes.visible(emptySet(), novelsEnabled = true).last() shouldBe MediaMode.NOVELS
+        MediaModes.visible(emptySet(), mediaEnabled = false, novelsEnabled = true) shouldBe
+            listOf(MediaMode.MANGA, MediaMode.NOVELS)
+    }
+
+    @Test
+    fun `novels can be the only feature on`() {
+        MediaModes.effective(false, MediaMode.NOVELS, emptySet(), novelsEnabled = true) shouldBe MediaMode.NOVELS
+        MediaModes.effective(true, MediaMode.NOVELS, emptySet(), novelsEnabled = false) shouldBe MediaMode.MANGA
+    }
 }

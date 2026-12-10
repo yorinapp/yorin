@@ -541,6 +541,7 @@
     return () => {
       pop();
       writer.dispose();
+      if (data) source.closed?.(data.chapter.id);
       stopAuto();
       clearTimeout(idleTimer);
       clearTimeout(cursorTimer);

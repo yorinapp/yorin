@@ -1,0 +1,42 @@
+{
+  "fetchedFrom": "https://books.example/opds/search.xml",
+  "template": "https://books.example/opds/search?q={searchTerms}&page={startPage?}",
+  "expansions": [
+    {
+      "template": "https://books.example/opds/search?q={searchTerms}&page={startPage?}",
+      "terms": "the lantern & co",
+      "page": 1,
+      "url": "https://books.example/opds/search?q=the%20lantern%20%26%20co&page=1"
+    },
+    {
+      "template": "https://books.example/opds/search?q={searchTerms}&page={startPage?}",
+      "terms": "café",
+      "page": 2,
+      "url": "https://books.example/opds/search?q=caf%C3%A9&page=2"
+    },
+    {
+      "template": "https://books.example/opds/search?q={searchTerms}",
+      "terms": "lantern",
+      "page": 1,
+      "url": "https://books.example/opds/search?q=lantern"
+    },
+    {
+      "template": "https://books.example/opds2/search{?query}",
+      "terms": "a b",
+      "page": 1,
+      "url": "https://books.example/opds2/search?query=a%20b"
+    },
+    {
+      "template": "https://books.example/opds2/search{?query,page}",
+      "terms": "x",
+      "page": 3,
+      "url": "https://books.example/opds2/search?query=x&page=3"
+    },
+    {
+      "template": "https://books.example/opds2/search?lang=en{&query}",
+      "terms": "x",
+      "page": 1,
+      "url": "https://books.example/opds2/search?lang=en&query=x"
+    }
+  ]
+}

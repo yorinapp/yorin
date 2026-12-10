@@ -4,13 +4,15 @@
  * Palette colours are not here: they depend on the user's theme and are applied at runtime by `theme.ts`.
  */
 
-export type ModeId = 'manga' | 'anime' | 'movies';
+export type ModeId = 'manga' | 'anime' | 'movies' | 'novels';
 
 /** Each mode shares the skeleton and gets its own accent, as the iOS `MediaMode.tint` (accent, pink, orange). */
 export const modeAccents: Record<ModeId, { light: string; dark: string; glow: string }> = {
   manga: { light: 'var(--color-primary)', dark: 'var(--color-primary)', glow: 'var(--color-primary)' },
   anime: { light: '#FF2D55', dark: '#FF375F', glow: '#FF5C8A' },
   movies: { light: '#F28A00', dark: '#FF9F0A', glow: '#FFB547' },
+  /** `accent.novels` (iOS `novelsAccent`): the same gold on every platform; fills take `#1A1208` text. */
+  novels: { light: '#FFC27A', dark: '#FFC27A', glow: '#FFD49C' },
 };
 
 /** Brand colours from the Crescent O palette (brand guide, palette.json). */

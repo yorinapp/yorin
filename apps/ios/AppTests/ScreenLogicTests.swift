@@ -428,6 +428,45 @@ struct RecentsLogicTests {
         #expect(shown.flatMap(\.items).compactMap(\.chapter?.id) == [2])
     }
 
+    @Test func updatesGroupingModes() {
+        let day: Millis = 86_400_000
+        func update(_ id: Int64, manga mangaID: Int64, fetched: Millis) -> UpdateEntry {
+            UpdateEntry(
+                chapter: chapter(id, manga: mangaID, order: Int(10 - id), fetched: fetched),
+                manga: manga(mangaID, "M\(mangaID)")
+            )
+        }
+        // Days 20 and 21 share a week; day 30 is a later one.
+        let updates = [
+            update(1, manga: 1, fetched: 20 * day + 10),
+            update(2, manga: 1, fetched: 20 * day + 20),
+            update(3, manga: 1, fetched: 21 * day + 10),
+            update(5, manga: 1, fetched: 30 * day + 10),
+            update(4, manga: 2, fetched: 21 * day + 15),
+        ]
+        func sections(_ grouping: RecentsHistoryGrouping) -> [RecentSection] {
+            RecentsLogic.updateSections(
+                updates, byFetched: true, grouping: grouping, calendar: utc, now: RecentsLogic.date(40 * day)
+            )
+        }
+        // By day: per manga and day.
+        let byDay = sections(.byDay)
+        #expect(byDay.map { $0.items.map(\.extra.count) } == [[0], [0, 0], [1]])
+        // By week: manga 1 folds days 20 and 21 into the row of day 21.
+        let byWeek = sections(.byWeek)
+        #expect(byWeek.map { $0.items.compactMap(\.chapter?.id) } == [[5], [4, 3]])
+        let folded: [Int64] = byWeek[1].items[1].extra.compactMap(\.chapter.id).sorted()
+        #expect(folded == [1, 2])
+        // By series: one row per manga, under its newest chapter's day.
+        let bySeries = sections(.bySeries)
+        #expect(bySeries.map { $0.items.compactMap(\.chapter?.id) } == [[5], [4]])
+        #expect(bySeries[0].items[0].extra.count == 3)
+        // Never: every chapter its own row.
+        let never = sections(.never)
+        #expect(never.flatMap(\.items).count == 5)
+        #expect(never.flatMap(\.items).allSatisfy { $0.extra.isEmpty })
+    }
+
     @Test func updatesSortByUploadUnlessByFetchTime() {
         func update(_ id: Int64, manga mangaID: Int64, fetched: Millis, uploaded: Millis) -> UpdateEntry {
             var record = chapter(id, manga: mangaID, fetched: fetched)

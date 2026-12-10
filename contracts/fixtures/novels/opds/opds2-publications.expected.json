@@ -1,0 +1,70 @@
+{
+  "fetchedFrom": "https://books.example/opds2/new?page=2",
+  "feed": {
+    "title": "New books",
+    "navigation": [],
+    "publications": [
+      {
+        "id": "urn:uuid:7d3a0000-0000-4000-8000-000000000301",
+        "title": "The Cartographer's Apprentice",
+        "authors": [
+          "Ola Berg",
+          "Priya Nair"
+        ],
+        "summary": "A map-maker's student inherits a blank atlas.",
+        "language": "sv",
+        "cover": "https://books.example/covers/301-large.jpg",
+        "thumbnail": "https://books.example/covers/301-small.jpg",
+        "acquisitions": [
+          {
+            "href": "https://books.example/files/301.epub",
+            "type": "application/epub+zip"
+          },
+          {
+            "href": "https://books.example/files/301.pdf",
+            "type": "application/pdf"
+          }
+        ]
+      },
+      {
+        "id": "https://books.example/opds2/publication/302",
+        "title": "Harbour Lights",
+        "authors": [
+          "Sam Idowu"
+        ],
+        "summary": null,
+        "language": "en",
+        "cover": "https://books.example/covers/302.jpg",
+        "thumbnail": null,
+        "acquisitions": [
+          {
+            "href": "https://books.example/files/302.epub",
+            "type": "application/epub+zip"
+          }
+        ]
+      },
+      {
+        "id": null,
+        "title": "Untitled Drafts",
+        "authors": [],
+        "summary": null,
+        "language": null,
+        "cover": null,
+        "thumbnail": null,
+        "acquisitions": [
+          {
+            "href": "https://books.example/files/303.pdf",
+            "type": "application/pdf"
+          }
+        ]
+      }
+    ],
+    "groups": [],
+    "next": "https://books.example/opds2/new?page=3",
+    "previous": "https://books.example/opds2/new?page=1",
+    "search": {
+      "description": null,
+      "template": "https://books.example/opds2/search{?query,page}"
+    }
+  }
+}

@@ -1,0 +1,236 @@
+{
+  "_comment": "resolveBookFile (docs/NOVELS_PLAN.md, 'Resolving a file at download time'). Replay with http-resolve.json: `calls` each on a fresh runtime and replayer; each `sequences` entry runs its steps in order on one runtime and one replayer (repeated requests get the recordings in turn).",
+  "plugin": "plugin-resolve.js",
+  "http": "http-resolve.json",
+  "describe": {
+    "id": "example-resolve",
+    "name": "Example Resolve",
+    "version": "1.0.0",
+    "site": "https://example.test",
+    "filters": {},
+    "pluginSettings": {},
+    "hasPages": false,
+    "bookFiles": true,
+    "resolveBookFile": true
+  },
+  "calls": [
+    {
+      "name": "getBookFiles lists the candidates",
+      "method": "getBookFiles",
+      "args": [
+        "novel/short-tale"
+      ],
+      "expected": [
+        {
+          "url": "https://example.test/download/1",
+          "format": "epub",
+          "name": "A Short Tale.epub"
+        },
+        {
+          "url": "https://example.test/book/123",
+          "format": "epub",
+          "name": "A Short Tale (details page).epub"
+        },
+        {
+          "url": "https://example.test/landing/7",
+          "format": "pdf",
+          "name": "A Short Tale.pdf"
+        }
+      ]
+    },
+    {
+      "name": "redirect engine: the candidate comes back unchanged (the app follows the 302)",
+      "method": "resolveBookFile",
+      "args": [
+        {
+          "url": "https://example.test/download/1",
+          "format": "epub",
+          "name": "A Short Tale.epub"
+        },
+        "novel/short-tale"
+      ],
+      "expected": {
+        "url": "https://example.test/download/1",
+        "format": "epub",
+        "name": "A Short Tale.epub"
+      }
+    },
+    {
+      "name": "fresh-token engine: the details page's one-time link, resolved against the site",
+      "method": "resolveBookFile",
+      "args": [
+        {
+          "url": "https://example.test/book/123",
+          "format": "epub",
+          "name": "A Short Tale (details page).epub"
+        },
+        "novel/short-tale"
+      ],
+      "expected": {
+        "url": "https://example.test/get?id=123&token=q7Lm2x",
+        "format": "epub",
+        "name": "A Short Tale (details page).epub",
+        "headers": {
+          "referer": "https://example.test/book/123"
+        }
+      }
+    },
+    {
+      "name": "landing-page engine: the link the plugin selects (a.download-link)",
+      "method": "resolveBookFile",
+      "args": [
+        {
+          "url": "https://example.test/landing/7",
+          "format": "pdf",
+          "name": "A Short Tale.pdf"
+        },
+        "novel/short-tale"
+      ],
+      "expected": {
+        "url": "https://example.test/files/book.pdf",
+        "format": "pdf",
+        "name": "A Short Tale.pdf"
+      }
+    },
+    {
+      "name": "the result is checked like a getBookFiles entry",
+      "method": "resolveBookFile",
+      "args": [
+        {
+          "url": "https://example.test/download/2",
+          "format": " KEPUB ",
+          "name": "volumes/../Tale.epub",
+          "size": -3,
+          "headers": {
+            "Cookie": "session=1",
+            "X-Token": "t-9",
+            "Host": "example.test"
+          }
+        },
+        "novel/short-tale"
+      ],
+      "expected": {
+        "url": "https://example.test/download/2",
+        "name": "Tale.epub",
+        "headers": {
+          "x-token": "t-9"
+        }
+      }
+    },
+    {
+      "name": "a landing page without the link: the plugin returns nothing",
+      "method": "resolveBookFile",
+      "args": [
+        {
+          "url": "https://example.test/landing/8",
+          "format": "pdf"
+        },
+        "novel/short-tale"
+      ],
+      "expected": {
+        "error": {
+          "message": "The source could not resolve this file.",
+          "kind": "plugin"
+        }
+      }
+    },
+    {
+      "name": "a result without an http(s) url",
+      "method": "resolveBookFile",
+      "args": [
+        {
+          "url": "https://example.test/broken/1",
+          "format": "epub"
+        },
+        "novel/short-tale"
+      ],
+      "expected": {
+        "error": {
+          "message": "The source could not resolve this file.",
+          "kind": "plugin"
+        }
+      }
+    },
+    {
+      "name": "a browser check on the details page is a challenge, as for any call",
+      "method": "resolveBookFile",
+      "args": [
+        {
+          "url": "https://example.test/book/blocked",
+          "format": "epub"
+        },
+        "novel/short-tale"
+      ],
+      "expected": {
+        "error": {
+          "message": "Blocked by a browser check at https://example.test/book/blocked",
+          "kind": "challenge",
+          "url": "https://example.test/book/blocked"
+        }
+      }
+    }
+  ],
+  "sequences": [
+    {
+      "name": "fresh-token engine: two downloads, two tokens (never cached)",
+      "steps": [
+        {
+          "method": "resolveBookFile",
+          "args": [
+            {
+              "url": "https://example.test/book/123",
+              "format": "epub",
+              "name": "A Short Tale (details page).epub"
+            },
+            "novel/short-tale"
+          ],
+          "expected": {
+            "url": "https://example.test/get?id=123&token=q7Lm2x",
+            "format": "epub",
+            "name": "A Short Tale (details page).epub",
+            "headers": {
+              "referer": "https://example.test/book/123"
+            }
+          }
+        },
+        {
+          "method": "resolveBookFile",
+          "args": [
+            {
+              "url": "https://example.test/book/123",
+              "format": "epub",
+              "name": "A Short Tale (details page).epub"
+            },
+            "novel/short-tale"
+          ],
+          "expected": {
+            "url": "https://example.test/get?id=123&token=Zp41va",
+            "format": "epub",
+            "name": "A Short Tale (details page).epub",
+            "headers": {
+              "referer": "https://example.test/book/123"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "withoutResolve": {
+    "plugin": "plugin-bookfiles.js",
+    "id": "example-bookfiles",
+    "method": "resolveBookFile",
+    "args": [
+      {
+        "url": "https://novels.example/files/short-tale.pdf",
+        "format": "pdf"
+      },
+      "novel/short-tale"
+    ],
+    "expected": {
+      "error": {
+        "message": "This source does not resolve book files.",
+        "kind": "plugin"
+      }
+    }
+  }
+}

@@ -124,6 +124,9 @@ final class LibraryUpdater {
                 await app.mediaTracking.refreshLibrary()
             }
         }
+        if MediaModeStore.shared.novelsEnabled, !cancelled, !Task.isCancelled {
+            await updateNovels(app: app)
+        }
         preferences.lastLibraryUpdate = Date().timeIntervalSince1970
         progress = nil
         UpdateNotifier.remember(results)
@@ -185,6 +188,25 @@ final class LibraryUpdater {
             progress?.done += 1
         }
         return results
+    }
+
+    /// Refreshes the plugin novels in the library (web and light novels; books and local files have no source).
+    /// New chapters get a fetch date, which puts them in Updates.
+    private func updateNovels(app: AppModel) async {
+        let novels = await (try? app.database.novelLibrary(kinds: [.web, .light])) ?? []
+        let candidates = novels.map(\.novel).filter { $0.filePath == nil }
+        progress?.total += candidates.count
+        for novel in candidates {
+            guard !cancelled, !Task.isCancelled else { break }
+            progress?.current = novel.title
+            do {
+                try await NovelRefresher.refresh(novel, app: app)
+            } catch {
+                failures.append("\(novel.title): \(error.localizedDescription)")
+            }
+            progress?.done += 1
+        }
+        MediaModeStore.shared.libraryChanged()
     }
 
     // MARK: Notifications

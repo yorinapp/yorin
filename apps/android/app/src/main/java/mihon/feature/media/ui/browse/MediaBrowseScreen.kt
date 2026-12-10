@@ -38,6 +38,8 @@ import mihon.feature.browse.modern.ModernTvContent
 import mihon.feature.browse.modern.StyledBrowse
 import mihon.feature.browse.modern.browseAccent
 import mihon.feature.browse.modern.browseOptions
+import mihon.feature.managesources.ExtensionsScreen
+import mihon.feature.managesources.extensionsTabOf
 import mihon.feature.media.discover.schedule.ScheduleScreen
 import mihon.feature.media.discover.ui.DiscoverContent
 import mihon.feature.media.runtime.InstalledMediaSource
@@ -52,6 +54,8 @@ import mihon.feature.media.ui.UnverifiedBadge
 import mihon.feature.media.ui.extensions.MediaExtensionsScreen
 import mihon.feature.media.ui.extensions.MediaSourceGroups
 import mihon.feature.media.ui.extensions.SourcesSection
+import mihon.feature.sources.SourceKind
+import mihon.feature.sources.SourcesScreen
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.CalendarMonth
 import mihon.icons.materialsymbols.rounded.Hub
@@ -98,12 +102,10 @@ private fun ModernMediaBrowse(mode: MediaMode) {
                     AppBarActions(
                         listOf(
                             AppBar.Action(
-                                title = stringResource(MR.strings.media_extensions_title),
+                                title = stringResource(MR.strings.label_extensions),
                                 icon = MaterialSymbols.RoundedFilled.Extension,
                                 iconTint = browseAccent(mode),
-                                onClick = {
-                                    navigator.push(MediaExtensionsScreen())
-                                },
+                                onClick = { navigator.push(SourcesScreen(SourceKind.of(mode))) },
                             ),
                         ) + browseOptions(mode, onStyle = { picking = true }, onCustomize = { customizing = true }) +
                             listOfNotNull(
@@ -154,13 +156,11 @@ private fun TraditionalMediaBrowse(mode: MediaMode) {
                         }
                     }
                     IconButton(
-                        onClick = {
-                            navigator.push(MediaExtensionsScreen())
-                        },
+                        onClick = { navigator.push(SourcesScreen(SourceKind.of(mode))) },
                     ) {
                         Icon(
                             MaterialSymbols.RoundedFilled.Extension,
-                            contentDescription = stringResource(MR.strings.media_extensions_title),
+                            contentDescription = stringResource(MR.strings.label_extensions),
                         )
                     }
                     AppBarActions(
@@ -189,7 +189,7 @@ private fun TraditionalMediaBrowse(mode: MediaMode) {
                 navigator.push(MediaExtensionsScreen(SourcesSection.ADDONS))
             }
             discover -> DiscoverContent(padding)
-            else -> MediaSourcesList(Modifier.padding(padding)) { navigator.push(MediaExtensionsScreen()) }
+            else -> MediaSourcesList(Modifier.padding(padding)) { navigator.push(SourcesScreen(SourceKind.of(mode))) }
         }
     }
     if (picking) BrowseStyleDialog(onDismissRequest = { picking = false })

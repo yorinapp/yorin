@@ -18,7 +18,8 @@
   import ConfirmSheet from '$lib/manga/ConfirmSheet.svelte';
   import { commands, type StorageInfo } from '$lib/ipc/bindings';
   import { isTauri } from '$lib/platform';
-  import { downloads, formatBytes, type DownloadItem } from '$lib/downloads/store.svelte';
+  import { settings } from '$lib/settings/settings.svelte';
+  import { downloads, formatBytes, type DownloadItem, type DownloadKind } from '$lib/downloads/store.svelte';
   import TypeBadge from '$lib/downloads/TypeBadge.svelte';
   import {
     countByType,
@@ -96,12 +97,19 @@
   const dur = (ms: number) => (reducedMotion() ? 0 : ms);
 
   function open(d: DownloadItem) {
-    if (d.kind === 'chapter') void goto(`/reader?manga=${d.ownerId}&chapter=${d.targetId}`);
+    if (d.kind === 'novel') void goto(`/novel-reader?chapter=${d.targetId}`);
+    else if (d.kind === 'chapter') void goto(`/reader?manga=${d.ownerId}&chapter=${d.targetId}`);
     else void goto(`/watch?episode=${d.targetId}`);
   }
 
   function openTitle(g: { kind: string; mode: string; ownerId: number }) {
-    void goto(g.kind === 'chapter' ? `/manga/${g.ownerId}` : `/title/${g.mode}/${g.ownerId}`);
+    void goto(
+      g.kind === 'novel'
+        ? `/novel/${g.ownerId}`
+        : g.kind === 'chapter'
+          ? `/manga/${g.ownerId}`
+          : `/title/${g.mode}/${g.ownerId}`,
+    );
   }
 
   function toggle(key: string) {
@@ -162,6 +170,7 @@
     tv: 'Download episodes from a show’s page, one at a time or a whole season.',
     anime: 'Download episodes from an anime’s page, one at a time or the next few.',
     manga: 'Download chapters from a manga’s page and read them offline.',
+    novel: 'Download chapters from a novel’s page and read them offline.',
   };
 </script>
 
@@ -177,7 +186,7 @@
           <Chip selected={filter === 'all'} onclick={() => setFilter('all')}>
             All <span class="n">{counts.all}</span>
           </Chip>
-          {#each downloadTypes as t (t.id)}
+          {#each downloadTypes.filter((t) => t.id !== 'novel' || settings.value.enabledModes.novels || counts.novel) as t (t.id)}
             <Chip selected={filter === t.id} icon={t.icon} onclick={() => setFilter(t.id)}>
               {t.plural} <span class="n">{counts[t.id]}</span>
             </Chip>
@@ -349,10 +358,10 @@
                     <Button
                       variant="secondary"
                       size="sm"
-                      icon={g.type === 'manga' ? 'book' : 'play'}
+                      icon={g.type === 'manga' || g.type === 'novel' ? 'book' : 'play'}
                       onclick={() => open(open1)}
                     >
-                      {g.type === 'manga' ? 'Read' : 'Play'}
+                      {g.type === 'manga' || g.type === 'novel' ? 'Read' : 'Play'}
                     </Button>
                     <IconButton
                       icon="folder"
@@ -386,7 +395,11 @@
                       <li class="irow">
                         <button class="iplay" onclick={() => open(d)}>
                           <span class="ico">
-                            <Icon name={g.type === 'manga' ? 'book' : 'play'} size={13} stroke={2.2} />
+                            <Icon
+                              name={g.type === 'manga' || g.type === 'novel' ? 'book' : 'play'}
+                              size={13}
+                              stroke={2.2}
+                            />
                           </span>
                           <span class="ilabel">{d.label}</span>
                           <span class="t-caption t-2">
@@ -486,7 +499,7 @@
   confirm="Delete"
   onconfirm={() => {
     const g = confirmGroup;
-    if (g) void downloads.removeTitle(g.kind as 'chapter' | 'episode', g.ownerId);
+    if (g) void downloads.removeTitle(g.kind as DownloadKind, g.ownerId);
   }}
 />
 

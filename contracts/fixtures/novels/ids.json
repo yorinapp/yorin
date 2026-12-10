@@ -1,0 +1,174 @@
+{
+  "version": 1,
+  "sourceIdRule": "md5 of the UTF-8 key; the first 8 bytes read big-endian as an unsigned 64-bit number, then the sign bit cleared (& 0x7FFFFFFFFFFFFFFF). Ids are decimal strings, since they exceed 2^53.",
+  "keys": {
+    "lnreader": "lnreader|<pluginId>",
+    "local": "novel/local",
+    "opds": "opds/<serverURL>/<user>  (serverURL as saved: trimmed, without a trailing slash; user empty when anonymous)",
+    "gutenberg": "novel/gutenberg",
+    "tracker": "novel/tracker  (a novel imported from an AniList, MAL or Hardcover list before it is matched to a source; url \"anilist:<id>\", \"mal:<id>\" or \"hardcover:<book id>\")"
+  },
+  "sourceIds": [
+    {
+      "name": "anchor: the Stremio rule (must equal yorin_backup::STREMIO_SOURCE_ID)",
+      "kind": "check",
+      "inputs": {},
+      "key": "stremio/all/1",
+      "md5": "f4ee5aee5d1bddfd7cbb4e79a0b2923c",
+      "sourceId": "8425771932667600381"
+    },
+    {
+      "name": "LNReader plugin, first md5 byte below 0x80",
+      "kind": "lnreader",
+      "inputs": {
+        "pluginId": "novelsexample"
+      },
+      "key": "lnreader|novelsexample",
+      "md5": "327508c0139db318de4586da8d7397de",
+      "sourceId": "3635821895227388696"
+    },
+    {
+      "name": "LNReader plugin, sign bit cleared",
+      "kind": "lnreader",
+      "inputs": {
+        "pluginId": "novels.example"
+      },
+      "key": "lnreader|novels.example",
+      "md5": "a2537a1df27d468e3e865851dee31344",
+      "sourceId": "2473454889397470862"
+    },
+    {
+      "name": "LNReader plugin with a language suffix",
+      "kind": "lnreader",
+      "inputs": {
+        "pluginId": "novels-example.en"
+      },
+      "key": "lnreader|novels-example.en",
+      "md5": "4db96fcc8e5449ef32166baca7f5a854",
+      "sourceId": "5600630535963822575"
+    },
+    {
+      "name": "local EPUB/PDF books",
+      "kind": "local",
+      "inputs": {},
+      "key": "novel/local",
+      "md5": "68f07236b2215e4d325c032c29d0b565",
+      "sourceId": "7561669353597394509"
+    },
+    {
+      "name": "Gutenberg",
+      "kind": "gutenberg",
+      "inputs": {},
+      "key": "novel/gutenberg",
+      "md5": "0a698295438b5fcbefc643edd921e945",
+      "sourceId": "750274390528843723"
+    },
+    {
+      "name": "OPDS server with a user",
+      "kind": "opds",
+      "inputs": {
+        "serverURL": "https://books.example/opds",
+        "user": "reader"
+      },
+      "key": "opds/https://books.example/opds/reader",
+      "md5": "a3a90449404b6558c09ccfebfe19f1e7",
+      "sourceId": "2569589775049385304"
+    },
+    {
+      "name": "OPDS server without a user",
+      "kind": "opds",
+      "inputs": {
+        "serverURL": "https://books.example/opds",
+        "user": ""
+      },
+      "key": "opds/https://books.example/opds/",
+      "md5": "3f6f7d2f81dddcd7c5c907af23984213",
+      "sourceId": "4571009789800078551"
+    },
+    {
+      "name": "OPDS server on a LAN port, path kept",
+      "kind": "opds",
+      "inputs": {
+        "serverURL": "http://192.168.1.20:8080/opds/v1.2/catalog",
+        "user": "ada"
+      },
+      "key": "opds/http://192.168.1.20:8080/opds/v1.2/catalog/ada",
+      "md5": "ec540f13a9c1d7d482281f103b8359df",
+      "sourceId": "7805880631266760660"
+    },
+    {
+      "name": "OPDS user name hashed as UTF-8",
+      "kind": "opds",
+      "inputs": {
+        "serverURL": "https://books.example/opds",
+        "user": "zoë"
+      },
+      "key": "opds/https://books.example/opds/zoë",
+      "md5": "b6142a7699147b3b1bea3367cbb385d2",
+      "sourceId": "3896786266445085499"
+    },
+    {
+      "name": "tracker import (unmatched novel)",
+      "kind": "tracker",
+      "inputs": {},
+      "key": "novel/tracker",
+      "md5": "e3b5d94ee263e37fe52c26a4dd8b7fb1",
+      "sourceId": "7184887713368367999"
+    }
+  ],
+  "localBookUrls": [
+    {
+      "name": "empty file",
+      "bytesUtf8": "",
+      "url": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "UTF-8 text",
+      "bytesUtf8": "Yorin novel fixture\n",
+      "url": "sha256:5a8d768c561a1bfc7b9fc2661ce541888795e522d6fd615f9a01fecc95c5a291"
+    },
+    {
+      "name": "the committed EPUB 2 fixture (stored, reproducible)",
+      "file": "epub/epub2-ncx.epub",
+      "url": "sha256:d9cb246e72c95cdc369e86d03c25f0f29d2eb26a8bd6868c206392435410eff4"
+    }
+  ],
+  "itemKeys": [
+    {
+      "name": "LNReader novel",
+      "sourceId": "3635821895227388696",
+      "url": "/novel/the-quiet-tower/",
+      "itemKey": "novel:3635821895227388696:/novel/the-quiet-tower/"
+    },
+    {
+      "name": "local book (the url holds a colon: split the key on the first two colons only)",
+      "sourceId": "7561669353597394509",
+      "url": "sha256:d9cb246e72c95cdc369e86d03c25f0f29d2eb26a8bd6868c206392435410eff4",
+      "itemKey": "novel:7561669353597394509:sha256:d9cb246e72c95cdc369e86d03c25f0f29d2eb26a8bd6868c206392435410eff4"
+    },
+    {
+      "name": "Gutenberg ebook number",
+      "sourceId": "750274390528843723",
+      "url": "12345",
+      "itemKey": "novel:750274390528843723:12345"
+    },
+    {
+      "name": "OPDS entry, Atom id as url",
+      "sourceId": "2569589775049385304",
+      "url": "urn:uuid:0b6f1c9e-2d3a-4f5b-8c7d-9e0f1a2b3c4d",
+      "itemKey": "novel:2569589775049385304:urn:uuid:0b6f1c9e-2d3a-4f5b-8c7d-9e0f1a2b3c4d"
+    }
+  ],
+  "unitKeys": [
+    {
+      "name": "web novel chapter",
+      "chapterUrl": "/novel/the-quiet-tower/chapter-48/",
+      "unitKey": "ch:/novel/the-quiet-tower/chapter-48/"
+    },
+    {
+      "name": "local book chapter: the spine item's zip path",
+      "chapterUrl": "EPUB/text/v1c1.xhtml",
+      "unitKey": "ch:EPUB/text/v1c1.xhtml"
+    }
+  ]
+}

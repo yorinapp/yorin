@@ -1,0 +1,88 @@
+{
+  "_comment": "Cloudflare check vs hard block vs a plain refusal. Every platform's classifier reads this file: 'challenge' opens the in-app check browser, 'blocked' is a refusal no check passes (Try again, Open in browser), 'none' is an ordinary HTTP error. Rules in README.md.",
+  "url": "https://books.example.org/search?q=moon",
+  "cases": [
+    {
+      "name": "managed challenge with cf-mitigated",
+      "status": 403,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "server": "cloudflare",
+        "cf-mitigated": "challenge"
+      },
+      "body": "<!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title></head><body><div id=\"cf-chl-widget\">Checking your browser</div><script src=\"/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1\"></script></body></html>\n",
+      "expected": "challenge"
+    },
+    {
+      "name": "503 interstitial without the header",
+      "status": 503,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "server": "cloudflare"
+      },
+      "body": "<!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title></head><body><div id=\"cf-chl-widget\">Checking your browser</div><script src=\"/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1\"></script></body></html>\n",
+      "expected": "challenge"
+    },
+    {
+      "name": "Attention Required title with a check script is a challenge",
+      "status": 403,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "server": "cloudflare"
+      },
+      "body": "<!DOCTYPE html><html><head><title>Attention Required! | Cloudflare</title></head><body><div class=\"cf-wrapper\">One more step. Please complete the security check to access books.example.org</div><script src=\"/cdn-cgi/challenge-platform/h/g/scripts/turnstile.js\"></script></body></html>\n",
+      "expected": "challenge"
+    },
+    {
+      "name": "block page (error 1020)",
+      "status": 403,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "server": "cloudflare"
+      },
+      "body": "<!DOCTYPE html>\n<html lang=\"en-US\"><head><title>Attention Required! | Cloudflare</title></head>\n<body><div id=\"cf-wrapper\"><div id=\"cf-error-details\" class=\"cf-error-details-wrapper\">\n<h1 data-translate=\"block_headline\">Sorry, you have been blocked</h1>\n<h2 class=\"cf-subheadline\">You are unable to access books.example.org</h2>\n<p>Cloudflare Ray ID: 0000000000000000 &bull; Your IP: 192.0.2.1</p></div></div></body></html>\n",
+      "expected": "blocked"
+    },
+    {
+      "name": "plain-text 1020 for a non-browser client",
+      "status": 403,
+      "headers": {
+        "content-type": "text/plain; charset=UTF-8",
+        "server": "cloudflare"
+      },
+      "body": "error code: 1020",
+      "expected": "blocked"
+    },
+    {
+      "name": "block wording under cf-mitigated: challenge stays a challenge",
+      "status": 403,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "server": "cloudflare",
+        "cf-mitigated": "challenge"
+      },
+      "body": "<!DOCTYPE html>\n<html lang=\"en-US\"><head><title>Attention Required! | Cloudflare</title></head>\n<body><div id=\"cf-wrapper\"><div id=\"cf-error-details\" class=\"cf-error-details-wrapper\">\n<h1 data-translate=\"block_headline\">Sorry, you have been blocked</h1>\n<h2 class=\"cf-subheadline\">You are unable to access books.example.org</h2>\n<p>Cloudflare Ray ID: 0000000000000000 &bull; Your IP: 192.0.2.1</p></div></div></body></html>\n",
+      "expected": "challenge"
+    },
+    {
+      "name": "an API's own 403",
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "server": "nginx"
+      },
+      "body": "{\"error\":\"forbidden\"}",
+      "expected": "none"
+    },
+    {
+      "name": "a 404 from a Cloudflare server",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "server": "cloudflare"
+      },
+      "body": "<!DOCTYPE html><html><head><title>Not found</title></head><body>No such page.</body></html>\n",
+      "expected": "none"
+    }
+  ]
+}

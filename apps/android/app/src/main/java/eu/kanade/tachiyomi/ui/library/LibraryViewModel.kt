@@ -422,9 +422,15 @@ class LibraryViewModel(
         titles: TitleAliasState,
     ): Map<Category, List</* LibraryItem */ Long>> {
         // The collator already ignores case, and lowercasing on every comparison is slow on large libraries
+        // The shown title of each item is worked out once, not on every comparison
+        val shownTitles = HashMap<Long, String>(favoritesById.size * 2).also { map ->
+            favoritesById.forEach { (id, item) ->
+                map[id] =
+                    titles.display(item.libraryManga.manga.title, TitleKind.MANGA)
+            }
+        }
         val sortAlphabetically: (LibraryItem, LibraryItem) -> Int = { manga1, manga2 ->
-            titles.display(manga1.libraryManga.manga.title, TitleKind.MANGA)
-                .compareToWithCollator(titles.display(manga2.libraryManga.manga.title, TitleKind.MANGA))
+            shownTitles.getValue(manga1.id).compareToWithCollator(shownTitles.getValue(manga2.id))
         }
 
         val defaultTrackerScoreSortValue = -1.0
@@ -544,7 +550,7 @@ class LibraryViewModel(
         ) { libraryManga, preferences, _ ->
             val sources = libraryManga
                 .mapTo(mutableSetOf()) { it.manga.source }
-                .associateWith { sourceManager.getOrStub(it) }
+                .associateWith { sourceManager.getOrStubWithoutWaiting(it) }
             val downloadCounts = downloadManager.getDownloadCounts(libraryManga.map { it.manga })
             libraryManga.map { manga ->
                 val source = sources.getValue(manga.manga.source)

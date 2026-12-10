@@ -12,6 +12,10 @@
             android:name="eu.kanade.tachiyomi.ui.player.PlayerDebugActivity"
             android:exported="true"
             android:theme="@android:style/Theme.NoDisplay" />
+        <!-- Debug only: the Reading plan's screens on sample data -->
+        <activity
+            android:name="mihon.feature.habits.HabitsPreviewActivity"
+            android:exported="true" />
     </application>
 
 </manifest>

@@ -25,7 +25,7 @@ const TRACKERS: Omit<TrackerInfo, 'loggedIn' | 'username'>[] = [
     short: 'AL',
     color: '#02A9FF',
     loginKind: 'browser',
-    kinds: ['manga', 'anime'],
+    kinds: ['manga', 'anime', 'novel'],
     configured: true,
     redirect: 'http://127.0.0.1:47811/callback/anilist',
     setupHint: null,
@@ -36,7 +36,7 @@ const TRACKERS: Omit<TrackerInfo, 'loggedIn' | 'username'>[] = [
     short: 'MAL',
     color: '#2E52A2',
     loginKind: 'browser',
-    kinds: ['manga', 'anime'],
+    kinds: ['manga', 'anime', 'novel'],
     configured: true,
     redirect: 'http://127.0.0.1:47811/callback/mal',
     setupHint: null,
@@ -85,6 +85,17 @@ const TRACKERS: Omit<TrackerInfo, 'loggedIn' | 'username'>[] = [
     redirect: '',
     setupHint: null,
   },
+  {
+    tracker: 'hardcover',
+    name: 'Hardcover',
+    short: 'HC',
+    color: '#6B4F3A',
+    loginKind: 'token',
+    kinds: ['novel'],
+    configured: true,
+    redirect: '',
+    setupHint: null,
+  },
 ];
 const IDS: Record<TrackerId, number> = {
   myanimelist: 1,
@@ -93,6 +104,7 @@ const IDS: Record<TrackerId, number> = {
   mangaupdates: 7,
   simkl: 101,
   trakt: 7701,
+  hardcover: 7702,
 };
 
 const logged = new Map<TrackerId, string>([
@@ -159,15 +171,33 @@ const info = (t: (typeof TRACKERS)[number]): TrackerInfo => ({
   username: logged.get(t.tracker) ?? null,
 });
 const statuses = (kind: TrackKind): Choice[] =>
-  (kind === 'manga'
+  (kind === 'manga' || kind === 'novel'
     ? ['Reading', 'Plan to read', 'Completed', 'Rereading', 'Paused', 'Dropped']
     : ['Watching', 'Plan to watch', 'Completed', 'Rewatching', 'On hold', 'Dropped']
   ).map((label, i) => ({ value: [1, 5, 2, 6, 3, 4][i]!, label }));
 const scores: Choice[] = Array.from({ length: 11 }, (_, i) => ({ value: i, label: i ? String(i) : '–' }));
 const kindOf = (owner: string, id: number): TrackKind =>
-  owner === 'manga' ? 'manga' : id === 3 ? 'movie' : id % 3 === 0 ? 'tv' : 'anime';
+  owner === 'manga'
+    ? 'manga'
+    : owner === 'novel'
+      ? 'novel'
+      : id === 3
+        ? 'movie'
+        : id % 3 === 0
+          ? 'tv'
+          : 'anime';
 
-function title(owner: string, id: number): TitleTracking {
+/** Whether a mock novel is a book (EPUB, PDF, OPDS): its sheet lists Hardcover first, as the app does. */
+async function isBook(owner: string, id: number): Promise<boolean> {
+  if (owner !== 'novel') return false;
+  const { novelsApi } = await import('$lib/novels');
+  return novelsApi
+    .get(id)
+    .then((n) => n.kind === 'book')
+    .catch(() => false);
+}
+
+function title(owner: string, id: number, book = false): TitleTracking {
   const kind = kindOf(owner, id);
   const own = links.get(`${owner}:${id}`) ?? new Map();
   const ls: TrackLink[] = [...own].map(([tracker, entry]) => {
@@ -191,7 +221,9 @@ function title(owner: string, id: number): TitleTracking {
     kind,
     title: [...own.values()][0]?.title ?? 'Mock title',
     links: ls,
-    trackers: TRACKERS.filter((t) => t.kinds.includes(kind)).map(info),
+    trackers: TRACKERS.filter((t) => t.kinds.includes(kind))
+      .sort((a, b) => Number(b.tracker === 'hardcover' && book) - Number(a.tracker === 'hardcover' && book))
+      .map(info),
     ahead:
       owner === 'media' && id === 1 && own.get('anilist')?.progress === 3
         ? {
@@ -257,12 +289,16 @@ export const mockTrackingApi: TrackingApi = {
     logged.set(t, u);
     emit();
   },
+  loginToken: async (t) => {
+    logged.set(t, 'reader');
+    emit();
+  },
   logout: async (t) => {
     logged.delete(t);
     emit();
   },
-  get: async (o, id) => title(o, id),
-  pull: async (o, id) => title(o, id),
+  get: async (o, id) => title(o, id, await isBook(o, id)),
+  pull: async (o, id) => title(o, id, await isBook(o, id)),
   search: async (t, kind, q): Promise<SearchHit[]> =>
     [q || 'Pepper&Carrot', `${q || 'Pepper&Carrot'} (2nd season)`].map((name, i) => ({
       trackerId: IDS[t],
@@ -297,21 +333,21 @@ export const mockTrackingApi: TrackingApi = {
     });
     links.set(key, m);
     emit();
-    return title(o, id);
+    return title(o, id, await isBook(o, id));
   },
   update: async (o, id, entry) => {
     const t = (Object.keys(IDS) as TrackerId[]).find((k) => IDS[k] === entry.trackerId)!;
     links.get(`${o}:${id}`)?.set(t, entry);
     emit();
-    return title(o, id);
+    return title(o, id, await isBook(o, id));
   },
   unbind: async (o, id, t) => {
     links.get(`${o}:${id}`)?.delete(t);
     emit();
-    return title(o, id);
+    return title(o, id, await isBook(o, id));
   },
   undo: async () => true,
-  retry: async (o, id) => title(o, id),
+  retry: async (o, id) => title(o, id, await isBook(o, id)),
   retryAll: async () => {},
   catchUp: async () => 0,
   importLibrary: async (t) => ({ tracker: t, matched: 3, unmatched: ['Nothing Found Here'], listOnly: 12 }),

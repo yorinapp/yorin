@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>iOS source sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FFC27A}a:hover{color:#ffd7a6}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:390px;height:900px;overflow:hidden;background:#101014;color:#F2F2F5;font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column">
+  <div style="height:12px;flex:none"></div>
+  <div style="width:36px;height:5px;border-radius:3px;background:#3a3842;margin:0 auto"></div>
+
+  <div style="display:flex;align-items:center;gap:14px;padding:18px 20px 0">
+    <span style="width:56px;height:56px;flex:none;border-radius:14px;background:#4a6bb0;color:#fff;font-size:23px;font-weight:800;display:flex;align-items:center;justify-content:center">N</span>
+    <div style="flex:1;min-width:0">
+      <div style="font-size:20px;font-weight:700">Nightfall Comics</div>
+      <div style="font-size:13px;color:#A6A6AE;margin-top:2px">Manga · English · v1.4.2</div>
+    </div>
+  </div>
+
+  <div style="margin:14px 16px 0;border-radius:14px;background:rgba(255,107,107,.1);border:1px solid rgba(255,107,107,.28);padding:12px 12px 12px 14px;display:flex;align-items:center;gap:12px">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF8A8A" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg>
+    <div style="flex:1;min-width:0">
+      <div style="font-size:14px;font-weight:600">Not loading</div>
+      <div style="font-size:12px;color:#C9A0A0;margin-top:1px">The site asked for a check. Open it once to pass.</div>
+    </div>
+    <button style="height:30px;flex:none;border:0;border-radius:15px;background:#2c2a35;color:#F2F2F5;font-size:13px;font-weight:600;padding:0 12px">Open site</button>
+  </div>
+
+  <div style="display:flex;gap:8px;padding:14px 16px 0">
+    <button style="flex:1;height:48px;border:0;border-radius:14px;background:#FFC27A;color:#1A1208;font-size:15px;font-weight:700">Browse</button>
+    <button style="flex:1;height:48px;border:0;border-radius:14px;background:#1f1d26;color:#F2F2F5;font-size:15px;font-weight:600">Update</button>
+    <button aria-label="Share link" style="width:48px;height:48px;flex:none;border:0;border-radius:14px;background:#1f1d26;color:#F2F2F5;display:flex;align-items:center;justify-content:center">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5h14v-5"/></svg>
+    </button>
+  </div>
+
+  <div style="padding:22px 20px 8px;font-size:12px;font-weight:600;letter-spacing:.06em;color:#8e8e96">IN BROWSE</div>
+  <div style="margin:0 16px;border-radius:16px;background:#1a1920;overflow:hidden">
+    <div style="display:flex;align-items:center;padding:13px 14px;border-bottom:1px solid rgba(255,255,255,.06)">
+      <span style="flex:1;font-size:15px">Pinned</span>
+      <span style="width:51px;height:31px;border-radius:16px;background:#FFC27A;position:relative"><span style="position:absolute;right:2px;top:2px;width:27px;height:27px;border-radius:14px;background:#fff"></span></span>
+    </div>
+    <div style="display:flex;align-items:center;padding:13px 14px">
+      <span style="flex:1;font-size:15px">Show in Browse and search</span>
+      <span style="width:51px;height:31px;border-radius:16px;background:#FFC27A;position:relative"><span style="position:absolute;right:2px;top:2px;width:27px;height:27px;border-radius:14px;background:#fff"></span></span>
+    </div>
+  </div>
+
+  <div style="padding:22px 20px 8px;font-size:12px;font-weight:600;letter-spacing:.06em;color:#8e8e96">SOURCE SETTINGS</div>
+  <div style="margin:0 16px;border-radius:16px;background:#1a1920;overflow:hidden">
+    <div style="display:flex;align-items:center;padding:13px 14px;border-bottom:1px solid rgba(255,255,255,.06)">
+      <span style="flex:1;font-size:15px">Image quality</span>
+      <span style="font-size:15px;color:#A6A6AE">High ›</span>
+    </div>
+    <div style="display:flex;align-items:center;padding:13px 14px;border-bottom:1px solid rgba(255,255,255,.06)">
+      <span style="flex:1;font-size:15px">Hide adult titles</span>
+      <span style="width:51px;height:31px;border-radius:16px;background:#3a3842;position:relative"><span style="position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:14px;background:#fff"></span></span>
+    </div>
+    <div style="display:flex;align-items:center;padding:13px 14px">
+      <span style="flex:1;font-size:15px">All 6 settings</span>
+      <span style="font-size:15px;color:#6e6e76">›</span>
+    </div>
+  </div>
+
+  <div style="padding:22px 20px 8px;font-size:12px;font-weight:600;letter-spacing:.06em;color:#8e8e96">ABOUT</div>
+  <div style="margin:0 16px;border-radius:16px;background:#1a1920;padding:12px 14px;font-size:13px;color:#A6A6AE;line-height:1.7">
+    From <span style="color:#F2F2F5">Example Repo</span> · signed<br>
+    Installed 3 Dec · used by 48 titles in your library<br>
+    Synced to your other devices
+  </div>
+
+  <div style="margin:16px 16px 0;border-radius:16px;background:#1a1920;padding:13px 14px;font-size:15px;font-weight:600;color:#FF8A8A;text-align:center">Remove source</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

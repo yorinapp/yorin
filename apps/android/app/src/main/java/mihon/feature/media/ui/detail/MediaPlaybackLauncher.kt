@@ -15,6 +15,7 @@ import eu.kanade.tachiyomi.ui.player.PlayerPreferences
 import eu.kanade.tachiyomi.ui.player.SourceChoice
 import eu.kanade.tachiyomi.ui.player.SourceSwitch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,7 +23,10 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformWhile
+import mihon.core.metro.AppCoroutineScope
 import mihon.domain.source.health.SourceOperation
+import mihon.feature.account.continueon.NowPlayingPublisher
+import mihon.feature.account.continueon.NowPlayingVideoHooks
 import mihon.feature.media.anilist.AniListAnimeProvider
 import mihon.feature.media.core.CinemetaClient
 import mihon.feature.media.core.LaneState
@@ -58,6 +62,7 @@ import mihon.feature.media.tracking.TrackingPlayerHooks
 import mihon.feature.media.tracking.TrackingTexts
 import mihon.feature.media.tracking.tv.TvTrackers
 import mihon.feature.media.ui.MediaPreferences
+import mihon.feature.media.ui.library.MediaLibraryGrouping
 import mihon.feature.sourcehealth.SourceHealthMonitor
 import shiori.domain.media.model.Media
 import shiori.domain.media.model.MediaEpisode
@@ -95,6 +100,8 @@ class MediaPlaybackLauncher(
     private val torBox: TorBox,
     private val catalog: AniListCatalogClient,
     private val playerPreferences: PlayerPreferences,
+    private val nowPlaying: NowPlayingPublisher,
+    @AppCoroutineScope private val scope: CoroutineScope,
 ) {
 
     /** Where to watch the title page opens by itself, for [episodeId] (null: where the user left off). */
@@ -114,6 +121,11 @@ class MediaPlaybackLauncher(
 
     private val _pickerRequests = MutableStateFlow<PickerRequest?>(null)
     val pickerRequests: StateFlow<PickerRequest?> = _pickerRequests.asStateFlow()
+
+    /** Opens the title page on Where to watch for [episodeId], with [note] on top. */
+    fun askWhereToWatch(media: Media, episodeId: Long?, note: PlayPress.Note) {
+        _pickerRequests.value = PickerRequest(media.id, episodeId, note)
+    }
 
     fun consumePickerRequest(request: PickerRequest) {
         _pickerRequests.compareAndSet(request, null)
@@ -492,6 +504,14 @@ class MediaPlaybackLauncher(
             val imdbId = externalIds.firstOrNull { it.provider == "imdb" }?.externalId?.takeIf { it.startsWith("tt") }
             val label = preferences.rememberedLabel(key)
             val hooks = TrackingPlayerHooks(tracking, media)
+            // Continue on: what plays is shared with the account's other devices (never in incognito).
+            val shared = NowPlayingVideoHooks(
+                sink = nowPlaying,
+                scope = scope,
+                media = media,
+                sourceName = host.name,
+                lastEpisodeId = MediaLibraryGrouping.ordered(episodes).lastOrNull()?.id,
+            ).takeIf { !basePreferences.incognitoMode.get() }
             val server = providers.servers.provider(media.sourceId)?.let { JellyfinPlayerHooks(providers.servers, it) }
             val subtitleLanguage = preferences.subtitleLanguage(key)
             val audioLanguage = preferences.audioLanguage(key)
@@ -558,6 +578,7 @@ class MediaPlaybackLauncher(
                         if (stream.torrent == null) stream.label?.let(label::set)
                         StreamGroups.provider(stream)?.let(playSource::set)
                     }
+                    shared?.provider(StreamGroups.provider(stream))
                 },
                 imdbId = imdbId,
                 // Stremio titles carry their IMDb id in the address rather than as an external id.
@@ -572,6 +593,7 @@ class MediaPlaybackLauncher(
                     downloads.onWatched(it.id)
                     hooks.onWatched(it.id.toString(), it.episodeNumber, it.seasonNumber)
                     server?.onWatched(it.url)
+                    shared?.watched(it)
                 },
                 onPlayback = { episode, event, position, duration ->
                     when (event) {
@@ -588,8 +610,12 @@ class MediaPlaybackLauncher(
                         duration,
                     )
                     server?.onPlayback(episode.url, event, position)
+                    shared?.playback(episode, event, position, duration)
                 },
-                onProgressWritten = { episode, position -> server?.onProgress(episode.url, position) },
+                onProgressWritten = { episode, position ->
+                    server?.onProgress(episode.url, position)
+                    shared?.progress(episode, position)
+                },
                 notices = tracking.notice.map { notice ->
                     notice?.takeIf { it.mediaId == media.id }?.let { TrackingTexts.playerNotice(appContext, it) }
                 },
@@ -604,7 +630,10 @@ class MediaPlaybackLauncher(
                 torrentStatus = torrents::status,
                 torrentFreeSpace = torrents::freeSpace,
                 // The picked torrent, also when the player closed before it played (closing twice is a no-op).
-                onClose = { picked?.takeIf { it.torrent != null }?.let(torrents::close) },
+                onClose = {
+                    shared?.close()
+                    picked?.takeIf { it.torrent != null }?.let(torrents::close)
+                },
                 startOffer = { episode, stream ->
                     startOffer(stream, episodes.firstOrNull { it.id.toString() == episode.id })
                 },

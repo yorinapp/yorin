@@ -238,7 +238,9 @@ describe('tabs and totals', () => {
   it('reads ?kind= as a tab, anything else opens All', () => {
     expect(asTab('all')).toBe('all');
     expect(asTab('movies')).toBe('movies');
-    expect(asTab('novels')).toBeNull();
+    expect(asTab('novels')).toBe('novels');
+    expect(asTab('books')).toBe('books');
+    expect(asTab('plugins')).toBeNull();
     expect(asTab(null)).toBeNull();
   });
 

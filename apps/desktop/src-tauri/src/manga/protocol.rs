@@ -19,7 +19,7 @@ use crate::commands::AppError;
 
 type Bytes = Vec<u8>;
 
-fn sniff(bytes: &[u8]) -> &'static str {
+pub(crate) fn sniff(bytes: &[u8]) -> &'static str {
     match bytes {
         [0xFF, 0xD8, ..] => "image/jpeg",
         [0x89, b'P', b'N', b'G', ..] => "image/png",
@@ -94,6 +94,8 @@ async fn fetch_image(
             fetch: Some(FetchKind::Image),
             site,
             ensure_success: true,
+            // A cover that isn't there in 15 s isn't coming: the page falls back to another cover sooner.
+            timeout: Some(std::time::Duration::from_secs(15)),
             ..Request::get(url)
         })
         .await?;
@@ -115,7 +117,7 @@ async fn fetch_user_image(url: &str) -> Result<Bytes, AppError> {
     Ok(resp.body.to_vec())
 }
 
-fn looks_like_image(body: &[u8]) -> bool {
+pub(crate) fn looks_like_image(body: &[u8]) -> bool {
     if body.is_empty() {
         return false;
     }

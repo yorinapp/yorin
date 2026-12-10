@@ -10,6 +10,8 @@ import type {
   QrLogin,
   Redeem,
   Recommendation,
+  SetupNotice,
+  SetupStatus,
   SharedItem,
   TitleOwner,
 } from './types';
@@ -18,6 +20,10 @@ import type {
 export interface AccountApi {
   status(): Promise<AccountStatus>;
   setEnabled(enabled: boolean): Promise<AccountStatus>;
+  /** Continue on: share what this device plays or reads with the account's other devices. Off clears it. */
+  setShareNowPlaying(enabled: boolean): Promise<void>;
+  /** Continue on: show the other devices' cards and hints here. Off also stops the subscription and polling. */
+  setContinueOnShow(enabled: boolean): Promise<void>;
   /** Opens the provider's page in the browser; `onChanged` fires when the app is signed in. */
   signIn(provider: Provider): Promise<void>;
   /** The sign-in address pasted by hand. */
@@ -45,6 +51,16 @@ export interface AccountApi {
   feed(): Promise<Activity[]>;
   recommend(friends: string[], owner: TitleOwner, id: number, note: string): Promise<number>;
   openItem(kind: string, item: SharedItem): Promise<OpenTarget>;
+
+  /** Setup sync (docs/setup-sync.md): the switch and the last plan. */
+  setupStatus(): Promise<SetupStatus>;
+  setupSetEnabled(enabled: boolean): Promise<SetupStatus>;
+  /** Works through failed rows again: one key, or all. */
+  setupRetry(key: string | null): Promise<SetupStatus>;
+  /** "Don't set up here" (skip) or "Set up here", on this computer only. */
+  setupSkip(key: string, skip: boolean): Promise<SetupStatus>;
+  /** A sync set something up. */
+  onSetupNotice(listener: (notice: SetupNotice) => void): Promise<() => void>;
 
   onChanged(listener: () => void): Promise<() => void>;
   /** A `yorin://login?code=` link arrived (another device wants to sign in). */

@@ -106,6 +106,85 @@ const ext = (
   sources,
 });
 
+/** A repo with hundreds of sources, for the big-repo view (not added until a link to it is pasted). */
+const BIG_REPO = 'https://big-repo.example/index.json';
+function bigRepoExts(): ExtDef[] {
+  const first = [
+    'Lantern',
+    'Quiet',
+    'Dawn',
+    'Fable',
+    'Ink',
+    'Maple',
+    'River',
+    'Cedar',
+    'Amber',
+    'Pine',
+    'Opal',
+    'Tide',
+  ];
+  const second = [
+    'Pages',
+    'Scans',
+    'Comics',
+    'Reader',
+    'Archive',
+    'Harbor',
+    'Library',
+    'Press',
+    'Shelf',
+    'Atlas',
+  ];
+  const langs: [string, number][] = [
+    ['en', 134],
+    ['ja', 61],
+    ['zh', 58],
+    ['es', 40],
+    ...[
+      'fr',
+      'de',
+      'ko',
+      'pt',
+      'ru',
+      'it',
+      'id',
+      'vi',
+      'th',
+      'tr',
+      'ar',
+      'pl',
+      'nl',
+      'uk',
+      'cs',
+      'hu',
+      'ro',
+      'el',
+      'sv',
+      'fi',
+      'da',
+      'no',
+    ].map((l, i): [string, number] => [l, i < 5 ? 10 : 4]),
+  ];
+  const out: ExtDef[] = [];
+  let n = 0;
+  for (const [lang, count] of langs) {
+    for (let i = 0; i < count; i++, n++) {
+      const name = `${first[n % first.length]} ${second[Math.floor(n / first.length) % second.length]} ${Math.floor(n / 120) + 1}`;
+      out.push(
+        ext(`app.yorin.ext.${lang}.big${n}`, name, lang, 1 + (n % 5), [
+          {
+            id: String(9_000_000_000_000_000_000n + BigInt(n)),
+            name,
+            lang,
+            baseUrl: `https://big-${n}.example`,
+          },
+        ]),
+      );
+    }
+  }
+  return out;
+}
+
 const repoCatalog: Record<string, { name: string; exts: ExtDef[] }> = {
   [KUMO]: {
     name: 'Kumo Extensions',
@@ -144,6 +223,7 @@ const repoCatalog: Record<string, { name: string; exts: ExtDef[] }> = {
       ]),
     ],
   },
+  [BIG_REPO]: { name: 'Example Big Repo', exts: bigRepoExts() },
   [EXAMPLE_REPO_URL]: {
     name: 'Example Extensions',
     exts: [
@@ -892,6 +972,16 @@ export const mockApi: MangaApi = {
       if (completedOnly && rec.plan.ongoing) return false;
       return true;
     });
+    // Source migration: most sources carry a library series' title too, as a copy of their own.
+    if (q && sourceId !== SRC.local) {
+      const own = [...recs.values()].find((r) => r.d.inLibrary && r.d.title.toLowerCase() === q);
+      if (own && own.d.sourceId !== sourceId && hash(sourceId + q) % 4 !== 0) {
+        const copy = createRec(sourceId, own.d.title, own.author, {
+          total: own.plan.total + (hash(q) % 9) - 3,
+        });
+        if (!ids.includes(copy.d.id)) ids.unshift(copy.d.id);
+      }
+    }
     return pageOf(ids, page);
   },
   async filters(sourceId) {
@@ -1051,6 +1141,46 @@ export const mockApi: MangaApi = {
       }
     }
     emitChanged();
+  },
+
+  async remoteChapters(mangaId) {
+    await latency(250, 500);
+    const rec =
+      recs.get(mangaId) ?? fail({ kind: 'NotFound', message: 'This title is not in the database.' });
+    if (rec.d.sourceId === SRC.atlas && !atlasCleared) guardSource(rec.d.sourceId);
+    return chaptersOf(rec).map((c) => c.chapterNumber);
+  },
+  async migrateManga(fromId, toId, flags, replace) {
+    await latency(500, 600);
+    const from =
+      recs.get(fromId) ?? fail({ kind: 'NotFound', message: 'This title is not in the database.' });
+    const to = recs.get(toId) ?? fail({ kind: 'NotFound', message: 'This title is not in the database.' });
+    if (from === to) return fail({ kind: 'NotFound', message: 'The series is already on that source.' });
+    if (!to.d.initialized) await mockApi.refreshManga(toId);
+    const target = chaptersOf(to);
+    if (flags & 1) {
+      const old = chaptersOf(from);
+      const readNumbers = old.filter((c) => c.read && c.chapterNumber >= 0).map((c) => c.chapterNumber);
+      const maxRead = readNumbers.length ? Math.max(...readNumbers) : -1;
+      for (const c of target.filter((c) => c.chapterNumber >= 0)) {
+        const prev = old.find((o) => o.chapterNumber === c.chapterNumber);
+        if (prev) {
+          c.read = prev.read;
+          c.bookmark = prev.bookmark;
+          const when = history.get(prev.id);
+          if (when !== undefined) history.set(c.id, when);
+        } else if (maxRead >= 0 && c.chapterNumber <= maxRead) c.read = true;
+      }
+    }
+    if (flags & 2) to.d.categoryIds = [...from.d.categoryIds];
+    if (replace) {
+      from.d.inLibrary = false;
+      from.d.categoryIds = [];
+      to.d.dateAdded = from.d.dateAdded;
+    } else to.d.dateAdded = Date.now();
+    to.d.inLibrary = true;
+    emitChanged();
+    return toId;
   },
 
   async openChapter(mangaId, chapterId) {

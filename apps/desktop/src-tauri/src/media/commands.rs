@@ -21,7 +21,7 @@ use yorin_media_core::{
     audio::{self, AudioPrefs},
     progress, ranker,
     release::{self, ReleaseInfo},
-    MediaStream, StreamContainer, StreamKind,
+    sub_dub, MediaStream, StreamContainer, StreamKind,
 };
 use yorin_media_src::CallOptions;
 use yorin_stremio::{addons, anime, library as slib, models::Ref, routes, AddonRef};
@@ -170,6 +170,16 @@ fn source_name(state: &MediaState, source_id: i64) -> String {
     jellyfin::name_of(state, source_id)
         .or_else(|| shares::name_of(state, source_id))
         .unwrap_or_else(|| source_name_without_db(state, source_id))
+}
+
+/// The name of a media source for Continue on (the same as the title page shows).
+pub(crate) fn source_label(state: &MediaState, source_id: i64) -> String {
+    source_name(state, source_id)
+}
+
+/// Whether this device has the media source (an installed add-on or extension, a server, a share).
+pub(crate) fn source_installed(state: &MediaState, source_id: i64) -> bool {
+    source_name(state, source_id) != "Missing source"
 }
 
 /// Built-in and installed sources only (no database lookup).
@@ -3825,19 +3835,30 @@ fn play_order(
     };
     let ranked = ranker::rank(&streams, &prefs);
     let by_rank = |r: &Resolved| ranked.iter().position(|x| x.stream == r.stream).unwrap_or(usize::MAX);
-    // Sub/Dub as asked (anime) goes before the quality, as in the ranker; the last release only counts in that kind.
-    let other_kind = |r: &Resolved| prefs.kind.is_some_and(|k| r.stream.kind != k);
+    // Sub/Dub as asked (anime) goes before the quality, as in the ranker: 0 matches, 1 carries both audios, 2 can't
+    // tell, 3 is the other kind (Raw wanted: raw streams 0, the rest 3). The last release only counts when it carries
+    // the asked kind.
+    let kind_rank = |r: &Resolved| match prefs.kind {
+        Some(StreamKind::Raw) => {
+            if r.stream.kind == StreamKind::Raw {
+                0
+            } else {
+                3
+            }
+        }
+        kind => sub_dub::match_rank(&r.stream, kind),
+    };
     let mut sorted = known;
     sorted.sort_by_key(|(_, r)| {
         (
             audio::is_other_language(&r.info, audio),
             r.is_plugin() && pref.provider.as_deref() != Some(r.provider_id.as_str()),
-            !(last.as_ref().is_some_and(|k| k.matches(r)) && !other_kind(r)),
+            !(last.as_ref().is_some_and(|k| k.matches(r)) && kind_rank(r) <= 1),
             r.is_p2p(),
             pref.binge_group.is_none() || r.binge_group != pref.binge_group,
             pref.provider.is_some() && pref.provider.as_deref() != Some(r.provider_id.as_str()),
             audio::choice_key(&r.info, audio),
-            other_kind(r),
+            kind_rank(r),
             q.key(r),
             by_rank(r),
         )
@@ -4106,6 +4127,7 @@ pub async fn media_report_progress<R: Runtime>(
             s.stopped |= ending;
         }
     }
+    crate::continue_on::media_progress(&app, session.episode_id, position, duration, &report.reason, watched);
     if watched != session.seen || report.reason == "close" || report.reason == "episode" {
         changed(&app);
     }
@@ -5336,6 +5358,35 @@ mod tests {
 
     fn ids(order: Vec<(String, Resolved)>) -> Vec<String> {
         order.into_iter().map(|(id, _)| id).collect()
+    }
+
+    /// Dub asked: a stream labelled "Dub" (untagged) first, then one with both audios, then Sub, whatever the
+    /// quality (the ranker's Sub/Dub order, `logic-cases.json` → `ranker`).
+    #[test]
+    fn play_order_follows_the_sub_dub_choice() {
+        let stream = |id: &str, label: &str, kind: StreamKind, raw: &str| {
+            let (id, mut r) = resolved(id, "ExampleStreams", raw, None);
+            r.stream.label = Some(label.into());
+            r.stream.kind = kind;
+            (id, r)
+        };
+        let known = vec![
+            stream("sub-1080", "Sub A", StreamKind::Sub, "Example Show S01E01 1080p"),
+            stream("dub-360", "Server Dub", StreamKind::Unknown, "Example Show S01E01 360p"),
+            stream("dual-720", "Dual Audio", StreamKind::Sub, "Example Show S01E01 720p"),
+        ];
+        let order = |category| {
+            ids(play_order(
+                known.clone(),
+                &db::StreamPref::default(),
+                Some(category),
+                None,
+                &AudioPrefs::default(),
+                &QualityPref::default(),
+            ))
+        };
+        assert_eq!(order("dub"), ["dub-360", "dual-720", "sub-1080"]);
+        assert_eq!(order("sub"), ["sub-1080", "dual-720", "dub-360"]);
     }
 
     /// The Example Show report: a Spanish 4K release came first and played. With English preferred it never wins

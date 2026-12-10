@@ -15,9 +15,62 @@ export type Release = {
   showcase?: 'desktop';
   /** A big feature gets its own animated intro pages before the highlights (WhatsNewSheet). */
   intro?: 'accounts';
+  /** A section this release adds, with its own switch under the highlights (off until turned on here or in Settings). */
+  section?: 'novels';
 };
 
 export const releases: Release[] = [
+  {
+    id: '2026-12-desktop-0.1.17',
+    version: '0.1.17',
+    title: 'Novels',
+    date: 'December 2026',
+    section: 'novels',
+    highlights: [
+      {
+        icon: 'novels',
+        color: 'orange',
+        title: 'Novels: web novels, light novels and EPUB books, with a calm reader',
+        detail:
+          'A fourth section next to Manga, Anime and Movies & TV. Add a plugin repository in Sources › Novels, or import an EPUB, and read in a reader that keeps your place to the line: Paper, Sepia, Night and Black themes, Newsreader or Atkinson Hyperlegible, paged or scrolling. Nothing is on screen but the text until you click the middle or press Esc.',
+      },
+      {
+        icon: 'downloads',
+        color: 'blue',
+        title: 'Read offline, and keep up with new chapters',
+        detail:
+          'Download chapters or a whole volume from a novel’s page. Chapters group by volume, with search, bookmarks and Mark previous as read, and new chapters from your library show up in Updates.',
+      },
+      {
+        icon: 'sparkles',
+        color: 'purple',
+        title: 'Continue on',
+        detail:
+          'Home shows what you were watching or reading on your other signed-in devices, so you can pick it up here. A new switch, Show what my other devices are playing, hides the cards on a device.',
+      },
+      {
+        icon: 'cloud',
+        color: 'teal',
+        title: 'Set up from your account',
+        detail:
+          'After you sign in, Yorin brings your repositories, sources, add-ons, servers and plugins along. Skip any row on this computer with Don’t set up here.',
+      },
+      {
+        icon: 'layers',
+        color: 'indigo',
+        title: 'Sources on one page',
+        detail:
+          'Manga, anime, movies and TV, novels and books together. Paste any link and Yorin works out what it is; big repositories open on their own page.',
+      },
+      {
+        icon: 'refresh',
+        color: 'green',
+        title: 'Library updates behave',
+        detail:
+          'A title’s first fetch no longer counts as new chapters, and the automatic update waits for its interval instead of running every time you open Yorin.',
+      },
+    ],
+  },
   {
     id: '2026-12-desktop-0.1.16',
     version: '0.1.16',

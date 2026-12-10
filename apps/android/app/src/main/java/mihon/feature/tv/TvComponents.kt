@@ -75,6 +75,7 @@ import androidx.tv.material3.rememberCarouselState
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import kotlinx.coroutines.delay
+import mihon.feature.account.continueon.PulsingDot
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Info
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
@@ -98,6 +99,9 @@ class TvItem(
     val eyebrow: String? = null,
     val onPlay: (() -> Unit)? = null,
     val onLongClick: (() -> Unit)? = null,
+    /** A pill over the card's top-left corner ("iPhone · paused"), with a pulsing dot while [badgePlaying]. */
+    val badge: String? = null,
+    val badgePlaying: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -109,6 +113,8 @@ class TvRowData(
     /** 16:9 cards (Continue watching) instead of posters. */
     val wide: Boolean = false,
     val loading: Boolean = false,
+    /** Beside the title, in the muted colour ("From your other devices"). */
+    val subtitle: String? = null,
 )
 
 /**
@@ -190,6 +196,8 @@ fun TvBrowse(
     }
 }
 
+private const val BACKDROP_SETTLE_MILLIS = 250L
+
 /** A titled horizontal row; focus comes back to the card it left. */
 @Composable
 fun TvRow(
@@ -202,12 +210,21 @@ fun TvRow(
 ) {
     val start = LocalTvContentStart.current
     Column(modifier.padding(top = 10.dp)) {
-        Text(
-            text = row.title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(start = start),
-        )
+        Row(Modifier.padding(start = start), verticalAlignment = Alignment.Bottom) {
+            Text(
+                text = row.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (row.subtitle != null) {
+                Text(
+                    text = row.subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp),
+                )
+            }
+        }
         val width = if (row.wide) TvDimens.StillWidth else TvDimens.PosterWidth
         LazyRow(
             modifier = Modifier.focusRestorer(),
@@ -274,6 +291,7 @@ fun TvCard(item: TvItem, width: Dp, wide: Boolean, onFocus: () -> Unit, modifier
                     )
                 }
                 item.progress?.takeIf { it > 0f }?.let { TvProgressBar(it, accent) }
+                item.badge?.let { TvBadge(it, item.badgePlaying, accent, Modifier.align(Alignment.TopStart)) }
             }
         }
         Text(
@@ -295,6 +313,22 @@ fun TvCard(item: TvItem, width: Dp, wide: Boolean, onFocus: () -> Unit, modifier
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+/** The card's pill: translucent black with white text and, while something plays, a pulsing dot. */
+@Composable
+private fun TvBadge(text: String, playing: Boolean, accent: Color, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .padding(start = 12.dp, top = 10.dp)
+            .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (playing) PulsingDot(accent, size = 9.dp)
+        Text(text, style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 1)
     }
 }
 
@@ -355,7 +389,14 @@ private fun TvPlaceholderCard(width: Dp, wide: Boolean) {
 @Composable
 fun TvBackdrop(item: TvItem?, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val target = item?.backdrop?.let { it to false } ?: item?.image?.let { it to true }
+    // Follows focus only once it rests: skimming a row would otherwise decode a full-screen picture per card, which
+    // makes the remote lag on a TV box. The first one shows at once.
+    var settled by remember { mutableStateOf(item) }
+    LaunchedEffect(item) {
+        if (settled != null && item != null) delay(BACKDROP_SETTLE_MILLIS)
+        settled = item
+    }
+    val target = settled?.backdrop?.let { it to false } ?: settled?.image?.let { it to true }
     Box(modifier.fillMaxSize()) {
         // Full-bleed: the whole screen, edge to edge, behind the menu and the overscan margins. (The Crossfade's own
         // box sizes to its content, so the picture fills it explicitly rather than aligning in the page.)
@@ -450,7 +491,7 @@ fun TvHero(items: List<TvItem>, onActive: (TvItem) -> Unit, modifier: Modifier =
                 Modifier
                     .align(Alignment.BottomStart)
                     .padding(start = start, bottom = 8.dp)
-                    .widthIn(max = 540.dp),
+                    .widthIn(max = TvDimens.HeroTextWidth),
             ) {
                 item.eyebrow?.let {
                     Text(it.uppercase(), style = TvEyebrow, color = accent)
@@ -568,7 +609,7 @@ fun Modifier.tvKeepFocus(vararg fallbacks: FocusRequester): Modifier {
 /** A centred hint for a page with nothing to show. */
 @Composable
 fun TvEmpty(message: String, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().padding(top = 160.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxWidth().padding(top = TvDimens.EmptyTop), contentAlignment = Alignment.Center) {
         Text(message, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

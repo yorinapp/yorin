@@ -40,6 +40,12 @@ sealed class AndroidPreference<T>(
     }
 
     override fun set(value: T) {
+        // Startup writes many settings back unchanged; each one costs an edit and a queued disk write
+        if (preferences.contains(key) &&
+            runCatching { read(preferences, key, defaultValue) }.getOrNull() == value
+        ) {
+            return
+        }
         preferences.edit(action = write(key, value))
     }
 

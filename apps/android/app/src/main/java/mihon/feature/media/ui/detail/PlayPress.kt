@@ -32,6 +32,9 @@ object PlayPress {
 
         /** "<source> couldn't play it". */
         data class Failed(override val source: String) : Note
+
+        /** Continue on: "<source> isn't installed here", so the title plays from the providers that are. */
+        data class NotInstalled(override val source: String) : Note
     }
 
     sealed interface Resolved {
@@ -57,5 +60,6 @@ object PlayPress {
     fun text(note: Note): String = when (note) {
         is Note.Missing -> stringResource(MR.strings.play_press_missing, note.source)
         is Note.Failed -> stringResource(MR.strings.play_press_failed, note.source)
+        is Note.NotInstalled -> stringResource(MR.strings.play_press_not_installed, note.source)
     }
 }

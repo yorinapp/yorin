@@ -1,0 +1,75 @@
+{
+  "comment": "BackupNovelAnnotation (BackupNovel.19) round trips. Encode each 'annotation' and compare with 'hex'; decode 'hex' and compare with 'annotation'. Unknown kinds and colours still decode as is (restore skips them). 'novel' is a whole BackupNovel with only source, url, title, favorite and annotations set.",
+  "annotations": [
+    {
+      "name": "bookmark with only a location",
+      "annotation": {
+        "chapterUrl": "/novel/quiet-tower/1",
+        "locator": "{\"v\":1,\"b\":3,\"o\":0}",
+        "kind": 0,
+        "color": 0,
+        "text": "",
+        "note": "",
+        "createdAt": 1700000000000,
+        "updatedAt": 1700000000000
+      },
+      "hex": "0a142f6e6f76656c2f71756965742d746f7765722f3112137b2276223a312c2262223a332c226f223a307d3880d095ffbc314080d095ffbc31"
+    },
+    {
+      "name": "highlight with colour, quoted text and a note",
+      "annotation": {
+        "chapterUrl": "/novel/quiet-tower/2",
+        "locator": "{\"v\":1,\"b\":12,\"o\":40,\"e\":{\"b\":12,\"o\":77}}",
+        "kind": 1,
+        "color": 2,
+        "text": "The tower was quiet — and so was the night (夜).",
+        "note": "Lovely line",
+        "createdAt": 1700000100000,
+        "updatedAt": 1700000200000
+      },
+      "hex": "0a142f6e6f76656c2f71756965742d746f7765722f3212297b2276223a312c2262223a31322c226f223a34302c2265223a7b2262223a31322c226f223a37377d7d180120022a3354686520746f7765722077617320717569657420e2809420616e6420736f2077617320746865206e696768742028e5a49c292e320b4c6f76656c79206c696e6538a0dd9bffbc3140c0eaa1ffbc31"
+    },
+    {
+      "name": "unknown kind and colour decode unchanged",
+      "annotation": {
+        "chapterUrl": "/novel/quiet-tower/3",
+        "locator": "{\"v\":1,\"b\":1,\"o\":0}",
+        "kind": 7,
+        "color": 9,
+        "text": "",
+        "note": "from a newer app",
+        "createdAt": 0,
+        "updatedAt": 1700000300000
+      },
+      "hex": "0a142f6e6f76656c2f71756965742d746f7765722f3312137b2276223a312c2262223a312c226f223a307d18072009321066726f6d2061206e657765722061707040e0f7a7ffbc31"
+    }
+  ],
+  "novel": {
+    "source": "4242",
+    "url": "/novel/quiet-tower",
+    "title": "The Quiet Tower",
+    "annotations": [
+      {
+        "chapterUrl": "/novel/quiet-tower/1",
+        "locator": "{\"v\":1,\"b\":3,\"o\":0}",
+        "kind": 0,
+        "color": 0,
+        "text": "",
+        "note": "",
+        "createdAt": 1700000000000,
+        "updatedAt": 1700000000000
+      },
+      {
+        "chapterUrl": "/novel/quiet-tower/2",
+        "locator": "{\"v\":1,\"b\":12,\"o\":40,\"e\":{\"b\":12,\"o\":77}}",
+        "kind": 1,
+        "color": 2,
+        "text": "The tower was quiet — and so was the night (夜).",
+        "note": "Lovely line",
+        "createdAt": 1700000100000,
+        "updatedAt": 1700000200000
+      }
+    ],
+    "hex": "08922112122f6e6f76656c2f71756965742d746f7765721a0f54686520517569657420546f77657260019a01390a142f6e6f76656c2f71756965742d746f7765722f3112137b2276223a312c2262223a332c226f223a307d3880d095ffbc314080d095ffbc319a0195010a142f6e6f76656c2f71756965742d746f7765722f3212297b2276223a312c2262223a31322c226f223a34302c2265223a7b2262223a31322c226f223a37377d7d180120022a3354686520746f7765722077617320717569657420e2809420616e6420736f2077617320746865206e696768742028e5a49c292e320b4c6f76656c79206c696e6538a0dd9bffbc3140c0eaa1ffbc31"
+  }
+}

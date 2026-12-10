@@ -294,6 +294,8 @@ fn preview_counts() {
             sources: 1,
             anime: 400,
             episodes: 9600,
+            novels: 0,
+            novel_chapters: 0,
             app_id: Some("shiori-ios".into()),
         }
     );

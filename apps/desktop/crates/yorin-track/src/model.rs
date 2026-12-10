@@ -14,6 +14,8 @@ pub enum TrackerId {
     MangaUpdates,
     Simkl,
     Trakt,
+    /// Books (`novel_track` only): a personal API token the user pastes, no OAuth.
+    Hardcover,
 }
 
 /// What a title is, for tracker scope and progress units.
@@ -24,6 +26,15 @@ pub enum Kind {
     Anime,
     Tv,
     Movie,
+    /// Web novels, light novels and books (`novel_track`): chapters like manga, on AniList, MyAnimeList and Hardcover.
+    Novel,
+}
+
+impl Kind {
+    /// Read in chapters (manga and novels) rather than watched.
+    pub fn reads(self) -> bool {
+        matches!(self, Kind::Manga | Kind::Novel)
+    }
 }
 
 /// How the user logs in.
@@ -36,16 +47,19 @@ pub enum LoginKind {
     Password,
     /// A code shown in the app, entered on the tracker's site (Simkl).
     Pin,
+    /// A personal API token pasted in the app (Hardcover).
+    Token,
 }
 
 impl TrackerId {
-    pub const ALL: [TrackerId; 6] = [
+    pub const ALL: [TrackerId; 7] = [
         TrackerId::AniList,
         TrackerId::MyAnimeList,
         TrackerId::Kitsu,
         TrackerId::MangaUpdates,
         TrackerId::Trakt,
         TrackerId::Simkl,
+        TrackerId::Hardcover,
     ];
 
     pub fn id(self) -> i64 {
@@ -56,6 +70,7 @@ impl TrackerId {
             TrackerId::MangaUpdates => 7,
             TrackerId::Simkl => 101,
             TrackerId::Trakt => 7701,
+            TrackerId::Hardcover => 7702,
         }
     }
 
@@ -71,6 +86,7 @@ impl TrackerId {
             TrackerId::MangaUpdates => "MangaUpdates",
             TrackerId::Simkl => "Simkl",
             TrackerId::Trakt => "Trakt",
+            TrackerId::Hardcover => "Hardcover",
         }
     }
 
@@ -83,6 +99,7 @@ impl TrackerId {
             TrackerId::MangaUpdates => "MU",
             TrackerId::Simkl => "SK",
             TrackerId::Trakt => "TR",
+            TrackerId::Hardcover => "HC",
         }
     }
 
@@ -95,6 +112,7 @@ impl TrackerId {
             TrackerId::MangaUpdates => "#FF7E1D",
             TrackerId::Simkl => "#1C1C1E",
             TrackerId::Trakt => "#ED1C24",
+            TrackerId::Hardcover => "#6B4F3A",
         }
     }
 
@@ -102,6 +120,7 @@ impl TrackerId {
         match self {
             TrackerId::Kitsu | TrackerId::MangaUpdates => LoginKind::Password,
             TrackerId::Simkl => LoginKind::Pin,
+            TrackerId::Hardcover => LoginKind::Token,
             _ => LoginKind::Browser,
         }
     }
@@ -118,6 +137,7 @@ impl TrackerId {
             ],
             Kind::Anime => &[TrackerId::AniList, TrackerId::MyAnimeList, TrackerId::Kitsu],
             Kind::Tv | Kind::Movie => &[TrackerId::Trakt, TrackerId::Simkl],
+            Kind::Novel => &[TrackerId::AniList, TrackerId::MyAnimeList, TrackerId::Hardcover],
         }
     }
 
@@ -127,7 +147,7 @@ impl TrackerId {
 
     /// The kinds this tracker follows.
     pub fn kinds(self) -> Vec<Kind> {
-        [Kind::Manga, Kind::Anime, Kind::Tv, Kind::Movie]
+        [Kind::Manga, Kind::Anime, Kind::Tv, Kind::Movie, Kind::Novel]
             .into_iter()
             .filter(|k| self.allows(*k))
             .collect()
@@ -221,6 +241,14 @@ pub mod manga_status {
                 (3, "On hold"),
                 (4, "Dropped"),
             ],
+            // Hardcover has no rereading: a re-read is a new read of a book that is Currently Reading.
+            TrackerId::Hardcover => vec![
+                (1, "Currently reading"),
+                (5, "Want to read"),
+                (2, "Read"),
+                (3, "Paused"),
+                (4, "Did not finish"),
+            ],
             TrackerId::MangaUpdates => vec![
                 (0, "Reading list"),
                 (2, "Complete list"),
@@ -277,7 +305,7 @@ pub mod manga_status {
 /// The statuses the sheet offers for `tracker` on a title of `kind`, as (stored value, title).
 pub fn statuses(tracker: TrackerId, kind: Kind) -> Vec<(i64, String)> {
     match kind {
-        Kind::Manga => manga_status::list(tracker)
+        Kind::Manga | Kind::Novel => manga_status::list(tracker)
             .into_iter()
             .map(|(v, t)| (v, t.to_string()))
             .collect(),
@@ -294,7 +322,7 @@ pub fn statuses(tracker: TrackerId, kind: Kind) -> Vec<(i64, String)> {
 
 pub fn status_title(tracker: TrackerId, kind: Kind, value: i64) -> String {
     match kind {
-        Kind::Manga => manga_status::title(tracker, value).to_string(),
+        Kind::Manga | Kind::Novel => manga_status::title(tracker, value).to_string(),
         _ => WatchStatus::from_stored(value).title(tracker).to_string(),
     }
 }
@@ -302,7 +330,7 @@ pub fn status_title(tracker: TrackerId, kind: Kind, value: i64) -> String {
 /// The scores the sheet offers, as (stored value, label). Stored units: AniList manga keeps J2K's POINT_100 value,
 /// everything else 0–10 (iOS `MediaTrackRules.scaleUnits`).
 pub fn score_choices(tracker: TrackerId, kind: Kind) -> Vec<(f64, String)> {
-    let step = if tracker == TrackerId::AniList && kind == Kind::Manga {
+    let step = if tracker == TrackerId::AniList && kind.reads() {
         10.0
     } else {
         1.0
@@ -314,7 +342,7 @@ pub fn score_choices(tracker: TrackerId, kind: Kind) -> Vec<(f64, String)> {
 
 /// The score on a 0–10 scale for display ("★8").
 pub fn score_10(tracker: TrackerId, kind: Kind, stored: f64) -> f64 {
-    if tracker == TrackerId::AniList && kind == Kind::Manga {
+    if tracker == TrackerId::AniList && kind.reads() {
         stored / 10.0
     } else {
         stored
@@ -570,6 +598,10 @@ mod tests {
         assert!(!TrackerId::AniList.allows(Kind::Movie));
         assert!(!TrackerId::MangaUpdates.allows(Kind::Anime));
         assert!(TrackerId::Simkl.allows(Kind::Movie));
+        assert!(TrackerId::AniList.allows(Kind::Novel) && TrackerId::MyAnimeList.allows(Kind::Novel));
+        assert!(!TrackerId::Kitsu.allows(Kind::Novel) && !TrackerId::MangaUpdates.allows(Kind::Novel));
+        assert_eq!(TrackerId::Hardcover.id(), 7702);
+        assert_eq!(TrackerId::Hardcover.kinds(), vec![Kind::Novel]);
     }
 
     #[test]

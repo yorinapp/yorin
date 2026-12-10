@@ -79,6 +79,8 @@ data object MoreTab : Tab {
             onClickAccount = { navigator.push(AccountSettingsScreen) },
             onClickFriends = { navigator.push(FriendsScreen) },
             onClickSendToTv = { navigator.push(SendToTvScreen) },
+            onClickSources = { navigator.push(mihon.feature.sources.SourcesScreen()) },
+            onClickHabits = { navigator.push(mihon.feature.habits.SettingsHabitsScreen) },
         )
     }
 }

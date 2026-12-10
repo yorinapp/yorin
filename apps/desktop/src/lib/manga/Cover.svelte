@@ -14,6 +14,7 @@
     alt = '',
     ratio = '2 / 3',
     icon,
+    onfail,
   }: {
     src: string | null | undefined;
     seed?: string;
@@ -22,7 +23,9 @@
     alt?: string;
     ratio?: string;
     icon?: boolean;
+    /** The image failed to load (the placeholder shows). */
+    onfail?: () => void;
   } = $props();
 </script>
 
-<Poster {src} title={title ?? alt} {kind} {ratio} icon={icon ?? (!title && !alt)} />
+<Poster {src} title={title ?? alt} {kind} {ratio} icon={icon ?? (!title && !alt)} {onfail} />

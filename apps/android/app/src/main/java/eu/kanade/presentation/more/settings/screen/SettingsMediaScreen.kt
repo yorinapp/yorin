@@ -20,6 +20,8 @@ import mihon.feature.media.discover.ui.rowTitles
 import mihon.feature.media.ui.ManageModesSheet
 import mihon.feature.media.ui.MediaMode
 import mihon.feature.media.ui.extensions.MediaExtensionsScreen
+import mihon.feature.sources.SourceKind
+import mihon.feature.sources.SourcesScreen
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -62,6 +64,11 @@ object SettingsMediaScreen : SearchableSettings {
                 title = stringResource(MR.strings.pref_media_enabled),
                 subtitle = stringResource(MR.strings.pref_media_enabled_summary),
             ),
+            Preference.PreferenceItem.SwitchPreference(
+                preference = preferences.novelsEnabled,
+                title = stringResource(MR.strings.pref_novels_enabled),
+                subtitle = stringResource(MR.strings.pref_novels_enabled_summary),
+            ),
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.pref_media_hub_group),
                 preferenceItems = listOf(
@@ -96,11 +103,11 @@ object SettingsMediaScreen : SearchableSettings {
                     Preference.PreferenceItem.TextPreference(
                         title = stringResource(MR.strings.manage_sources),
                         subtitle = stringResource(MR.strings.manage_sources_summary),
-                        onClick = { navigator.push(ManageSourcesScreen(MediaMode.ANIME)) },
+                        onClick = { navigator.push(SourcesScreen(SourceKind.ANIME)) },
                     ),
                     Preference.PreferenceItem.TextPreference(
                         title = stringResource(MR.strings.pref_media_sources),
-                        onClick = { navigator.push(MediaExtensionsScreen()) },
+                        onClick = { navigator.push(SourcesScreen(SourceKind.MOVIES_TV)) },
                     ),
                     Preference.PreferenceItem.TextPreference(
                         title = stringResource(MR.strings.pref_category_tracking),

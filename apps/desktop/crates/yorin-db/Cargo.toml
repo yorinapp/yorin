@@ -12,3 +12,6 @@ thiserror.workspace = true
 serde.workspace = true
 specta = { version = "=2.0.0-rc.28", features = ["derive"] }
 yorin-core = { path = "../yorin-core" }
+
+[lints]
+workspace = true

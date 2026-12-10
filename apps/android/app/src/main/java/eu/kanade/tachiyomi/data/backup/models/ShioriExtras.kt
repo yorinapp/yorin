@@ -18,6 +18,14 @@ data class ShioriExtras(
     @ProtoNumber(F.EXTRAS_STREMIO_ADDONS) val stremioAddons: List<BackupStremioAddon> = emptyList(),
     @ProtoNumber(F.EXTRAS_MEDIA_SOURCE_REPOS) val mediaSourceRepos: List<BackupMediaSourceRepo> = emptyList(),
     @ProtoNumber(F.EXTRAS_SETTINGS) val settings: List<BackupMediaSetting> = emptyList(),
+    @ProtoNumber(F.EXTRAS_NOVEL_REPOS) val novelRepos: List<BackupNovelRepo> = emptyList(),
+)
+
+/** An LNReader plugin repository. */
+@Serializable
+data class BackupNovelRepo(
+    @ProtoNumber(F.NOVEL_REPO_URL) val url: String = "",
+    @ProtoNumber(F.NOVEL_REPO_NAME) val name: String = "",
 )
 
 @OptIn(ExperimentalSerializationApi::class)

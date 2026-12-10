@@ -1,0 +1,22 @@
+CREATE TABLE novel_categories(
+    _id INTEGER NOT NULL PRIMARY KEY,
+    novel_id INTEGER NOT NULL REFERENCES novel(_id) ON DELETE CASCADE,
+    category_id INTEGER NOT NULL REFERENCES novel_category(_id) ON DELETE CASCADE,
+    UNIQUE(novel_id, category_id)
+);
+
+CREATE INDEX novel_categories_category_index ON novel_categories(category_id);
+
+getCategoryIds:
+SELECT category_id
+FROM novel_categories
+WHERE novel_id = :novelId
+ORDER BY category_id;
+
+insert:
+INSERT OR IGNORE INTO novel_categories(novel_id, category_id)
+VALUES (:novelId, :categoryId);
+
+deleteByNovelId:
+DELETE FROM novel_categories
+WHERE novel_id = :novelId;

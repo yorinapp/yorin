@@ -247,7 +247,7 @@ struct MangaHeaderBackdrop: View {
 /// The description, as J2K's: a few lines fading out with "More", growing smoothly to the full
 /// text. Both heights are measured, and only the clipping frame animates, so the text never
 /// reflows mid-animation and the list row resizes once per tap.
-private struct MangaDescription: View {
+struct MangaDescription: View {
     let text: String
 
     @State private var expanded = false
@@ -299,9 +299,11 @@ private struct MangaDescription: View {
 
 /// J2K's header buttons: an icon with a small caption underneath on a rounded card, as the
 /// Contacts app's action buttons; filled with the theme colour when checked.
-private struct ActionLabel<Icon: View>: View {
+struct ActionLabel<Icon: View>: View {
     let title: String
     let filled: Bool
+    /// A mode's own colours (Novels' gold) instead of the theme's, as a fill and the colour on it.
+    var accent: (fill: Color, onFill: Color, text: Color)?
     @ViewBuilder let icon: Icon
 
     @Environment(\.palette) private var palette
@@ -312,18 +314,19 @@ private struct ActionLabel<Icon: View>: View {
         VStack(spacing: 3) {
             icon
                 .frame(height: 24)
-                .foregroundStyle(filled ? palette.onPrimary : palette.readableAccent(on: card))
+                .foregroundStyle(filled ? (accent?.onFill ?? palette.onPrimary) :
+                    (accent?.text ?? palette.readableAccent(on: card)))
             Text(title)
                 .font(.caption2.weight(.medium))
                 .adaptiveLineLimit(1)
                 .multilineTextAlignment(.center)
-                .foregroundStyle(filled ? palette.onPrimary : Color.primary)
+                .foregroundStyle(filled ? (accent?.onFill ?? palette.onPrimary) : Color.primary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
         .padding(.horizontal, 4)
         .background(
-            filled ? palette.primary : card,
+            filled ? (accent?.fill ?? palette.primary) : card,
             in: RoundedRectangle(cornerRadius: 12, style: .continuous)
         )
         .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 12, style: .continuous))

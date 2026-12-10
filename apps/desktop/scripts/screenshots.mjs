@@ -18,6 +18,23 @@ const settings = (scheme, extra = {}) => ({
   ...extra,
 });
 
+/** Novels on and current (what's new already seen, so no sheet covers the screen). */
+const novels = {
+  mode: 'novels',
+  enabledModes: { manga: true, anime: true, movies: true, novels: true },
+  seenRelease: '2026-12-desktop-0.1.17',
+};
+
+/** Setup sync (docs/setup-sync.md): the browser mock's account, signed in and let in from the waitlist. */
+async function signedIn(p) {
+  await p.getByRole('switch', { name: 'Yorin account (beta)' }).click();
+  await p.getByRole('button', { name: 'Continue with Google' }).click();
+  await p.waitForTimeout(1200);
+  await p.getByLabel('Invite code').fill('YORIN2026');
+  await p.getByRole('button', { name: 'Join' }).click();
+  await p.waitForTimeout(1200);
+}
+
 /** [name, path, settings overrides, optional action] */
 const screens = [
   ['home-manga', '/', { mode: 'manga' }],
@@ -39,6 +56,34 @@ const screens = [
   ['tv-page', '/title/tv/3', { mode: 'movies' }],
   ['sources-manga', '/sources?kind=manga', { mode: 'manga' }],
   ['sources-movies', '/sources?kind=movies', { mode: 'movies' }],
+  ['sources-all', '/sources?kind=all', { ...novels, mode: 'manga' }],
+  ['sources-movies-tv', '/sources?kind=movies', { mode: 'movies', seenRelease: novels.seenRelease }],
+  ['sources-anime', '/sources?kind=anime', { mode: 'anime', seenRelease: novels.seenRelease }],
+  [
+    'sources-add-link',
+    '/sources?kind=all&add=https%3A%2F%2Fbig-repo.example%2Findex.json',
+    { mode: 'manga', seenRelease: novels.seenRelease },
+  ],
+  [
+    'sources-add-pick',
+    '/sources?kind=all&add=https%3A%2F%2Fbig-repo.example%2Findex.json',
+    { mode: 'manga', seenRelease: novels.seenRelease },
+    async (p) => {
+      await p.getByRole('button', { name: 'Add repo' }).click();
+      await p.waitForTimeout(2500);
+    },
+  ],
+  [
+    'sources-bigrepo',
+    '/sources?kind=all&add=https%3A%2F%2Fbig-repo.example%2Findex.json',
+    { mode: 'manga', seenRelease: novels.seenRelease },
+    async (p) => {
+      await p.getByRole('button', { name: 'Add repo' }).click();
+      await p.waitForTimeout(2500);
+      await p.getByRole('button', { name: /more in these languages/ }).click();
+      await p.waitForTimeout(800);
+    },
+  ],
   ['library-anime', '/library', { mode: 'anime' }],
   ['discover-anime', '/discover', { mode: 'anime' }],
   [
@@ -54,6 +99,75 @@ const screens = [
   ['settings-appearance', '/settings/appearance', {}],
   ['settings-general', '/settings/general', {}],
   ['settings-about', '/settings/about', {}],
+  ['account-card-signed-out', '/settings/general', { seenRelease: novels.seenRelease }],
+  [
+    'account-card-signed-in',
+    '/settings/account',
+    { seenRelease: novels.seenRelease },
+    async (p) => {
+      await signedIn(p);
+      await p.getByRole('link', { name: 'General' }).click();
+      await p.waitForTimeout(600);
+    },
+  ],
+  [
+    'account-card-needs-you',
+    '/settings/account',
+    { seenRelease: novels.seenRelease },
+    async (p) => {
+      await signedIn(p);
+      await p.getByRole('button', { name: 'Sync now' }).click();
+      await p.waitForTimeout(1600);
+      await p.getByRole('link', { name: 'General' }).click();
+      await p.waitForTimeout(600);
+    },
+  ],
+  [
+    'setup-account',
+    '/settings/account',
+    { seenRelease: novels.seenRelease },
+    async (p) => {
+      await signedIn(p);
+      await p.getByRole('button', { name: 'Sync now' }).click();
+      await p.waitForTimeout(1600);
+      await p.getByText('Set up from your account', { exact: true }).last().scrollIntoViewIfNeeded();
+    },
+  ],
+  [
+    'setup-dialog',
+    '/settings/account',
+    { seenRelease: novels.seenRelease },
+    async (p) => {
+      await signedIn(p);
+      await p.getByText('Set up from your account').first().click();
+      await p.waitForTimeout(600);
+      await p.getByText('Not on this device').click();
+    },
+  ],
+  [
+    'setup-dialog-set-up',
+    '/settings/account',
+    { seenRelease: novels.seenRelease },
+    async (p) => {
+      await signedIn(p);
+      await p.getByText('Set up from your account').first().click();
+      await p.waitForTimeout(600);
+      await p.getByText('Set up', { exact: true }).click();
+    },
+  ],
+  [
+    'setup-sources-card',
+    '/settings/account',
+    { mode: 'manga', seenRelease: novels.seenRelease },
+    async (p) => {
+      await signedIn(p);
+      await p
+        .getByRole('link', { name: /Sources/ })
+        .first()
+        .click();
+      await p.waitForTimeout(1500);
+    },
+  ],
   ['settings-player', '/settings/player', {}],
   [
     'settings-subtitles',
@@ -219,6 +333,259 @@ const screens = [
       await p.waitForTimeout(700);
     },
   ],
+  // Novels (the browser build mocks the plugins, chapters and text; see src/lib/novels/mock.ts).
+  ['novels-home', '/', novels],
+  ['novels-library', '/library', novels],
+  ['novels-title', '/novel/1', novels],
+  ['novels-title-book', '/novel/7', novels],
+  [
+    'novels-title-bookfiles',
+    '/novel/1',
+    novels,
+    async (p) => {
+      await p.getByRole('button', { name: 'Download book' }).click();
+      await p.waitForTimeout(900);
+    },
+  ],
+  ['novels-sources', '/sources?kind=novels', novels],
+  [
+    'novels-add-server',
+    '/sources?kind=novels',
+    novels,
+    async (p) => {
+      await p.getByRole('button', { name: 'Add server' }).first().click();
+      await p.waitForTimeout(500);
+    },
+  ],
+  ['novels-server', '/novel-server/5101', novels],
+  [
+    'novels-server-books',
+    '/novel-server/5101',
+    novels,
+    async (p) => {
+      await p.getByRole('button', { name: /New books/ }).click();
+      await p.waitForTimeout(900);
+    },
+  ],
+  [
+    'novels-server-book',
+    '/novel-server/5101',
+    novels,
+    async (p) => {
+      await p.getByRole('button', { name: /New books/ }).click();
+      await p.waitForTimeout(900);
+      await p.locator('.grid a.card').first().click();
+      await p.waitForTimeout(500);
+    },
+  ],
+  ['novels-server-auth', '/novel-server/5102', novels],
+  ['novels-server-offline', '/novel-server/5103', novels],
+  ['novels-gutenberg', '/sources/novel/gutenberg', novels],
+  [
+    'novels-gutenberg-book',
+    '/sources/novel/gutenberg',
+    novels,
+    async (p) => {
+      await p.locator('.grid a.card').first().click();
+      await p.waitForTimeout(900);
+    },
+  ],
+  ['novels-title-pdf', '/novel/8', novels],
+  [
+    'novels-reader-pdf',
+    '/novel-reader?chapter=228',
+    { ...novels, novels: { theme: 'paper', followSystem: false } },
+    async (p) => {
+      await p.waitForTimeout(1500);
+      await p.keyboard.press('Escape');
+    },
+  ],
+  [
+    'novels-reader-pdf-night',
+    '/novel-reader?chapter=228',
+    { ...novels, novels: { theme: 'night', followSystem: false } },
+    async (p) => {
+      await p.waitForTimeout(1500);
+      await p.keyboard.press('p');
+      await p.waitForTimeout(500);
+    },
+  ],
+  ['novels-browse', '/sources/novel/1101', novels],
+  ['novels-updates', '/updates', novels],
+  [
+    'novels-reader-paper',
+    '/novel-reader?chapter=13',
+    { ...novels, novels: { theme: 'paper', followSystem: false } },
+    async (p) => {
+      await p.waitForTimeout(800);
+    },
+  ],
+  [
+    'novels-reader-night',
+    '/novel-reader?chapter=13',
+    { ...novels, novels: { theme: 'night', followSystem: false } },
+    async (p) => {
+      await p.waitForTimeout(800);
+      await p.keyboard.press('Escape');
+    },
+  ],
+  // The reader's settings sheet, one shot per section (a custom theme with a low-contrast text colour shows the warning).
+  ...['Text', 'Page', 'Colours', 'Content', 'Reading', 'Profiles'].map((tab) => [
+    `reader-${tab.toLowerCase()}`,
+    '/novel-reader?chapter=13',
+    {
+      ...novels,
+      novels: {
+        theme: 'custom',
+        customBg: '#FFFFFF',
+        customFg: '#8A8A8A',
+        followSystem: false,
+        fontSize: 20,
+        profiles: [
+          { name: 'Night reading', settings: { theme: 'black', fontSize: 22 } },
+          { name: 'Large print', settings: { fontSize: 32, lineSpacing: 1.9 } },
+        ],
+      },
+    },
+    async (p) => {
+      await p.waitForTimeout(800);
+      await p.keyboard.press('s');
+      await p.waitForTimeout(400);
+      await p.getByRole('tab', { name: tab }).click();
+      await p.waitForTimeout(400);
+    },
+  ]),
+  [
+    'reader-aloud',
+    '/novel-reader?chapter=13',
+    { ...novels, novels: { theme: 'sepia', followSystem: false, status: 'timeLeft', clock: true } },
+    async (p) => {
+      await p.waitForTimeout(800);
+      await p.keyboard.press('a');
+      await p.waitForTimeout(800);
+    },
+  ],
+  [
+    'reader-aloud-controls',
+    '/novel-reader?chapter=13',
+    { ...novels, novels: { theme: 'night', followSystem: false } },
+    async (p) => {
+      await p.waitForTimeout(800);
+      await p.keyboard.press('a');
+      await p.keyboard.press('Escape');
+      await p.waitForTimeout(800);
+    },
+  ],
+  // Reader layouts and status lines (the status line, header and clock live in the shared reader).
+  ...[
+    ['two-col', { columns: '2' }],
+    ['scroll', { mode: 'scroll', status: 'percent' }],
+    ['status-percent', { status: 'percent' }],
+    ['status-page', { status: 'page' }],
+    ['status-time', { status: 'timeLeft', clock: true, header: true }],
+  ].map(([name, prefs]) => [
+    `reader-${name}`,
+    '/novel-reader?chapter=13',
+    { ...novels, novels: { theme: 'paper', followSystem: false, ...prefs } },
+    async (p) => {
+      await p.waitForTimeout(900);
+    },
+  ]),
+  [
+    'reader-autoscroll',
+    '/novel-reader?chapter=13',
+    { ...novels, novels: { theme: 'paper', followSystem: false, mode: 'scroll', autoScroll: 4 } },
+    async (p) => {
+      await p.waitForTimeout(800);
+      await p.keyboard.press('Escape');
+      await p.getByRole('button', { name: 'Start auto-scroll' }).click();
+      await p.waitForTimeout(600);
+    },
+  ],
+  [
+    'reader-aloud-bars',
+    '/novel-reader?chapter=13',
+    { ...novels, novels: { theme: 'paper', followSystem: false, status: 'percent' } },
+    async (p) => {
+      await p.waitForTimeout(800);
+      await p.keyboard.press('Escape');
+      await p.keyboard.press('a');
+      await p.waitForTimeout(800);
+    },
+  ],
+  [
+    'novels-categories',
+    '/library',
+    novels,
+    async (p) => {
+      await p.getByRole('button', { name: /Edit categories/ }).click();
+      await p.waitForTimeout(500);
+    },
+  ],
+  // Novels Phase 3: Discover rows, a catalogue book's sheet with Find a copy, tracking (Hardcover) and book search.
+  ['novels-discover', '/discover', novels],
+  [
+    'novels-book-sheet',
+    '/discover',
+    novels,
+    async (p) => {
+      await p.waitForTimeout(1200);
+      await p
+        .getByRole('link', { name: /Lanterns of the Ninth Moon/ })
+        .first()
+        .click();
+      await p.waitForTimeout(400);
+    },
+  ],
+  [
+    'novels-track-book',
+    '/novel/7',
+    novels,
+    async (p) => {
+      await p.waitForTimeout(600);
+      await p.getByTitle(/^Track this/).click();
+      await p.waitForTimeout(600);
+    },
+  ],
+  [
+    'novels-track-light',
+    '/novel/3',
+    novels,
+    async (p) => {
+      await p.waitForTimeout(600);
+      await p.getByTitle(/^Track this/).click();
+      await p.waitForTimeout(600);
+    },
+  ],
+  [
+    'settings-tracking-hardcover',
+    '/settings/tracking',
+    novels,
+    async (p) => {
+      await p.waitForTimeout(500);
+      // Hardcover is the fourth Log in button (MyAnimeList, Kitsu, MangaUpdates, Hardcover, then Simkl).
+      await p.getByRole('button', { name: 'Log in' }).nth(3).click();
+      await p.waitForTimeout(500);
+    },
+  ],
+  ['novels-search-books', '/search?q=lantern&scope=novels', novels],
+  ['novels-title-other', '/novel/9', novels],
+  ['novels-title-missing', '/novel/10', novels],
+  ['novels-title-longtitle', '/novel/11', novels],
+  ['novels-history', '/history', novels],
+  [
+    'novels-source-settings',
+    '/sources?kind=novels',
+    novels,
+    async (p) => {
+      await p.waitForTimeout(600);
+      await p
+        .getByRole('button', { name: /^Settings for/ })
+        .first()
+        .click();
+      await p.waitForTimeout(500);
+    },
+  ],
   ['ds', '/dev/ds', {}],
   ['home-narrow', '/', { mode: 'anime' }, null, { width: 980, height: 640 }],
   ['home-ultrawide', '/', { mode: 'movies' }, null, { width: 2560, height: 1080 }],
@@ -233,7 +600,9 @@ for (const scheme of ['light', 'dark']) {
   for (const [name, path, extra, action, viewport] of screens) {
     if (filter && !name.includes(filter)) continue;
     const context = await browser.newContext({
-      viewport: viewport ?? { width: 1440, height: 900 },
+      viewport: process.env.YORIN_VP
+        ? Object.fromEntries(process.env.YORIN_VP.split('x').map((v, i) => [i ? 'height' : 'width', +v]))
+        : (viewport ?? { width: 1440, height: 900 }),
       deviceScaleFactor: 1,
       colorScheme: scheme,
     });
@@ -245,7 +614,8 @@ for (const scheme of ['light', 'dark']) {
     );
     await page.goto(base + path, { waitUntil: 'networkidle' });
     await page.waitForTimeout(name.startsWith('whatsnew') ? 1500 : 900);
-    if (action) await action(page);
+    if (action)
+      await action(page).catch((e) => console.error(`[${name}] action failed:`, e.message.split('\n')[0]));
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${out}/${name}-${scheme}.png` });
     await context.close();

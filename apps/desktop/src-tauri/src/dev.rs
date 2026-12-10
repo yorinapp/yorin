@@ -14,6 +14,13 @@ pub fn dev_identity<R: Runtime>(context: &mut Context<R>) {
     if !config.identifier.ends_with(".dev") {
         config.identifier = format!("{}.dev", config.identifier);
     }
+    // `YORIN_DEV_INSTANCE=<name>` runs beside another debug build (own single-instance lock, own data folder).
+    if let Ok(name) = std::env::var("YORIN_DEV_INSTANCE") {
+        let name: String = name.chars().filter(char::is_ascii_alphanumeric).collect();
+        if !name.is_empty() {
+            config.identifier = format!("{}.{name}", config.identifier);
+        }
+    }
 }
 
 pub fn override_endpoint<R: Runtime>(context: &mut Context<R>) {
@@ -107,7 +114,8 @@ pub fn start_route(app: &tauri::App) {
 
 /// `YORIN_DEV_IMPORT=<path>[:<path>…]` copies those CBZs/folders into the Local source at launch, and
 /// `YORIN_DEV_SHOTS=<dir>` with `YORIN_DEV_SHOT_ROUTES=name=/route,…` opens each route and saves `<dir>/<name>.png`
-/// (scripted screenshots of the real app), then quits. Debug builds only.
+/// (scripted screenshots of the real app), then quits. A route written `js:<code>` evaluates `<code>` in the page
+/// instead (items are split at `||` when it appears, else at commas), and `YORIN_DEV_NOVEL_IMPORT` imports books. Debug builds only.
 pub fn scripted(app: &tauri::App) {
     use tauri::Manager;
     let state = app
@@ -120,6 +128,22 @@ pub fn scripted(app: &tauri::App) {
             Err(e) => eprintln!("[dev] import failed: {e}"),
         }
     }
+    // `YORIN_DEV_NOVEL_IMPORT=<epub or pdf>[:<path>…]` imports books into Novels the same way.
+    if let (Ok(paths), Some(novels)) = (
+        std::env::var("YORIN_DEV_NOVEL_IMPORT"),
+        app.try_state::<std::sync::Arc<crate::novels::NovelsState>>()
+            .map(|s| s.inner().clone()),
+    ) {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis() as i64);
+        for path in paths.split(':').filter(|p| !p.is_empty()) {
+            match yorin_novel::service::import_book(&novels.db, &novels.books_dir(), std::path::Path::new(path), now) {
+                Ok(i) => eprintln!("[dev] imported book {} ({})", i.novel.title, i.novel.id),
+                Err(e) => eprintln!("[dev] book import failed: {e}"),
+            }
+        }
+    }
     let (Ok(dir), Ok(routes)) = (std::env::var("YORIN_DEV_SHOTS"), std::env::var("YORIN_DEV_SHOT_ROUTES")) else {
         return;
     };
@@ -129,13 +153,20 @@ pub fn scripted(app: &tauri::App) {
     let app = app.handle().clone();
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(2500));
-        for item in routes.split(',') {
+        let sep = if routes.contains("||") { "||" } else { "," };
+        for item in routes.split(sep) {
             let Some((name, route)) = item.split_once('=') else {
                 continue;
             };
-            let js = format!("location.replace({})", serde_json::to_string(route).unwrap_or_default());
-            let _ = w.eval(&js);
-            std::thread::sleep(std::time::Duration::from_millis(4000));
+            // `name=js:<code>` runs script in the page (key presses, clicks) instead of navigating.
+            if let Some(code) = route.strip_prefix("js:") {
+                let _ = w.eval(code);
+                std::thread::sleep(std::time::Duration::from_millis(1500));
+            } else {
+                let js = format!("location.replace({})", serde_json::to_string(route).unwrap_or_default());
+                let _ = w.eval(&js);
+                std::thread::sleep(std::time::Duration::from_millis(4000));
+            }
             let path = format!("{dir}/{name}.png");
             match crate::snapshot::capture_window(&w, &path) {
                 Ok(()) => eprintln!("[dev] saved {path}"),

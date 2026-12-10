@@ -18,6 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -198,7 +200,11 @@ fun TvLibraryPage() {
                         stringResource(MR.strings.tvui_library_empty),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = start, top = 48.dp, end = TvDimens.SafeHorizontal),
+                        modifier = Modifier.padding(
+                            start = start,
+                            top = TvDimens.EmptyTopInline,
+                            end = TvDimens.SafeHorizontal,
+                        ),
                     )
                 }
             }
@@ -226,12 +232,19 @@ private val MediaMode.label
         MediaMode.ANIME -> MR.strings.media_mode_anime
         MediaMode.MOVIES_TV -> MR.strings.media_mode_movies_tv
         MediaMode.MANGA -> MR.strings.media_mode_manga
+        MediaMode.NOVELS -> MR.strings.media_mode_novels
     }
 
 /** A row of tabs as chips: the selected one tinted, the focused one white. */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun <T> TvChips(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+internal fun <T> TvChips(
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    /** Taken by the selected chip, to move focus there. */
+    selectedFocus: FocusRequester? = null,
+) {
     LazyRow(
         modifier = Modifier.focusRestorer(),
         contentPadding = PaddingValues(
@@ -246,6 +259,11 @@ private fun <T> TvChips(options: List<Pair<T, String>>, selected: T, onSelect: (
             FilterChip(
                 selected = value == selected,
                 onClick = { onSelect(value) },
+                modifier = if (selectedFocus != null && value == selected) {
+                    Modifier.focusRequester(selectedFocus)
+                } else {
+                    Modifier
+                },
                 colors = FilterChipDefaults.colors(
                     selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
                     selectedContentColor = MaterialTheme.colorScheme.onSurface,

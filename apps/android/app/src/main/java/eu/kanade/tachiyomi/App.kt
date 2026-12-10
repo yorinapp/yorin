@@ -15,6 +15,8 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.preference.PreferenceManager
+import androidx.startup.AppInitializer
+import androidx.startup.Initializer
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
@@ -57,9 +59,11 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import logcat.AndroidLogcatLogger
 import logcat.LogPriority
 import logcat.LogcatLogger
+import mihon.app.LaunchGate
 import mihon.app.di.AppGraph
 import mihon.app.di.injekt.MetroInjektRegistrar
 import mihon.core.metro.AppCoroutineScope
@@ -68,14 +72,18 @@ import mihon.core.migration.Migration
 import mihon.core.migration.Migrator
 import mihon.feature.account.YorinAccount
 import mihon.feature.cleanup.ReadChapterCleanupWorker
+import mihon.feature.foldersync.FolderSync
 import mihon.feature.friends.data.FriendsRepository
 import mihon.feature.friends.ui.ArenaAlerts
 import mihon.feature.friends.ui.ArenaAlertsWorker
 import mihon.feature.jssources.JsExtensionManager
 import mihon.feature.media.tracking.MediaTrackingWorker
 import mihon.feature.media.update.MediaUpdateJob
+import mihon.feature.novels.NovelPluginImageFetcher
+import mihon.feature.novels.update.NovelUpdateJob
 import mihon.feature.sourcehealth.SourceHealthWorker
 import mihon.feature.suwayomi.SuwayomiServers
+import okhttp3.OkHttpClient
 import okio.Path.Companion.toOkioPath
 import org.conscrypt.Conscrypt
 import tachiyomi.core.common.i18n.stringResource
@@ -128,8 +136,12 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
     @Inject private lateinit var yorinAccount: Lazy<YorinAccount>
 
+    @Inject private lateinit var folderSync: Lazy<FolderSync>
+
     @Inject @AppCoroutineScope
     private lateinit var scope: CoroutineScope
+
+    private var launchSyncPending = true
 
     private val disableIncognitoReceiver = DisableIncognitoReceiver()
 
@@ -149,6 +161,8 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         thread(name = "PreferencesPreload") { PreferenceManager.getDefaultSharedPreferences(this) }
         // The first use of Dispatchers.Main finds its factory with a ServiceLoader, which reads the APK
         thread(name = "MainDispatcherPreload") { Dispatchers.Main }
+        // The first OkHttp client sets up its platform (Conscrypt scans the APK for resources), which takes long
+        thread(name = "OkHttpPreload") { OkHttpClient() }
 
         Injekt = InjektScope(MetroInjektRegistrar(application = this, graphProvider = this))
         graph.inject(this)
@@ -164,10 +178,6 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         // The crash screen runs in its own process, where WorkManager isn't initialized: scheduling work (here or
         // in onStart) there crashed the crash screen itself.
         if (isMainProcess()) {
-            SourceHealthWorker.setupTask(this)
-            MediaTrackingWorker.setupTask(this)
-            ReadChapterCleanupWorker.setupTask(this)
-
             ProcessLifecycleOwner.get().lifecycle.addObserver(this)
         }
 
@@ -200,20 +210,41 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             }
             .launchIn(scope)
 
-        scope.launch { graph.mediaCaches.trim() }
-        graph.torrentStreaming.clearAtLaunch()
-        // Picks up the download queue again after the process was gone
-        graph.mediaDownloads.start()
-        graph.titleAliases.start()
+        // None of this is needed for the first frame, and building its objects used the main thread's launch time
+        scope.launch(Dispatchers.Default) {
+            LaunchGate.awaitIdle()
+            startEmojiCompat()
+            if (isMainProcess()) {
+                SourceHealthWorker.setupTask(this@App)
+                MediaTrackingWorker.setupTask(this@App)
+                ReadChapterCleanupWorker.setupTask(this@App)
+            }
+            graph.mediaCaches.trim()
+            // Books downloaded before a book took its files-only entry's place get it now (once per device).
+            graph.novelBookPlacement.cleanupOnce()
+            graph.torrentStreaming.clearAtLaunch()
+            // Picks up the download queue again after the process was gone
+            graph.mediaDownloads.start()
+            graph.titleAliases.start()
 
-        // Media episode updates follow the manga library's schedule, and run only with media on.
-        merge(
-            graph.mediaPreferences.enabled.changes(),
-            graph.libraryPreferences.autoUpdateInterval.changes(),
-            graph.libraryPreferences.autoUpdateDeviceRestrictions.changes(),
-        )
-            .onEach { MediaUpdateJob.setupTask(this) }
-            .launchIn(scope)
+            // Media episode updates follow the manga library's schedule, and run only with media on.
+            merge(
+                graph.mediaPreferences.enabled.changes(),
+                graph.libraryPreferences.autoUpdateInterval.changes(),
+                graph.libraryPreferences.autoUpdateDeviceRestrictions.changes(),
+            )
+                .onEach { if (isMainProcess()) MediaUpdateJob.setupTask(this@App) }
+                .launchIn(this)
+
+            // Plugin novels check for new chapters on the same schedule, with Novels on.
+            merge(
+                graph.mediaPreferences.novelsEnabled.changes(),
+                graph.libraryPreferences.autoUpdateInterval.changes(),
+                graph.libraryPreferences.autoUpdateDeviceRestrictions.changes(),
+            )
+                .onEach { if (isMainProcess()) NovelUpdateJob.setupTask(this@App) }
+                .launchIn(this)
+        }
 
         setAppCompatDelegateThemeMode(uiPreferences.themeMode.get())
 
@@ -261,6 +292,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
                 add(ImageDecoder.Factory())
                 // Fetcher.Factory
                 add(BufferedSourceFetcher.Factory())
+                add(NovelPluginImageFetcher.Factory(callFactoryLazy))
                 add(MangaCoverFetcher.MangaCoverFactory(callFactoryLazy, coverCache, sourceManager))
                 add(MangaCoverFetcher.MangaFactory(callFactoryLazy, coverCache, sourceManager))
                 add(ExtensionIconFetcher.ExtensionFactory(context))
@@ -272,6 +304,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
                 add(MangaKeyer(coverCache))
                 add(InstalledExtensionIconKeyer())
                 add(InstalledSourceIconKeyer())
+                add(NovelPluginImageFetcher.ImageKeyer())
                 // Interceptor
                 add(CoverRequestInterceptor())
             }
@@ -303,11 +336,38 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
     override fun onStart(owner: LifecycleOwner) {
         SecureActivityDelegate.onApplicationStart(this)
+        // The first start of the process waits: building the sync objects, the library scans and the network calls
+        // of a sync compete with the first frames, and the data is a few seconds older at most
+        if (launchSyncPending) {
+            launchSyncPending = false
+            scope.launch(Dispatchers.Main) {
+                LaunchGate.awaitIdle()
+                onForeground()
+            }
+        } else {
+            onForeground()
+        }
+    }
+
+    private fun onForeground() {
         val friends = friendsRepository.value
         friends.requestSync(onLoaded = { arenaAlerts.value.check(it) })
         if (friends.account.value.configured && friends.myId != null) ArenaAlertsWorker.setupTask(this)
         SourceHealthWorker.runIfDue(this)
         scope.launch(Dispatchers.IO) { yorinAccount.value.onForeground() }
+        scope.launch(Dispatchers.IO) { folderSync.value.onForeground() }
+    }
+
+    private suspend fun startEmojiCompat() {
+        try {
+            val initializer = Class.forName("androidx.emoji2.text.EmojiCompatInitializer")
+            @Suppress("UNCHECKED_CAST")
+            withContext(Dispatchers.Main) {
+                AppInitializer.getInstance(this@App).initializeComponent(initializer as Class<out Initializer<Any>>)
+            }
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e) { "EmojiCompat did not start" }
+        }
     }
 
     private fun isMainProcess(): Boolean {

@@ -5,6 +5,7 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import app.cash.sqldelight.db.SqlDriver
 import com.eygraber.sqldelight.androidx.driver.AndroidxSqliteConcurrencyModel.MultipleReadersSingleWriter
 import com.eygraber.sqldelight.androidx.driver.AndroidxSqliteConfiguration
 import com.eygraber.sqldelight.androidx.driver.AndroidxSqliteConnectionFactory
@@ -17,14 +18,17 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 
+/** The media database's driver, for code that runs SQL the generated queries don't cover. */
+class MediaSqlDriver(val driver: SqlDriver)
+
 @ContributesTo(AppScope::class)
 @BindingContainer
 object MediaDatabaseBindings {
 
-    // The driver stays inside, so it never competes with the manga database's SqlDriver binding
+    // Wrapped, so it never competes with the manga database's SqlDriver binding
     @Provides
     @SingleIn(AppScope::class)
-    fun providesMediaDatabase(context: Context): MediaDatabase {
+    fun providesMediaSqlDriver(context: Context): MediaSqlDriver {
         val driver = AndroidxSqliteDriver(
             connectionFactory = object : AndroidxSqliteConnectionFactory {
                 override val driver: SQLiteDriver = BundledSQLiteDriver()
@@ -42,6 +46,10 @@ object MediaDatabaseBindings {
                 concurrencyModel = MultipleReadersSingleWriter(isWal = true, walCount = 1),
             ),
         )
-        return MediaDatabase(driver)
+        return MediaSqlDriver(driver)
     }
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun providesMediaDatabase(driver: MediaSqlDriver): MediaDatabase = MediaDatabase(driver.driver)
 }

@@ -57,7 +57,7 @@ object JellyfinBindings {
             override fun remove(sourceId: Long) = store.edit { remove(sourceId.toString()) }
         }
         return JellyfinServers(
-            OkHttpMediaHttp(network.client),
+            OkHttpMediaHttp(network),
             storage,
             tokens,
             BuildConfig.VERSION_NAME,

@@ -12,6 +12,8 @@ import { acceptsProgress, activeTransfers, transferProgress } from './status';
 import { SpeedMeter } from './view';
 
 export type { CorePrefs, DownloadItem, DownloadStatus, SyncStatus };
+/** `chapter` (manga), `novel` (a novel chapter) or `episode`. */
+export type DownloadKind = 'chapter' | 'novel' | 'episode';
 
 type ProgressEvent = {
   id: number;
@@ -49,7 +51,7 @@ const previewPrefs: CorePrefs = {
     newEpisodes: true,
     airing: true,
     downloads: true,
-    checkHours: 6,
+    checkHours: 24,
     lastCheck: 0,
   },
   sync: {
@@ -72,7 +74,14 @@ const previewPrefs: CorePrefs = {
     defaultOnApplied: true,
     vpnDefaultOffApplied: true,
   },
-  account: { enabled: false },
+  account: {
+    enabled: false,
+    shareNowPlaying: true,
+    continueOnShow: true,
+    dismissedNowPlaying: [],
+    syncSetup: true,
+    sourceLanguages: [],
+  },
   libraryUpdate: {
     skipUnread: true,
     skipCompleted: true,
@@ -185,12 +194,12 @@ class DownloadsStore {
     }
   }
 
-  of(kind: 'chapter' | 'episode', targetId: number): DownloadItem | undefined {
+  of(kind: DownloadKind, targetId: number): DownloadItem | undefined {
     return this.byTarget.get(`${kind}:${targetId}`);
   }
 
   /** Queues these; more than one says so in a toast unless `quiet` (the caller has its own). */
-  async enqueue(kind: 'chapter' | 'episode', ids: number[], quiet = false) {
+  async enqueue(kind: DownloadKind, ids: number[], quiet = false) {
     if (!isTauri) {
       ui.toast({ title: 'Downloads need the desktop app' });
       return 0;
@@ -208,7 +217,7 @@ class DownloadsStore {
   pause = (ids: number[]) => run(() => commands.downloadsPause(ids));
   resume = (ids: number[]) => run(() => commands.downloadsResume(ids));
   remove = (ids: number[]) => run(() => commands.downloadsDelete(ids));
-  removeTitle = (kind: 'chapter' | 'episode', ownerId: number) =>
+  removeTitle = (kind: DownloadKind, ownerId: number) =>
     run(() => commands.downloadsDeleteTitle(kind, ownerId));
   pauseAll = (paused: boolean) => run(() => commands.downloadsPauseAll(paused));
   reorder = (ids: number[]) => run(() => commands.downloadsReorder(ids));
@@ -240,7 +249,7 @@ class DownloadsStore {
   }
 
   /** States of one title's chapters (`chapter`, manga id) or episodes (`episode`, media id), by target id. */
-  async statesFor(kind: 'chapter' | 'episode', ownerId: number): Promise<Map<number, DownloadStatus>> {
+  async statesFor(kind: DownloadKind, ownerId: number): Promise<Map<number, DownloadStatus>> {
     if (!isTauri) return new Map();
     try {
       const list = await commands.downloadsFor(kind, ownerId);

@@ -17,16 +17,39 @@ import androidx.tv.material3.darkColorScheme
 import mihon.feature.media.ui.detail.ShowKind
 import androidx.compose.material3.MaterialTheme as M3Theme
 
-/** Sizes of the 10-foot UI, in dp of a 1080p TV (960 × 540 dp). */
+/**
+ * Sizes of the 10-foot UI, in dp of the 1120 × 630 dp reference screen. `prepareTvContext` sets the density so every TV
+ * screen is that size, so these (and [tvTypography]) cover the same share of a 720p box, a 1080p TV and a 4K set.
+ */
 object TvDimens {
     /** The overscan-safe margins. */
     val SafeHorizontal = 48.dp
     val SafeVertical = 27.dp
     val PosterWidth = 150.dp
-    val StillWidth = 256.dp
-    val EpisodeWidth = 232.dp
+    val StillWidth = 232.dp
+    val EpisodeWidth = 216.dp
     val CardGap = 20.dp
     val HeroHeight = 318.dp
+
+    /** The widest a hero's or title page's text column gets, so it never runs under the artwork's subject. */
+    val HeroTextWidth = 540.dp
+    val TitleTextWidth = 600.dp
+    val TitleLogoWidth = 460.dp
+    val TitleLogoHeight = 130.dp
+
+    /** A side panel of choices (sources, servers). */
+    val SidePanelWidth = 640.dp
+
+    /** Space above an empty page's hint. */
+    val EmptyTop = 160.dp
+    val EmptyTopInline = 48.dp
+
+    /** The icon of a row in Sources and add-ons, and the height of its loading placeholder. */
+    val ManageIcon = 40.dp
+    val AddCardWidth = 296.dp
+    val AddCardHeight = 92.dp
+    val ManageRowPlaceholder = 56.dp
+    val BusyIndicator = 20.dp
 }
 
 /** Moves focus to the TV shell's side menu, for pages whose own controls swallow Left (the hero carousel). */

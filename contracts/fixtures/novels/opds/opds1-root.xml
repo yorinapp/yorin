@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms/" xmlns:opds="http://opds-spec.org/2010/catalog" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">
+  <id>urn:uuid:5b0f2c1e-0000-4000-8000-000000000001</id>
+  <title>Example Library</title>
+  <updated>2026-12-01T09:00:00Z</updated>
+  <author><name>Example Library</name><uri>https://books.example</uri></author>
+  <link rel="self" href="/opds/" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
+  <link rel="start" href="/opds/" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
+  <link rel="search" href="search.xml" type="application/opensearchdescription+xml" title="Search the library"/>
+  <entry>
+    <id>urn:uuid:5b0f2c1e-0000-4000-8000-000000000011</id>
+    <title>New books</title>
+    <updated>2026-12-01T09:00:00Z</updated>
+    <content type="text">The latest additions to the library.</content>
+    <link rel="http://opds-spec.org/sort/new" href="new?page=1" type="application/atom+xml;profile=opds-catalog;kind=acquisition"/>
+  </entry>
+  <entry>
+    <id>urn:uuid:5b0f2c1e-0000-4000-8000-000000000012</id>
+    <title>Popular</title>
+    <updated>2026-12-01T09:00:00Z</updated>
+    <summary>Most downloaded this month.</summary>
+    <link rel="http://opds-spec.org/sort/popular" href="/opds/popular" type="application/atom+xml;profile=opds-catalog;kind=acquisition"/>
+    <link rel="alternate" href="/popular.html" type="text/html"/>
+  </entry>
+  <entry>
+    <id>urn:uuid:5b0f2c1e-0000-4000-8000-000000000013</id>
+    <title>Authors</title>
+    <updated>2026-12-01T09:00:00Z</updated>
+    <content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml"><p>Browse by <em>author</em>.</p><p>A to Z.</p></div></content>
+    <link rel="subsection" href="../opds/authors/" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
+  </entry>
+  <entry>
+    <id>urn:uuid:5b0f2c1e-0000-4000-8000-000000000014</id>
+    <title>Help (a web page, not a catalog)</title>
+    <updated>2026-12-01T09:00:00Z</updated>
+    <link rel="alternate" href="/help.html" type="text/html"/>
+  </entry>
+</feed>

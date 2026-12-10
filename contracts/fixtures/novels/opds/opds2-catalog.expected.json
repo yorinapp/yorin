@@ -1,0 +1,78 @@
+{
+  "fetchedFrom": "https://books.example/opds2/",
+  "feed": {
+    "title": "Example Library (OPDS 2)",
+    "navigation": [
+      {
+        "title": "New books",
+        "href": "https://books.example/opds2/new?page=1",
+        "summary": null
+      },
+      {
+        "title": "Authors",
+        "href": "https://books.example/opds2/authors/",
+        "summary": null
+      }
+    ],
+    "publications": [],
+    "groups": [
+      {
+        "title": "Recently added",
+        "href": "https://books.example/opds2/new?page=1",
+        "navigation": [],
+        "publications": [
+          {
+            "id": "urn:uuid:7d3a0000-0000-4000-8000-000000000201",
+            "title": "A Map of Quiet Rooms",
+            "authors": [
+              "Ines Varga"
+            ],
+            "summary": "Twelve rooms, one house, no doors that stay put.",
+            "language": "en",
+            "cover": "https://books.example/covers/201.jpg",
+            "thumbnail": "https://books.example/covers/201-small.jpg",
+            "acquisitions": [
+              {
+                "href": "https://books.example/files/201.epub",
+                "type": "application/epub+zip"
+              }
+            ]
+          },
+          {
+            "id": "urn:uuid:7d3a0000-0000-4000-8000-000000000202",
+            "title": "Winter Almanac",
+            "authors": [],
+            "summary": null,
+            "language": null,
+            "cover": null,
+            "thumbnail": null,
+            "acquisitions": [
+              {
+                "href": "https://books.example/files/202.pdf",
+                "type": "application/pdf"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Browse",
+        "href": null,
+        "navigation": [
+          {
+            "title": "By language",
+            "href": "https://books.example/opds2/languages",
+            "summary": null
+          }
+        ],
+        "publications": []
+      }
+    ],
+    "next": null,
+    "previous": null,
+    "search": {
+      "description": null,
+      "template": "https://books.example/opds2/search{?query}"
+    }
+  }
+}

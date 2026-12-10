@@ -4,6 +4,7 @@ import SwiftUI
 enum RecentsOptionKeys {
     static let historyGrouping = "group_chapters_history_type"
     static let collapseHistory = "collapse_group_history"
+    static let updatesGrouping = "group_chapters_updates_type"
     static let collapseUpdates = "group_chapters_updates"
     static let showReadInAll = "show_read_in_all_recents"
     static let sortFetchedTime = "sort_fetched_time"
@@ -36,6 +37,7 @@ struct RecentsOptionsSheet: View {
     let clearHistory: () -> Void
 
     @AppStorage(RecentsOptionKeys.historyGrouping) private var historyGrouping: RecentsHistoryGrouping = .byDay
+    @AppStorage(RecentsOptionKeys.updatesGrouping) private var updatesGrouping: RecentsHistoryGrouping = .byDay
     @AppStorage(RecentsOptionKeys.collapseHistory) private var collapseHistory = true
     @AppStorage(RecentsOptionKeys.collapseUpdates) private var collapseUpdates = true
     @AppStorage(RecentsOptionKeys.showReadInAll) private var showReadInAll = false
@@ -117,6 +119,9 @@ struct RecentsOptionsSheet: View {
 
     private var updates: some View {
         Section {
+            Picker("Group chapters", selection: $updatesGrouping) {
+                ForEach(RecentsHistoryGrouping.allCases) { Text($0.title).tag($0) }
+            }
             Toggle("Show updated time", isOn: $showUpdatedTime)
             Toggle("Sort by fetched time", isOn: $sortFetchedTime)
             Toggle("Collapse grouped chapters", isOn: $collapseUpdates)

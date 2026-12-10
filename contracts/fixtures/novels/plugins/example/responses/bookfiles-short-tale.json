@@ -1,0 +1,97 @@
+{
+  "files": [
+    {
+      "url": "https://files.example.org/books/short-tale.epub",
+      "format": " EPUB ",
+      "name": "  A Short Tale.epub  ",
+      "size": 48213,
+      "headers": {
+        "X-Token": "t-123",
+        "Accept": "application/epub+zip",
+        "Cookie": "session=1",
+        "host": "files.example.org",
+        "Content-Length": "5",
+        "X-Number": 5,
+        "Bad Name": "v",
+        "X-Split": "a\r\nb"
+      }
+    },
+    {
+      "url": "/files/short-tale.pdf",
+      "format": "pdf",
+      "name": "../../books/short-tale.pdf",
+      "size": 1024.5,
+      "headers": [
+        "X-A",
+        "1"
+      ]
+    },
+    {
+      "url": "//cdn.example.org/short-tale-illustrated.epub",
+      "format": "epub",
+      "name": "The Very Long Title of a Short Tale, The Very Long Title of a Short Tale, The Very Long Title of a Short Tale, The Very Long Title of a Short Tale, The Very Long Title of a Short Tale, The Very Long Title of a Short Tale, The Very Long Title of a Short Tale, The Very Long Title of a Short Tale, .epub",
+      "size": -1
+    },
+    {
+      "url": "downloads/short-tale-print.pdf?edition=2",
+      "format": "Pdf",
+      "name": "///",
+      "size": "2048",
+      "headers": {
+        "Cookie": "only=this"
+      }
+    },
+    {
+      "url": "HTTPS://Files.Example.ORG/books/short-tale.epub",
+      "format": "pdf",
+      "name": "duplicate url"
+    },
+    {
+      "url": "https://files.example.org/books/short-tale.mobi",
+      "format": "mobi"
+    },
+    {
+      "url": "ftp://files.example.org/books/short-tale.epub",
+      "format": "epub"
+    },
+    {
+      "url": "javascript:alert(1)",
+      "format": "epub"
+    },
+    {
+      "url": "data:application/pdf;base64,JVBERi0=",
+      "format": "pdf"
+    },
+    {
+      "format": "epub",
+      "name": "no url"
+    },
+    {
+      "url": "https://files.example.org/books/no-format.epub"
+    },
+    {
+      "url": 42,
+      "format": "epub"
+    },
+    "https://files.example.org/books/a-string.epub",
+    null,
+    {
+      "url": "https://files.example.org/books/short-tale-kepub.epub",
+      "format": "kepub"
+    },
+    {
+      "url": "https://files.example.org/books/short-tale.fb2.zip",
+      "format": " FB2.Zip ",
+      "name": "Short Tale.fb2.zip"
+    },
+    {
+      "url": "https://files.example.org/books/short-tale.cbz",
+      "format": 5
+    },
+    {
+      "url": "https://files.example.org/books/big.pdf",
+      "format": "pdf",
+      "size": 9007199254740993
+    }
+  ]
+}

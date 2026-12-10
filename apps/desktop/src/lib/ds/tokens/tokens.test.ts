@@ -65,5 +65,7 @@ describe('theme variables', () => {
     expect(v['mode-manga']).toBe('#FFC27A');
     expect(v['mode-anime']).toBe('#FF375F');
     expect(v['mode-movies']).toBe('#FF9F0A');
+    expect(v['mode-novels']).toBe('#FFC27A');
+    expect(themeVars(resolvePalette('yorin', false), 'light')['mode-novels-text']).toBe('#8A5200');
   });
 });

@@ -1,0 +1,85 @@
+{
+  "_doc": "File cache `<app cache>/novels/details/<novel id>.json`, not in backups. Linked: fresh under ttlDays, then stale (shown, refreshed in the background); an entry for another catalog/id is missing. No link: a remembered 'no match' is fresh for noMatchTtlDays. `details` is `<catalog>:<id>` or null for 'no match'.",
+  "ttlDays": 30,
+  "noMatchTtlDays": 1,
+  "cases": [
+    {
+      "name": "nothing cached",
+      "link": "openlibrary:OL1W:auto",
+      "entry": null,
+      "expected": "missing"
+    },
+    {
+      "name": "linked, yesterday",
+      "link": "openlibrary:OL1W:auto",
+      "entry": {
+        "details": "openlibrary:OL1W",
+        "ageHours": 24
+      },
+      "expected": "fresh"
+    },
+    {
+      "name": "linked, 29 days",
+      "link": "openlibrary:OL1W:manual",
+      "entry": {
+        "details": "openlibrary:OL1W",
+        "ageHours": 696
+      },
+      "expected": "fresh"
+    },
+    {
+      "name": "linked, 31 days",
+      "link": "openlibrary:OL1W:manual",
+      "entry": {
+        "details": "openlibrary:OL1W",
+        "ageHours": 744
+      },
+      "expected": "stale"
+    },
+    {
+      "name": "the link changed since",
+      "link": "googlebooks:gb1:manual",
+      "entry": {
+        "details": "openlibrary:OL1W",
+        "ageHours": 1
+      },
+      "expected": "missing"
+    },
+    {
+      "name": "linked but only a 'no match' is cached",
+      "link": "anilist:5:auto",
+      "entry": {
+        "details": null,
+        "ageHours": 1
+      },
+      "expected": "missing"
+    },
+    {
+      "name": "no link, no match remembered an hour ago",
+      "link": null,
+      "entry": {
+        "details": null,
+        "ageHours": 1
+      },
+      "expected": "fresh"
+    },
+    {
+      "name": "no link, no match remembered two days ago: search again",
+      "link": null,
+      "entry": {
+        "details": null,
+        "ageHours": 48
+      },
+      "expected": "missing"
+    },
+    {
+      "name": "no link, details cached for a link that was removed",
+      "link": null,
+      "entry": {
+        "details": "anilist:5",
+        "ageHours": 1
+      },
+      "expected": "missing"
+    }
+  ]
+}

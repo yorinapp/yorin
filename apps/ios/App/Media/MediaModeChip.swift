@@ -33,7 +33,7 @@ struct MediaModeChip: View {
         .menuOrder(.fixed)
         .tint(.primary)
         .accessibilityLabel("Mode, \(store.mode.title)")
-        .accessibilityHint("Switches between Manga, Anime and Movies & TV")
+        .accessibilityHint("Switches between the sections that are turned on")
         .task(id: store.libraryVersion) { await refreshCounts() }
         .sheet(isPresented: $managing) {
             NavigationStack { ManageModesView() }
@@ -45,7 +45,7 @@ struct MediaModeChip: View {
     private var label: some View {
         HStack(spacing: 5) {
             Image(systemName: store.mode.systemImage)
-                .foregroundStyle(store.mode.tint)
+                .foregroundStyle(store.mode.textTint)
                 .contentTransition(.symbolEffect(.replace))
             Text(store.mode.title)
                 .font(.subheadline.weight(.semibold))
@@ -66,7 +66,8 @@ struct MediaModeChip: View {
         async let manga = await (try? database.library().count) ?? 0
         async let anime = await (try? database.mediaLibrary(kinds: MediaMode.anime.kinds).count) ?? 0
         async let movies = await (try? database.mediaLibrary(kinds: MediaMode.moviesTV.kinds).count) ?? 0
-        store.library = await [.manga: manga, .anime: anime, .moviesTV: movies]
+        async let novels = await (try? database.novelLibrary().count) ?? 0
+        store.library = await [.manga: manga, .anime: anime, .moviesTV: movies, .novels: novels]
     }
 }
 
@@ -91,13 +92,14 @@ struct ManageModesView: View {
         List {
             Section {
                 FeatureSwitchRow(feature: .media)
+                FeatureSwitchRow(feature: .novels)
             } footer: {
-                Text("Off: \(Brand.name) is a manga app again. Your anime and shows stay in the library.")
+                Text("Off: \(Brand.name) leaves out that section. What you added stays in the library.")
             }
             .themedRows()
-            if store.featureEnabled {
+            if store.chipEnabled {
                 Section("Show in the chip") {
-                    ForEach(MediaMode.allCases) { mode in
+                    ForEach(MediaMode.allCases.filter { store.isAvailable($0) }) { mode in
                         Toggle(isOn: Binding {
                             !store.hiddenModes.contains(mode)
                         } set: { shown in
@@ -146,7 +148,7 @@ private struct MediaModeToolbar: ViewModifier {
 
     func body(content: Content) -> some View {
         // The iPad sidebar has the segment instead.
-        if enabled, store.featureEnabled, !AdaptiveLayout.isPadRegular(sizeClass) {
+        if enabled, store.chipEnabled, !AdaptiveLayout.isPadRegular(sizeClass) {
             content.toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     MediaModeChip()

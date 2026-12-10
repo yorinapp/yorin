@@ -1,0 +1,424 @@
+{
+ "version": 1,
+ "cases": [
+  {
+   "file": "blockquote-hr.html",
+   "blocks": [
+    {
+     "index": 0,
+     "tag": "p",
+     "text": "Before.",
+     "html": "Before."
+    },
+    {
+     "index": 1,
+     "tag": "blockquote",
+     "text": "Quoted para one.",
+     "html": "Quoted para one."
+    },
+    {
+     "index": 2,
+     "tag": "blockquote",
+     "text": "Quoted para two\nwith a break.",
+     "html": "Quoted para two<br>with a break."
+    },
+    {
+     "index": 3,
+     "tag": "blockquote",
+     "text": "Bare quote text",
+     "html": "Bare quote text"
+    },
+    {
+     "index": 4,
+     "tag": "hr",
+     "text": "",
+     "html": ""
+    },
+    {
+     "index": 5,
+     "tag": "hr",
+     "text": "",
+     "html": ""
+    },
+    {
+     "index": 6,
+     "tag": "p",
+     "text": "After the rules.",
+     "html": "After the rules."
+    }
+   ]
+  },
+  {
+   "file": "boilerplate.html",
+   "blocks": [
+    {
+     "index": 0,
+     "tag": "p",
+     "text": "The gate opened. Translator: this line is part of a sentence and stays.",
+     "html": "The gate opened. Translator: this line is part of a sentence and stays."
+    },
+    {
+     "index": 1,
+     "tag": "h2",
+     "text": "Table of Contents",
+     "html": "Table of Contents"
+    },
+    {
+     "index": 2,
+     "tag": "p",
+     "text": "We went to the previous chapter of our lives.",
+     "html": "We went to the previous chapter of our lives."
+    }
+   ]
+  },
+  {
+   "file": "div-soup-br.html",
+   "blocks": [
+    {
+     "index": 0,
+     "tag": "p",
+     "text": "First line of the scene.",
+     "html": "First line of the scene."
+    },
+    {
+     "index": 1,
+     "tag": "p",
+     "text": "Second line, same div.",
+     "html": "Second line, same div."
+    },
+    {
+     "index": 2,
+     "tag": "p",
+     "text": "A nested div paragraph.",
+     "html": "A nested div paragraph."
+    },
+    {
+     "index": 3,
+     "tag": "p",
+     "text": "trailing text",
+     "html": "trailing text"
+    },
+    {
+     "index": 4,
+     "tag": "p",
+     "text": "span text",
+     "html": "span text"
+    },
+    {
+     "index": 5,
+     "tag": "p",
+     "text": "A real paragraph with\na soft line break.",
+     "html": "A real paragraph with<br>a soft line break."
+    }
+   ]
+  },
+  {
+   "file": "headings.html",
+   "blocks": [
+    {
+     "index": 0,
+     "tag": "h1",
+     "text": "Chapter 48",
+     "html": "Chapter 48"
+    },
+    {
+     "index": 1,
+     "tag": "h2",
+     "text": "The Title of the Chapter",
+     "html": "The <em>Title</em> of the Chapter"
+    },
+    {
+     "index": 2,
+     "tag": "p",
+     "text": "Text.",
+     "html": "Text."
+    },
+    {
+     "index": 3,
+     "tag": "h4",
+     "text": "Previous Chapter",
+     "html": "Previous Chapter"
+    },
+    {
+     "index": 4,
+     "tag": "h6",
+     "text": "Small heading",
+     "html": "Small heading"
+    }
+   ]
+  },
+  {
+   "file": "images.html",
+   "baseUrl": "https://novels.example/book/ch1/",
+   "blocks": [
+    {
+     "index": 0,
+     "tag": "p",
+     "text": "Before the picture.",
+     "html": "Before the picture."
+    },
+    {
+     "index": 1,
+     "tag": "img",
+     "text": "",
+     "html": "<img src=\"https://novels.example/book/ch1/images/map.png\" alt=\"Map of the valley\">",
+     "src": "https://novels.example/book/ch1/images/map.png",
+     "alt": "Map of the valley"
+    },
+    {
+     "index": 2,
+     "tag": "img",
+     "text": "",
+     "html": "<img src=\"https://cdn.example/pic.jpg\" alt=\"\">",
+     "src": "https://cdn.example/pic.jpg",
+     "alt": ""
+    },
+    {
+     "index": 3,
+     "tag": "img",
+     "text": "",
+     "html": "<img src=\"https://novels.example/abs/cover.jpg\" alt=\"\">",
+     "src": "https://novels.example/abs/cover.jpg",
+     "alt": ""
+    },
+    {
+     "index": 4,
+     "tag": "img",
+     "text": "",
+     "html": "<img src=\"data:image/gif;base64,R0lGODlhAQABAAAAACw=\" alt=\"dot\">",
+     "src": "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
+     "alt": "dot"
+    },
+    {
+     "index": 5,
+     "tag": "p",
+     "text": "After.",
+     "html": "After."
+    }
+   ]
+  },
+  {
+   "file": "lists.html",
+   "blocks": [
+    {
+     "index": 0,
+     "tag": "li",
+     "text": "First",
+     "html": "First",
+     "marker": "•"
+    },
+    {
+     "index": 1,
+     "tag": "li",
+     "text": "Second item",
+     "html": "Second <em>item</em>",
+     "marker": "•"
+    },
+    {
+     "index": 2,
+     "tag": "li",
+     "text": "Para one",
+     "html": "Para one",
+     "marker": "•"
+    },
+    {
+     "index": 3,
+     "tag": "li",
+     "text": "Para two",
+     "html": "Para two",
+     "marker": ""
+    },
+    {
+     "index": 4,
+     "tag": "li",
+     "text": "Three",
+     "html": "Three",
+     "marker": "3."
+    },
+    {
+     "index": 5,
+     "tag": "li",
+     "text": "Four",
+     "html": "Four",
+     "marker": "4."
+    },
+    {
+     "index": 6,
+     "tag": "li",
+     "text": "Nested bullet",
+     "html": "Nested bullet",
+     "marker": "•"
+    },
+    {
+     "index": 7,
+     "tag": "li",
+     "text": "One",
+     "html": "One",
+     "marker": "1."
+    }
+   ]
+  },
+  {
+   "file": "nested-spans.html",
+   "blocks": [
+    {
+     "index": 0,
+     "tag": "p",
+     "text": "Hello there, old friend of mine.",
+     "html": "Hello <em>there</em>, <strong><i>old</i> friend</strong> of mine."
+    },
+    {
+     "index": 1,
+     "tag": "p",
+     "text": "H2O and E=mc2, under struck small bold",
+     "html": "H<sub>2</sub>O and E=mc<sup>2</sup>, <u>under</u> <s>struck</s> <small>small</small> <b>bold</b>"
+    },
+    {
+     "index": 2,
+     "tag": "p",
+     "text": "leading and trailing spaces",
+     "html": "<em>leading and trailing </em>spaces"
+    }
+   ]
+  },
+  {
+   "file": "plain-paragraphs.html",
+   "blocks": [
+    {
+     "index": 0,
+     "tag": "p",
+     "text": "The lamp was still lit when she came home.",
+     "html": "The lamp was still lit when she came home."
+    },
+    {
+     "index": 1,
+     "tag": "p",
+     "text": "It had burned all night.",
+     "html": "It had burned all night."
+    },
+    {
+     "index": 2,
+     "tag": "p",
+     "text": "Café & tea <3",
+     "html": "Café &amp; tea &lt;3"
+    },
+    {
+     "index": 3,
+     "tag": "p",
+     "text": "Café (decomposed accent)",
+     "html": "Café (decomposed accent)"
+    }
+   ]
+  },
+  {
+   "file": "ruby.html",
+   "blocks": [
+    {
+     "index": 0,
+     "tag": "p",
+     "text": "漢(かん)字じを読む。",
+     "html": "<ruby>漢<rp>(</rp><rt>かん</rt><rp>)</rp></ruby><ruby>字<rt>じ</rt></ruby>を読む。"
+    },
+    {
+     "index": 1,
+     "tag": "p",
+     "text": "日本語の段落です。",
+     "html": "日本語の段落です。",
+     "dir": "ltr",
+     "lang": "ja"
+    }
+   ]
+  },
+  {
+   "file": "scripts-styles.html",
+   "blocks": [
+    {
+     "index": 0,
+     "tag": "p",
+     "text": "Visible text stays.",
+     "html": "Visible text stays."
+    },
+    {
+     "index": 1,
+     "tag": "p",
+     "text": "bad link and outside and inside and mail.",
+     "html": "bad link and <span class=\"ext\" data-href=\"https://elsewhere.example/a?b=1&amp;c=2\">outside</span> and <a href=\"ch2.xhtml#n1\">inside</a> and <span class=\"ext\" data-href=\"mailto:a@b.example\">mail</span>."
+    },
+    {
+     "index": 2,
+     "tag": "p",
+     "text": "after controls",
+     "html": "after controls"
+    }
+   ]
+  },
+  {
+   "file": "tables.html",
+   "blocks": [
+    {
+     "index": 0,
+     "tag": "p",
+     "text": "Name | Level | Class",
+     "html": "Name | Level | Class"
+    },
+    {
+     "index": 1,
+     "tag": "p",
+     "text": "Aria | 12 | Mage",
+     "html": "Aria | 12 | <em>Mage</em>"
+    },
+    {
+     "index": 2,
+     "tag": "p",
+     "text": "9",
+     "html": "9"
+    },
+    {
+     "index": 3,
+     "tag": "p",
+     "text": "Bo Lin | 7",
+     "html": "Bo Lin | 7"
+    },
+    {
+     "index": 4,
+     "tag": "p",
+     "text": "After the table.",
+     "html": "After the table."
+    }
+   ]
+  },
+  {
+   "file": "unicode-whitespace.html",
+   "blocks": [
+    {
+     "index": 0,
+     "tag": "p",
+     "text": "Zerowidth space, tabs and newlines collapse.",
+     "html": "Zerowidth space, tabs and newlines collapse."
+    },
+    {
+     "index": 1,
+     "tag": "p",
+     "text": "emoji 👩‍🚀 and 𝒳 surrogate pairs",
+     "html": "emoji 👩‍🚀 and 𝒳 surrogate pairs"
+    },
+    {
+     "index": 2,
+     "tag": "p",
+     "text": "مرحبا بالعالم",
+     "html": "مرحبا بالعالم",
+     "dir": "rtl",
+     "lang": "ar"
+    },
+    {
+     "index": 3,
+     "tag": "p",
+     "text": "Back to English",
+     "html": "Back to English",
+     "dir": "ltr",
+     "lang": "en"
+    }
+   ]
+  }
+ ]
+}

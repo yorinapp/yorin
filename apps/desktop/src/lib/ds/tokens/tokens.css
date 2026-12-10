@@ -109,14 +109,21 @@
   --sys-brown: #A2845E;
   --sys-gray: #8E8E93;
   --mode-manga: #3436A0;
+  --mode-manga-text: #3436A0;
   --mode-manga-glow: #3436A0;
   --mode-manga-on: #FFFFFF;
   --mode-anime: #FF2D55;
+  --mode-anime-text: #FF2D55;
   --mode-anime-glow: #FF5C8A;
   --mode-anime-on: #FFFFFF;
   --mode-movies: #F28A00;
+  --mode-movies-text: #F28A00;
   --mode-movies-glow: #FFB547;
   --mode-movies-on: #FFFFFF;
+  --mode-novels: #FFC27A;
+  --mode-novels-text: #8A5200;
+  --mode-novels-glow: #FFD49C;
+  --mode-novels-on: #1A1208;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
@@ -159,13 +166,20 @@
     --sys-brown: #AC8E68;
     --sys-gray: #98989D;
     --mode-manga: #FFC27A;
+    --mode-manga-text: #FFC27A;
     --mode-manga-glow: #FFC27A;
     --mode-manga-on: #1E1F55;
     --mode-anime: #FF375F;
+    --mode-anime-text: #FF375F;
     --mode-anime-glow: #FF5C8A;
     --mode-anime-on: #FFFFFF;
     --mode-movies: #FF9F0A;
+    --mode-movies-text: #FF9F0A;
     --mode-movies-glow: #FFB547;
     --mode-movies-on: #FFFFFF;
+    --mode-novels: #FFC27A;
+    --mode-novels-text: #FFC27A;
+    --mode-novels-glow: #FFD49C;
+    --mode-novels-on: #1A1208;
   }
 }

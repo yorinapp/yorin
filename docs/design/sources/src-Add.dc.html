@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>iOS add any link</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FFC27A}a:hover{color:#ffd7a6}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:390px;height:1180px;overflow:hidden;position:relative;background:#101014;color:#F2F2F5;font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column">
+  <div style="height:12px;flex:none"></div>
+  <div style="width:36px;height:5px;border-radius:3px;background:#3a3842;margin:0 auto"></div>
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px 0 20px">
+    <div style="font-size:22px;font-weight:700">Add</div>
+    <button aria-label="Close" style="width:34px;height:34px;border-radius:17px;border:0;background:#1f1d26;color:#E4E4EA;display:flex;align-items:center;justify-content:center">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+
+  <div style="margin:14px 20px 0;min-height:44px;border-radius:12px;background:#1f1d26;border:1px solid rgba(255,194,122,.45);display:flex;align-items:center;gap:8px;padding:0 12px;font-size:14px;color:#E4E4EA">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8e8e96" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></svg>
+    <span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">https://example.org/manga/index.min.json</span>
+  </div>
+  <div style="margin:0 20px;padding-top:8px;font-size:12px;color:#8e8e96;line-height:1.4">One box for everything: repos, add-ons, plugin lists and servers. Yorin works out what the link is.</div>
+
+  <div style="margin:16px 16px 0;border-radius:18px;background:#1a1920;padding:14px">
+    <div style="display:flex;align-items:center;gap:12px">
+      <span style="width:46px;height:46px;flex:none;border-radius:12px;background:#b04a6b;color:#fff;font-size:19px;font-weight:800;display:flex;align-items:center;justify-content:center">E</span>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:17px;font-weight:700">Example Repo</div>
+        <div style="font-size:12px;color:#A6A6AE;margin-top:2px">Manga repo · 142 sources</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px;margin-top:12px;flex-wrap:wrap">
+      <span style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:5px 9px;border-radius:10px;background:rgba(62,207,142,.14);color:#7fe0b4">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Signed</span>
+      <span style="font-size:12px;font-weight:600;padding:5px 9px;border-radius:10px;background:#26242e;color:#C9C9D1">Works on iPhone</span>
+      <span style="font-size:12px;font-weight:600;padding:5px 9px;border-radius:10px;background:#26242e;color:#C9C9D1">Updated 2 days ago</span>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:20px 20px 8px">
+    <span style="font-size:12px;font-weight:600;letter-spacing:.06em;color:#8e8e96">PICK WHAT TO INSTALL</span>
+    <span style="font-size:13px;color:#FFC27A;font-weight:600">Select all 18</span>
+  </div>
+  <div style="display:flex;gap:6px;padding:0 20px 10px">
+    <span style="font-size:13px;font-weight:600;padding:7px 12px;border-radius:16px;background:#F2F2F5;color:#101014">English 11</span>
+    <span style="font-size:13px;font-weight:600;padding:7px 12px;border-radius:16px;background:#F2F2F5;color:#101014">Japanese 7</span>
+    <span style="font-size:13px;font-weight:500;padding:7px 12px;border-radius:16px;background:#1f1d26">+ 14 languages</span>
+  </div>
+  <div style="margin:0 16px;border-radius:16px;background:#1a1920;overflow:hidden">
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+      <div style="display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid rgba(255,255,255,.06)">
+        <span style="width:24px;height:24px;flex:none;border-radius:12px;background:{{r.checkBg}};border:2px solid {{r.checkBorder}};box-sizing:border-box;display:flex;align-items:center;justify-content:center">
+          <sc-if value="{{r.on}}" hint-placeholder-val="{{ true }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1A1208" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></sc-if>
+        </span>
+        <span style="width:36px;height:36px;flex:none;border-radius:10px;background:{{r.color}};color:#fff;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center">{{r.mono}}</span>
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;align-items:center;gap:6px">
+            <span style="font-size:15px;font-weight:600">{{r.name}}</span>
+            <sc-if value="{{r.popular}}" hint-placeholder-val="{{ false }}"><span style="font-size:10px;font-weight:700;letter-spacing:.04em;padding:2px 6px;border-radius:6px;background:rgba(255,194,122,.16);color:#FFC27A">POPULAR</span></sc-if>
+          </div>
+          <div style="font-size:12px;color:#A6A6AE;margin-top:2px">{{r.meta}}</div>
+        </div>
+      </div>
+    </sc-for>
+    <div style="padding:12px 14px;font-size:14px;color:#A6A6AE;display:flex;justify-content:space-between"><span>12 more in these languages</span><span style="color:#6e6e76">›</span></div>
+  </div>
+
+  <div style="padding:20px 20px 8px;font-size:12px;font-weight:600;letter-spacing:.06em;color:#8e8e96">THE SAME BOX ALSO TAKES</div>
+  <div style="display:flex;flex-wrap:wrap;gap:6px;padding:0 20px">
+    <sc-for list="{{kinds}}" as="k" hint-placeholder-count="7">
+      <span style="font-size:12px;font-weight:500;padding:6px 10px;border-radius:10px;background:#1a1920;color:#C9C9D1">{{k}}</span>
+    </sc-for>
+  </div>
+
+  <div style="position:absolute;left:0;right:0;bottom:0;padding:14px 16px 34px;background:linear-gradient(to bottom,rgba(16,16,20,0),#101014 30%);display:flex;flex-direction:column;gap:8px">
+    <button style="height:52px;border:0;border-radius:26px;background:#FFC27A;color:#1A1208;font-size:16px;font-weight:700">Add repo and install 3</button>
+    <button style="height:40px;border:0;border-radius:20px;background:transparent;color:#E4E4EA;font-size:14px;font-weight:600">Only add the repo</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+renderVals() {
+const on = { on: true, checkBg: '#FFC27A', checkBorder: '#FFC27A' };
+const off = { on: false, checkBg: 'transparent', checkBorder: '#4a4854' };
+return {
+rows: [
+{ ...on, mono: 'M', color: '#7a4ab0', name: 'Moonlit Manga', popular: true, meta: 'English · 18k titles' },
+{ ...on, mono: 'K', color: '#b0784a', name: 'Kumo Reader', popular: true, meta: 'Japanese · 9k titles' },
+{ ...on, mono: 'P', color: '#4a8ab0', name: 'Paper Lantern', popular: true, meta: 'English · 6k titles' },
+{ ...off, mono: 'T', color: '#5a6b4a', name: 'Tidewater Comics', popular: false, meta: 'English · 2k titles' },
+{ ...off, mono: 'Y', color: '#8a4a5a', name: 'Yoru Scans', popular: false, meta: 'Japanese · 1k titles' },
+{ ...off, mono: 'B', color: '#4a5ab0', name: 'Blue Hour', popular: false, meta: 'English · 900 titles' }
+],
+kinds: ['Anime and movie repos', 'Stremio add-ons', 'Aidoku lists', 'Novel plugin lists', 'OPDS book servers', 'Jellyfin', 'Suwayomi']
+};
+}
+}
+</script>
+</body>
+</html>

@@ -44,6 +44,33 @@ describe('settings schema', () => {
   });
 });
 
+describe('novels settings', () => {
+  it('keeps the other modes of a stored value that has no novels yet, and starts it off', () => {
+    const s = sanitize({ enabledModes: { manga: true, anime: false, movies: true }, mode: 'manga' });
+    expect(s.enabledModes).toEqual({ manga: true, anime: false, movies: true, novels: false });
+    expect(
+      sanitize({ enabledModes: { manga: false, anime: false, movies: false, novels: true }, mode: 'novels' })
+        .mode,
+    ).toBe('novels');
+    expect(defaults.enabledModes.novels).toBe(false);
+  });
+
+  it('sanitises the reader look field by field', () => {
+    expect(sanitize({}).novels).toEqual(defaults.novels);
+    const s = sanitize({
+      novels: { theme: 'sepia', fontSize: 99, lineSpacing: 1.62, margin: 'xl', justify: true, extra: 1 },
+    });
+    expect(s.novels.theme).toBe('sepia');
+    expect(s.novels.fontSize).toBe(40);
+    expect(s.novels.lineSpacing).toBe(1.6);
+    // The old keys read as the new ones: a bad margin keeps the default, `justify` is `align`.
+    expect(s.novels.marginH).toBe(defaults.novels.marginH);
+    expect(s.novels.align).toBe('justify');
+    expect('extra' in s.novels).toBe(false);
+    expect('justify' in s.novels).toBe(false);
+  });
+});
+
 describe('reader settings group', () => {
   it('defaults when missing and keeps valid fields one by one', () => {
     expect(sanitize({}).reader).toEqual(defaults.reader);

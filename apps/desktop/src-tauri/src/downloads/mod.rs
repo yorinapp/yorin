@@ -182,7 +182,11 @@ impl Downloads {
         let row = ddb::get(&self.conn(), id)?;
         if let Some(d) = row {
             let root = self.root();
-            if let Some(p) = &d.path {
+            if d.kind == "novel" {
+                // A novel chapter's HTML lives under `<app data>/novels/downloads`, not in the downloads folder.
+                let dir = self.data_dir.join("novels").join("downloads");
+                let _ = yorin_novel::service::delete_download(&self.db, &dir, d.target_id);
+            } else if let Some(p) = &d.path {
                 let path = root.join(p);
                 if d.kind == "chapter" {
                     let _ = std::fs::remove_dir_all(cbz::staging_dir(&path));
@@ -361,7 +365,9 @@ fn finish_item<R: Runtime>(
     let notify = dl.prefs.get().notifications.downloads;
     let title = if notify {
         let conn = dl.conn();
-        let kind = if row.kind == "chapter" {
+        let kind = if row.kind == "novel" {
+            None
+        } else if row.kind == "chapter" {
             Some("manga")
         } else {
             conn.query_row("SELECT kind FROM media WHERE _id = ?1", [row.owner_id], |r| {
@@ -431,11 +437,55 @@ async fn run_item<R: Runtime>(
             let manga = app.state::<Arc<MangaState>>().inner().clone();
             run_chapter(app, dl, &manga, &row, cancel).await
         }
+        "novel" => {
+            let novels = app.state::<Arc<crate::novels::NovelsState>>().inner().clone();
+            run_novel(dl, &novels, &row).await
+        }
         _ => {
             let media = app.state::<Arc<MediaState>>().inner().clone();
             run_episode(app, dl, &media, &row, cancel).await
         }
     }
+}
+
+// MARK: novel chapters
+
+/// A novel chapter: the plugin's raw HTML, saved under `<app data>/novels/downloads` (small, so one step; Pause and
+/// Cancel stop it at once because the whole task is raced against the flag).
+async fn run_novel(
+    dl: &Downloads,
+    novels: &Arc<crate::novels::NovelsState>,
+    row: &ddb::DownloadRow,
+) -> Result<(u64, Option<String>), AppError> {
+    let source = mdb_source_of_novel(novels, row.target_id);
+    let saved =
+        yorin_novel::service::download_chapter(&novels.db, &novels.manager, &novels.downloads_dir(), row.target_id)
+            .await
+            .map_err(|e| novels.error(source, e))
+            .map_err(check_in_message)?;
+    ddb::set_path(&dl.conn(), row.id, &saved.relative)?;
+    Ok((saved.bytes, None))
+}
+
+/// A failed download keeps only its message, so a browser check names its address there: the novel's page reads it
+/// back for "Pass the check" (`checkInDownloadError` in `src/lib/novels/challenge.ts`).
+fn check_in_message(e: AppError) -> AppError {
+    match e {
+        AppError::Challenge { host, url } if !url.is_empty() => {
+            AppError::Source(format!("{host} is showing a Cloudflare check. Pass it at {url}"))
+        }
+        other => other,
+    }
+}
+
+fn mdb_source_of_novel(novels: &crate::novels::NovelsState, chapter_id: i64) -> i64 {
+    let conn = novels.conn();
+    yorin_db::novels::chapter(&conn, chapter_id)
+        .ok()
+        .flatten()
+        .and_then(|c| yorin_db::novels::novel(&conn, c.novel_id).ok().flatten())
+        .map(|n| n.source_id)
+        .unwrap_or_default()
 }
 
 // MARK: chapters
@@ -942,6 +992,11 @@ async fn new_plan(
 /// "Delete after reading": a chapter just marked read loses its download.
 pub fn chapter_finished<R: Runtime>(app: &AppHandle<R>, chapter_id: i64) {
     consumed(app, "chapter", chapter_id, |p| p.delete_after_reading);
+}
+
+/// "Delete after reading" for a novel chapter just marked read.
+pub fn novel_chapter_finished<R: Runtime>(app: &AppHandle<R>, chapter_id: i64) {
+    consumed(app, "novel", chapter_id, |p| p.delete_after_reading);
 }
 
 /// "Delete after watching" (iOS): an episode that reached the watched mark loses its download once the player

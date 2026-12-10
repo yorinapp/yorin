@@ -8,6 +8,7 @@ import eu.kanade.tachiyomi.ui.base.delegate.SecureActivityDelegateImpl
 import eu.kanade.tachiyomi.ui.base.delegate.ThemingDelegate
 import eu.kanade.tachiyomi.ui.base.delegate.ThemingDelegateImpl
 import eu.kanade.tachiyomi.util.system.prepareTabletUiContext
+import eu.kanade.tachiyomi.util.system.prepareTvContext
 import mihon.app.di.appGraph
 
 open class BaseActivity :
@@ -17,7 +18,7 @@ open class BaseActivity :
 
     override fun attachBaseContext(newBase: Context) {
         val uiPreferences = newBase.appGraph.uiPreferences
-        super.attachBaseContext(newBase.prepareTabletUiContext(uiPreferences))
+        super.attachBaseContext(newBase.prepareTvContext().prepareTabletUiContext(uiPreferences))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

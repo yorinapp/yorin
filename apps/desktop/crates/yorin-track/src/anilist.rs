@@ -28,7 +28,7 @@ bannerImage format status chapters episodes description(asHtml: false) startDate
 siteUrl averageScore genres nextAiringEpisode { airingAt episode }";
 
 fn media_type(kind: Kind) -> &'static str {
-    if kind == Kind::Manga {
+    if kind.reads() {
         "MANGA"
     } else {
         "ANIME"
@@ -140,7 +140,7 @@ pub fn hit(m: &Value, kind: Kind) -> SearchHit {
     if let Some(mal) = m["idMal"].as_i64() {
         ids.push(("mal".into(), mal.to_string()));
     }
-    let total = if kind == Kind::Manga {
+    let total = if kind.reads() {
         m["chapters"].as_i64()
     } else {
         m["episodes"].as_i64()
@@ -243,7 +243,7 @@ fn status_name(status: i64) -> &'static str {
 }
 
 fn score_from_raw(kind: Kind, raw: f64) -> f64 {
-    if kind == Kind::Manga {
+    if kind.reads() {
         raw
     } else {
         raw / 10.0
@@ -251,7 +251,7 @@ fn score_from_raw(kind: Kind, raw: f64) -> f64 {
 }
 
 fn score_to_raw(kind: Kind, stored: f64) -> i64 {
-    if kind == Kind::Manga {
+    if kind.reads() {
         stored.round() as i64
     } else {
         (stored * 10.0).round() as i64
@@ -283,8 +283,14 @@ const LIST_FIELDS: &str = "id status scoreRaw: score(format: POINT_100) progress
 startedAt { year month day } completedAt { year month day }";
 
 pub async fn search(ctx: &Ctx<'_>, session: Option<&Session>, kind: Kind, query: &str) -> Result<Vec<SearchHit>> {
+    // Novels are AniList's MANGA type with format NOVEL; manga leaves them out.
+    let format = if kind == Kind::Novel {
+        "format: NOVEL"
+    } else {
+        "format_not_in: [NOVEL]"
+    };
     let q = format!(
-        "query Search($query: String, $type: MediaType) {{ Page (perPage: 50) {{ media(search: $query, type: $type, format_not_in: [NOVEL]) {{ {MEDIA} }} }} }}"
+        "query Search($query: String, $type: MediaType) {{ Page (perPage: 50) {{ media(search: $query, type: $type, {format}) {{ {MEDIA} }} }} }}"
     );
     let data = run(
         ctx,
@@ -425,9 +431,11 @@ pub async fn list(ctx: &Ctx<'_>, session: &Session, kind: Kind) -> Result<Vec<Li
     let mut out = vec![];
     for l in data["MediaListCollection"]["lists"].as_array().into_iter().flatten() {
         for e in l["entries"].as_array().into_iter().flatten() {
-            let fmt = e["media"]["format"].as_str().unwrap_or_default();
-            // Anime lists hold movies too: they're still anime here (AniList scope).
-            let _ = fmt;
+            // Anime lists hold movies too (still anime here); the manga list holds novels, which belong to Novels.
+            let is_novel = e["media"]["format"].as_str() == Some("NOVEL");
+            if kind == Kind::Manga && is_novel || kind == Kind::Novel && !is_novel {
+                continue;
+            }
             out.push(ListItem {
                 kind,
                 entry: entry_from(e, kind),
@@ -478,6 +486,24 @@ pub async fn browse(ctx: &Ctx<'_>, kind: Kind, b: &Browse<'_>) -> Result<Vec<Sea
     Ok(data["Page"]["media"]
         .as_array()
         .map(|a| a.iter().map(|m| hit(m, kind)).collect())
+        .unwrap_or_default())
+}
+
+/// Light novels (AniList's MANGA type, format NOVEL) by `sort` (`TRENDING_DESC`, `POPULARITY_DESC`), adult titles left out.
+pub async fn novels(ctx: &Ctx<'_>, sort: &str, per_page: i64) -> Result<Vec<SearchHit>> {
+    let q = format!(
+        "query ($sort: [MediaSort], $perPage: Int) {{ Page (page: 1, perPage: $perPage) {{ media(type: MANGA, sort: $sort, isAdult: false, format: NOVEL) {{ {MEDIA} }} }} }}"
+    );
+    let data = run(
+        ctx,
+        None,
+        &q,
+        json!({ "sort": [sort], "perPage": per_page.clamp(1, 50) }),
+    )
+    .await?;
+    Ok(data["Page"]["media"]
+        .as_array()
+        .map(|a| a.iter().map(|m| hit(m, Kind::Novel)).collect())
         .unwrap_or_default())
 }
 
@@ -695,6 +721,63 @@ mod tests {
         assert_eq!(
             search(&ctx, Some(&session()), Kind::Anime, "x").await,
             Err(TrackError::Unauthorized)
+        );
+    }
+
+    #[tokio::test]
+    async fn novels_search_by_format_and_split_the_manga_list() {
+        let http = MockHttp::new()
+            .on_body(
+                "POST",
+                "graphql",
+                "Search",
+                200,
+                r#"{"data":{"Page":{"media":[{"id":5,"title":{"userPreferred":"A Novel"},"format":"NOVEL","chapters":40}]}}}"#,
+            )
+            .on_body(
+                "POST",
+                "graphql",
+                "MediaListCollection",
+                200,
+                r#"{"data":{"MediaListCollection":{"lists":[{"entries":[
+                  {"id":1,"status":"CURRENT","scoreRaw":80,"progress":4,"media":{"id":5,"title":{"userPreferred":"A Novel"},"format":"NOVEL","chapters":40}},
+                  {"id":2,"status":"CURRENT","scoreRaw":0,"progress":9,"media":{"id":6,"title":{"userPreferred":"A Manga"},"format":"MANGA","chapters":90}}]}]}}}"#,
+            );
+        let clients = Clients::defaults();
+        let ctx = Ctx {
+            http: &http,
+            clients: &clients,
+        };
+        let hits = search(&ctx, None, Kind::Novel, "novel").await.unwrap();
+        assert_eq!((hits[0].remote_id, hits[0].total), (5, 40));
+        let sent = http.last("graphql").unwrap().body_text();
+        assert!(sent.contains("format: NOVEL") && sent.contains("\"MANGA\""), "{sent}");
+        let novels = list(&ctx, &session(), Kind::Novel).await.unwrap();
+        assert_eq!(novels.iter().map(|i| i.entry.remote_id).collect::<Vec<_>>(), vec![5]);
+        assert_eq!(novels[0].entry.progress, 4.0);
+        let manga = list(&ctx, &session(), Kind::Manga).await.unwrap();
+        assert_eq!(manga.iter().map(|i| i.entry.remote_id).collect::<Vec<_>>(), vec![6]);
+    }
+
+    #[tokio::test]
+    async fn trending_light_novels_ask_for_the_novel_format() {
+        let http = MockHttp::new().on(
+            "POST",
+            "graphql",
+            200,
+            r#"{"data":{"Page":{"media":[{"id":8,"title":{"userPreferred":"Lantern Tales"},"format":"NOVEL","chapters":12,"idMal":99}]}}}"#,
+        );
+        let clients = Clients::defaults();
+        let ctx = Ctx {
+            http: &http,
+            clients: &clients,
+        };
+        let hits = novels(&ctx, "TRENDING_DESC", 18).await.unwrap();
+        assert_eq!((hits[0].remote_id, hits[0].id_for("mal")), (8, Some("99")));
+        let sent = http.last("graphql").unwrap().body_text();
+        assert!(
+            sent.contains("format: NOVEL") && sent.contains("isAdult: false") && sent.contains("TRENDING_DESC"),
+            "{sent}"
         );
     }
 

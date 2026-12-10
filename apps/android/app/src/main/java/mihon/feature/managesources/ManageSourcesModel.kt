@@ -65,7 +65,22 @@ sealed interface ManagedRef {
         override val key get() = "stremio:$addonKey"
     }
 
-    val isRepository: Boolean get() = this is MangaRepo || this is JsRepo || this is MediaRepo || this is PluginRepo
+    /** An LNReader plugin repository (`plugins.json`). */
+    data class NovelRepo(val url: String) : ManagedRef {
+        override val key get() = "novel-repo:$url"
+    }
+
+    data class NovelPlugin(val pluginId: String) : ManagedRef {
+        override val key get() = "novel-plugin:$pluginId"
+    }
+
+    /** An OPDS book server. */
+    data class OpdsServer(val sourceId: Long) : ManagedRef {
+        override val key get() = "opds:$sourceId"
+    }
+
+    val isRepository: Boolean
+        get() = this is MangaRepo || this is JsRepo || this is MediaRepo || this is PluginRepo || this is NovelRepo
 
     /** Uninstalled by Android's own dialog, one confirmation each. */
     val isApk: Boolean get() = this is MangaExtension || this is AniyomiExtension
@@ -88,6 +103,12 @@ data class ManagedItem(
     val icon: Any? = null,
     /** Shown in red: installed but not loadable. */
     val problem: String? = null,
+    /** From a repository Yorin does not check. */
+    val unverified: Boolean = false,
+    /** The source's own site, for "Open site". */
+    val siteUrl: String? = null,
+    /** The kinds the one Sources page files it under, for rows the three tabs do not hold (novels, books). */
+    val extraKinds: Set<mihon.feature.sources.SourceKind> = emptySet(),
 ) {
     fun matches(query: String): Boolean {
         val text = query.trim()
@@ -113,8 +134,36 @@ data class ManageSectionState(
     val section: ManageSection,
     val items: List<ManagedItem>,
     val total: Int,
+    /** The installed section's rows by repository; empty for the other sections, which fold as a whole instead. */
+    val groups: List<ManageGroup> = emptyList(),
+    /** Opened with "Show all", so it offers "Show less". */
+    val expanded: Boolean = false,
 ) {
     val hidden: Int get() = total - items.size
+
+    /** Whether the section folds as a whole ("Show all"), rather than group by group. */
+    val folds: Boolean get() = groups.isEmpty() &&
+        (hidden > 0 || (expanded && total > ManageSourcesGrouping.FOLD_ABOVE))
+
+    /** A lone short group needs no header: its rows show as they are. */
+    val groupHeaders: Boolean
+        get() = groups.size > 1 || (groups.singleOrNull()?.let { it.total > ManageSourcesGrouping.FOLD_ABOVE } == true)
+}
+
+/**
+ * Installed rows from one repository ([repo], titled [repoTitle] when its row is known), or of one kind when they came
+ * from none. [items] is empty while the group is collapsed.
+ */
+data class ManageGroup(
+    val key: String,
+    val repo: ManagedRef?,
+    val repoTitle: String?,
+    val items: List<ManagedItem>,
+    val total: Int,
+    /** A row of the group, for its kind when it has no repository title. */
+    val sample: ManagedItem,
+) {
+    val collapsed: Boolean get() = items.isEmpty()
 }
 
 object ManageSourcesGrouping {
@@ -134,6 +183,7 @@ object ManageSourcesGrouping {
         tab: ManageTab,
         query: String = "",
         expanded: Set<ManageSection> = emptySet(),
+        toggledGroups: Set<String> = emptySet(),
     ): List<ManageSectionState> {
         val searching = query.isNotBlank()
         val inTab = items.filter { tab in it.tabs && it.matches(query) }
@@ -141,9 +191,62 @@ object ManageSourcesGrouping {
             val rows = inTab.filter { it.section == section }
                 .sortedWith(compareBy({ it.problem == null }, { it.title.lowercase() }))
             if (searching && rows.isEmpty()) return@mapNotNull null
+            if (section == ManageSection.INSTALLED) {
+                val groups = groups(rows, items, searching, toggledGroups)
+                return@mapNotNull ManageSectionState(section, groups.flatMap { it.items }, rows.size, groups)
+            }
             val folded = !searching && section !in expanded && rows.size > FOLD_ABOVE
-            ManageSectionState(section, if (folded) rows.take(FOLDED_ROWS) else rows, rows.size)
+            ManageSectionState(
+                section,
+                if (folded) rows.take(FOLDED_ROWS) else rows,
+                rows.size,
+                expanded = !searching && section in expanded,
+            )
         }
+    }
+
+    /**
+     * [rows] by the repository they came from, repositories by name first, then rows without one by kind. A group
+     * longer than [FOLD_ABOVE] starts collapsed and a short one open; [toggled] holds the keys the user flipped. A
+     * search opens every group.
+     */
+    private fun groups(
+        rows: List<ManagedItem>,
+        all: List<ManagedItem>,
+        searching: Boolean,
+        toggled: Set<String>,
+    ): List<ManageGroup> = rows
+        .groupBy { it.repo?.key ?: "kind:${it.ref::class.simpleName}" }
+        .let { byKey ->
+            // A lone short group has no header to reopen it with, so it is always open.
+            val lone = byKey.size == 1 && byKey.values.single().size <= FOLD_ABOVE
+            byKey.map { (key, members) -> Triple(key, members, lone) }
+        }
+        .map { (key, members, lone) ->
+            val repo = members.first().repo
+            val open = searching || lone || (members.size <= FOLD_ABOVE) != (key in toggled)
+            ManageGroup(
+                key = key,
+                repo = repo,
+                repoTitle = repo?.let { ref -> all.firstOrNull { it.ref == ref }?.title ?: repoLabel(ref) },
+                items = if (open) members else emptyList(),
+                total = members.size,
+                sample = members.first(),
+            )
+        }
+        .sortedWith(compareBy({ it.repoTitle == null }, { it.repoTitle?.lowercase() }, { it.key }))
+
+    /** A repository no longer in the list, named by its address. */
+    private fun repoLabel(ref: ManagedRef): String? {
+        val url = when (ref) {
+            is ManagedRef.MangaRepo -> ref.indexUrl
+            is ManagedRef.JsRepo -> ref.url
+            is ManagedRef.MediaRepo -> ref.url
+            is ManagedRef.PluginRepo -> ref.url
+            is ManagedRef.NovelRepo -> ref.url
+            else -> return null
+        }
+        return runCatching { java.net.URI(url).host }.getOrNull() ?: url
     }
 }
 

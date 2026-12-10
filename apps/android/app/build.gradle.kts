@@ -34,6 +34,22 @@ val localProperties = Properties().apply {
 // IDs app.yorin (plain) and app.yorin.friends since 2026-12-03 (was app.shiori / app.mihon.friends: a one-time reinstall).
 val shioriSocial = providers.gradleProperty("shiori.social").orNull?.toBoolean() ?: true
 
+// `-Pyorin.nightly=true` builds Yorin Nightly (docs/nightly.md): plain only, own app ID, name, icons, update repo and
+// link scheme, so it installs next to the regular app. The version comes from -Pyorin.nightly.versionName/versionCode.
+val yorinNightly = providers.gradleProperty("yorin.nightly").orNull?.toBoolean() ?: false
+if (yorinNightly && shioriSocial) {
+    throw GradleException("Yorin Nightly is plain only: build it with -Pshiori.social=false")
+}
+val nightlyVersionName = providers.gradleProperty("yorin.nightly.versionName").orNull?.trim().orEmpty()
+val nightlyVersionCode = providers.gradleProperty("yorin.nightly.versionCode").orNull?.trim()?.toIntOrNull()
+if (yorinNightly && (nightlyVersionName.isEmpty() || nightlyVersionCode == null)) {
+    throw GradleException("Yorin Nightly needs -Pyorin.nightly.versionName and -Pyorin.nightly.versionCode")
+}
+
+// `-Pyorin.nightly.unsigned=true` leaves the nightly APKs unsigned (app-*-release-unsigned.apk) so a build machine
+// without the release key can make them; the Mac signs them afterwards with apksigner.
+val nightlyUnsigned = yorinNightly && providers.gradleProperty("yorin.nightly.unsigned").orNull?.toBoolean() == true
+
 fun friendsProperty(name: String): String = if (shioriSocial) {
     (providers.gradleProperty(name).orNull ?: localProperties.getProperty(name) ?: "").trim()
 } else {
@@ -80,10 +96,19 @@ abstract class BuildTorrentCoreTask : DefaultTask() {
         out.deleteRecursively()
         out.mkdirs()
         if (abis.get().isEmpty()) return
+        val command = listOf(script.get().asFile.absolutePath, out.absolutePath) + abis.get()
         exec.exec {
-            commandLine(listOf(script.get().asFile.absolutePath, out.absolutePath) + abis.get())
+            // Windows cannot start a shell script by itself: run it with Git Bash.
+            val windows = System.getProperty("os.name").startsWith("Windows")
+            commandLine(if (windows) listOf(windowsBash()) + command else command)
         }
     }
+
+    private fun windowsBash(): String =
+        listOfNotNull(
+            System.getenv("YORIN_BASH"),
+            System.getenv("ProgramFiles")?.let { "$it\\Git\\bin\\bash.exe" },
+        ).firstOrNull { File(it).isFile } ?: "bash"
 }
 
 val buildTorrentCore = tasks.register<BuildTorrentCoreTask>("buildTorrentCore") {
@@ -101,19 +126,99 @@ val buildTorrentCore = tasks.register<BuildTorrentCoreTask>("buildTorrentCore") 
     outputDir.set(layout.buildDirectory.dir("torrent-jni"))
 }
 
+/** Copies the shared LNReader host scripts into the app's assets, byte for byte (shared/novel-runtime/README.md). */
+abstract class CopyNovelRuntimeTask : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val distDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val files: FileSystemOperations
+
+    @TaskAction
+    fun copy() {
+        files.sync {
+            from(distDir)
+            into(outputDir.dir("novel-runtime"))
+        }
+    }
+}
+
+val copyNovelRuntime = tasks.register<CopyNovelRuntimeTask>("copyNovelRuntime") {
+    distDir.set(layout.settingsDirectory.dir("../../shared/novel-runtime/dist"))
+    outputDir.set(layout.buildDirectory.dir("generated/novel-runtime"))
+}
+
+/** Copies the shared novel reader (`shared/novel-reader/dist`) into the app's assets; its fonts are in `assets/novel-fonts`. */
+abstract class CopyNovelReaderTask : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val distDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val files: FileSystemOperations
+
+    @TaskAction
+    fun copy() {
+        files.sync {
+            from(distDir) { into("novel-reader") }
+            into(outputDir)
+        }
+    }
+}
+
+val copyNovelReader = tasks.register<CopyNovelReaderTask>("copyNovelReader") {
+    distDir.set(layout.settingsDirectory.dir("../../shared/novel-reader/dist"))
+    outputDir.set(layout.buildDirectory.dir("generated/novel-reader"))
+}
+
+tasks.withType<Test>().configureEach {
+    dependsOn(copyNovelRuntime)
+    systemProperty(
+        "novel.runtime.assets",
+        layout.buildDirectory.dir("generated/novel-runtime/novel-runtime").get().asFile.absolutePath,
+    )
+    systemProperty(
+        "novel.runtime.dist",
+        layout.settingsDirectory.dir("../../shared/novel-runtime/dist").asFile.absolutePath,
+    )
+}
+
 android {
     namespace = "eu.kanade.tachiyomi"
 
     defaultConfig {
-        applicationId = if (shioriSocial) "app.yorin.friends" else "app.yorin"
+        applicationId = when {
+            yorinNightly -> "app.yorin.nightly"
+            shioriSocial -> "app.yorin.friends"
+            else -> "app.yorin"
+        }
 
-        versionCode = 72
-        versionName = "0.22.12"
+        versionCode = if (yorinNightly) nightlyVersionCode else 73
+        versionName = if (yorinNightly) nightlyVersionName else "0.22.13"
+
+        buildConfigField("boolean", "YORIN_NIGHTLY", "$yorinNightly")
+        // The link scheme of sign-in redirects and QR sign-in links; the nightly has its own so no chooser shows
+        manifestPlaceholders["yorinScheme"] = if (yorinNightly) "yorinnightly" else "yorin"
 
         buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")
         // GitHub "owner/repo" whose releases carry the Shiori updates (RELEASING-SHIORI.md); "OWNER/REPO" turns it off
-        buildConfigField("String", "SHIORI_UPDATE_REPO", "\"yorinapp/yorin-android\"")
-        val apkAsset = if (shioriSocial) "Yorin-Friends-arm64.apk" else "Yorin-arm64.apk"
+        buildConfigField(
+            "String",
+            "SHIORI_UPDATE_REPO",
+            "\"${if (yorinNightly) "yorinapp/yorin-nightly" else "yorinapp/yorin-android"}\"",
+        )
+        val apkAsset = when {
+            yorinNightly -> "YorinNightly-universal.apk"
+            shioriSocial -> "Yorin-Friends-arm64.apk"
+            else -> "Yorin-arm64.apk"
+        }
         buildConfigField("String", "SHIORI_APK_ASSET", "\"$apkAsset\"")
         buildConfigField("String", "FRIENDS_SUPABASE_URL", "\"${friendsProperty("friends.supabaseUrl").trimEnd('/')}\"")
         buildConfigField("String", "FRIENDS_SUPABASE_KEY", "\"${friendsProperty("friends.supabaseKey")}\"")
@@ -129,7 +234,15 @@ android {
         buildConfigField("String", "TMDB_READ_TOKEN", "\"$tmdbReadToken\"")
 
         // The brand is Yorin; app IDs, update repo and APK asset names above keep their Shiori names (RELEASING-SHIORI.md)
-        resValue("string", "launcher_name", if (shioriSocial) "Yorin Friends" else "Yorin")
+        resValue(
+            "string",
+            "launcher_name",
+            when {
+                yorinNightly -> "Yorin Nightly"
+                shioriSocial -> "Yorin Friends"
+                else -> "Yorin"
+            },
+        )
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -177,7 +290,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
 
-            signingConfig = signingConfigs.findByName("shiori") ?: debug.signingConfig
+            signingConfig = if (nightlyUnsigned) null else signingConfigs.findByName("shiori") ?: debug.signingConfig
 
             isProfileable = true
 
@@ -211,6 +324,8 @@ android {
     }
 
     sourceSets {
+        // Yorin Nightly's launcher icons and TV banner replace the regular ones (docs/nightly.md)
+        if (yorinNightly) getByName("release").res.directories.add("src/yorinNightly/res")
         getByName("nightly").res.directories.add("src/debug/res")
         getByName("benchmark").res.directories.add("src/debug/res")
     }
@@ -309,8 +424,10 @@ dependencies {
     implementation(projects.sourceLocal)
     implementation(projects.data)
     implementation(projects.dataMedia)
+    implementation(projects.dataNovel)
     implementation(projects.domain)
     implementation(projects.featureAccount)
+    implementation(projects.featureSync)
     implementation(projects.presentationCore)
     implementation(projects.presentationWidget)
 
@@ -561,6 +678,8 @@ androidComponents {
 
     onVariants { variant ->
         variant.sources.jniLibs?.addGeneratedSourceDirectory(buildTorrentCore) { it.outputDir }
+        variant.sources.assets?.addGeneratedSourceDirectory(copyNovelRuntime) { it.outputDir }
+        variant.sources.assets?.addGeneratedSourceDirectory(copyNovelReader) { it.outputDir }
     }
 
     onVariants(selector().withFlavor("default" to "standard")) {

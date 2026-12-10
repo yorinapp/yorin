@@ -5,7 +5,7 @@ object Keys {
     /** Movies have one unit. */
     const val MOVIE_UNIT = "ep:0:1"
 
-    enum class Owner { MANGA, MEDIA }
+    enum class Owner { MANGA, MEDIA, NOVEL }
 
     data class Item(val owner: Owner, val sourceId: Long, val url: String)
 
@@ -13,10 +13,15 @@ object Keys {
 
     fun media(sourceId: Long, url: String) = "media:$sourceId:$url"
 
+    /** Novels and books; the url may hold colons (`sha256:<hex>` for a local book). */
+    fun novel(sourceId: Long, url: String) = "novel:$sourceId:$url"
+
+    /** Null for a prefix this build doesn't know: such a row is skipped, never applied and never pushed back. */
     fun parseItem(key: String): Item? {
         val owner = when (key.substringBefore(':', "")) {
             "manga" -> Owner.MANGA
             "media" -> Owner.MEDIA
+            "novel" -> Owner.NOVEL
             else -> return null
         }
         val rest = key.substringAfter(':')
@@ -43,6 +48,9 @@ object Keys {
 
     /** `<kind>:<lowercased name>`. Android's media categories are shared by anime, movies and TV: kind `media`. */
     fun category(kind: String, name: String) = "$kind:${name.trim().lowercase()}"
+
+    /** Whether [key] is a novel's progress key or item key. */
+    fun isNovel(key: String) = key.startsWith("novel:")
 
     fun categoryKind(key: String) = key.substringBefore(':', "")
 

@@ -319,7 +319,7 @@ fun LazyListScope.detailItems(detail: MediaDetail?, info: ShowInfo?, sourceName:
 }
 
 @Composable
-private fun detailRows(detail: MediaDetail?, info: ShowInfo?, sourceName: String?): List<Pair<String, String>> {
+internal fun detailRows(detail: MediaDetail?, info: ShowInfo?, sourceName: String?): List<Pair<String, String>> {
     val anilist = info?.anilist
     val meta = info?.cinemeta
     val rows = mutableListOf<Pair<String, String?>>()

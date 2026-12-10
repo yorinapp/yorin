@@ -1,0 +1,221 @@
+{
+  "novels_small": {
+    "extras": {
+      "appId": "shiori-desktop",
+      "formatVersion": 1,
+      "mediaSourceRepos": 0,
+      "novelRepos": [
+        {
+          "name": "Example repo",
+          "url": "https://novels.example/index.json"
+        }
+      ]
+    },
+    "mangaCount": 1,
+    "mangaOnlySha256": "2f9e6181bf49bad184d3da561738a9174f85ef6fad058a253ab043c55bb15272",
+    "mangaTitles": [
+      "Synthetic Manga"
+    ],
+    "novelCategories": [
+      {
+        "flags": 0,
+        "id": 1,
+        "name": "Reading",
+        "order": 0
+      },
+      {
+        "flags": 4,
+        "id": 2,
+        "name": "Light novels",
+        "order": 1
+      }
+    ],
+    "novelSources": [
+      {
+        "id": "2473454889397470862",
+        "name": "Novels Example (light)"
+      },
+      {
+        "id": "3635821895227388696",
+        "name": "Novels Example"
+      },
+      {
+        "id": "7561669353597394509",
+        "name": ""
+      }
+    ],
+    "novels": [
+      {
+        "artist": null,
+        "author": "An Author",
+        "categories": [],
+        "chapters": [
+          {
+            "bookmark": false,
+            "dateFetch": 1700000100000,
+            "dateUpload": 1700000000000,
+            "lastRead": 0,
+            "locator": null,
+            "name": "Chapter 1",
+            "number": 1.0,
+            "progress": 0.0,
+            "read": true,
+            "url": "/novel/the-quiet-tower/chapter-1/",
+            "volume": ""
+          },
+          {
+            "bookmark": false,
+            "dateFetch": 1700000100000,
+            "dateUpload": 1700000000000,
+            "lastRead": 0,
+            "locator": null,
+            "name": "Chapter 2",
+            "number": 2.0,
+            "progress": 0.0,
+            "read": true,
+            "url": "/novel/the-quiet-tower/chapter-2/",
+            "volume": ""
+          },
+          {
+            "bookmark": false,
+            "dateFetch": 1700000100000,
+            "dateUpload": 1700000000000,
+            "lastRead": 1700000500000,
+            "locator": "{\"v\":1,\"b\":12,\"o\":340}",
+            "name": "Chapter 3",
+            "number": 3.0,
+            "progress": 0.25,
+            "read": false,
+            "url": "/novel/the-quiet-tower/chapter-3/",
+            "volume": "2"
+          }
+        ],
+        "coverUrl": "https://novels.example/c.jpg",
+        "dateAdded": 1700000000000,
+        "description": "A tower.",
+        "externalIds": [
+          {
+            "provider": "anilist",
+            "value": "100001"
+          }
+        ],
+        "favorite": true,
+        "genres": [
+          "Fantasy",
+          "Slice of Life"
+        ],
+        "history": [
+          {
+            "lastRead": 1700000500000,
+            "readDuration": 600000,
+            "url": "/novel/the-quiet-tower/chapter-3/"
+          }
+        ],
+        "kind": 0,
+        "source": "3635821895227388696",
+        "status": 1,
+        "title": "The Quiet Tower",
+        "tracks": [],
+        "url": "/novel/the-quiet-tower/",
+        "viewerFlags": 0
+      },
+      {
+        "artist": null,
+        "author": "An Author",
+        "categories": [
+          0,
+          1
+        ],
+        "chapters": [
+          {
+            "bookmark": false,
+            "dateFetch": 1700000100000,
+            "dateUpload": 1700000000000,
+            "lastRead": 0,
+            "locator": null,
+            "name": "Volume 1",
+            "number": 1.0,
+            "progress": 0.0,
+            "read": true,
+            "url": "/novel/paper-lanterns/vol-1/",
+            "volume": ""
+          }
+        ],
+        "coverUrl": "https://novels.example/c.jpg",
+        "dateAdded": 1700000100000,
+        "description": null,
+        "externalIds": [
+          {
+            "provider": "mal",
+            "value": "30002"
+          }
+        ],
+        "favorite": true,
+        "genres": [
+          "Fantasy",
+          "Slice of Life"
+        ],
+        "history": [],
+        "kind": 1,
+        "source": "2473454889397470862",
+        "status": 1,
+        "title": "Paper Lanterns",
+        "tracks": [
+          {
+            "finishedReadingDate": 0,
+            "lastChapterRead": 1.0,
+            "libraryId": 7,
+            "private": false,
+            "remoteId": 20001,
+            "score": 8.0,
+            "startedReadingDate": 1700000000000,
+            "status": 1,
+            "syncId": 1,
+            "title": "Paper Lanterns",
+            "totalChapters": 5,
+            "trackingUrl": "https://anilist.example/manga/20001"
+          }
+        ],
+        "url": "/novel/paper-lanterns/",
+        "viewerFlags": 3
+      },
+      {
+        "artist": null,
+        "author": "An Author",
+        "categories": [],
+        "chapters": [
+          {
+            "bookmark": true,
+            "dateFetch": 1700000100000,
+            "dateUpload": 1700000000000,
+            "lastRead": 1700000600000,
+            "locator": "{\"v\":1,\"b\":2,\"o\":10}",
+            "name": "Chapter One",
+            "number": 1.0,
+            "progress": 0.5,
+            "read": false,
+            "url": "OEBPS/ch1.xhtml",
+            "volume": ""
+          }
+        ],
+        "coverUrl": null,
+        "dateAdded": 1700000200000,
+        "description": null,
+        "externalIds": [],
+        "favorite": true,
+        "genres": [
+          "Fantasy",
+          "Slice of Life"
+        ],
+        "history": [],
+        "kind": 2,
+        "source": "7561669353597394509",
+        "status": 1,
+        "title": "A Short Book",
+        "tracks": [],
+        "url": "sha256:9f2b1c0d4e5a67788899aabbccddeeff00112233445566778899aabbccddeeff",
+        "viewerFlags": 0
+      }
+    ]
+  }
+}

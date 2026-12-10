@@ -15,9 +15,13 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde_json::{json, Map, Value};
-use yorin_db::rusqlite::{params, Connection, OptionalExtension};
+use yorin_db::{
+    novels::NovelKind,
+    rusqlite::{params, Connection, OptionalExtension},
+};
 
 use crate::{
+    book_sources,
     keys::{self, Owner},
     merge::{replaces, Row, Table},
     social::SharedItem,
@@ -91,7 +95,7 @@ impl MirrorRow {
     }
 }
 
-fn load_mirror(conn: &Connection, table: Table) -> Result<HashMap<String, MirrorRow>> {
+pub(crate) fn load_mirror(conn: &Connection, table: Table) -> Result<HashMap<String, MirrorRow>> {
     let mut stmt =
         conn.prepare("SELECT key, kind, data, updated_at, deleted, applied FROM desktop_cloud_row WHERE tbl = ?")?;
     let rows = stmt.query_map([table.name()], |r| {
@@ -110,7 +114,7 @@ fn load_mirror(conn: &Connection, table: Table) -> Result<HashMap<String, Mirror
     Ok(rows.collect::<yorin_db::rusqlite::Result<_>>()?)
 }
 
-fn upsert_mirror(conn: &Connection, row: &Row, applied: bool) -> Result<()> {
+pub(crate) fn upsert_mirror(conn: &Connection, row: &Row, applied: bool) -> Result<()> {
     conn.prepare_cached(
         "INSERT INTO desktop_cloud_row(tbl, key, kind, data, updated_at, deleted, applied) VALUES (?, ?, ?, ?, ?, ?, ?) \
          ON CONFLICT(tbl, key) DO UPDATE SET kind = excluded.kind, data = excluded.data, \
@@ -128,7 +132,7 @@ fn upsert_mirror(conn: &Connection, row: &Row, applied: bool) -> Result<()> {
     Ok(())
 }
 
-fn set_applied(conn: &Connection, table: Table, key: &str) -> Result<()> {
+pub(crate) fn set_applied(conn: &Connection, table: Table, key: &str) -> Result<()> {
     conn.prepare_cached("UPDATE desktop_cloud_row SET applied = 1 WHERE tbl = ? AND key = ? AND applied = 0")?
         .execute(params![table.name(), key])?;
     Ok(())
@@ -200,6 +204,9 @@ enum Target {
     Episodes(Vec<i64>),
     MangaCategory(i64),
     MediaCategory(i64),
+    Novel(i64),
+    NovelChapter(i64),
+    NovelCategory(i64),
 }
 
 #[derive(Debug, Clone)]
@@ -251,13 +258,16 @@ struct TitleRow {
     added: i64,
     /// Media only.
     kind: Option<String>,
+    /// Novels only: `novel.kind`.
+    novel_kind: Option<NovelKind>,
 }
 
 const MANGA_TITLE: &str =
     "SELECT _id, source, url, title, thumbnail_url, favorite, COALESCE(date_added, 0) FROM mangas";
 const MEDIA_TITLE: &str = "SELECT _id, source_id, url, title, thumbnail_url, favorite, date_added, kind FROM media";
+const NOVEL_TITLE: &str = "SELECT _id, source_id, url, title, cover_url, favorite, date_added, kind FROM novel";
 
-fn title_row(r: &yorin_db::rusqlite::Row, media: bool) -> yorin_db::rusqlite::Result<TitleRow> {
+fn title_row(r: &yorin_db::rusqlite::Row, owner: Owner) -> yorin_db::rusqlite::Result<TitleRow> {
     Ok(TitleRow {
         id: r.get(0)?,
         source: r.get(1)?,
@@ -266,22 +276,27 @@ fn title_row(r: &yorin_db::rusqlite::Row, media: bool) -> yorin_db::rusqlite::Re
         cover: r.get(4)?,
         favorite: r.get::<_, i64>(5)? != 0,
         added: r.get(6)?,
-        kind: if media {
-            Some(media_kind(r.get(7)?).to_string())
-        } else {
-            None
+        kind: match owner {
+            Owner::Manga => None,
+            Owner::Media => Some(media_kind(r.get(7)?).to_string()),
+            Owner::Novel => Some("novel".to_string()),
+        },
+        novel_kind: match owner {
+            Owner::Novel => Some(NovelKind::from_db(r.get(7)?)),
+            _ => None,
         },
     })
 }
 
 fn find_title(conn: &Connection, owner: Owner, source: i64, url: &str) -> Result<Option<TitleRow>> {
-    let (sql, media) = match owner {
-        Owner::Manga => (format!("{MANGA_TITLE} WHERE source = ? AND url = ?"), false),
-        Owner::Media => (format!("{MEDIA_TITLE} WHERE source_id = ? AND url = ?"), true),
+    let sql = match owner {
+        Owner::Manga => format!("{MANGA_TITLE} WHERE source = ? AND url = ?"),
+        Owner::Media => format!("{MEDIA_TITLE} WHERE source_id = ? AND url = ?"),
+        Owner::Novel => format!("{NOVEL_TITLE} WHERE source_id = ? AND url = ?"),
     };
     Ok(conn
         .prepare_cached(&sql)?
-        .query_row(params![source, url], |r| title_row(r, media))
+        .query_row(params![source, url], |r| title_row(r, owner))
         .optional()?)
 }
 
@@ -292,29 +307,30 @@ fn titles(
     mirror: &HashMap<String, MirrorRow>,
     extra: &[String],
 ) -> Result<Vec<TitleRow>> {
-    let (sql, media) = match owner {
-        Owner::Manga => (
-            format!(
-                "{MANGA_TITLE} WHERE favorite = 1 OR _id IN \
-                 (SELECT DISTINCT manga_id FROM chapters WHERE read = 1 OR last_page_read > 0) OR _id IN \
-                 (SELECT DISTINCT c.manga_id FROM history h JOIN chapters c ON c._id = h.history_chapter_id \
-                  WHERE h.history_last_read > 0)"
-            ),
-            false,
+    let sql = match owner {
+        Owner::Manga => format!(
+            "{MANGA_TITLE} WHERE favorite = 1 OR _id IN \
+             (SELECT DISTINCT manga_id FROM chapters WHERE read = 1 OR last_page_read > 0) OR _id IN \
+             (SELECT DISTINCT c.manga_id FROM history h JOIN chapters c ON c._id = h.history_chapter_id \
+              WHERE h.history_last_read > 0)"
         ),
-        Owner::Media => (
-            format!(
-                "{MEDIA_TITLE} WHERE favorite = 1 OR _id IN \
-                 (SELECT DISTINCT media_id FROM media_episode WHERE seen = 1 OR position_ms > 0) OR _id IN \
-                 (SELECT DISTINCT e.media_id FROM media_history h JOIN media_episode e ON e._id = h.episode_id \
-                  WHERE h.last_seen > 0)"
-            ),
-            true,
+        Owner::Media => format!(
+            "{MEDIA_TITLE} WHERE favorite = 1 OR _id IN \
+             (SELECT DISTINCT media_id FROM media_episode WHERE seen = 1 OR position_ms > 0) OR _id IN \
+             (SELECT DISTINCT e.media_id FROM media_history h JOIN media_episode e ON e._id = h.episode_id \
+              WHERE h.last_seen > 0)"
+        ),
+        Owner::Novel => format!(
+            "{NOVEL_TITLE} WHERE favorite = 1 OR _id IN \
+             (SELECT DISTINCT novel_id FROM novel_chapter WHERE read = 1 OR locator IS NOT NULL OR progress > 0) \
+             OR _id IN \
+             (SELECT DISTINCT c.novel_id FROM novel_history h JOIN novel_chapter c ON c._id = h.chapter_id \
+              WHERE h.last_read > 0)"
         ),
     };
     let mut stmt = conn.prepare(&sql)?;
     let mut rows: Vec<TitleRow> = stmt
-        .query_map([], |r| title_row(r, media))?
+        .query_map([], |r| title_row(r, owner))?
         .collect::<yorin_db::rusqlite::Result<_>>()?;
     let mut seen: std::collections::HashSet<i64> = rows.iter().map(|t| t.id).collect();
     for key in mirror
@@ -341,6 +357,7 @@ fn item_key(owner: Owner, t: &TitleRow) -> String {
     match owner {
         Owner::Manga => keys::manga_item(t.source, &t.url),
         Owner::Media => keys::media_item(t.source, &t.url),
+        Owner::Novel => keys::novel_item(t.source, &t.url),
     }
 }
 
@@ -354,8 +371,15 @@ fn title_categories(conn: &Connection, owner: Owner) -> Result<HashMap<i64, Vec<
         Owner::Media => {
             "SELECT mc.media_id, c.name FROM media_categories mc JOIN media_category c ON c._id = mc.category_id"
         }
+        Owner::Novel => {
+            "SELECT nc.novel_id, c.name FROM novel_categories nc JOIN novel_category c ON c._id = nc.category_id"
+        }
     };
-    let kind = if owner == Owner::Manga { "manga" } else { "media" };
+    let kind = match owner {
+        Owner::Manga => "manga",
+        Owner::Media => "media",
+        Owner::Novel => "novel",
+    };
     let mut map: HashMap<i64, Vec<String>> = HashMap::new();
     let mut stmt = conn.prepare(sql)?;
     let mut rows = stmt.query([])?;
@@ -396,6 +420,16 @@ fn external_ids(conn: &Connection, owner: Owner) -> Result<HashMap<i64, BTreeMap
                 map.entry(r.get(0)?).or_default().insert(r.get(1)?, r.get(2)?);
             }
         }
+        Owner::Novel => {
+            let mut stmt = conn.prepare(
+                "SELECT novel_id, provider, value FROM novel_external_id \
+                 WHERE provider IN ('anilist', 'mal', 'hardcover', 'openlibrary', 'isbn') AND value != ''",
+            )?;
+            let mut rows = stmt.query([])?;
+            while let Some(r) = rows.next()? {
+                map.entry(r.get(0)?).or_default().insert(r.get(1)?, r.get(2)?);
+            }
+        }
     }
     Ok(map)
 }
@@ -417,10 +451,11 @@ fn snapshot(conn: &Connection, mirror: &HashMap<Table, HashMap<String, MirrorRow
         .into_iter()
         .collect();
 
-    for owner in [Owner::Manga, Owner::Media] {
+    for owner in [Owner::Manga, Owner::Media, Owner::Novel] {
         let (changes, entity) = match owner {
             Owner::Manga => ("sync_changes", "manga"),
             Owner::Media => ("media_sync_changes", "media"),
+            Owner::Novel => ("novel_sync_changes", "novel"),
         };
         let lib_stamps = stamps(conn, changes, entity, &["favorite", "categories"])?;
         let cats = title_categories(conn, owner)?;
@@ -429,6 +464,7 @@ fn snapshot(conn: &Connection, mirror: &HashMap<Table, HashMap<String, MirrorRow
         let unit_stamps = match owner {
             Owner::Manga => stamps(conn, changes, "chapter", &["read", "lastPage"])?,
             Owner::Media => stamps(conn, changes, "episode", &["seen", "position"])?,
+            Owner::Novel => stamps(conn, changes, "chapter", &["read", "locator"])?,
         };
         for t in &titles {
             let key = item_key(owner, t);
@@ -449,6 +485,9 @@ fn snapshot(conn: &Connection, mirror: &HashMap<Table, HashMap<String, MirrorRow
                 json!(ids.get(&t.id).cloned().unwrap_or_default()),
             );
             data.insert("added_at".into(), json!(t.added));
+            if let Some(kind) = t.novel_kind {
+                data.insert("novel_kind".into(), json!(book_sources::sync_name(kind)));
+            }
             library.insert(
                 key.clone(),
                 Local {
@@ -458,12 +497,16 @@ fn snapshot(conn: &Connection, mirror: &HashMap<Table, HashMap<String, MirrorRow
                     target: match owner {
                         Owner::Manga => Target::Manga(t.id),
                         Owner::Media => Target::Media(t.id),
+                        Owner::Novel => Target::Novel(t.id),
                     },
                 },
             );
             match owner {
                 Owner::Manga => chapter_rows(conn, t, &key, &unit_stamps, &mirror[&Table::Progress], &mut progress)?,
                 Owner::Media => episode_rows(conn, t, &key, &unit_stamps, &mirror[&Table::Progress], &mut progress)?,
+                Owner::Novel => {
+                    novel_chapter_rows(conn, t, &key, &unit_stamps, &mirror[&Table::Progress], &mut progress)?
+                }
             }
         }
     }
@@ -478,6 +521,11 @@ fn snapshot(conn: &Connection, mirror: &HashMap<Table, HashMap<String, MirrorRow
             "SELECT _id, name, sort, sync_uuid FROM media_category ORDER BY sort, _id",
             "media_sync_changes",
             "media",
+        ),
+        (
+            "SELECT _id, name, sort, sync_uuid FROM novel_category ORDER BY sort, _id",
+            "novel_sync_changes",
+            "novel",
         ),
     ];
     for (sql, changes, kind) in cat_sources {
@@ -501,10 +549,10 @@ fn snapshot(conn: &Connection, mirror: &HashMap<Table, HashMap<String, MirrorRow
                     kind: None,
                     data,
                     stamp: uuid.and_then(|u| st.get(&u).copied()).unwrap_or(0),
-                    target: if kind == "manga" {
-                        Target::MangaCategory(id)
-                    } else {
-                        Target::MediaCategory(id)
+                    target: match kind {
+                        "manga" => Target::MangaCategory(id),
+                        "novel" => Target::NovelCategory(id),
+                        _ => Target::MediaCategory(id),
                     },
                 },
             );
@@ -560,6 +608,69 @@ fn chapter_rows(
                 data,
                 stamp,
                 target: Target::Chapter(id),
+            },
+        );
+    }
+    Ok(())
+}
+
+/// Novel chapters: `{read, locator, progress, position_ms, chapter_number, name, read_at}`. `position_ms` is
+/// `round(progress * 1,000,000)`: it exists only for the server's tie-break on equal times.
+fn novel_chapter_rows(
+    conn: &Connection,
+    t: &TitleRow,
+    item: &str,
+    stamps: &HashMap<String, i64>,
+    mirror: &HashMap<String, MirrorRow>,
+    out: &mut HashMap<String, Local>,
+) -> Result<()> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT c._id, c.url, c.read, c.locator, c.progress, c.number, c.name, \
+         COALESCE((SELECT h.last_read FROM novel_history h WHERE h.chapter_id = c._id), 0) \
+         FROM novel_chapter c WHERE c.novel_id = ?",
+    )?;
+    let mut rows = stmt.query([t.id])?;
+    while let Some(r) = rows.next()? {
+        let (id, url, read, locator, progress, number, name): (i64, String, bool, Option<String>, f64, f64, String) = (
+            r.get(0)?,
+            r.get(1)?,
+            r.get(2)?,
+            r.get(3)?,
+            r.get(4)?,
+            r.get(5)?,
+            r.get(6)?,
+        );
+        let read_at: i64 = r.get(7)?;
+        let key = keys::progress_key(item, &keys::chapter_unit(&url));
+        if !(read || locator.is_some() || progress > 0.0 || read_at > 0 || mirror.contains_key(&key))
+            || out.contains_key(&key)
+        {
+            continue;
+        }
+        let mut data = Map::new();
+        data.insert("read".into(), json!(read));
+        if let Some(locator) = &locator {
+            data.insert("locator".into(), json!(locator));
+        }
+        data.insert("progress".into(), json!(progress));
+        data.insert("position_ms".into(), json!((progress * 1_000_000.0).round() as i64));
+        data.insert("chapter_number".into(), json!(number));
+        data.insert("name".into(), json!(name));
+        if read_at > 0 {
+            data.insert("read_at".into(), json!(read_at));
+        }
+        let stamp = stamps
+            .get(&format!("{}\n{}\n{url}", t.source, t.url))
+            .copied()
+            .unwrap_or(0)
+            .max(read_at);
+        out.insert(
+            key,
+            Local {
+                kind: None,
+                data,
+                stamp,
+                target: Target::NovelChapter(id),
             },
         );
     }
@@ -703,13 +814,18 @@ fn differs(table: Table, key: &str, local: &Value, cloud: &MirrorRow, offset: i6
             let field = history_field(key);
             let again = n(local, field) > n(c, field) && n(local, field) + offset > cloud.updated_at;
             again
-                || if field == "read_at" {
+                || if key.starts_with("novel:") {
+                    b(local, "read") != b(c, "read")
+                        || local.get("locator").and_then(Value::as_str) != c.get("locator").and_then(Value::as_str)
+                } else if field == "read_at" {
                     b(local, "read") != b(c, "read") || n(local, "last_page") != n(c, "last_page")
                 } else {
                     b(local, "watched") != b(c, "watched") || n(local, "position_ms") != n(c, "position_ms")
                 }
         }
         Table::Categories => cloud.deleted || local.get("name") != c.get("name") || n(local, "order") != n(c, "order"),
+        // Setup rows are compared by `setup_sync`.
+        Table::Setup => false,
     }
 }
 
@@ -735,6 +851,7 @@ fn category_id(conn: &Connection, owner: Owner, name: &str) -> Result<i64> {
     let (table, extra) = match owner {
         Owner::Manga => ("categories", " AND _id != 0"),
         Owner::Media => ("media_category", ""),
+        Owner::Novel => ("novel_category", ""),
     };
     let found: Option<i64> = conn
         .query_row(
@@ -749,6 +866,7 @@ fn category_id(conn: &Connection, owner: Owner, name: &str) -> Result<i64> {
     let id = match owner {
         Owner::Manga => yorin_db::manga::create_category(conn, name).map(|c| c.id as i64),
         Owner::Media => yorin_db::media::create_category(conn, name).map(|c| c.id as i64),
+        Owner::Novel => yorin_db::novels::create_category(conn, name).map(|c| c.id),
     }
     .map_err(|e| crate::AccountError::Db(e.to_string()))?;
     Ok(id)
@@ -799,12 +917,48 @@ fn apply_library(
                 )?;
                 conn.last_insert_rowid()
             }
+            Owner::Novel => {
+                let sibling: Option<i64> = conn
+                    .query_row("SELECT kind FROM novel WHERE source_id = ? LIMIT 1", [source], |r| {
+                        r.get(0)
+                    })
+                    .optional()?;
+                let kind = book_sources::inferred_kind(
+                    d.get("novel_kind").and_then(Value::as_str),
+                    source,
+                    url,
+                    sibling.map(NovelKind::from_db),
+                );
+                // A local book (`sha256:<hex>`) comes without its file: its hash is kept so importing the same
+                // file again finds it.
+                let sha = url.strip_prefix("sha256:").filter(|_| kind == NovelKind::Book);
+                conn.execute(
+                    "INSERT INTO novel (source_id, url, title, cover_url, kind, date_added, file_sha256) \
+                     VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    params![
+                        source,
+                        url,
+                        if title.is_empty() { url } else { title },
+                        cover,
+                        kind.to_db(),
+                        added,
+                        sha
+                    ],
+                )?;
+                conn.last_insert_rowid()
+            }
         },
         None => return Ok(false),
     };
     let (table, changes, entity, cat_link, cat_col) = match owner {
         Owner::Manga => ("mangas", "sync_changes", "manga", "mangas_categories", "manga_id"),
         Owner::Media => ("media", "media_sync_changes", "media", "media_categories", "media_id"),
+        Owner::Novel => ("novel", "novel_sync_changes", "novel", "novel_categories", "novel_id"),
+    };
+    let cover_column = if owner == Owner::Novel {
+        "cover_url"
+    } else {
+        "thumbnail_url"
     };
     conn.execute(
         &format!(
@@ -821,7 +975,7 @@ fn apply_library(
     }
     if cover.is_some() {
         conn.execute(
-            &format!("UPDATE {table} SET thumbnail_url = ? WHERE _id = ? AND thumbnail_url IS NULL"),
+            &format!("UPDATE {table} SET {cover_column} = ? WHERE _id = ? AND {cover_column} IS NULL"),
             params![cover, id],
         )?;
     }
@@ -841,20 +995,26 @@ fn apply_library(
         }
         stamp(conn, changes, entity, &skey, "categories", at_device)?;
     }
-    if owner == Owner::Media {
-        if let Some(ids) = d.get("external_ids").and_then(Value::as_object) {
-            for (provider, value) in ids {
-                let value = match value {
-                    Value::String(s) => s.clone(),
-                    Value::Number(n) => n.to_string(),
-                    _ => continue,
-                };
-                if ["anilist", "mal", "tmdb", "imdb"].contains(&provider.as_str()) && !value.is_empty() {
-                    conn.execute(
-                        "INSERT OR IGNORE INTO media_external_id(media_id, provider, value) VALUES (?, ?, ?)",
-                        params![id, provider, value],
-                    )?;
-                }
+    let external = match owner {
+        Owner::Manga => None,
+        Owner::Media => Some((
+            "INSERT OR IGNORE INTO media_external_id(media_id, provider, value) VALUES (?, ?, ?)",
+            &["anilist", "mal", "tmdb", "imdb"][..],
+        )),
+        Owner::Novel => Some((
+            "INSERT OR IGNORE INTO novel_external_id(novel_id, provider, value) VALUES (?, ?, ?)",
+            &["anilist", "mal", "hardcover", "openlibrary", "isbn"][..],
+        )),
+    };
+    if let (Some((sql, known)), Some(ids)) = (external, d.get("external_ids").and_then(Value::as_object)) {
+        for (provider, value) in ids {
+            let value = match value {
+                Value::String(s) => s.clone(),
+                Value::Number(n) => n.to_string(),
+                _ => continue,
+            };
+            if known.contains(&provider.as_str()) && !value.is_empty() {
+                conn.execute(sql, params![id, provider, value])?;
             }
         }
     }
@@ -926,6 +1086,38 @@ fn apply_progress(conn: &Connection, target: &Target, item_key: &str, cloud: &Ro
             }
             take_history(conn, target, n(d, "seen_at"))?;
         }
+        (Owner::Novel, Target::NovelChapter(id)) => {
+            // A chapter takes the row's read, locator and progress together; a tombstone clears them.
+            let chapter_url: String =
+                conn.query_row("SELECT url FROM novel_chapter WHERE _id = ?", [id], |r| r.get(0))?;
+            let skey = format!("{source}\n{url}\n{chapter_url}");
+            let read = cloud
+                .deleted
+                .then_some(false)
+                .or_else(|| d.get("read").and_then(Value::as_bool));
+            if let Some(read) = read {
+                conn.execute("UPDATE novel_chapter SET read = ? WHERE _id = ?", params![read, id])?;
+                stamp(conn, "novel_sync_changes", "chapter", &skey, "read", at_device)?;
+            }
+            let position = if cloud.deleted {
+                Some((None, 0.0))
+            } else {
+                d.get("locator").and_then(Value::as_str).map(|l| {
+                    (
+                        Some(l.to_string()),
+                        d.get("progress").and_then(Value::as_f64).unwrap_or(0.0),
+                    )
+                })
+            };
+            if let Some((locator, progress)) = position {
+                conn.execute(
+                    "UPDATE novel_chapter SET locator = ?, progress = ?, last_read = MAX(last_read, ?) WHERE _id = ?",
+                    params![locator, progress, at_device, id],
+                )?;
+                stamp(conn, "novel_sync_changes", "chapter", &skey, "locator", at_device)?;
+            }
+            take_history(conn, target, n(d, "read_at"))?;
+        }
         _ => {}
     }
     Ok(())
@@ -955,6 +1147,13 @@ fn take_history(conn: &Connection, target: &Target, at: i64) -> Result<()> {
             )?
             .execute(params![id, at])?;
         }
+        Target::NovelChapter(id) => {
+            conn.prepare_cached(
+                "INSERT INTO novel_history(chapter_id, last_read, read_duration_ms) VALUES (?, ?, 0) \
+                 ON CONFLICT(chapter_id) DO UPDATE SET last_read = MAX(novel_history.last_read, excluded.last_read)",
+            )?
+            .execute(params![id, at])?;
+        }
         Target::Episodes(ids) => {
             if let Some(first) = ids.first() {
                 conn.prepare_cached(
@@ -970,14 +1169,20 @@ fn take_history(conn: &Connection, target: &Target, at: i64) -> Result<()> {
 }
 
 fn apply_category(conn: &Connection, target: Option<&Target>, cloud: &Row, at_device: i64) -> Result<()> {
-    let manga = keys::category_kind(&cloud.key) == "manga";
-    let (table, changes) = if manga {
-        ("categories", "sync_changes")
-    } else {
-        ("media_category", "media_sync_changes")
+    let owner = match keys::category_kind(&cloud.key) {
+        "manga" => Owner::Manga,
+        "novel" => Owner::Novel,
+        _ => Owner::Media,
+    };
+    let (table, changes) = match owner {
+        Owner::Manga => ("categories", "sync_changes"),
+        Owner::Media => ("media_category", "media_sync_changes"),
+        Owner::Novel => ("novel_category", "novel_sync_changes"),
     };
     let id = match target {
-        Some(Target::MangaCategory(id)) | Some(Target::MediaCategory(id)) => Some(*id),
+        Some(Target::MangaCategory(id)) | Some(Target::MediaCategory(id)) | Some(Target::NovelCategory(id)) => {
+            Some(*id)
+        }
         _ => None,
     };
     if cloud.deleted {
@@ -999,7 +1204,6 @@ fn apply_category(conn: &Connection, target: Option<&Target>, cloud: &Row, at_de
         .and_then(Value::as_str)
         .map(str::to_string)
         .unwrap_or_else(|| category_display(&HashMap::new(), &cloud.key));
-    let owner = if manga { Owner::Manga } else { Owner::Media };
     let id = match id {
         Some(id) => id,
         None => category_id(conn, owner, &name)?,
@@ -1031,6 +1235,7 @@ pub struct Reconciled {
     pub applied: u32,
     pub manga_changed: bool,
     pub media_changed: bool,
+    pub novel_changed: bool,
 }
 
 /// Compares this device with the mirror: newer cloud rows are applied here, newer local rows are returned to be
@@ -1064,6 +1269,7 @@ pub fn reconcile(conn: &mut Connection, offset: i64, now: i64) -> Result<Reconci
             Table::Library => &local.library,
             Table::Progress => &local.progress,
             Table::Categories => &local.categories,
+            Table::Setup => continue,
         };
         let cloud_rows = &mirror[&table];
         let mut keys: Vec<&String> = locals.keys().chain(cloud_rows.keys()).collect();
@@ -1124,6 +1330,7 @@ pub fn reconcile(conn: &mut Connection, offset: i64, now: i64) -> Result<Reconci
                                 let (owner, id) = match l.target {
                                     Target::Manga(id) => (Owner::Manga, id),
                                     Target::Media(id) => (Owner::Media, id),
+                                    Target::Novel(id) => (Owner::Novel, id),
                                     _ => continue,
                                 };
                                 apply_library(
@@ -1145,13 +1352,14 @@ pub fn reconcile(conn: &mut Connection, offset: i64, now: i64) -> Result<Reconci
                                 apply_category(&tx, Some(&l.target), &cloud_row, at_device)?;
                                 mark_owner(
                                     &mut out,
-                                    if matches!(l.target, Target::MangaCategory(_)) {
-                                        Owner::Manga
-                                    } else {
-                                        Owner::Media
+                                    match l.target {
+                                        Target::MangaCategory(_) => Owner::Manga,
+                                        Target::NovelCategory(_) => Owner::Novel,
+                                        _ => Owner::Media,
                                     },
                                 );
                             }
+                            Table::Setup => {}
                         }
                         set_applied(&tx, table, key)?;
                         out.applied += 1;
@@ -1213,10 +1421,10 @@ pub fn reconcile(conn: &mut Connection, offset: i64, now: i64) -> Result<Reconci
                                 apply_category(&tx, None, &cloud_row, c.updated_at - offset)?;
                                 mark_owner(
                                     &mut out,
-                                    if keys::category_kind(key) == "manga" {
-                                        Owner::Manga
-                                    } else {
-                                        Owner::Media
+                                    match keys::category_kind(key) {
+                                        "manga" => Owner::Manga,
+                                        "novel" => Owner::Novel,
+                                        _ => Owner::Media,
                                     },
                                 );
                                 set_applied(&tx, table, key)?;
@@ -1230,6 +1438,7 @@ pub fn reconcile(conn: &mut Connection, offset: i64, now: i64) -> Result<Reconci
                                 });
                             }
                         }
+                        Table::Setup => {}
                     }
                 }
                 (None, None) => {}
@@ -1275,7 +1484,7 @@ fn adopt_category_keys(
 /// The key this device files a cloud category under: manga stays, every media kind is `media`.
 fn local_category_key(key: &str) -> String {
     match key.split_once(':') {
-        Some(("manga", _)) | None => key.to_string(),
+        Some(("manga" | "novel", _)) | None => key.to_string(),
         Some((_, name)) => keys::category("media", name),
     }
 }
@@ -1284,6 +1493,8 @@ fn local_category_key(key: &str) -> String {
 fn owner_of(key: &str) -> Owner {
     if key.starts_with("manga:") {
         Owner::Manga
+    } else if key.starts_with("novel:") {
+        Owner::Novel
     } else {
         Owner::Media
     }
@@ -1293,6 +1504,7 @@ fn mark_owner(out: &mut Reconciled, owner: Owner) {
     match owner {
         Owner::Manga => out.manga_changed = true,
         Owner::Media => out.media_changed = true,
+        Owner::Novel => out.novel_changed = true,
     }
 }
 
@@ -1313,11 +1525,13 @@ fn merge_external_ids(data: &mut Map<String, Value>, cloud: &Value) {
 
 /// A local title as recommendations and the feed carry it, with its kind (`manga`, `anime`, `movie`, `tv`).
 pub fn shared_item(conn: &Connection, owner: Owner, id: i64) -> Result<Option<(String, SharedItem)>> {
-    let (sql, media) = match owner {
-        Owner::Manga => (format!("{MANGA_TITLE} WHERE _id = ?"), false),
-        Owner::Media => (format!("{MEDIA_TITLE} WHERE _id = ?"), true),
+    // Recommendations and the feed are Friends features: novels are not shared.
+    let sql = match owner {
+        Owner::Manga => format!("{MANGA_TITLE} WHERE _id = ?"),
+        Owner::Media => format!("{MEDIA_TITLE} WHERE _id = ?"),
+        Owner::Novel => return Ok(None),
     };
-    let Some(t) = conn.query_row(&sql, [id], |r| title_row(r, media)).optional()? else {
+    let Some(t) = conn.query_row(&sql, [id], |r| title_row(r, owner)).optional()? else {
         return Ok(None);
     };
     let ids = external_ids(conn, owner)?.remove(&t.id).unwrap_or_default();
@@ -1340,6 +1554,9 @@ pub fn find_local(conn: &Connection, key: &str) -> Result<Option<(Owner, i64, St
     let Some((owner, source, url)) = keys::parse_item(key) else {
         return Ok(None);
     };
+    if owner == Owner::Novel {
+        return Ok(None);
+    }
     Ok(find_title(conn, owner, source, url)?.map(|t| (owner, t.id, t.kind.unwrap_or_else(|| "manga".into()))))
 }
 
@@ -1355,6 +1572,7 @@ pub fn is_finished(conn: &Connection, owner: Owner, id: i64) -> Result<bool> {
              ELSE m.status IN (2, 4) AND sum(e.seen = 0) = 0 END) \
              FROM media m LEFT JOIN media_episode e ON e.media_id = m._id WHERE m._id = ? GROUP BY m._id"
         }
+        Owner::Novel => return Ok(false),
     };
     Ok(conn
         .query_row(sql, [id], |r| r.get::<_, Option<bool>>(0))

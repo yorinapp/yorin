@@ -7,7 +7,7 @@ use crate::Result;
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct DownloadRow {
     pub id: i64,
-    /// `chapter` or `episode`.
+    /// `chapter`, `episode` or `novel` (a novel chapter's HTML; `path` is then relative to `<app data>/novels/downloads`).
     pub kind: String,
     pub target_id: i64,
     pub owner_id: i64,
@@ -199,6 +199,7 @@ pub fn reorder(conn: &Connection, ids: &[i64]) -> Result<()> {
 pub fn consumed(conn: &Connection, d: &DownloadRow) -> Result<bool> {
     let sql = match d.kind.as_str() {
         "chapter" => "SELECT read FROM chapters WHERE _id = ?1",
+        "novel" => "SELECT read FROM novel_chapter WHERE _id = ?1",
         _ => "SELECT seen FROM media_episode WHERE _id = ?1",
     };
     Ok(conn

@@ -28,8 +28,11 @@ import eu.kanade.presentation.components.TabbedDialogPaddings
 import eu.kanade.tachiyomi.ui.updates.UpdatesSettingsViewModel
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.core.common.preference.getAndSet
+import tachiyomi.domain.updates.model.UpdatesGrouping
 import tachiyomi.domain.updates.service.UpdatesPreferences
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.CheckboxItem
+import tachiyomi.presentation.core.components.RadioItem
 import tachiyomi.presentation.core.components.SettingsItemsPaddings
 import tachiyomi.presentation.core.components.TriStateItem
 import tachiyomi.presentation.core.components.material.padding
@@ -119,6 +122,33 @@ private fun ColumnScope.FilterSheet(
             onCheckedChange = { toggleScanlatorFilter() },
         )
     }
+
+    HorizontalDivider(modifier = Modifier.padding(MaterialTheme.padding.small))
+
+    val grouping by viewModel.updatesPreferences.groupChapters.collectAsState()
+    Text(
+        text = stringResource(MR.strings.updates_group_chapters),
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.padding(horizontal = SettingsItemsPaddings.Horizontal),
+    )
+    UpdatesGrouping.entries.forEach { option ->
+        RadioItem(
+            label = stringResource(
+                when (option) {
+                    UpdatesGrouping.BySeries -> MR.strings.updates_group_by_series
+                    UpdatesGrouping.ByWeek -> MR.strings.updates_group_by_week
+                    UpdatesGrouping.ByDay -> MR.strings.updates_group_by_day
+                    UpdatesGrouping.Never -> MR.strings.updates_group_never
+                },
+            ),
+            selected = grouping == option,
+            onClick = { viewModel.updatesPreferences.groupChapters.set(option) },
+        )
+    }
+    CheckboxItem(
+        label = stringResource(MR.strings.updates_collapse_grouped),
+        pref = viewModel.updatesPreferences.collapseGrouped,
+    )
 }
 
 @Composable

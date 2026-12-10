@@ -39,6 +39,7 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.more.settings.screen.SettingsTorBoxScreen
 import eu.kanade.presentation.more.settings.screen.SettingsTorrentScreen
 import mihon.app.di.appGraph
+import mihon.feature.managesources.EmbeddableScaffold
 import mihon.feature.managesources.ManageSourcesScreen
 import mihon.feature.media.servers.ConnectedServersSection
 import mihon.feature.media.servers.ServerScope
@@ -73,7 +74,7 @@ private class HubCard(
 )
 
 @Composable
-fun SourcesHub(onOpen: (SourcesSection, Boolean) -> Unit) {
+fun SourcesHub(onOpen: (SourcesSection, Boolean) -> Unit, embedded: Boolean = false) {
     val navigator = LocalNavigator.currentOrThrow
     val graph = LocalContext.current.appGraph
     val viewModel = metroViewModel<MediaExtensionsViewModel>()
@@ -165,7 +166,8 @@ fun SourcesHub(onOpen: (SourcesSection, Boolean) -> Unit) {
         ),
     )
 
-    Scaffold(
+    EmbeddableScaffold(
+        embedded = embedded,
         topBar = {
             AppBar(
                 title = stringResource(MR.strings.media_extensions_title),

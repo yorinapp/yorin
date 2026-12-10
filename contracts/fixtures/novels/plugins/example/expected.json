@@ -1,0 +1,311 @@
+{
+  "plugin": "plugin.js",
+  "describe": {
+    "id": "example-novels",
+    "name": "Example Novels",
+    "version": "1.0.0",
+    "site": "https://novels.example",
+    "filters": {
+      "genre": {
+        "label": "Genre",
+        "type": "Picker",
+        "value": "all",
+        "options": [
+          {
+            "label": "All",
+            "value": "all"
+          },
+          {
+            "label": "Fantasy",
+            "value": "fantasy"
+          },
+          {
+            "label": "Science fiction",
+            "value": "scifi"
+          }
+        ]
+      },
+      "completedOnly": {
+        "label": "Completed only",
+        "type": "Switch",
+        "value": false
+      },
+      "tags": {
+        "label": "Tags",
+        "type": "XCheckbox",
+        "value": {
+          "include": [],
+          "exclude": []
+        },
+        "options": [
+          {
+            "label": "Magic",
+            "value": "magic"
+          },
+          {
+            "label": "Space",
+            "value": "space"
+          }
+        ]
+      },
+      "author": {
+        "label": "Author",
+        "type": "Text",
+        "value": "",
+        "autocomplete": true
+      }
+    },
+    "pluginSettings": {
+      "mirror": {
+        "value": "",
+        "label": "Mirror host",
+        "type": "Text"
+      }
+    },
+    "hasPages": false
+  },
+  "calls": [
+    {
+      "name": "popularNovels page 1",
+      "method": "popularNovels",
+      "args": [
+        1,
+        {}
+      ],
+      "expected": [
+        {
+          "name": "The Silver Moon",
+          "path": "novel/silver-moon",
+          "cover": "https://novels.example/covers/silver-moon.jpg"
+        },
+        {
+          "name": "A Short Tale",
+          "path": "novel/short-tale",
+          "cover": "https://novels.example/covers/short-tale.jpg"
+        },
+        {
+          "name": "Iron Garden",
+          "path": "novel/iron-garden",
+          "cover": "https://novels.example/covers/iron-garden.jpg"
+        }
+      ]
+    },
+    {
+      "name": "popularNovels past the last page is empty",
+      "method": "popularNovels",
+      "args": [
+        2,
+        {}
+      ],
+      "expected": []
+    },
+    {
+      "name": "popularNovels latest",
+      "method": "popularNovels",
+      "args": [
+        1,
+        {
+          "showLatestNovels": true
+        }
+      ],
+      "expected": [
+        {
+          "name": "A Short Tale",
+          "path": "novel/short-tale",
+          "cover": "https://novels.example/covers/short-tale.jpg"
+        },
+        {
+          "name": "Iron Garden",
+          "path": "novel/iron-garden",
+          "cover": "https://novels.example/covers/iron-garden.jpg"
+        }
+      ]
+    },
+    {
+      "name": "popularNovels with filters",
+      "method": "popularNovels",
+      "args": [
+        1,
+        {
+          "filters": {
+            "genre": {
+              "type": "Picker",
+              "value": "fantasy"
+            },
+            "completedOnly": {
+              "type": "Switch",
+              "value": true
+            },
+            "tags": {
+              "type": "XCheckbox",
+              "value": {
+                "include": [
+                  "magic"
+                ],
+                "exclude": []
+              }
+            }
+          }
+        }
+      ],
+      "expected": [
+        {
+          "name": "A Short Tale",
+          "path": "novel/short-tale",
+          "cover": "https://novels.example/covers/short-tale.jpg"
+        }
+      ]
+    },
+    {
+      "name": "searchNovels (POST)",
+      "method": "searchNovels",
+      "args": [
+        "moon",
+        1
+      ],
+      "expected": [
+        {
+          "name": "The Silver Moon",
+          "path": "novel/silver-moon",
+          "cover": "https://novels.example/covers/silver-moon.jpg"
+        }
+      ]
+    },
+    {
+      "name": "parseNovel",
+      "method": "parseNovel",
+      "args": [
+        "novel/short-tale"
+      ],
+      "expected": {
+        "path": "novel/short-tale",
+        "name": "A Short Tale",
+        "cover": "https://novels.example/covers/short-tale.jpg",
+        "author": "Ada Example",
+        "genres": "Fantasy,Magic",
+        "summary": "A lamp, a stair and a very short walk.",
+        "status": "Completed",
+        "chapters": [
+          {
+            "name": "Chapter 1: The Lamp",
+            "path": "chapter/short-tale/1",
+            "releaseTime": "2026-01-02",
+            "chapterNumber": 1
+          },
+          {
+            "name": "Chapter 2: The Stair",
+            "path": "chapter/short-tale/2",
+            "releaseTime": "2026-01-09",
+            "chapterNumber": 2
+          },
+          {
+            "name": "Chapter 3: The End",
+            "path": "chapter/short-tale/3",
+            "releaseTime": null,
+            "chapterNumber": 3
+          }
+        ]
+      }
+    },
+    {
+      "name": "parseNovel not found is an http error",
+      "method": "parseNovel",
+      "args": [
+        "novel/gone"
+      ],
+      "expected": {
+        "error": {
+          "message": "Could not reach https://novels.example/novel/gone (404)",
+          "kind": "http",
+          "url": "https://novels.example/novel/gone"
+        }
+      }
+    },
+    {
+      "name": "parseNovel behind a browser check is a challenge",
+      "method": "parseNovel",
+      "args": [
+        "novel/blocked"
+      ],
+      "expected": {
+        "error": {
+          "message": "Blocked by a browser check at https://novels.example/novel/blocked",
+          "url": "https://novels.example/novel/blocked",
+          "kind": "challenge"
+        }
+      }
+    },
+    {
+      "name": "parseNovel behind a Cloudflare block page is blocked, not a challenge",
+      "method": "parseNovel",
+      "args": [
+        "novel/refused"
+      ],
+      "expected": {
+        "error": {
+          "message": "The site refused the request.",
+          "url": "https://novels.example/novel/refused",
+          "kind": "blocked"
+        }
+      }
+    },
+    {
+      "name": "parseNovel on a plain 403 is http",
+      "method": "parseNovel",
+      "args": [
+        "novel/forbidden"
+      ],
+      "expected": {
+        "error": {
+          "message": "Could not reach https://novels.example/novel/forbidden (403)",
+          "kind": "http",
+          "url": "https://novels.example/novel/forbidden"
+        }
+      }
+    },
+    {
+      "name": "parseChapter strips scripts and ads",
+      "method": "parseChapter",
+      "args": [
+        "chapter/short-tale/1"
+      ],
+      "expected": "<p>The lamp was lit at dusk.</p><p>Nobody asked who lit it.</p>"
+    },
+    {
+      "name": "getFilterSuggestions",
+      "method": "getFilterSuggestions",
+      "args": [
+        "author",
+        "ad"
+      ],
+      "expected": [
+        {
+          "label": "Ada Example",
+          "value": "Ada Example"
+        },
+        {
+          "label": "Adrian Sample",
+          "value": "Adrian Sample"
+        }
+      ]
+    },
+    {
+      "name": "getFilterSuggestions for another filter",
+      "method": "getFilterSuggestions",
+      "args": [
+        "genre",
+        "x"
+      ],
+      "expected": []
+    },
+    {
+      "name": "resolveUrl",
+      "method": "resolveUrl",
+      "args": [
+        "chapter/short-tale/1",
+        false
+      ],
+      "expected": "https://novels.example/chapter/short-tale/1"
+    }
+  ]
+}

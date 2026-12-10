@@ -12,6 +12,9 @@ object EpisodePanel {
     /** Seasons shown as chips up to this many; a menu beyond. */
     const val CHIP_LIMIT = 6
 
+    /** The narrow TV panel shows chips up to this many, a menu beyond. */
+    const val TV_CHIP_LIMIT = 4
+
     /** Episodes without a season next to ones with one, listed last as "Other". */
     const val NO_SEASON = -1
 

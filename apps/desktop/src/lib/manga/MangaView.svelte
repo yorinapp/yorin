@@ -42,6 +42,7 @@
   import { range } from './library';
   import { checkItem, openMenu } from './menu';
   import { libraryOtherTitle, libraryTitle } from '$lib/tracking/titles';
+  import { migrateHref } from '$lib/migrate/store.svelte';
   import { library, mangaHref, readerHref } from './stores.svelte';
 
   /** The manga page: cover-forward header, then Chapters / Details / Relations (iOS details page). */
@@ -442,6 +443,7 @@
               icon: 'calendar',
               run: () => frequencyMenu(r.left, r.bottom + 6),
             },
+            { label: 'Migrate…', icon: 'retry', run: () => void goto(migrateHref(id, true)) },
             { label: 'Remove from library', icon: 'trash', danger: true, run: () => void setFavorite(false) },
           ]
         : []),

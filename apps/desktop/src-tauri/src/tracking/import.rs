@@ -15,6 +15,7 @@ use specta::Type;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use yorin_db::{
     media::{self as mdb, MediaKind},
+    novels as ndb,
     rusqlite::{params, Connection, OptionalExtension},
     track::{self as tdb, Owner},
 };
@@ -28,6 +29,7 @@ use crate::{
     commands::AppError,
     manga::{commands as manga, protocol::img_url, MangaState},
     media::{anilist, commands as media, MediaState},
+    novels::{NovelsState, EVENT_NOVELS_CHANGED},
 };
 
 pub const EVENT_PROGRESS: &str = "tracker-import-progress";
@@ -105,6 +107,7 @@ pub async fn tracker_import_run<R: Runtime>(
     let ts = app.state::<Arc<TrackingState>>().inner().clone();
     let ms = app.state::<Arc<MangaState>>().inner().clone();
     let vs = app.state::<Arc<MediaState>>().inner().clone();
+    let ns = app.state::<Arc<NovelsState>>().inner().clone();
     let sources: Vec<i64> = source_ids
         .iter()
         .filter_map(|s| s.parse().ok())
@@ -112,6 +115,7 @@ pub async fn tracker_import_run<R: Runtime>(
         .collect();
     let manga_cats = manga_categories(&ms, &items)?;
     let media_cats = media_categories(&vs, &items)?;
+    let novel_cats = novel_categories(&ns, &items)?;
     let total = items.len() as u32;
     let mut done = 0;
     let mut results = vec![];
@@ -119,9 +123,11 @@ pub async fn tracker_import_run<R: Runtime>(
         ts,
         ms,
         vs,
+        ns,
         sources,
         manga_cats,
         media_cats,
+        novel_cats,
     });
     let jobs: Vec<_> = items
         .iter()
@@ -150,6 +156,7 @@ pub async fn tracker_import_run<R: Runtime>(
     let _ = app.emit(EVENT_CHANGED, ());
     let _ = app.emit(manga::EVENT_LIBRARY_CHANGED, ());
     let _ = app.emit(media::EVENT_MEDIA_CHANGED, ());
+    let _ = app.emit(EVENT_NOVELS_CHANGED, ());
     crate::account::nudge(&app);
     Ok(results)
 }
@@ -180,7 +187,7 @@ fn media_categories(vs: &MediaState, items: &[ImportItem]) -> Result<HashMap<Str
         .into_iter()
         .map(|c| (c.name.to_lowercase(), c.id as i64))
         .collect();
-    if items.iter().any(|i| i.kind != Kind::Manga) {
+    if items.iter().any(|i| !i.kind.reads()) {
         for name in rules::WATCH_BUCKETS {
             if let Entry::Vacant(e) = have.entry(name.to_lowercase()) {
                 e.insert(mdb::create_category_in(&conn, name, None)?.id as i64);
@@ -190,13 +197,33 @@ fn media_categories(vs: &MediaState, items: &[ImportItem]) -> Result<HashMap<Str
     Ok(have)
 }
 
+/// The novel library statuses (the manga ones), created by name when a novel lands in one.
+fn novel_categories(ns: &NovelsState, items: &[ImportItem]) -> Result<HashMap<String, i64>, AppError> {
+    let conn = ns.conn();
+    let mut have: HashMap<String, i64> = ndb::categories(&conn)?
+        .into_iter()
+        .map(|c| (c.name.to_lowercase(), c.id))
+        .collect();
+    for name in rules::MANGA_BUCKETS {
+        if !items.iter().any(|i| i.kind == Kind::Novel && i.bucket == name) {
+            continue;
+        }
+        if let Entry::Vacant(e) = have.entry(name.to_lowercase()) {
+            e.insert(ndb::create_category(&conn, name)?.id);
+        }
+    }
+    Ok(have)
+}
+
 struct Ctx {
     ts: Arc<TrackingState>,
     ms: Arc<MangaState>,
     vs: Arc<MediaState>,
+    ns: Arc<NovelsState>,
     sources: Vec<i64>,
     manga_cats: HashMap<String, i64>,
     media_cats: HashMap<String, i64>,
+    novel_cats: HashMap<String, i64>,
 }
 
 impl Ctx {
@@ -205,6 +232,7 @@ impl Ctx {
             Kind::Manga => self.manga(item).await,
             Kind::Anime => self.anime(item).await,
             Kind::Tv | Kind::Movie => self.video(item).await,
+            Kind::Novel => self.novel(item),
         };
         let (outcome, owner, local_id) = match found {
             Ok(Some((outcome, owner, id))) => (outcome, Some(owner.as_str().to_string()), Some(id as u32)),
@@ -254,6 +282,68 @@ impl Ctx {
         Ok(None)
     }
 
+    // MARK: novels
+
+    /// A novel from a tracker list becomes an unmatched library entry (no source yet: the user matches it to a
+    /// plugin from its page, or finds a copy for a Hardcover book); a novel already in the library is only linked.
+    fn novel(&self, item: &ImportItem) -> Result<Option<(ImportOutcome, Owner, i64)>, AppError> {
+        if let Some(id) = self.in_library(Owner::Novel, item)? {
+            self.finish(Owner::Novel, id, item)?;
+            return Ok(Some((ImportOutcome::Linked, Owner::Novel, id)));
+        }
+        let Some((provider, value)) = ["anilist", "mal", "hardcover"].into_iter().find_map(|p| {
+            item.ids
+                .iter()
+                .find(|(k, _)| k == p)
+                .map(|(k, v)| (k.clone(), v.clone()))
+        }) else {
+            return Ok(None);
+        };
+        let found: Option<i64> = self
+            .ts
+            .conn()
+            .query_row(
+                "SELECT n._id FROM novel n JOIN novel_external_id e ON e.novel_id = n._id \
+                 WHERE n.favorite = 1 AND e.provider = ?1 AND e.value = ?2 LIMIT 1",
+                params![provider, value],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if let Some(id) = found {
+            self.finish(Owner::Novel, id, item)?;
+            return Ok(Some((ImportOutcome::Linked, Owner::Novel, id)));
+        }
+        let id = {
+            let conn = self.ns.conn();
+            let row = ndb::network_to_local(
+                &conn,
+                &ndb::NewNovel {
+                    // A Hardcover shelf holds books; AniList and MyAnimeList lists hold light and web novels.
+                    kind: if provider == "hardcover" {
+                        ndb::NovelKind::Book
+                    } else {
+                        ndb::NovelKind::Light
+                    },
+                    source_id: yorin_novel::ids::tracker_source_id(),
+                    url: format!("{provider}:{value}"),
+                    title: item.title.clone(),
+                    cover_url: unwrap_img(item.cover_url.as_deref()),
+                },
+            )?;
+            if row.favorite {
+                drop(conn);
+                self.finish(Owner::Novel, row.id, item)?;
+                return Ok(Some((ImportOutcome::Linked, Owner::Novel, row.id)));
+            }
+            ndb::set_external_ids(&conn, row.id, &[(provider.as_str(), value.as_str())])?;
+            let cat = self.novel_cats.get(&item.bucket.to_lowercase()).copied();
+            ndb::set_favorite(&conn, row.id, true, &cat.into_iter().collect::<Vec<_>>(), now_ms())?;
+            row.id
+        };
+        self.finish(Owner::Novel, id, item)?;
+        Ok(Some((ImportOutcome::Added, Owner::Novel, id)))
+    }
+
     // MARK: anime
 
     async fn anilist_id(&self, item: &ImportItem) -> Option<i64> {
@@ -296,7 +386,9 @@ impl Ctx {
             return Ok(None);
         };
         let key = aid.to_string();
-        if let Some(id) = by_external(&self.ts.conn(), "anilist", &key)? {
+        // Bound first: an `if let` keeps the connection guard for its whole block, and `finish` locks again.
+        let linked = by_external(&self.ts.conn(), "anilist", &key)?;
+        if let Some(id) = linked {
             self.finish(Owner::Media, id, item)?;
             return Ok(Some((ImportOutcome::Linked, Owner::Media, id)));
         }
@@ -333,7 +425,9 @@ impl Ctx {
         let Some(imdb) = item.ids.iter().find(|(k, _)| k == "imdb").map(|(_, v)| v.clone()) else {
             return Ok(None);
         };
-        if let Some(id) = by_external(&self.ts.conn(), "imdb", &imdb)? {
+        // Bound first: an `if let` keeps the connection guard for its whole block, and `finish` locks again.
+        let linked = by_external(&self.ts.conn(), "imdb", &imdb)?;
+        if let Some(id) = linked {
             self.finish(Owner::Media, id, item)?;
             return Ok(Some((ImportOutcome::Linked, Owner::Media, id)));
         }
@@ -387,6 +481,10 @@ impl Ctx {
                     "SELECT t.media_id FROM media_track t JOIN media m ON m._id = t.media_id \
                      WHERE t.tracker_id = ?1 AND t.remote_id = ?2 AND m.favorite = 1"
                 }
+                Owner::Novel => {
+                    "SELECT t.novel_id FROM novel_track t JOIN novel n ON n._id = t.novel_id \
+                     WHERE t.tracker_id = ?1 AND t.remote_id = ?2 AND n.favorite = 1"
+                }
             };
             if let Some(id) = conn
                 .query_row(sql, params![e.tracker_id, e.remote_id], |r| r.get::<_, i64>(0))
@@ -397,6 +495,7 @@ impl Ctx {
         }
         let (sql, kinds): (&str, Vec<i64>) = match (owner, item.kind) {
             (Owner::Manga, _) => ("SELECT _id, title, 0 FROM mangas WHERE favorite = 1", vec![0]),
+            (Owner::Novel, _) => ("SELECT _id, title, 0 FROM novel WHERE favorite = 1", vec![0]),
             (Owner::Media, Kind::Anime) => ("SELECT _id, title, kind FROM media WHERE favorite = 1", vec![0]),
             (Owner::Media, Kind::Movie) => ("SELECT _id, title, kind FROM media WHERE favorite = 1", vec![2]),
             (Owner::Media, _) => ("SELECT _id, title, kind FROM media WHERE favorite = 1", vec![1]),

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Android TV home, Continue on row</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+@keyframes yPulse{0%,100%{opacity:1}50%{opacity:.35}}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; box-sizing: border-box; overflow: hidden; font-family: Inter, system-ui, sans-serif; background: #101114; color: #FFFFFF; padding: 40px 0 0 64px; display: flex; flex-direction: column; gap: 18px">
+  <div style="display: flex; gap: 28px; font-size: 20px; color: #A8ABB3">
+    <span style="color: #FFFFFF; font-weight: 600">Home</span><span>Shows</span><span>Movies</span><span>Anime</span><span>Search</span><span>Settings</span>
+  </div>
+
+  <div style="display: flex; align-items: baseline; gap: 16px; margin-top: 18px">
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700">Continue on</h1>
+    <span style="font-size: 18px; color: #A8ABB3">From your other devices</span>
+  </div>
+  <div style="display: flex; gap: 28px; align-items: flex-start">
+    <sc-for list="{{cards}}" as="c" hint-placeholder-count="2">
+      <button style="width: {{c.w}}; border: 0; padding: 0; background: transparent; color: #FFFFFF; text-align: left; font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 10px">
+        <div style="position: relative; width: 100%; height: {{c.h}}; border-radius: 12px; background: {{c.cover}}; box-shadow: {{c.ring}}; overflow: hidden">
+          <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(255,255,255,0.25)">
+            <div style="height: 6px; background: #3399FF; width: {{c.pct}}"></div>
+          </div>
+          <div style="position: absolute; left: 16px; top: 14px; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 16px; background: rgba(0,0,0,0.6); font-size: 16px; font-weight: 600">
+            <sc-if value="{{c.playing}}" hint-placeholder-val="{{ true }}">
+              <span style="width: 9px; height: 9px; border-radius: 50%; background: #3399FF; animation: yPulse 1.6s ease-in-out infinite"></span>
+            </sc-if>
+            <span>{{c.badge}}</span>
+          </div>
+        </div>
+        <div style="font-size: 22px; font-weight: 600">{{c.title}}</div>
+        <div style="font-size: 18px; color: #C4C7CE">{{c.detail}}</div>
+      </button>
+    </sc-for>
+  </div>
+
+  <h2 style="margin: 22px 0 0; font-size: 24px; font-weight: 700; color: #C4C7CE">Continue watching</h2>
+  <div style="display: flex; gap: 28px">
+    <div style="width: 300px; height: 170px; border-radius: 12px; background: #2C3A4F"></div>
+    <div style="width: 300px; height: 170px; border-radius: 12px; background: #4A2F3F"></div>
+    <div style="width: 300px; height: 170px; border-radius: 12px; background: #2F4A3A"></div>
+    <div style="width: 300px; height: 170px; border-radius: 12px; background: #4A432F"></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      cards: [
+        { w: '420px', h: '236px', ring: '0 0 0 4px #FFFFFF, 0 12px 32px rgba(0,0,0,0.6)', playing: false, badge: 'iPhone · paused', title: 'Frieren: Beyond Journey’s End', detail: 'S1 E4 · Continue from 23:41', pct: '96%', cover: '#3E6A8A' },
+        { w: '360px', h: '202px', ring: 'none', playing: true, badge: 'Watching now · Desktop', title: 'Dune: Part Two', detail: '1:12:05 of 2:46:00', pct: '43%', cover: '#7A5A2E' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

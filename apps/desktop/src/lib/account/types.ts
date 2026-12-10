@@ -39,6 +39,10 @@ export interface AccountStatus {
   profile: Profile | null;
   sync: CloudSync;
   deviceId: string;
+  /** "Share what I'm playing with my devices" (Continue on), per device; on by default. */
+  shareNowPlaying: boolean;
+  /** "Show what my other devices are playing" (Continue on), per device; on by default. Off hides the cards and hints. */
+  continueOnShow: boolean;
   /** `waitlist` / `blocked` once a sync was refused, `approved` after one went through, null before. */
   beta: BetaStatus | null;
 }
@@ -111,3 +115,43 @@ export type OpenTarget =
   | { type: 'manga'; id: number }
   | { type: 'media'; kind: string; id: number }
   | { type: 'search'; query: string; mode: string };
+
+/** A line of the setup dialog (`yorin_account::setup_sync::SetupEntry`). `reason` is the contract's: `secret`,
+ *  `sign_in`, `platform`, `unknown`, `invalid`, or `error` with the `message`. */
+export interface SetupEntry {
+  key: string;
+  name: string;
+  reason: string | null;
+  message: string | null;
+  /** For a repository that failed or can't be used here: how many items wait on it (not listed one by one). */
+  dependents?: number;
+}
+
+/** The last setup plan. */
+export interface SetupResult {
+  at: number;
+  ready: SetupEntry[];
+  needsYou: SetupEntry[];
+  failed: SetupEntry[];
+  unavailable: SetupEntry[];
+  /** Rows skipped on this computer ("Don't set up here"): out of the groups and the counts. */
+  skipped: SetupEntry[];
+  /** Items the last sync installed, updated or removed. */
+  changed: number;
+}
+
+/** Settings › Account › Sync sources and extensions, and the last plan. */
+export interface SetupStatus {
+  enabled: boolean;
+  running: boolean;
+  result: SetupResult | null;
+}
+
+/** After a sync that set something up: the toast's numbers. */
+export interface SetupNotice {
+  changed: number;
+  total: number;
+  ready: number;
+  needYou: number;
+  failed: number;
+}

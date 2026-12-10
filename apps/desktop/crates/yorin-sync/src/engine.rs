@@ -8,11 +8,12 @@ use std::path::Path;
 use serde::Serialize;
 use yorin_db::rusqlite::Connection;
 
-use crate::file::{FileError, MediaSyncFile, SyncDevice, SyncFile};
+use crate::file::{FileError, MediaSyncFile, NovelSyncFile, SyncDevice, SyncFile};
 use crate::folder::{file_name, SyncFolder};
 use crate::manga_db::{self, SyncApplyReport};
 use crate::media_db::{self, MediaSyncApplyReport};
 use crate::model::{Millis, Stamped, SyncExtras, SyncPositionDevice, SyncSettingValue};
+use crate::novel_db::{self, NovelSyncApplyReport};
 use crate::SyncError;
 
 /// An unchanged file is still rewritten after this long, so the others see the device is alive
@@ -88,10 +89,12 @@ pub struct SyncReport {
     pub skipped_newer: Vec<String>,
     pub wrote_manga: bool,
     pub wrote_media: bool,
+    pub wrote_novels: bool,
     /// Whether anything here changed from the other devices.
     pub changed_local: bool,
     pub manga: SyncApplyReport,
     pub media: MediaSyncApplyReport,
+    pub novels: NovelSyncApplyReport,
     /// The other devices' custom covers, merged.
     pub remote_covers: Vec<RemoteCover>,
     /// Files that could not be read, with why.
@@ -241,7 +244,7 @@ pub fn run_with_settings(
     }
     let snapshots: Vec<_> = remotes.iter().map(|f| &f.snapshot).collect();
     let (media_report, snapshot) = media_db::apply_media(conn, &snapshots, Some(&position))?;
-    let file = MediaSyncFile::new(me, now_ms, snapshot);
+    let file = MediaSyncFile::new(me.clone(), now_ms, snapshot);
     // A device that has never had any media writes no media file.
     let skip = match &own {
         Some(previous) => {
@@ -275,10 +278,65 @@ pub fn run_with_settings(
         }
     }
 
+    // Novels. Builds without them never look in `novels/`; a device that has never had a novel writes no file.
+    let listing = folder.list_novels()?;
+    report
+        .pending
+        .extend(listing.pending.iter().map(|p| format!("novels/{p}")));
+    let own_name = SyncFolder::novel_file_name(&device.install_id);
+    let mut remotes: Vec<NovelSyncFile> = Vec::new();
+    let mut own: Option<NovelSyncFile> = None;
+    for path in &listing.ready {
+        let name = file_name(path);
+        let is_own = name == own_name;
+        match read(path).and_then(|data| NovelSyncFile::decode(&data)) {
+            Ok(file) if is_own => own = Some(file),
+            Ok(file) if file.device.install_id == device.install_id => {}
+            Ok(file) => remotes.push(file),
+            Err(_) if is_own => {}
+            Err(error) => report_problem(&mut report, &format!("novels/{name}"), error),
+        }
+    }
+    let snapshots: Vec<_> = remotes.iter().map(|f| &f.snapshot).collect();
+    let (novel_report, snapshot) = novel_db::apply_novels(conn, &snapshots, Some(&position))?;
+    let file = NovelSyncFile::new(me, now_ms, snapshot);
+    let skip = match &own {
+        Some(previous) => {
+            previous.snapshot == file.snapshot
+                && previous.device == file.device
+                && previous.format == file.format
+                && now_ms - previous.written_at < HEARTBEAT_MS
+        }
+        None => file.snapshot.is_empty(),
+    };
+    if !skip {
+        folder.write_novels(&file.encoded(), &device.install_id)?;
+        report.wrote_novels = true;
+    }
+    for remote in &remotes {
+        match report
+            .devices_read
+            .iter_mut()
+            .find(|d| d.id == remote.device.install_id)
+        {
+            Some(known) => known.written_at = known.written_at.max(remote.written_at),
+            None => report.devices_read.push(RemoteDevice {
+                id: remote.device.install_id.clone(),
+                name: remote.device.name.clone(),
+                brand: remote.device.brand.clone(),
+                model: remote.device.model.clone(),
+                app_version: remote.device.app_version.clone(),
+                written_at: remote.written_at,
+                library_count: 0,
+            }),
+        }
+    }
+
     report.pending_placeholders = report.pending.len() as u32;
-    report.changed_local = manga_report.total() > 0 || media_report.total() > 0;
+    report.changed_local = manga_report.total() > 0 || media_report.total() > 0 || novel_report.total() > 0;
     report.manga = manga_report;
     report.media = media_report;
+    report.novels = novel_report;
     Ok(report)
 }
 

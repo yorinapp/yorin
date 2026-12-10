@@ -1,0 +1,201 @@
+-- Folder sync: change tracking for media (see media_sync.sq). Media categories get the identity other devices know
+-- them by.
+
+ALTER TABLE media_category ADD COLUMN sync_uuid TEXT;
+UPDATE media_category SET sync_uuid = lower(hex(randomblob(16)));
+CREATE UNIQUE INDEX media_category_sync_uuid_index ON media_category(sync_uuid);
+
+-- Folder sync's change tracking for media (port of the iOS MediaSyncSchema), the twin of `sync_changes` in the manga
+-- database. Keys: a media entry is `source_id \n url`, an episode `source_id \n media url \n episode url`, a
+-- tracker entry `source_id \n media url \n tracker_id`, a media category its `sync_uuid`.
+
+CREATE TABLE media_sync_changes(
+    entity TEXT NOT NULL,
+    key TEXT NOT NULL,
+    field TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY(entity, key, field)
+) WITHOUT ROWID;
+
+-- The media twin of `sync_flags` in the manga database: the two are separate files
+CREATE TABLE media_sync_flags(
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    suppress INTEGER NOT NULL,
+    clock INTEGER
+);
+
+CREATE TABLE media_sync_position_devices(
+    key TEXT NOT NULL PRIMARY KEY,
+    device_id TEXT NOT NULL,
+    device_name TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+) WITHOUT ROWID;
+
+INSERT OR IGNORE INTO media_sync_flags(id, suppress, clock) VALUES (1, 0, NULL);
+
+CREATE TRIGGER media_sync_media_insert AFTER INSERT ON media FOR EACH ROW WHEN (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0 AND new.favorite = 1 BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'media' AND field = 'favorite' AND key = (new.source_id || char(10) || new.url) AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'media', k, 'favorite', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (new.source_id || char(10) || new.url) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER media_sync_media_favorite AFTER UPDATE OF favorite, date_added ON media FOR EACH ROW WHEN (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0 AND (old.favorite IS NOT new.favorite OR old.date_added IS NOT new.date_added) BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'media' AND field = 'favorite' AND key = (new.source_id || char(10) || new.url) AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'media', k, 'favorite', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (new.source_id || char(10) || new.url) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER media_sync_media_episodeFlags AFTER UPDATE OF episode_flags ON media FOR EACH ROW WHEN (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0 AND (old.episode_flags IS NOT new.episode_flags) BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'media' AND field = 'episodeFlags' AND key = (new.source_id || char(10) || new.url) AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'media', k, 'episodeFlags', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (new.source_id || char(10) || new.url) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER media_sync_media_viewerFlags AFTER UPDATE OF viewer_flags ON media FOR EACH ROW WHEN (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0 AND (old.viewer_flags IS NOT new.viewer_flags) BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'media' AND field = 'viewerFlags' AND key = (new.source_id || char(10) || new.url) AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'media', k, 'viewerFlags', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (new.source_id || char(10) || new.url) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER media_sync_categories_insert AFTER INSERT ON media_categories FOR EACH ROW WHEN (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0 BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'media' AND field = 'categories' AND key = (SELECT m.source_id || char(10) || m.url FROM media m WHERE m.id = new.media_id) AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'media', k, 'categories', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.url FROM media m WHERE m.id = new.media_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER media_sync_categories_delete AFTER DELETE ON media_categories FOR EACH ROW WHEN (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0 BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'media' AND field = 'categories' AND key = (SELECT m.source_id || char(10) || m.url FROM media m WHERE m.id = old.media_id) AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'media', k, 'categories', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.url FROM media m WHERE m.id = old.media_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER media_sync_category_uuid AFTER INSERT ON media_category FOR EACH ROW WHEN new.sync_uuid IS NULL BEGIN
+UPDATE media_category SET sync_uuid = lower(hex(randomblob(16))) WHERE id = new.id;
+DELETE FROM media_sync_changes WHERE entity = 'category' AND field = 'name' AND key = (SELECT sync_uuid FROM media_category WHERE id = new.id) AND (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'category', k, 'name', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT sync_uuid FROM media_category WHERE id = new.id) AS k) WHERE k IS NOT NULL AND (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0;
+DELETE FROM media_sync_changes WHERE entity = 'category' AND field = 'order' AND key = (SELECT sync_uuid FROM media_category WHERE id = new.id) AND (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'category', k, 'order', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT sync_uuid FROM media_category WHERE id = new.id) AS k) WHERE k IS NOT NULL AND (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0;
+DELETE FROM media_sync_changes WHERE entity = 'category' AND field = 'flags' AND key = (SELECT sync_uuid FROM media_category WHERE id = new.id) AND (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'category', k, 'flags', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT sync_uuid FROM media_category WHERE id = new.id) AS k) WHERE k IS NOT NULL AND (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0;
+END;
+
+CREATE TRIGGER media_sync_media_category_name AFTER UPDATE OF name ON media_category FOR EACH ROW WHEN (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0 AND (old.name IS NOT new.name) BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'category' AND field = 'name' AND key = new.sync_uuid AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'category', k, 'name', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT new.sync_uuid AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER media_sync_media_category_order AFTER UPDATE OF `order` ON media_category FOR EACH ROW WHEN (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0 AND (old.`order` IS NOT new.`order`) BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'category' AND field = 'order' AND key = new.sync_uuid AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'category', k, 'order', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT new.sync_uuid AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER media_sync_media_category_flags AFTER UPDATE OF flags ON media_category FOR EACH ROW WHEN (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0 AND (old.flags IS NOT new.flags) BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'category' AND field = 'flags' AND key = new.sync_uuid AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'category', k, 'flags', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT new.sync_uuid AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER media_sync_category_delete AFTER DELETE ON media_category FOR EACH ROW WHEN (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0 BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'category' AND field = 'deleted' AND key = old.sync_uuid AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'category', k, 'deleted', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT old.sync_uuid AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER media_sync_episode_insert AFTER INSERT ON media_episode FOR EACH ROW WHEN (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0 AND (new.seen = 1 OR new.bookmark = 1 OR new.position_ms > 0) BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'episode' AND field = 'seen' AND key = (SELECT m.source_id || char(10) || m.url || char(10) || new.url FROM media m WHERE m.id = new.media_id) AND new.seen = 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'episode', k, 'seen', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.url || char(10) || new.url FROM media m WHERE m.id = new.media_id) AS k) WHERE k IS NOT NULL AND new.seen = 1;
+DELETE FROM media_sync_changes WHERE entity = 'episode' AND field = 'bookmark' AND key = (SELECT m.source_id || char(10) || m.url || char(10) || new.url FROM media m WHERE m.id = new.media_id) AND new.bookmark = 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'episode', k, 'bookmark', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.url || char(10) || new.url FROM media m WHERE m.id = new.media_id) AS k) WHERE k IS NOT NULL AND new.bookmark = 1;
+DELETE FROM media_sync_changes WHERE entity = 'episode' AND field = 'position' AND key = (SELECT m.source_id || char(10) || m.url || char(10) || new.url FROM media m WHERE m.id = new.media_id) AND new.position_ms > 0;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'episode', k, 'position', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.url || char(10) || new.url FROM media m WHERE m.id = new.media_id) AS k) WHERE k IS NOT NULL AND new.position_ms > 0;
+END;
+
+CREATE TRIGGER media_sync_media_episode_seen AFTER UPDATE OF seen ON media_episode FOR EACH ROW WHEN (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0 AND (old.seen IS NOT new.seen) BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'episode' AND field = 'seen' AND key = (SELECT m.source_id || char(10) || m.url || char(10) || new.url FROM media m WHERE m.id = new.media_id) AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'episode', k, 'seen', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.url || char(10) || new.url FROM media m WHERE m.id = new.media_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER media_sync_media_episode_bookmark AFTER UPDATE OF bookmark ON media_episode FOR EACH ROW WHEN (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0 AND (old.bookmark IS NOT new.bookmark) BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'episode' AND field = 'bookmark' AND key = (SELECT m.source_id || char(10) || m.url || char(10) || new.url FROM media m WHERE m.id = new.media_id) AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'episode', k, 'bookmark', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.url || char(10) || new.url FROM media m WHERE m.id = new.media_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER media_sync_media_episode_position AFTER UPDATE OF position_ms ON media_episode FOR EACH ROW WHEN (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0 AND (old.position_ms IS NOT new.position_ms) BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'episode' AND field = 'position' AND key = (SELECT m.source_id || char(10) || m.url || char(10) || new.url FROM media m WHERE m.id = new.media_id) AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'episode', k, 'position', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.url || char(10) || new.url FROM media m WHERE m.id = new.media_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER media_sync_history_delete AFTER DELETE ON media_history FOR EACH ROW WHEN (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0 BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'episode' AND field = 'historyCleared' AND key = (SELECT m.source_id || char(10) || m.url || char(10) || e.url FROM media_episode e JOIN media m ON m.id = e.media_id WHERE e.id = old.episode_id) AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'episode', k, 'historyCleared', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.url || char(10) || e.url FROM media_episode e JOIN media m ON m.id = e.media_id WHERE e.id = old.episode_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER media_sync_track_insert AFTER INSERT ON media_track FOR EACH ROW WHEN (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0 BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'track' AND field = 'link' AND key = (SELECT m.source_id || char(10) || m.url || char(10) || new.tracker_id FROM media m WHERE m.id = new.media_id) AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'track', k, 'link', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.url || char(10) || new.tracker_id FROM media m WHERE m.id = new.media_id) AS k) WHERE k IS NOT NULL AND 1;
+DELETE FROM media_sync_changes WHERE entity = 'track' AND field = 'status' AND key = (SELECT m.source_id || char(10) || m.url || char(10) || new.tracker_id FROM media m WHERE m.id = new.media_id) AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'track', k, 'status', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.url || char(10) || new.tracker_id FROM media m WHERE m.id = new.media_id) AS k) WHERE k IS NOT NULL AND 1;
+DELETE FROM media_sync_changes WHERE entity = 'track' AND field = 'score' AND key = (SELECT m.source_id || char(10) || m.url || char(10) || new.tracker_id FROM media m WHERE m.id = new.media_id) AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'track', k, 'score', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.url || char(10) || new.tracker_id FROM media m WHERE m.id = new.media_id) AS k) WHERE k IS NOT NULL AND 1;
+DELETE FROM media_sync_changes WHERE entity = 'track' AND field = 'progress' AND key = (SELECT m.source_id || char(10) || m.url || char(10) || new.tracker_id FROM media m WHERE m.id = new.media_id) AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'track', k, 'progress', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.url || char(10) || new.tracker_id FROM media m WHERE m.id = new.media_id) AS k) WHERE k IS NOT NULL AND 1;
+DELETE FROM media_sync_changes WHERE entity = 'track' AND field = 'dates' AND key = (SELECT m.source_id || char(10) || m.url || char(10) || new.tracker_id FROM media m WHERE m.id = new.media_id) AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'track', k, 'dates', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.url || char(10) || new.tracker_id FROM media m WHERE m.id = new.media_id) AS k) WHERE k IS NOT NULL AND 1;
+DELETE FROM media_sync_changes WHERE entity = 'track' AND field = 'deleted' AND key = (SELECT m.source_id || char(10) || m.url || char(10) || new.tracker_id FROM media m WHERE m.id = new.media_id) AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'track', k, 'deleted', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.url || char(10) || new.tracker_id FROM media m WHERE m.id = new.media_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER media_sync_media_track_link AFTER UPDATE OF remote_id, library_id, title, remote_url, total_episodes, private ON media_track FOR EACH ROW WHEN (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0 AND (old.remote_id IS NOT new.remote_id OR old.library_id IS NOT new.library_id OR old.title IS NOT new.title OR old.remote_url IS NOT new.remote_url OR old.total_episodes IS NOT new.total_episodes OR old.private IS NOT new.private) BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'track' AND field = 'link' AND key = (SELECT m.source_id || char(10) || m.url || char(10) || new.tracker_id FROM media m WHERE m.id = new.media_id) AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'track', k, 'link', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.url || char(10) || new.tracker_id FROM media m WHERE m.id = new.media_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER media_sync_media_track_status AFTER UPDATE OF status ON media_track FOR EACH ROW WHEN (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0 AND (old.status IS NOT new.status) BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'track' AND field = 'status' AND key = (SELECT m.source_id || char(10) || m.url || char(10) || new.tracker_id FROM media m WHERE m.id = new.media_id) AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'track', k, 'status', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.url || char(10) || new.tracker_id FROM media m WHERE m.id = new.media_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER media_sync_media_track_score AFTER UPDATE OF score ON media_track FOR EACH ROW WHEN (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0 AND (old.score IS NOT new.score) BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'track' AND field = 'score' AND key = (SELECT m.source_id || char(10) || m.url || char(10) || new.tracker_id FROM media m WHERE m.id = new.media_id) AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'track', k, 'score', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.url || char(10) || new.tracker_id FROM media m WHERE m.id = new.media_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER media_sync_media_track_progress AFTER UPDATE OF last_episode_seen ON media_track FOR EACH ROW WHEN (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0 AND (old.last_episode_seen IS NOT new.last_episode_seen) BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'track' AND field = 'progress' AND key = (SELECT m.source_id || char(10) || m.url || char(10) || new.tracker_id FROM media m WHERE m.id = new.media_id) AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'track', k, 'progress', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.url || char(10) || new.tracker_id FROM media m WHERE m.id = new.media_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER media_sync_media_track_dates AFTER UPDATE OF start_date, finish_date ON media_track FOR EACH ROW WHEN (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0 AND (old.start_date IS NOT new.start_date OR old.finish_date IS NOT new.finish_date) BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'track' AND field = 'dates' AND key = (SELECT m.source_id || char(10) || m.url || char(10) || new.tracker_id FROM media m WHERE m.id = new.media_id) AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'track', k, 'dates', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.url || char(10) || new.tracker_id FROM media m WHERE m.id = new.media_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER media_sync_track_delete AFTER DELETE ON media_track FOR EACH ROW WHEN (SELECT suppress FROM media_sync_flags WHERE id = 1) = 0 BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'track' AND field = 'deleted' AND key = (SELECT m.source_id || char(10) || m.url || char(10) || old.tracker_id FROM media m WHERE m.id = old.media_id) AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'track', k, 'deleted', COALESCE((SELECT clock FROM media_sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.url || char(10) || old.tracker_id FROM media m WHERE m.id = old.media_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+

@@ -39,6 +39,7 @@ Deno.serve(async (req) => {
     library: await all("library_items", "user_id", id),
     progress: await all("progress", "user_id", id),
     categories: await all("categories", "user_id", id),
+    setup: await all("setup_items", "user_id", id),
     friendships: [...(await all("friendships", "requester", id)), ...(await all("friendships", "addressee", id))],
     recommendations_sent: await all("recommendations", "sender", id),
     recommendations_received: sentTo,

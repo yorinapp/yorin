@@ -75,6 +75,7 @@ import eu.kanade.tachiyomi.source.getNameForMangaInfo
 import eu.kanade.tachiyomi.ui.manga.ChapterList
 import eu.kanade.tachiyomi.ui.manga.MangaViewModel
 import eu.kanade.tachiyomi.util.system.copyToClipboard
+import mihon.feature.foldersync.MangaContinueElsewhere
 import mihon.feature.habits.CatchUpBanner
 import mihon.feature.titles.TitleKind
 import mihon.feature.titles.displayTitle
@@ -432,6 +433,10 @@ private fun MangaScreenSmallImpl(
                         CatchUpBanner(state.manga.id, state.chapters.map { it.chapter }, onResume = onContinueReading)
                     }
 
+                    item(key = "continue-elsewhere") {
+                        MangaContinueElsewhere(state.manga.id, state.chapters.map { it.chapter }, onChapterClicked)
+                    }
+
                     item(
                         key = MangaScreenItem.DESCRIPTION_WITH_TAG,
                         contentType = MangaScreenItem.DESCRIPTION_WITH_TAG,
@@ -653,6 +658,7 @@ fun MangaScreenLargeImpl(
                             onEditCategory = onEditCategoryClicked,
                         )
                         CatchUpBanner(state.manga.id, state.chapters.map { it.chapter }, onResume = onContinueReading)
+                        MangaContinueElsewhere(state.manga.id, state.chapters.map { it.chapter }, onChapterClicked)
                         ExpandableMangaDescription(
                             defaultExpandState = true,
                             description = state.manga.description,
@@ -860,7 +866,7 @@ private fun onChapterItemClick(
 
 /** The iOS details page's floating read button: a wide accent capsule with a play mark. */
 @Composable
-private fun ReadCapsule(
+internal fun ReadCapsule(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,

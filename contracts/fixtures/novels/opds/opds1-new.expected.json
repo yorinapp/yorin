@@ -1,0 +1,74 @@
+{
+  "fetchedFrom": "https://books.example/opds/new?page=1",
+  "feed": {
+    "title": "New books",
+    "navigation": [],
+    "publications": [
+      {
+        "id": "urn:uuid:7d3a0000-0000-4000-8000-000000000101",
+        "title": "The Lantern Keeper",
+        "authors": [
+          "Mira Tanaka",
+          "Jon Okafor"
+        ],
+        "summary": "A lighthouse keeper finds a door in the fog.",
+        "language": "en",
+        "cover": "https://books.example/covers/101.jpg",
+        "thumbnail": "https://books.example/thumbs/101.jpg",
+        "acquisitions": [
+          {
+            "href": "https://books.example/books/101/lantern-keeper.epub",
+            "type": "application/epub+zip"
+          },
+          {
+            "href": "https://books.example/books/101/lantern-keeper.pdf",
+            "type": "application/pdf"
+          }
+        ]
+      },
+      {
+        "id": "urn:uuid:7d3a0000-0000-4000-8000-000000000102",
+        "title": "Tide & Tallow",
+        "authors": [
+          "Ruth Alder"
+        ],
+        "summary": "Short stories from the harbour town. Eleven in all, with an afterword.",
+        "language": "fr",
+        "cover": "https://covers.books.example/102.png",
+        "thumbnail": "https://covers.books.example/102-small.png",
+        "acquisitions": [
+          {
+            "href": "https://files.books.example/dl/102.epub",
+            "type": "application/epub+zip"
+          },
+          {
+            "href": "https://files.books.example/dl/102.kepub.epub",
+            "type": "application/kepub+zip"
+          }
+        ]
+      },
+      {
+        "id": "urn:uuid:7d3a0000-0000-4000-8000-000000000103",
+        "title": "Field Notes on Salt",
+        "authors": [],
+        "summary": null,
+        "language": null,
+        "cover": null,
+        "thumbnail": null,
+        "acquisitions": [
+          {
+            "href": "https://books.example/books/103/notes.pdf",
+            "type": "application/pdf"
+          }
+        ]
+      }
+    ],
+    "groups": [],
+    "next": "https://books.example/opds/new?page=2",
+    "previous": "https://books.example/opds/new?page=0",
+    "search": {
+      "description": null,
+      "template": "https://books.example/opds/search?q={searchTerms}"
+    }
+  }
+}

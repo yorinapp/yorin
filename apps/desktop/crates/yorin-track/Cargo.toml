@@ -20,3 +20,6 @@ yorin-core = { path = "../yorin-core" }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true

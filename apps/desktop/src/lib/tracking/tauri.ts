@@ -15,6 +15,7 @@ export const tauriTrackingApi: TrackingApi = {
   loginPaste: (t, input) => done(commands.trackerLoginPaste(t, input)),
   loginCancel: () => done(commands.trackerLoginCancel()),
   loginPassword: (t, u, p) => done(commands.trackerLoginPassword(t, u, p)),
+  loginToken: (t, token) => done(commands.trackerLoginToken(t, token)),
   logout: (t) => done(commands.trackerLogout(t)),
 
   get: (o, id) => cast(commands.trackGet(o, id)),

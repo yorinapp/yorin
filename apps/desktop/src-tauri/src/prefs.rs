@@ -93,7 +93,7 @@ pub struct NotificationPrefs {
     pub new_episodes: bool,
     pub airing: bool,
     pub downloads: bool,
-    /// Hours between background checks for new chapters and episodes (plan §1.7: 6). 0 turns them off.
+    /// Hours between background checks for new chapters and episodes (24, as iOS's library update interval). 0 turns them off.
     pub check_hours: u32,
     pub last_check: f64,
 }
@@ -105,7 +105,7 @@ impl Default for NotificationPrefs {
             new_episodes: true,
             airing: true,
             downloads: true,
-            check_hours: 6,
+            check_hours: 24,
             last_check: 0.0,
         }
     }
@@ -262,10 +262,35 @@ impl LibraryUpdatePrefs {
 }
 
 /// Settings › Yorin account (beta): off until the user turns it on.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, Type, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, Type, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AccountPrefs {
     pub enabled: bool,
+    /// Settings › Account › "Share what I'm playing with my devices" (Continue on): on by default, per device.
+    pub share_now_playing: bool,
+    /// "Show what my other devices are playing": on by default, per device. Off hides the cards and the title hint,
+    /// and stops the Realtime socket and the polling. Independent of sharing.
+    pub continue_on_show: bool,
+    /// "Continue on" cards the user hid, until that device publishes something newer.
+    pub dismissed_now_playing: Vec<yorin_account::continue_on::Dismissal>,
+    /// Settings › Account › "Sync sources and extensions" (setup sync): on by default. Off, this computer neither
+    /// pushes setup rows nor applies them.
+    pub sync_setup: bool,
+    /// The source languages Get more opens first (`langs` in setup sync); empty until the user changed them.
+    pub source_languages: Vec<String>,
+}
+
+impl Default for AccountPrefs {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            share_now_playing: true,
+            continue_on_show: true,
+            dismissed_now_playing: vec![],
+            sync_setup: true,
+            source_languages: vec![],
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, PartialEq)]

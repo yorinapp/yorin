@@ -5,7 +5,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
 import yorin.account.Keys.Owner
+import kotlin.math.abs
 
 data class SyncReport(
     val pulled: Int = 0,
@@ -28,6 +30,7 @@ class SyncEngine(
     private val api: AccountApi,
     private val store: SyncStore,
     private val local: LocalLibrary,
+    private val setup: SetupSync? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val mutex = Mutex()
@@ -39,19 +42,23 @@ class SyncEngine(
         store.bindUser(userId)
         val firstSync = store.meta(StoreMeta.SYNCED) == null
         var (rows, _) = scanLocked()
-        var pulled = pullAll(token).first
+        val setupOn = setup?.enabled?.invoke() == true
+        var pulled = pullAll(token, setupOn).first
+        if (setupOn) catchUpSetup(token)
         var result = reconcile(rows)
         if (result.applied > 0) rows = scanLocked().first
         var pushed = push(token, result.push)
+        pushed += pushSetup(token, setupOn, firstSync)
         var applied = result.applied
         val added = result.added
-        val (again, changed) = pullAll(token)
+        val (again, changed) = pullAll(token, setupOn)
         pulled += again
         if (changed > 0) {
             // Someone else synced meanwhile: take it now, and send what this device still has newer.
             result = reconcile(rows)
             if (result.applied > 0) scanLocked()
             pushed += push(token, result.push)
+            pushed += pushSetup(token, setupOn, false)
             applied += result.applied
         }
         store.setMeta(StoreMeta.SYNCED, "1")
@@ -65,7 +72,7 @@ class SyncEngine(
         val offset = offset()
         val now = clock() + offset
         val rows = local.snapshot(store.cloudKeys())
-        val stamps = store.stamps()
+        val stamps = store.stamps().filterKeys { it.first != SyncTable.SETUP }
         val baseline = store.meta(SyncStore.META_BASELINE) != null
         val updates = mutableMapOf<Pair<SyncTable, String>, Stamp>()
         var changed = false
@@ -104,14 +111,15 @@ class SyncEngine(
     }
 
     /** Pulls every page after the stored cursor into the mirror. Returns (rows received, rows that changed). */
-    private suspend fun pullAll(token: String): Pair<Int, Int> {
+    private suspend fun pullAll(token: String, keepSetup: Boolean): Pair<Int, Int> {
+        if (!keepSetup) store.setMeta(SetupSync.META_CATCHUP, "")
         var cursor = store.metaLong(SyncStore.META_CURSOR)
         var received = 0
         var changed = 0
         repeat(MAX_PAGES) {
             val page = api.syncPull(token, cursor)
             val arrived = clock()
-            changed += store.storePulled(page.rows)
+            changed += store.storePulled(page.rows.filter { keepSetup || it.table != SyncTable.SETUP })
             store.setMeta(SyncStore.META_CURSOR, page.cursor.toString())
             page.serverTime?.let { store.setMeta(SyncStore.META_OFFSET, (it - arrived).toString()) }
             received += page.rows.size
@@ -120,6 +128,47 @@ class SyncEngine(
             if (!page.more || stuck) return received to changed
         }
         return received to changed
+    }
+
+    /**
+     * A device that starts syncing setup on an account it already syncs has a cursor past older setup rows: walks
+     * `setup_pull` once. A server without it isn't ready yet; the next sync tries again.
+     */
+    private suspend fun catchUpSetup(token: String) {
+        if (store.meta(SetupSync.META_CATCHUP) == "1") return
+        try {
+            var cursor = 0L
+            repeat(MAX_PAGES) {
+                val page = api.setupPull(token, cursor)
+                store.storePulled(page.rows)
+                val stuck = page.cursor == cursor
+                cursor = page.cursor
+                if (!page.more || stuck) {
+                    store.setMeta(SetupSync.META_CATCHUP, "1")
+                    return
+                }
+            }
+        } catch (e: AccountError.SignedOut) {
+            throw e
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Setup rows go in their own call, so a refusal (quota, a server without setup) never stops the library. */
+    private suspend fun pushSetup(token: String, on: Boolean, firstSync: Boolean): Int {
+        if (!on || setup == null) return 0
+        return try {
+            val rows = setup.reconcile(firstSync || setup.firstMerge(), offset())
+            push(token, rows)
+        } catch (e: AccountError.SignedOut) {
+            throw e
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            0
+        }
     }
 
     private suspend fun push(token: String, rows: List<SyncRow>): Int {
@@ -203,6 +252,7 @@ class SyncEngine(
                                 markApplied += table to key
                             }
                         }
+                        SyncTable.SETUP -> Unit
                         // Waits for the chapter or episode to be listed here.
                         SyncTable.PROGRESS -> if (c.row.deleted && !c.applied) markApplied += table to key
                         SyncTable.CATEGORIES -> when {
@@ -211,8 +261,12 @@ class SyncEngine(
                                 // `media:watching`: nothing to create or delete.
                                 if (!c.applied) markApplied += table to key
                             }
+                            // A kind this build doesn't know (a newer app's): nothing to create, never pushed back
+                            Rows.categoryOwner(Keys.categoryKind(key)) == null -> if (!c.applied) {
+                                markApplied += table to key
+                            }
                             !c.applied -> {
-                                val owner = if (Keys.categoryKind(key) == "manga") Owner.MANGA else Owner.MEDIA
+                                val owner = Rows.categoryOwner(Keys.categoryKind(key))!!
                                 changes += LocalChange.CreateCategory(
                                     owner,
                                     c.row.data.string("name") ?: Keys.categoryName(key),
@@ -278,23 +332,29 @@ internal object Rows {
             val favorite = data.bool("favorite") == true
             "f=$favorite|c=${if (favorite) categoryNames(data).orEmpty().sorted().joinToString(",") else ""}"
         }
-        SyncTable.PROGRESS -> if (isChapter(key)) {
+        SyncTable.PROGRESS -> if (Keys.isNovel(key)) {
+            "r=${data.bool("read") == true}|l=${data.string("locator").orEmpty()}|g=${progress(data)}" +
+                "$HISTORY${historyTime(key, data)}"
+        } else if (isChapter(key)) {
             "r=${data.bool("read") == true}|p=${data.long("last_page")}$HISTORY${historyTime(key, data)}"
         } else {
             "w=${data.bool("watched") == true}|p=${data.long("position_ms")}$HISTORY${historyTime(key, data)}"
         }
         SyncTable.CATEGORIES -> "n=${data.string("name")}|o=${data.long("order")}"
+        SyncTable.SETUP -> SetupSync.fingerprint(key.substringBefore(':'), data)
     }
 
     /** A row with nothing done to it here: not in the library, unread, unwatched. */
     fun isDefault(table: SyncTable, key: String, data: JsonObject): Boolean = when (table) {
         SyncTable.LIBRARY -> data.bool("favorite") != true
-        SyncTable.PROGRESS -> if (isChapter(key)) {
+        SyncTable.PROGRESS -> if (Keys.isNovel(key)) {
+            data.bool("read") != true && data.string("locator").isNullOrEmpty() && progress(data) == 0.0
+        } else if (isChapter(key)) {
             data.bool("read") != true && data.long("last_page") == 0L
         } else {
             data.bool("watched") != true && data.long("position_ms") == 0L
         }
-        SyncTable.CATEGORIES -> false
+        SyncTable.CATEGORIES, SyncTable.SETUP -> false
     }
 
     /** Whether this device's row says something else than the cloud row (only the fields this app applies count). */
@@ -309,7 +369,11 @@ internal object Rows {
             SyncTable.PROGRESS -> {
                 // A history time here that the cloud lacks or has otherwise counts: Recents follow it.
                 val history = historyTime(key, local).let { it > 0 && it != historyTime(key, c) }
-                history || if (isChapter(key)) {
+                history || if (Keys.isNovel(key)) {
+                    (local.bool("read") == true) != (c.bool("read") == true) ||
+                        local.string("locator").orEmpty() != c.string("locator").orEmpty() ||
+                        abs(progress(local) - progress(c)) > PROGRESS_EPSILON
+                } else if (isChapter(key)) {
                     (local.bool("read") == true) != (c.bool("read") == true) ||
                         local.long("last_page") != c.long("last_page")
                 } else {
@@ -317,14 +381,28 @@ internal object Rows {
                         local.long("position_ms") != c.long("position_ms")
                 }
             }
+            SyncTable.SETUP -> false
             SyncTable.CATEGORIES ->
                 cloud.deleted || local.string("name") != c.string("name") || local.long("order") != c.long("order")
         }
     }
 
-    /** The key this device files a cloud category under: manga stays, every media kind is `media`. */
+    /** A novel chapter's progress 0…1, 0 when missing. */
+    private fun progress(data: JsonObject): Double = data["progress"].primitiveOrNull()?.doubleOrNull ?: 0.0
+
+    private const val PROGRESS_EPSILON = 1e-9
+
+    /** The owner of a category kind, null for one this build doesn't know (such a row is skipped). */
+    fun categoryOwner(kind: String): Owner? = when (kind) {
+        "manga" -> Owner.MANGA
+        "novel" -> Owner.NOVEL
+        "anime", "movie", "tv", "media" -> Owner.MEDIA
+        else -> null
+    }
+
+    /** The key this device files a cloud category under: manga and novel stay, every media kind is `media`. */
     fun localCategoryKey(key: String): String = when (Keys.categoryKind(key)) {
-        "manga", "" -> key
+        "manga", "novel", "" -> key
         else -> Keys.category("media", Keys.categoryName(key))
     }
 
@@ -396,6 +474,7 @@ internal object Rows {
                 else -> null
             },
             externalIds = d.obj("external_ids")?.mapNotNull { (k, v) -> v.text()?.let { k to it } }?.toMap().orEmpty(),
+            novelKind = d.string("novel_kind")?.takeIf { item.owner == Keys.Owner.NOVEL },
         )
     }
 
@@ -404,6 +483,15 @@ internal object Rows {
         return when (val target = l.target) {
             is Target.Manga -> libraryChange(Keys.parseItem(l.key)!!, target.id, cloud, categories, atDevice)
             is Target.Media -> libraryChange(Keys.parseItem(l.key)!!, target.id, cloud, categories, atDevice)
+            is Target.Novel -> libraryChange(Keys.parseItem(l.key)!!, target.id, cloud, categories, atDevice)
+            is Target.NovelChapter -> LocalChange.NovelChapter(
+                target.id,
+                // A tombstone clears the chapter's mark, locator and progress
+                read = !cloud.deleted && d.bool("read") == true,
+                locator = if (cloud.deleted) null else d.string("locator")?.takeIf { it.isNotEmpty() },
+                progress = if (cloud.deleted) 0.0 else progress(d),
+                readAt = historyTime(l.key, d).takeIf { it > 0 },
+            )
             is Target.Chapter -> LocalChange.Chapter(
                 target.id,
                 read = if (cloud.deleted) false else d.bool("read"),
@@ -419,6 +507,7 @@ internal object Rows {
             )
             is Target.MangaCategory -> categoryChange(Owner.MANGA, target.id, cloud)
             is Target.MediaCategory -> categoryChange(Owner.MEDIA, target.id, cloud)
+            is Target.NovelCategory -> categoryChange(Owner.NOVEL, target.id, cloud)
         }
     }
 

@@ -13,6 +13,9 @@ object AccountConfig {
     /** This build has a backend; false in a build without the values. */
     val isConfigured: Boolean get() = URL.isNotBlank() && KEY.isNotBlank()
 
-    const val REDIRECT = "yorin://auth-callback"
-    const val LOGIN_LINK = "yorin://login"
+    /** `yorin`, or `yorinnightly` in Yorin Nightly, which installs next to the regular app. */
+    val SCHEME: String = BuildConfig.YORIN_LINK_SCHEME
+
+    val REDIRECT = "$SCHEME://auth-callback"
+    val LOGIN_LINK = "$SCHEME://login"
 }

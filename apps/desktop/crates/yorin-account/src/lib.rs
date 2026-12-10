@@ -4,6 +4,8 @@
 //! - [`auth`]: sign in with Google or Discord (PKCE through the system browser, `yorin://auth-callback`), refresh,
 //!   sign out; [`qr`]: "Sign in with your phone" (this computer as the new device) and approving another device.
 //! - [`profile`]: profile, devices, delete account; [`social`]: friends, recommendations, the activity feed.
+//! - [`continue_on`]: which other devices' now-playing records become "Continue on" cards; [`now_playing`] publishes
+//!   and reads them, [`realtime`] is the live channel's wire format.
 //! - [`sync`]: the library, progress and categories rows (keys in [`keys`], merge rule in [`merge`]), mapped to and
 //!   from the local database ([`store`]), pushed and pulled with a cursor ([`engine`]).
 //!
@@ -12,15 +14,21 @@
 
 pub mod auth;
 pub mod beta;
+pub mod book_sources;
 pub mod client;
 pub mod config;
+pub mod continue_on;
 pub mod engine;
 pub mod error;
 pub mod http;
 pub mod keys;
 pub mod merge;
+pub mod now_playing;
 pub mod profile;
 pub mod qr;
+pub mod realtime;
+pub mod setup;
+pub mod setup_sync;
 pub mod social;
 pub mod store;
 pub mod time;

@@ -40,6 +40,7 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
 import mihon.feature.jssources.FindRepositoriesButton
+import mihon.feature.managesources.EmbeddableScaffold
 import mihon.feature.media.aniyomi.AniyomiExtension
 import mihon.feature.media.aniyomi.AniyomiExtensionActions
 import mihon.feature.media.aniyomi.AniyomiSourcePreferencesScreen
@@ -87,7 +88,7 @@ class MediaExtensionsScreen(
         val navigator = LocalNavigator.currentOrThrow
         when (val shown = section) {
             null -> SourcesHub(onOpen = { open, add -> navigator.push(MediaExtensionsScreen(open, add)) })
-            SourcesSection.SOURCES -> SourcesSectionPage()
+            SourcesSection.SOURCES -> SourcesSectionPage(startAdding, embedded = false)
             else -> Scaffold(
                 topBar = { AppBar(title = sectionTitle(shown), navigateUp = navigator::pop) },
             ) { padding ->
@@ -102,127 +103,128 @@ class MediaExtensionsScreen(
             }
         }
     }
+}
 
-    @Composable
-    private fun SourcesSectionPage() {
-        val navigator = LocalNavigator.currentOrThrow
-        val viewModel = metroViewModel<MediaExtensionsViewModel>()
-        val state by viewModel.state.collectAsStateWithLifecycle()
-        val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
-        val repos by viewModel.repositories.collectAsStateWithLifecycle()
-        // Open Repositories once for "Add". Back brings this screen into composition again, and a plain
-        // LaunchedEffect(Unit) would push Repositories again, trapping the user.
-        var addOpened by rememberSaveable { mutableStateOf(false) }
-        LaunchedEffect(Unit) {
-            if (startAdding && !addOpened) {
-                addOpened = true
-                navigator.push(MediaReposScreen())
-            }
+@Composable
+internal fun SourcesSectionPage(startAdding: Boolean, embedded: Boolean) {
+    val navigator = LocalNavigator.currentOrThrow
+    val viewModel = metroViewModel<MediaExtensionsViewModel>()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
+    val repos by viewModel.repositories.collectAsStateWithLifecycle()
+    // Open Repositories once for "Add". Back brings this screen into composition again, and a plain
+    // LaunchedEffect(Unit) would push Repositories again, trapping the user.
+    var addOpened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (startAdding && !addOpened) {
+            addOpened = true
+            navigator.push(MediaReposScreen())
         }
+    }
 
-        // Anime extensions are real apks installed through Android's installer, which needs "Install unknown
-        // apps". Without it the system prompt can't show from the background service and the row spins forever.
-        val context = LocalContext.current
-        var needsInstallPermission by remember { mutableStateOf(false) }
-        fun installAnime(extension: AniyomiExtension.Available) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
-                needsInstallPermission = true
-            } else {
-                viewModel.installAnime(extension)
-            }
+    // Anime extensions are real apks installed through Android's installer, which needs "Install unknown
+    // apps". Without it the system prompt can't show from the background service and the row spins forever.
+    val context = LocalContext.current
+    var needsInstallPermission by remember { mutableStateOf(false) }
+    fun installAnime(extension: AniyomiExtension.Available) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+            needsInstallPermission = true
+        } else {
+            viewModel.installAnime(extension)
         }
-        if (needsInstallPermission) {
-            AlertDialog(
-                onDismissRequest = { needsInstallPermission = false },
-                title = { Text(stringResource(MR.strings.aniyomi_install_permission_title)) },
-                text = { Text(stringResource(MR.strings.aniyomi_install_permission_text)) },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            needsInstallPermission = false
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                    "package:${context.packageName}".toUri(),
-                                ),
-                            )
-                        },
-                    ) { Text(stringResource(MR.strings.aniyomi_install_permission_open)) }
-                },
-                dismissButton = {
-                    TextButton(onClick = { needsInstallPermission = false }) {
-                        Text(stringResource(MR.strings.action_cancel))
+    }
+    if (needsInstallPermission) {
+        AlertDialog(
+            onDismissRequest = { needsInstallPermission = false },
+            title = { Text(stringResource(MR.strings.aniyomi_install_permission_title)) },
+            text = { Text(stringResource(MR.strings.aniyomi_install_permission_text)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        needsInstallPermission = false
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                "package:${context.packageName}".toUri(),
+                            ),
+                        )
+                    },
+                ) { Text(stringResource(MR.strings.aniyomi_install_permission_open)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { needsInstallPermission = false }) {
+                    Text(stringResource(MR.strings.action_cancel))
+                }
+            },
+        )
+    }
+
+    EmbeddableScaffold(
+        embedded = embedded,
+        topBar = {
+            AppBar(
+                title = stringResource(MR.strings.hub_sources),
+                navigateUp = navigator::pop,
+                actions = {
+                    IconButton(onClick = viewModel::refresh, enabled = !refreshing) {
+                        Icon(MaterialSymbols.Rounded.Refresh, stringResource(MR.strings.action_webview_refresh))
                     }
                 },
             )
-        }
-
-        Scaffold(
-            topBar = {
-                AppBar(
-                    title = stringResource(MR.strings.hub_sources),
-                    navigateUp = navigator::pop,
-                    actions = {
-                        IconButton(onClick = viewModel::refresh, enabled = !refreshing) {
-                            Icon(MaterialSymbols.Rounded.Refresh, stringResource(MR.strings.action_webview_refresh))
-                        }
+        },
+        snackbarHost = { SnackbarHost(viewModel.snackbar) },
+    ) { padding ->
+        Column(Modifier.padding(padding)) {
+            IosSearchField(
+                query = state.query,
+                onQueryChange = viewModel::search,
+                placeholder = stringResource(MR.strings.action_search),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+            when {
+                !state.loaded -> LoadingScreen()
+                state.sections.isEmpty && state.anime.isEmpty && state.query.isBlank() -> EmptyScreen(
+                    message = stringResource(MR.strings.media_extensions_empty),
+                    icon = MaterialSymbols.Rounded.Storage,
+                    actions = listOfNotNull(
+                        // No repositories: add one (the apps ship none). Otherwise refresh ones that haven't
+                        // loaded yet, so the screen is never a dead end, least of all with a remote.
+                        if (repos.isEmpty()) {
+                            null
+                        } else {
+                            EmptyScreenAction(MR.strings.action_webview_refresh, MaterialSymbols.Rounded.Refresh) {
+                                viewModel.refresh()
+                            }
+                        },
+                        EmptyScreenAction(MR.strings.hub_manage_repositories, MaterialSymbols.Rounded.Storage) {
+                            navigator.push(MediaReposScreen())
+                        },
+                    ),
+                    footer = if (repos.isEmpty()) {
+                        { FindRepositoriesButton() }
+                    } else {
+                        null
                     },
                 )
-            },
-            snackbarHost = { SnackbarHost(viewModel.snackbar) },
-        ) { padding ->
-            Column(Modifier.padding(padding)) {
-                IosSearchField(
-                    query = state.query,
-                    onQueryChange = viewModel::search,
-                    placeholder = stringResource(MR.strings.action_search),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-                when {
-                    !state.loaded -> LoadingScreen()
-                    state.sections.isEmpty && state.anime.isEmpty && state.query.isBlank() -> EmptyScreen(
-                        message = stringResource(MR.strings.media_extensions_empty),
-                        icon = MaterialSymbols.Rounded.Storage,
-                        actions = listOfNotNull(
-                            // No repositories: add one (the apps ship none). Otherwise refresh ones that haven't
-                            // loaded yet, so the screen is never a dead end, least of all with a remote.
-                            if (repos.isEmpty()) {
-                                null
-                            } else {
-                                EmptyScreenAction(MR.strings.action_webview_refresh, MaterialSymbols.Rounded.Refresh) {
-                                    viewModel.refresh()
-                                }
-                            },
-                            EmptyScreenAction(MR.strings.hub_manage_repositories, MaterialSymbols.Rounded.Storage) {
-                                navigator.push(MediaReposScreen())
-                            },
-                        ),
-                        footer = if (repos.isEmpty()) {
-                            { FindRepositoriesButton() }
-                        } else {
-                            null
+                else -> SourcesList(
+                    state = state,
+                    repositories = repos.size,
+                    onRepositories = { navigator.push(MediaReposScreen()) },
+                    onInstall = viewModel::install,
+                    onUpdate = viewModel::update,
+                    onUpdateAll = { viewModel.updateAll(state.sections.updates) },
+                    onOpen = { navigator.push(MediaSourceSettingsScreen(it.sourceId)) },
+                    animeActions = AniyomiExtensionActions(
+                        install = ::installAnime,
+                        updateAll = viewModel::updateAllAnime,
+                        uninstall = viewModel::uninstallAnime,
+                        trust = viewModel::trustAnime,
+                        open = { extension ->
+                            extension.sources.firstOrNull { it is ConfigurableAnimeSource }
+                                ?.let { navigator.push(AniyomiSourcePreferencesScreen(it.id)) }
                         },
-                    )
-                    else -> SourcesList(
-                        state = state,
-                        repositories = repos.size,
-                        onRepositories = { navigator.push(MediaReposScreen()) },
-                        onInstall = viewModel::install,
-                        onUpdate = viewModel::update,
-                        onUpdateAll = { viewModel.updateAll(state.sections.updates) },
-                        onOpen = { navigator.push(MediaSourceSettingsScreen(it.sourceId)) },
-                        animeActions = AniyomiExtensionActions(
-                            install = ::installAnime,
-                            updateAll = viewModel::updateAllAnime,
-                            uninstall = viewModel::uninstallAnime,
-                            trust = viewModel::trustAnime,
-                            open = { extension ->
-                                extension.sources.firstOrNull { it is ConfigurableAnimeSource }
-                                    ?.let { navigator.push(AniyomiSourcePreferencesScreen(it.id)) }
-                            },
-                        ),
-                    )
-                }
+                    ),
+                )
             }
         }
     }

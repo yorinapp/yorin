@@ -16,16 +16,20 @@
   let {
     open = $bindable(false),
     prefill = null,
+    draft = null,
     kind = 'jellyfin',
     onadded,
   }: {
     open?: boolean;
     prefill?: MediaServer | MediaShare | SuwayomiServer | null;
+    /** A server another device has (setup from your account): kind, name, address and username, no secrets. */
+    draft?: { server: string; name: string; url: string; user: string } | null;
     kind?: ServerKind;
     onadded?: (s: MediaServer | MediaShare | SuwayomiServer) => void;
   } = $props();
 
   type ServerKind = 'jellyfin' | 'webdav' | 'suwayomi' | 'smb';
+  const draftKind = (server: string): ServerKind => (server === 'suwayomi' ? 'suwayomi' : 'jellyfin');
   let serverKind = $state<ServerKind>('jellyfin');
   let name = $state('');
   let address = $state('');
@@ -40,16 +44,18 @@
   let wasOpen = false;
   $effect(() => {
     if (open && !wasOpen) {
-      serverKind = !prefill
-        ? kind
-        : 'serverId' in prefill
-          ? 'suwayomi'
-          : prefill.kind === 'webdav'
-            ? 'webdav'
-            : 'jellyfin';
-      name = prefill && 'serverId' in prefill ? prefill.name : '';
-      address = prefill?.url ?? '';
-      username = prefill?.userName ?? '';
+      serverKind = draft
+        ? draftKind(draft.server)
+        : !prefill
+          ? kind
+          : 'serverId' in prefill
+            ? 'suwayomi'
+            : prefill.kind === 'webdav'
+              ? 'webdav'
+              : 'jellyfin';
+      name = draft ? draft.name : prefill && 'serverId' in prefill ? prefill.name : '';
+      address = draft ? draft.url : (prefill?.url ?? '');
+      username = draft ? draft.user : (prefill?.userName ?? '');
       password = '';
       serverError = null;
       tested = null;

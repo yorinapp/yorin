@@ -33,6 +33,10 @@ strings and messages, repeated fields one entry per tag.
 | 3 / 4 / 103 | Aniyomi's old layout: anime, anime categories, anime sources | **never** | Read on import. |
 | 504 / 506 | Aniyomi's extensions / custom buttons | **never** | We don't produce these types. |
 | 7700 | `ShioriExtras` | when it has content | Ours. |
+| 7701 | `BackupNovel` (repeated) | yes | Ours; see "Novels". |
+| 7702 | `BackupCategory` (repeated) | yes | Novel categories; written with field 3 = local id. |
+| 7703 | `BackupNovelSource` (repeated) | yes | 1 name, 2 source id (always written). |
+| 7704 | `BackupQueueEntry` (repeated) | when the Binge queue isn't empty | Ours; see "Binge queue (7704)". |
 
 **Why 3/4/103 are never written.** Aniyomi's `BackupDetector.isLegacyBackup` treats a backup as its
 old layout when `isLegacy` (500, default true) is true *and* field 103 has entries; it then decodes
@@ -140,6 +144,10 @@ mapper copies those columns unchanged. Our `position_ms` / `duration_ms` therefo
 | Kitsu | 3 | Aniyomi |
 | Simkl | 101 | Aniyomi |
 | Trakt | **7701** | ours (Aniyomi has no Trakt; taken from our 77xx range) |
+| Hardcover | **7702** | ours (novels and books only; `novel_track.tracker_id`) |
+
+Novel tracks (`BackupNovelTrack.syncId`, `novel_track.tracker_id`) use the same ids: MyAnimeList 1 and AniList 2 for
+light and web novels, Hardcover 7702 for books.
 
 ## `ShioriExtras` (top-level 7700)
 
@@ -150,6 +158,7 @@ mapper copies those columns unchanged. Our `position_ms` / `duration_ms` therefo
 | 3 | stremioAddons | repeated `StremioAddon { 1 transportUrl, 2 manifestJson, 3 position, 4 enabled, 5 addedAt }` |
 | 4 | mediaSourceRepos | repeated `MediaSourceRepo { 1 url, 2 name, 3 kind, 4 signingKey }` |
 | 5 | settings | repeated `Setting { 1 key, then exactly one of: 2 bool, 3 sint64 (zigzag), 4 double, 5 string, 6 repeated string }` |
+| 6 | novelRepos | repeated `NovelSourceRepo { 1 url, 2 name }`: LNReader plugin repos |
 
 - `StremioAddon.enabled` is always written, so a reader that defaults it to true or to false gets
   the same answer.
@@ -161,6 +170,209 @@ mapper copies those columns unchanged. Our `position_ms` / `duration_ms` therefo
   (watching) keys; desktop writes its own settings as `desktop.<key>` strings, each a JSON value
   (`apps/desktop/src/lib/settings/portable.json` lists which keys travel). Readers skip keys they don't know,
   so iOS and Android ignore `desktop.*` and desktop ignores the phones' keys.
+
+## Novels (top-level 7701–7703)
+
+Web novels, light novels and books (`docs/NOVELS_PLAN.md`, "Data, backup, sync"). Stock Mihon, J2K, Aniyomi and
+builds without Novels skip these fields. They are additions, so `ShioriExtras.formatVersion` stays 1.
+
+### `BackupNovel` (7701)
+
+| Field | Name | Type | We write |
+|---|---|---|---|
+| 1 | source | int64 | always |
+| 2 | url | string | always |
+| 3 | title | string | when not empty |
+| 4 | author | string | when known |
+| 5 | artist | string | when known |
+| 6 | description | string | when known |
+| 7 | genres | repeated string | |
+| 8 | status | int | the Tachiyomi status values (0 unknown, 1 ongoing, 2 completed, …) |
+| 9 | coverUrl | string | when known; never a local file path |
+| 10 | kind | int | 0 web novel, 1 light novel, 2 book; absent = 0 |
+| 11 | dateAdded | int64 ms | |
+| 12 | favorite | bool | always |
+| 13 | categories | repeated int64 | novel category **order** values (like manga) |
+| 14 | chapters | repeated `BackupNovelChapter` | see "Which chapters" |
+| 15 | history | repeated `BackupNovelHistory` | |
+| 16 | tracks | repeated `BackupNovelTrack` | |
+| 17 | externalIds | repeated `ExternalId { 1 provider, 2 value }` | sorted by provider |
+| 18 | viewerFlags | int | when not 0 |
+| 19 | annotations | repeated `BackupNovelAnnotation` | every annotation of the novel, in insert order (2026-12-08) |
+
+`ExternalId.provider` values for novels: `anilist`, `mal`, `hardcover`, `openlibrary`, `isbn` (strings, as
+`BackupAnime.7701`).
+
+Source ids and urls (`contracts/fixtures/novels/ids.json`): an LNReader plugin is `md5("lnreader|" + pluginId)` with
+the plugin's `path` as url; local books are `md5("novel/local")` with url `sha256:<hex of the file>`; an OPDS server
+is `md5("opds/" + serverURL + "/" + user)` with the entry's Atom `id`; Gutenberg is `md5("novel/gutenberg")` with
+the ebook number. All are computed like any Tachiyomi source id (the Stremio rule).
+
+### `BackupNovelChapter`
+
+| Field | Name | Type | Notes |
+|---|---|---|---|
+| 1 | url | string | always; for a local book the spine item's zip path |
+| 2 | name | string | always |
+| 3 | number | float (fixed32) | -1 when unknown |
+| 4 | volume | string | the volume name, when the source or the TOC has one |
+| 5 | read | bool | |
+| 6 | bookmark | bool | |
+| 7 | locator | string | opaque, made by `shared/novel-reader`; written as stored |
+| 8 | progress | double (fixed64) | 0…1 through the chapter |
+| 9 | dateFetch | int64 ms | |
+| 10 | dateUpload | int64 ms | |
+| 11 | lastRead | int64 ms | when the locator was last set; decides which locator wins on restore |
+
+### `BackupNovelAnnotation`
+
+A bookmark with a location or a highlight, with its note (table `novel_annotation`, `docs/NOVELS_PLAN.md`,
+"Annotations"). Golden cases: `contracts/fixtures/novels/annotations`.
+
+| Field | Name | Type | Notes |
+|---|---|---|---|
+| 1 | chapterUrl | string | always; the `novel_chapter.url` it belongs to |
+| 2 | locator | string | always; the shared reader's locator JSON, written as stored |
+| 3 | kind | int | 0 bookmark, 1 highlight |
+| 4 | color | int | 0–3, an index into the reader's palette |
+| 5 | text | string | the quoted text, at most 1000 Unicode code points |
+| 6 | note | string | |
+| 7 | createdAt | int64 ms | |
+| 8 | updatedAt | int64 ms | decides which side wins on restore |
+
+Restore: entries with an unknown kind, a colour outside 0–3, an empty chapterUrl or locator are skipped. The rest
+match on (chapterUrl, locator, kind); a new one is inserted, a match takes colour, text, note and updatedAt from the
+side with the later updatedAt (a tie keeps the local row) and keeps the earlier non-zero createdAt. Builds without
+annotations skip field 19.
+
+### `BackupNovelHistory`, `BackupNovelTrack`, `BackupNovelSource`, novel categories
+
+- **History:** 1 url (chapter url), 2 lastRead (ms), 3 readDuration (ms), as `BackupAnimeHistory`.
+- **Track** (as `BackupAnimeTracking`, so the same code can write both): 1 syncId (tracker id, always), 2 libraryId
+  (always, even 0), 3 reserved (never written: the anime message's `mediaIdInt` has no novel counterpart), 4
+  trackingUrl, 5 title, 6 lastChapterRead (float), 7 totalChapters (int), 8 score (float), 9 status (int), 10
+  startedReadingDate (int64 ms), 11 finishedReadingDate (int64 ms), 12 private (bool), 100 remoteId (int64).
+- **Source (7703):** 1 name, 2 sourceId, as `BackupAnimeSource`.
+- **Categories (7702):** the `BackupCategory` message (1 name, 2 order, 3 id, 100 flags), written with field 3 = the
+  local id, as anime categories at 502.
+
+### What never goes in
+
+- Book files and their paths (`novel.file_path`). A restored local book shows "File missing: import it again";
+  importing the file again matches it by its `sha256:` url and keeps its chapters, progress and categories.
+- OPDS credentials. OPDS entries restore; the server has to be added again to browse it, and since the source id
+  comes from its url and user, the same server and user match the restored entries.
+- Downloaded chapter HTML.
+- Novel repos in `ShioriExtras` field 4 (`MediaSourceRepo`): older builds would install them as media repos. They go
+  in field 6.
+
+Settings travel as `novels.*` keys in `ShioriExtras` field 5; readers skip keys they don't know. They are the global
+reader look, with the names and ranges of the shared reader's `settings` message (`shared/novel-reader/README.md`,
+validated by its `normalizeSettings`; golden cases in `contracts/fixtures/novels/reader/settings-cases.json`).
+Numbers clamp to the range and snap to the step (half up); an invalid value keeps the current one.
+
+| Key | Type | Values (default) |
+| --- | --- | --- |
+| `novels.font` | string | `newsreader`, `atkinson`, `system-serif`, `system-sans`, `custom` (`newsreader`) |
+| `novels.customFontName` | string | family name of the imported font, at most 100 characters (`""`); the font file is not in backups |
+| `novels.fontSize` | sint64 | 12…40 px (18); older builds clamp to 14…28 |
+| `novels.fontWeight` | sint64 | 300…700, steps of 100 (400) |
+| `novels.lineSpacing` | double | 1.0…2.5, steps of 0.05 (1.6); older builds clamp to 1.3…2.0 |
+| `novels.paragraphSpacing` | double | 0…2 em, steps of 0.1 (1) |
+| `novels.paragraphIndent` | double | 0…3 em, steps of 0.1 (0) |
+| `novels.letterSpacing` | double | −0.05…0.2 em, steps of 0.01 (0) |
+| `novels.wordSpacing` | double | 0…0.5 em, steps of 0.01 (0) |
+| `novels.align` | string | `auto`, `start`, `justify` (`auto`: justified for books, left for web novels) |
+| `novels.justify` | bool | old key, still read and still written (`align == justify`) for older builds; `novels.align` wins |
+| `novels.hyphenate` | bool | (true) |
+| `novels.marginH` | sint64 | 0…160 px (32) |
+| `novels.marginV` | sint64 | 0…120 px (24) |
+| `novels.margin` | string | old key: `s`, `m`, `l` = `marginH` 16/32/56 and `marginV` 24; still read, and written as the preset nearest `marginH` for older builds; `marginH`/`marginV` win |
+| `novels.maxWidth` | sint64 | line length in characters: 0 (none) or 40…120 (70) |
+| `novels.columns` | string | `1`, `2`, `auto` (`1`); paged mode only |
+| `novels.mode` | string | `paged`, `scroll` (`paged`) |
+| `novels.pageTurn` | string | `none`, `slide`, `cover`, `fade`, `curl`, `scroll` (`slide`); the page-turn animation (`none` when motion is reduced; `curl` is a slide where 3D is missing; `scroll` turns vertically) |
+| `novels.pageTurnSpeed` | string | `fast`, `normal`, `slow` (`normal`) |
+| `novels.showHeader` | bool | the status header, in the page margin (paged) or as a quiet bar (scroll) (true) |
+| `novels.showFooter` | bool | the status footer, likewise (true) |
+| `novels.headerLeft`, `headerCentre`, `headerRight` | string | what a header slot shows: `none`, `chapterTitle`, `bookTitle`, `pageChapter`, `pageBook`, `percentBook`, `percentChapter`, `timeLeftChapter`, `timeLeftBook`, `clock`, `battery` (`chapterTitle`, `none`, `none`) |
+| `novels.footerLeft`, `footerCentre`, `footerRight` | string | the same for the footer (`pageChapter`, `pageBook`, `timeLeftChapter`) |
+| `novels.theme` | string | `paper`, `sepia`, `night`, `black`, `custom` (`paper`) |
+| `novels.customBg` | string | `#RRGGBB` (`#FBF8F1`) |
+| `novels.customFg` | string | `#RRGGBB` (`#1E1F55`); shown at 4.5:1 against `customBg` at least |
+| `novels.customLink` | string | `#RRGGBB` (`#1E1F55`); same rule |
+| `novels.dim` | sint64 | 0…60 % (0) |
+| `novels.followSystem` | bool | (app's default; desktop and the reader's own default differ, see below) |
+| `novels.dayTheme` | string | any theme (`paper`) |
+| `novels.nightTheme` | string | any theme (`night`) |
+| `novels.images` | string | `show`, `hide` (`show`) |
+| `novels.publisherStyles` | string | `on`, `off` (`on`); EPUB only |
+| `novels.chapterTitle` | bool | (true) |
+| `novels.smartQuotes` | string | `auto`, `on`, `off` (`auto`): curly quotes, em dashes and ellipses; `auto` is on for books and off for web and light novels |
+| `novels.dropCap` | string | `auto`, `on`, `off` (`auto`): drop cap and small-caps first line on a chapter's first paragraph; `auto` is on for books (EPUB, local files) and off for web and light novels |
+| `novels.status` | string | `none`, `percent`, `page`, `timeLeft` (`percent`) |
+| `novels.clock` | bool | (false) |
+| `novels.battery` | bool | (false); iOS and Android |
+| `novels.header` | bool | (true) |
+| `novels.tapZones` | string | `edges`, `sides`, `bottom` (bottom half forward), `grid` (uses `tapGrid`), `off` (`edges`) |
+| `novels.tapGrid` | string | nine cells row by row, comma separated, each `prev`, `next`, `menu`, `bookmark` or `none`; exactly nine known words or the value is ignored (`prev,menu,next,prev,menu,next,prev,menu,next`) |
+| `novels.invertTaps` | bool | (false) |
+| `novels.volumeKeys` | bool | (false); Android |
+| `novels.keepAwake` | bool | (true); iOS and Android |
+| `novels.autoScroll` | sint64 | 0 (off)…10 (0) |
+| `novels.autoPageSeconds` | sint64 | 5…120 (30) |
+| `novels.ttsRate` | double | 0.5…2.0, steps of 0.05 (1.0) |
+| `novels.ttsVoice` | string | the platform's voice id, at most 200 characters (`""` = system default); a voice another platform does not have is ignored |
+| `novels.profiles` | string | JSON `[{"name": string, "settings": {<the keys above, without the novels. prefix>}}]`: at most 5, names 1…40 characters and unique (case-insensitive) |
+
+`followSystem`: the shared reader's own default is false (a host that sends only `theme` keeps working); each app
+keeps its stored default (desktop: true). Not in backups: `lang`, `dir`, `reduceMotion`, `fontFaces`, `systemDark`
+and the reading pace (`wpm`), which are per device or per chapter.
+
+A restore applies the keys it finds on top of the current settings (a missing or invalid key keeps its value),
+the old `novels.justify` and `novels.margin` first so that `novels.align`, `novels.marginH` and `novels.marginV` win.
+Android writes and reads them as they are; desktop keeps the same group in its own `desktop.novels` value.
+
+### Which chapters
+
+Lean by default: only chapters with state are written (read, bookmarked, a locator or progress above 0, or a
+history row). The `fullChapterLists` option (as `fullEpisodeLists`) writes every chapter. A web novel's next refresh
+fills in the rest; a local book's list comes back from the file when it is imported again.
+
+### Restore rules (novels)
+
+- Entries match on (source, url). A new or never-refreshed entry takes the backup's details; favorite is OR-ed;
+  date added, kind and viewer flags come from the backup.
+- Novel categories match by name, case-insensitively, among novel categories only; missing ones are created at
+  the end.
+- Chapters match on url. `read` and `bookmark` are OR-ed. The locator and progress come together from the side with
+  the later `lastRead` (on a tie the local ones stay). New chapters are inserted with the backup's fetch time (or
+  now).
+- History: the latest `lastRead` and the longest read time win.
+- Tracks upsert per (novel, tracker).
+- Annotations merge by (chapterUrl, locator, kind), the later `updatedAt` winning (see `BackupNovelAnnotation`).
+- Novel repos are a union: a repo already added stays as it is.
+
+## Binge queue (top-level 7704)
+
+The Binge queue with the Reading plan's per-series daily counts (`contracts/fixtures/reading-plan/README.md`). One
+`BackupQueueEntry` per queued series, in queue order:
+
+| Field | Name | Type | Notes |
+|---|---|---|---|
+| 1 | source | int64 | always written |
+| 2 | url | string | always written; the series' relative URL, as stored |
+| 3 | dailyCount | int32 | chapters a day, 1–20; written only when set |
+
+- Manga series only: the queue holds no anime and no novels.
+- Restore is a union, like the other restore rules: the device's queue keeps its order, entries it lacks are
+  appended in the backup's order, and a backup count fills in only where the device's series has none. Series not in
+  the library still restore into the queue (it keys by source and URL). Counts are read through `dailyCount(raw)`
+  (below 1 = none, above 20 = 20).
+- Android also backs up the queue as the `binge_queue` and `binge_daily_counts` app preferences (Mihon's field 104,
+  when app settings are included). When both are present, 7704 is merged after the preferences are restored.
+- A backup without 7704 leaves the queue as it is. Older Yorin versions, stock Mihon, J2K and Aniyomi skip 7704.
+- Never written: the reading lock's PIN, `unlockedUntil` and the PIN reset time (device-only).
 
 ## Which episodes
 
@@ -212,3 +424,8 @@ with `WRITE_MEDIA_FIXTURES=1 swift test --package-path Packages/MangaKit --filte
 Android should decode both with stock Mihon's `Backup.serializer()` (manga equal to the iOS
 summary) and with Aniyomi's models (anime, episodes, positions, categories and tracks equal), and
 the reverse with fixtures it makes.
+
+Planned for Novels: `novels_small.tachibk` and `novels_expected.json` (a manga, a web novel, a light novel with
+volumes, a local book with no file, novel categories, tracks including Hardcover, and `novelRepos`), made by the
+first platform that writes 7701–7703. Stock Mihon must still restore its manga from it, and its `mangaOnlySha256`
+must match.

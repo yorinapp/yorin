@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupEpisode
 import eu.kanade.tachiyomi.data.backup.models.BackupExternalId
 import eu.kanade.tachiyomi.data.backup.models.BackupMediaSetting
 import eu.kanade.tachiyomi.data.backup.models.BackupMediaSourceRepo
+import eu.kanade.tachiyomi.data.backup.models.BackupQueueEntry
 import eu.kanade.tachiyomi.data.backup.models.BackupStremioAddon
 import eu.kanade.tachiyomi.data.backup.models.BackupStremioRef
 import eu.kanade.tachiyomi.data.backup.models.ShioriExtras
@@ -36,7 +37,13 @@ class MediaBackupFormatTest {
             "backupAnimeCategories" to 502,
             "backupAnimeSources" to 503,
             "shioriExtras" to 7700,
+            "backupNovels" to 7701,
+            "backupNovelCategories" to 7702,
+            "backupNovelSources" to 7703,
+            "backupQueue" to 7704,
         )
+        BackupQueueEntry.serializer().descriptor.numbers() shouldBe
+            mapOf("source" to 1, "url" to 2, "dailyCount" to 3)
         BackupAnime.serializer().descriptor.numbers() shouldBe mapOf(
             "source" to 1, "url" to 2, "title" to 3, "artist" to 4, "author" to 5, "description" to 6, "genre" to 7,
             "status" to 8, "thumbnailUrl" to 9, "dateAdded" to 13, "episodes" to 16, "categories" to 17,
@@ -68,6 +75,7 @@ class MediaBackupFormatTest {
             "stremioAddons" to 3,
             "mediaSourceRepos" to 4,
             "settings" to 5,
+            "novelRepos" to 6,
         )
         BackupStremioAddon.serializer().descriptor.numbers() shouldBe mapOf(
             "transportUrl" to 1,

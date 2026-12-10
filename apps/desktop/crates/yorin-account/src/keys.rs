@@ -10,12 +10,20 @@ pub fn media_item(source_id: i64, url: &str) -> String {
     format!("media:{source_id}:{url}")
 }
 
-/// The owner, source id and url of an item key.
+/// `novel:<sourceId>:<url>` (web novels, light novels and books). The url may hold colons (`sha256:<hex>` for a
+/// local book): only the first two split.
+pub fn novel_item(source_id: i64, url: &str) -> String {
+    format!("novel:{source_id}:{url}")
+}
+
+/// The owner, source id and url of an item key. A prefix this build doesn't know gives `None`: such rows are
+/// skipped, never applied to manga or media and never pushed back.
 pub fn parse_item(key: &str) -> Option<(Owner, i64, &str)> {
     let (prefix, rest) = key.split_once(':')?;
     let owner = match prefix {
         "manga" => Owner::Manga,
         "media" => Owner::Media,
+        "novel" => Owner::Novel,
         _ => return None,
     };
     let (source, url) = rest.split_once(':')?;
@@ -26,9 +34,10 @@ pub fn parse_item(key: &str) -> Option<(Owner, i64, &str)> {
 pub enum Owner {
     Manga,
     Media,
+    Novel,
 }
 
-/// `ch:<chapter url>`.
+/// `ch:<chapter url>` (novel chapters too).
 pub fn chapter_unit(url: &str) -> String {
     format!("ch:{url}")
 }
@@ -61,7 +70,7 @@ pub fn episode_unit(season: f64, episode: f64) -> Option<String> {
 pub const MOVIE_UNIT: &str = "ep:0:1";
 
 /// `<kind>:<lowercased name>`. Desktop's media categories are shared by anime, movies and TV, so their kind is
-/// `media`; manga categories are `manga`.
+/// `media`; manga categories are `manga`, novel categories `novel`.
 pub fn category(kind: &str, name: &str) -> String {
     format!("{kind}:{}", name.trim().to_lowercase())
 }
@@ -97,6 +106,11 @@ mod tests {
         );
         assert_eq!(parse_item("manga:-5:/m"), Some((Owner::Manga, -5, "/m")));
         assert_eq!(parse_item("book:1:/x"), None);
+        assert_eq!(novel_item(7, "sha256:ab12"), "novel:7:sha256:ab12");
+        assert_eq!(
+            parse_item("novel:7561669353597394509:sha256:ab12"),
+            Some((Owner::Novel, 7561669353597394509, "sha256:ab12"))
+        );
         assert_eq!(chapter_unit("/m/1"), "ch:/m/1");
         assert_eq!(episode_unit(1.0, 3.0).as_deref(), Some("ep:1:3"));
         assert_eq!(episode_unit(2.0, 12.5).as_deref(), Some("ep:2:12.5"));

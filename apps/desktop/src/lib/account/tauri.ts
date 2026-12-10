@@ -1,6 +1,7 @@
 import { listen } from '@tauri-apps/api/event';
 import { commands } from '$lib/ipc/bindings';
 import type { AccountApi } from './api';
+import type { SetupNotice } from './types';
 
 const cast = <T>(p: Promise<unknown>) => p as Promise<T>;
 const done = async (p: Promise<unknown>) => void (await p);
@@ -11,6 +12,8 @@ const any = (v: unknown) => v as any;
 export const tauriAccountApi: AccountApi = {
   status: () => cast(commands.accountStatus()),
   setEnabled: (on) => cast(commands.accountSetEnabled(on)),
+  setShareNowPlaying: (on) => done(commands.continueOnSetSharing(on)),
+  setContinueOnShow: (on) => done(commands.continueOnSetShow(on)),
   signIn: (p) => done(commands.accountSignIn(p)),
   completeLink: (link) => done(commands.accountCompleteLink(link)),
   cancelSignIn: () => done(commands.accountCancelSignIn()),
@@ -24,6 +27,12 @@ export const tauriAccountApi: AccountApi = {
   removeDevice: (id) => cast(commands.accountDeviceRemove(id)),
   syncNow: () => cast(commands.accountSyncNow()),
   redeemInvite: (code) => cast(commands.accountRedeemInvite(code)),
+
+  setupStatus: () => cast(commands.setupStatus()),
+  setupSetEnabled: (on) => cast(commands.setupSetEnabled(on)),
+  setupRetry: (key) => cast(commands.setupRetry(key)),
+  setupSkip: (key, skip) => cast(commands.setupSkip(key, skip)),
+  onSetupNotice: (fn) => listen<SetupNotice>('setup-notice', (e) => fn(e.payload)),
 
   friends: () => cast(commands.accountFriends()),
   requestFriend: (code) => cast(commands.accountFriendRequest(code)),

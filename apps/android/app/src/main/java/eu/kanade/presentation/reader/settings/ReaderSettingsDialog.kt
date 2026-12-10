@@ -24,13 +24,15 @@ fun ReaderSettingsDialog(
     onShowMenus: () -> Unit,
     onHideMenus: () -> Unit,
     viewModel: ReaderSettingsViewModel,
+    initialPage: Int = 0,
 ) {
     val tabTitles = listOf(
         stringResource(MR.strings.pref_category_reading_mode),
         stringResource(MR.strings.pref_category_general),
+        stringResource(MR.strings.reader_tab_interface),
         stringResource(MR.strings.custom_filter),
     )
-    val pagerState = rememberPagerState { tabTitles.size }
+    val pagerState = rememberPagerState(initialPage = initialPage) { tabTitles.size }
 
     BoxWithConstraints {
         TabbedDialog(
@@ -45,7 +47,7 @@ fun ReaderSettingsDialog(
             val window = (LocalView.current.parent as? DialogWindowProvider)?.window
 
             LaunchedEffect(pagerState.currentPage) {
-                if (pagerState.currentPage == 2) {
+                if (pagerState.currentPage == COLOR_FILTER_PAGE) {
                     window?.setDimAmount(0f)
                     onHideMenus()
                 } else {
@@ -62,9 +64,16 @@ fun ReaderSettingsDialog(
                 when (page) {
                     0 -> ReadingModePage(viewModel)
                     1 -> GeneralPage(viewModel)
-                    2 -> ColorFilterPage(viewModel)
+                    2 -> InterfacePage(viewModel)
+                    3 -> ColorFilterPage(viewModel)
                 }
             }
         }
     }
 }
+
+/** The tab that previews the colour filter, so the menus step aside. */
+private const val COLOR_FILTER_PAGE = 3
+
+/** The Interface tab, where the shortcuts are edited. */
+const val READER_INTERFACE_PAGE = 2

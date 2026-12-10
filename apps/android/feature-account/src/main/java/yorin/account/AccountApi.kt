@@ -286,8 +286,20 @@ class AccountApi(
             put("p_cursor", cursor)
             put("p_limit", PULL_LIMIT)
         }
-        val v = send("POST", "/rest/v1/rpc/sync_pull", token, body).obj()
-        val rows = SyncTable.entries.flatMap { table ->
+        return pulled(send("POST", "/rest/v1/rpc/sync_pull", token, body).obj(), cursor, SyncTable.entries)
+    }
+
+    /** The setup rows after [cursor] (`setup_pull`), for a device that starts syncing setup on an existing account. */
+    suspend fun setupPull(token: String, cursor: Long): Pulled {
+        val body = buildJsonObject {
+            put("p_cursor", cursor)
+            put("p_limit", 1000)
+        }
+        return pulled(send("POST", "/rest/v1/rpc/setup_pull", token, body).obj(), cursor, listOf(SyncTable.SETUP))
+    }
+
+    private fun pulled(v: JsonObject, cursor: Long, tables: List<SyncTable>): Pulled {
+        val rows = tables.flatMap { table ->
             (v[table.wire] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.map { SyncRow.fromWire(table, it) }
         }
         val next = v["cursor"].primitiveOrNull()?.let { it.longOrNull ?: it.contentOrNull?.toLongOrNull() } ?: cursor
@@ -298,6 +310,26 @@ class AccountApi(
             serverTime = v.string("server_time")?.let(IsoTime::parse),
         )
     }
+
+    // Now playing (Continue on)
+
+    /** Publishes this device's record (`now_playing_set`); the server stamps its time. */
+    suspend fun nowPlayingSet(token: String, device: String, record: NowPlayingRecord) {
+        val body = buildJsonObject {
+            put("p_device", device.lowercase())
+            put("p_data", NowPlayingCodec.data(record))
+        }
+        send("POST", "/rest/v1/rpc/now_playing_set", token, body)
+    }
+
+    /** Deletes this device's record. */
+    suspend fun nowPlayingClear(token: String, device: String) {
+        send("POST", "/rest/v1/rpc/now_playing_clear", token, buildJsonObject { put("p_device", device.lowercase()) })
+    }
+
+    /** Every device's record of this account. */
+    suspend fun nowPlaying(token: String): List<NowPlayingRow> =
+        NowPlayingCodec.rows(send("GET", "/rest/v1/now_playing?select=device_id,data,at", token))
 
     // Friends
 

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
+<description><title-info><book-title>A Short Tale</book-title><lang>en</lang></title-info></description>
+<body><section><title><p>Chapter 1</p></title><p>The file arrived whole, and the reader opened it.</p></section></body>
+</FictionBook>

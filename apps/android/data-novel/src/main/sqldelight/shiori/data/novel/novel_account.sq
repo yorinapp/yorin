@@ -1,0 +1,123 @@
+-- Yorin account sync (feature-account): reads the novel library as sync rows and writes cloud rows back.
+
+accountTitles:
+SELECT _id, source_id, url, title, cover_url, favorite, date_added, kind
+FROM novel
+WHERE favorite = 1
+OR _id IN (SELECT novel_id FROM novel_chapter WHERE read = 1 OR locator IS NOT NULL OR progress > 0)
+OR _id IN (SELECT c.novel_id FROM novel_history h JOIN novel_chapter c ON c._id = h.chapter_id);
+
+accountTitle:
+SELECT _id, source_id, url, title, cover_url, favorite, date_added, kind
+FROM novel
+WHERE source_id = :sourceId AND url = :url;
+
+-- Chapters with state or history.
+accountChapters:
+SELECT c._id, c.novel_id, c.url, c.name, c.number, c.read, c.locator, c.progress,
+    COALESCE((SELECT h.last_read FROM novel_history h WHERE h.chapter_id = c._id), 0) AS history_at
+FROM novel_chapter c
+WHERE c.novel_id IN :novelIds
+AND (c.read = 1 OR c.locator IS NOT NULL OR c.progress > 0
+    OR EXISTS (SELECT 1 FROM novel_history h WHERE h.chapter_id = c._id))
+ORDER BY c.novel_id, c.source_order, c._id;
+
+-- Chapters the cloud has rows for, so a cloud row can be compared and applied.
+accountChaptersByUrl:
+SELECT c._id, c.novel_id, c.url, c.name, c.number, c.read, c.locator, c.progress,
+    COALESCE((SELECT h.last_read FROM novel_history h WHERE h.chapter_id = c._id), 0) AS history_at
+FROM novel_chapter c
+WHERE c.novel_id = :novelId AND c.url IN :urls;
+
+accountCategories:
+SELECT _id, name, sort
+FROM novel_category
+ORDER BY sort;
+
+accountTitleCategories:
+SELECT k.novel_id, c.name
+FROM novel_categories k
+JOIN novel_category c ON c._id = k.category_id;
+
+accountExternalIds:
+SELECT novel_id, provider, value
+FROM novel_external_id
+WHERE provider IN ('anilist', 'mal', 'hardcover', 'openlibrary', 'isbn') AND value != '';
+
+accountInsert:
+INSERT INTO novel(source_id, url, title, cover_url, kind, favorite, date_added, file_sha256)
+VALUES (:sourceId, :url, :title, :cover, :kind, 1, :dateAdded, :sha);
+
+-- The kind of any novel of that source, for a novel sync creates without one.
+accountSourceKind:
+SELECT kind FROM novel WHERE source_id = :sourceId LIMIT 1;
+
+accountInsertedId:
+SELECT last_insert_rowid();
+
+accountSetFavorite:
+UPDATE novel
+SET favorite = :favorite, date_added = CASE WHEN :favorite AND date_added = 0 THEN :dateAdded ELSE date_added END
+WHERE _id = :id;
+
+accountFillTitle:
+UPDATE novel SET title = :title WHERE _id = :id AND title = url;
+
+accountFillCover:
+UPDATE novel SET cover_url = :cover WHERE _id = :id AND cover_url IS NULL;
+
+accountAddExternalId:
+INSERT OR IGNORE INTO novel_external_id(novel_id, provider, value) VALUES (:novelId, :provider, :value);
+
+accountClearCategories:
+DELETE FROM novel_categories WHERE novel_id = :novelId;
+
+accountAddCategory:
+INSERT OR IGNORE INTO novel_categories(novel_id, category_id) VALUES (:novelId, :categoryId);
+
+accountCategoryByName:
+SELECT _id FROM novel_category WHERE lower(trim(name)) = :name ORDER BY _id LIMIT 1;
+
+accountInsertCategory:
+INSERT INTO novel_category(name, sort, flags, sync_uuid)
+SELECT :name, coalesce(max(sort), -1) + 1, 0, :syncUuid
+FROM novel_category;
+
+accountUpdateCategory:
+UPDATE novel_category SET name = :name WHERE _id = :id;
+
+accountSetCategorySort:
+UPDATE novel_category SET sort = :sort WHERE _id = :id;
+
+accountDeleteCategory:
+DELETE FROM novel_category WHERE _id = :id;
+
+-- Another device's read, locator and progress, taken together.
+accountSetChapter:
+UPDATE novel_chapter SET read = :read, locator = :locator, progress = :progress WHERE _id = :id;
+
+accountSetRead:
+UPDATE novel_chapter SET read = :read WHERE _id = :id;
+
+-- A read time from another device: never moves a later time here backwards.
+accountSetLastRead:
+INSERT INTO novel_history(chapter_id, last_read, read_duration_ms)
+VALUES (:chapterId, :lastRead, 0)
+ON CONFLICT(chapter_id) DO UPDATE SET
+    last_read = excluded.last_read
+WHERE novel_history.last_read < excluded.last_read;
+
+accountSignalNovel:
+SELECT count(*) FROM novel;
+
+accountSignalChapter:
+SELECT count(*) FROM novel_chapter;
+
+accountSignalHistory:
+SELECT count(*) FROM novel_history;
+
+accountSignalCategory:
+SELECT count(*) FROM novel_category;
+
+accountSignalNovelCategory:
+SELECT count(*) FROM novel_categories;

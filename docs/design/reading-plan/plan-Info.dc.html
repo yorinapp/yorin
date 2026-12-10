@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>iOS how reading habits work</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FFC27A}a:hover{color:#ffd7a6}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:390px;height:844px;overflow:hidden;position:relative;background:#101014;color:#F2F2F5;font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column">
+  <div style="height:12px;flex:none"></div>
+  <div style="width:36px;height:5px;border-radius:3px;background:#3a3842;margin:0 auto"></div>
+  <div style="padding:22px 24px 0">
+    <div style="font-size:26px;font-weight:800">How reading habits work</div>
+    <div style="font-size:14px;color:#A6A6AE;margin-top:6px;line-height:1.45">Three small tools. Use one, all, or none.</div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:22px;padding:26px 24px 0">
+    <sc-for list="{{steps}}" as="s" hint-placeholder-count="3">
+      <div style="display:flex;gap:14px">
+        <span style="width:34px;height:34px;flex:none;border-radius:17px;background:{{s.tint}};color:{{s.fg}};font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center">{{s.n}}</span>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:16px;font-weight:700">{{s.title}}</div>
+          <div style="font-size:14px;color:#C9C9D1;margin-top:4px;line-height:1.45">{{s.body}}</div>
+          <div style="margin-top:8px;font-size:12px;font-weight:600;color:{{s.fg}};background:{{s.tint}};display:inline-block;padding:5px 9px;border-radius:9px">{{s.example}}</div>
+        </div>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="margin:26px 24px 0;border-radius:14px;background:#1a1920;padding:12px 14px;font-size:13px;color:#A6A6AE;line-height:1.45">Your goal, plan and streak sync with your other devices. The PIN stays on this iPhone, and video is never locked.</div>
+
+  <div style="position:absolute;left:16px;right:16px;bottom:34px">
+    <button style="width:100%;height:52px;border:0;border-radius:26px;background:#FFC27A;color:#1A1208;font-size:16px;font-weight:700">Got it</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {
+steps: [
+{ n: '1', tint: 'rgba(255,194,122,.16)', fg: '#FFC27A', title: 'Set a daily goal', body: 'Pick a number, or give each series in your Binge queue its own chapters a day.', example: 'One Piece 4 · Punpun 4 · Usogui 3' },
+{ n: '2', tint: 'rgba(255,138,90,.16)', fg: '#FF9A6A', title: 'Keep a streak', body: 'Every day you meet the goal adds one. Miss a day and it starts again.', example: '12 days · best 30' },
+{ n: '3', tint: 'rgba(143,179,255,.16)', fg: '#8fb3ff', title: 'Lock when you’re done', body: 'Optional. After today’s goal, the next chapter you open asks for your PIN. It unlocks at midnight.', example: 'Forgot the PIN? It resets after 24 hours.' }
+]
+};
+}
+}
+</script>
+</body>
+</html>

@@ -28,13 +28,14 @@ fun MediaTabHost(
 ) {
     val context = LocalContext.current
     val enabled by context.appGraph.mediaPreferences.enabled.collectAsState()
-    if (!enabled) {
+    val novelsEnabled by context.appGraph.mediaPreferences.novelsEnabled.collectAsState()
+    if (!enabled && !novelsEnabled) {
         manga()
         return
     }
     val mode = rememberMediaMode()
     val states = rememberSaveableStateHolder()
-    if (mode.isMedia) {
+    if (mode != MediaMode.MANGA) {
         // The manga library normally reports startup done; a media library has to as well.
         LaunchedEffect(Unit) { (context as? MainActivity)?.ready = true }
     }

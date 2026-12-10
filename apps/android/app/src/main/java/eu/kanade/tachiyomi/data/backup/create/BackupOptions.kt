@@ -17,6 +17,9 @@ data class BackupOptions(
     val media: Boolean = true,
     // Every episode, not only those with progress, a bookmark or history
     val fullEpisodeLists: Boolean = false,
+    val novels: Boolean = true,
+    // Every novel chapter, not only those with progress, a bookmark or history
+    val fullChapterLists: Boolean = false,
 ) {
 
     fun asBooleanArray() = booleanArrayOf(
@@ -32,9 +35,11 @@ data class BackupOptions(
         privateSettings,
         media,
         fullEpisodeLists,
+        novels,
+        fullChapterLists,
     )
 
-    fun canCreate() = libraryEntries || categories || appSettings || extensionStores || sourceSettings
+    fun canCreate() = libraryEntries || novels || categories || appSettings || extensionStores || sourceSettings
 
     companion object {
         val libraryOptions = listOf(
@@ -44,22 +49,27 @@ data class BackupOptions(
                 setter = { options, enabled -> options.copy(libraryEntries = enabled) },
             ),
             Entry(
+                label = MR.strings.media_mode_novels,
+                getter = BackupOptions::novels,
+                setter = { options, enabled -> options.copy(novels = enabled) },
+            ),
+            Entry(
                 label = MR.strings.chapters,
                 getter = BackupOptions::chapters,
                 setter = { options, enabled -> options.copy(chapters = enabled) },
-                enabled = { it.libraryEntries },
+                enabled = { it.libraryEntries || it.novels },
             ),
             Entry(
                 label = MR.strings.track,
                 getter = BackupOptions::tracking,
                 setter = { options, enabled -> options.copy(tracking = enabled) },
-                enabled = { it.libraryEntries },
+                enabled = { it.libraryEntries || it.novels },
             ),
             Entry(
                 label = MR.strings.history,
                 getter = BackupOptions::history,
                 setter = { options, enabled -> options.copy(history = enabled) },
-                enabled = { it.libraryEntries },
+                enabled = { it.libraryEntries || it.novels },
             ),
             Entry(
                 label = MR.strings.categories,
@@ -112,6 +122,8 @@ data class BackupOptions(
             // Work queued by an older version has no media flags
             media = array.getOrElse(10) { true },
             fullEpisodeLists = array.getOrElse(11) { false },
+            novels = array.getOrElse(12) { true },
+            fullChapterLists = array.getOrElse(13) { false },
         )
     }
 

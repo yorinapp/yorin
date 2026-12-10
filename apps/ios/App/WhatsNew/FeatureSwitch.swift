@@ -9,6 +9,7 @@ enum FeatureSwitch: String, Identifiable, Equatable {
     case readerNote
     case englishTitles
     case media
+    case novels
 
     var id: String {
         rawValue
@@ -22,6 +23,7 @@ enum FeatureSwitch: String, Identifiable, Equatable {
         case .readerNote: "Chapters-today note in the reader"
         case .englishTitles: "English titles"
         case .media: "Anime, Movies & TV"
+        case .novels: "Novels"
         }
     }
 
@@ -32,7 +34,8 @@ enum FeatureSwitch: String, Identifiable, Equatable {
         case .dailyGoal: "target"
         case .readerNote: "text.bubble.fill"
         case .englishTitles: "character.bubble.fill"
-        case .media: "play.tv.fill"
+        case .media: "play.rectangle.fill"
+        case .novels: "book.closed.fill"
         }
     }
 
@@ -44,6 +47,7 @@ enum FeatureSwitch: String, Identifiable, Equatable {
         case .readerNote: .blue
         case .englishTitles: .indigo
         case .media: .pink
+        case .novels: .novelsAccent
         }
     }
 }
@@ -60,11 +64,8 @@ struct FeatureSwitchRow: View {
 
     var body: some View {
         Toggle(isOn: binding) {
-            Label {
-                Text(feature.title)
-            } icon: {
-                SettingsIcon(systemImage: feature.systemImage, color: feature.color)
-            }
+            // The same label as every other Settings row, so the icon sits in line with theirs.
+            SettingsLabel(feature.title, systemImage: feature.systemImage, color: feature.color)
         }
     }
 
@@ -76,6 +77,7 @@ struct FeatureSwitchRow: View {
         case .readerNote: $habits.readerToast
         case .englishTitles: $titles.englishOn
         case .media: $modes.featureEnabled
+        case .novels: $modes.novelsEnabled
         }
     }
 }

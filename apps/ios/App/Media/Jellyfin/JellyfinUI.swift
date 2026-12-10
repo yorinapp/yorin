@@ -124,6 +124,7 @@ struct MediaServerAddSheet: View {
         var kind = Kind.jellyfin
         var address = ""
         var username = ""
+        var name = ""
     }
 
     @Environment(AppModel.self) private var app
@@ -132,7 +133,7 @@ struct MediaServerAddSheet: View {
     @State private var address: String
     @State private var username: String
     @State private var password = ""
-    @State private var name = ""
+    @State private var name: String
     @State private var signingIn = false
     @State private var testing = false
     @State private var tested: String?
@@ -147,6 +148,7 @@ struct MediaServerAddSheet: View {
         _kind = State(initialValue: prefill.kind)
         _address = State(initialValue: prefill.address)
         _username = State(initialValue: prefill.username)
+        _name = State(initialValue: prefill.name)
     }
 
     var body: some View {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import TrackingSettings from '$lib/tracking/TrackingSettings.svelte';
   import AccountSettings from '$lib/account/AccountSettings.svelte';
+  import AccountCard from '$lib/account/AccountCard.svelte';
   import DownloadSettings from '$lib/downloads/DownloadSettings.svelte';
   import CategorySettings from '$lib/manga/CategorySettings.svelte';
   import MediaCategorySettings from '$lib/media/MediaCategorySettings.svelte';
@@ -32,6 +33,7 @@
   import { modes } from '$lib/nav';
   import { ui } from '$lib/stores/ui.svelte';
   import { updater } from '$lib/updater/updater.svelte';
+  const nightlyLabel = typeof __YORIN_NIGHTLY__ === 'string' ? __YORIN_NIGHTLY__ : '';
   import { backupUi } from '$lib/manga/stores.svelte';
   import AudioOutputSettings from './AudioOutputSettings.svelte';
   import AudioSettings from './AudioSettings.svelte';
@@ -68,7 +70,7 @@
   const groups: SettingsPageId[][] = [
     ['general', 'appearance'],
     ['library', 'reader', 'player', 'tracking'],
-    ['downloads', 'notifications', 'account', 'sync'],
+    ['downloads', 'notifications', 'sync'],
     ['keyboard', 'advanced', 'about'],
   ];
 
@@ -95,6 +97,7 @@
 <div class="settings">
   <aside>
     <h1>Settings</h1>
+    {#if !find.trim()}<AccountCard active={section === 'account'} />{/if}
     <SearchField bind:value={find} placeholder="Find a setting" />
     <nav aria-label="Settings sections">
       {#if find.trim()}
@@ -547,6 +550,9 @@
           Version {info?.version ?? '…'} · {info?.os ?? ''}
           {info?.arch ?? ''}{info?.debug ? ' · debug' : ''}
         </p>
+        {#if nightlyLabel}
+          <p class="t-footnote t-3 tabular">Nightly {nightlyLabel}</p>
+        {/if}
       </div>
       <Group header="Updates">
         <ListRow
@@ -612,6 +618,16 @@
         />
       </Group>
       <Group header="Community">
+        {#if nightlyLabel}
+          <ListRow
+            title="Report a nightly bug"
+            subtitle="Opens the Discord beta channel"
+            icon="bug"
+            color="orange"
+            chevron
+            onclick={() => void api.openExternal('https://discord.gg/T8rUAeHfu2')}
+          />
+        {/if}
         <ListRow
           title="Discord"
           subtitle="Chat, help and news"
@@ -754,7 +770,11 @@
             }}
           />
         </Group>
-        <CustomizeSheet bind:open={customizeOpen} bind:page={customizePage} library={settings.value.mode} />
+        <CustomizeSheet
+          bind:open={customizeOpen}
+          bind:page={customizePage}
+          library={settings.value.mode === 'novels' ? 'manga' : settings.value.mode}
+        />
         <CategorySettings />
         {#if settings.value.enabledModes.anime}<MediaCategorySettings section="anime" />{/if}
         {#if settings.value.enabledModes.movies}<MediaCategorySettings section="movies" />{/if}

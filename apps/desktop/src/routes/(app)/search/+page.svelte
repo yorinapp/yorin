@@ -3,6 +3,7 @@
   import { page } from '$app/state';
   import { untrack } from 'svelte';
   import { challengeOf, errorText } from '$lib/api';
+  import Button from '$lib/ds/components/Button.svelte';
   import Chip from '$lib/ds/components/Chip.svelte';
   import EmptyState from '$lib/ds/components/EmptyState.svelte';
   import SearchField from '$lib/ds/components/SearchField.svelte';
@@ -15,6 +16,7 @@
   import MangaCard from '$lib/manga/MangaCard.svelte';
   import SourceIcon from '$lib/manga/SourceIcon.svelte';
   import { mangaHref } from '$lib/manga/stores.svelte';
+  import { orderNovelRows } from '$lib/search/novelRows';
   import HitCard from '$lib/search/HitCard.svelte';
   import SearchHistory from '$lib/search/SearchHistory.svelte';
   import { parseScope, scopeTypes, searchTypes, type SearchSection } from '$lib/search/grouping';
@@ -37,11 +39,11 @@
    * `scope=all` searches everything.
    */
   type View = 'all' | 'library' | (typeof searchTypes)[number]['id'];
-  const views: View[] = ['all', 'library', 'movie', 'tv', 'anime', 'manga'];
+  const views: View[] = ['all', 'library', 'movie', 'tv', 'anime', 'manga', 'novel'];
 
   let query = $state(page.url.searchParams.get('q') ?? globalSearch.query);
   const q = $derived(query.trim());
-  // No `?scope=` means the section you're in (Manga, Anime, Movies & TV); `scope=all` searches everything.
+  // No `?scope=` means the section you're in (Manga, Anime, Movies & TV, Novels); `scope=all` searches everything.
   const scope = $derived(parseScope(page.url.searchParams.get('scope') ?? (settings.value.mode as string)));
   const inScope = $derived(scopeTypes(scope));
   const view = $derived.by((): View => {
@@ -144,7 +146,9 @@
             ? 'Anime — your library and every source'
             : scope === 'manga'
               ? 'Manga — your library and every source'
-              : 'Movies, shows, anime and manga — your library and every source'}
+              : scope === 'novels'
+                ? 'Novels — your library and every installed plugin'
+                : 'Movies, shows, anime, manga and novels — your library and every source'}
         autofocus
         onkeydown={(e) => {
           if (e.key === 'Enter') {
@@ -232,11 +236,33 @@
     <div class="results" onclick={remember} role="presentation">
       {#if view === 'all'}
         {#each shown as s (s.id)}
-          <Shelf title={s.label} subtitle={String(s.hits.length)} href={hrefFor(s.id)} linkLabel="Show all">
-            {#each s.hits as h (h.key)}
-              <div class="cell"><HitCard hit={h} /></div>
-            {/each}
-          </Shelf>
+          {@const own = s.hits.filter((h) => h.type !== 'book')}
+          {@const books = s.hits.filter((h) => h.type === 'book')}
+          {#if s.id === 'novel'}
+            {#if books.length}
+              <Shelf title="Books" subtitle={String(books.length)} href={hrefFor(s.id)} linkLabel="Show all">
+                {#each books as h (h.key)}
+                  <div class="cell"><HitCard hit={h} /></div>
+                {/each}
+              </Shelf>
+            {/if}
+            {@render novelSourceRows(true)}
+          {:else}
+            {#if own.length}
+              <Shelf title={s.label} subtitle={String(own.length)} href={hrefFor(s.id)} linkLabel="Show all">
+                {#each own as h (h.key)}
+                  <div class="cell"><HitCard hit={h} /></div>
+                {/each}
+              </Shelf>
+            {/if}
+            {#if books.length}
+              <Shelf title="Books" subtitle={String(books.length)} href={hrefFor(s.id)} linkLabel="Show all">
+                {#each books as h (h.key)}
+                  <div class="cell"><HitCard hit={h} /></div>
+                {/each}
+              </Shelf>
+            {/if}
+          {/if}
         {:else}
           {#if globalSearch.searching}
             {@render loading()}
@@ -248,9 +274,19 @@
             />
           {/if}
         {/each}
+        {#if !shown.some((x) => x.id === 'novel')}{@render novelSourceRows(true)}{/if}
         {#if shown.length && globalSearch.searching}{@render loading()}{/if}
       {:else if view === 'manga'}
         {@render mangaView(shown[0])}
+      {:else if view === 'novel' && (shown[0] || globalSearch.novelSources.length)}
+        {@const books = (shown[0]?.hits ?? []).filter((h) => h.type === 'book')}
+        {#if books.length}
+          <h2 class="t-headline books">Books</h2>
+          <div class="grid" use:gridNav>
+            {#each books as h (h.key)}<HitCard hit={h} />{/each}
+          </div>
+        {/if}
+        {@render novelSourceRows(false)}
       {:else if shown[0]}
         <div class="grid" use:gridNav>
           {#each shown[0].hits as h (h.key)}<HitCard hit={h} />{/each}
@@ -283,6 +319,47 @@
     </div>
   {:else}
     <DiscoverPoster item={it} width={wide ? undefined : 140} />
+  {/if}
+{/snippet}
+
+{#snippet novelSourceRows(shelves: boolean)}
+  {@const rows = orderNovelRows(globalSearch.novelSources)}
+  {#each rows.results as r (r.sourceId)}
+    {#if shelves}
+      <Shelf title={r.name} subtitle={String(r.hits.length)} href={hrefFor('novel')} linkLabel="Show all">
+        {#each r.hits as h (h.key)}
+          <div class="cell"><HitCard hit={h} /></div>
+        {/each}
+      </Shelf>
+    {:else}
+      <h2 class="t-headline books">{r.name}</h2>
+      <div class="grid" use:gridNav>
+        {#each r.hits as h (h.key)}<HitCard hit={h} />{/each}
+      </div>
+    {/if}
+  {/each}
+  {#each rows.checks as r (r.sourceId)}
+    <div class="nrow" role="status">
+      <strong>{r.name}</strong>
+      <span class="t-2">Needs a quick check</span>
+      <span class="sp"></span>
+      <Button size="sm" variant="secondary" onclick={() => void globalSearch.confirmNovelCheck(r.sourceId)}>
+        Confirm in browser
+      </Button>
+    </div>
+  {/each}
+  {#each rows.failed as r (r.sourceId)}
+    <div class="nrow">
+      <strong>{r.name}</strong>
+      <span class="t-2 err">Couldn’t search — {r.error}</span>
+      <span class="sp"></span>
+      <Button size="sm" variant="secondary" onclick={() => void globalSearch.retryNovelSource(r.sourceId)}>
+        Retry
+      </Button>
+    </div>
+  {/each}
+  {#if rows.empty.length}
+    <p class="t-2 nrow">No results in: {rows.empty.map((r) => r.name).join(', ')}</p>
   {/if}
 {/snippet}
 
@@ -407,6 +484,9 @@
   .src a:hover {
     text-decoration: underline;
   }
+  .books {
+    margin: 28px 0 12px;
+  }
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -453,5 +533,18 @@
   }
   .sentinel {
     height: 1px;
+  }
+  .nrow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 6px 0;
+  }
+  .nrow .sp {
+    flex: 1;
+  }
+  .nrow strong {
+    font-weight: 600;
   }
 </style>

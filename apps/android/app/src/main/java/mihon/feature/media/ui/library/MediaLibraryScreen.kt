@@ -70,6 +70,7 @@ import eu.kanade.tachiyomi.ui.home.HomeScreen
 import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
 import mihon.feature.account.LibraryFriendsRow
+import mihon.feature.account.continueon.ContinueOnSection
 import mihon.feature.media.jellyfin.ui.AddServerSheet
 import mihon.feature.media.seasons.SeasonBadge
 import mihon.feature.media.tracking.ui.TrackBadgeDot
@@ -81,6 +82,8 @@ import mihon.feature.media.ui.detail.MediaDetailScreen
 import mihon.feature.media.ui.extensions.MediaExtensionsScreen
 import mihon.feature.media.ui.mediaErrorMessage
 import mihon.feature.media.update.MediaUpdateJob
+import mihon.feature.sources.SourceKind
+import mihon.feature.sources.SourcesScreen
 import mihon.feature.titles.displayTitle
 import mihon.feature.titles.rememberTitleAliasState
 import mihon.feature.titles.titleKind
@@ -241,7 +244,7 @@ fun MediaLibraryScreen(mode: MediaMode) {
             state.loading -> LoadingScreen(Modifier.padding(padding))
             state.entries.none { it.media.kind in mode.kinds } && servers.isEmpty() ->
                 MediaLibraryEmpty(mode, Modifier.padding(padding)) {
-                    navigator.push(MediaExtensionsScreen())
+                    navigator.push(SourcesScreen())
                 }
             else -> PullRefresh(
                 refreshing = refreshing,
@@ -284,6 +287,7 @@ fun MediaLibraryScreen(mode: MediaMode) {
                         }
                     }
                     if (selection.isEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "continue-on") { ContinueOnSection() }
                         item(span = { GridItemSpan(maxLineSpan) }, key = "friends") { LibraryFriendsRow() }
                     }
                     if (showContinue && continueWatching.isNotEmpty() && selection.isEmpty()) {

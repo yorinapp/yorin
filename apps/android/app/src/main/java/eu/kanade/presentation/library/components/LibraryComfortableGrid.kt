@@ -32,6 +32,7 @@ internal fun LibraryComfortableGrid(
 
         items(
             items = items,
+            key = { it.id },
             contentType = { "library_comfortable_grid_item" },
         ) { libraryItem ->
             LibraryComfortableItem(libraryItem, selection, onClick, onLongClick, onClickContinueReading)

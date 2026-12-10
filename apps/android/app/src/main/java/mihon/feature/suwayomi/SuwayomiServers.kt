@@ -33,7 +33,7 @@ data class SuwayomiServerRecord(
  */
 class SuwayomiServers(
     private val http: MediaHttp,
-    private val okHttp: OkHttpClient,
+    private val okHttp: Lazy<OkHttpClient>,
     private val storage: Storage,
     private val passwords: Passwords,
 ) {
@@ -65,7 +65,7 @@ class SuwayomiServers(
 
     private fun buildSources(list: List<SuwayomiServerRecord>): List<SuwayomiSource> = list.flatMap { record ->
         val api = client(record)
-        record.sources.map { SuwayomiSource(record.serverId, record.name, it, api, okHttp) }
+        record.sources.map { SuwayomiSource(record.serverId, record.name, it, api, okHttp.value) }
     }
 
     fun record(serverId: Long): SuwayomiServerRecord? = _servers.value.firstOrNull { it.serverId == serverId }

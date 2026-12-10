@@ -13,6 +13,10 @@ class KeysTest {
             Keys.Item(Keys.Owner.MEDIA, 8425771932667600381, "series/tt1:x")
         Keys.parseItem("manga:-5:/m") shouldBe Keys.Item(Keys.Owner.MANGA, -5, "/m")
         Keys.parseItem("book:1:/x") shouldBe null
+        Keys.novel(7561669353597394509, "sha256:d9cb") shouldBe "novel:7561669353597394509:sha256:d9cb"
+        Keys.parseItem("novel:7561669353597394509:sha256:d9cb") shouldBe
+            Keys.Item(Keys.Owner.NOVEL, 7561669353597394509, "sha256:d9cb")
+        Keys.category("novel", " Light novels ") shouldBe "novel:light novels"
         Keys.chapter("/m/1") shouldBe "ch:/m/1"
         Keys.episode(1.0, 3.0) shouldBe "ep:1:3"
         Keys.episode(2.0, 12.5) shouldBe "ep:2:12.5"

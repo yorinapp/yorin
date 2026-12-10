@@ -47,7 +47,6 @@ object SettingsAppearanceScreen : SearchableSettings {
             getThemeGroup(uiPreferences = uiPreferences),
             getDisplayGroup(uiPreferences = uiPreferences),
             getFriendsGroup(),
-            getHabitsGroup(),
         )
     }
 
@@ -96,34 +95,6 @@ object SettingsAppearanceScreen : SearchableSettings {
                         (context as? Activity)?.let { ActivityCompat.recreate(it) }
                         true
                     },
-                ),
-            ),
-        )
-    }
-
-    @Composable
-    private fun getHabitsGroup(): Preference.PreferenceGroup {
-        val context = LocalContext.current
-        val habitsPreferences = remember { context.appGraph.habitsPreferences }
-        val goalEnabled by habitsPreferences.dailyGoalEnabled.collectAsState()
-        return Preference.PreferenceGroup(
-            title = stringResource(MR.strings.habits_pref_group),
-            preferenceItems = listOf(
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = habitsPreferences.dailyGoalEnabled,
-                    title = stringResource(MR.strings.habits_pref_goal),
-                    subtitle = stringResource(MR.strings.habits_pref_goal_summary),
-                ),
-                Preference.PreferenceItem.SliderPreference(
-                    preference = habitsPreferences.dailyGoal,
-                    title = stringResource(MR.strings.habits_pref_goal_count),
-                    valueRange = 1..30,
-                    visible = goalEnabled,
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = habitsPreferences.chapterToast,
-                    title = stringResource(MR.strings.habits_pref_toast),
-                    subtitle = stringResource(MR.strings.habits_pref_toast_summary),
                 ),
             ),
         )

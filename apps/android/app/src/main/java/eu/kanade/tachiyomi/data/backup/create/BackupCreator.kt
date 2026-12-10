@@ -13,7 +13,9 @@ import eu.kanade.tachiyomi.data.backup.create.creators.AnimeBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.CategoriesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.ExtensionStoresBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.MangaBackupCreator
+import eu.kanade.tachiyomi.data.backup.create.creators.NovelBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.PreferenceBackupCreator
+import eu.kanade.tachiyomi.data.backup.create.creators.QueueBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.SourcesBackupCreator
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
@@ -57,6 +59,8 @@ class BackupCreator(
     private val sourcesBackupCreator: SourcesBackupCreator,
     private val backupFileValidator: BackupFileValidator,
     private val animeBackupCreator: AnimeBackupCreator,
+    private val novelBackupCreator: NovelBackupCreator,
+    private val queueBackupCreator: QueueBackupCreator,
 ) {
     @AssistedFactory
     fun interface Factory {
@@ -109,6 +113,13 @@ class BackupCreator(
                             animeSourceIds += anime.source
                         }
                     }
+                    val novelSourceIds = mutableSetOf<Long>()
+                    if (options.novels) {
+                        novelBackupCreator(options).collect { novel ->
+                            writer.writeNovelEntry(novel)
+                            novelSourceIds += novel.source
+                        }
+                    }
                     writer.writeMetadata(
                         Backup(
                             backupManga = emptyList(),
@@ -117,8 +128,10 @@ class BackupCreator(
                             backupPreferences = backupAppPreferences(options),
                             backupExtensionStores = backupExtensionStores(options),
                             backupSourcePreferences = backupSourcePreferences(options),
+                            backupQueue = if (options.libraryEntries) queueBackupCreator() else emptyList(),
                         ).apply {
                             if (options.media) animeBackupCreator.fillMetadata(this, animeSourceIds, options)
+                            novelBackupCreator.fillMetadata(this, novelSourceIds, options)
                         },
                     )
                     if (writer.isEmpty) {

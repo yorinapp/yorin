@@ -8,4 +8,4 @@ export const api: MangaApi = isTauri ? tauriApi : mockApi;
 
 export type { MangaApi } from './api';
 export type * from './types';
-export { challengeOf, errorText, isApiError } from './errors';
+export { blockedOf, challengeOf, errorText, isApiError } from './errors';

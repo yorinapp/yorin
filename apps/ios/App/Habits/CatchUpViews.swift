@@ -12,9 +12,12 @@ struct HabitsHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                TodayPill()
-                Spacer(minLength: 0)
+            // With the goal off nothing about habits shows.
+            if settings.goalEnabled {
+                HStack {
+                    TodayPill()
+                    Spacer(minLength: 0)
+                }
             }
             if showsPickUpAgain, settings.pickUpAgain, !stalled.isEmpty {
                 pickUpAgain

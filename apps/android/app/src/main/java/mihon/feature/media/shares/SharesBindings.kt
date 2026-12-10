@@ -43,6 +43,6 @@ object SharesBindings {
 
             override fun remove(sourceId: Long) = store.edit { remove(sourceId.toString()) }
         }
-        return Shares(OkHttpMediaHttp(network.client), storage, passwords, SmbBridge(), health)
+        return Shares(OkHttpMediaHttp(network), storage, passwords, SmbBridge(), health)
     }
 }

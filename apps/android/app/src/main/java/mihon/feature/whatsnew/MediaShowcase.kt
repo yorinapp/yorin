@@ -345,7 +345,14 @@ private fun ModesPage(active: Boolean) {
                 }
             }
         }
-        PageText(MR.strings.media_showcase_modes_title, MR.strings.media_showcase_modes)
+        PageText(
+            MR.strings.media_showcase_modes_title,
+            if (LocalContext.current.appGraph.mediaPreferences.novelsEnabled.get()) {
+                MR.strings.media_showcase_modes_novels
+            } else {
+                MR.strings.media_showcase_modes
+            },
+        )
     }
 }
 

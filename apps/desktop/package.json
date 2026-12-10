@@ -1,6 +1,6 @@
 {
   "name": "yorin-desktop",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.23.0",
@@ -45,6 +45,7 @@
     "@tauri-apps/plugin-os": "^2.4.0",
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
-    "hls.js": "^1.7.4"
+    "hls.js": "^1.7.4",
+    "pdfjs-dist": "^6.5.438"
   }
 }

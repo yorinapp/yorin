@@ -38,10 +38,14 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
+import mihon.feature.account.setup.AndroidSetupDevice
+import mihon.feature.account.setup.SetupStatus
 import mihon.feature.media.runtime.AndroidKeystoreSecretCipher
+import mihon.feature.novels.opds.OpdsServers
 import okhttp3.Dns
 import okhttp3.OkHttpClient
 import shiori.data.media.AccountMediaSource
+import shiori.data.novel.AccountNovelSource
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.data.account.AccountMangaSource
@@ -60,13 +64,18 @@ import yorin.account.Device
 import yorin.account.Friend
 import yorin.account.FriendRequest
 import yorin.account.Keys
+import yorin.account.NowPlayingRecord
+import yorin.account.NowPlayingRow
 import yorin.account.Pkce
 import yorin.account.Profile
 import yorin.account.Provider
 import yorin.account.QrStart
+import yorin.account.RealtimeClient
 import yorin.account.Recommendation
 import yorin.account.Redeem
 import yorin.account.Session
+import yorin.account.SetupResult
+import yorin.account.SetupSync
 import yorin.account.SharedItem
 import yorin.account.SyncEngine
 import yorin.account.SyncReport
@@ -79,7 +88,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * The optional Yorin account (contracts/fixtures/sync/README.md): sign-in, the session, this device, cloud sync of the
- * manga and media library, and friends. Every part of the app works without it.
+ * manga, media and novel library, and friends. Every part of the app works without it.
  */
 @Inject
 @SingleIn(AppScope::class)
@@ -88,6 +97,8 @@ class YorinAccount(
     val preferences: AccountPreferences,
     internal val mangaSource: AccountMangaSource,
     private val mediaSource: AccountMediaSource,
+    private val novelSource: AccountNovelSource,
+    private val opdsServers: OpdsServers,
     @AppCoroutineScope private val scope: CoroutineScope,
 ) {
     data class State(
@@ -120,7 +131,20 @@ class YorinAccount(
         .build()
     val api = AccountApi(http)
     private val store: SyncStore by lazy { AccountStorage.open(context) }
-    private val engine by lazy { SyncEngine(api, store, AndroidLocalLibrary(mangaSource, mediaSource)) }
+    private val setupSync: SetupSync by lazy {
+        SetupSync(store, AndroidSetupDevice(context), { preferences.syncSetup.get() })
+    }
+    private val engine by lazy {
+        val library = AndroidLocalLibrary(mangaSource, mediaSource, novelSource) {
+            opdsServers.servers.value.mapTo(HashSet()) { it.sourceId }
+        }
+        SyncEngine(api, store, library, setupSync)
+    }
+
+    private val _setup = MutableStateFlow(SetupStatus(enabled = preferences.syncSetup.get()))
+
+    /** Setup sync as the account screen and a future Sources page read it. */
+    val setup: StateFlow<SetupStatus> = _setup.asStateFlow()
 
     private val _state = MutableStateFlow(State(session = loadSession()))
     val state: StateFlow<State> = _state.asStateFlow()
@@ -165,11 +189,21 @@ class YorinAccount(
 
     private val active: Boolean get() = available && preferences.enabled.get() && _state.value.signedIn
 
+    /** Signed in, the beta lets this account in and the account feature is on: Continue on may send and read. */
+    val canUseNowPlaying: Boolean get() = active && !_state.value.held
+
+    @Volatile
+    private var clockOffsetMs = 0L
+
+    /** Now on the server's clock (the offset sync measured), the time base of now-playing records. */
+    fun serverNow(): Long = System.currentTimeMillis() + clockOffsetMs
+
     init {
         scope.launch {
             val stats = runCatching { store.metaLong(SyncStore.META_LAST_SYNC) to store.counts() }.getOrNull()
             if (stats != null) _state.update { it.copy(lastSync = stats.first, counts = stats.second) }
         }
+        scope.launch { clockOffsetMs = runCatching { store.metaLong(SyncStore.META_OFFSET) }.getOrDefault(0L) }
         watchChanges()
         scope.launch {
             combine(preferences.enabled.changes(), state.map { it.userId }) { on, user -> on && user != null }
@@ -204,9 +238,7 @@ class YorinAccount(
         _state.update { it.copy(session = session, profile = if (session == null) null else it.profile) }
     }
 
-    private fun installId(): String = secure.getString(KEY_INSTALL_ID, null) ?: UUID.randomUUID().toString().also {
-        secure.edit { putString(KEY_INSTALL_ID, it) }
-    }
+    private fun installId(): String = InstallIds.get(secure)
 
     /** A fresh access token: refreshed a minute before it expires; a refused refresh signs this device out. */
     suspend fun token(): String = sessionLock.withLock {
@@ -345,6 +377,7 @@ class YorinAccount(
     /** Signs out here; the library stays. */
     suspend fun signOut() {
         val token = _state.value.session?.accessToken
+        if (token != null) runCatching { api.nowPlayingClear(token, device.id) }
         if (token != null) runCatching { api.logout(token) }
         signOutLocally()
     }
@@ -359,6 +392,7 @@ class YorinAccount(
         saveSession(null)
         withContext(Dispatchers.IO) { runCatching { store.forget() } }
         _state.update { State() }
+        _setup.value = SetupStatus(enabled = preferences.syncSetup.get())
     }
 
     // Sync
@@ -386,6 +420,8 @@ class YorinAccount(
         return try {
             val report = authed { token, userId ->
                 val report = withContext(Dispatchers.IO) { engine.run(token, userId) }
+                clockOffsetMs = runCatching { store.metaLong(SyncStore.META_OFFSET) }.getOrDefault(clockOffsetMs)
+                applySetup()
                 runCatching { api.touchDevice(token, device.id, device.appVersion) }
                 if (_state.value.profile?.shareActivity == true) {
                     report.added.take(MAX_POSTS).forEach { row ->
@@ -417,13 +453,113 @@ class YorinAccount(
         }
     }
 
+    /** Works through the setup rows this device doesn't have yet; a failure here never fails the sync. */
+    private suspend fun applySetup(only: Set<String>? = null) {
+        if (!preferences.syncSetup.get()) {
+            _setup.update { it.copy(enabled = false, running = false) }
+            return
+        }
+        _setup.update { it.copy(enabled = true, running = true) }
+        val result = try {
+            withContext(Dispatchers.IO) { setupSync.apply(only) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e) { "Yorin account: setup failed" }
+            _setup.update { it.copy(running = false) }
+            return
+        }
+        val ready = result.ready.mapTo(HashSet()) { it.key }
+        // The same or a smaller set of ready entries is not news
+        val grew = result.changed > 0 && !noticedReady.containsAll(ready)
+        noticedReady = ready
+        _setup.update { it.copy(running = false, result = result, notice = result.takeIf { grew }) }
+    }
+
+    private var noticedReady: Set<String> = emptySet()
+
+    /** Loads the last plan for the account screen. */
+    suspend fun loadSetup() {
+        val result = withContext(Dispatchers.IO) { runCatching { setupSync.result() }.getOrNull() }
+        _setup.update { it.copy(enabled = preferences.syncSetup.get(), result = result ?: it.result) }
+    }
+
+    fun setSetupEnabled(on: Boolean) {
+        preferences.syncSetup.set(on)
+        _setup.update { it.copy(enabled = on, notice = null, sheetOpen = it.sheetOpen && on) }
+        if (on) requestSync()
+    }
+
+    fun openSetupSheet() = _setup.update { it.copy(sheetOpen = true) }
+
+    fun closeSetupSheet() = _setup.update { it.copy(sheetOpen = false) }
+
+    fun noticeShown() = _setup.update { it.copy(notice = null) }
+
+    /** Retries failed rows (one key, or all). */
+    fun retrySetup(key: String? = null) {
+        scope.launch {
+            val keys = key?.let(::setOf) ?: _setup.value.result?.failed?.mapTo(HashSet()) { it.key }
+            runCatching { applySetup(keys) }
+        }
+    }
+
+    /** Re-plans everything (after a sign-in added the item by hand). */
+    fun refreshSetup() {
+        scope.launch { runCatching { applySetup() } }
+    }
+
+    /** "Don't set up here": on this device only, until undone. */
+    fun skipSetup(key: String) {
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { setupSync.skip(key) }.getOrNull() }
+            if (result != null) _setup.update { it.copy(result = result) }
+        }
+    }
+
+    /** "Set up here": takes a skipped row back and plans it again. */
+    fun unskipSetup(key: String) {
+        scope.launch {
+            withContext(Dispatchers.IO) { runCatching { setupSync.unskip(key) } }
+            if (preferences.syncSetup.get()) {
+                applySetup()
+            } else {
+                // Setup is off: the row goes back to its group, nothing is installed
+                val result = withContext(Dispatchers.IO) { runCatching { setupSync.apply(dryRun = true) }.getOrNull() }
+                _setup.update { it.copy(result = result ?: it.result) }
+            }
+        }
+    }
+
+    /** "Install all": the system installer's prompts, one after another. */
+    fun installAllSetup() {
+        val keys = _setup.value.result?.needsYou?.filter { it.reason == "system_installer" }?.map { it.key }.orEmpty()
+        if (keys.isEmpty()) return
+        scope.launch {
+            _setup.update { it.copy(installing = 0 to keys.size) }
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    setupSync.installAll(keys) { done, total -> _setup.update { it.copy(installing = done to total) } }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "Yorin account: Install all failed" }
+                null
+            }
+            _setup.update { it.copy(installing = null, result = result ?: it.result) }
+        }
+    }
+
     /** Local changes are noted at once and synced 10 s after the last one. */
     @OptIn(FlowPreview::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private fun watchChanges() {
         scope.launch {
             combine(preferences.enabled.changes(), state.map { it.signedIn }) { on, signedIn -> on && signedIn }
                 .distinctUntilChanged()
-                .flatMapLatest { on -> if (on) merge(mangaSource.changes(), mediaSource.changes()) else emptyFlow() }
+                .flatMapLatest { on ->
+                    if (on) merge(mangaSource.changes(), mediaSource.changes(), novelSource.changes()) else emptyFlow()
+                }
                 .debounce(CHANGE_DEBOUNCE_MS)
                 .collectLatest {
                     val changed = runCatching { withContext(Dispatchers.IO) { engine.scan() } }.getOrDefault(false)
@@ -461,6 +597,21 @@ class YorinAccount(
             else -> Unit
         }
         return result
+    }
+
+    // Continue on
+
+    suspend fun nowPlayingSet(record: NowPlayingRecord) =
+        authed { token, _ -> api.nowPlayingSet(token, device.id, record) }
+
+    suspend fun nowPlayingClear() = authed { token, _ -> api.nowPlayingClear(token, device.id) }
+
+    suspend fun nowPlayingRows(): List<NowPlayingRow> = authed { token, _ -> api.nowPlaying(token) }
+
+    /** A socket on this account's now-playing topic; the caller starts and stops it with the foreground. */
+    fun nowPlayingSocket(): RealtimeClient? {
+        val userId = _state.value.userId ?: return null
+        return RealtimeClient(http, scope, userId, token = ::token)
     }
 
     // Friends
@@ -536,7 +687,6 @@ class YorinAccount(
 
     companion object {
         private const val KEY_SESSION = "session"
-        private const val KEY_INSTALL_ID = "install_id"
         private const val KEY_VERIFIER = "pkce_verifier"
         private const val CHANGE_DEBOUNCE_MS = 10_000L
         private const val FOREGROUND_GAP_MS = 60_000L
@@ -557,4 +707,13 @@ private class SystemThenDoh(private val doh: Dns) : Dns {
     } catch (e: UnknownHostException) {
         doh.lookup(hostname)
     }
+}
+
+/** This install's id in the `yorin_account` prefs, shared by the account and folder sync so they never differ. */
+object InstallIds {
+    private const val KEY = "install_id"
+
+    @Synchronized
+    fun get(prefs: android.content.SharedPreferences): String = prefs.getString(KEY, null)
+        ?: UUID.randomUUID().toString().also { prefs.edit { putString(KEY, it) } }
 }

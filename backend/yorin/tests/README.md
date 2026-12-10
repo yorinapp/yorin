@@ -1,6 +1,6 @@
 # Backend tests (throwaway Postgres)
 
-`./run.sh` checks `20261203000003_progress_packed.sql` on a plain `postgres:17` in Docker (data on tmpfs, the
+`./run.sh` checks `20261203000003_progress_packed.sql` and the later migrations (`now_playing`, `setup_items`) on a plain `postgres:17` in Docker (data on tmpfs, the
 container is removed at the end; ~4 minutes). Nothing touches the live project.
 
 | File | What |
@@ -10,4 +10,5 @@ container is removed at the end; ~4 minutes). Nothing touches the live project.
 | `pull_snapshot.sql` | Every `sync_pull` page at several page sizes, stored to compare before and after the migration (must be byte-identical). |
 | `sync_diff.sql` | The same 400-push pseudo-random workload (ties, tombstones, offset timestamps, new chapters overflowing chunks, three accounts) on the old and the packed schema; push results, stored rows, rev order and full pull walks must match. |
 | `merge_cases.sql` | Every case of `contracts/fixtures/sync/merge-cases.json` through `sync_push`, the library cases also as progress rows. |
+| `setup_test.sql` | `20261209000001_setup_items.sql`: `setup-merge-cases.json` through `sync_push`, old-client pushes and pulls unchanged, paging over library and setup, `setup_pull`, invalid rows, the 2000-row limit, the 3,000-row cap, beta gate, RLS and grants, 90-day cleanup, account deletion. |
 | `packed_test.sql` | Chunk invariants and no TOAST, paging across chunk boundaries after scattered updates, duplicate keys in one push, tombstones and `cleanup()`, the 100k cap, beta gate and rate limit, RLS and grants, admin views, account deletion. |

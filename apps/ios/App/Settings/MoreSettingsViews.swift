@@ -144,15 +144,15 @@ struct BrowseSettingsView: View {
             }
             .themedRows()
             Section {
-                NavigationLink(value: Route.manageSources(.manga)) {
-                    Text("Manage sources")
+                NavigationLink(value: Route.extensions(.all)) {
+                    Text("Sources")
                 }
-                NavigationLink("Repositories and languages") { ExtensionSettingsView() }
+                NavigationLink("Repositories and languages") { SourcesPage(tab: .all) }
             } header: {
                 Text("Extensions")
             } footer: {
-                Text("Manage sources lists every repository, source, add-on and server for manga, anime and "
-                    + "movies & TV, and removes them.")
+                Text("Sources lists every repository, source, add-on and server for manga, anime, movies & TV, "
+                    + "novels and books, and removes them.")
             }
             .themedRows()
         }

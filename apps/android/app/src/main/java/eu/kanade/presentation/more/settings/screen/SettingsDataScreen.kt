@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +60,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import logcat.LogPriority
 import mihon.app.di.appGraph
+import mihon.feature.foldersync.FolderSyncScreen
+import mihon.feature.foldersync.folderSyncStatus
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
 import tachiyomi.core.common.i18n.stringResource
@@ -103,6 +106,7 @@ object SettingsDataScreen : SearchableSettings {
             Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_storage_location_info)),
 
             getBackupAndRestoreGroup(backupPreferences = backupPreferences),
+            getFolderSyncGroup(),
             getDataGroup(),
             getExportGroup(),
         )
@@ -272,6 +276,23 @@ object SettingsDataScreen : SearchableSettings {
                 Preference.PreferenceItem.InfoPreference(
                     stringResource(MR.strings.backup_info) + "\n\n" +
                         stringResource(MR.strings.last_auto_backup_info, relativeTimeSpanString(lastAutoBackup)),
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getFolderSyncGroup(): Preference.PreferenceGroup {
+        val navigator = LocalNavigator.currentOrThrow
+        val sync = LocalContext.current.appGraph.folderSync
+        val state by sync.state.collectAsState()
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.folder_sync_title),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.folder_sync_title),
+                    subtitle = folderSyncStatus(sync, state),
+                    onClick = { navigator.push(FolderSyncScreen) },
                 ),
             ),
         )

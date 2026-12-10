@@ -1,0 +1,41 @@
+{
+  "file": "epub3-nav.epub",
+  "package": { "path": "EPUB/package.opf", "version": "3.0", "tocSource": "nav" },
+  "metadata": {
+    "title": "Two Harbours",
+    "author": "Kai Fixture",
+    "language": "en",
+    "identifier": "urn:uuid:3e9d4b6a-1c2f-4e7a-8b5d-6f7a8b9c0d1e"
+  },
+  "cover": "EPUB/images/cover.png",
+  "spine": [
+    { "idref": "vol1", "href": "EPUB/text/vol1.xhtml", "linear": true },
+    { "idref": "v1c1", "href": "EPUB/text/v1c1.xhtml", "linear": true },
+    { "idref": "v1c2", "href": "EPUB/text/v1c2.xhtml", "linear": true },
+    { "idref": "vol2", "href": "EPUB/text/vol2.xhtml", "linear": true },
+    { "idref": "v2c1", "href": "EPUB/text/v2c1.xhtml", "linear": true },
+    { "idref": "notes", "href": "EPUB/text/notes.xhtml", "linear": false }
+  ],
+  "toc": [
+    {
+      "title": "Volume One: The Harbour", "href": "EPUB/text/vol1.xhtml", "level": 1,
+      "children": [
+        { "title": "Chapter 1: Salt", "href": "EPUB/text/v1c1.xhtml", "level": 2, "children": [] },
+        { "title": "Chapter 2: Tide", "href": "EPUB/text/v1c2.xhtml#tide", "level": 2, "children": [] }
+      ]
+    },
+    {
+      "title": "Volume Two: The Hill", "href": "EPUB/text/vol2.xhtml", "level": 1,
+      "children": [
+        { "title": "Chapter 3: Bells", "href": "EPUB/text/v2c1.xhtml", "level": 2, "children": [] }
+      ]
+    }
+  ],
+  "chapters": [
+    { "number": 1, "name": "Volume One: The Harbour", "href": "EPUB/text/vol1.xhtml", "volume": "Volume One: The Harbour" },
+    { "number": 2, "name": "Chapter 1: Salt", "href": "EPUB/text/v1c1.xhtml", "volume": "Volume One: The Harbour" },
+    { "number": 3, "name": "Chapter 2: Tide", "href": "EPUB/text/v1c2.xhtml", "volume": "Volume One: The Harbour" },
+    { "number": 4, "name": "Volume Two: The Hill", "href": "EPUB/text/vol2.xhtml", "volume": "Volume Two: The Hill" },
+    { "number": 5, "name": "Chapter 3: Bells", "href": "EPUB/text/v2c1.xhtml", "volume": "Volume Two: The Hill" }
+  ]
+}

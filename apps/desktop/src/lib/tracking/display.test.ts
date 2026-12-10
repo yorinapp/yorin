@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { initials, usableSrc } from '$lib/ds/components/poster';
-import { clampProgress, dateMs, dateValue, orList, progressMain, statusIcon, stepProgress } from './display';
+import {
+  clampProgress,
+  dateMs,
+  dateValue,
+  kindNoun,
+  orList,
+  progressMain,
+  statusIcon,
+  stepProgress,
+  unitFor,
+} from './display';
 import type { TrackLink } from './types';
 
 const link = (progress: number, total: number) => ({ entry: { progress, total } }) as unknown as TrackLink;
@@ -19,6 +29,15 @@ describe('poster placeholder', () => {
     expect(usableSrc('null')).toBe(false);
     expect(usableSrc(undefined)).toBe(false);
     expect(usableSrc('yorin://localhost/img?u=x')).toBe(true);
+  });
+});
+
+describe('tracking a novel', () => {
+  it('counts chapters, and calls a title a book', () => {
+    expect(unitFor('novel')).toBe('chapters');
+    expect(kindNoun('novel')).toBe('book');
+    expect(stepProgress('novel', link(4, 10), 1)).toBe(5);
+    expect(stepProgress('novel', link(10, 10), 1)).toBe(10);
   });
 });
 

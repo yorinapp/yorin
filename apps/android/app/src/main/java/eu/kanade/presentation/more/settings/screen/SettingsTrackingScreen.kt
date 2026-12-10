@@ -63,6 +63,7 @@ import kotlinx.coroutines.withContext
 import mihon.app.di.appGraph
 import mihon.feature.media.tracking.TrackingUpdateMode
 import mihon.feature.media.tracking.tv.ui.tvTrackingPreferences
+import mihon.feature.novels.tracking.hardcoverPreferences
 import mihon.feature.trackerimport.TrackerImportScreen
 import mihon.feature.tracklibrary.TrackLibraryScreen
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -161,6 +162,8 @@ object SettingsTrackingScreen : SearchableSettings {
         }
 
         val tvTracking = tvTrackingPreferences()
+        val novelsEnabled by remember { context.appGraph.mediaPreferences.novelsEnabled }.collectAsState()
+        val booksTracking = hardcoverPreferences()
 
         return listOfNotNull(
             Preference.PreferenceItem.TextPreference(
@@ -244,6 +247,7 @@ object SettingsTrackingScreen : SearchableSettings {
                 ),
             ),
             tvTracking.takeIf { mediaEnabled },
+            booksTracking.takeIf { novelsEnabled },
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.enhanced_services),
                 preferenceItems = (

@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,6 +23,7 @@ import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -33,6 +36,7 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Newspaper
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
+import tachiyomi.presentation.core.util.LocalIsTv
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 
 @Composable
@@ -48,7 +52,46 @@ fun InfoScreen(
     rejectAction: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // On a TV a phone-width page stretched edge to edge reads as oversized: keep it a centred column.
+    val tv = LocalIsTv.current
+    Box(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        InfoScaffold(
+            modifier = if (tv) Modifier.widthIn(max = TvInfoMaxWidth) else Modifier,
+            icon = icon,
+            headingText = headingText,
+            subtitleText = subtitleText,
+            acceptText = acceptText,
+            onAcceptClick = onAcceptClick,
+            canAccept = canAccept,
+            rejectText = rejectText,
+            onRejectClick = onRejectClick,
+            rejectAction = rejectAction,
+            content = content,
+        )
+    }
+}
+
+private val TvInfoMaxWidth = 720.dp
+
+@Composable
+private fun InfoScaffold(
+    modifier: Modifier,
+    icon: ImageVector,
+    headingText: String,
+    subtitleText: String,
+    acceptText: String,
+    onAcceptClick: () -> Unit,
+    canAccept: Boolean,
+    rejectText: String?,
+    onRejectClick: (() -> Unit)?,
+    rejectAction: (@Composable RowScope.() -> Unit)?,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Scaffold(
+        modifier = modifier,
         bottomBar = {
             val strokeWidth = Dp.Hairline
             val borderColor = MaterialTheme.colorScheme.outline

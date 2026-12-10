@@ -37,6 +37,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import mihon.app.di.appGraph
 import mihon.feature.managesources.ManageSourcesScreen
 import mihon.feature.media.ui.MediaMode
+import mihon.feature.sources.SourceKind
+import mihon.feature.sources.SourcesScreen
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.IosSearchField
 import tachiyomi.presentation.core.components.RadioItem
@@ -49,6 +51,7 @@ fun browseAccent(mode: MediaMode): Color = when (mode) {
     MediaMode.MANGA -> MaterialTheme.colorScheme.primary
     MediaMode.ANIME -> IosColors.Pink
     MediaMode.MOVIES_TV -> IosColors.Purple
+    MediaMode.NOVELS -> IosColors.Novels
 }
 
 /** The search field that always opens the page, with recent searches as capsules under it. */
@@ -110,7 +113,7 @@ fun browseOptions(
         navigator?.let {
             AppBar.OverflowAction(
                 title = stringResource(MR.strings.manage_sources),
-                onClick = { it.push(ManageSourcesScreen(mode)) },
+                onClick = { it.push(SourcesScreen(SourceKind.of(mode))) },
             )
         },
         AppBar.OverflowAction(title = stringResource(MR.strings.browse_style), onClick = onStyle),

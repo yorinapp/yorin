@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "about": "Setup rows (README.md, Setup › Merge). Same shape as merge-cases.json with table \"setup\". first_sync: the device's first sync on this account, where a tombstone never removes a live local row; restamp: the device must give its local row the current server-offset time and push it in the same sync (default false). The backend runs every case without first_sync through sync_push.",
+  "cases": [
+    {
+      "name": "new row is taken",
+      "table": "setup",
+      "local": null,
+      "incoming": {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {"repo_url": "https://example.org/yorin/index.json", "name": "Example", "lang": "en", "version": "1.4.0"}, "updated_at": "2026-12-01T10:00:00.000Z", "deleted": false},
+      "expect": "incoming"
+    },
+    {
+      "name": "newer row wins",
+      "table": "setup",
+      "local": {"setup_key": "addon:stremio:https://addon.example.org/manifest.json", "kind": "addon", "data": {"transport_url": "https://addon.example.org/manifest.json", "manifest_json": "{\"id\":\"org.example.addon\",\"name\":\"Example\"}", "position": 0, "enabled": true, "needs_secret": false}, "updated_at": "2026-12-01T10:00:00.000Z", "deleted": false},
+      "incoming": {"setup_key": "addon:stremio:https://addon.example.org/manifest.json", "kind": "addon", "data": {"transport_url": "https://addon.example.org/manifest.json", "manifest_json": "{\"id\":\"org.example.addon\",\"name\":\"Example\"}", "position": 0, "enabled": false, "needs_secret": false}, "updated_at": "2026-12-01T10:00:01.000Z", "deleted": false},
+      "expect": "incoming"
+    },
+    {
+      "name": "older row loses",
+      "table": "setup",
+      "local": {"setup_key": "addon:stremio:https://addon.example.org/manifest.json", "kind": "addon", "data": {"transport_url": "https://addon.example.org/manifest.json", "manifest_json": "{\"id\":\"org.example.addon\",\"name\":\"Example\"}", "position": 0, "enabled": true, "needs_secret": false}, "updated_at": "2026-12-02T09:00:00.000Z", "deleted": false},
+      "incoming": {"setup_key": "addon:stremio:https://addon.example.org/manifest.json", "kind": "addon", "data": {"transport_url": "https://addon.example.org/manifest.json", "manifest_json": "{\"id\":\"org.example.addon\",\"name\":\"Example\"}", "position": 3, "enabled": true, "needs_secret": false}, "updated_at": "2026-12-01T10:00:01.000Z", "deleted": false},
+      "expect": "local"
+    },
+    {
+      "name": "equal time keeps local",
+      "table": "setup",
+      "local": {"setup_key": "repo:aidoku:https://example.org/aidoku/index.min.json", "kind": "repo", "data": {"url": "https://example.org/aidoku/index.min.json", "name": "Example list", "kind": "manga"}, "updated_at": "2026-12-01T10:00:00.000Z", "deleted": false},
+      "incoming": {"setup_key": "repo:aidoku:https://example.org/aidoku/index.min.json", "kind": "repo", "data": {"url": "https://example.org/aidoku/index.min.json", "name": "Renamed", "kind": "manga"}, "updated_at": "2026-12-01T10:00:00.000Z", "deleted": false},
+      "expect": "local"
+    },
+    {
+      "name": "newer tombstone removes (uninstalled on another device)",
+      "table": "setup",
+      "local": {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {"repo_url": "https://example.org/yorin/index.json", "name": "Example", "lang": "en", "version": "1.4.0"}, "updated_at": "2026-12-01T10:00:00.000Z", "deleted": false},
+      "incoming": {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {}, "updated_at": "2026-12-02T08:00:00.000Z", "deleted": true},
+      "expect": "incoming"
+    },
+    {
+      "name": "older tombstone from an offline device is ignored",
+      "table": "setup",
+      "local": {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {"repo_url": "https://example.org/yorin/index.json", "name": "Example", "lang": "en", "version": "1.4.0"}, "updated_at": "2026-12-02T09:00:00.000Z", "deleted": false},
+      "incoming": {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {}, "updated_at": "2026-12-01T10:00:00.000Z", "deleted": true},
+      "expect": "local"
+    },
+    {
+      "name": "tombstone without a local row is ignored",
+      "table": "setup",
+      "local": null,
+      "incoming": {"setup_key": "ext:aidoku:en.gone", "kind": "ext", "data": {}, "updated_at": "2026-12-01T10:00:00.000Z", "deleted": true},
+      "expect": "local"
+    },
+    {
+      "name": "reinstalled after removal: newer live row beats the local tombstone",
+      "table": "setup",
+      "local": {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {}, "updated_at": "2026-12-01T10:00:00.000Z", "deleted": true},
+      "incoming": {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {"repo_url": "https://example.org/yorin/index.json", "name": "Example", "lang": "en", "version": "1.4.0"}, "updated_at": "2026-12-02T08:00:00.000Z", "deleted": false},
+      "expect": "incoming"
+    },
+    {
+      "name": "local removal newer than the incoming live row stays removed",
+      "table": "setup",
+      "local": {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {}, "updated_at": "2026-12-02T09:00:00.000Z", "deleted": true},
+      "incoming": {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {"repo_url": "https://example.org/yorin/index.json", "name": "Example", "lang": "en", "version": "1.4.0"}, "updated_at": "2026-12-02T08:00:00.000Z", "deleted": false},
+      "expect": "local"
+    },
+    {
+      "name": "newer source settings win",
+      "table": "setup",
+      "local": {"setup_key": "source:1001", "kind": "source", "data": {"pinned": true, "hidden": false, "settings": {"quality": "high"}}, "updated_at": "2026-12-01T10:00:00.000Z", "deleted": false},
+      "incoming": {"setup_key": "source:1001", "kind": "source", "data": {"pinned": true, "hidden": false, "settings": {"quality": "low"}}, "updated_at": "2026-12-01T10:00:01.000Z", "deleted": false},
+      "expect": "incoming"
+    },
+    {
+      "name": "languages: equal time keeps local",
+      "table": "setup",
+      "local": {"setup_key": "langs", "kind": "langs", "data": {"codes": ["en"]}, "updated_at": "2026-12-01T10:00:01.000Z", "deleted": false},
+      "incoming": {"setup_key": "langs", "kind": "langs", "data": {"codes": ["en", "ja"]}, "updated_at": "2026-12-01T10:00:01.000Z", "deleted": false},
+      "expect": "local"
+    },
+    {
+      "name": "unknown fields travel with the newer row",
+      "table": "setup",
+      "local": {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {"repo_url": "https://example.org/yorin/index.json", "name": "Example", "lang": "en", "version": "1.4.0"}, "updated_at": "2026-12-01T10:00:00.000Z", "deleted": false},
+      "incoming": {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {"repo_url": "https://example.org/yorin/index.json", "name": "Example", "lang": "en", "version": "1.4.0", "future_field": {"x": 1}}, "updated_at": "2026-12-01T10:00:01.000Z", "deleted": false},
+      "expect": "incoming"
+    },
+    {
+      "name": "a row of an unknown kind merges like any other",
+      "table": "setup",
+      "local": {"setup_key": "widget:home:1", "kind": "widget", "data": {"v": 1}, "updated_at": "2026-12-01T10:00:00.000Z", "deleted": false},
+      "incoming": {"setup_key": "widget:home:1", "kind": "widget", "data": {"v": 2}, "updated_at": "2026-12-01T10:00:01.000Z", "deleted": false},
+      "expect": "incoming"
+    },
+    {
+      "name": "a row of an unknown format merges like any other",
+      "table": "setup",
+      "local": null,
+      "incoming": {"setup_key": "repo:cloudstream:https://example.org/cs/repo.json", "kind": "repo", "data": {"url": "https://example.org/cs/repo.json", "name": "CS"}, "updated_at": "2026-12-01T10:00:00.000Z", "deleted": false},
+      "expect": "incoming"
+    },
+    {
+      "name": "first sign-in: a newer tombstone never removes a live local row; the row is re-stamped and pushed",
+      "table": "setup",
+      "local": {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {"repo_url": "https://example.org/yorin/index.json", "name": "Example", "lang": "en", "version": "1.4.0"}, "updated_at": "2026-12-01T10:00:00.000Z", "deleted": false},
+      "incoming": {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {}, "updated_at": "2026-12-02T08:00:00.000Z", "deleted": true},
+      "expect": "local",
+      "first_sync": true,
+      "restamp": true
+    },
+    {
+      "name": "first sign-in: an equal-time tombstone never removes either",
+      "table": "setup",
+      "local": {"setup_key": "addon:stremio:https://addon.example.org/manifest.json", "kind": "addon", "data": {"transport_url": "https://addon.example.org/manifest.json", "manifest_json": "{\"id\":\"org.example.addon\",\"name\":\"Example\"}", "position": 0, "enabled": true, "needs_secret": false}, "updated_at": "2026-12-02T08:00:00.000Z", "deleted": false},
+      "incoming": {"setup_key": "addon:stremio:https://addon.example.org/manifest.json", "kind": "addon", "data": {}, "updated_at": "2026-12-02T08:00:00.000Z", "deleted": true},
+      "expect": "local",
+      "first_sync": true,
+      "restamp": true
+    },
+    {
+      "name": "first sign-in: an older tombstone loses as usual; nothing to re-stamp",
+      "table": "setup",
+      "local": {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {"repo_url": "https://example.org/yorin/index.json", "name": "Example", "lang": "en", "version": "1.4.0"}, "updated_at": "2026-12-02T09:00:00.000Z", "deleted": false},
+      "incoming": {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {}, "updated_at": "2026-12-01T10:00:00.000Z", "deleted": true},
+      "expect": "local",
+      "first_sync": true
+    },
+    {
+      "name": "first sign-in: newer live row wins as usual",
+      "table": "setup",
+      "local": {"setup_key": "repo:aidoku:https://example.org/aidoku/index.min.json", "kind": "repo", "data": {"url": "https://example.org/aidoku/index.min.json", "name": "Example list", "kind": "manga"}, "updated_at": "2026-12-01T10:00:00.000Z", "deleted": false},
+      "incoming": {"setup_key": "repo:aidoku:https://example.org/aidoku/index.min.json", "kind": "repo", "data": {"url": "https://example.org/aidoku/index.min.json", "name": "Renamed", "kind": "manga"}, "updated_at": "2026-12-01T10:00:01.000Z", "deleted": false},
+      "expect": "incoming",
+      "first_sync": true
+    },
+    {
+      "name": "first sign-in: older live row loses as usual",
+      "table": "setup",
+      "local": {"setup_key": "repo:aidoku:https://example.org/aidoku/index.min.json", "kind": "repo", "data": {"url": "https://example.org/aidoku/index.min.json", "name": "Example list", "kind": "manga"}, "updated_at": "2026-12-01T10:00:01.000Z", "deleted": false},
+      "incoming": {"setup_key": "repo:aidoku:https://example.org/aidoku/index.min.json", "kind": "repo", "data": {"url": "https://example.org/aidoku/index.min.json", "name": "Renamed", "kind": "manga"}, "updated_at": "2026-12-01T10:00:00.000Z", "deleted": false},
+      "expect": "local",
+      "first_sync": true
+    },
+    {
+      "name": "first sign-in: tombstone without a local row is ignored",
+      "table": "setup",
+      "local": null,
+      "incoming": {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {}, "updated_at": "2026-12-02T08:00:00.000Z", "deleted": true},
+      "expect": "local",
+      "first_sync": true
+    },
+    {
+      "name": "first sign-in: a newer live row replaces a local tombstone",
+      "table": "setup",
+      "local": {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {}, "updated_at": "2026-12-01T10:00:00.000Z", "deleted": true},
+      "incoming": {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {"repo_url": "https://example.org/yorin/index.json", "name": "Example", "lang": "en", "version": "1.4.0"}, "updated_at": "2026-12-02T08:00:00.000Z", "deleted": false},
+      "expect": "incoming",
+      "first_sync": true
+    }
+  ]
+}

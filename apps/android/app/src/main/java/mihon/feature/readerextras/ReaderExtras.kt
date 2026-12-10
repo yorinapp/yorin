@@ -35,6 +35,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import mihon.feature.common.utils.seriesKey
+import mihon.feature.habits.PlanNudge
+import mihon.feature.habits.PlanNudgeSheet
 import mihon.feature.pagebookmarks.PageBookmark
 import mihon.feature.pagebookmarks.PageBookmarks
 import mihon.feature.queue.BingeQueue
@@ -89,6 +91,9 @@ class ReaderExtrasViewModel(
 
     private val mutableQueueOffer = MutableStateFlow<QueueOffer?>(null)
     val queueOffer: StateFlow<QueueOffer?> = mutableQueueOffer.asStateFlow()
+
+    private val mutableNudge = MutableStateFlow<PlanNudge?>(null)
+    val nudge: StateFlow<PlanNudge?> = mutableNudge.asStateFlow()
 
     /** The series an offer was already looked for, so it is made once per reading session. */
     private var offeredFor: Long? = null
@@ -145,6 +150,14 @@ class ReaderExtrasViewModel(
         }
     }
 
+    fun showNudge(nudge: PlanNudge) {
+        mutableNudge.value = nudge
+    }
+
+    fun dismissNudge() {
+        mutableNudge.value = null
+    }
+
     fun dismissQueueOffer() {
         mutableQueueOffer.value = null
     }
@@ -189,6 +202,7 @@ fun ReaderExtrasHost(
     val timer by viewModel.sleepTimer.collectAsStateWithLifecycle()
     val dialog by viewModel.dialog.collectAsStateWithLifecycle()
     val offer by viewModel.queueOffer.collectAsStateWithLifecycle()
+    val nudge by viewModel.nudge.collectAsStateWithLifecycle()
     val currentChapterId = state.currentChapter?.chapter?.id
 
     LaunchedEffect(timer, currentChapterId) {
@@ -223,6 +237,17 @@ fun ReaderExtrasHost(
             onDismiss = viewModel::dismissDialog,
         )
         null -> {}
+    }
+
+    nudge?.let { current ->
+        PlanNudgeSheet(
+            nudge = current,
+            onNext = { next ->
+                viewModel.dismissNudge()
+                onOpenOffer(QueueOffer(next.manga, next.next))
+            },
+            onKeepReading = viewModel::dismissNudge,
+        )
     }
 
     offer?.let { current ->

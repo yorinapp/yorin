@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.backup
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
+import eu.kanade.tachiyomi.data.backup.models.BackupNovel
 import eu.kanade.tachiyomi.data.backup.models.LegacyAnimeBackup
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
@@ -33,6 +34,14 @@ class BackupWriter(
     fun writeAnimeEntry(entry: BackupAnime) {
         val bytes = parser.encodeToByteArray(BackupAnime.serializer(), entry)
         sink.writeVarint(ANIME_ENTRY_TAG)
+        sink.writeVarint(bytes.size.toLong())
+        sink.write(bytes)
+        isEmpty = false
+    }
+
+    fun writeNovelEntry(entry: BackupNovel) {
+        val bytes = parser.encodeToByteArray(BackupNovel.serializer(), entry)
+        sink.writeVarint(NOVEL_ENTRY_TAG)
         sink.writeVarint(bytes.size.toLong())
         sink.write(bytes)
         isEmpty = false
@@ -199,6 +208,9 @@ private const val ENTRY_TAG = 1L shl 3 or WIRE_TYPE_LENGTH_DELIMITED.toLong()
 
 // Backup.backupAnime, Aniyomi's field 501
 private const val ANIME_ENTRY_TAG = 501L shl 3 or WIRE_TYPE_LENGTH_DELIMITED.toLong()
+
+// Backup.backupNovels, ours: read with the metadata, written one entry at a time
+private const val NOVEL_ENTRY_TAG = 7701L shl 3 or WIRE_TYPE_LENGTH_DELIMITED.toLong()
 
 // The anime of Aniyomi's old layout
 private const val LEGACY_ANIME_ENTRY_TAG = 3L shl 3 or WIRE_TYPE_LENGTH_DELIMITED.toLong()

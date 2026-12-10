@@ -1,6 +1,7 @@
 package mihon.feature.jssources
 
 import com.dokar.quickjs.QuickJs
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 
 /**
@@ -28,9 +29,9 @@ internal object JsNative {
      */
     private val lifecycle = Any()
 
-    fun create(): QuickJs {
+    fun create(dispatcher: CoroutineDispatcher = Dispatchers.Default): QuickJs {
         loaded
-        return synchronized(lifecycle) { QuickJs.create(Dispatchers.Default) }
+        return synchronized(lifecycle) { QuickJs.create(dispatcher) }
     }
 
     /** Waits for the runtime's running evaluation: none of its bindings may [create] meanwhile. */

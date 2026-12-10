@@ -31,6 +31,18 @@ class AppUpdateChecker(
                     .parseAs<List<GithubRelease>>()
             }
         }
+        if (BuildConfig.YORIN_NIGHTLY) {
+            val (release, apk, version) = NightlyRelease.pick(releases, BuildConfig.VERSION_CODE)
+                ?: return GetApplicationRelease.Result.NoNewUpdate
+            return GetApplicationRelease.Result.NewUpdate(
+                Release(
+                    version = version,
+                    info = release.info,
+                    releaseLink = release.releaseLink,
+                    downloadLink = apk.downloadLink,
+                ),
+            )
+        }
         val assets = ShioriRelease.assetNames(BuildConfig.SHIORI_APK_ASSET, Build.SUPPORTED_ABIS.toList())
         val (release, apk) = ShioriRelease.pick(releases, assets, BuildConfig.VERSION_CODE)
             ?: return GetApplicationRelease.Result.NoNewUpdate

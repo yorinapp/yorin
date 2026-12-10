@@ -34,6 +34,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
+import mihon.app.LaunchGate
 import mihon.core.metro.AppCoroutineScope
 import mihon.domain.extension.interactor.UpdateExtensionStores
 import mihon.domain.extension.model.ExtensionStore
@@ -95,6 +96,8 @@ class ExtensionManager(
 
     init {
         scope.launch(Dispatchers.IO) {
+            // Library rows show from saved source records, so loading the APKs waits for the first screen
+            LaunchGate.awaitIdle()
             loadExtensions()
             ExtensionInstallReceiver(InstallationListener(), scope).register(context)
 
@@ -115,15 +118,21 @@ class ExtensionManager(
         }
     }
 
+    /** Whoever asks for the extensions before the launch work has loaded them loads them now. */
+    private suspend fun awaitInitialized() {
+        if (!initialized.isCompleted) LaunchGate.demand()
+        initialized.await()
+    }
+
     private var subLanguagesEnabledOnFirstRun = preferences.enabledLanguages.isSet()
 
     suspend fun getLoadedExtensions(): List<Extension.Loaded> {
-        initialized.await()
+        awaitInitialized()
         return loadedExtensionMapFlow.value.values.toList()
     }
 
     suspend fun getNotLoadedExtensions(): List<Extension.NotLoaded> {
-        initialized.await()
+        awaitInitialized()
         return notLoadedExtensionMapFlow.value.values.toList()
     }
 

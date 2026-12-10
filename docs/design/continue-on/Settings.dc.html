@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Account settings, Continue on</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; font-family: Inter, system-ui, sans-serif; background: #F2F2F7; color: #000000; padding: 56px 16px 0; display: flex; flex-direction: column; gap: 8px">
+  <div style="font-size: 17px; color: #1C67E9; padding: 0 4px">‹ Settings</div>
+  <h1 style="margin: 4px 4px 12px; font-size: 34px; font-weight: 700; letter-spacing: -0.5px">Account</h1>
+
+  <div style="font-size: 13px; color: #6C6C70; padding: 0 16px; text-transform: uppercase; letter-spacing: 0.3px">Sync</div>
+  <div style="background: #FFFFFF; border-radius: 12px; overflow: hidden">
+    <div style="min-height: 48px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #E5E5EA">
+      <span style="font-size: 17px">Sync now</span><span style="font-size: 15px; color: #6C6C70">2 min ago</span>
+    </div>
+    <label style="min-height: 48px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+      <span style="font-size: 17px">Share what I’m playing with my devices</span>
+      <span style="width: 51px; height: 31px; border-radius: 16px; background: #34C759; flex: none; position: relative">
+        <span style="position: absolute; right: 2px; top: 2px; width: 27px; height: 27px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 2px 4px rgba(0,0,0,0.2)"></span>
+      </span>
+    </label>
+  </div>
+  <p style="margin: 0; padding: 0 16px; font-size: 13px; line-height: 1.4; color: #6C6C70">Your other signed-in devices show “Continue on” with what this iPhone is watching or reading. Only you can see it, and it’s removed after 30 days. Off: this iPhone stops sharing and clears what it shared.</p>
+
+  <div style="font-size: 13px; color: #6C6C70; padding: 12px 16px 0; text-transform: uppercase; letter-spacing: 0.3px">Devices</div>
+  <div style="background: #FFFFFF; border-radius: 12px; overflow: hidden">
+    <div style="min-height: 56px; padding: 8px 16px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; border-bottom: 1px solid #E5E5EA">
+      <span style="font-size: 17px">This iPhone</span><span style="font-size: 13px; color: #6C6C70">Sharing</span>
+    </div>
+    <div style="min-height: 56px; padding: 8px 16px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; border-bottom: 1px solid #E5E5EA">
+      <span style="font-size: 17px">Living room TV</span><span style="font-size: 13px; color: #1C67E9">Watching now · Frieren S1 E4</span>
+    </div>
+    <div style="min-height: 56px; padding: 8px 16px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center">
+      <span style="font-size: 17px">iPad</span><span style="font-size: 13px; color: #6C6C70">Last seen 2 h ago</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

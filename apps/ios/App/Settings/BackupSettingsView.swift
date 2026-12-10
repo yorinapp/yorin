@@ -32,6 +32,9 @@ struct BackupSettingsView: View {
     @State private var result: RestoreResult?
     @State private var error: String?
     @State private var files: [URL] = []
+    @AppStorage(NovelBackupPreferences.includeKey) private var includeNovels = true
+    @AppStorage(NovelBackupPreferences.fullChaptersKey) private var fullNovelChapters = false
+    @AppStorage(NovelBackupPreferences.restoreKey) private var restoreNovels = true
 
     var body: some View {
         @Bindable var backups = app.backups
@@ -84,6 +87,20 @@ struct BackupSettingsView: View {
                 Text("Automatic backups")
             } footer: {
                 Text(automaticFooter)
+            }
+            .themedRows()
+
+            Section {
+                Toggle("Novels in backups", isOn: $includeNovels)
+                Toggle("Every chapter of each novel", isOn: $fullNovelChapters).disabled(!includeNovels)
+                Toggle("Restore novels", isOn: $restoreNovels)
+            } header: {
+                Text("Novels")
+            } footer: {
+                Text(
+                    "Novels are kept with their reading position, tracking and sources. By default only chapters "
+                        + "you have read or bookmarked are saved; the rest come back when a source is refreshed."
+                )
             }
             .themedRows()
 
@@ -224,7 +241,9 @@ struct BackupSettingsView: View {
             let names = Dictionary(app.sources.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
             let file = FileManager.default.temporaryDirectory.appendingPathComponent(Backup.fileName())
             defer { try? FileManager.default.removeItem(at: file) }
-            try await app.database.writeBackup(to: file, sourceNames: names)
+            try await app.database.writeBackup(
+                to: file, sourceNames: names, media: NovelBackupPreferences.options(app: app)
+            )
             exporting = try BackupDocument(data: Data(contentsOf: file))
             error = nil
         } catch {
@@ -237,7 +256,15 @@ struct BackupSettingsView: View {
         defer { working = false }
         do {
             let backup = try Backup.decode(app.backups.read(url))
-            result = try await app.database.restore(backup)
+            let restored = try await app.database.restore(
+                backup,
+                includeNovels: NovelBackupPreferences.restoresNovels()
+            )
+            if NovelBackupPreferences.restoresNovels() {
+                NovelReaderSettingsStore.applyBackup(restored.settings)
+            }
+            PersonalStore.shared.mergeBackupQueue(restored.queue)
+            result = restored
             error = nil
         } catch {
             self.error = error.localizedDescription
@@ -300,6 +327,10 @@ private struct RestoreSummary: View {
             LabeledContent("Manga", value: "\(result.mangaRestored)")
             LabeledContent("New chapters", value: "\(result.chaptersAdded)")
             LabeledContent("New categories", value: "\(result.categoriesCreated)")
+            if result.novelsRestored > 0 || result.novelChaptersAdded > 0 {
+                LabeledContent("Novels", value: "\(result.novelsRestored)")
+                LabeledContent("New novel chapters", value: "\(result.novelChaptersAdded)")
+            }
         }
         .themedRows()
         if !missing.isEmpty {

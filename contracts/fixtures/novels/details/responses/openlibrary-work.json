@@ -1,0 +1,10 @@
+{
+  "key": "/works/OL100W",
+  "title": "The Lantern Year",
+  "description": {
+    "type": "/type/text",
+    "value": "A year told in lanterns.\r\n\r\nThe second paragraph."
+  },
+  "subjects": ["Lanterns", "Fiction"],
+  "covers": [555]
+}

@@ -4,12 +4,14 @@
   import IconButton from '$lib/ds/components/IconButton.svelte';
   import { tooltip } from '$lib/ds/components/tooltip.svelte';
   import { account } from '$lib/account/store.svelte';
+  import { continueOn } from '$lib/continueOn/store.svelte';
   import { downloads } from '$lib/downloads/store.svelte';
   import { filterEntries, inCategory, visibleCategories } from '$lib/manga/library';
   import { defaultCovered, smartTabs } from '$lib/manga/smart';
   import { library, libraryPrefs, smartContext, updateJob } from '$lib/manga/stores.svelte';
   import type { MediaMode } from '$lib/media';
   import { mediaLibrary } from '$lib/media/library.svelte';
+  import { novelStore } from '$lib/novels/store.svelte';
   import { hiddenCategories, videoPrefs, videoSmartContext } from '$lib/media/library-prefs.svelte';
   import { matchesVideoSmart, sectionCategories } from '$lib/media/library-view';
   import { smartKey, visibleCategories as shownCategories } from '$lib/library/layout';
@@ -31,14 +33,15 @@
   let { collapsed }: { collapsed: boolean } = $props();
   $effect(() => {
     account.start();
+    continueOn.start();
   });
   // The Sources item's counts: loaded a moment after launch, then kept fresh by Manage sources.
   $effect(() => {
     const t = setTimeout(() => void sourceSummary.load(), 1200);
     return () => clearTimeout(t);
   });
-  /** Search lives in the top bar (⌘K); Sources is one item at the bottom for every section. */
-  const navSections = sections.filter((s) => s.id !== 'search');
+  /** Search is a section (the full search page); ⌘K in the top bar is the quick jump. Sources is one item at the bottom. */
+  const navSections = sections;
   const enabledModes = $derived(modes.filter((m) => settings.value.enabledModes[m.id]));
   const srcLine = $derived.by(() => {
     const s = sourceSummary.value;
@@ -95,9 +98,14 @@
     void goto(navMemory.target(id, home, current, settings.value.mode));
   }
   const manga = $derived(settings.value.mode === 'manga');
+  const novels = $derived(settings.value.mode === 'novels');
   const mediaMode = $derived(settings.value.mode as MediaMode);
   const badges: Record<string, number> = $derived({
-    updates: manga ? (updateJob.progress?.newChapters ?? 0) : mediaLibrary.newEpisodes(mediaMode),
+    updates: manga
+      ? (updateJob.progress?.newChapters ?? 0)
+      : novels
+        ? novelStore.updates.filter((u) => !u.read).length
+        : mediaLibrary.newEpisodes(mediaMode),
     // Only what is transferring right now: queued, waiting (on battery) and paused items are not "downloading".
     downloads: downloads.running,
   });
@@ -149,8 +157,18 @@
         })),
     ];
   }
+  /** The Novels library's categories, as its tabs show them. */
+  function novelCats() {
+    return novelStore.categories.map((c) => ({
+      key: String(c.id),
+      name: c.name,
+      href: `/library?category=${c.id}`,
+      count: novelStore.entries.filter((e) => e.categoryIds.includes(c.id)).length,
+    }));
+  }
   // "Show in library" off leaves a category out here too.
   const cats = $derived.by(() => {
+    if (novels) return novelCats();
     const list = manga ? mangaCats() : mediaCats();
     const hidden = hiddenCategories(manga ? 'manga' : mediaMode);
     return hidden.length ? shownCategories(list, hidden) : list;
@@ -224,7 +242,7 @@
           </a>
         </li>
         <!-- History and Tracking under Home (History is manga-only for now); Sources has its own item below. -->
-        {#each subsections.filter((x) => x.parent === s.id && x.id !== 'sources' && (manga || x.id !== 'history')) as sub (sub.id)}
+        {#each subsections.filter((x) => x.parent === s.id && x.id !== 'sources' && (manga || novels || x.id !== 'history')) as sub (sub.id)}
           <li>
             <a
               href={sub.href}

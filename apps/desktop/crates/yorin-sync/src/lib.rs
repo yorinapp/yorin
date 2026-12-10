@@ -5,6 +5,7 @@
 //!   devices/<installID>.json        manga, categories, extras (MangaSync format 3; plain JSON, gzip also read)
 //!   covers/<name>.jpg               custom covers, named by content (written by phones; desktop only reads)
 //!   media/<installID>.json.gz       anime, TV, movies (docs/media-sync.md)
+//!   novels/<installID>.json.gz      web novels, light novels, books (docs/media-sync.md, "Novels")
 //! ```
 //!
 //! A port of iOS `MangaData/Sync/*.swift` and `MangaSync/*.swift`: each device writes only its own files and reads
@@ -28,15 +29,18 @@ mod media_db;
 pub mod media_model;
 pub mod merge;
 pub mod model;
+mod novel_db;
+pub mod novel_model;
 mod position;
 mod stamps;
 
 pub use engine::{run, run_with_settings, Device, RemoteCover, RemoteDevice, SharedSettings, SyncReport, HEARTBEAT_MS};
-pub use file::{FileError, MediaSyncFile, SyncDevice, SyncFile};
+pub use file::{FileError, MediaSyncFile, NovelSyncFile, SyncDevice, SyncFile};
 pub use folder::{forget_device, is_placeholder, placeholder_target, SyncFolder, DIRECTORY_NAME};
 pub use manga_db::{apply_manga, manga_snapshot, SyncApplyReport};
 pub use media_db::{apply_media, media_snapshot, MediaSyncApplyReport};
-pub use position::{manga_position_hint, media_position_hint, watch_clock, PositionHint};
+pub use novel_db::{apply_novels, novel_snapshot, NovelSyncApplyReport};
+pub use position::{manga_position_hint, media_position_hint, novel_position_hint, watch_clock, PositionHint};
 
 /// A sync that could not run (a database or folder error). Unreadable or newer files from other devices are
 /// not errors: they are reported in [`SyncReport`].

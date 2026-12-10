@@ -1,0 +1,229 @@
+{
+  "version": 1,
+  "about": "Setup keys (README.md, Setup › Keys). normalize: URL normalisation, expect null when the input is not a URL. keys: setupKey(item) == key, and parsing key gives parsed (URLs normalised, escapes decoded), whose key is key again. invalid: keys that must not parse. unknown: keys of a kind this contract does not know, which parse as unknown (kept, never applied).",
+  "normalize": [
+    { "name": "trim, lowercase host, keep path case", "input": "  https://Example.ORG/Repo/index.json  ", "expect": "https://example.org/Repo/index.json" },
+    { "name": "lowercase scheme, trailing slash", "input": "HTTPS://example.org/repo/", "expect": "https://example.org/repo" },
+    { "name": "root slash removed", "input": "https://example.org/", "expect": "https://example.org" },
+    { "name": "already normal", "input": "https://example.org", "expect": "https://example.org" },
+    { "name": "every trailing slash removed", "input": "https://example.org/a//", "expect": "https://example.org/a" },
+    { "name": "https default port dropped", "input": "https://example.org:443/a", "expect": "https://example.org/a" },
+    { "name": "https default port dropped after lowercasing the scheme", "input": "HTTPS://example.org:443", "expect": "https://example.org" },
+    { "name": "http default port dropped", "input": "http://example.org:80/a", "expect": "http://example.org/a" },
+    { "name": "other port kept", "input": "https://example.org:8443/a", "expect": "https://example.org:8443/a" },
+    { "name": "443 kept for http", "input": "http://Example.org:443/a", "expect": "http://example.org:443/a" },
+    { "name": "user info dropped", "input": "https://user:pass@Example.org/a", "expect": "https://example.org/a" },
+    { "name": "user info up to the last @", "input": "https://u:p@ss@example.org/a", "expect": "https://example.org/a" },
+    { "name": "user only, port kept, root slash removed", "input": "http://admin@192.168.1.20:4567/", "expect": "http://192.168.1.20:4567" },
+    { "name": "fragment dropped", "input": "https://example.org/a/index.json#top", "expect": "https://example.org/a/index.json" },
+    { "name": "empty query dropped", "input": "https://example.org/a?", "expect": "https://example.org/a" },
+    { "name": "empty query and fragment dropped", "input": "https://example.org/a?#frag", "expect": "https://example.org/a" },
+    { "name": "query kept, slash before it removed", "input": "https://example.org/a/?x=Y", "expect": "https://example.org/a?x=Y" },
+    { "name": "percent-encoding and case kept", "input": "https://example.org/A%2Fb/Index.JSON", "expect": "https://example.org/A%2Fb/Index.JSON" },
+    { "name": "stremio-secret placeholder", "input": "stremio-secret://Addon.Example.org/0123456789abcdef", "expect": "stremio-secret://addon.example.org/0123456789abcdef" },
+    { "name": "IPv6 literal lowercased, port kept", "input": "http://[2001:DB8::1]:8080/opds/", "expect": "http://[2001:db8::1]:8080/opds" },
+    { "name": "no scheme is not a URL", "input": "example.org/repo", "expect": null },
+    { "name": "empty is not a URL", "input": "", "expect": null },
+    { "name": "no host is not a URL", "input": "https:///path", "expect": null }
+  ],
+  "keys": [
+    {
+      "name": "yorin-js repo",
+      "item": { "kind": "repo", "format": "yorin-js", "url": "https://example.org/yorin/index.json" },
+      "key": "repo:yorin-js:https://example.org/yorin/index.json",
+      "parsed": { "kind": "repo", "format": "yorin-js", "url": "https://example.org/yorin/index.json" }
+    },
+    {
+      "name": "aidoku repo, URL normalised into the key",
+      "item": { "kind": "repo", "format": "aidoku", "url": "HTTPS://Example.org/Aidoku/index.min.json/" },
+      "key": "repo:aidoku:https://example.org/Aidoku/index.min.json",
+      "parsed": { "kind": "repo", "format": "aidoku", "url": "https://example.org/Aidoku/index.min.json" }
+    },
+    {
+      "name": "shiori repo with a port (colon inside the URL)",
+      "item": { "kind": "repo", "format": "shiori", "url": "https://example.org:8443/media.json" },
+      "key": "repo:shiori:https://example.org:8443/media.json",
+      "parsed": { "kind": "repo", "format": "shiori", "url": "https://example.org:8443/media.json" }
+    },
+    {
+      "name": "zangetsu repo",
+      "item": { "kind": "repo", "format": "zangetsu", "url": "https://example.org/zangetsu/manifest.json" },
+      "key": "repo:zangetsu:https://example.org/zangetsu/manifest.json",
+      "parsed": { "kind": "repo", "format": "zangetsu", "url": "https://example.org/zangetsu/manifest.json" }
+    },
+    {
+      "name": "mihon-apk repo (Mihon's base URL form)",
+      "item": { "kind": "repo", "format": "mihon-apk", "url": "https://example.org/mihon-repo" },
+      "key": "repo:mihon-apk:https://example.org/mihon-repo",
+      "parsed": { "kind": "repo", "format": "mihon-apk", "url": "https://example.org/mihon-repo" }
+    },
+    {
+      "name": "aniyomi-apk repo",
+      "item": { "kind": "repo", "format": "aniyomi-apk", "url": "https://example.org/aniyomi/index.min.json" },
+      "key": "repo:aniyomi-apk:https://example.org/aniyomi/index.min.json",
+      "parsed": { "kind": "repo", "format": "aniyomi-apk", "url": "https://example.org/aniyomi/index.min.json" }
+    },
+    {
+      "name": "lnreader repo",
+      "item": { "kind": "repo", "format": "lnreader", "url": "https://example.org/novels/plugins.json" },
+      "key": "repo:lnreader:https://example.org/novels/plugins.json",
+      "parsed": { "kind": "repo", "format": "lnreader", "url": "https://example.org/novels/plugins.json" }
+    },
+    {
+      "name": "nuvio repo",
+      "item": { "kind": "repo", "format": "nuvio", "url": "https://example.org/nuvio/manifest.json" },
+      "key": "repo:nuvio:https://example.org/nuvio/manifest.json",
+      "parsed": { "kind": "repo", "format": "nuvio", "url": "https://example.org/nuvio/manifest.json" }
+    },
+    {
+      "name": "repo of a format this contract does not know still parses",
+      "item": { "kind": "repo", "format": "cloudstream", "url": "https://example.org/cs/repo.json" },
+      "key": "repo:cloudstream:https://example.org/cs/repo.json",
+      "parsed": { "kind": "repo", "format": "cloudstream", "url": "https://example.org/cs/repo.json" }
+    },
+    {
+      "name": "yorin-js extension",
+      "item": { "kind": "ext", "format": "yorin-js", "pkg": "en.example" },
+      "key": "ext:yorin-js:en.example",
+      "parsed": { "kind": "ext", "format": "yorin-js", "pkg": "en.example" }
+    },
+    {
+      "name": "aidoku source (desktop stores it as aidoku:en.example; the key has one prefix)",
+      "item": { "kind": "ext", "format": "aidoku", "pkg": "en.example" },
+      "key": "ext:aidoku:en.example",
+      "parsed": { "kind": "ext", "format": "aidoku", "pkg": "en.example" }
+    },
+    {
+      "name": "mihon-apk extension",
+      "item": { "kind": "ext", "format": "mihon-apk", "pkg": "eu.kanade.tachiyomi.extension.en.example" },
+      "key": "ext:mihon-apk:eu.kanade.tachiyomi.extension.en.example",
+      "parsed": { "kind": "ext", "format": "mihon-apk", "pkg": "eu.kanade.tachiyomi.extension.en.example" }
+    },
+    {
+      "name": "aniyomi-apk extension",
+      "item": { "kind": "ext", "format": "aniyomi-apk", "pkg": "eu.kanade.tachiyomi.animeextension.en.example" },
+      "key": "ext:aniyomi-apk:eu.kanade.tachiyomi.animeextension.en.example",
+      "parsed": { "kind": "ext", "format": "aniyomi-apk", "pkg": "eu.kanade.tachiyomi.animeextension.en.example" }
+    },
+    {
+      "name": "a package with a colon: everything after the format",
+      "item": { "kind": "ext", "format": "yorin-js", "pkg": "odd:pkg" },
+      "key": "ext:yorin-js:odd:pkg",
+      "parsed": { "kind": "ext", "format": "yorin-js", "pkg": "odd:pkg" }
+    },
+    {
+      "name": "media source: split on the last colon",
+      "item": { "kind": "media", "repo_url": "https://example.org/media.json", "id": "example-anime" },
+      "key": "media:https://example.org/media.json:example-anime",
+      "parsed": { "kind": "media", "repo_url": "https://example.org/media.json", "id": "example-anime" }
+    },
+    {
+      "name": "media source from a repo URL with a port",
+      "item": { "kind": "media", "repo_url": "https://Example.org:8443/zangetsu/manifest.json", "id": "provider.one" },
+      "key": "media:https://example.org:8443/zangetsu/manifest.json:provider.one",
+      "parsed": { "kind": "media", "repo_url": "https://example.org:8443/zangetsu/manifest.json", "id": "provider.one" }
+    },
+    {
+      "name": "media id with a colon is escaped",
+      "item": { "kind": "media", "repo_url": "https://example.org/media.json", "id": "a:b" },
+      "key": "media:https://example.org/media.json:a%3Ab",
+      "parsed": { "kind": "media", "repo_url": "https://example.org/media.json", "id": "a:b" }
+    },
+    {
+      "name": "media id with a percent sign is escaped",
+      "item": { "kind": "media", "repo_url": "https://example.org/media.json", "id": "50%off" },
+      "key": "media:https://example.org/media.json:50%25off",
+      "parsed": { "kind": "media", "repo_url": "https://example.org/media.json", "id": "50%off" }
+    },
+    {
+      "name": "novel plugin",
+      "item": { "kind": "plugin", "format": "lnreader", "id": "example.novels" },
+      "key": "plugin:lnreader:example.novels",
+      "parsed": { "kind": "plugin", "format": "lnreader", "id": "example.novels" }
+    },
+    {
+      "name": "nuvio provider",
+      "item": { "kind": "nuvio", "repo_url": "https://example.org/nuvio/manifest.json", "id": "example-provider" },
+      "key": "nuvio:https://example.org/nuvio/manifest.json:example-provider",
+      "parsed": { "kind": "nuvio", "repo_url": "https://example.org/nuvio/manifest.json", "id": "example-provider" }
+    },
+    {
+      "name": "stremio add-on by transport URL, host lowercased",
+      "item": { "kind": "addon", "format": "stremio", "url": "https://Addon.Example.org/manifest.json" },
+      "key": "addon:stremio:https://addon.example.org/manifest.json",
+      "parsed": { "kind": "addon", "format": "stremio", "url": "https://addon.example.org/manifest.json" }
+    },
+    {
+      "name": "stremio add-on by its secret placeholder",
+      "item": { "kind": "addon", "format": "stremio", "url": "stremio-secret://secret.example.org/0123456789abcdef" },
+      "key": "addon:stremio:stremio-secret://secret.example.org/0123456789abcdef",
+      "parsed": { "kind": "addon", "format": "stremio", "url": "stremio-secret://secret.example.org/0123456789abcdef" }
+    },
+    {
+      "name": "opds server with a user",
+      "item": { "kind": "server", "server": "opds", "url": "https://books.example.org/opds/", "user": "reader" },
+      "key": "server:opds:https://books.example.org/opds|reader",
+      "parsed": { "kind": "server", "server": "opds", "url": "https://books.example.org/opds", "user": "reader" }
+    },
+    {
+      "name": "opds server without a user: empty after the bar",
+      "item": { "kind": "server", "server": "opds", "url": "https://books.example.org/opds", "user": "" },
+      "key": "server:opds:https://books.example.org/opds|",
+      "parsed": { "kind": "server", "server": "opds", "url": "https://books.example.org/opds", "user": "" }
+    },
+    {
+      "name": "jellyfin server: user info in the URL never reaches the key",
+      "item": { "kind": "server", "server": "jellyfin", "url": "http://User:Secret@Media.Example.org:8096/", "user": "alice" },
+      "key": "server:jellyfin:http://media.example.org:8096|alice",
+      "parsed": { "kind": "server", "server": "jellyfin", "url": "http://media.example.org:8096", "user": "alice" }
+    },
+    {
+      "name": "suwayomi server, user with a bar and a colon is escaped",
+      "item": { "kind": "server", "server": "suwayomi", "url": "http://192.168.1.20:4567", "user": "a|b:c" },
+      "key": "server:suwayomi:http://192.168.1.20:4567|a%7Cb%3Ac",
+      "parsed": { "kind": "server", "server": "suwayomi", "url": "http://192.168.1.20:4567", "user": "a|b:c" }
+    },
+    {
+      "name": "source choices",
+      "item": { "kind": "source", "source_id": "2499283573021220255" },
+      "key": "source:2499283573021220255",
+      "parsed": { "kind": "source", "source_id": "2499283573021220255" }
+    },
+    {
+      "name": "negative source id",
+      "item": { "kind": "source", "source_id": "-42" },
+      "key": "source:-42",
+      "parsed": { "kind": "source", "source_id": "-42" }
+    },
+    {
+      "name": "languages",
+      "item": { "kind": "langs" },
+      "key": "langs",
+      "parsed": { "kind": "langs" }
+    }
+  ],
+  "invalid": [
+    { "name": "empty", "key": "" },
+    { "name": "leading colon (empty kind)", "key": ":x" },
+    { "name": "repo without format and URL", "key": "repo" },
+    { "name": "repo without URL", "key": "repo:yorin-js" },
+    { "name": "repo URL without scheme", "key": "repo:yorin-js:example.org/index.json" },
+    { "name": "empty format", "key": "repo::https://example.org/index.json" },
+    { "name": "format not lowercase", "key": "repo:Yorin-JS:https://example.org/index.json" },
+    { "name": "empty package", "key": "ext:yorin-js:" },
+    { "name": "media without id: the last colon is the scheme's", "key": "media:https://example.org/media.json" },
+    { "name": "media with an empty id", "key": "media:https://example.org/media.json:" },
+    { "name": "nuvio repo URL is not a URL", "key": "nuvio:not-a-url:example-provider" },
+    { "name": "plugin without id", "key": "plugin:lnreader" },
+    { "name": "addon URL is not a URL", "key": "addon:stremio:manifest.json" },
+    { "name": "server without the bar", "key": "server:opds:https://books.example.org/opds" },
+    { "name": "server URL is not a URL", "key": "server:opds:books.example.org|reader" },
+    { "name": "source id not decimal", "key": "source:abc" },
+    { "name": "source without id", "key": "source:" },
+    { "name": "langs takes nothing after it", "key": "langs:en" }
+  ],
+  "unknown": [
+    { "name": "a newer client's kind", "key": "widget:home:1", "kind": "widget" },
+    { "name": "a bare unknown kind", "key": "theme", "kind": "theme" }
+  ]
+}

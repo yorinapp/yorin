@@ -48,6 +48,9 @@ class Anilist(
     /** The anime list on the same login. */
     val animeApi by lazy { AnilistAnimeApi(client.newBuilder().addInterceptor(interceptor).build(), this) }
 
+    /** Light and web novels (AniList's MANGA type with format NOVEL) on the same login. */
+    val novelApi by lazy { AnilistNovelApi(client.newBuilder().addInterceptor(interceptor).build(), this) }
+
     override val supportsReadingDates: Boolean = true
 
     override val supportsPrivateTracking: Boolean = true

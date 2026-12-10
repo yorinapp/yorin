@@ -6,6 +6,7 @@
   import { settings } from '$lib/settings/settings.svelte';
   import { library } from '$lib/manga/stores.svelte';
   import { mediaLibrary } from '$lib/media/library.svelte';
+  import { novelStore } from '$lib/novels/store.svelte';
   import type { ModeId } from '$lib/ds/tokens/tokens.ts';
 
   /** Manga · Anime · Movies & TV. Each tile glows in its mode's colour; the highlight slides between them. */
@@ -14,7 +15,12 @@
   const showCounts = $derived(
     settings.value.sectionCounts === 'always' || (settings.value.sectionCounts === 'auto' && vertical),
   );
-  const count = (id: ModeId) => (id === 'manga' ? library.entries.length : mediaLibrary.entries(id).length);
+  const count = (id: ModeId) =>
+    id === 'manga'
+      ? library.entries.length
+      : id === 'novels'
+        ? novelStore.entries.length
+        : mediaLibrary.entries(id).length;
   const visible = $derived(modes.filter((m) => settings.value.enabledModes[m.id]));
   const index = $derived(
     Math.max(

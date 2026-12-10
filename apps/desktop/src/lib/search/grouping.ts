@@ -1,26 +1,28 @@
 import type { MangaCard as SourceManga } from '$lib/api/types';
 import type { MediaCard, MediaHomeRow, MediaKind } from '$lib/media/types';
+import type { NovelBook } from '$lib/novels/api';
 
 /**
  * Global search, split by type like Stremio: "In your library" first, then Movies, TV shows, Anime and Manga.
  * Pure: the store feeds it provider rows as they arrive and renders what comes back.
  */
-export type SearchType = 'movie' | 'tv' | 'anime' | 'manga';
+export type SearchType = 'movie' | 'tv' | 'anime' | 'manga' | 'novel';
 
 export const searchTypes: { id: SearchType; label: string; icon: string }[] = [
   { id: 'movie', label: 'Movies', icon: 'film' },
   { id: 'tv', label: 'TV shows', icon: 'tv' },
   { id: 'anime', label: 'Anime', icon: 'anime' },
   { id: 'manga', label: 'Manga', icon: 'manga' },
+  { id: 'novel', label: 'Novels', icon: 'novels' },
 ];
 
 /**
  * Where a search was started. A section's search keeps to its types (Movies & TV: movies and TV shows; Anime: anime;
  * Manga: manga), "In your library" too; `all` is the global search (Search page, ⌘K).
  */
-export type SearchScope = 'all' | 'movies' | 'anime' | 'manga';
+export type SearchScope = 'all' | 'movies' | 'anime' | 'manga' | 'novels';
 
-export const searchScopes: SearchScope[] = ['all', 'movies', 'anime', 'manga'];
+export const searchScopes: SearchScope[] = ['all', 'movies', 'anime', 'manga', 'novels'];
 
 export function parseScope(raw: string | null | undefined): SearchScope {
   return searchScopes.includes(raw as SearchScope) ? (raw as SearchScope) : 'all';
@@ -33,6 +35,7 @@ export function scopeTypes(scope: SearchScope): Record<SearchType, boolean> {
     tv: scope === 'all' || scope === 'movies',
     anime: scope === 'all' || scope === 'anime',
     manga: scope === 'all' || scope === 'manga',
+    novel: scope === 'all' || scope === 'novels',
   };
 }
 
@@ -47,6 +50,7 @@ export function scopedTypes(
     tv: s.tv && enabled.tv,
     anime: s.anime && enabled.anime,
     manga: s.manga && enabled.manga,
+    novel: s.novel && enabled.novel,
   };
 }
 
@@ -78,6 +82,25 @@ export type SearchHit =
       thumb: string | null;
       caption: string | null;
       href: string;
+    }
+  | {
+      /** A novel from an installed plugin's search (its page opens at once). */
+      type: 'novel';
+      key: string;
+      title: string;
+      thumb: string | null;
+      caption: string | null;
+      href: string;
+      inLibrary: boolean;
+    }
+  | {
+      /** A book from Open Library, Google Books or AniList (opens its sheet with Find a copy). */
+      type: 'book';
+      key: string;
+      title: string;
+      thumb: string | null;
+      caption: string | null;
+      book: NovelBook;
     };
 
 export type SearchSection = { id: 'library' | SearchType; label: string; hits: SearchHit[] };
@@ -143,6 +166,10 @@ export type GroupInput = {
   library: Extract<SearchHit, { type: 'library' }>[];
   media: MediaHomeRow[];
   manga: SourceManga[][];
+  /** Novels from the installed plugins, one list per plugin. */
+  novels?: Extract<SearchHit, { type: 'novel' }>[][];
+  /** Books from the catalogues: the "Books" group at the end of the Novels section. */
+  books?: Extract<SearchHit, { type: 'book' }>[];
   /** Types the user turned off (modes) are left out. */
   enabled: Record<SearchType, boolean>;
   /** Per-section cap (the "See all" view passes Infinity). */
@@ -163,7 +190,12 @@ export function groupResults(input: GroupInput): SearchSection[] {
   for (const t of searchTypes) {
     if (!input.enabled[t.id]) continue;
     let hits: SearchHit[];
-    if (t.id === 'manga') {
+    if (t.id === 'novel') {
+      const own = interleave(input.novels ?? [], (n) => n.key);
+      // A book one of your sources already lists is not shown twice.
+      const have = new Set(own.map((n) => normTitle(n.title)));
+      hits = [...own, ...(input.books ?? []).filter((b) => !have.has(normTitle(b.title)))];
+    } else if (t.id === 'manga') {
       hits = mergeManga(input.manga).map((m) => ({
         type: 'manga',
         key: `manga:${m.sourceId}:${m.url}`,

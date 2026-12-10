@@ -1,7 +1,7 @@
 # Media sync (iOS)
 
 How the iOS app syncs watching (anime, TV, movies) between devices through the folder sync it already uses for
-manga. iOS-only, as `MEDIA_PLAN.md` says (Android has no folder sync). Code: `MangaData/Sync/MediaSync*.swift`,
+manga. Folder sync on iOS, desktop and Android (`docs/ANDROID_FOLDER_SYNC.md`). Code: `MangaData/Sync/MediaSync*.swift`,
 `MangaSync/MediaSyncFile.swift`, `SyncEngine.runMedia`.
 
 ## Where
@@ -105,3 +105,82 @@ Which entries are written: library entries, entries with watch history, and entr
 synced; each device lists those from the source.
 
 Versioning: additions older readers can ignore keep `mr`; a change they would misread raises it.
+
+## Novels
+
+Web novels, light novels and books (`docs/NOVELS_PLAN.md`, "Data, backup, sync") sync through the same folder, in
+their own file per install:
+
+```
+<picked folder>/Shiori Sync/
+  novels/<installID>.json.gz      novels, one file per install
+```
+
+Builds without Novels never look in `novels/`, and the manga and media files don't change. An install that has
+never had a novel writes no novels file. Desktop merges these files with `merge_novels`
+(`crates/yorin-sync/src/merge.rs`).
+
+**Rules:** the media ones above, with these differences:
+
+- **Locator** (the reading position inside a chapter: the opaque `locator` string from `shared/novel-reader` and its
+  `progress` 0…1, always together) is last-writer-wins like an episode position, so reading a chapter again from the
+  start lowers it everywhere. It travels with the device that set it, which gives "Continue on iPad · Ch. 48".
+- **Read** is last-writer-wins with read beating unread on a tie (an OR in practice, as seen).
+- **History**: as media (latest `last_read`, largest read time, the clear tombstone).
+- **Library**: as media. A local book (source `md5("novel/local")`, url `sha256:<hex>`) syncs its entry, chapters
+  and positions but never the file: another device shows it as "File missing: import it again", and importing the
+  same file there matches it by the url.
+- **External ids** (`anilist`, `mal`, `hardcover`, `openlibrary`, `isbn`) are a union.
+- **Categories**: novel categories by `sync_uuid`, as media categories.
+- **Trackers** (`novel_track`, including Hardcover 7702): per field, as media trackers. Tokens never leave the device.
+- OPDS credentials and LNReader repos are not synced.
+
+**Change tracking:** `novel_sync_changes(entity, key, field, updated_at)`, filled by triggers on the `novel_*`
+tables (as `v102-media-sync`), and `novel_sync_position_devices(key, device_id, device_name, updated_at)` for the
+device behind a locator.
+
+| Entity | Key | Fields |
+|---|---|---|
+| `novel` | `source_id \n url` | `favorite`, `chapterFlags`, `viewerFlags`, `categories` |
+| `chapter` | `source_id \n novel url \n chapter url` | `read`, `bookmark`, `locator`, `historyCleared` |
+| `track` | `source_id \n novel url \n tracker_id` | `link`, `status`, `score`, `progress`, `dates`, `deleted` |
+| `category` | `sync_uuid` | `name`, `order`, `flags`, `deleted` |
+
+**File:** the same envelope as the media file (`fv`, `mr`, `at`, `d`, sorted keys, `[value, timeMs]` stamps), with
+the novels under `s.n`:
+
+```jsonc
+{
+  "fv": 1, "mr": 1, "at": 1764500000000,
+  "d": { "id": "<installID>", "n": "iPad", "b": "Yorin", "m": "iPad", "v": "1.60" },
+  "s": {
+    "c": [ { "id": "<sync_uuid>", "n": ["Reading", 1764], "o": [0, 0], "f": [0, 0], "x": [false, 0] } ],
+    "n": [ {
+      "s": 3635821895227388696,    // source id
+      "u": "/novel/the-quiet-tower/", // url (a local book: "sha256:<hex>")
+      "k": 0,                      // kind: 0 web (omitted), 1 light, 2 book
+      "t": "The Quiet Tower", "a": "Author", "th": "https://…",
+      "ids": { "anilist": "100001" },
+      "l": [ { "f": true, "a": 1764400000000 }, 1764400000000 ],  // library: favorite, date added
+      "cf": [0, 0], "v": [0, 0],   // chapter flags, viewer flags
+      "c": [ ["<sync_uuid>"], 1764 ],
+      "tr": [ { "id": 7702, "l": [ { "r": 12345, "t": "…", "u": "https://…", "n": 0, "p": false }, 1764 ],
+                "s": [1, 1764], "sc": [8, 1764], "p": [48, 1764], "d": [[1764, 0], 1764], "x": [false, 1764] } ],
+      "ch": [ {
+        "u": "/novel/the-quiet-tower/chapter-48/",
+        "i": { "n": "Chapter 48", "no": 48, "vo": "Volume 2", "d": 0 },  // name, number, volume, upload
+        "r": [false, 1764],          // read
+        "b": [false, 0],             // bookmark
+        "lo": [ { "l": "<locator>", "p": 0.4213 }, 1764 ],  // locator and progress
+        "ld": { "i": "<installID>", "n": "iPad" },          // device behind the locator
+        "h": 1764, "ht": 600000, "hc": 0  // last read, read time, history cleared
+      } ]
+    } ]
+  }
+}
+```
+
+Which entries and chapters are written follows the media file: library entries, entries with history, and changed
+entries; chapters read, bookmarked, started, in history, or changed. Account sync (`contracts/fixtures/sync/README.md`)
+uses `item_key = novel:<source>:<url>` and `unit_key = ch:<chapter url>`; its cases are
+`contracts/fixtures/sync/novel-merge-cases.json`.

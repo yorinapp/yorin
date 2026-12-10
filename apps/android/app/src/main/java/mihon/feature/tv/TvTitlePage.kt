@@ -63,13 +63,22 @@ import coil3.compose.AsyncImage
 import coil3.compose.SubcomposeAsyncImage
 import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
+import mihon.feature.account.continueon.ContinueOnFormat
+import mihon.feature.account.continueon.continueOnHintCaption
+import mihon.feature.account.continueon.deviceLabel
+import mihon.feature.account.continueon.rememberContinueOnHint
+import mihon.feature.media.core.AniListShowClient
+import mihon.feature.media.core.ShowRelation
 import mihon.feature.media.seasons.AnimeSeason
 import mihon.feature.media.seasons.AnimeSeasonRowModel
 import mihon.feature.media.switcher.WatchChoice
+import mihon.feature.media.tracking.tv.TvRec
 import mihon.feature.media.ui.detail.EpisodeRow
 import mihon.feature.media.ui.detail.MediaDetailViewModel
 import mihon.feature.media.ui.detail.SeasonCard
 import mihon.feature.media.ui.detail.SeasonCards
+import mihon.feature.media.ui.detail.detailRows
+import mihon.feature.media.ui.detail.rememberMoreLikeThis
 import mihon.feature.media.ui.detail.seasonLabel
 import mihon.feature.media.ui.library.episodeLabel
 import mihon.feature.media.ui.library.formatNumber
@@ -80,6 +89,7 @@ import mihon.icons.materialsymbols.rounded.Add
 import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Hub
 import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
+import mihon.icons.materialsymbols.rounded.Mobile
 import mihon.icons.materialsymbols.rounded.Movie
 import mihon.icons.materialsymbols.rounded.Sync
 import mihon.icons.materialsymbols.roundedfilled.CheckCircle
@@ -90,6 +100,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
+import yorin.account.Keys
 
 /** What the TV title page's buttons and rows do; the show page's own handlers. */
 class TvTitleActions(
@@ -107,11 +118,16 @@ class TvTitleActions(
     val onMoveToAnime: () -> Unit = {},
     /** Opens the YouTube trailer with this id. */
     val onTrailer: (String) -> Unit = {},
+    /** Opens a related anime from the Relations row. */
+    val onOpenRelation: (ShowRelation) -> Unit = {},
+    /** Opens a "More like this" title. */
+    val onOpenRec: (TvRec) -> Unit = {},
 )
 
 /**
  * The title page on TV: a full-bleed backdrop behind the title, facts and description, a big Play (focused first),
- * Sources, Library and Track, then the seasons and a row of episode stills. Movies have no episode row.
+ * Sources, Library and Track, then the seasons and a row of episode stills (shows only), then what the phone's tabs
+ * list: cast, more like this, relations and details, so a movie page has rows too.
  */
 @Composable
 fun TvTitlePage(
@@ -154,8 +170,25 @@ fun TvTitlePage(
         val cast = info?.tmdb?.cast.orEmpty().map { TvCastMember(it.name, it.character, it.profile) }
             .ifEmpty { anilist?.characters.orEmpty().map { TvCastMember(it.person.name, it.role, it.person.image) } }
             .ifEmpty { info?.cinemeta?.cast.orEmpty().map { TvCastMember(it, null, null) } }
+        val recs = rememberMoreLikeThis(state, state.showKind)
+        val relations = remember(anilist) { AniListShowClient.watchable(anilist?.relations.orEmpty()) }
+        val details = detailRows(detail, info, state.sourceName)
         val backdropItem = remember(backdrop, cover) { TvItem("backdrop", title, cover, backdrop, onClick = {}) }
 
+        // Continue on: another device of the account is partway through this title.
+        val context = LocalContext.current
+        val continueOn = remember { context.appGraph.continueOn }
+        val hint = rememberContinueOnHint(state.media?.let { Keys.media(it.sourceId, it.url) })
+        val hintRow = hint?.let { item ->
+            if (state.movieLayout) {
+                resume
+            } else {
+                episodes.firstOrNull { Keys.episode(it.season, it.number) == item.record.unitKey }
+            }
+        }
+        val hintShown = hint != null && hintRow != null
+
+        val hintFocus = remember { FocusRequester() }
         val playFocus = remember { FocusRequester() }
         val libraryFocus = remember { FocusRequester() }
         val scroll = rememberScrollState()
@@ -163,10 +196,22 @@ fun TvTitlePage(
         // The page starts on Play, or on Library while there is nothing to play yet (a disabled button can't take
         // focus, which left the remote with nothing focused); Play takes over once it can, unless the user moved.
         var moved by remember { mutableStateOf(false) }
-        LaunchedEffect(detail != null || state.media != null, resume != null) {
+        LaunchedEffect(detail != null || state.media != null, resume != null, hintShown) {
             if (moved) return@LaunchedEffect
             withFrameNanos {}
-            runCatching { (if (resume != null) playFocus else libraryFocus).requestFocus() }
+            runCatching {
+                (
+                    if (hintShown) {
+                        hintFocus
+                    } else if (resume !=
+                        null
+                    ) {
+                        playFocus
+                    } else {
+                        libraryFocus
+                    }
+                    ).requestFocus()
+            }
             scroll.scrollTo(0)
         }
 
@@ -193,7 +238,7 @@ fun TvTitlePage(
                     if (it.type == KeyEventType.KeyDown) moved = true
                     false
                 }
-                .tvKeepFocus(playFocus, libraryFocus),
+                .tvKeepFocus(hintFocus.takeIf { hintShown } ?: playFocus, playFocus, libraryFocus),
         ) {
             TvBackdrop(backdropItem)
             Column(
@@ -202,7 +247,7 @@ fun TvTitlePage(
                     .verticalScroll(scroll)
                     .padding(top = TvDimens.SafeVertical + 24.dp, bottom = TvDimens.SafeVertical),
             ) {
-                Column(Modifier.padding(start = TvDimens.SafeHorizontal).widthIn(max = 600.dp)) {
+                Column(Modifier.padding(start = TvDimens.SafeHorizontal).widthIn(max = TvDimens.TitleTextWidth)) {
                     TvTitleMark(title, logo)
                     if (facts.isNotEmpty()) {
                         Text(
@@ -251,13 +296,40 @@ fun TvTitlePage(
                             episodeLabel(resume.season, resume.number),
                         )
                     }
+                    if (hint != null && hintRow != null) {
+                        val position = hint.card.position(continueOn.now())
+                        TvButton(
+                            label = stringResource(
+                                MR.strings.continue_on_hint,
+                                ContinueOnFormat.clock(position),
+                                hint.deviceLabel(),
+                            ),
+                            icon = MaterialSymbols.Rounded.Mobile,
+                            onClick = {
+                                scope.launch {
+                                    // The other device's position is the episode's saved one, which the player starts from.
+                                    hintRow.id?.let { id ->
+                                        context.appGraph.mediaEpisodeRepository.updateProgress(
+                                            id,
+                                            false,
+                                            position,
+                                            maxOf(hintRow.durationMs, hint.record.length),
+                                        )
+                                    }
+                                    actions.onPlay(hintRow)
+                                }
+                            },
+                            accent = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.focusRequester(hintFocus),
+                        )
+                    }
                     TvButton(
                         label = playLabel,
                         icon = MaterialSymbols.RoundedFilled.PlayArrow,
                         onClick = { actions.onPlay(resume) },
                         onLongClick = resume?.let { { actions.onSources(it) } },
                         enabled = resume != null,
-                        accent = MaterialTheme.colorScheme.primary,
+                        accent = MaterialTheme.colorScheme.primary.takeIf { !hintShown },
                         modifier = Modifier.focusRequester(playFocus),
                     )
                     if (state.kind == MediaKind.ANIME && state.watchChoices.isNotEmpty()) {
@@ -322,6 +394,14 @@ fun TvTitlePage(
                         )
                     }
                 }
+                if (hint != null && hintShown) {
+                    Text(
+                        continueOnHintCaption(hint, continueOn.now()),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = TvDimens.SafeHorizontal, top = 10.dp),
+                    )
+                }
                 if (seasonRow != null) {
                     SeasonChips(
                         labels = (seasonRow.list.seasons + seasonRow.list.extras).map { it to it.label },
@@ -368,10 +448,93 @@ fun TvTitlePage(
                     }
                 }
                 if (cast.isNotEmpty()) TvCastRow(cast)
+                if (!recs.isNullOrEmpty()) {
+                    TvRow(
+                        TvRowData(
+                            key = "more",
+                            title = stringResource(MR.strings.tv_more_like_this),
+                            items = recs.map { rec ->
+                                TvItem(
+                                    key = "rec:${rec.imdbId ?: rec.tmdbId ?: rec.title}",
+                                    title = rec.title,
+                                    image = rec.poster,
+                                    onClick = { actions.onOpenRec(rec) },
+                                )
+                            },
+                        ),
+                        onFocus = {},
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+                if (relations.isNotEmpty()) {
+                    TvRow(
+                        TvRowData(
+                            key = "relations",
+                            title = stringResource(MR.strings.media_tab_relations),
+                            items = relations.map { relation ->
+                                TvItem(
+                                    key = "rel:${relation.anilistId}",
+                                    title = relation.title,
+                                    image = relation.cover,
+                                    onClick = { actions.onOpenRelation(relation) },
+                                )
+                            },
+                        ),
+                        onFocus = {},
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+                if (details.isNotEmpty()) TvDetailsRow(details)
             }
         }
     }
 }
+
+/** The facts the phone's Details tab lists (format, runtime, director, rating, ...) as focusable cards. */
+@Composable
+private fun TvDetailsRow(rows: List<Pair<String, String>>) {
+    Text(
+        stringResource(MR.strings.media_tab_details),
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(start = TvDimens.SafeHorizontal, top = 24.dp),
+    )
+    LazyRow(
+        modifier = Modifier.focusRestorer(),
+        contentPadding = PaddingValues(horizontal = TvDimens.SafeHorizontal, vertical = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(TvDimens.CardGap),
+    ) {
+        items(rows) { (label, value) ->
+            Card(
+                onClick = {},
+                modifier = Modifier.width(DetailWidth),
+                shape = CardDefaults.shape(RoundedCornerShape(10.dp)),
+                colors = CardDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                scale = CardDefaults.scale(focusedScale = 1.06f),
+                border = tvFocusBorder(),
+                glow = tvFocusGlow(MaterialTheme.colorScheme.primary),
+            ) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        value,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val DetailWidth = 170.dp
 
 private class TvCastMember(val name: String, val role: String?, val image: String?)
 
@@ -397,7 +560,7 @@ private fun TvTitleMark(title: String, logo: String?) {
         alignment = Alignment.CenterStart,
         loading = { text() },
         error = { text() },
-        modifier = Modifier.widthIn(max = 460.dp).heightIn(max = 130.dp),
+        modifier = Modifier.widthIn(max = TvDimens.TitleLogoWidth).heightIn(max = TvDimens.TitleLogoHeight),
     )
 }
 
@@ -641,16 +804,6 @@ private fun EpisodeCard(row: EpisodeRow, fallback: String?, onClick: () -> Unit,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize().alpha(if (row.seen) 0.55f else 1f),
                 )
-                Text(
-                    text = "E${formatNumber(row.number)}",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Color.White,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(8.dp)
-                        .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                )
                 if (row.seen) {
                     Icon(
                         MaterialSymbols.RoundedFilled.CheckCircle,
@@ -667,7 +820,7 @@ private fun EpisodeCard(row: EpisodeRow, fallback: String?, onClick: () -> Unit,
             }
         }
         Text(
-            text = row.title?.ifBlank { null } ?: "Episode ${formatNumber(row.number)}",
+            text = episodeCaption(row),
             style = MaterialTheme.typography.bodyMedium,
             color = if (focused) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -690,4 +843,11 @@ private fun EpisodeCard(row: EpisodeRow, fallback: String?, onClick: () -> Unit,
         }
         Spacer(Modifier.height(4.dp))
     }
+}
+
+/** "E3 · Title", or just "E3" when the source only names it "Episode 3". */
+private fun episodeCaption(row: EpisodeRow): String {
+    val code = "E${formatNumber(row.number)}"
+    val title = row.title?.trim()?.takeIf { it.isNotEmpty() && !it.equals("Episode ${formatNumber(row.number)}", true) }
+    return if (title == null) code else "$code · $title"
 }

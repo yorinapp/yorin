@@ -1,0 +1,222 @@
+{
+  "_comment": "Book-file format detection (docs/NOVELS_PLAN.md, 'Book files' > 'Formats'). A host runs its detector on `file` (the finished download) for an entry whose plugin `format` hint is `hint` (null: none), and must return `expected`: the detected format, or `reject:html` / `reject:archive` / `reject:unknown` (the temporary file is deleted and nothing is imported). The content always wins over the hint. Built by build.py; the reference detector is shared/novel-runtime/harness/detect.mjs.",
+  "cases": [
+    {
+      "file": "valid.epub",
+      "hint": "epub",
+      "expected": "epub",
+      "sha256": "4e1c88e13ba0241cc5ab06f0da341ece9909e541d7326287725a4bc801d7ccb8",
+      "why": "a real EPUB 3: PK\\x03\\x04 and a stored, first `mimetype` entry application/epub+zip"
+    },
+    {
+      "file": "mimetype-late.epub",
+      "hint": "epub",
+      "expected": "epub",
+      "sha256": "af2edd51b4ffc4c9e637dd1826bc8bc3fe2d56f10ad1b7a137f9657ffd5c1043",
+      "why": "`mimetype` is the last entry and deflated: still an EPUB (read the entry, not fixed byte offsets)"
+    },
+    {
+      "file": "wrong-mimetype.epub",
+      "hint": "epub",
+      "expected": "reject:archive",
+      "sha256": "4cc37c263ecc333e19b2736848f18b90587d7aced97e2ab62d350217e9b3ae40",
+      "why": "a ZIP whose `mimetype` entry is application/zip, no .fb2, no word/document.xml, no images: an archive that is not a book"
+    },
+    {
+      "file": "plain.zip",
+      "hint": "epub",
+      "expected": "reject:archive",
+      "sha256": "d1a74ca313cf1ed9f9ffe977cca1f8cad06e2885923cac2ba94c3ec49614f4e2",
+      "why": "the EPUB's files without a `mimetype` entry: an archive that is not a book"
+    },
+    {
+      "file": "fake.epub",
+      "hint": "epub",
+      "expected": "reject:html",
+      "sha256": "b07c7999a828ad955c45465acab8af0425d9e32747d163db750f64bb77a8767b",
+      "why": "an HTML error page saved as .epub"
+    },
+    {
+      "file": "valid.pdf",
+      "hint": "pdf",
+      "expected": "pdf",
+      "sha256": "bc8d562c08545681b13e72f3177b8aa374e97f00ef1a1732791d2279936904ad",
+      "why": "a real one-page PDF, %PDF- at byte 0"
+    },
+    {
+      "file": "late-header.pdf",
+      "hint": "pdf",
+      "expected": "pdf",
+      "sha256": "27b1626a2297faaadc65ff46cb7485c62cd5b87014b76c9f251b3ab6b03c6550",
+      "why": "%PDF- after a BOM and white space, inside the first 1024 bytes"
+    },
+    {
+      "file": "too-late.pdf",
+      "hint": "pdf",
+      "expected": "reject:unknown",
+      "sha256": "1e81227c0e62a2caa73fe3db1e57bcd59332ba68a6d705bbbf3009c62d0e8c03",
+      "why": "%PDF- starts at byte 1024, outside the first 1024 bytes; the PDF's binary comment line is not UTF-8, so not text either"
+    },
+    {
+      "file": "fake.pdf",
+      "hint": "pdf",
+      "expected": "reject:html",
+      "sha256": "b07c7999a828ad955c45465acab8af0425d9e32747d163db750f64bb77a8767b",
+      "why": "an HTML error page saved as .pdf"
+    },
+    {
+      "file": "empty.pdf",
+      "hint": "pdf",
+      "expected": "reject:unknown",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "why": "zero bytes: an empty file is never text"
+    },
+    {
+      "file": "valid.pdf",
+      "hint": "epub",
+      "expected": "pdf",
+      "sha256": "bc8d562c08545681b13e72f3177b8aa374e97f00ef1a1732791d2279936904ad",
+      "why": "the plugin promised an EPUB, the bytes are a PDF: the content wins over the hint"
+    },
+    {
+      "file": "valid.epub",
+      "hint": "pdf",
+      "expected": "epub",
+      "sha256": "4e1c88e13ba0241cc5ab06f0da341ece9909e541d7326287725a4bc801d7ccb8",
+      "why": "the plugin promised a PDF, the bytes are an EPUB: the content wins"
+    },
+    {
+      "file": "valid.epub",
+      "hint": null,
+      "expected": "epub",
+      "sha256": "4e1c88e13ba0241cc5ab06f0da341ece9909e541d7326287725a4bc801d7ccb8",
+      "why": "no hint at all"
+    },
+    {
+      "file": "sample.mobi",
+      "hint": "mobi",
+      "expected": "mobi",
+      "sha256": "e4a8d7ba7defe5b074e788eb1d0c02ffaa7377b67a7dc6cb714e715d5b051c6a",
+      "why": "a Palm database with BOOKMOBI at offset 60"
+    },
+    {
+      "file": "sample.mobi",
+      "hint": "azw3",
+      "expected": "mobi",
+      "sha256": "e4a8d7ba7defe5b074e788eb1d0c02ffaa7377b67a7dc6cb714e715d5b051c6a",
+      "why": "azw3 is the same container: detected as mobi"
+    },
+    {
+      "file": "sample.azw",
+      "hint": "azw",
+      "expected": "azw",
+      "sha256": "2cfe6d6fc0e62407ad9671d219bcdea10d92e23720ae65c633198271b9a779ed",
+      "why": "TPZ3 at offset 0 (Topaz)"
+    },
+    {
+      "file": "sample.djvu",
+      "hint": null,
+      "expected": "djvu",
+      "sha256": "52a23c1574a0bfa2981d73672dc7a3a9c5a3a2742173e68244c3799edc3af164",
+      "why": "AT&TFORM at offset 0"
+    },
+    {
+      "file": "sample.rtf",
+      "hint": "txt",
+      "expected": "rtf",
+      "sha256": "dcb0d63b15180ca763fa4371a64cbb7a24c282904c4a73d1458a576efbfb7683",
+      "why": "{\\rtf at offset 0; RTF is ASCII text too, but its signature comes first"
+    },
+    {
+      "file": "sample.cbr",
+      "hint": "cbr",
+      "expected": "cbr",
+      "sha256": "1be7cf8e317f5f6350aff68457294361c08a6910aec7f73d2af4b784e10975ac",
+      "why": "Rar!\\x1a\\x07 at offset 0 (an empty RAR 5 archive)"
+    },
+    {
+      "file": "sample.fb2.zip",
+      "hint": "fb2",
+      "expected": "fb2.zip",
+      "sha256": "1c1222ab30b9fec9ab2e33879f81c25082100e782c66a182423868d2fb07fe75",
+      "why": "a ZIP holding an entry ending in .fb2"
+    },
+    {
+      "file": "sample.docx",
+      "hint": "epub",
+      "expected": "docx",
+      "sha256": "df9061725dd6ce377c28db43971f50e8014876d687883583a42106b476f865e3",
+      "why": "a ZIP with word/document.xml; the epub hint is wrong"
+    },
+    {
+      "file": "sample.cbz",
+      "hint": "cbr",
+      "expected": "cbz",
+      "sha256": "70fe19e7a3a5c9e3e8988793fce682aa3e9146df512a6e0017bba9c249765726",
+      "why": "a ZIP whose file entries are 2 images and 1 text (the folder entry is not a file); the cbr hint is wrong"
+    },
+    {
+      "file": "half-images.zip",
+      "hint": null,
+      "expected": "cbz",
+      "sha256": "ba73fb61c4cae05158b9d7378d0a5f9d55561bcb915b2ff805be4a40cddc784a",
+      "why": "exactly half of the file entries are images: still a cbz"
+    },
+    {
+      "file": "notes.zip",
+      "hint": "cbz",
+      "expected": "reject:archive",
+      "sha256": "80aa9fb29f5034184dba9dda1d695a38a92f6b89f27450792335b2e959b27e8d",
+      "why": "fewer than half of the file entries are images: an archive that is not a book, whatever the hint"
+    },
+    {
+      "file": "sample.fb2",
+      "hint": "fb2",
+      "expected": "fb2",
+      "sha256": "8c2737ee567f1c309828ff0c2b7e15cbcf8792942a12519ae08f708b51803255",
+      "why": "<FictionBook within the first 4096 bytes (it is UTF-8 text too, but FB2 comes first)"
+    },
+    {
+      "file": "sample.txt",
+      "hint": "txt",
+      "expected": "txt",
+      "sha256": "86b3ff120e3042bed77484ded8ac3d78eb4fe663b283c77a9d2ed65cd85fb0f4",
+      "why": "UTF-8 text with non-ASCII letters, no NUL"
+    },
+    {
+      "file": "sample.txt",
+      "hint": "pdf",
+      "expected": "txt",
+      "sha256": "86b3ff120e3042bed77484ded8ac3d78eb4fe663b283c77a9d2ed65cd85fb0f4",
+      "why": "the pdf hint is wrong: text"
+    },
+    {
+      "file": "long.txt",
+      "hint": null,
+      "expected": "txt",
+      "sha256": "8869dd9ab053aa643c098535581a42d31e6271a37af4a27dfea56845c17a6162",
+      "why": "byte 4096 falls inside a two-byte character: a character cut at the end of the window still counts as valid UTF-8"
+    },
+    {
+      "file": "latin1.txt",
+      "hint": "txt",
+      "expected": "reject:unknown",
+      "sha256": "e0f9d20076bc98a8756a79460409237deb145de9fab26fdde09e452f8388bde2",
+      "why": "ISO-8859-1 text is not valid UTF-8"
+    },
+    {
+      "file": "html-page.html",
+      "hint": "epub",
+      "expected": "reject:html",
+      "sha256": "56bca4194b417480d1c7c66ad025bd2a92b681bc5ee3e649836bae701f5c9624",
+      "why": "a UTF-8 BOM, white space, then <!DOCTYPE html>: a web page, whatever the hint"
+    },
+    {
+      "file": "unknown.bin",
+      "hint": null,
+      "expected": "reject:unknown",
+      "sha256": "059e06925505093b420461efd78d93299b13fd07a578f9ebeec771a9077430e5",
+      "why": "binary bytes with NULs and no known signature"
+    }
+  ]
+}

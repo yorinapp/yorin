@@ -44,7 +44,7 @@ struct SourcesStep: View {
         }
         .sheet(isPresented: $addingList) {
             NavigationStack {
-                ExtensionSettingsView()
+                SourcesPage(tab: .manga)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Done") { addingList = false }

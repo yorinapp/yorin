@@ -1,0 +1,31 @@
+{
+  "fetchedFrom": "https://books.example/opds/",
+  "feed": {
+    "title": "Example Library",
+    "navigation": [
+      {
+        "title": "New books",
+        "href": "https://books.example/opds/new?page=1",
+        "summary": "The latest additions to the library."
+      },
+      {
+        "title": "Popular",
+        "href": "https://books.example/opds/popular",
+        "summary": "Most downloaded this month."
+      },
+      {
+        "title": "Authors",
+        "href": "https://books.example/opds/authors/",
+        "summary": "Browse by author. A to Z."
+      }
+    ],
+    "publications": [],
+    "groups": [],
+    "next": null,
+    "previous": null,
+    "search": {
+      "description": "https://books.example/opds/search.xml",
+      "template": null
+    }
+  }
+}

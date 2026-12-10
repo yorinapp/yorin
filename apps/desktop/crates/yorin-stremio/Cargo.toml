@@ -19,3 +19,5 @@ yorin-media-core = { path = "../yorin-media-core" }
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 
+[lints]
+workspace = true

@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import logcat.LogPriority
@@ -60,8 +61,11 @@ import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.applyFilter
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.updates.interactor.GetUpdates
+import tachiyomi.domain.updates.model.UpdatesGrouping
 import tachiyomi.domain.updates.model.UpdatesWithRelations
 import tachiyomi.domain.updates.service.UpdatesPreferences
+import java.time.temporal.WeekFields
+import java.util.Locale
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
@@ -189,14 +193,23 @@ class UpdatesViewModel(
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope + subscriberGate, SharingStarted.Eagerly, null)
 
+    private val dialogAndGrouping = combine(
+        dialog,
+        updatesPreferences.groupChapters.changes(),
+        updatesPreferences.collapseGrouped.changes(),
+        ::Triple,
+    )
+
     val state: StateFlow<State> = combine(
         updateItems,
         selectedChapterIds,
         queuedDownloadStates.pausedWhileUnsubscribed(),
-        dialog,
+        dialogAndGrouping,
         hasActiveFilters,
-    ) { items, selectedIds, downloads, dialog, hasActiveFilters ->
+    ) { items, selectedIds, downloads, (dialog, grouping, collapseGrouped), hasActiveFilters ->
         State(
+            grouping = grouping,
+            collapseGrouped = collapseGrouped,
             isLoading = items == null,
             hasActiveFilters = hasActiveFilters,
             items = items.orEmpty().map { item ->
@@ -429,6 +442,17 @@ class UpdatesViewModel(
         selectedChapterIds.update { newSelection }
     }
 
+    /** Selects or deselects every chapter of a folded row at once. */
+    fun toggleGroupSelection(group: UpdatesGroup, selected: Boolean) {
+        val ids = group.all.map { it.update.chapterId }
+        val newSelection = selectedChapterIds.value.toHashSet()
+        if (selected) newSelection.addAll(ids) else newSelection.removeAll(ids.toSet())
+        val items = state.value.items
+        selectedPositions[0] = items.indexOfFirst { it.update.chapterId in newSelection }
+        selectedPositions[1] = items.indexOfLast { it.update.chapterId in newSelection }
+        selectedChapterIds.update { newSelection }
+    }
+
     fun toggleAllSelection(selected: Boolean) {
         val ids = if (selected) state.value.items.map { it.update.chapterId }.toSet() else emptySet()
         selectedChapterIds.update { ids }
@@ -501,16 +525,18 @@ class UpdatesViewModel(
         val hasActiveFilters: Boolean = false,
         val items: List<UpdatesItem> = listOf(),
         val dialog: Dialog? = null,
+        val grouping: UpdatesGrouping = UpdatesGrouping.ByDay,
+        val collapseGrouped: Boolean = true,
     ) {
         val selected = items.filter { it.selected }
         val selectionMode = selected.isNotEmpty()
 
         fun getUiModel(): List<UpdatesUiModel> {
-            return items
+            return groupUpdates(items, grouping, firstDayOfWeek())
                 .map { UpdatesUiModel.Item(it) }
                 .insertSeparators { before, after ->
-                    val beforeDate = before?.item?.update?.dateFetch?.toLocalDate()
-                    val afterDate = after?.item?.update?.dateFetch?.toLocalDate()
+                    val beforeDate = before?.group?.date
+                    val afterDate = after?.group?.date
                     when {
                         beforeDate != afterDate && afterDate != null -> UpdatesUiModel.Header(afterDate)
                         // Return null to avoid adding a separator between two items.
@@ -529,6 +555,11 @@ class UpdatesViewModel(
         data object InternalError : Event
         data class LibraryUpdateTriggered(val started: Boolean) : Event
     }
+}
+
+/** The week starts where the device's locale puts it, as iOS' calendar does. */
+private fun firstDayOfWeek(): DayOfWeek {
+    return DayOfWeek(WeekFields.of(Locale.getDefault()).firstDayOfWeek.value)
 }
 
 private fun TriState.toBooleanOrNull(): Boolean? {

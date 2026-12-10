@@ -48,8 +48,10 @@ export function themeVars(palette: Palette, scheme: Scheme, black = false): Reco
   for (const [name, color] of Object.entries(system)) vars[`sys-${name}`] = color[dark ? 1 : 0];
   for (const [mode, accent] of Object.entries(modeAccents) as [ModeId, (typeof modeAccents)[ModeId]][]) {
     vars[`mode-${mode}`] = mode === 'manga' ? primary : accent[dark ? 'dark' : 'light'];
+    // The accent as text on the page: Novels' gold is too light for text on the light background.
+    vars[`mode-${mode}-text`] = mode === 'novels' && !dark ? '#8A5200' : vars[`mode-${mode}`]!;
     vars[`mode-${mode}-glow`] = mode === 'manga' ? primary : accent.glow;
-    vars[`mode-${mode}-on`] = mode === 'manga' ? onPrimary : '#FFFFFF';
+    vars[`mode-${mode}-on`] = mode === 'manga' ? onPrimary : mode === 'novels' ? '#1A1208' : '#FFFFFF';
   }
   return vars;
 }

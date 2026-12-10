@@ -1,0 +1,82 @@
+{
+  "plugin": "plugin-settings.js",
+  "savedFormat": "storageSet(key, JSON {created: ISO date, value}) per plugin id",
+  "describe": {
+    "id": "example-settings",
+    "name": "Example Settings",
+    "version": "1.0.0",
+    "site": "https://novels.example",
+    "filters": {},
+    "pluginSettings": {
+      "baseUrl": {
+        "value": "https://novels.example",
+        "label": "Site address",
+        "type": "Text"
+      },
+      "searchPath": {
+        "value": "/search",
+        "label": "Search path",
+        "type": "Text"
+      },
+      "showDrafts": {
+        "value": false,
+        "label": "Show drafts",
+        "type": "Switch"
+      }
+    },
+    "hasPages": false
+  },
+  "cases": [
+    {
+      "name": "nothing saved: declared defaults",
+      "storage": {},
+      "method": "popularNovels",
+      "args": [
+        1,
+        {}
+      ],
+      "expected": [
+        {
+          "name": "{\"baseUrl\":\"https://novels.example\",\"searchPath\":\"/search\",\"showDrafts\":false,\"other\":null}",
+          "path": "novel/settings"
+        }
+      ]
+    },
+    {
+      "name": "saved values win; unsaved keys keep their default",
+      "storage": {
+        "baseUrl": "{\"created\":\"2026-12-08T00:00:00.000Z\",\"value\":\"https://mirror.example\"}",
+        "showDrafts": "{\"created\":\"2026-12-08T00:00:00.000Z\",\"value\":true}"
+      },
+      "method": "popularNovels",
+      "args": [
+        1,
+        {}
+      ],
+      "expected": [
+        {
+          "name": "{\"baseUrl\":\"https://mirror.example\",\"searchPath\":\"/search\",\"showDrafts\":true,\"other\":null}",
+          "path": "novel/settings"
+        }
+      ]
+    },
+    {
+      "name": "search uses the saved settings",
+      "storage": {
+        "baseUrl": "{\"created\":\"2026-12-08T00:00:00.000Z\",\"value\":\"https://mirror.example\"}",
+        "searchPath": "{\"created\":\"2026-12-08T00:00:00.000Z\",\"value\":\"/find\"}"
+      },
+      "method": "searchNovels",
+      "args": [
+        "tale",
+        1
+      ],
+      "expected": [
+        {
+          "name": "tale",
+          "path": "https://mirror.example/find?q=tale"
+        }
+      ]
+    }
+  ]
+}

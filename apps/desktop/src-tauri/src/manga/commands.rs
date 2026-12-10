@@ -615,7 +615,15 @@ pub async fn refresh(state: &MangaState, id: u32, details: bool, manual: bool) -
     let row = db::manga(&state.conn(), id as i64)?.expect("manga");
     let mut conn = state.conn();
     let before = db::chapter_count(&conn, id as i64)?;
-    let added = db::sync_chapters(&mut conn, &row, &chapters, db::now_ms())?;
+    let first = lu::is_first_fetch(before, m.initialized, db::chapters_listed(&conn, id as i64)?);
+    let started = db::now_ms();
+    let mut added = db::sync_chapters(&mut conn, &row, &chapters, started)?;
+    if first {
+        // The back catalogue of a title this install hasn't checked yet is not new (as on the phones).
+        db::came_with_title(&conn, id as i64, started)?;
+        added = 0;
+    }
+    db::mark_chapters_listed(&conn, id as i64)?;
     let changed = added > 0 || db::chapter_count(&conn, id as i64)? != before;
     reschedule(&conn, id as i64, before > 0 && added > 0, changed, manual, db::now_ms())?;
     Ok(added as u32)
@@ -868,6 +876,65 @@ pub async fn manga_set_categories<R: Runtime>(
     Ok(())
 }
 
+/// The chapter numbers a title's source lists now, without storing anything (migration compares them with the
+/// current entry). Numbers are recognised from names as the sync does; -1 = not recognised.
+#[tauri::command]
+#[specta::specta]
+pub async fn manga_remote_chapters(state: St<'_>, manga_id: u32) -> Result<Vec<f64>, AppError> {
+    let m =
+        db::manga(&state.conn(), manga_id as i64)?.ok_or_else(|| AppError::NotFound(format!("manga {manga_id}")))?;
+    let source: i64 = m.source_id.parse().unwrap_or(-1);
+    if source == LOCAL_SOURCE_ID {
+        return Ok(db::chapters(&state.conn(), manga_id as i64)?
+            .iter()
+            .map(|c| c.chapter_number)
+            .collect());
+    }
+    let found = if state.suwayomi.is_source(source) {
+        suwayomi::manga_update(&state, source, &m.url, false).await?.1
+    } else if state.aidoku.is_source(source) {
+        aidoku::manga_update(&state, source, &smanga_of(&m), false).await?.1
+    } else {
+        source_update(&state, source, &m, false).await?.chapters
+    };
+    let mut seen = HashSet::new();
+    Ok(found
+        .iter()
+        .filter(|c| seen.insert(c.url.clone()))
+        .map(|c| {
+            let name = yorin_core::chapters::sanitize_chapter_name(&c.name, &m.title);
+            yorin_core::chapters::parse_chapter_number(&name, &m.title, c.chapter_number as f32) as f64
+        })
+        .collect())
+}
+
+/// Migrates (`replace`) or copies a library title onto the same series on another source: fetches the target's
+/// details and chapters and syncs them, then carries over what `flags` say (1 chapters, 2 categories, 4 tracking).
+/// The target is a stored title (a search result). Returns the target's id.
+#[tauri::command]
+#[specta::specta]
+pub async fn manga_migrate<R: Runtime>(
+    app: AppHandle<R>,
+    state: St<'_>,
+    from_id: u32,
+    to_id: u32,
+    flags: u32,
+    replace: bool,
+) -> Result<u32, AppError> {
+    if from_id == to_id {
+        return Err(AppError::NotFound("The series is already on that source".into()));
+    }
+    // The new entry needs its chapters before read state can carry over.
+    refresh(&state, to_id, true, false).await?;
+    let done = db::migrate(&mut state.conn(), from_id as i64, to_id as i64, flags, replace)?;
+    if !done {
+        return Err(AppError::NotFound(format!("manga {from_id} or {to_id}")));
+    }
+    changed(&app);
+    crate::account::activity(&app, "added", yorin_account::keys::Owner::Manga, to_id as i64);
+    Ok(to_id)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn library_remove<R: Runtime>(app: AppHandle<R>, state: St<'_>, manga_ids: Vec<u32>) -> Result<(), AppError> {
@@ -926,7 +993,12 @@ fn chapter_info(conn: &yorin_db::rusqlite::Connection, c: &ChapterRow, title: &s
 
 #[tauri::command]
 #[specta::specta]
-pub async fn reader_open(state: St<'_>, manga_id: u32, chapter_id: u32) -> Result<ReaderOpenResult, AppError> {
+pub async fn reader_open<R: Runtime>(
+    app: AppHandle<R>,
+    state: St<'_>,
+    manga_id: u32,
+    chapter_id: u32,
+) -> Result<ReaderOpenResult, AppError> {
     let (manga, chapters) = {
         let conn = state.conn();
         let m = db::manga(&conn, manga_id as i64)?.ok_or_else(|| AppError::NotFound("manga".into()))?;
@@ -979,6 +1051,7 @@ pub async fn reader_open(state: St<'_>, manga_id: u32, chapter_id: u32) -> Resul
         }
     };
     let base = MangaState::asset_base();
+    let reader_pages_len = pages.len();
     let reader_pages = (0..pages.len())
         .map(|i| ReaderPage {
             index: i as u32,
@@ -995,7 +1068,7 @@ pub async fn reader_open(state: St<'_>, manga_id: u32, chapter_id: u32) -> Resul
     let conn = state.conn();
     db::record_read(&conn, chapter_id as i64, db::now_ms(), 0)?;
     // Source order: 0 is the newest, so "next" is the chapter before this one in the list.
-    Ok(ReaderOpenResult {
+    let result = ReaderOpenResult {
         chapter: chapter_info(&conn, &chapter, &manga.title),
         pages: reader_pages,
         prev: chapters.get(pos + 1).map(|c| chapter_info(&conn, c, &manga.title)),
@@ -1003,7 +1076,18 @@ pub async fn reader_open(state: St<'_>, manga_id: u32, chapter_id: u32) -> Resul
             .checked_sub(1)
             .and_then(|p| chapters.get(p))
             .map(|c| chapter_info(&conn, c, &manga.title)),
-    })
+    };
+    // Not while holding the connection: Continue on reads the database too.
+    drop(conn);
+    crate::continue_on::reading(
+        &app,
+        chapter_id as i64,
+        chapter.last_page_read as i64,
+        reader_pages_len as i64,
+        false,
+        true,
+    );
+    Ok(result)
 }
 
 #[tauri::command]
@@ -1027,6 +1111,7 @@ pub async fn reader_save_progress<R: Runtime>(
         crate::downloads::chapter_finished(&app, chapter_id as i64);
         crate::account::unit_finished(&app, yorin_account::keys::Owner::Manga, chapter_id as i64);
     }
+    crate::continue_on::reading(&app, chapter_id as i64, page as i64, total as i64, read, false);
     crate::sync::nudge(&app);
     crate::account::nudge(&app);
     Ok(())
@@ -1109,6 +1194,7 @@ pub async fn library_update_start<R: Runtime>(
         .try_state::<Arc<crate::prefs::Prefs>>()
         .map(|p| p.get().library_update)
         .unwrap_or_default();
+    let mut novel_queue = yorin_db::novels::UpdateQueue::default();
     let queue = {
         let rules = if everything.unwrap_or(false) {
             lu::UpdateRules::everything()
@@ -1122,6 +1208,10 @@ pub async fn library_update_start<R: Runtime>(
                 window_end: lu::window(zone.date_of(db::now_ms()), &zone).1,
             }
         };
+        // Plugin novels are checked in the same run, by the same rules (`novels/`); books never update.
+        if let Some(novels) = app.try_state::<Arc<crate::novels::NovelsState>>() {
+            novel_queue = novels.update_queue(category_id, &rules).unwrap_or_default();
+        }
         db::update_queue(&state.conn(), category_id, &rules)
     };
     let queue = match queue {
@@ -1132,11 +1222,13 @@ pub async fn library_update_start<R: Runtime>(
         }
     };
     let entries: Vec<LibraryEntry> = queue.check;
-    let skipped = queue.skipped.len() as u32;
+    let skipped = (queue.skipped.len() + novel_queue.skipped.len()) as u32;
+    let novels_to_check = novel_queue.check;
     let details = prefs.refresh_metadata;
     let state = state.inner().clone();
     tauri::async_runtime::spawn(async move {
-        let total = entries.len() as u32;
+        let manga_total = entries.len() as u32;
+        let total = manga_total + novels_to_check.len() as u32;
         let emit = |p: &LibraryUpdateProgress| {
             let _ = app.emit(EVENT_LIBRARY_UPDATE, p.clone());
         };
@@ -1176,6 +1268,45 @@ pub async fn library_update_start<R: Runtime>(
                 p.clone()
             };
             emit(&snapshot);
+        }
+        // Then the novels: new chapters get `date_fetch` = now and show up in Updates, as manga's do.
+        if let Some(novels) = app.try_state::<Arc<crate::novels::NovelsState>>() {
+            let novels = novels.inner().clone();
+            for (i, e) in novels_to_check.iter().enumerate() {
+                let snapshot = {
+                    let mut p = state.update.lock().unwrap_or_else(|e| e.into_inner());
+                    p.total = total;
+                    p.skipped = skipped;
+                    p.current = Some(e.novel.title.clone());
+                    p.clone()
+                };
+                emit(&snapshot);
+                let result = novels.update_one(e.novel.id).await;
+                let snapshot = {
+                    let mut p = state.update.lock().unwrap_or_else(|e| e.into_inner());
+                    p.done = manga_total + i as u32 + 1;
+                    match result {
+                        Ok(n) => {
+                            p.new_chapters += n as u32;
+                            if n > 0 {
+                                series_with_new += 1;
+                                // The title's page is a manga page: several series (or a novel) open Updates.
+                                last_with_new = None;
+                            }
+                        }
+                        Err(err) => p.errors.push(LibraryUpdateError {
+                            manga_id: 0,
+                            title: e.novel.title.clone(),
+                            message: err.to_string(),
+                        }),
+                    }
+                    p.clone()
+                };
+                emit(&snapshot);
+            }
+            if !novels_to_check.is_empty() {
+                let _ = app.emit(crate::novels::EVENT_NOVELS_CHANGED, ());
+            }
         }
         let snapshot = {
             let mut p = state.update.lock().unwrap_or_else(|e| e.into_inner());
@@ -1295,6 +1426,7 @@ pub async fn backup_restore<R: Runtime>(
         let opts = yorin_backup::RestoreOptions {
             manga: options.manga,
             media: options.media,
+            novels: options.media,
             settings: options.settings,
         };
         Ok(yorin_backup::restore(&mut conn, &backup, &opts)?)
@@ -1304,7 +1436,7 @@ pub async fn backup_restore<R: Runtime>(
     changed(&app);
     if options.settings {
         // A desktop backup's own settings (`desktop.*`); a phone's media settings are not ours to apply.
-        let ours = crate::desktop_settings::from_backup(&summary.settings);
+        let ours = crate::desktop_settings::from_backup(&app, &summary.settings);
         if !ours.is_empty() {
             crate::desktop_settings::restore(&app, &ours, yorin_db::manga::now_ms());
         }
@@ -1342,6 +1474,8 @@ pub async fn backup_export<R: Runtime>(
             tracking: options.tracking,
             media: options.media,
             full_episode_lists: options.full_episode_lists,
+            novels: options.media,
+            full_chapter_lists: options.full_episode_lists,
         };
         let ctx = yorin_backup::ExportContext {
             source_names: names,
@@ -1433,15 +1567,29 @@ pub async fn challenge_open<R: Runtime>(app: AppHandle<R>, state: St<'_>, url: S
         url::Url::parse(&format!("{}://{}/", parsed.scheme(), host)).map_err(|_| AppError::NotFound(url.clone()))?;
     let ua = state.net.user_agent_for(&host);
     let label = format!("challenge-{}", db::now_ms());
-    let window = tauri::WebviewWindowBuilder::new(&app, &label, tauri::WebviewUrl::External(site.clone()))
+    // Set once a page finished loading: only then is it safe to ask the web view for its cookies.
+    let loaded = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let loaded_w = loaded.clone();
+    let window = tauri::WebviewWindowBuilder::new(&app, &label, tauri::WebviewUrl::External(parsed.clone()))
         .title(format!("{host} · close this window when the page has loaded"))
         .inner_size(980.0, 760.0)
         .user_agent(&ua)
+        .on_page_load(move |_, payload| {
+            if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
+                loaded_w.store(true, std::sync::atomic::Ordering::SeqCst);
+            }
+        })
         .build()
         .map_err(|e| AppError::Io(e.to_string()))?;
+    // Cookies the app already keeps for the site, to tell a new clearance cookie apart. Taken from the app's jar,
+    // never from the new web view: asking a web view for cookies before it is fully registered panics inside the
+    // runtime (and a release build aborts on a panic).
+    let before: std::sync::Arc<Vec<(String, String)>> = std::sync::Arc::new(state.net.jar.cookies_for(&site));
     let (tx, rx) = tokio::sync::oneshot::channel::<bool>();
     let tx = std::sync::Mutex::new(Some(tx));
     let state_c = state.inner().clone();
+    let app_c = app.clone();
+    let host_c = host.clone();
     let w = window.clone();
     window.on_window_event(move |event| {
         if let tauri::WindowEvent::CloseRequested { api, .. } = event {
@@ -1450,9 +1598,30 @@ pub async fn challenge_open<R: Runtime>(app: AppHandle<R>, state: St<'_>, url: S
             let site = site.clone();
             let state = state_c.clone();
             let ua = ua.clone();
+            let app = app_c.clone();
+            let host = host_c.clone();
             let tx = tx.lock().ok().and_then(|mut t| t.take());
+            let before = before.clone();
+            let loaded = loaded.clone();
             tauri::async_runtime::spawn(async move {
-                let cookies = w.cookies_for_url(site.clone()).unwrap_or_default();
+                // The page may set its clearance cookie a moment after it looks loaded (and the web view's cookie
+                // store syncs lazily): wait up to ~3 s for a cookie that was not there when the window opened.
+                let ready = loaded.load(std::sync::atomic::Ordering::SeqCst);
+                let mut cookies = if ready {
+                    w.cookies_for_url(site.clone()).unwrap_or_default()
+                } else {
+                    Vec::new()
+                };
+                for _ in 0..(if ready { 12 } else { 0 }) {
+                    let fresh = cookies
+                        .iter()
+                        .any(|c| !before.iter().any(|(n, v)| n == c.name() && v == c.value()));
+                    if fresh {
+                        break;
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                    cookies = w.cookies_for_url(site.clone()).unwrap_or_default();
+                }
                 let web: Vec<yorin_net::WebCookie> = cookies
                     .iter()
                     .map(|c| yorin_net::WebCookie {
@@ -1468,7 +1637,25 @@ pub async fn challenge_open<R: Runtime>(app: AppHandle<R>, state: St<'_>, url: S
                 let got = !web.is_empty();
                 state.net.import_cookies(&site, &web, Some(&ua));
                 let _ = state.net.jar.save();
+                yorin_novel::trace::event(
+                    "check-imported",
+                    &[
+                        ("via", "visible".into()),
+                        ("cookies", web.len().to_string()),
+                        ("user_agent_stored", yorin_novel::trace::yn(!ua.is_empty())),
+                    ],
+                );
                 let _ = w.destroy();
+                // A host the plugins use: remember the solve (a check right after it means the cookies do not
+                // replay, which puts the host in browser mode) and let its hidden web view start fresh.
+                if got {
+                    if let Some(novels) = app.try_state::<std::sync::Arc<crate::novels::NovelsState>>() {
+                        novels.router().note_solved(&host);
+                        if let Some(web) = novels.web.get() {
+                            web.close_host(&host);
+                        }
+                    }
+                }
                 if let Some(tx) = tx {
                     let _ = tx.send(got);
                 }

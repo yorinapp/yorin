@@ -1,0 +1,100 @@
+{
+  "plugin": "plugin-paged.js",
+  "describe": {
+    "id": "example-paged",
+    "name": "Example Paged",
+    "version": "2.1.0",
+    "site": "https://novels.example",
+    "filters": {},
+    "pluginSettings": {},
+    "hasPages": true
+  },
+  "calls": [
+    {
+      "name": "popularNovels",
+      "method": "popularNovels",
+      "args": [
+        1,
+        {}
+      ],
+      "expected": [
+        {
+          "name": "The Silver Moon",
+          "path": "novel/silver-moon"
+        },
+        {
+          "name": "A Short Tale",
+          "path": "novel/short-tale"
+        },
+        {
+          "name": "Iron Garden",
+          "path": "novel/iron-garden"
+        }
+      ]
+    },
+    {
+      "name": "parseNovel returns page 1 and totalPages",
+      "method": "parseNovel",
+      "args": [
+        "novel/silver-moon"
+      ],
+      "expected": {
+        "path": "novel/silver-moon",
+        "name": "The Silver Moon",
+        "status": "Ongoing",
+        "totalPages": 3,
+        "chapters": [
+          {
+            "name": "Chapter 1",
+            "path": "chapter/silver-moon/1",
+            "releaseTime": "2026-02-01"
+          },
+          {
+            "name": "Chapter 2",
+            "path": "chapter/silver-moon/2",
+            "releaseTime": "2026-02-02"
+          }
+        ]
+      }
+    },
+    {
+      "name": "parsePage 2",
+      "method": "parsePage",
+      "args": [
+        "novel/silver-moon",
+        "2"
+      ],
+      "expected": {
+        "chapters": [
+          {
+            "name": "Chapter 3",
+            "path": "chapter/silver-moon/3",
+            "releaseTime": "2026-02-03"
+          },
+          {
+            "name": "Chapter 4",
+            "path": "chapter/silver-moon/4",
+            "releaseTime": "2026-02-04"
+          }
+        ]
+      }
+    },
+    {
+      "name": "parsePage 3",
+      "method": "parsePage",
+      "args": [
+        "novel/silver-moon",
+        "3"
+      ],
+      "expected": {
+        "chapters": [
+          {
+            "name": "Chapter 5",
+            "path": "chapter/silver-moon/5",
+            "releaseTime": "2026-02-05"
+          }
+        ]
+      }
+    }
+  ]
+}

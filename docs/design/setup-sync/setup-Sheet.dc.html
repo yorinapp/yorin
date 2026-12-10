@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>iOS set up from your account</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FFC27A}a:hover{color:#ffd7a6}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:390px;height:780px;overflow:hidden;background:#101014;color:#F2F2F5;font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column">
+  <div style="height:12px;flex:none"></div>
+  <div style="width:36px;height:5px;border-radius:3px;background:#3a3842;margin:0 auto"></div>
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px 0 20px">
+    <div style="font-size:22px;font-weight:700">Set up from your account</div>
+    <button aria-label="Close" style="width:34px;height:34px;border-radius:17px;border:0;background:#1f1d26;color:#E4E4EA;display:flex;align-items:center;justify-content:center">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div style="padding:14px 20px 0">
+    <div style="display:flex;align-items:baseline;gap:8px">
+      <span style="font-size:15px;font-weight:600">14 of 17 ready</span>
+      <span style="font-size:13px;color:#A6A6AE">from iPhone · 2 min ago</span>
+    </div>
+    <div style="margin-top:8px;height:6px;border-radius:3px;background:#26242e;overflow:hidden"><div style="width:82%;height:6px;background:#FFC27A"></div></div>
+  </div>
+
+  <div style="font-size:12px;font-weight:600;letter-spacing:.06em;color:#8e8e96;padding:22px 20px 8px">NEEDS YOU</div>
+  <div style="margin:0 16px;border-radius:16px;background:#1a1920;overflow:hidden">
+    <sc-for list="{{needs}}" as="r" hint-placeholder-count="2">
+      <div style="display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px;border-bottom:1px solid rgba(255,255,255,.06)">
+        <span style="width:38px;height:38px;flex:none;border-radius:10px;background:{{r.color}};color:#fff;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center">{{r.mono}}</span>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.name}}</div>
+          <div style="font-size:12px;color:#A6A6AE;margin-top:2px">{{r.why}}</div>
+        </div>
+        <button style="height:32px;flex:none;border:0;border-radius:16px;background:#FFC27A;color:#1A1208;font-size:13px;font-weight:700;padding:0 12px">{{r.action}}</button>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="font-size:12px;font-weight:600;letter-spacing:.06em;color:#8e8e96;padding:22px 20px 8px">FAILED</div>
+  <div style="margin:0 16px;border-radius:16px;background:#1a1920;overflow:hidden">
+    <div style="display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px">
+      <span style="width:38px;height:38px;flex:none;border-radius:10px;background:rgba(255,107,107,.16);display:flex;align-items:center;justify-content:center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FF8A8A" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg>
+      </span>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:15px;font-weight:600">Example Scans</div>
+        <div style="font-size:12px;color:#A6A6AE;margin-top:2px">Download didn't match its checksum</div>
+      </div>
+      <button style="height:32px;flex:none;border:0;border-radius:16px;background:#26242e;color:#F2F2F5;font-size:13px;font-weight:600;padding:0 12px">Retry</button>
+    </div>
+  </div>
+
+  <div style="margin:22px 16px 0;border-radius:16px;background:#1a1920;overflow:hidden">
+    <div style="display:flex;align-items:center;gap:12px;padding:13px 14px;border-bottom:1px solid rgba(255,255,255,.06)">
+      <div style="flex:1">
+        <div style="font-size:15px;font-weight:500">Not on this device</div>
+        <div style="font-size:12px;color:#A6A6AE;margin-top:2px">6 Android extensions, 1 Suwayomi server</div>
+      </div>
+      <span style="font-size:14px;color:#8e8e96">7</span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6e6e76" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;padding:13px 14px">
+      <div style="flex:1">
+        <div style="font-size:15px;font-weight:500">Set up</div>
+        <div style="font-size:12px;color:#A6A6AE;margin-top:2px">3 repos, 8 sources, 2 plugins, 1 add-on</div>
+      </div>
+      <span style="font-size:14px;color:#8e8e96">14</span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6e6e76" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </div>
+  </div>
+  <div style="margin:0 20px;padding-top:8px;font-size:12px;color:#8e8e96;line-height:1.4">Items this device can't run stay in your account, so your other devices keep them.</div>
+
+  <div style="font-size:12px;font-weight:600;letter-spacing:.06em;color:#8e8e96;padding:30px 20px 8px">ON ANDROID</div>
+  <div style="margin:0 16px;border-radius:16px;background:#1a1920;padding:12px 12px 12px 14px;display:flex;align-items:center;gap:12px">
+    <span style="width:38px;height:38px;flex:none;border-radius:10px;background:#2f6b4f;display:flex;align-items:center;justify-content:center">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+    </span>
+    <div style="flex:1;min-width:0">
+      <div style="font-size:15px;font-weight:600">6 extensions to install</div>
+      <div style="font-size:12px;color:#A6A6AE;margin-top:2px">Android asks once for each</div>
+    </div>
+    <button style="height:32px;flex:none;border:0;border-radius:16px;background:#FFC27A;color:#1A1208;font-size:13px;font-weight:700;padding:0 12px">Install all</button>
+  </div>
+  <div style="margin:0 20px;padding-top:8px;font-size:12px;color:#8e8e96;line-height:1.4">How the same row looks on Android under Needs you, with the system installer. Private and Shizuku install them without asking.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {
+needs: [
+{ mono: 'T', color: '#6b4fd8', name: 'Example add-on', why: 'Needs its private link on this device', action: 'Add link' },
+{ mono: 'K', color: '#2a6fb0', name: 'Home book server', why: 'Sign in to browse it here', action: 'Sign in' }
+]
+};
+}
+}
+</script>
+</body>
+</html>

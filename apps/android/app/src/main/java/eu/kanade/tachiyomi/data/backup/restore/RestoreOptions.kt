@@ -10,6 +10,7 @@ data class RestoreOptions(
     val extensionStores: Boolean = true,
     val sourceSettings: Boolean = true,
     val media: Boolean = true,
+    val novels: Boolean = true,
 ) {
 
     fun asBooleanArray() = booleanArrayOf(
@@ -19,9 +20,10 @@ data class RestoreOptions(
         extensionStores,
         sourceSettings,
         media,
+        novels,
     )
 
-    fun canRestore() = libraryEntries || categories || appSettings || extensionStores || sourceSettings
+    fun canRestore() = libraryEntries || novels || categories || appSettings || extensionStores || sourceSettings
 
     companion object {
         val options = listOf(
@@ -29,6 +31,11 @@ data class RestoreOptions(
                 label = MR.strings.label_library,
                 getter = RestoreOptions::libraryEntries,
                 setter = { options, enabled -> options.copy(libraryEntries = enabled) },
+            ),
+            Entry(
+                label = MR.strings.media_mode_novels,
+                getter = RestoreOptions::novels,
+                setter = { options, enabled -> options.copy(novels = enabled) },
             ),
             Entry(
                 label = MR.strings.categories,
@@ -60,6 +67,7 @@ data class RestoreOptions(
             sourceSettings = array[4],
             // Work queued by an older version has no media flag
             media = array.getOrElse(5) { true },
+            novels = array.getOrElse(6) { true },
         )
     }
 

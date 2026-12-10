@@ -49,6 +49,8 @@ import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
+import mihon.feature.account.setup.SetupBadge
+import mihon.feature.account.setup.setupLine
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.ContentCopy
 import mihon.icons.materialsymbols.rounded.Delete
@@ -68,6 +70,7 @@ import tachiyomi.presentation.core.util.collectAsState
 import yorin.account.AuthLinks
 import yorin.account.BetaStatus
 import yorin.account.Device
+import yorin.account.NowPlayingRecord
 import yorin.account.Provider
 import yorin.account.Redeem
 
@@ -169,6 +172,9 @@ private fun SignedIn(account: YorinAccount, state: YorinAccount.State) {
     var devices by remember { mutableStateOf<List<Device>>(emptyList()) }
     var reloadDevices by remember { mutableIntStateOf(0) }
     val profile = state.profile
+    val continueOn = remember { context.appGraph.continueOn }
+    // The rows that say who is playing now change as the other devices publish.
+    val playing by continueOn.revision.collectAsState()
 
     LaunchedEffect(state.userId) { runCatching { account.refreshProfile() } }
     LaunchedEffect(state.userId, reloadDevices, state.lastSync) {
@@ -269,8 +275,17 @@ private fun SignedIn(account: YorinAccount, state: YorinAccount.State) {
         }
     }
 
+    val sharing by account.preferences.shareNowPlaying.collectAsState()
+    val showing by account.preferences.showContinueOn.collectAsState()
+    val setup by account.setup.collectAsState()
+    LaunchedEffect(state.userId) { account.loadSetup() }
     if (!state.held) {
-        GroupedSection(header = stringResource(MR.strings.account_sync_header)) {
+        GroupedSection(
+            header = stringResource(MR.strings.account_sync_header),
+            footer = stringResource(
+                if (tv) MR.strings.continue_on_share_summary_tv else MR.strings.continue_on_share_summary_phone,
+            ),
+        ) {
             val subtitle = when {
                 state.syncing -> stringResource(MR.strings.account_syncing)
                 state.syncError != null -> stringResource(MR.strings.account_sync_failed, state.syncError)
@@ -301,6 +316,43 @@ private fun SignedIn(account: YorinAccount, state: YorinAccount.State) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            GroupedDivider()
+            GroupedSwitchRow(
+                title = stringResource(MR.strings.setup_switch),
+                subtitle = stringResource(MR.strings.setup_switch_summary),
+                checked = setup.enabled,
+                onCheckedChange = account::setSetupEnabled,
+            )
+            if (setup.enabled && setup.result != null) {
+                GroupedDivider()
+                GroupedRow(
+                    title = stringResource(MR.strings.setup_row_title),
+                    subtitle = setupLine(setup),
+                    trailing = if (setup.needsYou + setup.failed > 0) {
+                        { SetupBadge(setup.needsYou + setup.failed) }
+                    } else {
+                        null
+                    },
+                    onClick = account::openSetupSheet,
+                )
+            }
+            GroupedDivider()
+            GroupedSwitchRow(
+                title = stringResource(MR.strings.continue_on_share),
+                checked = sharing,
+                onCheckedChange = { on ->
+                    account.preferences.shareNowPlaying.set(on)
+                    // Off deletes this device's row at once; on publishes with the next play or page.
+                    if (!on) context.appGraph.nowPlayingPublisher.clear()
+                },
+            )
+            GroupedDivider()
+            GroupedSwitchRow(
+                title = stringResource(MR.strings.continue_on_show),
+                subtitle = stringResource(MR.strings.continue_on_show_summary),
+                checked = showing,
+                onCheckedChange = account.preferences.showContinueOn::set,
+            )
             if (!tv && profile != null) {
                 GroupedDivider()
                 GroupedSwitchRow(
@@ -346,12 +398,26 @@ private fun SignedIn(account: YorinAccount, state: YorinAccount.State) {
                 if (index > 0) GroupedDivider(startInset = 16.dp)
                 val seen = DateUtils.getRelativeTimeSpanString(device.lastSeen).toString()
                 val thisOne = device.id.lowercase() == mine
+                val playingNow = if (thisOne) null else remember(playing) { continueOn.playingNow(device.id) }
                 GroupedRow(
                     title = device.name.ifBlank { device.platform },
-                    subtitle = if (thisOne) {
-                        stringResource(MR.strings.account_this_device)
+                    subtitle = when {
+                        thisOne && sharing -> stringResource(MR.strings.continue_on_device_sharing)
+                        thisOne -> stringResource(MR.strings.account_this_device)
+                        playingNow != null -> stringResource(
+                            if (playingNow.kind == NowPlayingRecord.Kind.MEDIA) {
+                                MR.strings.continue_on_device_watching
+                            } else {
+                                MR.strings.continue_on_device_reading
+                            },
+                            listOfNotNull(playingNow.title, playingNow.unitLabel).joinToString(" "),
+                        )
+                        else -> stringResource(MR.strings.account_device_seen, platformName(device.platform), seen)
+                    },
+                    subtitleColor = if (playingNow != null) {
+                        MaterialTheme.colorScheme.primary
                     } else {
-                        stringResource(MR.strings.account_device_seen, platformName(device.platform), seen)
+                        MaterialTheme.colorScheme.onSurfaceVariant
                     },
                     chevron = false,
                     onClick = { removing = device }.takeIf { !thisOne && !tv },

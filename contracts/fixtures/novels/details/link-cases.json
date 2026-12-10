@@ -1,0 +1,69 @@
+{
+  "_doc": "provider `details` in novel_external_id; value `<catalog>:<id>:<auto|manual>` or `none:manual`. `written` is the value stored after the action, null when nothing is written. A row that does not parse counts as no row.",
+  "provider": "details",
+  "links": [
+    {
+      "name": "no row: an auto match is written",
+      "existing": null,
+      "action": "auto",
+      "candidate": "openlibrary:OL1W:auto",
+      "written": "openlibrary:OL1W:auto"
+    },
+    {
+      "name": "an auto link is not replaced by a later auto match",
+      "existing": "openlibrary:OL1W:auto",
+      "action": "auto",
+      "candidate": "googlebooks:gb1:auto",
+      "written": null
+    },
+    {
+      "name": "a manual choice is never overridden by auto",
+      "existing": "anilist:5:manual",
+      "action": "auto",
+      "candidate": "anilist:6:auto",
+      "written": null
+    },
+    {
+      "name": "an unlink is never overridden by auto",
+      "existing": "none:manual",
+      "action": "auto",
+      "candidate": "anilist:6:auto",
+      "written": null
+    },
+    {
+      "name": "a manual choice replaces an auto link",
+      "existing": "openlibrary:OL1W:auto",
+      "action": "manual",
+      "candidate": "googlebooks:gb1:auto",
+      "written": "googlebooks:gb1:manual"
+    },
+    {
+      "name": "a manual choice replaces an unlink",
+      "existing": "none:manual",
+      "action": "manual",
+      "candidate": "anilist:6:auto",
+      "written": "anilist:6:manual"
+    },
+    {
+      "name": "unlink writes none:manual",
+      "existing": "anilist:5:manual",
+      "action": "unlink",
+      "candidate": "anilist:5:manual",
+      "written": "none:manual"
+    },
+    {
+      "name": "unlink of an auto link",
+      "existing": "openlibrary:OL1W:auto",
+      "action": "unlink",
+      "candidate": "openlibrary:OL1W:auto",
+      "written": "none:manual"
+    },
+    {
+      "name": "a garbage row counts as no row",
+      "existing": "nonsense",
+      "action": "auto",
+      "candidate": "anilist:6:auto",
+      "written": "anilist:6:auto"
+    }
+  ]
+}

@@ -30,6 +30,8 @@ import mihon.feature.media.tracking.importer.MediaListImporter
 import mihon.feature.media.ui.MediaPreferences
 import mihon.feature.media.ui.library.MediaLibraryGrouping
 import mihon.feature.media.ui.library.WatchStatus
+import mihon.feature.novels.tracking.NovelTrackerImporter
+import mihon.feature.novels.tracking.NovelTrackingManager
 import shiori.domain.media.model.Media
 import shiori.domain.media.model.MediaExternalId
 import shiori.domain.media.model.MediaKind
@@ -79,6 +81,8 @@ class TrackerImportManager(
     private val getChapters: GetChaptersByMangaId,
     private val updateChapter: UpdateChapter,
     private val addTracks: AddTracks,
+    private val novelTracking: NovelTrackingManager,
+    private val novelImporter: NovelTrackerImporter,
 ) {
 
     sealed interface Phase {
@@ -124,9 +128,16 @@ class TrackerImportManager(
             .filter { it is ExternalIdTracker && it.canImport }
             .associate { api -> api.trackerId to fetch(api.name) { api.list() }.filter(mediaImporter::isTv) }
 
+        val novels = if (mediaPreferences.novelsEnabled.get()) {
+            novelTracking.loggedIn().associate { api -> api.trackerId to fetch(api.name) { api.list() } }
+        } else {
+            emptyMap()
+        }
+
         val items = TrackerImportRules.dedupe(ImportKind.MANGA, manga) +
             TrackerImportRules.dedupe(ImportKind.ANIME, anime) +
-            TrackerImportRules.dedupe(ImportKind.MOVIES_TV, tv)
+            TrackerImportRules.dedupe(ImportKind.MOVIES_TV, tv) +
+            TrackerImportRules.dedupe(ImportKind.NOVELS, novels)
         _phase.value = Phase.Preview(items, failed)
     }
 
@@ -157,6 +168,7 @@ class TrackerImportManager(
                         ImportKind.MANGA -> importManga(item, context)
                         ImportKind.ANIME -> importAnime(item, context)
                         ImportKind.MOVIES_TV -> importTv(item, context)
+                        ImportKind.NOVELS -> novelImporter.import(item, context.novels)
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -180,6 +192,7 @@ class TrackerImportManager(
         var mediaLinks: Map<Pair<Long, Long>, Long>? = null
         var watchCategories: Map<WatchStatus, Long>? = null
         var hosts: List<mihon.feature.media.runtime.MediaSourceHost>? = null
+        val novels = NovelTrackerImporter.Run()
     }
 
     private suspend fun importManga(item: ImportItem, context: RunCache): ImportOutcome {

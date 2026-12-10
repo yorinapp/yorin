@@ -208,12 +208,13 @@ fun GroupedSectionHeader(
     title: String,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    horizontalPadding: Dp = 32.dp,
     trailing: @Composable (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 32.dp, end = 32.dp, top = 18.dp, bottom = 7.dp)
+            .padding(start = horizontalPadding, end = horizontalPadding, top = 18.dp, bottom = 7.dp)
             .semantics { heading() },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -270,6 +271,12 @@ object IosColors {
     val Orange = Color(0xFFFF9500)
     val Pink = Color(0xFFFF2D55)
     val Purple = Color(0xFFAF52DE)
+
+    /** The Novels mode accent, beside the other mode accents (Blue, Pink, Purple). */
+    val Novels = Color(0xFFFFC27A)
+
+    /** [Novels] as text on a light background, where the plain accent is under 4.5:1. */
+    val NovelsOnLight = Color(0xFF8A5600)
     val Red = Color(0xFFFF3B30)
     val Teal = Color(0xFF30B0C7)
     val Cyan = Color(0xFF32ADE6)

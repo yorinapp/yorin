@@ -117,3 +117,10 @@
 -dontwarn javax.el.**
 -dontwarn org.ietf.jgss.**
 -dontwarn org.slf4j.impl.**
+
+# Web views call these from JavaScript; nothing in Kotlin does, so R8 would remove or merge them (the novel reader
+# then never reports "ready" and shows a blank page).
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keep class mihon.feature.novels.reader.NovelHostBridge { *; }

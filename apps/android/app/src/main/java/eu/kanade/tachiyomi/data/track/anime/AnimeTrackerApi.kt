@@ -55,6 +55,8 @@ data class AnimeListEntry(
      * Rewatching that history can't express is kept.
      */
     val statusDerived: Boolean = false,
+    /** The tracker's format (`NOVEL`, `light_novel`, `MANGA`, ...), where it tells kinds apart. */
+    val format: String? = null,
 ) {
     companion object {
         const val UNKNOWN = -1L
@@ -149,6 +151,7 @@ object AnimeTrackers {
     const val KITSU = 3L
     const val SIMKL = 101L
     const val TRAKT = 7701L
+    const val HARDCOVER = 7702L
 
     fun initial(trackerId: Long): String = when (trackerId) {
         MAL -> "MAL"
@@ -156,6 +159,7 @@ object AnimeTrackers {
         KITSU -> "K"
         SIMKL -> "S"
         TRAKT -> "TR"
+        HARDCOVER -> "HC"
         else -> "?"
     }
 

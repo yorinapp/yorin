@@ -165,7 +165,8 @@ class BrowseLayoutTest {
         BrowseSection.sourceShelf(-42) shouldBe "source:-42"
         BrowseSection.sourceIdOf("source:-42") shouldBe -42L
         BrowseSection.sourceIdOf("trending") shouldBe null
-        MediaMode.entries.forEach { mode ->
+        // Novels has its own Browse page, not the shelves.
+        MediaMode.entries.filter { it != MediaMode.NOVELS }.forEach { mode ->
             val order = BrowseSection.defaultOrder(mode)
             order.contains(BrowseSection.SEARCH) shouldBe false
             order.first() shouldBe BrowseSection.CONTINUE
@@ -173,7 +174,7 @@ class BrowseLayoutTest {
             order.contains(BrowseSection.SHELVES) shouldBe true
             order.toSet().size shouldBe order.size
         }
-        MediaMode.entries.map { it.layoutKey } shouldBe listOf("manga", "anime", "moviesTV")
+        MediaMode.entries.map { it.layoutKey } shouldBe listOf("manga", "anime", "moviesTV", "novels")
     }
 
     @Test

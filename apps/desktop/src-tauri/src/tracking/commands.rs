@@ -166,13 +166,21 @@ pub fn title_tracking(state: &TrackingState, owner: Owner, local_id: i64) -> Res
             message: rules::ahead_message(t, kind, p),
         })
     });
+    // Each lookup takes the connection on its own statement: a guard made inside the struct literal would live
+    // until its end, and `order` (novels) locks the same non-reentrant mutex, which hung the whole app.
+    let title = super::tdb_title(&state.conn(), owner, local_id);
+    let trackers = state
+        .order(owner, local_id, kind)
+        .iter()
+        .map(|t| info(state, *t))
+        .collect();
     Ok(TitleTracking {
         owner: owner.as_str().into(),
         local_id: local_id as u32,
         kind,
-        title: super::tdb_title(&state.conn(), owner, local_id),
+        title,
         links,
-        trackers: TrackerId::for_kind(kind).iter().map(|t| info(state, *t)).collect(),
+        trackers,
         ahead,
         local_progress,
     })
@@ -283,6 +291,7 @@ pub async fn tracker_login_start<R: Runtime>(
     let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
     match tracker.login_kind() {
         LoginKind::Password => Err(AppError::Source("Log in with a username and password".into())),
+        LoginKind::Token => Err(AppError::Source("Paste your API token".into())),
         LoginKind::Pin => {
             let device = yorin_track::simkl::device_start(&st.ctx()).await?;
             *st.pending.lock().unwrap_or_else(|e| e.into_inner()) = Some(PendingLogin {
@@ -470,6 +479,28 @@ pub async fn tracker_login_password<R: Runtime>(
     }
 }
 
+/// Logs in with a pasted API token (Hardcover): checked with the tracker before it is kept in the OS keychain.
+#[tauri::command]
+#[specta::specta]
+pub async fn tracker_login_token<R: Runtime>(
+    app: AppHandle<R>,
+    state: St<'_>,
+    tracker: TrackerId,
+    token: String,
+) -> Result<(), AppError> {
+    let ctx = state.ctx();
+    let r = match tracker {
+        TrackerId::Hardcover => yorin_track::hardcover::login(&ctx, &token).await,
+        _ => Err(TrackError::Api("This tracker doesn't log in with a token".into())),
+    };
+    let err = r.as_ref().err().map(|e| e.to_string());
+    finish_login(&app, &state, tracker, r);
+    match err {
+        None => Ok(()),
+        Some(e) => Err(AppError::Source(e)),
+    }
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn tracker_logout<R: Runtime>(app: AppHandle<R>, state: St<'_>, tracker: TrackerId) -> Result<(), AppError> {
@@ -589,6 +620,10 @@ pub async fn track_bind<R: Runtime>(
             tracker.name()
         )));
     }
+    let mut hit = hit;
+    if tracker == TrackerId::Hardcover && owner == Owner::Novel {
+        hit.total = state.novel_chapter_count(id);
+    }
     let entry = state.bind(tracker, kind, &hit).await?;
     let row = entry_to_row(&entry);
     tdb::save_track(&state.conn(), owner, id, &row)?;
@@ -608,7 +643,7 @@ pub async fn track_bind<R: Runtime>(
     if local > entry.progress {
         let now = now_ms();
         let next = match kind {
-            Kind::Manga => rules::manga_progressed(&entry, local, now),
+            Kind::Manga | Kind::Novel => rules::manga_progressed(&entry, local, now),
             Kind::Anime => rules::anime_after_watching(&entry, local as i64, None, now),
             Kind::Tv => rules::tv_after_watching(&entry, local as i64, now),
             Kind::Movie => rules::movie_watched(&entry, now),
@@ -733,6 +768,7 @@ pub async fn track_catch_up<R: Runtime>(
     changed(&app);
     let _ = app.emit(crate::manga::commands::EVENT_LIBRARY_CHANGED, ());
     let _ = app.emit(crate::media::commands::EVENT_MEDIA_CHANGED, ());
+    let _ = app.emit(crate::novels::EVENT_NOVELS_CHANGED, ());
     Ok(n as u32)
 }
 
@@ -746,6 +782,10 @@ pub fn mark_up_to(
     match owner {
         Owner::Manga => conn.execute(
             "UPDATE chapters SET read = 1 WHERE manga_id = ?1 AND read = 0 AND chapter_number > 0 AND chapter_number <= ?2",
+            yorin_db::rusqlite::params![id, progress],
+        ),
+        Owner::Novel => conn.execute(
+            "UPDATE novel_chapter SET read = 1 WHERE novel_id = ?1 AND read = 0 AND number > 0 AND number <= ?2",
             yorin_db::rusqlite::params![id, progress],
         ),
         Owner::Media => conn.execute(
@@ -789,10 +829,10 @@ pub async fn track_library_import<R: Runtime>(
         let items: Vec<ListItem> = state.list_all(tracker, kind).await?;
         let mut used = vec![false; items.len()];
         for (own, local_id, media_kind, title) in untracked.iter() {
-            let local_kind = if own == "manga" {
-                Kind::Manga
-            } else {
-                super::kind_of_media(*media_kind)
+            let local_kind = match own.as_str() {
+                "manga" => Kind::Manga,
+                "novel" => Kind::Novel,
+                _ => super::kind_of_media(*media_kind),
             };
             if local_kind != kind {
                 continue;
@@ -876,10 +916,10 @@ pub async fn tracking_dashboard(state: St<'_>) -> Result<Dashboard, AppError> {
     let mut by_title: Vec<DashboardItem> = vec![];
     for t in titles {
         let owner = Owner::parse(&t.owner).unwrap_or(Owner::Manga);
-        let kind = if owner == Owner::Manga {
-            Kind::Manga
-        } else {
-            super::kind_of_media(t.media_kind)
+        let kind = match owner {
+            Owner::Manga => Kind::Manga,
+            Owner::Novel => Kind::Novel,
+            Owner::Media => super::kind_of_media(t.media_kind),
         };
         let Some(tracker) = TrackerId::from_id(t.track.tracker_id) else {
             continue;
@@ -891,6 +931,7 @@ pub async fn tracking_dashboard(state: St<'_>) -> Result<Dashboard, AppError> {
         let cover = match owner {
             Owner::Manga => crate::manga::MangaState::cover_url(t.local_id as u32, t.cover.as_deref()),
             Owner::Media => img_url(t.cover.as_deref()),
+            Owner::Novel => crate::novels::NovelsState::cover_url(t.local_id, t.cover.as_deref()),
         };
         match by_title
             .iter_mut()
@@ -969,4 +1010,45 @@ pub async fn track_retry_all<R: Runtime>(app: AppHandle<R>, state: St<'_>) -> Re
     }
     changed(&app);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct NoSecrets;
+    impl crate::media::Secrets for NoSecrets {
+        fn get(&self, _account: &str) -> Option<String> {
+            None
+        }
+        fn set(&self, _account: &str, _value: Option<&str>) {}
+    }
+
+    /// Regression: a novel's tracking panel locked the connection inside one expression and then asked for the
+    /// tracker order, which locks it again for novels; the non-reentrant mutex hung every later command.
+    #[test]
+    fn novel_tracking_panel_does_not_relock_the_database() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let conn = yorin_db::open_in_memory().unwrap();
+            conn.execute(
+                "INSERT INTO novel(source_id, url, title, cover_url, kind) VALUES (1, 'sha256:aa', 'Two Harbours', NULL, 2)",
+                [],
+            )
+            .unwrap();
+            let id = conn.last_insert_rowid();
+            let db = Arc::new(std::sync::Mutex::new(conn));
+            let net = Arc::new(yorin_net::Net::new(Arc::new(yorin_net::Jar::in_memory())).unwrap());
+            let dir = std::env::temp_dir().join(format!("yorin-tracking-test-{}", std::process::id()));
+            let mut state = TrackingState::new(db, net, &dir);
+            state.secrets = Arc::new(NoSecrets);
+            let panel = title_tracking(&state, Owner::Novel, id).map(|t| t.trackers.first().map(|i| i.tracker));
+            tx.send(panel.ok().flatten()).unwrap();
+        });
+        let first = rx
+            .recv_timeout(Duration::from_secs(10))
+            .expect("the tracking panel blocked on the database lock");
+        // A book lists Hardcover first.
+        assert_eq!(first, Some(TrackerId::Hardcover));
+    }
 }

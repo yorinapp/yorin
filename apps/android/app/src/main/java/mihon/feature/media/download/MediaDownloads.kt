@@ -165,6 +165,8 @@ class MediaDownloads(
             .onEach { _items.value = it }
             .launchIn(scope)
         scope.launch(Dispatchers.Main) {
+            // Building the manager costs the main thread a while; the first frames don't need it
+            delay(START_DELAY_MS)
             manager
             preferences.wifiOnly.changes().onEach { manager.requirements = requirements(it) }.launchIn(scope)
             preferences.concurrent.changes()
@@ -560,6 +562,7 @@ class MediaDownloads(
         const val NO_STREAM = "No stream that can be downloaded"
         private const val RETRIES = 3
         private const val TICK_MS = 1_000L
+        private const val START_DELAY_MS = 4_000L
         private const val MAX_SUBTITLES = 12
         private val SUBTITLE_EXTENSIONS = setOf("vtt", "srt", "ass", "ssa")
     }

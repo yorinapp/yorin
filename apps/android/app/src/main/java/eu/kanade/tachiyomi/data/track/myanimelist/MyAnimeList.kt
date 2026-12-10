@@ -47,6 +47,9 @@ class MyAnimeList(
     /** The anime list on the same login. */
     val animeApi by lazy { MyAnimeListAnimeApi(client.newBuilder().addInterceptor(interceptor).build(), this) }
 
+    /** Light novels and novels (MAL files them under manga) on the same login. */
+    val novelApi by lazy { MyAnimeListNovelApi(client.newBuilder().addInterceptor(interceptor).build(), this) }
+
     override val supportsReadingDates: Boolean = true
 
     override fun getLogo() = R.drawable.brand_myanimelist

@@ -262,7 +262,7 @@ private fun Header(addon: InstalledAddon) {
 }
 
 /** Cinemeta's catalogs are the fixed rows; any other catalog is its own row. */
-private fun discoverRowId(addon: InstalledAddon, catalog: StremioCatalog): String {
+internal fun discoverRowId(addon: InstalledAddon, catalog: StremioCatalog): String {
     if (addon.manifest.id == TvDiscoverRows.CINEMETA_ID) {
         TvRow.entries.firstOrNull { it.type == catalog.type && it.catalogId == catalog.id }?.let { return it.id }
     }

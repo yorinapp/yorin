@@ -48,6 +48,9 @@ export const tauriApi: MangaApi = {
     void (await commands.mangaSetCategories(mangaIds, categoryIds)),
   removeFromLibrary: async (mangaIds) => void (await commands.libraryRemove(mangaIds)),
 
+  remoteChapters: (mangaId) => cast(commands.mangaRemoteChapters(mangaId)),
+  migrateManga: (fromId, toId, flags, replace) => commands.mangaMigrate(fromId, toId, flags, replace),
+
   openChapter: async (mangaId, chapterId) =>
     (await commands.readerOpen(mangaId, chapterId)) as unknown as ReaderOpenResult,
   saveProgress: async (chapterId, page, total, read) =>
@@ -87,6 +90,7 @@ export const tauriReaderSource: ReaderDataSource = {
     >,
   saveProgress: (chapterId, page, total, read) => tauriApi.saveProgress(Number(chapterId), page, total, read),
   setBookmarks: (chapterId, pages) => tauriApi.setPageBookmarks(Number(chapterId), pages),
+  closed: (chapterId) => void commands.continueOnReaderClosed(Number(chapterId)).catch(() => {}),
 };
 
 if (isTauri) setReaderSource(tauriReaderSource);

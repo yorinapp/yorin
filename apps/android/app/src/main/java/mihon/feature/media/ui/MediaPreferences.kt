@@ -14,9 +14,13 @@ enum class MediaMode(val kinds: Set<MediaKind>) {
     MANGA(emptySet()),
     ANIME(setOf(MediaKind.ANIME)),
     MOVIES_TV(setOf(MediaKind.TV, MediaKind.MOVIE)),
+
+    /** Web novels, light novels and books; own tables and screens, behind its own switch. */
+    NOVELS(emptySet()),
     ;
 
-    val isMedia: Boolean get() = this != MANGA
+    /** An Anime or Movies & TV mode: one backed by the media library. */
+    val isMedia: Boolean get() = this == ANIME || this == MOVIES_TV
 }
 
 /** The Shows / Movies chip of the Movies & TV library. */
@@ -24,22 +28,40 @@ enum class TvFilter { ALL, SHOWS, MOVIES }
 
 object MediaModes {
 
-    /** The modes the chip offers; at least one always stays, so hiding everything keeps Manga. */
-    fun visible(hidden: Set<String>): List<MediaMode> =
-        MediaMode.entries.filterNot { it.name in hidden }.ifEmpty { listOf(MediaMode.MANGA) }
+    /** The modes the user can show or hide: Novels only while its switch is on. */
+    fun offered(novelsEnabled: Boolean): List<MediaMode> =
+        MediaMode.entries.filter { it != MediaMode.NOVELS || novelsEnabled }
 
-    /** The mode screens show: Manga while the feature is off, else the remembered one unless it was hidden. */
-    fun effective(enabled: Boolean, remembered: MediaMode, hidden: Set<String>): MediaMode {
-        if (!enabled) return MediaMode.MANGA
-        val visible = visible(hidden)
+    /**
+     * The modes the chip offers; at least one always stays, so hiding everything keeps Manga. The media modes need
+     * [mediaEnabled], Novels [novelsEnabled].
+     */
+    fun visible(hidden: Set<String>, mediaEnabled: Boolean = true, novelsEnabled: Boolean = false): List<MediaMode> =
+        MediaMode.entries.filter { mode ->
+            mode.name !in hidden && when (mode) {
+                MediaMode.MANGA -> true
+                MediaMode.NOVELS -> novelsEnabled
+                else -> mediaEnabled
+            }
+        }.ifEmpty { listOf(MediaMode.MANGA) }
+
+    /** The mode screens show: Manga while every feature is off, else the remembered one unless it was hidden. */
+    fun effective(
+        enabled: Boolean,
+        remembered: MediaMode,
+        hidden: Set<String>,
+        novelsEnabled: Boolean = false,
+    ): MediaMode {
+        if (!enabled && !novelsEnabled) return MediaMode.MANGA
+        val visible = visible(hidden, enabled, novelsEnabled)
         return if (remembered in visible) remembered else visible.first()
     }
 
-    /** Hides or shows [mode]; the last visible mode can't be hidden. */
-    fun toggleHidden(hidden: Set<String>, mode: MediaMode): Set<String> {
+    /** Hides or shows [mode]; the last visible mode of [offered] can't be hidden. */
+    fun toggleHidden(hidden: Set<String>, mode: MediaMode, offered: List<MediaMode> = offered(false)): Set<String> {
         if (mode.name in hidden) return hidden - mode.name
         val next = hidden + mode.name
-        return if (MediaMode.entries.all { it.name in next }) hidden else next
+        return if (offered.all { it.name in next }) hidden else next
     }
 }
 
@@ -53,6 +75,9 @@ class MediaPreferences(
      * (an unset preference reads as the default, so existing installs get it too).
      */
     val enabled: Preference<Boolean> = preferenceStore.getBoolean("pref_media_enabled", true)
+
+    /** The Novels feature switch: off until the user turns it on in Settings or What's new. */
+    val novelsEnabled: Preference<Boolean> = preferenceStore.getBoolean("pref_novels_enabled", false)
 
     val mode: Preference<MediaMode> = preferenceStore.getEnum("pref_media_mode", MediaMode.MANGA)
 

@@ -70,6 +70,7 @@
       t.kinds.includes('manga') ? 'Manga' : null,
       t.kinds.includes('anime') ? 'Anime' : null,
       t.kinds.includes('tv') ? 'Movies & TV' : null,
+      t.kinds.includes('novel') ? (t.kinds.length === 1 ? 'Books' : 'Novels') : null,
     ]
       .filter(Boolean)
       .join(' · ');
@@ -77,8 +78,14 @@
     {
       header: 'Manga & anime',
       footer:
-        'Reading and watching move these forward, never back. Kitsu and MangaUpdates ask for your password once.',
-      list: accounts.filter((a) => !a.kinds.includes('tv')),
+        'Reading and watching move these forward, never back. Kitsu and MangaUpdates ask for your password once. AniList and MyAnimeList also follow your novels.',
+      list: accounts.filter((a) => !a.kinds.includes('tv') && a.kinds.some((k) => k !== 'novel')),
+    },
+    {
+      header: 'Books',
+      footer:
+        'Hardcover tracks the books in Novels: status, rating and how far you are. It has no sign-in page for apps yet, so you paste a personal API token.',
+      list: accounts.filter((a) => a.kinds.length === 1 && a.kinds[0] === 'novel'),
     },
     {
       header: 'Movies & TV',

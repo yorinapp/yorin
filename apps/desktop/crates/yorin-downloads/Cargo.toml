@@ -23,3 +23,6 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "fs", "io-util
 
 [dev-dependencies.yorin-net]
 path = "../yorin-net"
+
+[lints]
+workspace = true

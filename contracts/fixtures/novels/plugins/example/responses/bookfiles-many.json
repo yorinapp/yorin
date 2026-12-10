@@ -1,0 +1,129 @@
+{
+  "files": [
+    {
+      "url": "https://files.example.org/books/volume-01.epub",
+      "format": "epub",
+      "name": "Volume 1"
+    },
+    {
+      "url": "https://files.example.org/books/volume-02.epub",
+      "format": "epub",
+      "name": "Volume 2"
+    },
+    {
+      "url": "https://files.example.org/books/volume-03.epub",
+      "format": "epub",
+      "name": "Volume 3"
+    },
+    {
+      "url": "https://files.example.org/books/volume-04.epub",
+      "format": "epub",
+      "name": "Volume 4"
+    },
+    {
+      "url": "https://files.example.org/books/volume-05.epub",
+      "format": "epub",
+      "name": "Volume 5"
+    },
+    {
+      "url": "https://files.example.org/books/volume-06.epub",
+      "format": "epub",
+      "name": "Volume 6"
+    },
+    {
+      "url": "https://files.example.org/books/volume-07.epub",
+      "format": "epub",
+      "name": "Volume 7"
+    },
+    {
+      "url": "https://files.example.org/books/volume-08.epub",
+      "format": "epub",
+      "name": "Volume 8"
+    },
+    {
+      "url": "https://files.example.org/books/volume-09.epub",
+      "format": "epub",
+      "name": "Volume 9"
+    },
+    {
+      "url": "https://files.example.org/books/volume-10.epub",
+      "format": "epub",
+      "name": "Volume 10"
+    },
+    {
+      "url": "https://files.example.org/books/volume-11.epub",
+      "format": "epub",
+      "name": "Volume 11"
+    },
+    {
+      "url": "https://files.example.org/books/volume-12.epub",
+      "format": "epub",
+      "name": "Volume 12"
+    },
+    {
+      "url": "https://files.example.org/books/volume-13.epub",
+      "format": "epub",
+      "name": "Volume 13"
+    },
+    {
+      "url": "https://files.example.org/books/volume-14.epub",
+      "format": "epub",
+      "name": "Volume 14"
+    },
+    {
+      "url": "https://files.example.org/books/volume-15.epub",
+      "format": "epub",
+      "name": "Volume 15"
+    },
+    {
+      "url": "https://files.example.org/books/volume-16.epub",
+      "format": "epub",
+      "name": "Volume 16"
+    },
+    {
+      "url": "https://files.example.org/books/volume-17.epub",
+      "format": "epub",
+      "name": "Volume 17"
+    },
+    {
+      "url": "https://files.example.org/books/volume-18.epub",
+      "format": "epub",
+      "name": "Volume 18"
+    },
+    {
+      "url": "https://files.example.org/books/volume-19.epub",
+      "format": "epub",
+      "name": "Volume 19"
+    },
+    {
+      "url": "https://files.example.org/books/volume-20.epub",
+      "format": "epub",
+      "name": "Volume 20"
+    },
+    {
+      "url": "https://files.example.org/books/volume-21.epub",
+      "format": "epub",
+      "name": "Volume 21"
+    },
+    {
+      "url": "https://files.example.org/books/volume-22.epub",
+      "format": "epub",
+      "name": "Volume 22"
+    },
+    {
+      "url": "https://files.example.org/books/volume-23.epub",
+      "format": "epub",
+      "name": "Volume 23"
+    },
+    {
+      "url": "https://files.example.org/books/volume-24.epub",
+      "format": "epub",
+      "name": "Volume 24"
+    },
+    {
+      "url": "https://files.example.org/books/volume-25.epub",
+      "format": "epub",
+      "name": "Volume 25"
+    }
+  ]
+}

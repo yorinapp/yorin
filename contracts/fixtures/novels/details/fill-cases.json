@@ -1,0 +1,499 @@
+{
+  "_doc": "The title page fills gaps from the catalog details and never overwrites the entry. description: the entry's if it has 60 or more characters (trimmed), else the catalog's if it is longer, else the entry's; genres: the entry's if any, else the catalog's first 8; cover: the entry's, with the catalog's as the fallback when it fails to load, else the catalog's. rows only for values present, in this order: Rating ('4.2 · 1,203 ratings', one decimal, thousands separators, singular 'rating'), Pages, First published, Publisher, Series ('Book 2 of Wayfarers', 'Book 2.5 of ...', 'Wayfarers series' without a position), ISBN. stars: rating rounded to the nearest half, full count and half flag. source: 'From <catalog name>'.",
+  "shortDescription": 60,
+  "maxGenres": 8,
+  "cases": [
+    {
+      "name": "no details: the entry's own fields only",
+      "entry": {
+        "description": "A year told in lanterns, from the first frost to the last harbour light, and the letters that crossed the water between them.",
+        "genres": [
+          "Drama"
+        ],
+        "coverUrl": "https://plugin.example/c.jpg"
+      },
+      "details": null,
+      "expected": {
+        "description": "A year told in lanterns, from the first frost to the last harbour light, and the letters that crossed the water between them.",
+        "descriptionFrom": "entry",
+        "genres": [
+          "Drama"
+        ],
+        "genresFrom": "entry",
+        "coverUrl": "https://plugin.example/c.jpg",
+        "coverFrom": "entry",
+        "coverFallback": null,
+        "rows": [],
+        "stars": null,
+        "source": null,
+        "sourceUrl": null
+      }
+    },
+    {
+      "name": "nothing anywhere",
+      "entry": {
+        "description": null,
+        "genres": [],
+        "coverUrl": null
+      },
+      "details": null,
+      "expected": {
+        "description": null,
+        "descriptionFrom": null,
+        "genres": [],
+        "genresFrom": null,
+        "coverUrl": null,
+        "coverFrom": null,
+        "coverFallback": null,
+        "rows": [],
+        "stars": null,
+        "source": null,
+        "sourceUrl": null
+      }
+    },
+    {
+      "name": "a full set of details with an entry that has everything: the entry wins, the catalog cover is the fallback",
+      "entry": {
+        "description": "A year told in lanterns, from the first frost to the last harbour light, and the letters that crossed the water between them.",
+        "genres": [
+          "Drama"
+        ],
+        "coverUrl": "https://plugin.example/c.jpg"
+      },
+      "details": {
+        "catalog": "openlibrary",
+        "catalogName": "Open Library",
+        "id": "X1",
+        "title": "T",
+        "authors": [],
+        "year": 2011,
+        "coverUrl": "https://covers.example/l.jpg",
+        "description": "Catalog blurb that is long enough to count as a real description of the book for readers.",
+        "genres": [
+          "Fiction",
+          "Voyages"
+        ],
+        "rating": 4.2,
+        "ratingCount": 1203,
+        "pages": 352,
+        "publisher": "Example House",
+        "series": {
+          "name": "Wayfarers",
+          "position": 2.0
+        },
+        "isbn": "9780123456786",
+        "linkUrl": "https://openlibrary.org/works/OL100W"
+      },
+      "expected": {
+        "description": "A year told in lanterns, from the first frost to the last harbour light, and the letters that crossed the water between them.",
+        "descriptionFrom": "entry",
+        "genres": [
+          "Drama"
+        ],
+        "genresFrom": "entry",
+        "coverUrl": "https://plugin.example/c.jpg",
+        "coverFrom": "entry",
+        "coverFallback": "https://covers.example/l.jpg",
+        "rows": [
+          {
+            "label": "Rating",
+            "value": "4.2 · 1,203 ratings"
+          },
+          {
+            "label": "Pages",
+            "value": "352"
+          },
+          {
+            "label": "First published",
+            "value": "2011"
+          },
+          {
+            "label": "Publisher",
+            "value": "Example House"
+          },
+          {
+            "label": "Series",
+            "value": "Book 2 of Wayfarers"
+          },
+          {
+            "label": "ISBN",
+            "value": "9780123456786"
+          }
+        ],
+        "stars": {
+          "full": 4,
+          "half": false
+        },
+        "source": "From Open Library",
+        "sourceUrl": "https://openlibrary.org/works/OL100W"
+      }
+    },
+    {
+      "name": "an empty entry is filled from the catalog",
+      "entry": {
+        "description": null,
+        "genres": [],
+        "coverUrl": null
+      },
+      "details": {
+        "catalog": "openlibrary",
+        "catalogName": "Open Library",
+        "id": "X1",
+        "title": "T",
+        "authors": [],
+        "year": 2011,
+        "coverUrl": "https://covers.example/l.jpg",
+        "description": "Catalog blurb that is long enough to count as a real description of the book for readers.",
+        "genres": [
+          "Fiction",
+          "Voyages"
+        ],
+        "rating": 4.2,
+        "ratingCount": 1203,
+        "pages": 352,
+        "publisher": "Example House",
+        "series": {
+          "name": "Wayfarers",
+          "position": 2.0
+        },
+        "isbn": "9780123456786",
+        "linkUrl": "https://openlibrary.org/works/OL100W"
+      },
+      "expected": {
+        "description": "Catalog blurb that is long enough to count as a real description of the book for readers.",
+        "descriptionFrom": "catalog",
+        "genres": [
+          "Fiction",
+          "Voyages"
+        ],
+        "genresFrom": "catalog",
+        "coverUrl": "https://covers.example/l.jpg",
+        "coverFrom": "catalog",
+        "coverFallback": null,
+        "rows": [
+          {
+            "label": "Rating",
+            "value": "4.2 · 1,203 ratings"
+          },
+          {
+            "label": "Pages",
+            "value": "352"
+          },
+          {
+            "label": "First published",
+            "value": "2011"
+          },
+          {
+            "label": "Publisher",
+            "value": "Example House"
+          },
+          {
+            "label": "Series",
+            "value": "Book 2 of Wayfarers"
+          },
+          {
+            "label": "ISBN",
+            "value": "9780123456786"
+          }
+        ],
+        "stars": {
+          "full": 4,
+          "half": false
+        },
+        "source": "From Open Library",
+        "sourceUrl": "https://openlibrary.org/works/OL100W"
+      }
+    },
+    {
+      "name": "a short entry description (under 60 characters) gives way to a longer catalog one",
+      "entry": {
+        "description": "A short blurb.",
+        "genres": [],
+        "coverUrl": null
+      },
+      "details": {
+        "catalog": "openlibrary",
+        "catalogName": "Open Library",
+        "id": "X1",
+        "title": "T",
+        "authors": [],
+        "year": 2011,
+        "coverUrl": "https://covers.example/l.jpg",
+        "description": "Catalog blurb that is long enough to count as a real description of the book for readers.",
+        "genres": [
+          "Fiction",
+          "Voyages"
+        ],
+        "rating": 4.2,
+        "ratingCount": 1203,
+        "pages": 352,
+        "publisher": "Example House",
+        "series": {
+          "name": "Wayfarers",
+          "position": 2.0
+        },
+        "isbn": "9780123456786",
+        "linkUrl": "https://openlibrary.org/works/OL100W"
+      },
+      "expected": {
+        "description": "Catalog blurb that is long enough to count as a real description of the book for readers.",
+        "descriptionFrom": "catalog",
+        "genres": [
+          "Fiction",
+          "Voyages"
+        ],
+        "genresFrom": "catalog",
+        "coverUrl": "https://covers.example/l.jpg",
+        "coverFrom": "catalog",
+        "coverFallback": null,
+        "rows": [
+          {
+            "label": "Rating",
+            "value": "4.2 · 1,203 ratings"
+          },
+          {
+            "label": "Pages",
+            "value": "352"
+          },
+          {
+            "label": "First published",
+            "value": "2011"
+          },
+          {
+            "label": "Publisher",
+            "value": "Example House"
+          },
+          {
+            "label": "Series",
+            "value": "Book 2 of Wayfarers"
+          },
+          {
+            "label": "ISBN",
+            "value": "9780123456786"
+          }
+        ],
+        "stars": {
+          "full": 4,
+          "half": false
+        },
+        "source": "From Open Library",
+        "sourceUrl": "https://openlibrary.org/works/OL100W"
+      }
+    },
+    {
+      "name": "a short entry description stays when the catalog has nothing longer",
+      "entry": {
+        "description": "A short blurb.",
+        "genres": [],
+        "coverUrl": null
+      },
+      "details": {
+        "catalog": "anilist",
+        "catalogName": "AniList",
+        "id": "X1",
+        "title": "T",
+        "authors": [],
+        "year": null,
+        "coverUrl": null,
+        "description": "Short.",
+        "genres": [],
+        "rating": 4.3,
+        "ratingCount": null,
+        "pages": null,
+        "publisher": null,
+        "series": null,
+        "isbn": null,
+        "linkUrl": "https://anilist.co/manga/321"
+      },
+      "expected": {
+        "description": "A short blurb.",
+        "descriptionFrom": "entry",
+        "genres": [],
+        "genresFrom": null,
+        "coverUrl": null,
+        "coverFrom": null,
+        "coverFallback": null,
+        "rows": [
+          {
+            "label": "Rating",
+            "value": "4.3"
+          }
+        ],
+        "stars": {
+          "full": 4,
+          "half": true
+        },
+        "source": "From AniList",
+        "sourceUrl": "https://anilist.co/manga/321"
+      }
+    },
+    {
+      "name": "genres: at most 8 from the catalog; one rating counts as 'rating'; a series without a position; a fractional position",
+      "entry": {
+        "description": "A year told in lanterns, from the first frost to the last harbour light, and the letters that crossed the water between them.",
+        "genres": [],
+        "coverUrl": "https://plugin.example/c.jpg"
+      },
+      "details": {
+        "catalog": "googlebooks",
+        "catalogName": "Google Books",
+        "id": "X1",
+        "title": "T",
+        "authors": [],
+        "year": null,
+        "coverUrl": null,
+        "description": null,
+        "genres": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F",
+          "G",
+          "H",
+          "I",
+          "J"
+        ],
+        "rating": 3.0,
+        "ratingCount": 1,
+        "pages": 410,
+        "publisher": null,
+        "series": {
+          "name": "Wayfarers",
+          "position": null
+        },
+        "isbn": null,
+        "linkUrl": "https://books.google.com/books?id=gb2"
+      },
+      "expected": {
+        "description": "A year told in lanterns, from the first frost to the last harbour light, and the letters that crossed the water between them.",
+        "descriptionFrom": "entry",
+        "genres": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F",
+          "G",
+          "H"
+        ],
+        "genresFrom": "catalog",
+        "coverUrl": "https://plugin.example/c.jpg",
+        "coverFrom": "entry",
+        "coverFallback": null,
+        "rows": [
+          {
+            "label": "Rating",
+            "value": "3.0 · 1 rating"
+          },
+          {
+            "label": "Pages",
+            "value": "410"
+          },
+          {
+            "label": "Series",
+            "value": "Wayfarers series"
+          }
+        ],
+        "stars": {
+          "full": 3,
+          "half": false
+        },
+        "source": "From Google Books",
+        "sourceUrl": "https://books.google.com/books?id=gb2"
+      }
+    },
+    {
+      "name": "a fractional series position",
+      "entry": {
+        "description": "A year told in lanterns, from the first frost to the last harbour light, and the letters that crossed the water between them.",
+        "genres": [
+          "Drama"
+        ],
+        "coverUrl": null
+      },
+      "details": {
+        "catalog": "googlebooks",
+        "catalogName": "Google Books",
+        "id": "X1",
+        "title": "T",
+        "authors": [],
+        "year": null,
+        "coverUrl": null,
+        "description": null,
+        "genres": [],
+        "rating": null,
+        "ratingCount": null,
+        "pages": null,
+        "publisher": null,
+        "series": {
+          "name": "Wayfarers",
+          "position": 2.5
+        },
+        "isbn": null,
+        "linkUrl": null
+      },
+      "expected": {
+        "description": "A year told in lanterns, from the first frost to the last harbour light, and the letters that crossed the water between them.",
+        "descriptionFrom": "entry",
+        "genres": [
+          "Drama"
+        ],
+        "genresFrom": "entry",
+        "coverUrl": null,
+        "coverFrom": null,
+        "coverFallback": null,
+        "rows": [
+          {
+            "label": "Series",
+            "value": "Book 2.5 of Wayfarers"
+          }
+        ],
+        "stars": null,
+        "source": "From Google Books",
+        "sourceUrl": null
+      }
+    },
+    {
+      "name": "details without any row show no block, only the source",
+      "entry": {
+        "description": "A year told in lanterns, from the first frost to the last harbour light, and the letters that crossed the water between them.",
+        "genres": [],
+        "coverUrl": null
+      },
+      "details": {
+        "catalog": "anilist",
+        "catalogName": "AniList",
+        "id": "X1",
+        "title": "T",
+        "authors": [],
+        "year": null,
+        "coverUrl": null,
+        "description": null,
+        "genres": [],
+        "rating": null,
+        "ratingCount": null,
+        "pages": null,
+        "publisher": null,
+        "series": null,
+        "isbn": null,
+        "linkUrl": "https://anilist.co/manga/9"
+      },
+      "expected": {
+        "description": "A year told in lanterns, from the first frost to the last harbour light, and the letters that crossed the water between them.",
+        "descriptionFrom": "entry",
+        "genres": [],
+        "genresFrom": null,
+        "coverUrl": null,
+        "coverFrom": null,
+        "coverFallback": null,
+        "rows": [],
+        "stars": null,
+        "source": "From AniList",
+        "sourceUrl": "https://anilist.co/manga/9"
+      }
+    }
+  ]
+}

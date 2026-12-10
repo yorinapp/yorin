@@ -285,30 +285,61 @@ struct ManageSourcesView: View {
     @State private var query = ""
     /// Sections the user opened or closed, against their default.
     @State private var flipped: Set<ManagedSourceItem.Section> = []
+    /// Repository groups the user opened or closed, against their default (in memory only).
+    @State private var flippedGroups: Set<String> = []
     @State private var editMode: EditMode = .inactive
     @State private var selection: Set<ManagedSourceItem.Kind> = []
     @State private var pending: [ManagedSourceItem]?
 
-    init(mode: MediaMode = .manga) {
+    /// Inside the Extensions page: its tab picks the kind and it has the title.
+    private let embedded: Bool
+
+    init(mode: MediaMode = .manga, embedded: Bool = false) {
         _mode = State(initialValue: mode)
+        self.embedded = embedded
     }
 
     private var groups: [(section: ManagedSourceItem.Section, items: [ManagedSourceItem])] {
         ManageSourcesLogic.grouped(ManageSourcesLogic.filter(store.items, query: query))
     }
 
+    private var searching: Bool {
+        !query.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    /// The installed section's groups, built from the filtered rows (names come from every repository).
+    private func sourceGroups(_ items: [ManagedSourceItem]) -> [ManageSourcesLogic.SourceGroup] {
+        ManageSourcesLogic.repositoryGroups(items, repositories: store.items.filter(\.isRepository))
+    }
+
+    /// Rows on screen: not those inside a collapsed group.
+    private var visibleItems: [ManagedSourceItem] {
+        groups.flatMap { group -> [ManagedSourceItem] in
+            guard group.section == .sources else { return group.items }
+            let sourceGroups = sourceGroups(group.items)
+            let headerless = sourceGroups.count == 1
+                && sourceGroups[0].items.count <= ManageSourcesLogic.groupCollapseThreshold
+            return sourceGroups.flatMap { sourceGroup in
+                headerless || ManageSourcesLogic.isExpanded(group: sourceGroup, searching: searching, flipped: flippedGroups)
+                    ? sourceGroup.items : []
+            }
+        }
+    }
+
     var body: some View {
         List(selection: $selection) {
-            Section {
-                Picker("Kind", selection: $mode) {
-                    ForEach(MediaMode.allCases) { mode in
-                        Text(mode.title).tag(mode)
+            if !embedded {
+                Section {
+                    Picker("Kind", selection: $mode) {
+                        ForEach(MediaMode.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
                     }
+                    .pickerStyle(.segmented)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .disabled(editMode.isEditing)
                 }
-                .pickerStyle(.segmented)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .disabled(editMode.isEditing)
             }
             if let error = store.error {
                 Section {
@@ -317,7 +348,11 @@ struct ManageSourcesView: View {
                 .themedRows()
             }
             ForEach(groups, id: \.section) { group in
-                section(group.section, group.items)
+                if group.section == .sources {
+                    installedSection(group.items)
+                } else {
+                    section(group.section, group.items)
+                }
             }
             if !store.loading, groups.isEmpty {
                 Section {
@@ -345,8 +380,7 @@ struct ManageSourcesView: View {
             }
         }
         .searchable(text: $query, prompt: "Search \(mode.title.lowercased()) sources")
-        .navigationTitle("Manage sources")
-        .navigationBarTitleDisplayMode(.inline)
+        .modifier(ManageTitle(embedded: embedded))
         .toolbar { toolbar }
         .safeAreaInset(edge: .bottom) {
             if editMode.isEditing {
@@ -410,7 +444,7 @@ struct ManageSourcesView: View {
             }
         } else {
             ToolbarItem(placement: .topBarLeading) {
-                let visible = groups.flatMap(\.items).map(\.kind)
+                let visible = visibleItems.map(\.kind)
                 if !visible.isEmpty, Set(visible).isSubset(of: selection) {
                     Button("Deselect all") { selection = [] }
                 } else {
@@ -460,6 +494,56 @@ struct ManageSourcesView: View {
             }
         }
         .themedRows()
+    }
+
+    /// Installed sources under their repository; a lone small group has no header.
+    private func installedSection(_ items: [ManagedSourceItem]) -> some View {
+        let groups = sourceGroups(items)
+        let headerless = groups.count == 1 && groups[0].items.count <= ManageSourcesLogic.groupCollapseThreshold
+        return Section {
+            ForEach(groups) { group in
+                let expanded = headerless || ManageSourcesLogic.isExpanded(
+                    group: group, searching: searching, flipped: flippedGroups
+                )
+                if !headerless {
+                    groupHeader(group, expanded: expanded)
+                }
+                if expanded {
+                    ForEach(group.items) { item in
+                        row(item).tag(item.kind)
+                    }
+                }
+            }
+        } header: {
+            CountedHeader(title: ManagedSourceItem.Section.sources.title, count: items.count)
+        }
+        .themedRows()
+    }
+
+    private func groupHeader(_ group: ManageSourcesLogic.SourceGroup, expanded: Bool) -> some View {
+        Button {
+            guard !searching else { return }
+            withAnimation(.snappy) {
+                if flippedGroups.contains(group.id) {
+                    flippedGroups.remove(group.id)
+                } else {
+                    flippedGroups.insert(group.id)
+                }
+            }
+        } label: {
+            HStack {
+                CountedHeader(title: group.title, count: group.items.count)
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(expanded ? 90 : 0))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(expanded ? "Collapses the group" : "Expands the group")
     }
 
     @ViewBuilder
@@ -704,6 +788,19 @@ private struct ManagedSourceRow<Accessory: View>: View {
         case .sources: .orange
         case .addons: .purple
         case .servers: .teal
+        }
+    }
+}
+
+/// "Manage sources" as the page's title, unless the Extensions page already has its own.
+private struct ManageTitle: ViewModifier {
+    let embedded: Bool
+
+    func body(content: Content) -> some View {
+        if embedded {
+            content
+        } else {
+            content.navigationTitle("Manage sources").navigationBarTitleDisplayMode(.inline)
         }
     }
 }

@@ -139,6 +139,70 @@ pub fn media_position_hint(
     }))
 }
 
+/// The novel's latest reading position when another device set it, in a chapter not read: "Continue on iPad ·
+/// Ch. 48". `position` is the progress through the chapter in thousandths.
+pub fn novel_position_hint(
+    conn: &Connection,
+    novel_id: i64,
+    own_install_id: &str,
+) -> Result<Option<PositionHint>, SyncError> {
+    let row = conn
+        .query_row(
+            "SELECT c._id, c.name, c.number, c.progress, c.read, s.updated_at, \
+                d.device_id, d.device_name, d.updated_at AS device_at \
+             FROM novel_chapter c \
+             JOIN novel n ON n._id = c.novel_id \
+             JOIN novel_sync_changes s ON s.entity = 'chapter' AND s.field = 'locator' \
+                AND s.key = n.source_id || char(10) || n.url || char(10) || c.url \
+             LEFT JOIN novel_sync_position_devices d ON d.key = s.key \
+             WHERE c.novel_id = ? AND c.locator IS NOT NULL ORDER BY s.updated_at DESC LIMIT 1",
+            [novel_id],
+            |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, f64>(2)?,
+                    r.get::<_, f64>(3)?,
+                    r.get::<_, bool>(4)?,
+                    r.get::<_, i64>(5)?,
+                    r.get::<_, Option<String>>(6)?,
+                    r.get::<_, Option<String>>(7)?,
+                    r.get::<_, Option<i64>>(8)?,
+                ))
+            },
+        )
+        .optional()?;
+    let Some((id, name, number, progress, read, stamp, device_id, device_name, device_at)) = row else {
+        return Ok(None);
+    };
+    let Some(device) = other_device(device_id, device_name, device_at, stamp, own_install_id) else {
+        return Ok(None);
+    };
+    if read {
+        return Ok(None);
+    }
+    let device_name = display_name(&device);
+    let chapter = if number >= 0.0 {
+        if number.fract() == 0.0 {
+            format!("Ch. {}", number as i64)
+        } else {
+            format!("Ch. {number}")
+        }
+    } else {
+        name.clone()
+    };
+    Ok(Some(PositionHint {
+        chapter_or_episode_id: id,
+        name,
+        episode_number: None,
+        label: format!("Continue on {device_name} · {chapter}"),
+        position: (progress * 1000.0).round() as i64,
+        device_id: device.id,
+        device_name,
+        updated_at_ms: stamp,
+    }))
+}
+
 /// "12:31", "1:02:05" (`WatchContinueHint.clock`).
 pub fn watch_clock(ms: i64) -> String {
     let total = (ms / 1000).max(0);

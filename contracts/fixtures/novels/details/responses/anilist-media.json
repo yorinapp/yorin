@@ -1,0 +1,49 @@
+{
+  "data": {
+    "Media": {
+      "id": 321,
+      "title": {
+        "userPreferred": "Moon Letters",
+        "romaji": "Tsuki no Tegami",
+        "english": "Moon Letters",
+        "native": "月の手紙"
+      },
+      "coverImage": {
+        "large": "https://img.example/anilist/321-large.jpg",
+        "extraLarge": "https://img.example/anilist/321-xl.jpg"
+      },
+      "description": "Letters written<br>to the moon.<br><br>(Source: Example Press)",
+      "genres": [
+        "Drama",
+        "Fantasy"
+      ],
+      "averageScore": 82,
+      "volumes": 6,
+      "chapters": null,
+      "startDate": {
+        "year": 2015
+      },
+      "siteUrl": "https://anilist.co/manga/321",
+      "staff": {
+        "edges": [
+          {
+            "role": "Story",
+            "node": {
+              "name": {
+                "full": "Rin Example"
+              }
+            }
+          },
+          {
+            "role": "Art",
+            "node": {
+              "name": {
+                "full": "Kai Example"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

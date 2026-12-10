@@ -67,6 +67,26 @@ fn looks_like_plugin_entry(e: &Value) -> bool {
         || text(e, "url").is_some_and(|u| url_path_ends_with(&u, ".sky"))
 }
 
+/// Whether the URL's last path segment is `plugins.json` or `plugins.min.json`: the shared detect rules call that a
+/// novel (LNReader) plugin list, which is never a Nuvio or SkyStream repository.
+pub fn is_novel_list_url(url: &str) -> bool {
+    let path = url.split(['?', '#']).next().unwrap_or(url);
+    let last = path.rsplit('/').next().unwrap_or("").to_ascii_lowercase();
+    matches!(last.as_str(), "plugins.json" | "plugins.min.json")
+}
+
+/// Whether a saved "Nuvio" repository can't be one: an older build kept a novel plugin list there. Its URL is a novel
+/// list's, or its stored text is a JSON array without a single plugin entry.
+pub fn cannot_be_repo(url: &str, stored_text: &str) -> bool {
+    if is_novel_list_url(url) {
+        return true;
+    }
+    matches!(
+        serde_json::from_str::<Value>(stored_text),
+        Ok(Value::Array(list)) if !list.iter().any(looks_like_plugin_entry)
+    )
+}
+
 /// Reads what the repository URL answered: a SkyStream/CloudStream repository, a plugin list, or (anything else) a
 /// Nuvio manifest.
 pub fn classify(url: &str, body: &str) -> Source {
@@ -292,7 +312,7 @@ where
 {
     let (name, description, entries) = match classify(&url, &body) {
         Source::Nuvio => {
-            let manifest = Manifest::parse(&body)?;
+            let manifest = nuvio_manifest(&body)?;
             return Ok(Repository {
                 url,
                 text: body,
@@ -336,6 +356,19 @@ where
     let text = yorin_form(&url, name, description, &entries)?;
     let manifest = Manifest::parse(&text)?;
     Ok(Repository { url, text, manifest })
+}
+
+/// A Nuvio manifest: a JSON object with a `scrapers` list. Anything else (another plugin list, such as an LNReader
+/// array, or a web page) is refused, never read leniently as providers.
+pub fn nuvio_manifest(body: &str) -> Result<Manifest, ManifestError> {
+    let v: Value = serde_json::from_str(body)
+        .map_err(|_| ManifestError::Invalid("this is not a Nuvio or SkyStream repository".into()))?;
+    if !v.get("scrapers").is_some_and(Value::is_array) {
+        return Err(ManifestError::Invalid(
+            "this is not a Nuvio or SkyStream repository (no \"scrapers\" list)".into(),
+        ));
+    }
+    Manifest::parse(body)
 }
 
 /// `plugin.js` from a `.sky` file (a ZIP), as UTF-8 text.
@@ -539,6 +572,32 @@ mod tests {
             Source::Nuvio
         );
         assert!(is_cloudstream_link("cloudstreamrepo://r.example.test/repo.json"));
+    }
+
+    #[test]
+    fn a_saved_novel_list_cannot_be_a_repository() {
+        assert!(cannot_be_repo("https://example.org/p/plugins.min.json?x=1", "{}"));
+        assert!(cannot_be_repo(
+            "https://example.org/p/list",
+            r#"[{"id":"a","url":"https://example.org/a.js"}]"#
+        ));
+        assert!(!cannot_be_repo(
+            "https://example.org/p/list",
+            r#"[{"url":"https://example.org/a.sky"}]"#
+        ));
+        assert!(!cannot_be_repo(
+            "https://example.org/manifest.json",
+            r#"{"scrapers":[]}"#
+        ));
+    }
+
+    #[test]
+    fn a_plugin_list_of_another_format_is_not_a_nuvio_repository() {
+        let lnreader = r#"[{"id":"example","name":"Example","site":"https://novels.example.test","lang":"en","version":"1.0.0","url":"https://example.test/p/example.js","iconUrl":"https://example.test/i.png"}]"#;
+        assert!(nuvio_manifest(lnreader).is_err());
+        assert!(nuvio_manifest("<html></html>").is_err());
+        assert!(nuvio_manifest(r#"{"name":"x"}"#).is_err());
+        assert!(nuvio_manifest(r#"{"scrapers":[{"id":"a","name":"A"}]}"#).is_ok());
     }
 
     #[test]

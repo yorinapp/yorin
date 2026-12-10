@@ -783,6 +783,8 @@ fn start_http(shared: &Rc<Shared>, id: u64, payload: String) {
             follow_redirects: true,
             timeout: None,
             ensure_success: false,
+            max_redirects: None,
+            cookie_scope: None,
         };
         let mut challenge = None;
         let result = match transport.send(request).await {

@@ -4,6 +4,7 @@ import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.delay
 import mihon.app.di.appGraph
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -84,8 +86,87 @@ fun AccountSettingsRows(onClickAccount: () -> Unit, onClickFriends: () -> Unit, 
     }
 }
 
+/**
+ * The first item of Settings, as the iOS Settings account row: the signed-in profile, or a signed-out invitation.
+ * It stays in a build without an account backend; tapping it then only says accounts are not available.
+ */
 @Composable
-private fun AccountProfileRow(state: YorinAccount.State, onClick: () -> Unit) {
+fun AccountSettingsCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val account = context.appGraph.yorinAccount
+    val state by account.state.collectAsState()
+    val unavailable = stringResource(MR.strings.account_unavailable)
+    if (account.available && state.signedIn) {
+        AccountProfileRow(state, onClick, modifier)
+        return
+    }
+    AccountCardRow(
+        title = stringResource(MR.strings.account_not_signed_in),
+        subtitle = stringResource(MR.strings.account_card_sign_in),
+        onClick = { if (account.available) onClick() else context.toast(unavailable) },
+        modifier = modifier,
+        leading = {
+            Box(
+                Modifier.size(56.dp).clip(CircleShape).background(IosColors.Blue),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Person,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(34.dp),
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun AccountCardRow(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    leading: @Composable () -> Unit,
+) {
+    // clickable is focusable, so a TV's D-pad reaches the card and shows its focus highlight.
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        leading()
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = subtitleColor,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(
+            imageVector = MaterialSymbols.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            modifier = Modifier.padding(start = 4.dp).size(22.dp),
+        )
+    }
+}
+
+@Composable
+private fun AccountProfileRow(state: YorinAccount.State, onClick: () -> Unit, modifier: Modifier = Modifier) {
     // Re-read "2 min ago" every minute.
     val now by produceState(System.currentTimeMillis(), state.lastSync) {
         while (true) {
@@ -103,42 +184,18 @@ private fun AccountProfileRow(state: YorinAccount.State, onClick: () -> Unit) {
         )
         else -> stringResource(MR.strings.account_never_synced)
     }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Avatar(state.avatarUrl, state.displayName, 56)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                state.displayName,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                stringResource(MR.strings.account_title) + " · " + line,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (state.syncError != null) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Icon(
-            imageVector = MaterialSymbols.Rounded.ChevronRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-            modifier = Modifier.padding(start = 4.dp).size(22.dp),
-        )
-    }
+    AccountCardRow(
+        title = state.displayName,
+        subtitle = stringResource(MR.strings.account_title) + " · " + line,
+        onClick = onClick,
+        modifier = modifier,
+        subtitleColor = if (state.syncError != null) {
+            MaterialTheme.colorScheme.error
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        leading = { Avatar(state.avatarUrl, state.displayName, 56) },
+    )
 }
 
 /** The red iOS count bubble. */

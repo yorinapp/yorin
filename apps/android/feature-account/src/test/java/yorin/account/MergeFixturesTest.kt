@@ -33,6 +33,29 @@ class MergeFixturesTest {
         }
     }
 
+    /** `contracts/fixtures/sync`, every case of both files, the novel ones included. */
+    private val contractDir: File by lazy {
+        generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
+            .map { File(it, "contracts/fixtures/sync") }
+            .first { it.isDirectory }
+    }
+
+    @Test
+    fun `every merge case of the contract and of the novel contract`() {
+        for ((name, minimum) in listOf("merge-cases.json" to 14, "novel-merge-cases.json" to 18)) {
+            val cases = Json.parseToJsonElement(File(contractDir, name).readText()).jsonObject["cases"] as JsonArray
+            cases.size shouldBeGreaterThanOrEqual minimum
+            for (case in cases.map { it.jsonObject }) {
+                val table = SyncTable.of(case["table"]!!.jsonPrimitive.content)!!
+                fun row(key: String) = (case[key] as? JsonObject)?.let { SyncRow.fromWire(table, it) }
+                val got = if (Merge.replaces(row("local"), row("incoming")!!)) "incoming" else "local"
+                withClue("$name: ${case["name"]!!.jsonPrimitive.content}") {
+                    got shouldBe case["expect"]!!.jsonPrimitive.content
+                }
+            }
+        }
+    }
+
     @Test
     fun `rows go back on the wire as they came`() {
         val wire = Json.parseToJsonElement(

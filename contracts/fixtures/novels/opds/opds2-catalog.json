@@ -1,0 +1,48 @@
+{
+  "metadata": { "title": "Example Library (OPDS 2)" },
+  "links": [
+    { "rel": "self", "href": "/opds2/", "type": "application/opds+json" },
+    { "rel": "search", "href": "/opds2/search{?query}", "type": "application/opds+json", "templated": true }
+  ],
+  "navigation": [
+    { "title": "New books", "href": "/opds2/new?page=1", "type": "application/opds+json", "rel": "http://opds-spec.org/sort/new" },
+    { "title": "Authors", "href": "authors/", "type": "application/opds+json", "rel": "subsection" }
+  ],
+  "groups": [
+    {
+      "metadata": { "title": "Recently added", "numberOfItems": 2 },
+      "links": [{ "rel": "self", "href": "/opds2/new?page=1", "type": "application/opds+json", "title": "More" }],
+      "publications": [
+        {
+          "metadata": {
+            "@type": "http://schema.org/Book",
+            "identifier": "urn:uuid:7d3a0000-0000-4000-8000-000000000201",
+            "title": "A Map of Quiet Rooms",
+            "author": "Ines Varga",
+            "description": "Twelve rooms, one house, no doors that stay put.",
+            "language": "en"
+          },
+          "links": [
+            { "rel": "http://opds-spec.org/acquisition/open-access", "href": "/files/201.epub", "type": "application/epub+zip" }
+          ],
+          "images": [
+            { "href": "/covers/201-small.jpg", "type": "image/jpeg", "width": 120, "height": 180 },
+            { "href": "/covers/201.jpg", "type": "image/jpeg", "width": 600, "height": 900 }
+          ]
+        },
+        {
+          "metadata": { "identifier": "urn:uuid:7d3a0000-0000-4000-8000-000000000202", "title": "Winter Almanac" },
+          "links": [
+            { "rel": "http://opds-spec.org/acquisition", "href": "/files/202.pdf", "type": "application/pdf" }
+          ]
+        }
+      ]
+    },
+    {
+      "metadata": { "title": "Browse" },
+      "navigation": [
+        { "title": "By language", "href": "/opds2/languages", "type": "application/opds+json" }
+      ]
+    }
+  ]
+}

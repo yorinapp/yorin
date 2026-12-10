@@ -1,0 +1,35 @@
+-- Change tracking for novel sync, the twin of iOS NovelSyncSchema (NovelSchema.swift): one row per
+-- (entity, key, field) with the time of the last change in milliseconds. The triggers that fill it are in
+-- NovelSyncTriggers.kt, since SQLDelight cannot compile NEW and OLD.
+-- sync_flags has no row until a caller needs it: `suppress` is set while sync applies another device's changes,
+-- `clock`, when set, replaces the wall clock (tests only).
+
+CREATE TABLE sync_flags(
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    suppress INTEGER NOT NULL DEFAULT 0,
+    clock INTEGER
+);
+
+CREATE TABLE novel_sync_changes(
+    entity TEXT NOT NULL,
+    key TEXT NOT NULL,
+    field TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY(entity, key, field)
+) WITHOUT ROWID;
+
+CREATE TABLE novel_sync_position_devices(
+    key TEXT NOT NULL PRIMARY KEY,
+    device_id TEXT NOT NULL,
+    device_name TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+) WITHOUT ROWID;
+
+setFlags:
+INSERT OR REPLACE INTO sync_flags(id, suppress, clock)
+VALUES (1, :suppress, :clock);
+
+getChanges:
+SELECT entity, key, field, updated_at
+FROM novel_sync_changes
+ORDER BY entity, key, field;

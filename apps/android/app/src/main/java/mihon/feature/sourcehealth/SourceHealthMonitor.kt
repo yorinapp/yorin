@@ -74,7 +74,11 @@ class SourceHealthMonitor(
 
     private val lock = Any()
 
-    private val mutableRecords = MutableStateFlow(load())
+    // Decoding the stored records took the main thread's launch time, so they load on a background thread and merge
+    // in; whatever reads or writes the records before that waits for the merge
+    private val storedRecords = lazy { load() }
+    private var merged = false
+    private val mutableRecords = MutableStateFlow(emptyMap<Long, SourceHealthRecord>())
     val records: StateFlow<Map<Long, SourceHealthRecord>> = mutableRecords.asStateFlow()
 
     private val mutableChecking = MutableStateFlow(emptySet<Long>())
@@ -87,6 +91,16 @@ class SourceHealthMonitor(
     // A check that ignores cancellation is left to finish here instead of holding up the caller
     private val checkScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    init {
+        checkScope.launch { synchronized(lock) { mergeStored() } }
+    }
+
+    private fun mergeStored() {
+        if (merged) return
+        merged = true
+        mutableRecords.value = storedRecords.value + mutableRecords.value
+    }
+
     override fun record(sourceId: Long, operation: SourceOperation, error: Throwable?) {
         if (sourceId == LocalSource.ID) return
         val now = now()
@@ -97,6 +111,7 @@ class SourceHealthMonitor(
             SourceOutcome(now, operation, kind, error.message?.take(MAX_MESSAGE_LENGTH))
         }
         synchronized(lock) {
+            mergeStored()
             val records = mutableRecords.value
             val updated = records + (sourceId to (records[sourceId] ?: SourceHealthRecord()).appending(outcome))
             mutableRecords.value = updated
@@ -105,6 +120,7 @@ class SourceHealthMonitor(
     }
 
     fun status(sourceId: Long): SourceHealthStatus {
+        synchronized(lock) { mergeStored() }
         return SourceHealthLogic.status(records.value[sourceId], now())
     }
 
@@ -120,6 +136,7 @@ class SourceHealthMonitor(
     }
 
     fun snapshot(): Map<Long, SourceHealthStatus> {
+        synchronized(lock) { mergeStored() }
         val now = now()
         return records.value.mapValues { (_, record) -> SourceHealthLogic.status(record, now) }
     }

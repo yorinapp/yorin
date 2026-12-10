@@ -157,7 +157,496 @@
         "prefs": { "kind": null, "audioLang": "ja", "rememberedLabel": null, "quality": null, "supportsMKV": true },
         "order": ["HD-1 Sub", "MP4 1080", "MKV 1080", "MP4 720", "HD-1 Dub", "Raw 480", "Dub 360"],
         "unsupported": []
+      },
+      {
+        "name": "dub wanted: dub, then multi-audio, then unknown kind, then the other kind (a dub label counts)",
+        "streams": "kinds",
+        "prefs": { "kind": "dub", "audioLang": null, "rememberedLabel": null, "quality": null, "supportsMKV": true },
+        "order": ["Dub B", "Server Dub", "Dual Audio", "Server X", "Sub A", "Raw R"],
+        "unsupported": []
+      },
+      {
+        "name": "Sub/Dub choice beats a remembered stream of the other kind",
+        "streams": "kinds",
+        "prefs": { "kind": "sub", "audioLang": null, "rememberedLabel": "Dub B", "quality": null, "supportsMKV": true },
+        "order": ["Sub A", "Dual Audio", "Server X", "Dub B", "Raw R", "Server Dub"],
+        "unsupported": []
+      },
+      {
+        "name": "raw wanted: raw first, the rest by quality",
+        "streams": "kinds",
+        "prefs": { "kind": "raw", "audioLang": null, "rememberedLabel": null, "quality": null, "supportsMKV": true },
+        "order": ["Raw R", "Sub A", "Dub B", "Dual Audio", "Server X", "Server Dub"],
+        "unsupported": []
+      },
+      {
+        "name": "no kind: remembered label beats audio language",
+        "streams": "kinds",
+        "prefs": { "kind": null, "audioLang": "en", "rememberedLabel": "Server X", "quality": null, "supportsMKV": true },
+        "order": ["Server X", "Dub B", "Sub A", "Dual Audio", "Raw R", "Server Dub"],
+        "unsupported": []
       }
+    ],
+    "_kindsDoc": "Cases with \"streams\": \"kinds\" rank kindStreams instead of streams. Plugin streams and binge groups are ordered outside the ranker on iOS and desktop; Android's ranker has keys for both, which change nothing here (no stream carries either).",
+    "kindStreams": [
+      { "label": "Sub A", "url": "https://k.example/a.m3u8", "quality": "1080p", "kind": "sub", "audioLang": "ja" },
+      { "label": "Dub B", "url": "https://k.example/b.m3u8", "quality": "1080p", "kind": "dub", "audioLang": "en" },
+      { "label": "Dual Audio", "url": "https://k.example/c.m3u8", "quality": "720p", "kind": "sub", "audioLang": null },
+      { "label": "Server X", "url": "https://k.example/d.m3u8", "quality": "720p", "kind": "unknown", "audioLang": null },
+      { "label": "Raw R", "url": "https://k.example/e.m3u8", "quality": "480p", "kind": "raw", "audioLang": null },
+      { "label": "Server Dub", "url": "https://k.example/f.m3u8", "quality": "360p", "kind": null, "audioLang": null }
+    ]
+  },
+  "continueOn": {
+    "pick": [
+      { "name": "no records, no cards", "thisDevice": "dev-a", "now": 1796000000000, "records": [], "localProgress": [], "dismissed": [], "expect": [] },
+      {
+        "name": "this device's own record is dropped",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-a", "deviceName": "A", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 600000, "length": 1440000, "state": "playing", "at": 1795999990000 },
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 5000, "length": 1440000, "state": "paused", "at": 1795999940000 }
+        ],
+        "localProgress": [],
+        "dismissed": [],
+        "expect": [
+          { "deviceId": "dev-b", "state": "paused", "unitKey": "ep:1:4", "position": 5000 }
+        ]
+      },
+      {
+        "name": "a finished record is dropped",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 600000, "length": 1440000, "state": "finished", "at": 1795999999000 },
+          { "deviceId": "dev-c", "deviceName": "C", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 300000, "length": 1440000, "state": "paused", "at": 1795999998000 }
+        ],
+        "localProgress": [],
+        "dismissed": [],
+        "expect": [
+          { "deviceId": "dev-c", "state": "paused", "unitKey": "ep:1:4", "position": 300000 }
+        ]
+      },
+      {
+        "name": "paused exactly 7 days ago is kept, 7 days and 1 ms is dropped",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 100, "length": 1440000, "state": "paused", "at": 1795395200000 },
+          { "deviceId": "dev-c", "deviceName": "C", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 200, "length": 1440000, "state": "paused", "at": 1795395199999 }
+        ],
+        "localProgress": [],
+        "dismissed": [],
+        "expect": [
+          { "deviceId": "dev-b", "state": "paused", "unitKey": "ep:1:4", "position": 100 }
+        ]
+      },
+      {
+        "name": "playing with a heartbeat exactly 3 minutes ago is still playing",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 600000, "length": 1440000, "state": "playing", "at": 1795999820000 }
+        ],
+        "localProgress": [],
+        "dismissed": [],
+        "expect": [
+          { "deviceId": "dev-b", "state": "playing", "unitKey": "ep:1:4", "position": 780000 }
+        ]
+      },
+      {
+        "name": "playing silent for 3 minutes and 1 ms counts as paused at its position",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 600000, "length": 1440000, "state": "playing", "at": 1795999819999 }
+        ],
+        "localProgress": [],
+        "dismissed": [],
+        "expect": [
+          { "deviceId": "dev-b", "state": "paused", "unitKey": "ep:1:4", "position": 600000 }
+        ]
+      },
+      {
+        "name": "a silent playing record older than 7 days is dropped like a paused one",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 600000, "length": 1440000, "state": "playing", "at": 1795395199999 }
+        ],
+        "localProgress": [],
+        "dismissed": [],
+        "expect": []
+      },
+      {
+        "name": "a silent playing record sorts with the paused ones",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 1000, "length": 1440000, "state": "playing", "at": 1795999400000 },
+          { "deviceId": "dev-c", "deviceName": "C", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 2000, "length": 1440000, "state": "paused", "at": 1795998800000 },
+          { "deviceId": "dev-d", "deviceName": "D", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 3000, "length": 1440000, "state": "paused", "at": 1795999700000 }
+        ],
+        "localProgress": [],
+        "dismissed": [],
+        "expect": [
+          { "deviceId": "dev-d", "state": "paused", "unitKey": "ep:1:4", "position": 3000 },
+          { "deviceId": "dev-b", "state": "paused", "unitKey": "ep:1:4", "position": 1000 },
+          { "deviceId": "dev-c", "state": "paused", "unitKey": "ep:1:4", "position": 2000 }
+        ]
+      },
+      {
+        "name": "local progress newer and further drops the record (you continued here)",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 600000, "length": 1440000, "state": "paused", "at": 1795999400000 }
+        ],
+        "localProgress": [
+          { "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 650000, "updatedAt": 1795999700000 }
+        ],
+        "dismissed": [],
+        "expect": []
+      },
+      {
+        "name": "local progress newer at the same position drops the record",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 600000, "length": 1440000, "state": "paused", "at": 1795999400000 }
+        ],
+        "localProgress": [
+          { "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 600000, "updatedAt": 1795999700000 }
+        ],
+        "dismissed": [],
+        "expect": []
+      },
+      {
+        "name": "local progress newer but behind keeps the record",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 600000, "length": 1440000, "state": "paused", "at": 1795999400000 }
+        ],
+        "localProgress": [
+          { "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 300000, "updatedAt": 1795999700000 }
+        ],
+        "dismissed": [],
+        "expect": [
+          { "deviceId": "dev-b", "state": "paused", "unitKey": "ep:1:4", "position": 600000 }
+        ]
+      },
+      {
+        "name": "local progress older than the record keeps it, even when further",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 600000, "length": 1440000, "state": "paused", "at": 1795999400000 }
+        ],
+        "localProgress": [
+          { "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 900000, "updatedAt": 1795998800000 }
+        ],
+        "dismissed": [],
+        "expect": [
+          { "deviceId": "dev-b", "state": "paused", "unitKey": "ep:1:4", "position": 600000 }
+        ]
+      },
+      {
+        "name": "local progress at the same time as the record keeps it",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 600000, "length": 1440000, "state": "paused", "at": 1795999400000 }
+        ],
+        "localProgress": [
+          { "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 900000, "updatedAt": 1795999400000 }
+        ],
+        "dismissed": [],
+        "expect": [
+          { "deviceId": "dev-b", "state": "paused", "unitKey": "ep:1:4", "position": 600000 }
+        ]
+      },
+      {
+        "name": "local progress on another unit of the title does not count",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 600000, "length": 1440000, "state": "paused", "at": 1795999400000 }
+        ],
+        "localProgress": [
+          { "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:3", "position": 1400000, "updatedAt": 1795999700000 }
+        ],
+        "dismissed": [],
+        "expect": [
+          { "deviceId": "dev-b", "state": "paused", "unitKey": "ep:1:4", "position": 600000 }
+        ]
+      },
+      {
+        "name": "local progress compares against the record's own position, not the running clock",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 600000, "length": 1440000, "state": "playing", "at": 1795999940000 }
+        ],
+        "localProgress": [
+          { "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 610000, "updatedAt": 1795999970000 }
+        ],
+        "dismissed": [],
+        "expect": []
+      },
+      {
+        "name": "a dismissed record is hidden",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 600000, "length": 1440000, "state": "paused", "at": 1795999400000 }
+        ],
+        "localProgress": [],
+        "dismissed": [
+          { "deviceId": "dev-b", "at": 1795999400000 }
+        ],
+        "expect": []
+      },
+      {
+        "name": "dismissed, then republished with a newer at, is shown again",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 650000, "length": 1440000, "state": "paused", "at": 1795999880000 }
+        ],
+        "localProgress": [],
+        "dismissed": [
+          { "deviceId": "dev-b", "at": 1795999400000 }
+        ],
+        "expect": [
+          { "deviceId": "dev-b", "state": "paused", "unitKey": "ep:1:4", "position": 650000 }
+        ]
+      },
+      {
+        "name": "a dismissal of another device's record with the same at hides nothing",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 600000, "length": 1440000, "state": "paused", "at": 1795999400000 }
+        ],
+        "localProgress": [],
+        "dismissed": [
+          { "deviceId": "dev-c", "at": 1795999400000 }
+        ],
+        "expect": [
+          { "deviceId": "dev-b", "state": "paused", "unitKey": "ep:1:4", "position": 600000 }
+        ]
+      },
+      {
+        "name": "three devices: playing first, then the newest",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 1000, "length": 1440000, "state": "paused", "at": 1795999940000 },
+          { "deviceId": "dev-c", "deviceName": "C", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 2000, "length": 1440000, "state": "playing", "at": 1795999880000 },
+          { "deviceId": "dev-d", "deviceName": "D", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 3000, "length": 1440000, "state": "paused", "at": 1795999970000 }
+        ],
+        "localProgress": [],
+        "dismissed": [],
+        "expect": [
+          { "deviceId": "dev-c", "state": "playing", "unitKey": "ep:1:4", "position": 122000 },
+          { "deviceId": "dev-d", "state": "paused", "unitKey": "ep:1:4", "position": 3000 },
+          { "deviceId": "dev-b", "state": "paused", "unitKey": "ep:1:4", "position": 1000 }
+        ]
+      },
+      {
+        "name": "four devices: at most 3 cards, the oldest paused one is cut",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 1000, "length": 1440000, "state": "paused", "at": 1795999940000 },
+          { "deviceId": "dev-c", "deviceName": "C", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 2000, "length": 1440000, "state": "playing", "at": 1795999880000 },
+          { "deviceId": "dev-d", "deviceName": "D", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 3000, "length": 1440000, "state": "paused", "at": 1795999970000 },
+          { "deviceId": "dev-e", "deviceName": "E", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 4000, "length": 1440000, "state": "playing", "at": 1795999990000 }
+        ],
+        "localProgress": [],
+        "dismissed": [],
+        "expect": [
+          { "deviceId": "dev-e", "state": "playing", "unitKey": "ep:1:4", "position": 14000 },
+          { "deviceId": "dev-c", "state": "playing", "unitKey": "ep:1:4", "position": 122000 },
+          { "deviceId": "dev-d", "state": "paused", "unitKey": "ep:1:4", "position": 3000 }
+        ]
+      },
+      {
+        "name": "same state and same at: device id ascending",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-c", "deviceName": "C", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 1000, "length": 1440000, "state": "paused", "at": 1795999940000 },
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 2000, "length": 1440000, "state": "paused", "at": 1795999940000 }
+        ],
+        "localProgress": [],
+        "dismissed": [],
+        "expect": [
+          { "deviceId": "dev-b", "state": "paused", "unitKey": "ep:1:4", "position": 2000 },
+          { "deviceId": "dev-c", "state": "paused", "unitKey": "ep:1:4", "position": 1000 }
+        ]
+      },
+      {
+        "name": "one card per device: its newest record",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:3", "position": 1300000, "length": 1440000, "state": "paused", "at": 1795999700000 },
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 10000, "length": 1440000, "state": "playing", "at": 1795999940000 }
+        ],
+        "localProgress": [],
+        "dismissed": [],
+        "expect": [
+          { "deviceId": "dev-b", "state": "playing", "unitKey": "ep:1:4", "position": 70000 }
+        ]
+      },
+      {
+        "name": "a device whose newest record is finished shows no card",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:3", "position": 600000, "length": 1440000, "state": "paused", "at": 1795999700000 },
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 600000, "length": 1440000, "state": "finished", "at": 1795999940000 }
+        ],
+        "localProgress": [],
+        "dismissed": [],
+        "expect": []
+      },
+      {
+        "name": "a playing card's position is capped at the length",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 1400000, "length": 1440000, "state": "playing", "at": 1795999880000 }
+        ],
+        "localProgress": [],
+        "dismissed": [],
+        "expect": [
+          { "deviceId": "dev-b", "state": "playing", "unitKey": "ep:1:4", "position": 1440000 }
+        ]
+      },
+      {
+        "name": "a reading record does not advance while playing",
+        "thisDevice": "dev-a",
+        "now": 1796000000000,
+        "records": [
+          { "deviceId": "dev-b", "deviceName": "B", "kind": "manga", "itemKey": "manga:2499283573021220255:/title/abc", "unitKey": "ch:/chapter/12", "position": 14, "length": 30, "state": "playing", "at": 1795999940000 }
+        ],
+        "localProgress": [],
+        "dismissed": [],
+        "expect": [
+          { "deviceId": "dev-b", "state": "playing", "unitKey": "ch:/chapter/12", "position": 14 }
+        ]
+      }
+    ],
+    "estimate": [
+      { "name": "playing media runs on from at", "now": 1796000000000, "record": {"deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 1000, "length": 100000, "state": "playing", "at": 1795999995000}, "expect": 6000 },
+      { "name": "playing media is capped at the length", "now": 1796000000000, "record": {"deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 99000, "length": 100000, "state": "playing", "at": 1795999995000}, "expect": 100000 },
+      { "name": "playing media with an unknown length (0) is not capped", "now": 1796000000000, "record": {"deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 1000, "length": 0, "state": "playing", "at": 1795999995000}, "expect": 6000 },
+      { "name": "paused stays at its position", "now": 1796000000000, "record": {"deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 1000, "length": 100000, "state": "paused", "at": 1795999995000}, "expect": 1000 },
+      { "name": "finished stays at its position", "now": 1796000000000, "record": {"deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 1000, "length": 100000, "state": "finished", "at": 1795999995000}, "expect": 1000 },
+      { "name": "a manga page does not advance", "now": 1796000000000, "record": {"deviceId": "dev-b", "deviceName": "B", "kind": "manga", "itemKey": "manga:2499283573021220255:/title/abc", "unitKey": "ch:/c/1", "position": 3, "length": 20, "state": "playing", "at": 1795999940000}, "expect": 3 },
+      { "name": "a novel page does not advance", "now": 1796000000000, "record": {"deviceId": "dev-b", "deviceName": "B", "kind": "novel", "itemKey": "novel:1:/n", "unitKey": "ch:/c/1", "position": 3, "length": 20, "state": "playing", "at": 1795999940000}, "expect": 3 },
+      { "name": "an at in the future (clock skew) never moves the position back", "now": 1796000000000, "record": {"deviceId": "dev-b", "deviceName": "B", "kind": "media", "itemKey": "media:7001:/series/tt0388629", "unitKey": "ep:1:4", "position": 1000, "length": 100000, "state": "playing", "at": 1796000005000}, "expect": 1000 }
+    ]
+  },
+  "readingPlan": {
+    "planProgress": [
+      {"name": "an empty queue plans nothing and is never met", "queue": [], "finishedToday": [{"series": "1001:/series/alpha", "chapter": "/c/1"}], "expect": {"rows": [], "skipped": [], "done": 0, "target": 0, "met": false}},
+      {"name": "entries without dailyCount are not in the plan", "queue": [{"series": "1001:/series/alpha", "left": 10}, {"series": "1001:/series/beta", "dailyCount": null, "left": 10}], "finishedToday": [{"series": "1001:/series/alpha", "chapter": "/c/1"}, {"series": "1001:/series/alpha", "chapter": "/c/2"}, {"series": "1001:/series/beta", "chapter": "/c/9"}], "expect": {"rows": [], "skipped": [], "done": 0, "target": 0, "met": false}},
+      {"name": "per-series done and target, in queue order", "queue": [{"series": "1001:/series/alpha", "dailyCount": 4, "left": 10}, {"series": "1001:/series/beta", "dailyCount": 2, "left": 10}], "finishedToday": [{"series": "1001:/series/alpha", "chapter": "/c/1"}, {"series": "1001:/series/alpha", "chapter": "/c/2"}], "expect": {"rows": [{"series": "1001:/series/alpha", "done": 2, "target": 4}, {"series": "1001:/series/beta", "done": 0, "target": 2}], "skipped": [], "done": 2, "target": 6, "met": false}},
+      {"name": "done is capped at the target: extra chapters of one series don't make up for another", "queue": [{"series": "1001:/series/alpha", "dailyCount": 4, "left": 10}, {"series": "1001:/series/beta", "dailyCount": 4, "left": 10}], "finishedToday": [{"series": "1001:/series/alpha", "chapter": "/c/1"}, {"series": "1001:/series/alpha", "chapter": "/c/2"}, {"series": "1001:/series/alpha", "chapter": "/c/3"}, {"series": "1001:/series/alpha", "chapter": "/c/4"}, {"series": "1001:/series/alpha", "chapter": "/c/5"}, {"series": "1001:/series/alpha", "chapter": "/c/6"}], "expect": {"rows": [{"series": "1001:/series/alpha", "done": 4, "target": 4}, {"series": "1001:/series/beta", "done": 0, "target": 4}], "skipped": [], "done": 4, "target": 8, "met": false}},
+      {"name": "not met even when the uncapped total adds up: 4 of one series don't cover 2 of another", "queue": [{"series": "1001:/series/alpha", "dailyCount": 2, "left": 10}, {"series": "1001:/series/beta", "dailyCount": 2, "left": 10}], "finishedToday": [{"series": "1001:/series/alpha", "chapter": "/c/1"}, {"series": "1001:/series/alpha", "chapter": "/c/2"}, {"series": "1001:/series/alpha", "chapter": "/c/3"}, {"series": "1001:/series/alpha", "chapter": "/c/4"}], "expect": {"rows": [{"series": "1001:/series/alpha", "done": 2, "target": 2}, {"series": "1001:/series/beta", "done": 0, "target": 2}], "skipped": [], "done": 2, "target": 4, "met": false}},
+      {"name": "met when every planned series reaches its count", "queue": [{"series": "1001:/series/alpha", "dailyCount": 4, "left": 10}, {"series": "1001:/series/beta", "dailyCount": 2, "left": 10}], "finishedToday": [{"series": "1001:/series/alpha", "chapter": "/c/1"}, {"series": "1001:/series/alpha", "chapter": "/c/2"}, {"series": "1001:/series/alpha", "chapter": "/c/3"}, {"series": "1001:/series/alpha", "chapter": "/c/4"}, {"series": "1001:/series/beta", "chapter": "/b/1"}, {"series": "1001:/series/beta", "chapter": "/b/2"}, {"series": "1001:/series/beta", "chapter": "/b/3"}], "expect": {"rows": [{"series": "1001:/series/alpha", "done": 4, "target": 4}, {"series": "1001:/series/beta", "done": 2, "target": 2}], "skipped": [], "done": 6, "target": 6, "met": true}},
+      {"name": "chapters outside the queue don't count", "queue": [{"series": "1001:/series/alpha", "dailyCount": 2, "left": 10}], "finishedToday": [{"series": "1001:/series/alpha", "chapter": "/c/1"}, {"series": "2002:/series/outside", "chapter": "/x/1"}, {"series": "2002:/series/outside", "chapter": "/x/2"}, {"series": "2002:/series/outside", "chapter": "/x/3"}, {"series": "2002:/series/outside", "chapter": "/x/4"}, {"series": "2002:/series/outside", "chapter": "/x/5"}], "expect": {"rows": [{"series": "1001:/series/alpha", "done": 1, "target": 2}], "skipped": [], "done": 1, "target": 2, "met": false}},
+      {"name": "a queued series without a count neither counts nor blocks", "queue": [{"series": "1001:/series/alpha", "dailyCount": 2, "left": 10}, {"series": "1001:/series/beta", "dailyCount": null, "left": 10}], "finishedToday": [{"series": "1001:/series/alpha", "chapter": "/c/1"}, {"series": "1001:/series/alpha", "chapter": "/c/2"}, {"series": "1001:/series/beta", "chapter": "/b/1"}, {"series": "1001:/series/beta", "chapter": "/b/2"}, {"series": "1001:/series/beta", "chapter": "/b/3"}], "expect": {"rows": [{"series": "1001:/series/alpha", "done": 2, "target": 2}], "skipped": [], "done": 2, "target": 2, "met": true}},
+      {"name": "a series with nothing left to read is skipped and leaves the total", "queue": [{"series": "1001:/series/alpha", "dailyCount": 3, "left": 0}, {"series": "1001:/series/beta", "dailyCount": 2, "left": 4}], "finishedToday": [{"series": "1001:/series/beta", "chapter": "/b/1"}, {"series": "1001:/series/beta", "chapter": "/b/2"}], "expect": {"rows": [{"series": "1001:/series/beta", "done": 2, "target": 2}], "skipped": ["1001:/series/alpha"], "done": 2, "target": 2, "met": true}},
+      {"name": "every planned series skipped: nothing planned, not met", "queue": [{"series": "1001:/series/alpha", "dailyCount": 3, "left": 0}, {"series": "1001:/series/beta", "dailyCount": 2, "left": 0}], "finishedToday": [], "expect": {"rows": [], "skipped": ["1001:/series/alpha", "1001:/series/beta"], "done": 0, "target": 0, "met": false}},
+      {"name": "fewer chapters left than the count: the target is what is left", "queue": [{"series": "1001:/series/alpha", "dailyCount": 4, "left": 1}, {"series": "1001:/series/beta", "dailyCount": 2, "left": 5}], "finishedToday": [], "expect": {"rows": [{"series": "1001:/series/alpha", "done": 0, "target": 1}, {"series": "1001:/series/beta", "done": 0, "target": 2}], "skipped": [], "done": 0, "target": 3, "met": false}},
+      {"name": "caught up during the day: the target stays what was read, the series is not skipped", "queue": [{"series": "1001:/series/alpha", "dailyCount": 4, "left": 0}], "finishedToday": [{"series": "1001:/series/alpha", "chapter": "/c/1"}, {"series": "1001:/series/alpha", "chapter": "/c/2"}], "expect": {"rows": [{"series": "1001:/series/alpha", "done": 2, "target": 2}], "skipped": [], "done": 2, "target": 2, "met": true}},
+      {"name": "a chapter finished twice today counts once", "queue": [{"series": "1001:/series/alpha", "dailyCount": 3, "left": 5}], "finishedToday": [{"series": "1001:/series/alpha", "chapter": "/c/1"}, {"series": "1001:/series/alpha", "chapter": "/c/1"}, {"series": "1001:/series/alpha", "chapter": "/c/2"}], "expect": {"rows": [{"series": "1001:/series/alpha", "done": 2, "target": 3}], "skipped": [], "done": 2, "target": 3, "met": false}},
+      {"name": "dailyCount below 1 is not planned; above 20 is read as 20", "queue": [{"series": "1001:/series/alpha", "dailyCount": 0, "left": 10}, {"series": "2002:/series/gamma", "dailyCount": -2, "left": 10}, {"series": "1001:/series/beta", "dailyCount": 25, "left": 100}], "finishedToday": [{"series": "1001:/series/alpha", "chapter": "/c/1"}, {"series": "1001:/series/beta", "chapter": "/b/1"}, {"series": "1001:/series/beta", "chapter": "/b/2"}, {"series": "1001:/series/beta", "chapter": "/b/3"}], "expect": {"rows": [{"series": "1001:/series/beta", "done": 3, "target": 20}], "skipped": [], "done": 3, "target": 20, "met": false}},
+      {"name": "rows follow the queue order, not the order chapters were read", "queue": [{"series": "2002:/series/gamma", "dailyCount": 1, "left": 10}, {"series": "1001:/series/alpha", "dailyCount": 1, "left": 10}, {"series": "1001:/series/beta", "dailyCount": 1, "left": 10}], "finishedToday": [{"series": "1001:/series/beta", "chapter": "/b/1"}, {"series": "1001:/series/alpha", "chapter": "/c/1"}, {"series": "2002:/series/gamma", "chapter": "/g/1"}], "expect": {"rows": [{"series": "2002:/series/gamma", "done": 1, "target": 1}, {"series": "1001:/series/alpha", "done": 1, "target": 1}, {"series": "1001:/series/beta", "done": 1, "target": 1}], "skipped": [], "done": 3, "target": 3, "met": true}},
+      {"name": "the same chapter URL in two series counts for each", "queue": [{"series": "1001:/series/alpha", "dailyCount": 1, "left": 10}, {"series": "1001:/series/beta", "dailyCount": 1, "left": 10}], "finishedToday": [{"series": "1001:/series/alpha", "chapter": "/chapter/1"}, {"series": "1001:/series/beta", "chapter": "/chapter/1"}], "expect": {"rows": [{"series": "1001:/series/alpha", "done": 1, "target": 1}, {"series": "1001:/series/beta", "done": 1, "target": 1}], "skipped": [], "done": 2, "target": 2, "met": true}}
+    ],
+    "streak": [
+      {"name": "no met days", "now": 1796821200000, "timeZone": "Europe/Berlin", "metDays": [], "expect": {"current": 0, "longest": 0}},
+      {"name": "met today only", "now": 1796821200000, "timeZone": "Europe/Berlin", "metDays": ["2026-12-09"], "expect": {"current": 1, "longest": 1}},
+      {"name": "today not met yet: the streak is alive through yesterday", "now": 1796821200000, "timeZone": "Europe/Berlin", "metDays": ["2026-12-07", "2026-12-08"], "expect": {"current": 2, "longest": 2}},
+      {"name": "today met extends it", "now": 1796821200000, "timeZone": "Europe/Berlin", "metDays": ["2026-12-07", "2026-12-08", "2026-12-09"], "expect": {"current": 3, "longest": 3}},
+      {"name": "yesterday missed: current is 0, longest keeps the old run", "now": 1796821200000, "timeZone": "Europe/Berlin", "metDays": ["2026-12-03", "2026-12-04", "2026-12-05", "2026-12-07"], "expect": {"current": 0, "longest": 3}},
+      {"name": "a gap splits runs; longest is the longer one", "now": 1796821200000, "timeZone": "Europe/Berlin", "metDays": ["2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13", "2026-11-14", "2026-12-08", "2026-12-09"], "expect": {"current": 2, "longest": 5}},
+      {"name": "current can be the longest", "now": 1796821200000, "timeZone": "Europe/Berlin", "metDays": ["2026-11-01", "2026-12-06", "2026-12-07", "2026-12-08"], "expect": {"current": 3, "longest": 3}},
+      {"name": "unsorted input with duplicates", "now": 1796821200000, "timeZone": "Europe/Berlin", "metDays": ["2026-12-09", "2026-12-07", "2026-12-08", "2026-12-08"], "expect": {"current": 3, "longest": 3}},
+      {"name": "days after today (another device's clock) are ignored", "now": 1796821200000, "timeZone": "Europe/Berlin", "metDays": ["2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11"], "expect": {"current": 2, "longest": 2}},
+      {"name": "local midnight just passed: yesterday's run is still alive", "now": 1796859000000, "timeZone": "Europe/Berlin", "metDays": ["2026-12-08", "2026-12-09"], "expect": {"current": 2, "longest": 2}},
+      {"name": "today is the local date: 23:30 in Los Angeles is already the 10th in UTC", "now": 1796887800000, "timeZone": "America/Los_Angeles", "metDays": ["2026-12-08"], "expect": {"current": 1, "longest": 1}},
+      {"name": "today is the local date: 00:30 in Tokyo is still the 9th in UTC", "now": 1796830200000, "timeZone": "Asia/Tokyo", "metDays": ["2026-12-08"], "expect": {"current": 0, "longest": 1}},
+      {"name": "over the year end", "now": 1798790400000, "timeZone": "Europe/Berlin", "metDays": ["2026-12-30", "2026-12-31", "2027-01-01"], "expect": {"current": 3, "longest": 3}},
+      {"name": "over a leap day", "now": 1835510400000, "timeZone": "Europe/Berlin", "metDays": ["2028-02-28", "2028-02-29", "2028-03-01"], "expect": {"current": 3, "longest": 3}},
+      {"name": "over a daylight-saving change (a 23-hour day)", "now": 1774864800000, "timeZone": "Europe/Berlin", "metDays": ["2026-03-28", "2026-03-29", "2026-03-30"], "expect": {"current": 3, "longest": 3}}
+    ],
+    "localDay": [
+      {"at": 1796857199999, "timeZone": "Europe/Berlin", "expect": "2026-12-09"},
+      {"at": 1796857200000, "timeZone": "Europe/Berlin", "expect": "2026-12-10"},
+      {"at": 1796887800000, "timeZone": "America/Los_Angeles", "expect": "2026-12-09"},
+      {"at": 1796830200000, "timeZone": "Asia/Tokyo", "expect": "2026-12-10"},
+      {"at": 1774738799999, "timeZone": "Europe/Berlin", "expect": "2026-03-28"},
+      {"at": 1774738800000, "timeZone": "Europe/Berlin", "expect": "2026-03-29"},
+      {"at": 1774821599999, "timeZone": "Europe/Berlin", "expect": "2026-03-29"},
+      {"at": 1774821600000, "timeZone": "Europe/Berlin", "expect": "2026-03-30"}
+    ],
+    "lockState": [
+      {"name": "lock off is open", "now": 1796821200000, "lockOn": false, "goalMet": true, "unlockedUntil": null, "inChapter": false, "expect": "open"},
+      {"name": "lock off is open even with an unlock left over", "now": 1796821200000, "lockOn": false, "goalMet": true, "unlockedUntil": 1796824800000, "inChapter": false, "expect": "open"},
+      {"name": "goal not met is open", "now": 1796821200000, "lockOn": true, "goalMet": false, "unlockedUntil": null, "inChapter": false, "expect": "open"},
+      {"name": "goal met, opening a chapter: locked", "now": 1796821200000, "lockOn": true, "goalMet": true, "unlockedUntil": null, "inChapter": false, "expect": "locked"},
+      {"name": "goal met mid-chapter: never locked in the middle of one", "now": 1796821200000, "lockOn": true, "goalMet": true, "unlockedUntil": null, "inChapter": true, "expect": "open"},
+      {"name": "a PIN unlock until midnight", "now": 1796821200000, "lockOn": true, "goalMet": true, "unlockedUntil": 1796857200000, "inChapter": false, "expect": "unlocked"},
+      {"name": "unlocked and mid-chapter shows unlocked", "now": 1796821200000, "lockOn": true, "goalMet": true, "unlockedUntil": 1796857200000, "inChapter": true, "expect": "unlocked"},
+      {"name": "unlockedUntil is exclusive: at that instant it locks again", "now": 1796821200000, "lockOn": true, "goalMet": true, "unlockedUntil": 1796821200000, "inChapter": false, "expect": "locked"},
+      {"name": "an unlock that has run out locks again", "now": 1796821200000, "lockOn": true, "goalMet": true, "unlockedUntil": 1796821199999, "inChapter": false, "expect": "locked"},
+      {"name": "after midnight the new day's goal is not met: open, stale unlock ignored", "now": 1796821200000, "lockOn": true, "goalMet": false, "unlockedUntil": 1796771200000, "inChapter": false, "expect": "open"}
+    ],
+    "unlockUntil": [
+      {"name": "the next local midnight", "now": 1796821200000, "timeZone": "Europe/Berlin", "expect": 1796857200000},
+      {"name": "at midnight exactly, the following one", "now": 1796857200000, "timeZone": "Europe/Berlin", "expect": 1796943600000},
+      {"name": "a minute before midnight in Los Angeles", "now": 1796889540000, "timeZone": "America/Los_Angeles", "expect": 1796889600000},
+      {"name": "spring forward: a 23-hour day", "now": 1774771200000, "timeZone": "Europe/Berlin", "expect": 1774821600000},
+      {"name": "fall back: a 25-hour day", "now": 1792918800000, "timeZone": "Europe/Berlin", "expect": 1792969200000}
+    ],
+    "pinReset": [
+      {"name": "just asked", "requestedAt": 1796821200000, "now": 1796821200000, "expect": {"readyAt": 1796907600000, "ready": false, "remainingMs": 86400000}},
+      {"name": "one millisecond to go", "requestedAt": 1796821200000, "now": 1796907599999, "expect": {"readyAt": 1796907600000, "ready": false, "remainingMs": 1}},
+      {"name": "ready at exactly 24 hours", "requestedAt": 1796821200000, "now": 1796907600000, "expect": {"readyAt": 1796907600000, "ready": true, "remainingMs": 0}},
+      {"name": "still ready later", "requestedAt": 1796821200000, "now": 1797080400000, "expect": {"readyAt": 1796907600000, "ready": true, "remainingMs": 0}},
+      {"name": "24 hours, not the same clock time, over a daylight-saving change", "requestedAt": 1774695600000, "now": 1774782000000, "expect": {"readyAt": 1774782000000, "ready": true, "remainingMs": 0}},
+      {"name": "a clock set back before the request still waits the full 24 hours", "requestedAt": 1796821200000, "now": 1796817600000, "expect": {"readyAt": 1796907600000, "ready": false, "remainingMs": 86400000}}
+    ],
+    "pinValid": [
+      ["1234", true],
+      ["0000", true],
+      ["12345", true],
+      ["123456", true],
+      ["123", false],
+      ["1234567", false],
+      ["12a4", false],
+      ["12 34", false],
+      ["", false],
+      ["\u0661\u0662\u0663\u0664", false],
+      ["\uff11\uff12\uff13\uff14", false]
+    ],
+    "dailyCount": [
+      [null, null],
+      [0, null],
+      [-3, null],
+      [1, 1],
+      [7, 7],
+      [20, 20],
+      [21, 20],
+      [999, 20]
     ]
   }
 }

@@ -16,8 +16,10 @@ import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.ui.history.HistoryTab
 import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import kotlinx.coroutines.flow.MutableStateFlow
+import mihon.feature.media.ui.MediaMode
 import mihon.feature.media.ui.MediaTabHost
 import mihon.feature.media.ui.recents.MediaRecentsScreen
+import mihon.feature.novels.ui.NovelRecentsScreen
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.roundedfilled.Schedule
 import tachiyomi.i18n.MR
@@ -59,7 +61,11 @@ data object RecentsTab : Tab {
             manga = { MangaContent() },
             media = { mode ->
                 val current by segment.collectAsState()
-                MediaRecentsScreen(mode, current == Segment.Updates) { segment.value = Segment.entries[it] }
+                if (mode == MediaMode.NOVELS) {
+                    NovelRecentsScreen(current == Segment.Updates) { segment.value = Segment.entries[it] }
+                } else {
+                    MediaRecentsScreen(mode, current == Segment.Updates) { segment.value = Segment.entries[it] }
+                }
             },
         )
     }

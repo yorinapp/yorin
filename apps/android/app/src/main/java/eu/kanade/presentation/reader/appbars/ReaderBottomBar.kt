@@ -37,6 +37,8 @@ fun ReaderBottomBar(
     autoScrolling: Boolean?,
     onToggleAutoScroll: () -> Unit,
     modifier: Modifier = Modifier,
+    showRotationLock: Boolean = true,
+    showCrop: Boolean = true,
 ) {
     Row(
         modifier = modifier
@@ -51,18 +53,26 @@ fun ReaderBottomBar(
             )
         }
 
-        IconButton(onClick = onClickOrientation) {
-            Icon(
-                imageVector = orientation.icon,
-                contentDescription = stringResource(MR.strings.rotation_type),
-            )
+        if (showRotationLock) {
+            IconButton(onClick = onClickOrientation) {
+                Icon(
+                    imageVector = orientation.icon,
+                    contentDescription = stringResource(MR.strings.rotation_type),
+                )
+            }
         }
 
-        IconButton(onClick = onClickCropBorder) {
-            Icon(
-                imageVector = if (cropEnabled) MaterialSymbols.Rounded.Crop else CustomMaterialSymbols.Rounded.CropOff,
-                contentDescription = stringResource(MR.strings.pref_crop_borders),
-            )
+        if (showCrop) {
+            IconButton(onClick = onClickCropBorder) {
+                Icon(
+                    imageVector = if (cropEnabled) {
+                        MaterialSymbols.Rounded.Crop
+                    } else {
+                        CustomMaterialSymbols.Rounded.CropOff
+                    },
+                    contentDescription = stringResource(MR.strings.pref_crop_borders),
+                )
+            }
         }
 
         if (autoScrolling != null) {

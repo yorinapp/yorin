@@ -45,18 +45,49 @@ class ManageSourcesModelTest {
     }
 
     @Test
-    fun `long sections fold until expanded, broken rows first, then by title`() {
-        val many = (1..12).map { ext("ext$it") } + ext("zz").copy(problem = "Not loaded")
-        val folded = ManageSourcesGrouping.build(many, ManageTab.MANGA).single { it.section == ManageSection.INSTALLED }
-        folded.items.size shouldBe ManageSourcesGrouping.FOLDED_ROWS
-        folded.total shouldBe 13
-        folded.hidden shouldBe 8
-        folded.items.first().title shouldBe "zz"
-        folded.items[1].title shouldBe "ext1"
-
-        val open = ManageSourcesGrouping.build(many, ManageTab.MANGA, expanded = setOf(ManageSection.INSTALLED))
+    fun `installed rows group by repository, long groups start collapsed, broken rows first`() {
+        val many = (1..12).map { ext("a$it") } + ext("zz").copy(problem = "Not loaded")
+        val few = (1..3).map { ext("b$it", repo = storeB) }
+        val items = many + few + repo(storeA, "Store A") + repo(storeB, "Beta") + ext("loose", repo = null)
+        val installed = ManageSourcesGrouping.build(items, ManageTab.MANGA)
             .single { it.section == ManageSection.INSTALLED }
-        open.items.size shouldBe 13
+        installed.groupHeaders shouldBe true
+        installed.folds shouldBe false
+        installed.groups.map { it.repoTitle } shouldBe listOf("Beta", "Store A", null)
+        installed.groups.map { it.total } shouldBe listOf(3, 13, 1)
+        installed.groups[1].collapsed shouldBe true
+        installed.items.size shouldBe 4
+
+        val opened = ManageSourcesGrouping.build(items, ManageTab.MANGA, toggledGroups = setOf(storeA.key))
+            .single { it.section == ManageSection.INSTALLED }.groups[1]
+        opened.items.first().title shouldBe "zz"
+        opened.items[1].title shouldBe "a1"
+    }
+
+    @Test
+    fun `a lone short group shows no header, other sections still fold as a whole`() {
+        val items = (1..3).map { ext("e$it") } + (1..12).map { repo(ManagedRef.JsRepo("https://r$it.example"), "R$it") }
+        val sections = ManageSourcesGrouping.build(items, ManageTab.MANGA)
+        sections.single { it.section == ManageSection.INSTALLED }.groupHeaders shouldBe false
+        val repos = sections.single { it.section == ManageSection.REPOSITORIES }
+        repos.folds shouldBe true
+        repos.items.size shouldBe ManageSourcesGrouping.FOLDED_ROWS
+    }
+
+    @Test
+    fun `a lone short group stays open even if it was collapsed, a missing repository is named by its host`() {
+        val items = (1..3).map { ext("b$it", repo = storeB) }
+        val installed = ManageSourcesGrouping.build(items, ManageTab.MANGA, toggledGroups = setOf(storeB.key))
+            .single { it.section == ManageSection.INSTALLED }
+        installed.items.size shouldBe 3
+        installed.groups.single().repoTitle shouldBe "b.example"
+    }
+
+    @Test
+    fun `a search shows no Show less`() {
+        val items = (1..12).map { repo(ManagedRef.JsRepo("https://r$it.example"), "R$it") }
+        ManageSourcesGrouping.build(items, ManageTab.MANGA, query = "R", expanded = setOf(ManageSection.REPOSITORIES))
+            .single().folds shouldBe false
     }
 
     @Test

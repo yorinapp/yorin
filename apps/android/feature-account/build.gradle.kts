@@ -36,10 +36,14 @@ if (accountUrl.isEmpty() || accountKey.isEmpty()) {
     )
 }
 
+// Yorin Nightly signs in through its own link scheme, so the regular app is never offered its redirects
+val linkScheme = if (providers.gradleProperty("yorin.nightly").orNull?.toBoolean() == true) "yorinnightly" else "yorin"
+
 android {
     namespace = "yorin.account"
 
     defaultConfig {
+        buildConfigField("String", "YORIN_LINK_SCHEME", "\"$linkScheme\"")
         buildConfigField("String", "YORIN_ACCOUNT_URL", "\"$accountUrl\"")
         buildConfigField("String", "YORIN_ACCOUNT_KEY", "\"$accountKey\"")
     }

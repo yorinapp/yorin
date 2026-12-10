@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.util.fastAll
@@ -26,6 +27,7 @@ import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.manga.components.MangaBottomActionMenu
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.ui.recents.LocalRecentsHeader
+import eu.kanade.tachiyomi.ui.updates.UpdatesGroup
 import eu.kanade.tachiyomi.ui.updates.UpdatesItem
 import eu.kanade.tachiyomi.ui.updates.UpdatesViewModel
 import kotlinx.coroutines.delay
@@ -63,6 +65,7 @@ fun UpdateScreen(
     onMultiMarkAsReadClicked: (List<UpdatesItem>, read: Boolean) -> Unit,
     onMultiDeleteClicked: (List<UpdatesItem>) -> Unit,
     onUpdateSelected: (UpdatesItem, Boolean, Boolean) -> Unit,
+    onUpdateGroupSelected: (UpdatesGroup, Boolean) -> Unit,
     onOpenChapter: (UpdatesItem) -> Unit,
     onFilterClicked: () -> Unit,
     hasActiveFilters: Boolean,
@@ -72,6 +75,8 @@ fun UpdateScreen(
     }
 
     val scope = rememberCoroutineScope()
+    // The keys here are the rows flipped from the collapse default, as iOS' `toggled`
+    var toggledGroups by rememberSaveable(state.grouping, state.collapseGrouped) { mutableStateOf(emptySet<String>()) }
 
     Scaffold(
         topBarScrollBehavior = tabRootScrollBehavior(),
@@ -147,6 +152,13 @@ fun UpdateScreen(
                                 uiModels = state.getUiModel(),
                                 selectionMode = state.selectionMode,
                                 onUpdateSelected = onUpdateSelected,
+                                onUpdateGroupSelected = onUpdateGroupSelected,
+                                collapseGrouped = state.collapseGrouped,
+                                toggledGroups = toggledGroups,
+                                onToggleGroup = { key ->
+                                    toggledGroups =
+                                        if (key in toggledGroups) toggledGroups - key else toggledGroups + key
+                                },
                                 onClickCover = onClickCover,
                                 onClickUpdate = onOpenChapter,
                                 onDownloadChapter = onDownloadChapter,
@@ -259,5 +271,5 @@ private fun UpdatesBottomBar(
 
 sealed interface UpdatesUiModel {
     data class Header(val date: LocalDate) : UpdatesUiModel
-    data class Item(val item: UpdatesItem) : UpdatesUiModel
+    data class Item(val group: UpdatesGroup) : UpdatesUiModel
 }

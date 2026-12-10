@@ -1,0 +1,39 @@
+import kotlin.Boolean;
+
+CREATE TABLE novel_track(
+    _id INTEGER NOT NULL PRIMARY KEY,
+    novel_id INTEGER NOT NULL REFERENCES novel(_id) ON DELETE CASCADE,
+    tracker_id INTEGER NOT NULL,
+    remote_id INTEGER NOT NULL DEFAULT 0,
+    library_id INTEGER,
+    title TEXT NOT NULL DEFAULT '',
+    last_chapter_read REAL NOT NULL DEFAULT 0,
+    total_chapters INTEGER NOT NULL DEFAULT 0,
+    status INTEGER NOT NULL DEFAULT 0,
+    score REAL NOT NULL DEFAULT 0,
+    remote_url TEXT NOT NULL DEFAULT '',
+    start_date INTEGER NOT NULL DEFAULT 0,
+    finish_date INTEGER NOT NULL DEFAULT 0,
+    private INTEGER AS Boolean NOT NULL DEFAULT 0,
+    UNIQUE(novel_id, tracker_id) ON CONFLICT REPLACE
+);
+
+getByNovelId:
+SELECT *
+FROM novel_track
+WHERE novel_id = :novelId
+ORDER BY tracker_id;
+
+insert:
+INSERT INTO novel_track(
+    novel_id, tracker_id, remote_id, library_id, title, last_chapter_read, total_chapters, status, score, remote_url,
+    start_date, finish_date, private
+)
+VALUES (
+    :novelId, :trackerId, :remoteId, :libraryId, :title, :lastChapterRead, :totalChapters, :status, :score,
+    :remoteUrl, :startDate, :finishDate, :private
+);
+
+delete:
+DELETE FROM novel_track
+WHERE novel_id = :novelId AND tracker_id = :trackerId;

@@ -21,3 +21,4 @@ crates/yorin-media-src/src/media-prelude.js
 crates/yorin-sync/tests/fixtures/
 # crypto-js, bundled byte for byte (its SHA-256 is pinned).
 crates/yorin-nuvio/src/vendor/
+crates/*/permissions/schemas/

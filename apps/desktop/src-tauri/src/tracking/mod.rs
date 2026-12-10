@@ -327,6 +327,7 @@ impl TrackingState {
     pub fn kind(&self, owner: Owner, local_id: i64) -> Option<Kind> {
         match owner {
             Owner::Manga => Some(Kind::Manga),
+            Owner::Novel => Some(Kind::Novel),
             Owner::Media => self
                 .conn()
                 .query_row("SELECT kind FROM media WHERE _id = ?1", [local_id], |r| {
@@ -344,10 +345,51 @@ impl TrackingState {
             .into_iter()
             .filter_map(|r| TrackerId::from_id(r.tracker_id).map(|t| (t, r)))
             .filter(|(t, _)| t.allows(kind))
+            .map(|(t, mut r)| {
+                self.fit_total(owner, local_id, t, &mut r);
+                (t, r)
+            })
             .collect();
-        let order = TrackerId::for_kind(kind);
+        let order = self.order(owner, local_id, kind);
         out.sort_by_key(|(t, _)| order.iter().position(|o| o == t));
         out
+    }
+
+    /// The trackers a title uses, in display order: a book (`novel.kind` 2: EPUB, PDF, OPDS, Gutenberg, local) puts
+    /// Hardcover first, every other novel keeps AniList first.
+    pub fn order(&self, owner: Owner, local_id: i64, kind: Kind) -> Vec<TrackerId> {
+        let mut order = TrackerId::for_kind(kind).to_vec();
+        if owner == Owner::Novel {
+            let book = self
+                .conn()
+                .query_row("SELECT kind FROM novel WHERE _id = ?1", [local_id], |r| {
+                    r.get::<_, i64>(0)
+                })
+                .map(|k| k == 2)
+                .unwrap_or(false);
+            if book {
+                order.sort_by_key(|t| *t != TrackerId::Hardcover);
+            }
+        }
+        order
+    }
+
+    /// Hardcover counts pages, not chapters, so its `total` is the book's own chapter count (what `progress` is
+    /// measured in); the tracker module turns the fraction into pages. Other trackers keep their own totals.
+    pub fn fit_total(&self, owner: Owner, local_id: i64, t: TrackerId, row: &mut TrackRow) {
+        if t == TrackerId::Hardcover && owner == Owner::Novel {
+            row.total = self.novel_chapter_count(local_id);
+        }
+    }
+
+    pub fn novel_chapter_count(&self, novel_id: i64) -> i64 {
+        self.conn()
+            .query_row(
+                "SELECT COUNT(*) FROM novel_chapter WHERE novel_id = ?1",
+                [novel_id],
+                |r| r.get(0),
+            )
+            .unwrap_or(0)
     }
 
     fn mark(&self, owner: Owner, local_id: i64, t: TrackerId, f: impl FnOnce(&mut StateRow)) {
@@ -441,7 +483,8 @@ impl TrackingState {
     /// Sends one queued or failed link again now (the Retry button, and the retry loop).
     pub async fn retry(&self, owner: Owner, local_id: i64, t: TrackerId) -> Option<TrackError> {
         let kind = self.kind(owner, local_id)?;
-        let row = tdb::track(&self.conn(), owner, local_id, t.id()).ok().flatten()?;
+        let mut row = tdb::track(&self.conn(), owner, local_id, t.id()).ok().flatten()?;
+        self.fit_total(owner, local_id, t, &mut row);
         let previous = tdb::state(&self.conn(), owner, local_id, t.id())
             .ok()
             .flatten()
@@ -490,7 +533,7 @@ impl TrackingState {
             }
             let entry = row_to_entry(&row);
             let next = match kind {
-                Kind::Manga => rules::manga_progressed(&entry, progress, now),
+                Kind::Manga | Kind::Novel => rules::manga_progressed(&entry, progress, now),
                 Kind::Anime => rules::anime_after_watching(&entry, progress as i64, airing, now),
                 Kind::Tv => rules::tv_after_watching(&entry, progress as i64, now),
                 Kind::Movie => {
@@ -502,7 +545,7 @@ impl TrackingState {
             };
             let Some(next) = next else { continue };
             completed |= next.status == model::WatchStatus::Completed.stored()
-                || (kind == Kind::Manga && next.status == model::manga_status::completed(t));
+                || (kind.reads() && next.status == model::manga_status::completed(t));
             previous.push(row.clone());
             match self
                 .send(owner, local_id, kind, t, entry_to_row(&next), Some(row))
@@ -572,6 +615,7 @@ fn tdb_title(conn: &yorin_db::rusqlite::Connection, owner: Owner, local_id: i64)
     let sql = match owner {
         Owner::Manga => "SELECT title FROM mangas WHERE _id = ?1",
         Owner::Media => "SELECT title FROM media WHERE _id = ?1",
+        Owner::Novel => "SELECT title FROM novel WHERE _id = ?1",
     };
     conn.query_row(sql, [local_id], |r| r.get(0)).unwrap_or_default()
 }
@@ -597,6 +641,36 @@ pub fn chapter_read<R: Runtime>(app: &AppHandle<R>, chapter_id: i64) {
             .await
         {
             let _ = app.emit(EVENT_TOAST, toast);
+        }
+        let _ = app.emit(EVENT_CHANGED, ());
+    });
+}
+
+/// Called by the novel reader (and "mark read") when chapters are finished: each novel moves forward to the furthest
+/// numbered chapter among them. Runs in the background and emits a toast.
+pub fn novel_chapters_read<R: Runtime>(app: &AppHandle<R>, chapter_ids: Vec<i64>) {
+    let Some(state) = app.try_state::<Arc<TrackingState>>() else {
+        return;
+    };
+    let state = state.inner().clone();
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let mut furthest: HashMap<i64, f64> = HashMap::new();
+        {
+            let conn = state.conn();
+            for id in chapter_ids {
+                if let Ok(Some(ch)) = yorin_db::novels::chapter(&conn, id) {
+                    if ch.number > 0.0 {
+                        let e = furthest.entry(ch.novel_id).or_insert(0.0);
+                        *e = e.max(ch.number);
+                    }
+                }
+            }
+        }
+        for (novel_id, number) in furthest {
+            if let Some(toast) = state.on_progress(Owner::Novel, novel_id, number, None).await {
+                let _ = app.emit(EVENT_TOAST, toast);
+            }
         }
         let _ = app.emit(EVENT_CHANGED, ());
     });
@@ -636,7 +710,7 @@ pub fn episode_watched<R: Runtime>(app: &AppHandle<R>, episode_id: i64) {
             Kind::Anime => rules::tracker_episode(number, 0).map(|n| n as f64),
             Kind::Tv => rules::tv_code::of(number, season).map(|c| c as f64),
             Kind::Movie => Some(1.0),
-            Kind::Manga => None,
+            Kind::Manga | Kind::Novel => None,
         };
         let Some(progress) = progress else { return };
         // SAnime status 1 = ongoing (still airing): never completed by the last known episode.

@@ -25,6 +25,7 @@ export const modes: { id: ModeId; label: string; short: string; verb: string; no
   { id: 'manga', label: 'Manga', short: 'Manga', verb: 'Reading', noun: 'chapters' },
   { id: 'anime', label: 'Anime', short: 'Anime', verb: 'Watching', noun: 'episodes' },
   { id: 'movies', label: 'Movies & TV', short: 'Movies & TV', verb: 'Watching', noun: 'episodes' },
+  { id: 'novels', label: 'Novels', short: 'Novels', verb: 'Reading', noun: 'chapters' },
 ];
 
 export function modeInfo(id: ModeId) {
@@ -39,7 +40,9 @@ export function sectionFor(pathname: string): SectionId | null {
   if (pathname === '/') return 'home';
   if (pathname.startsWith('/settings')) return 'settings';
   if (pathname.startsWith('/friends')) return 'friends';
-  if (pathname.startsWith('/title') || pathname.startsWith('/manga')) return 'library';
+  if (pathname.startsWith('/title') || pathname.startsWith('/manga') || pathname.startsWith('/novel/')) {
+    return 'library';
+  }
   const sub = subsections.find((s) => pathname.startsWith(s.href));
   if (sub) return sub.id;
   return sections.find((s) => s.href !== '/' && pathname.startsWith(s.href))?.id ?? null;
@@ -47,5 +50,5 @@ export function sectionFor(pathname: string): SectionId | null {
 
 /** Pages that show one mode's item (a title, a manga, a source's catalogue) and make no sense after a switch. */
 export function leavesOnModeSwitch(pathname: string): boolean {
-  return /^\/(title|manga)\//.test(pathname) || /^\/sources\/[^/]+/.test(pathname);
+  return /^\/(title|manga|novel)\//.test(pathname) || /^\/sources\/[^/]+/.test(pathname);
 }

@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "browser-mode",
+  "description": "The hidden web views of browser mode (docs/NOVELS_PLAN.md): pages of real sites may call one command, which hands an answer to the request that owns a random one-shot token. Nothing else is reachable from them.",
+  "windows": ["browser-*"],
+  "remote": {
+    "urls": ["https://*", "http://*", "https://*:*", "http://*:*"]
+  },
+  "permissions": ["yorin-browser-bridge:allow-result"]
+}

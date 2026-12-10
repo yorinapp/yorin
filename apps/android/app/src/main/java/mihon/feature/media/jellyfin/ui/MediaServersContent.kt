@@ -202,15 +202,21 @@ const val SERVER_KIND_SUWAYOMI = 3
  * Suwayomi: [SuwayomiAddForm].
  */
 @Composable
-fun AddServerSheet(onDismissRequest: () -> Unit, startKind: Int = 0) {
+fun AddServerSheet(
+    onDismissRequest: () -> Unit,
+    startKind: Int = 0,
+    startAddress: String = "",
+    startName: String = "",
+    startUsername: String = "",
+) {
     val context = LocalContext.current
     val servers = context.appGraph.jellyfinServers
     val shares = context.appGraph.shares
     val scope = rememberCoroutineScope()
     // 0 Jellyfin / Emby, 1 WebDAV, 2 SMB, 3 Suwayomi.
     var kind by rememberSaveable { mutableStateOf(startKind) }
-    var address by remember { mutableStateOf("") }
-    var username by remember { mutableStateOf("") }
+    var address by remember { mutableStateOf(startAddress) }
+    var username by remember { mutableStateOf(startUsername) }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -259,7 +265,12 @@ fun AddServerSheet(onDismissRequest: () -> Unit, startKind: Int = 0) {
                 onSelect = { kind = it },
             )
             if (kind == SERVER_KIND_SUWAYOMI) {
-                SuwayomiAddForm(onAdded = onDismissRequest)
+                SuwayomiAddForm(
+                    onAdded = onDismissRequest,
+                    startAddress = startAddress,
+                    startName = startName,
+                    startUsername = startUsername,
+                )
                 return@Column
             }
             Text(

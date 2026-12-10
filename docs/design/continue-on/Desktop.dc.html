@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desktop Home with Continue on</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0A1C}
+@keyframes yPulse{0%,100%{opacity:1}50%{opacity:.35}}
+</style>
+</helmet>
+<div style="min-height: 900px; font-family: Outfit, system-ui, sans-serif; background: #0B0A1C; color: #F3EAD3; display: flex; flex-wrap: wrap">
+  <nav aria-label="Sections" style="flex: 1 1 220px; max-width: 240px; box-sizing: border-box; padding: 28px 16px; background: #13122C; display: flex; flex-direction: column; gap: 4px; font-size: 15px">
+    <div style="font-size: 22px; font-weight: 700; padding: 0 12px 18px">Yorin</div>
+    <a href="#" style="padding: 10px 12px; border-radius: 10px; background: #1E1F55; color: #F3EAD3; text-decoration: none; font-weight: 600">Home</a>
+    <a href="#" style="padding: 10px 12px; color: #C9C2D9; text-decoration: none">Manga</a>
+    <a href="#" style="padding: 10px 12px; color: #C9C2D9; text-decoration: none">Anime</a>
+    <a href="#" style="padding: 10px 12px; color: #C9C2D9; text-decoration: none">Movies &amp; TV</a>
+    <a href="#" style="padding: 10px 12px; color: #C9C2D9; text-decoration: none">Novels</a>
+    <a href="#" style="padding: 10px 12px; color: #C9C2D9; text-decoration: none">Library</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 32px 40px; display: flex; flex-direction: column; gap: 18px">
+    <div style="display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap">
+      <h1 style="margin: 0; font-size: 28px; font-weight: 700">Continue on</h1>
+      <span style="font-size: 15px; color: #C9C2D9">From your other devices</span>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px">
+      <sc-for list="{{cards}}" as="c" hint-placeholder-count="3">
+        <div style="position: relative; background: #1E1F55; border-radius: 16px; padding: 16px; display: flex; gap: 16px; align-items: center; outline: {{c.outline}}; outline-offset: 2px">
+          <div style="width: 72px; height: 104px; border-radius: 10px; flex: none; background: {{c.cover}}"></div>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; padding-right: 28px">
+            <div style="display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: {{c.eyebrowColor}}">
+              <sc-if value="{{c.playing}}" hint-placeholder-val="{{ true }}">
+                <span style="width: 8px; height: 8px; border-radius: 50%; background: #FFC27A; animation: yPulse 1.6s ease-in-out infinite"></span>
+              </sc-if>
+              <span>{{c.eyebrow}}</span>
+            </div>
+            <div style="font-size: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.title}}</div>
+            <div style="font-size: 14px; color: #C9C2D9">{{c.detail}}</div>
+            <div style="height: 4px; border-radius: 2px; background: #34356F; margin-top: 6px">
+              <div style="height: 4px; border-radius: 2px; background: {{c.accent}}; width: {{c.pct}}"></div>
+            </div>
+          </div>
+          <button aria-label="Hide" style="position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #C9C2D9; display: flex; align-items: center; justify-content: center; cursor: pointer">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+          </button>
+        </div>
+      </sc-for>
+    </div>
+
+    <h2 style="margin: 18px 0 0; font-size: 22px; font-weight: 700">Up next</h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px">
+      <div style="aspect-ratio: 2 / 3; border-radius: 12px; background: #2C3A6F"></div>
+      <div style="aspect-ratio: 2 / 3; border-radius: 12px; background: #5A2F55"></div>
+      <div style="aspect-ratio: 2 / 3; border-radius: 12px; background: #2F5A55"></div>
+      <div style="aspect-ratio: 2 / 3; border-radius: 12px; background: #5A4A2F"></div>
+      <div style="aspect-ratio: 2 / 3; border-radius: 12px; background: #3A2F5A"></div>
+      <div style="aspect-ratio: 2 / 3; border-radius: 12px; background: #2F3A5A"></div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      cards: [
+        { playing: true, eyebrow: 'Watching now on iPhone', eyebrowColor: '#FFC27A', title: 'Frieren: Beyond Journey’s End', detail: 'S1 E4 · 23:41 of 24:10', pct: '96%', accent: '#8B7CFF', cover: '#3E6A8A', outline: '2px solid #FFC27A' },
+        { playing: false, eyebrow: 'iPad · 2 h ago', eyebrowColor: '#C9C2D9', title: 'Dungeon Meshi', detail: 'Ch. 42 · page 14 of 31', pct: '45%', accent: '#FF5FA2', cover: '#8A5A3E', outline: 'none' },
+        { playing: false, eyebrow: 'Living room TV · yesterday', eyebrowColor: '#C9C2D9', title: 'Dune: Part Two', detail: 'Continue from 1:12:05', pct: '43%', accent: '#4FD1C5', cover: '#7A5A2E', outline: 'none' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -59,7 +59,7 @@ internal fun BasePreferenceWidget(
         if (icon != null) {
             Box(
                 modifier = Modifier
-                    .padding(start = PrefsHorizontalPadding, end = 8.dp)
+                    .padding(start = PrefsHorizontalPadding, end = 0.dp)
                     .alpha(contentAlpha),
                 content = { icon() },
             )

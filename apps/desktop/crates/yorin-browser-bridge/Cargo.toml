@@ -1,0 +1,18 @@
+[package]
+name = "yorin-browser-bridge"
+description = "The one Tauri command pages in browser-mode windows may call: hand the answer of one in-page request back, for a one-shot token. Its permission is granted only to windows labelled browser-* (src-tauri/capabilities/browser.json)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+links = "yorin-browser-bridge"
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }
+
+[dependencies]
+tauri = { version = "2" }
+yorin-novel = { path = "../yorin-novel" }
+
+[lints]
+workspace = true

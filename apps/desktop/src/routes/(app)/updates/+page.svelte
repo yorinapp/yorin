@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import MediaUpdates from '$lib/media/MediaUpdates.svelte';
+  import NovelFeed from '$lib/novels/NovelFeed.svelte';
   import type { MediaMode } from '$lib/media/api';
   import { settings } from '$lib/settings/settings.svelte';
   import { goto } from '$app/navigation';
@@ -16,13 +17,14 @@
   import { gridNav } from '$lib/ds/components/gridnav';
   import Page from '$lib/components/Page.svelte';
   import Cover from '$lib/manga/Cover.svelte';
-  import { groupByDay } from '$lib/manga/days';
+  import { groupUpdates, sectionChapters, type UpdateRow } from '$lib/manga/updateGrouping';
+  import UpdatesOptionsSheet from '$lib/manga/UpdatesOptionsSheet.svelte';
   import { ago, clock, plural } from '$lib/manga/format';
   import { mangaHref, readerHref, updateJob } from '$lib/manga/stores.svelte';
   import { ui } from '$lib/stores/ui.svelte';
   import { libraryTitle } from '$lib/tracking/titles';
 
-  /** New chapters from your library, grouped by day, with the library update and its progress. */
+  /** New chapters from your library, grouped by day and (Options) per title, with the library update and its progress. */
   const PAGE = 80;
   let rows = $state<UpdateEntry[] | null>(null);
   let more = $state(false);
@@ -103,16 +105,93 @@
     }
   }
 
-  const groups = $derived(groupByDay(rows ?? [], (u) => u.dateFetch));
+  const groups = $derived(groupUpdates(rows ?? [], settings.value.groupChaptersUpdates));
+  const collapse = $derived(settings.value.collapseGroupedUpdates);
+  let optionsOpen = $state(false);
+  let expanded = $state<Record<string, boolean>>({});
   const p = $derived(updateJob.progress);
   const running = $derived(!!p?.running);
 </script>
 
-{#if settings.value.mode !== 'manga'}
+{#snippet entry(u: UpdateEntry, sub: boolean, row?: UpdateRow<UpdateEntry>)}
+  <div
+    class="row"
+    class:sub
+    class:read={u.read}
+    use:contextMenu={[
+      {
+        label: 'Read',
+        icon: 'manga',
+        run: () => void goto(readerHref(u.mangaId, u.chapterId)),
+      },
+      { label: 'Open title', icon: 'forward', run: () => void goto(mangaHref(u.mangaId)) },
+      { separator: true },
+      {
+        label: u.read ? 'Mark unread' : 'Mark read',
+        icon: 'check-circle',
+        run: () => void setRead(u, !u.read),
+      },
+      {
+        label: u.bookmark ? 'Remove bookmark' : 'Bookmark',
+        icon: 'bookmark',
+        run: () => void setBookmark(u, !u.bookmark),
+      },
+    ]}
+  >
+    <a class="hit" href={mangaHref(u.mangaId)} data-grid-item>
+      <span class="thumb">
+        <Cover src={u.thumbnailUrl} seed={String(u.mangaId)} title={libraryTitle(u.mangaTitle, 'manga')} />
+      </span>
+      <span class="main">
+        <span class="name">{libraryTitle(u.mangaTitle, 'manga')}</span>
+        <span class="label">
+          {#if !u.read}<i class="dot"></i>{/if}{u.chapterName}{#if u.scanlator}<span class="sep">
+              ·
+            </span>{u.scanlator}{/if}{#if u.lastPageRead > 0 && !u.read}<span class="sep"> · </span>Page {u.lastPageRead +
+              1}{/if}
+        </span>
+        {#if row && row.rest.length && collapse}
+          <button
+            type="button"
+            class="more-chs"
+            aria-expanded={!!expanded[row.key]}
+            onclick={(e) => {
+              e.preventDefault();
+              expanded[row.key] = !expanded[row.key];
+            }}
+          >
+            {expanded[row.key] ? 'Show less' : `and ${row.rest.length} more`}
+          </button>
+        {/if}
+      </span>
+    </a>
+    {#if u.bookmark}<span class="bm"><Icon name="bookmark" size={14} fill /></span>{/if}
+    <span class="when tabular">{clock(u.dateFetch)}</span>
+    <span class="acts">
+      <IconButton
+        icon={u.read ? 'circle-x' : 'check-circle'}
+        label={u.read ? 'Mark unread' : 'Mark read'}
+        size="sm"
+        onclick={() => setRead(u, !u.read)}
+      />
+    </span>
+    <IconButton
+      icon="manga"
+      label="Read"
+      variant="filled"
+      onclick={() => goto(readerHref(u.mangaId, u.chapterId))}
+    />
+  </div>
+{/snippet}
+
+{#if settings.value.mode === 'novels'}
+  <NovelFeed kind="updates" />
+{:else if settings.value.mode !== 'manga'}
   <MediaUpdates mode={settings.value.mode as MediaMode} />
 {:else}
   <Page title="Updates" eyebrow="Manga" subtitle="New chapters from your library">
     {#snippet actions()}
+      <IconButton icon="sliders" label="Updates options" onclick={() => (optionsOpen = true)} />
       <!-- Like the phone, an update checks only the titles that are due (Settings › Library › Global update);
          "Update everything" is for when every title should be checked now. -->
       <Button
@@ -208,75 +287,18 @@
           <section>
             <div class="gh">
               <h2 class="t-overline">{g.label}</h2>
-              {#if g.items.some((u) => !u.read)}
-                <button type="button" class="link" onclick={() => markGroupRead(g.items)}>
+              {#if sectionChapters(g).some((u) => !u.read)}
+                <button type="button" class="link" onclick={() => markGroupRead(sectionChapters(g))}>
                   Mark all read
                 </button>
               {/if}
             </div>
             <div class="list">
-              {#each g.items as u (u.chapterId)}
-                <div
-                  class="row"
-                  class:read={u.read}
-                  use:contextMenu={[
-                    {
-                      label: 'Read',
-                      icon: 'manga',
-                      run: () => void goto(readerHref(u.mangaId, u.chapterId)),
-                    },
-                    { label: 'Open title', icon: 'forward', run: () => void goto(mangaHref(u.mangaId)) },
-                    { separator: true },
-                    {
-                      label: u.read ? 'Mark unread' : 'Mark read',
-                      icon: 'check-circle',
-                      run: () => void setRead(u, !u.read),
-                    },
-                    {
-                      label: u.bookmark ? 'Remove bookmark' : 'Bookmark',
-                      icon: 'bookmark',
-                      run: () => void setBookmark(u, !u.bookmark),
-                    },
-                  ]}
-                >
-                  <a class="hit" href={mangaHref(u.mangaId)} data-grid-item>
-                    <span class="thumb">
-                      <Cover
-                        src={u.thumbnailUrl}
-                        seed={String(u.mangaId)}
-                        title={libraryTitle(u.mangaTitle, 'manga')}
-                      />
-                    </span>
-                    <span class="main">
-                      <span class="name">{libraryTitle(u.mangaTitle, 'manga')}</span>
-                      <span class="label">
-                        {#if !u.read}<i class="dot"></i>{/if}{u.chapterName}{#if u.scanlator}<span
-                            class="sep"
-                          >
-                            ·
-                          </span>{u.scanlator}{/if}{#if u.lastPageRead > 0 && !u.read}<span class="sep">
-                            ·
-                          </span>Page {u.lastPageRead + 1}{/if}
-                      </span>
-                    </span>
-                  </a>
-                  {#if u.bookmark}<span class="bm"><Icon name="bookmark" size={14} fill /></span>{/if}
-                  <span class="when tabular">{clock(u.dateFetch)}</span>
-                  <span class="acts">
-                    <IconButton
-                      icon={u.read ? 'circle-x' : 'check-circle'}
-                      label={u.read ? 'Mark unread' : 'Mark read'}
-                      size="sm"
-                      onclick={() => setRead(u, !u.read)}
-                    />
-                  </span>
-                  <IconButton
-                    icon="manga"
-                    label="Read"
-                    variant="filled"
-                    onclick={() => goto(readerHref(u.mangaId, u.chapterId))}
-                  />
-                </div>
+              {#each g.rows as row (row.key)}
+                {@render entry(row.head, false, row)}
+                {#if row.rest.length && (!collapse || expanded[row.key])}
+                  {#each row.rest as r (r.chapterId)}{@render entry(r, true)}{/each}
+                {/if}
               {/each}
             </div>
           </section>
@@ -290,6 +312,8 @@
     {/if}
   </Page>
 {/if}
+
+<UpdatesOptionsSheet bind:open={optionsOpen} />
 
 <style>
   .job {
@@ -470,6 +494,23 @@
   .bm {
     color: var(--mode-accent, var(--color-accent-text));
     display: grid;
+  }
+  .row.sub {
+    margin-left: 56px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  .row.sub .thumb {
+    display: none;
+  }
+  .more-chs {
+    align-self: flex-start;
+    border: none;
+    background: none;
+    padding: 0;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--color-accent-text);
   }
   .when {
     font-size: 12.5px;

@@ -27,3 +27,6 @@ yorin-net = { path = "../yorin-net" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 regex = "1"
 url = "2"
+
+[lints]
+workspace = true

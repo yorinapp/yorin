@@ -71,6 +71,11 @@
         <item quantity="other">Next %d chapters</item>
     </plurals>
 
+    <plurals name="novels_sources_have_updates">
+        <item quantity="one">%d source has an update</item>
+        <item quantity="other">%d sources have updates</item>
+    </plurals>
+
     <plurals name="num_trackers">
         <item quantity="one">%d tracker</item>
         <item quantity="other">%d trackers</item>
@@ -254,6 +259,14 @@
         <item quantity="one">%d new episode</item>
         <item quantity="other">%d new episodes</item>
     </plurals>
+    <plurals name="novel_notification_new_chapters_summary">
+        <item quantity="one">%d new chapter</item>
+        <item quantity="other">%d new chapters</item>
+    </plurals>
+    <plurals name="novel_notification_chapters">
+        <item quantity="one">%d new chapter</item>
+        <item quantity="other">%d new chapters</item>
+    </plurals>
     <plurals name="player_subtitle_languages">
         <item quantity="one">%d language</item>
         <item quantity="other">%d languages</item>
@@ -281,5 +294,72 @@
     <plurals name="manage_library_use">
         <item quantity="one">%2$s: %1$d title in your library uses it.</item>
         <item quantity="other">%2$s: %1$d titles in your library use it.</item>
+    </plurals>
+
+    <plurals name="folder_sync_pending">
+        <item quantity="one">%d device file is still downloading from the cloud. It is read on the next sync.</item>
+        <item quantity="other">%d device files are still downloading from the cloud. They are read on the next sync.</item>
+    </plurals>
+
+    <plurals name="novels_chapters_count">
+        <item quantity="one">%1$d chapter</item>
+        <item quantity="other">%1$d chapters</item>
+    </plurals>
+
+    <plurals name="novels_volumes">
+        <item quantity="one">%1$d volume</item>
+        <item quantity="other">%1$d volumes</item>
+    </plurals>
+
+    <plurals name="novels_new_chapters_count">
+        <item quantity="one">%1$d new chapter</item>
+        <item quantity="other">%1$d new chapters</item>
+    </plurals>
+
+    <plurals name="novels_download_next">
+        <item quantity="one">Download next chapter</item>
+        <item quantity="other">Download next %1$d chapters</item>
+    </plurals>
+
+    <plurals name="novels_details_ratings">
+        <item quantity="one">%1$s rating</item>
+        <item quantity="other">%1$s ratings</item>
+    </plurals>
+
+    <plurals name="novels_sections_count">
+        <item quantity="one">%1$d section</item>
+        <item quantity="other">%1$d sections</item>
+    </plurals>
+    <plurals name="novels_rd_results">
+        <item quantity="one">%1$d result</item>
+        <item quantity="other">%1$d results</item>
+    </plurals>
+    <plurals name="habits_plan_series">
+        <item quantity="one">%d series</item>
+        <item quantity="other">%d series</item>
+    </plurals>
+    <plurals name="habits_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="habits_lock_streak">
+        <item quantity="one">%d-day streak</item>
+        <item quantity="other">%d-day streak</item>
+    </plurals>
+    <plurals name="src_installed_count">
+        <item quantity="one">%1$d installed</item>
+        <item quantity="other">%1$d installed</item>
+    </plurals>
+    <plurals name="src_updates_banner">
+        <item quantity="one">%1$d source has an update</item>
+        <item quantity="other">%1$d sources have updates</item>
+    </plurals>
+    <plurals name="src_add_and_install">
+        <item quantity="one">Add repo and install %1$d</item>
+        <item quantity="other">Add repo and install %1$d</item>
+    </plurals>
+    <plurals name="src_install_n">
+        <item quantity="one">Install %1$d</item>
+        <item quantity="other">Install %1$d</item>
     </plurals>
 </resources>

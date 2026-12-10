@@ -152,6 +152,76 @@ that turn a movie or episode (TMDB id) into streams. The spec, limits and what t
   errors for 1 minute. Streams go through the add-on path, so chips, ranking and torrent gating are the same.
 - **The gate:** `cargo test -p yorin-nuvio` runs `contracts/fixtures/nuvio/cases.json` against a local test server.
 
+## Novels
+
+Plan: `docs/NOVELS_PLAN.md`. The backend and its typed API first, then the screens (below).
+
+- **Logic** (`crates/yorin-novel`): the LNReader plugin engine, repo index, plugin manager and EPUB parser, plus
+  `service.rs` over the database: a novel's details and chapter refresh (paged plugins read every page), chapter
+  text (download, else plugin, else the EPUB item), chapter downloads on disk, EPUB import, and the image rewrite that
+  sends chapter images through the protocol.
+- **Database** (`crates/yorin-db/src/novels.rs`): the iOS `v110-novels` queries (library with counts and progress,
+  chapter merge, progress and history, categories, tracks, repos), the history and updates lists, and the library
+  update queue. `v910-desktop-novels` holds the plugins' key-value storage.
+- **App** (`src-tauri/src/novels`): `commands.rs` (`novel_*`, typed in `src/lib/novels/api.ts`, mocked for the
+  browser in `mock.ts`), `protocol.rs` (`yorin-book://`, below), `mod.rs` (state and error mapping).
+- **Protocol:** `yorin-book://localhost/` (Windows `http://yorin-book.localhost/`) serves `reader/` (the embedded
+  `shared/novel-reader/dist` bundle plus `desktop-bridge.js`, which relays the bridge over `postMessage` because the
+  frame is cross-origin), `epub/<novel id>/<zip path>`, `cover/<novel id>`, `img/<source id>?u=` (chapter images, with
+  the plugin's site as referer) and `icon?u=`. Paths are percent-decoded and refused on `.`/`..`/empty segments or
+  separators; reader files come from a fixed list. The reader frame has its own CSP (only this scheme loads).
+- **Books and downloads:** an EPUB is copied to `<app data>/novels/books/<sha256>.epub` (a re-import of a missing file
+  matches by hash). Chapter HTML downloads are kind `novel` in the shared queue and saved under
+  `<app data>/novels/downloads/<source id>/<novel hash>/<chapter hash>.html`; the library update also refreshes plugin
+  novels (books never update), and their new chapters appear in Updates.
+- **Challenge:** a Cloudflare check is `AppError::Challenge`; the UI opens the existing `challenge_open` window.
+- **Tests:** `cargo test -p yorin-db -p yorin-novel` (database, service over recorded plugin HTTP and the example
+  EPUBs) and `cargo test -p yorin-desktop` (protocol path safety).
+
+### Novels screens (`src/lib/novels`)
+
+Novels is the fourth mode (`ModeId` `novels`, accent `#FFC27A`, `--mode-novels`); `enabledModes.novels` is **off by
+default** and is turned on in What's new (the 0.1.17 entry has the switch) or Settings › General. The mode shares the
+shell: `+page.svelte`, `library`, `discover`, `history` and `updates` switch on `settings.mode`.
+
+- **State:** `store.svelte.ts` (`novelStore`: library, categories, history, updates; reloads on `novels-changed`),
+  `actions.ts` (open, read, import an EPUB through `dialog_pick_file`), `prefs.ts` (the reader look, the `novels`
+  settings group, synced as `desktop.novels`), `format.ts` (time left at 230 words/min, volumes, badges), `library.ts`
+  (chips, sort), `filters.ts` (plugin filters).
+- **Screens:** `NovelHome`, `NovelLibrary`, `NovelTitle` (route `/novel/[id]`), `NovelSources` (the Novels tab of
+  Sources), `NovelBrowse` + `NovelFilterSheet` (route `/sources/novel/[id]`), `NovelFeed` (Updates and History),
+  `NovelDiscover` (popular per installed plugin), global search (a `novel` type in `$lib/search`).
+- **Reader:** `/novel-reader?chapter=<id>` (outside the shell) hosts the shared reader in a frame (`frame.ts`,
+  `NovelReader.svelte`, `ReaderSettingsPanel.svelte`). Inside the app the frame is the `yorin-book://` page and the
+  bridge runs over `postMessage`; in the browser build (`just desktop-web`) the bundle from
+  `shared/novel-reader/dist` is inlined as a same-origin `srcdoc`. The frame's CSP allows only its own scheme and
+  `data:` fonts, so Newsreader and Atkinson Hyperlegible (`static/fonts`, OFL) travel as data URLs in `fontFaces`. The
+  frame is cross-origin, so keys are handled by the page (it takes focus back from the frame): arrows, Space and
+  PageUp/PageDown turn pages, Shift+Left/Right chapters, `[` `]` margins, `+` `-` size, `T` next theme, `A` read
+  aloud, `S` the Aa panel, `F` full screen, Esc the controls.
+- **Reader customisation (2026-12-08):** the `novels` settings group holds every `novels.*` key of the contract
+  (`src/lib/novels/prefs.ts`; `readerModel.ts` is the shared reader's model, adapted because the shared sources do not
+  build under the desktop's `tsc` settings; both run `contracts/fixtures/novels/reader/settings-cases.json`).
+  `yorin_novel::reader_prefs` is the Rust twin that backup export and restore use (old `novels.justify` and
+  `novels.margin` are still written and read). The Aa sheet has Text, Page, Colours, Content, Reading and Profiles
+  with a live preview; read aloud uses the web view's `speechSynthesis` (`engine: 'web'`), moving to the next chapter
+  on `ttsChapterEnd`. A custom font (TTF, OTF, WOFF, WOFF2) is copied to `<app data>/novel-fonts` by
+  `novel_font_import` and sent to the reader as a data URL; it is not in backups. An EPUB chapter's own CSS goes in
+  `open.css` (`NovelChapterOpen.css`). The measured reading pace is kept in `localStorage` and sent back as `wpm`.
+- **Time left** uses an assumed chapter length (`ASSUMED_WORDS_PER_CHAPTER`) on the title page because the core stores
+  no word counts; inside a chapter it counts the real words and, after 10 minutes of reading, your own speed.
+- **Books and Discover (Phase 3):** `crates/yorin-novel/src/books.rs` builds the Open Library, Google Books and AniList
+  light-novel requests and parses their answers into one merged `Book` (fixtures are hand-written JSON in its tests);
+  `src-tauri/src/novels/books.rs` makes the calls (generic `Yorin (https://yorin.app)` User-Agent, nothing about the
+  user). Google Books is only a second source: its keyless quota answered HTTP 429 when checked (2026-12-07), and a
+  failed catalogue is listed, never fatal. `BookSheet` (cover, blurb, **Find a copy**) asks Project Gutenberg, each OPDS
+  server and each installed plugin one place at a time (`novel_copy_places`, `novel_find_copy`; `is_copy` matches the
+  title and, where given, an author surname), adds a copy with that place's own add command (`addCopy` in
+  `actions.ts`) and saves the book's ids (`novel_attach_book`: `openlibrary`, `isbn`, `anilist`). Discover rows:
+  AniList trending light novels, Open Library trending, Gutenberg popular (opens the Gutenberg page, already a copy),
+  then each plugin. Global search shows a "Books" group in the Novels section.
+- **Screenshots:** `just desktop-shots` has the Novels screens (`novels-*`) on the mocked plugins and chapters.
+
 ## Torrent streaming
 
 Off by default. Settings › Anime, Movies & TV › Torrent streaming turns it on after a one-time sheet that says it
@@ -198,6 +268,16 @@ that. Only streams that Stremio add-ons already return are played (`infoHash` + 
   login sheet always takes a pasted code or address too, and Trakt can show its out-of-band code page ("Use a code
   instead"). Kitsu and MangaUpdates take a username and password; Simkl shows a PIN. Sessions are JSON in the OS
   keychain (`tracker/<id>`); the webview only sees "logged in as …".
+- **Hardcover** (`crates/yorin-track/src/hardcover.rs`, id 7702, books only, `novel_track`): GraphQL at
+  `api.hardcover.app/v1/graphql` with a personal API token the user pastes in Settings › Tracking (Hardcover has no
+  desktop OAuth yet; its docs prefer OAuth for apps, so this is the approved stop-gap). The token is checked with `me`,
+  kept in the keychain like every session and never logged; "Get your token" opens the key form with `read:me`,
+  `read:library`, `write:library` and `read:catalog` ticked. Statuses map the shared stored ones onto `status_id`
+  (1 want to read, 2 reading, 3 read, 4 paused, 5 did not finish; 6 ignored is left out of imports), the score is
+  0–10 here and 0–5 (halves) there, and progress is chapters converted through the edition's pages
+  (`progress_pages` of the read in progress; the novel's chapter count is the entry's `total`). A book with no page
+  count keeps status and rating only. A book's sheet lists Hardcover first, any other novel AniList first; Import from
+  trackers adds Hardcover shelves as `novel/tracker` books with url `hardcover:<book id>`.
 - **Behaviour = iOS:** the reader (a finished chapter) and the player (an episode or movie past the watched rule)
   move every logged-in link forward, never back, with the status rules (first → Reading/Watching + start date,
   last → Completed + finish date, after Completed → Rewatching); a toast says what changed, with Undo. Transient
@@ -330,6 +410,49 @@ Optional accounts on the `yorin` Supabase project (`docs/ACCOUNTS_PLAN.md`, clie
   schemes (`plugins.deep-link`); the paste field in Settings covers dev runs.
 - **UI:** `src/lib/account` (Settings section, QR sheet, approve sheet, `/friends`, "Recommend to a friend…" on
   title pages). The browser build uses `mock.ts`.
+
+### Continue on
+
+`docs/continue-on.md`: what your other signed-in devices play or read, as cards at the top of Home's sections, resumed
+here at the same position.
+
+- **Logic** in `crates/yorin-account`: `continue_on` (the choice rules, fixture-tested), `now_playing` (the RPCs, the
+  record from the local database and back), `realtime` (the Phoenix wire format, pure and tested). The socket itself,
+  the publisher and the commands are `src-tauri/src/continue_on.rs` (`tokio-tungstenite`, rustls, the app's ring provider).
+- **Publishing** (signed in, account switch on, "Share what I'm playing with my devices" on, default on): video from
+  `media_report_progress` (play, pause, seek, episode, close, one write a minute while playing), reading from
+  `reader_open` / `reader_save_progress` (page changes at most every 15 s) and `continue_on_reader_closed`. A write that
+  fails is dropped silently.
+- **Receiving**: rows are read at start and on every window focus, a Realtime socket (`now_playing:<user id>`, private
+  broadcast) pushes `set` / `clear` while the window is focused, a 30 s poll covers a down socket. `continue-on-changed`
+  tells the UI; `continue_on_cards` returns the picked cards.
+- **Opening** a card (`continue_on_open`) writes the position into the local chapter or episode first, then the UI goes to the
+  reader or player. Manga whose source isn't installed gets the sheet in `src/lib/continueOn/MissingSourceSheet.svelte`;
+  media falls back to a same-named title on an installed provider, with a note.
+- **UI**: `src/lib/continueOn` (cards, store, sheet); `ContinueHint.svelte` takes the newer of the folder-sync hint and the
+  live record. In the browser build (`just desktop-web`) the cards are samples, shown once the mock account is signed in.
+
+### Setup sync
+
+Repos, extensions, media sources, novel plugins, Nuvio providers, Stremio add-ons, servers and the source languages sync as
+**setup rows**, so a new computer ends up set up like the account's other devices (`docs/setup-sync.md`, contract
+`contracts/fixtures/sync/README.md` › Setup). Settings › Yorin account › **Sync sources and extensions** (on by default,
+`account.syncSetup`) gates it.
+
+- **Pure logic** in `crates/yorin-account/src/setup.rs`: keys, URL normalisation, the merge (with the first sign-in rule)
+  and `plan(rows, local, platform)`. Its tests run `setup-keys.json`, `setup-merge-cases.json` and `setup-plan-cases.json`.
+- **Sync** in `setup_sync.rs` (same crate): compares this computer with the mirror (`desktop_cloud_row`, `tbl = 'setup'`),
+  works through the rows it doesn't have, and keeps the last plan (`setup_result` in `desktop_cloud_meta`). `engine::run_with`
+  takes the device, runs `setup_pull` once for an account the computer already syncs, and treats a reply without a
+  `setup` array as "server not ready".
+- **The device** in `src-tauri/src/setup_sync.rs` implements `SetupDevice` over the existing installers
+  (`MangaState::install`, the media, novel and Nuvio managers, the Stremio and server commands), so SHA-256, signing and
+  trust on first use still apply. Never synced: passwords and tokens, the real URL of a configured add-on (its
+  `stremio-secret://` placeholder travels), secret or secret-named settings. Mihon and Aniyomi APKs stay in the account
+  and show under "Not on this device". Desktop has no pinned or hidden sources; those fields stay the account's.
+- **UI** in `src/lib/account`: the Account group, the toast after a sync that changed something, `SetupDialog.svelte`
+  (Needs you, Failed with Retry, folded Not on this device and Set up) and the Sources page's "From your account" card
+  (`src/lib/sources/account.svelte.ts`, hidden while empty).
 
 ### Yorin account backend
 

@@ -286,19 +286,111 @@ fn write_into_settings(dir: &Path, incoming: &BTreeMap<String, String>) -> bool 
 /// The settings for a backup's `ShioriExtras.settings`.
 pub fn backup_settings<R: Runtime>(app: &AppHandle<R>) -> Vec<yorin_backup::BackupSetting> {
     let Ok(dir) = data_dir(app) else { return vec![] };
-    export(&read_json(&dir.join("settings.json")))
+    let settings = read_json(&dir.join("settings.json"));
+    let mut out: Vec<_> = export(&settings)
         .into_iter()
         .map(|(k, v)| yorin_backup::BackupSetting::new(k, yorin_backup::SettingValue::String(v)))
-        .collect()
+        .collect();
+    out.extend(novels_export(&settings));
+    out
 }
 
-/// A restored backup's settings that are ours (`desktop.*` strings).
-pub fn from_backup(settings: &[yorin_backup::RestoredSetting]) -> BTreeMap<String, String> {
-    settings
+const NOVELS_PREFIX: &str = "novels.";
+
+/// The `novels` reader group as `novels.*` keys (names, types and ranges in `docs/media-backup-format.md`), the
+/// same ones Android writes, plus the old `novels.justify` and `novels.margin` for older builds. Empty when the
+/// group was never saved.
+pub fn novels_export(settings: &Value) -> Vec<yorin_backup::BackupSetting> {
+    use yorin_backup::{BackupSetting, SettingValue};
+    use yorin_novel::reader_prefs as prefs;
+    let Some(group) = settings.get("novels").filter(|v| v.is_object()) else {
+        return vec![];
+    };
+    let g = prefs::normalize_group(group);
+    let mut out = Vec::new();
+    let mut push = |key: &str, v: SettingValue| out.push(BackupSetting::new(format!("{NOVELS_PREFIX}{key}"), v));
+    for (key, v) in &g {
+        match v {
+            Value::String(s) => push(key, SettingValue::String(s.clone())),
+            Value::Bool(b) => push(key, SettingValue::Bool(*b)),
+            Value::Number(n) if prefs::is_int_key(key) => {
+                push(key, SettingValue::Int(n.as_f64().unwrap_or(0.0).round() as i64))
+            }
+            Value::Number(n) => push(key, SettingValue::Double(n.as_f64().unwrap_or(0.0))),
+            Value::Array(_) if key == "profiles" => push(key, SettingValue::String(v.to_string())),
+            _ => {}
+        }
+    }
+    push("justify", SettingValue::Bool(g["align"] == "justify"));
+    push(
+        "margin",
+        SettingValue::String(prefs::margin_preset(g["marginH"].as_f64().unwrap_or(32.0)).into()),
+    );
+    out
+}
+
+/// `current` (the `novels` group) with the valid `novels.*` keys of a backup applied: unknown, mistyped and
+/// out-of-range values keep the current one (as Android does). None when nothing changed.
+pub fn novels_from_backup(current: Option<&Value>, settings: &[yorin_backup::RestoredSetting]) -> Option<Value> {
+    use yorin_novel::reader_prefs as prefs;
+    let base = prefs::normalize_group(current.unwrap_or(&Value::Null));
+    let mut input = Map::new();
+    let mut profiles = None;
+    for s in settings {
+        let Some(key) = s.key.strip_prefix(NOVELS_PREFIX) else {
+            continue;
+        };
+        let value = match s.value_type.as_str() {
+            "string" => s.string_value.clone().map(Value::from),
+            "bool" => s.bool_value.map(Value::from),
+            "sint64" => s.int_value.map(Value::from),
+            "double" => s.double_value.filter(|v| v.is_finite()).map(Value::from),
+            _ => None,
+        };
+        let Some(value) = value else { continue };
+        if key == "profiles" {
+            profiles = Some(prefs::normalize_profiles(&value));
+        } else {
+            input.insert(key.to_string(), value);
+        }
+    }
+    let mut group = prefs::normalize(&base, &input);
+    if let Some(p) = profiles
+        .filter(|p| !p.is_empty())
+        .or_else(|| base.get("profiles").and_then(|p| p.as_array().cloned()))
+    {
+        group.insert("profiles".into(), Value::Array(p));
+    }
+    (group != base).then_some(Value::Object(group))
+}
+
+/// A restored backup's settings that are ours (`desktop.*` strings, then the `novels.*` keys on top of the
+/// current reader settings).
+pub fn from_backup<R: Runtime>(
+    app: &AppHandle<R>,
+    settings: &[yorin_backup::RestoredSetting],
+) -> BTreeMap<String, String> {
+    let current = data_dir(app)
+        .map(|d| read_json(&d.join("settings.json")))
+        .unwrap_or(Value::Null);
+    from_backup_with(&current, settings)
+}
+
+fn from_backup_with(current: &Value, settings: &[yorin_backup::RestoredSetting]) -> BTreeMap<String, String> {
+    let mut out: BTreeMap<String, String> = settings
         .iter()
         .filter(|s| s.key.starts_with(PREFIX))
         .filter_map(|s| Some((s.key.clone(), s.string_value.clone()?)))
-        .collect()
+        .collect();
+    // A `desktop.novels` in the same backup is the base for the `novels.*` keys.
+    let base = out
+        .get("desktop.novels")
+        .and_then(|j| serde_json::from_str::<Value>(j).ok())
+        .or_else(|| current.get("novels").cloned());
+    if let Some(v) = novels_from_backup(base.as_ref(), settings) {
+        out.insert("desktop.novels".into(), v.to_string());
+    }
+    out
 }
 
 #[cfg(test)]
@@ -434,8 +526,81 @@ mod tests {
                 ..Default::default()
             },
         ];
-        let ours = from_backup(&restored);
+        let ours = from_backup_with(&Value::Null, &restored);
         assert_eq!(ours.len(), 1);
         assert_eq!(ours["desktop.themeMode"], "\"dark\"");
+    }
+
+    fn restored(list: Vec<yorin_backup::BackupSetting>) -> Vec<yorin_backup::RestoredSetting> {
+        list.iter().map(yorin_backup::RestoredSetting::from).collect()
+    }
+
+    #[test]
+    fn novels_keys_round_trip_through_a_backup() {
+        let settings = json!({ "novels": {
+            "theme": "sepia", "font": "atkinson", "fontSize": 22, "lineSpacing": 1.75,
+            "marginH": 56, "align": "justify", "mode": "scroll", "followSystem": false, "dim": 20,
+            "profiles": [{ "name": "Night", "settings": { "theme": "black" } }]
+        }});
+        let keys = novels_export(&settings);
+        let names: Vec<_> = keys.iter().map(|k| k.key.as_str()).collect();
+        assert!(
+            names.contains(&"novels.justify") && names.contains(&"novels.margin") && names.contains(&"novels.profiles")
+        );
+        let incoming = from_backup_with(&json!({}), &restored(keys));
+        let back: Value = serde_json::from_str(&incoming["desktop.novels"]).unwrap();
+        assert_eq!(back["theme"], "sepia");
+        assert_eq!(back["fontSize"], 22);
+        assert_eq!(back["lineSpacing"], 1.75);
+        assert_eq!(back["marginH"], 56);
+        assert_eq!(back["align"], "justify");
+        assert_eq!(back["followSystem"], false);
+        assert_eq!(back["dim"], 20);
+        assert_eq!(back["profiles"][0]["name"], "Night");
+        assert!(novels_export(&json!({})).is_empty());
+    }
+
+    #[test]
+    fn novels_keys_built_like_androids_apply_over_the_current_values() {
+        use yorin_backup::{BackupSetting as B, SettingValue as V};
+        let current = json!({ "novels": { "theme": "black", "fontSize": 20, "justify": true } });
+        let android = restored(vec![
+            B::new("novels.theme", V::String("night".into())),
+            B::new("novels.font", V::String("comic".into())),
+            B::new("novels.fontSize", V::Int(99)),
+            B::new("novels.lineSpacing", V::Double(1.62)),
+            B::new("novels.margin", V::Bool(true)),
+            B::new("novels.mode", V::String("scroll".into())),
+            B::new("novels.unknown", V::Int(1)),
+        ]);
+        let incoming = from_backup_with(&current, &android);
+        let got: Value = serde_json::from_str(&incoming["desktop.novels"]).unwrap();
+        assert_eq!(got["theme"], "night");
+        assert_eq!(got["font"], "newsreader");
+        assert_eq!(got["fontSize"], 40);
+        assert_eq!(got["align"], "justify");
+        assert_eq!(got["lineSpacing"], 1.6);
+        assert_eq!(got["mode"], "scroll");
+        assert!(from_backup_with(&current, &restored(vec![B::new("novels.font", V::String("x".into()))])).is_empty());
+    }
+
+    #[test]
+    fn an_old_justify_and_margin_restore_under_the_new_keys() {
+        use yorin_backup::{BackupSetting as B, SettingValue as V};
+        let old = restored(vec![
+            B::new("novels.justify", V::Bool(true)),
+            B::new("novels.margin", V::String("l".into())),
+        ]);
+        let got: Value = serde_json::from_str(&from_backup_with(&json!({}), &old)["desktop.novels"]).unwrap();
+        assert_eq!(
+            (got["align"].as_str(), got["marginH"].as_i64()),
+            (Some("justify"), Some(56))
+        );
+        let new = restored(vec![
+            B::new("novels.margin", V::String("l".into())),
+            B::new("novels.marginH", V::Int(10)),
+        ]);
+        let got: Value = serde_json::from_str(&from_backup_with(&json!({}), &new)["desktop.novels"]).unwrap();
+        assert_eq!(got["marginH"], 10);
     }
 }

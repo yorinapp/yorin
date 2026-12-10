@@ -13,6 +13,9 @@ object MediaBackupFields {
     const val BACKUP_ANIME_CATEGORIES = 502
     const val BACKUP_ANIME_SOURCES = 503
     const val BACKUP_SHIORI_EXTRAS = 7700
+    const val BACKUP_NOVELS = 7701
+    const val BACKUP_NOVEL_CATEGORIES = 7702
+    const val BACKUP_NOVEL_SOURCES = 7703
 
     /** Aniyomi's old layout, read on import and never written. */
     const val LEGACY_ANIME = 3
@@ -110,6 +113,51 @@ object MediaBackupFields {
     const val EXTRAS_STREMIO_ADDONS = 3
     const val EXTRAS_MEDIA_SOURCE_REPOS = 4
     const val EXTRAS_SETTINGS = 5
+    const val EXTRAS_NOVEL_REPOS = 6
+
+    const val NOVEL_REPO_URL = 1
+    const val NOVEL_REPO_NAME = 2
+
+    const val NOVEL_SOURCE = 1
+    const val NOVEL_URL = 2
+    const val NOVEL_TITLE = 3
+    const val NOVEL_AUTHOR = 4
+    const val NOVEL_ARTIST = 5
+    const val NOVEL_DESCRIPTION = 6
+    const val NOVEL_GENRES = 7
+    const val NOVEL_STATUS = 8
+    const val NOVEL_COVER_URL = 9
+    const val NOVEL_KIND = 10
+    const val NOVEL_DATE_ADDED = 11
+    const val NOVEL_FAVORITE = 12
+    const val NOVEL_CATEGORIES = 13
+    const val NOVEL_CHAPTERS = 14
+    const val NOVEL_HISTORY = 15
+    const val NOVEL_TRACKS = 16
+    const val NOVEL_EXTERNAL_IDS = 17
+    const val NOVEL_VIEWER_FLAGS = 18
+    const val NOVEL_ANNOTATIONS = 19
+
+    const val NOVEL_ANNOTATION_CHAPTER_URL = 1
+    const val NOVEL_ANNOTATION_LOCATOR = 2
+    const val NOVEL_ANNOTATION_KIND = 3
+    const val NOVEL_ANNOTATION_COLOR = 4
+    const val NOVEL_ANNOTATION_TEXT = 5
+    const val NOVEL_ANNOTATION_NOTE = 6
+    const val NOVEL_ANNOTATION_CREATED_AT = 7
+    const val NOVEL_ANNOTATION_UPDATED_AT = 8
+
+    const val NOVEL_CHAPTER_URL = 1
+    const val NOVEL_CHAPTER_NAME = 2
+    const val NOVEL_CHAPTER_NUMBER = 3
+    const val NOVEL_CHAPTER_VOLUME = 4
+    const val NOVEL_CHAPTER_READ = 5
+    const val NOVEL_CHAPTER_BOOKMARK = 6
+    const val NOVEL_CHAPTER_LOCATOR = 7
+    const val NOVEL_CHAPTER_PROGRESS = 8
+    const val NOVEL_CHAPTER_DATE_FETCH = 9
+    const val NOVEL_CHAPTER_DATE_UPLOAD = 10
+    const val NOVEL_CHAPTER_LAST_READ = 11
 
     const val ADDON_TRANSPORT_URL = 1
     const val ADDON_MANIFEST_JSON = 2
@@ -137,6 +185,9 @@ object MediaBackupFields {
 
     /** Ours, as Aniyomi has no Trakt. */
     const val TRACKER_TRAKT = 7701
+
+    /** Ours: novels and books only. */
+    const val TRACKER_HARDCOVER = 7702
 
     const val EXTRAS_CURRENT_FORMAT_VERSION = 1
 }

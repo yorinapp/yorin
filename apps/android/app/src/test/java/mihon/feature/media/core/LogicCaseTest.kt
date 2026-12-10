@@ -130,7 +130,7 @@ class LogicCaseTest {
     @Test
     fun `ranks streams`() {
         val spec = cases["ranker"].obj()!!
-        val streams = spec["streams"].objects().map {
+        fun parse(key: String) = spec[key].objects().map {
             MediaStream(
                 url = it["url"].string().orEmpty(),
                 quality = it["quality"].string(),
@@ -139,8 +139,10 @@ class LogicCaseTest {
                 audioLang = it["audioLang"].string(),
             )
         }
+        val lists = mapOf("streams" to parse("streams"), "kinds" to parse("kindStreams"))
         for (item in spec["cases"].objects()) {
             val prefs = item["prefs"].obj()!!
+            val streams = lists.getValue(item["streams"].string() ?: "streams")
             val ranked = StreamRanker.rank(
                 streams,
                 StreamPreferences(

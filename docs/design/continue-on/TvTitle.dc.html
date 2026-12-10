@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Android TV title page with hint</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 720px; overflow: hidden; font-family: Inter, system-ui, sans-serif; background: #101114; color: #FFFFFF">
+  <div style="position: absolute; right: 0; top: 0; width: 760px; height: 720px; background: #3E6A8A; opacity: 0.55"></div>
+  <div style="position: absolute; inset: 0; background: linear-gradient(90deg, #101114 42%, rgba(16,17,20,0.2) 100%)"></div>
+  <div style="position: relative; padding: 96px 64px 0; width: 640px; display: flex; flex-direction: column; gap: 14px">
+    <h1 style="margin: 0; font-size: 44px; font-weight: 700; line-height: 1.1">Frieren: Beyond Journey’s End</h1>
+    <div style="font-size: 18px; color: #C4C7CE">2023 · Anime · 2 seasons · TV-14</div>
+    <p style="margin: 0; font-size: 18px; line-height: 1.45; color: #C4C7CE">After the party defeats the Demon King, the elf mage Frieren sets out to understand the people she travelled with.</p>
+    <div style="display: flex; gap: 16px; margin-top: 18px">
+      <button style="height: 56px; padding: 0 26px; border-radius: 28px; border: 0; background: #FFFFFF; color: #101114; font: inherit; font-size: 20px; font-weight: 600; display: flex; align-items: center; gap: 10px; box-shadow: 0 0 0 4px rgba(51,153,255,0.9)">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"></rect><path d="M11 18h2"></path></svg>
+        Continue from 23:41 · iPhone
+      </button>
+      <button style="height: 56px; padding: 0 26px; border-radius: 28px; border: 0; background: rgba(255,255,255,0.14); color: #FFFFFF; font: inherit; font-size: 20px; font-weight: 600">Play S1 E5</button>
+      <button style="height: 56px; padding: 0 26px; border-radius: 28px; border: 0; background: rgba(255,255,255,0.14); color: #FFFFFF; font: inherit; font-size: 20px; font-weight: 600">Episodes</button>
+    </div>
+    <div style="font-size: 16px; color: #A8ABB3; margin-top: 6px">S1 E4 · paused on iPhone 3 min ago</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -12,7 +12,7 @@
   import type { LoginStart, TrackerInfo } from './types';
 
   /**
-   * The login sheet for one tracker (browser link, PIN, password or a pasted code), shared by Settings › Tracking
+   * The login sheet for one tracker (browser link, PIN, password, a pasted code or a pasted API token), shared by Settings › Tracking
    * and the welcome flow. Set `tracker` to open it; `onclose` runs when it closes, `onloggedin` after a login.
    */
   let {
@@ -27,6 +27,7 @@
   let paste = $state('');
   let username = $state('');
   let password = $state('');
+  let token = $state('');
   let working = $state(false);
   let loginError = $state<string | null>(null);
   let copied = $state(false);
@@ -62,9 +63,10 @@
     paste = '';
     username = '';
     password = '';
+    token = '';
     loginError = null;
     copied = false;
-    if (t.loginKind === 'password') return;
+    if (t.loginKind === 'password' || t.loginKind === 'token') return;
     try {
       start = await trackingApi.loginStart(t.tracker, outOfBand || undefined);
     } catch (e) {
@@ -86,6 +88,7 @@
     loginError = null;
     try {
       if (t.loginKind === 'password') await trackingApi.loginPassword(t.tracker, username, password);
+      else if (t.loginKind === 'token') await trackingApi.loginToken(t.tracker, token);
       else await trackingApi.loginPaste(t.tracker, paste);
       if (login) loggedIn(t, t.loginKind === 'password' ? username : null);
     } catch (e) {
@@ -106,9 +109,13 @@
       t.kinds.includes('manga') ? 'Manga' : null,
       t.kinds.includes('anime') ? 'Anime' : null,
       t.kinds.includes('tv') ? 'Movies & TV' : null,
+      t.kinds.includes('novel') ? (t.kinds.length === 1 ? 'Books' : 'Novels') : null,
     ]
       .filter(Boolean)
       .join(' · ');
+  /** Where a token is made: the key form with the scopes Yorin needs (docs.hardcover.app, "PAT Link Builder"). */
+  const tokenUrl =
+    'https://hardcover.app/account/api/keys/new?scope=read:me+read:library+write:library+read:catalog';
   const host = (url: string | null | undefined) => {
     try {
       return url ? new URL(url).host.replace(/^www\./, '') : '';
@@ -140,6 +147,31 @@
         </Button>
         <p class="t-footnote t-2 fine">
           Sent only to {login.name}. Yorin keeps the login token, not your password.
+        </p>
+      {:else if login.loginKind === 'token'}
+        <ol class="steps">
+          <li>
+            <a href={tokenUrl} target="_blank" rel="noreferrer">Get your token</a>
+            on {host(tokenUrl)}: make a new key (library access is already ticked), then copy it.
+          </li>
+          <li>Paste it here. Yorin checks it with {login.name} before keeping it.</li>
+        </ol>
+        <TextField
+          label="API token"
+          type="password"
+          placeholder="Paste your {login.name} token"
+          bind:value={token}
+          autocomplete="off"
+          spellcheck={false}
+          data-autofocus
+          onkeydown={(e) => e.key === 'Enter' && token.trim() && !working && submit()}
+        />
+        <Button variant="mode" disabled={working || !token.trim()} onclick={submit}>
+          {working ? 'Checking…' : 'Log in'}
+        </Button>
+        <p class="t-footnote t-2 fine">
+          The token stays in your system keychain, is sent only to {login.name} and is never written to the log.
+          Revoke it any time on the same page.
         </p>
       {:else if login.loginKind === 'pin'}
         {#if start?.userCode}

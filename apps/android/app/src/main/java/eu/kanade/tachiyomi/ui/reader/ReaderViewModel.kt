@@ -77,7 +77,10 @@ import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
 import mihon.data.cache.ChapterCache
 import mihon.domain.source.health.SourceHealthRecorder
-import mihon.feature.habits.ReadingHabits
+import mihon.feature.account.continueon.NowPlayingPublisher
+import mihon.feature.account.continueon.NowPlayingReadingHooks
+import mihon.feature.habits.ChapterOutcome
+import mihon.feature.habits.ReadingPlanCenter
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
@@ -95,6 +98,7 @@ import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.source.local.image.LocalCoverManager
 import tachiyomi.source.local.isLocal
+import yorin.account.Keys
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -130,7 +134,8 @@ class ReaderViewModel(
     private val chapterCache: ChapterCache,
     private val sourceHealth: SourceHealthRecorder,
     private val downloadCache: DownloadCache,
-    private val readingHabits: ReadingHabits,
+    private val readingPlan: ReadingPlanCenter,
+    private val nowPlaying: NowPlayingPublisher,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -299,6 +304,9 @@ class ReaderViewModel(
     }
 
     private var incognitoMode: Boolean = false
+
+    /** Continue on: what is read is shared with the account's other devices (never in incognito). */
+    private var sharing: NowPlayingReadingHooks? = null
     private val downloadAheadAmount = downloadPreferences.autoDownloadWhileReading.get()
 
     init {
@@ -323,6 +331,7 @@ class ReaderViewModel(
     }
 
     override fun onCleared() {
+        sharing?.close()
         val currentChapters = state.value.viewerChapters
         if (currentChapters != null) {
             currentChapters.unref()
@@ -352,6 +361,14 @@ class ReaderViewModel(
                 val manga = getManga.await(mangaId) ?: error("Requested manga of id $mangaId not found")
                 val source = sourceManager.getOrStub(manga.source)
                 incognitoMode = getIncognitoState.await(manga.source)
+                sharing = NowPlayingReadingHooks(
+                    sink = nowPlaying,
+                    sourceId = manga.source,
+                    sourceName = source.name,
+                    mangaUrl = manga.url,
+                    title = manga.title,
+                    cover = manga.thumbnailUrl,
+                ).takeIf { !incognitoMode }
                 mutableState.update { it.copy(manga = manga, source = source) }
                 if (chapterId == -1L) chapterId = initialChapterId
 
@@ -655,6 +672,7 @@ class ReaderViewModel(
         chapterPageIndex = pageIndex
 
         if (incognitoMode || page.status is Page.State.Error) return
+        shareReading(readerChapter, pageIndex)
 
         val finished = !readerChapter.chapter.read && readerChapter.pages?.lastIndex == pageIndex
         val read = readerChapter.chapter.read || readerChapter.pages?.lastIndex == pageIndex
@@ -673,6 +691,18 @@ class ReaderViewModel(
                 saveChapterProgress()
             }
         }
+    }
+
+    private fun shareReading(readerChapter: ReaderChapter, pageIndex: Int) {
+        val hooks = sharing ?: return
+        val chapter = readerChapter.chapter
+        val label = if (chapter.isRecognizedNumber) "Ch. ${Keys.number(chapter.chapterNumber)}" else chapter.name
+        hooks.page(
+            NowPlayingReadingHooks.Unit(chapter.url, label),
+            pageIndex,
+            readerChapter.pages?.size ?: 0,
+            isLastChapter = chapterList.lastOrNull() === readerChapter,
+        )
     }
 
     /**
@@ -711,7 +741,8 @@ class ReaderViewModel(
      */
     private suspend fun onChapterFinished(chapterId: Long) {
         upsertHistory.await(HistoryUpdate(chapterId, Clock.System.now(), 0))
-        eventChannel.trySend(Event.ChapterFinished(today = readingHabits.todayCount(), goal = readingHabits.goal()))
+        val manga = manga ?: return
+        eventChannel.trySend(Event.ChapterFinished(readingPlan.afterChapter(manga)))
     }
 
     private suspend fun updateChapterProgressOnComplete(readerChapter: ReaderChapter) {
@@ -940,8 +971,8 @@ class ReaderViewModel(
         mutableState.update { it.copy(dialog = Dialog.PageActions(page)) }
     }
 
-    fun openSettingsDialog() {
-        mutableState.update { it.copy(dialog = Dialog.Settings) }
+    fun openSettingsDialog(page: Int = 0) {
+        mutableState.update { it.copy(dialog = Dialog.Settings(page)) }
     }
 
     fun closeDialog() {
@@ -1121,7 +1152,7 @@ class ReaderViewModel(
     }
 
     sealed interface Dialog {
-        data object Settings : Dialog
+        data class Settings(val page: Int = 0) : Dialog
         data object ReadingModeSelect : Dialog
         data object OrientationModeSelect : Dialog
         data class PageActions(val page: ReaderPage) : Dialog
@@ -1136,7 +1167,7 @@ class ReaderViewModel(
         data class SavedImage(val result: SaveImageResult) : Event
         data class ShareImage(val uri: Uri, val page: ReaderPage) : Event
         data class CopyImage(val uri: Uri) : Event
-        data class ChapterFinished(val today: Int, val goal: Int?) : Event
+        data class ChapterFinished(val outcome: ChapterOutcome) : Event
     }
 }
 

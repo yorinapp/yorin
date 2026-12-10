@@ -15,6 +15,8 @@ use rusqlite::{Connection, OptionalExtension};
 pub mod downloads;
 pub mod manga;
 pub mod media;
+pub mod novel_annotations;
+pub mod novels;
 pub mod nuvio;
 pub mod titles;
 pub mod track;
@@ -51,6 +53,10 @@ pub const MIGRATIONS: &[Migration] = &[
     migration!("v101-media-sources", "010_v101-media-sources.sql"),
     migration!("v102-media-sync", "011_v102-media-sync.sql"),
     migration!("v8-title-alias", "012_v8-title-alias.sql"),
+    migration!("v9-cloud-sync", "013_v9-cloud-sync.sql"),
+    migration!("v110-novels", "014_v110-novels.sql"),
+    migration!("v111-novel-cloud-tombstones", "015_v111-novel-cloud-tombstones.sql"),
+    migration!("v112-novel-annotations", "016_v112-novel-annotations.sql"),
     migration!("v900-desktop-manga", "desktop/900_v900-desktop-manga.sql"),
     migration!("v901-desktop-media", "desktop/901_v901-desktop-media.sql"),
     migration!("v902-desktop-tracking", "desktop/902_v902-desktop-tracking.sql"),
@@ -69,6 +75,11 @@ pub const MIGRATIONS: &[Migration] = &[
     migration!(
         "v909-desktop-media-category-section",
         "desktop/909_v909-desktop-media-category-section.sql"
+    ),
+    migration!("v910-desktop-novels", "desktop/910_v910-desktop-novels.sql"),
+    migration!(
+        "v911-desktop-chapters-listed",
+        "desktop/911_v911-desktop-chapters-listed.sql"
     ),
 ];
 

@@ -21,7 +21,7 @@ export type ItemType = 'repo' | 'source' | 'addon' | 'server';
  * and sources; `plugin` is a Nuvio / SkyStream plugin repository; servers are `suwayomi` (manga sources from
  * Android extensions), `jellyfin` (Jellyfin and Emby) or `share` (a WebDAV shared folder).
  */
-export type Domain = 'manga' | 'media' | 'plugin' | 'suwayomi' | 'jellyfin' | 'share';
+export type Domain = 'manga' | 'media' | 'plugin' | 'suwayomi' | 'jellyfin' | 'share' | 'novel' | 'opds';
 
 /** One removable row: a repository, an installed source, a Stremio add-on or a server. */
 export interface ManageItem {
@@ -82,8 +82,28 @@ export function pluginRepoItem(r: PluginRepo): ManageItem {
   };
 }
 
-export function serverItem(domain: 'suwayomi' | 'jellyfin' | 'share', id: string, name: string): ManageItem {
+export function serverItem(
+  domain: 'suwayomi' | 'jellyfin' | 'share' | 'opds',
+  id: string,
+  name: string,
+): ManageItem {
   return { key: itemKey('server', domain, id), type: 'server', domain, id, name, repoUrl: '' };
+}
+
+/** An installed novel plugin (`id` is its source id) and the novel plugin repositories. */
+export function novelSourceItem(id: string, name: string, repoUrl = ''): ManageItem {
+  return { key: itemKey('source', 'novel', id), type: 'source', domain: 'novel', id, name, repoUrl };
+}
+
+export function novelRepoItem(url: string, name: string): ManageItem {
+  return {
+    key: itemKey('repo', 'novel', url),
+    type: 'repo',
+    domain: 'novel',
+    id: url,
+    name: name || url,
+    repoUrl: url,
+  };
 }
 
 export function addonItem(a: StremioAddon): ManageItem {
@@ -342,15 +362,18 @@ export function validateRepoUrl(url: string, existing: { url: string }[], needJs
 // ── Tabs and totals ───────────────────────────────────────────────────────────────────────────
 
 /** The page's tabs: every section together (the sidebar's one Sources item opens it), or one library kind. */
-export type ManageTab = ManageKind | 'all';
+export type ManageTab = ManageKind | 'all' | 'novels' | 'books';
 
 /** `?kind=` as a tab; anything else is null (the page then opens on All). */
 export const asTab = (v: string | null): ManageTab | null =>
-  v === 'all' || v === 'manga' || v === 'anime' || v === 'movies' ? v : null;
+  v === 'all' || v === 'manga' || v === 'anime' || v === 'movies' || v === 'novels' || v === 'books'
+    ? v
+    : null;
 
 /** The sections an item serves, for its dots on the All tab: media repos, add-ons, plugins and servers serve both videos. */
 export function sectionsOf(domain: Domain, types: string[] = []): ManageKind[] {
   if (domain === 'manga' || domain === 'suwayomi') return ['manga'];
+  if (domain === 'novel' || domain === 'opds') return [];
   if (domain === 'jellyfin' || domain === 'share') return ['anime', 'movies'];
   return types.length ? mediaKinds(types) : ['anime', 'movies'];
 }

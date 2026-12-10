@@ -33,6 +33,7 @@ describe('downloads view', () => {
     expect(typeOf({ kind: 'episode', mode: 'anime' })).toBe('anime');
     expect(typeOf({ kind: 'episode', mode: 'tv' })).toBe('tv');
     expect(typeOf({ kind: 'episode', mode: 'something' })).toBe('tv');
+    expect(typeOf({ kind: 'novel', mode: 'novel' })).toBe('novel');
     expect(matches({ kind: 'chapter', mode: 'manga' }, 'all')).toBe(true);
     expect(matches({ kind: 'chapter', mode: 'manga' }, 'anime')).toBe(false);
   });
@@ -44,7 +45,7 @@ describe('downloads view', () => {
       { kind: 'episode', mode: 'anime' },
       { kind: 'episode', mode: 'anime' },
     ]);
-    expect(c).toEqual({ all: 4, movie: 1, tv: 0, anime: 2, manga: 1 });
+    expect(c).toEqual({ all: 4, movie: 1, tv: 0, anime: 2, manga: 1, novel: 0 });
   });
 
   it('groups per title, newest first, items in natural order', () => {

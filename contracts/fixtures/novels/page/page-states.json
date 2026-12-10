@@ -1,0 +1,77 @@
+{
+  "about": "What a novel's title page offers, from the entry's own fields only (never the source name or the user's kind tag). A book entry is url `sha256:<hex>` with a non-null fileFormat; anything else is a plugin/web novel. hasBookFiles only means the plugin offers whole-book files; it never makes a web novel a book. Downloading a file creates a separate book entry; the web novel is unchanged. The format shown is the stored (detected) one, never the plugin's hint.",
+  "fields": {
+    "input": "url, fileFormat (null for web novels), hasBookFiles, chapterCount, fileMissing",
+    "entry": "web | book",
+    "primary": "readChapters (start/continue) | openEpub | openPdf | openExternal | bookFiles | importAgain | none",
+    "reader": "chapters | epub | pdf | external | none (what opens the content)",
+    "chapterList": "the chapter list (a web novel's chapters, an EPUB's contents) with its search is shown; per-chapter downloads and updates stay web-only",
+    "contents": "what the Contents section lists: toc (an EPUB's table of contents, the spine as 'Section n' when it has none) | chapters (a web novel's chapter list, volumes and all) | outline (a PDF's outline when it has one, else nothing) | none (no Contents section)",
+    "updates": "refresh / check for new chapters / update notices are shown",
+    "bookFilesAction": "the 'Book files' action is shown",
+    "badge": "format badge text (upper case), null for none"
+  },
+  "cases": [
+    {
+      "name": "chapter-only web novel",
+      "input": { "url": "novel/short-tale", "fileFormat": null, "hasBookFiles": false, "chapterCount": 12, "fileMissing": false },
+      "expected": { "entry": "web", "primary": "readChapters", "reader": "chapters", "chapterList": true, "contents": "chapters", "updates": true, "bookFilesAction": false, "badge": null }
+    },
+    {
+      "name": "web novel with no chapters yet",
+      "input": { "url": "novel/new-tale", "fileFormat": null, "hasBookFiles": false, "chapterCount": 0, "fileMissing": false },
+      "expected": { "entry": "web", "primary": "none", "reader": "chapters", "chapterList": true, "contents": "chapters", "updates": true, "bookFilesAction": false, "badge": null }
+    },
+    {
+      "name": "web novel offering EPUB/PDF files, not downloaded",
+      "input": { "url": "novel/short-tale", "fileFormat": null, "hasBookFiles": true, "chapterCount": 12, "fileMissing": false },
+      "expected": { "entry": "web", "primary": "readChapters", "reader": "chapters", "chapterList": true, "contents": "chapters", "updates": true, "bookFilesAction": true, "badge": null }
+    },
+    {
+      "name": "web novel offering files only (no chapters)",
+      "input": { "url": "book/123", "fileFormat": null, "hasBookFiles": true, "chapterCount": 0, "fileMissing": false },
+      "expected": { "entry": "web", "primary": "bookFiles", "reader": "none", "chapterList": false, "contents": "none", "updates": true, "bookFilesAction": true, "badge": null }
+    },
+    {
+      "name": "downloaded EPUB",
+      "input": { "url": "sha256:3f5a0c4e9b1d2a7f8e6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281706", "fileFormat": "epub", "hasBookFiles": true, "chapterCount": 9, "fileMissing": false },
+      "expected": { "entry": "book", "primary": "openEpub", "reader": "epub", "chapterList": true, "contents": "toc", "updates": false, "bookFilesAction": false, "badge": "EPUB" }
+    },
+    {
+      "name": "downloaded EPUB with no readable sections",
+      "input": { "url": "sha256:7777888899990000aaaabbbbccccddddeeeeffff000011112222333344445555", "fileFormat": "epub", "hasBookFiles": false, "chapterCount": 0, "fileMissing": false },
+      "expected": { "entry": "book", "primary": "openEpub", "reader": "epub", "chapterList": false, "contents": "none", "updates": false, "bookFilesAction": false, "badge": "EPUB" }
+    },
+    {
+      "name": "downloaded PDF",
+      "input": { "url": "sha256:9a8b7c6d5e4f30211203f4e5d6c7b8a99a8b7c6d5e4f30211203f4e5d6c7b8a9", "fileFormat": "pdf", "hasBookFiles": true, "chapterCount": 1, "fileMissing": false },
+      "expected": { "entry": "book", "primary": "openPdf", "reader": "pdf", "chapterList": false, "contents": "outline", "updates": false, "bookFilesAction": false, "badge": "PDF" }
+    },
+    {
+      "name": "downloaded unsupported-format book",
+      "input": { "url": "sha256:0011223344556677889900aabbccddeeff0011223344556677889900aabbccdd", "fileFormat": "mobi", "hasBookFiles": true, "chapterCount": 0, "fileMissing": false },
+      "expected": { "entry": "book", "primary": "openExternal", "reader": "external", "chapterList": false, "contents": "none", "updates": false, "bookFilesAction": false, "badge": "MOBI" }
+    },
+    {
+      "name": "downloaded fb2.zip keeps its compound format",
+      "input": { "url": "sha256:aa00bb11cc22dd33ee44ff5566778899aa00bb11cc22dd33ee44ff5566778899", "fileFormat": "fb2.zip", "hasBookFiles": false, "chapterCount": 0, "fileMissing": false },
+      "expected": { "entry": "book", "primary": "openExternal", "reader": "external", "chapterList": false, "contents": "none", "updates": false, "bookFilesAction": false, "badge": "FB2.ZIP" }
+    },
+    {
+      "name": "book whose file is missing",
+      "input": { "url": "sha256:5555666677778888999900001111222233334444555566667777888899990000", "fileFormat": "epub", "hasBookFiles": false, "chapterCount": 9, "fileMissing": true },
+      "expected": { "entry": "book", "primary": "importAgain", "reader": "none", "chapterList": false, "contents": "none", "updates": false, "bookFilesAction": false, "badge": "EPUB" }
+    },
+    {
+      "name": "sha256 url without a format is not a book (defensive: an old row)",
+      "input": { "url": "sha256:1234", "fileFormat": null, "hasBookFiles": false, "chapterCount": 3, "fileMissing": false },
+      "expected": { "entry": "web", "primary": "readChapters", "reader": "chapters", "chapterList": true, "contents": "chapters", "updates": true, "bookFilesAction": false, "badge": null }
+    }
+  ],
+  "together": {
+    "name": "web novel and downloaded book existing together",
+    "rule": "Downloading a listed file of a web novel creates a separate book entry (its own id, url sha256:<hex>, fileFormat from the detected bytes, origin url `<novel path>#file:<file url>`); the web novel keeps its id, url, fileFormat null, chapters, progress and library state. Downloading the same file again replaces only that book entry's file. Library state: a files-only web entry leaves the library in favour of the book (download/replace-cases.json); a web novel with chapters keeps its library state. A plugin format hint that disagrees with the bytes loses (hint 'pdf', bytes EPUB -> fileFormat 'epub').",
+    "web": "case 'web novel offering EPUB/PDF files, not downloaded'",
+    "book": "case 'downloaded EPUB'"
+  }
+}

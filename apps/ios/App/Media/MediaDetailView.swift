@@ -155,6 +155,7 @@ struct MediaDetailPage: View {
             overflowMenu
         }
         .showKind(kind, base: basePalette)
+        .onChange(of: app.continueOn.revision) { Task { await refreshContinueHint() } }
         .task {
             await model.load(app: app)
             // A Continue watching card asked: Where to watch for its episode, with the note.
@@ -165,9 +166,7 @@ struct MediaDetailPage: View {
             }
             await model.loadWatchChoices(app: app)
             await refreshTrackedCount()
-            if let id = model.media?.id {
-                continueHint = await WatchPositionSync.hint(mediaID: id, app: app)
-            }
+            await refreshContinueHint()
             #if DEBUG
                 if MediaDebugSeed.autoPlay {
                     play(nil, asked: true)
@@ -737,12 +736,47 @@ extension MediaDetailPage {
         }
     }
 
+    /// The newest of the folder sync's position and what an account device is playing now (Continue on).
+    private func refreshContinueHint() async {
+        guard let media = model.media, let id = media.id else { return }
+        let folder = await WatchPositionSync.hint(mediaID: id, app: app)
+        var live: WatchContinueHint?
+        let key = CloudKeys.media(source: media.sourceID, url: media.url)
+        if let record = await app.continueOn.hintRecord(itemKey: key) {
+            let offset = app.account.clockOffset
+            live = WatchPositionSync.hint(
+                from: record,
+                media: media,
+                episodes: model.episodes,
+                nowMs: app.nowPlaying.serverNowMs,
+                offset: offset
+            )
+        }
+        continueHint = WatchPositionSync.newest(folder, live)
+    }
+
+    /// Continues the hint's episode; a now-playing position is saved here first, so every way to play starts there.
+    private func continueFromHint(_ hint: WatchContinueHint, episode: PlayerEpisode) {
+        guard hint.savesPosition else {
+            play(episode)
+            return
+        }
+        Task {
+            try? await app.database.saveProgress(
+                episodeID: episode.id,
+                MediaProgress(positionMs: hint.positionMs, durationMs: episode.durationMs)
+            )
+            await model.reloadEpisodes(database: app.database)
+            play(model.continueHintEpisode(hint) ?? episode)
+        }
+    }
+
     /// "Continue at 12:31 · iPad": another device's position, which Resume continues from.
     @ViewBuilder
     private var continueHintButton: some View {
         if let hint = continueHint, let episode = model.continueHintEpisode(hint) {
             Button {
-                play(episode)
+                continueFromHint(hint, episode: episode)
             } label: {
                 Label(hint.text, systemImage: "ipad.and.iphone")
                     .font(.footnote.weight(.semibold))

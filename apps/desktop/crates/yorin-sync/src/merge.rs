@@ -6,8 +6,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::media_model::{MediaSyncEntry, MediaSyncEpisode, MediaSyncKey, MediaSyncSnapshot, MediaSyncTrack};
 use crate::model::{
-    Stamped, SyncCategory, SyncChapter, SyncManga, SyncMangaKey, SyncPositionDevice, SyncSnapshot, SyncTrack,
+    Stamped, SyncCategory, SyncChapter, SyncManga, SyncMangaKey, SyncPositionDevice, SyncSnapshot, SyncTrack, SyncValue,
 };
+use crate::novel_model::{NovelSyncChapter, NovelSyncEntry, NovelSyncKey, NovelSyncSnapshot};
 
 /// A manga merge (`SyncMergeResult`).
 #[derive(Debug, Clone, PartialEq)]
@@ -21,6 +22,13 @@ pub struct SyncMergeResult {
 #[derive(Debug, Clone, PartialEq)]
 pub struct MediaSyncMergeResult {
     pub snapshot: MediaSyncSnapshot,
+    pub category_aliases: BTreeMap<String, String>,
+}
+
+/// A novel merge (`merge_novels`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct NovelSyncMergeResult {
+    pub snapshot: NovelSyncSnapshot,
     pub category_aliases: BTreeMap<String, String>,
 }
 
@@ -75,6 +83,35 @@ pub fn merge_media(snapshots: &[&MediaSyncSnapshot]) -> MediaSyncMergeResult {
         snapshot: MediaSyncSnapshot {
             categories,
             media: merged,
+        },
+        category_aliases: aliases,
+    }
+}
+
+/// The novels merge (`docs/media-sync.md`, "Novels"): the media rules, with the locator last-writer-wins (and the
+/// device that set it), read beating unread on a tie, categories by `sync_uuid`, trackers per field.
+pub fn merge_novels(snapshots: &[&NovelSyncSnapshot]) -> NovelSyncMergeResult {
+    let (categories, aliases) = merge_categories(snapshots.iter().flat_map(|s| s.categories.iter()));
+    let mut novels: HashMap<NovelSyncKey, NovelSyncEntry> = HashMap::new();
+    for entry in snapshots.iter().flat_map(|s| s.novels.iter()) {
+        let merged = match novels.get(&entry.key) {
+            Some(existing) => merge_novel_entry(existing, entry),
+            None => normalized_novel(entry),
+        };
+        novels.insert(entry.key.clone(), merged);
+    }
+    let mut merged: Vec<NovelSyncEntry> = novels
+        .into_values()
+        .map(|mut entry| {
+            entry.categories.value = realias(&entry.categories.value, &aliases);
+            entry
+        })
+        .collect();
+    merged.sort_by(|a, b| a.key.cmp(&b.key));
+    NovelSyncMergeResult {
+        snapshot: NovelSyncSnapshot {
+            categories,
+            novels: merged,
         },
         category_aliases: aliases,
     }
@@ -219,10 +256,10 @@ pub fn merge_chapters<'a>(all: impl Iterator<Item = &'a SyncChapter>) -> Vec<Syn
 /// The device behind the merged position: the one whose position won. On a tie (the same position relayed by
 /// another device) a known device beats an unknown one and the smaller id breaks a clash
 /// (`SyncMerge.positionDevice`, `MediaSyncMerge.positionDevice`).
-fn position_device(
-    (left, left_device): (&Stamped<i64>, Option<&SyncPositionDevice>),
-    (right, right_device): (&Stamped<i64>, Option<&SyncPositionDevice>),
-    merged: &Stamped<i64>,
+fn position_device<T: SyncValue>(
+    (left, left_device): (&Stamped<T>, Option<&SyncPositionDevice>),
+    (right, right_device): (&Stamped<T>, Option<&SyncPositionDevice>),
+    merged: &Stamped<T>,
 ) -> Option<SyncPositionDevice> {
     if left.updated_at != right.updated_at {
         return if left.updated_at > right.updated_at {
@@ -324,6 +361,73 @@ pub fn merge_episodes<'a>(all: impl Iterator<Item = &'a MediaSyncEpisode>) -> Ve
         existing.last_seen = existing.last_seen.max(episode.last_seen);
         existing.watch_ms = existing.watch_ms.max(episode.watch_ms);
         existing.history_cleared = existing.history_cleared.max(episode.history_cleared);
+    }
+    by_url.into_values().collect()
+}
+
+// MARK: Novels
+
+fn merge_novel_entry(lhs: &NovelSyncEntry, rhs: &NovelSyncEntry) -> NovelSyncEntry {
+    let rhs_details = rhs.library.updated_at > lhs.library.updated_at
+        || (rhs.library.updated_at == lhs.library.updated_at && rhs.title > lhs.title);
+    let (mut result, other) = if rhs_details {
+        (rhs.clone(), lhs)
+    } else {
+        (lhs.clone(), rhs)
+    };
+    // External ids: a union, the details side's value kept on a clash.
+    for (provider, value) in &other.external_ids {
+        result
+            .external_ids
+            .entry(provider.clone())
+            .or_insert_with(|| value.clone());
+    }
+    if result.author.is_none() {
+        result.author = other.author.clone();
+    }
+    if result.thumbnail_url.is_none() {
+        result.thumbnail_url = other.thumbnail_url.clone();
+    }
+    result.library = lhs.library.merged(&rhs.library);
+    result.chapter_flags = lhs.chapter_flags.merged(&rhs.chapter_flags);
+    result.viewer_flags = lhs.viewer_flags.merged(&rhs.viewer_flags);
+    result.categories = lhs.categories.merged(&rhs.categories);
+    result.tracks = merge_media_tracks(lhs.tracks.iter().chain(&rhs.tracks));
+    result.chapters = merge_novel_chapters(lhs.chapters.iter().chain(&rhs.chapters));
+    result
+}
+
+fn normalized_novel(entry: &NovelSyncEntry) -> NovelSyncEntry {
+    let mut entry = entry.clone();
+    entry.tracks = merge_media_tracks(entry.tracks.iter());
+    entry.chapters = merge_novel_chapters(entry.chapters.iter());
+    entry
+}
+
+/// Chapters by url: read and bookmark per field (read wins a tie), the locator with its device, the latest
+/// history, the longest read time.
+pub fn merge_novel_chapters<'a>(all: impl Iterator<Item = &'a NovelSyncChapter>) -> Vec<NovelSyncChapter> {
+    let mut by_url: BTreeMap<String, NovelSyncChapter> = BTreeMap::new();
+    for chapter in all {
+        let Some(existing) = by_url.get_mut(&chapter.url) else {
+            by_url.insert(chapter.url.clone(), chapter.clone());
+            continue;
+        };
+        if existing.info.is_none() {
+            existing.info = chapter.info.clone();
+        }
+        existing.read = existing.read.merged(&chapter.read);
+        existing.bookmark = existing.bookmark.merged(&chapter.bookmark);
+        let locator = existing.locator.merged(&chapter.locator);
+        existing.locator_device = position_device(
+            (&existing.locator, existing.locator_device.as_ref()),
+            (&chapter.locator, chapter.locator_device.as_ref()),
+            &locator,
+        );
+        existing.locator = locator;
+        existing.last_read = existing.last_read.max(chapter.last_read);
+        existing.read_ms = existing.read_ms.max(chapter.read_ms);
+        existing.history_cleared = existing.history_cleared.max(chapter.history_cleared);
     }
     by_url.into_values().collect()
 }

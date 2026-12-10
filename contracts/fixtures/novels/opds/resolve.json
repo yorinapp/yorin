@@ -1,0 +1,60 @@
+{
+  "note": "href is resolved against base (RFC 3986). A {template} variable survives resolution unchanged.",
+  "cases": [
+    {
+      "base": "https://books.example/opds/",
+      "href": "new?page=1",
+      "resolved": "https://books.example/opds/new?page=1"
+    },
+    {
+      "base": "https://books.example/opds/new?page=1",
+      "href": "../thumbs/1.jpg",
+      "resolved": "https://books.example/thumbs/1.jpg"
+    },
+    {
+      "base": "https://books.example/opds/new?page=1",
+      "href": "/covers/1.jpg",
+      "resolved": "https://books.example/covers/1.jpg"
+    },
+    {
+      "base": "https://books.example/opds/new?page=1",
+      "href": "?page=2",
+      "resolved": "https://books.example/opds/new?page=2"
+    },
+    {
+      "base": "https://books.example/opds/",
+      "href": "//cdn.books.example/a.jpg",
+      "resolved": "https://cdn.books.example/a.jpg"
+    },
+    {
+      "base": "https://books.example/opds/",
+      "href": "https://other.example/x.epub",
+      "resolved": "https://other.example/x.epub"
+    },
+    {
+      "base": "https://books.example/opds/",
+      "href": "search?q={searchTerms}",
+      "resolved": "https://books.example/opds/search?q={searchTerms}"
+    },
+    {
+      "base": "https://books.example/opds2/",
+      "href": "/opds2/search{?query,page}",
+      "resolved": "https://books.example/opds2/search{?query,page}"
+    },
+    {
+      "base": "https://books.example/opds/",
+      "href": "data:image/png;base64,AAAA",
+      "resolved": "data:image/png;base64,AAAA"
+    },
+    {
+      "base": "https://books.example/opds/",
+      "href": "",
+      "resolved": null
+    },
+    {
+      "base": "https://books.example/api/opds/KEY123/",
+      "href": "/api/opds/KEY123/series/4",
+      "resolved": "https://books.example/api/opds/KEY123/series/4"
+    }
+  ]
+}

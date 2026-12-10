@@ -283,6 +283,9 @@ fun PlayerScreen(
     }
 }
 
+/** The Sources and Episodes panel's share of a TV screen's width. */
+private const val TV_PANEL_FRACTION = 0.33f
+
 private enum class VideoMode { PORTRAIT, FULLSCREEN, WIDE, PIP }
 
 /** iOS `PlayerSidePanel`: dark glass on the right, over the video, with a light scrim that closes it. */
@@ -308,8 +311,8 @@ private fun SidePanel(visible: Boolean, onDismiss: () -> Unit, content: @Composa
         ) {
             Box(
                 Modifier
-                    // Wider on TV, where its rows are read from across the room.
-                    .width(if (LocalIsTv.current) 460.dp else 360.dp)
+                    // A third of a TV screen: its rows are read from across the room, but the video stays in view.
+                    .then(if (LocalIsTv.current) Modifier.fillMaxWidth(TV_PANEL_FRACTION) else Modifier.width(360.dp))
                     .fillMaxHeight()
                     // No backdrop blur over video here, so the panel is near-opaque where iOS frosts.
                     .background(Color(0xFF1C1C1E).copy(alpha = 0.96f))

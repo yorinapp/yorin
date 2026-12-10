@@ -2,6 +2,7 @@
   import Icon from '$lib/ds/components/Icon.svelte';
   import { contextMenu, type MenuItem } from '$lib/ds/components/contextmenu.svelte';
   import { openMenu } from './menu';
+  import type { PosterKind } from '$lib/ds/components/poster';
   import Cover from './Cover.svelte';
 
   /**
@@ -14,6 +15,7 @@
     id,
     title,
     thumbnailUrl,
+    kind,
     href,
     subtitle,
     unread = 0,
@@ -30,10 +32,14 @@
     onplay,
     menu,
     onselect,
+    onvisible,
+    oncoverfail,
   }: {
     id: number | string;
     title: string;
     thumbnailUrl: string | null;
+    /** The placeholder's kind (novels get a generated title cover); manga by default. */
+    kind?: PosterKind;
     href: string;
     subtitle?: string;
     unread?: number;
@@ -58,7 +64,26 @@
     menu?: () => MenuItem[];
     /** Called for modifier clicks (and every click while selecting); return true when handled. */
     onselect?: (e: MouseEvent) => boolean;
+    /** Called once, when the card first scrolls into view (lazy lookups); costs nothing when not given. */
+    onvisible?: () => void;
+    /** The cover image failed to load. */
+    oncoverfail?: () => void;
   } = $props();
+
+  function visible(node: HTMLElement) {
+    if (!onvisible || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          onvisible();
+          io.disconnect();
+        }
+      },
+      { rootMargin: '200px' },
+    );
+    io.observe(node);
+    return { destroy: () => io.disconnect() };
+  }
 
   function click(e: MouseEvent) {
     if (!onselect) return;
@@ -70,7 +95,7 @@
   let coverH = $state(0);
 </script>
 
-<div class="wrap" class:compact class:selected>
+<div class="wrap" class:compact class:selected use:visible>
   <a
     class="card"
     {href}
@@ -80,7 +105,7 @@
     use:contextMenu={menu ?? []}
   >
     <div class="cover" bind:clientHeight={coverH}>
-      <Cover src={thumbnailUrl} seed={String(id)} {title} />
+      <Cover src={thumbnailUrl} seed={String(id)} {title} {kind} onfail={oncoverfail} />
       {#if hover}<span class="shade" aria-hidden="true"></span>{/if}
       <div class="badges">
         {#if unread > 0}<span class="b unread tabular" aria-label="{unread} new">{unread}</span>{/if}

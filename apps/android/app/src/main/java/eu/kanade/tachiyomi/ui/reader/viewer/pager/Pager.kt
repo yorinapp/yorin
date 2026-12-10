@@ -4,8 +4,12 @@ import android.content.Context
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import androidx.viewpager.widget.DirectionalViewPager
+import androidx.viewpager.widget.ViewPager
+import eu.kanade.tachiyomi.ui.reader.viewer.DragSlopTracker
 import eu.kanade.tachiyomi.ui.reader.viewer.GestureDetectorWithLongTap
+import eu.kanade.tachiyomi.ui.reader.viewer.isTapStoppingMotion
 
 /**
  * Pager implementation that listens for tap and long tap and allows temporarily disabling touch
@@ -30,12 +34,30 @@ open class Pager(
     /** Called whenever a finger lands on the pager. */
     var touchDownListener: (() -> Unit)? = null
 
+    /** Called once per touch when the finger drags beyond the touch slop. */
+    var dragListener: (() -> Unit)? = null
+    private val dragTracker = DragSlopTracker(ViewConfiguration.get(context).scaledTouchSlop)
+
+    /** Whether a page transition (a swipe or a settle) was running when the current touch landed. */
+    private var pageScrollState = ViewPager.SCROLL_STATE_IDLE
+    private var tapStopsTransition = false
+
+    init {
+        addOnPageChangeListener(
+            object : ViewPager.SimpleOnPageChangeListener() {
+                override fun onPageScrollStateChanged(state: Int) {
+                    pageScrollState = state
+                }
+            },
+        )
+    }
+
     /**
      * Gesture listener that implements tap and long tap events.
      */
     private val gestureListener = object : GestureDetectorWithLongTap.Listener() {
         override fun onSingleTapConfirmed(ev: MotionEvent): Boolean {
-            tapListener?.invoke(ev)
+            if (!tapStopsTransition) tapListener?.invoke(ev)
             return true
         }
 
@@ -61,7 +83,14 @@ open class Pager(
      * Dispatches a touch event.
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        if (ev.actionMasked == MotionEvent.ACTION_DOWN) touchDownListener?.invoke()
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                touchDownListener?.invoke()
+                tapStopsTransition = isTapStoppingMotion(pageScrollState != ViewPager.SCROLL_STATE_IDLE)
+                dragTracker.onDown(ev.x, ev.y)
+            }
+            MotionEvent.ACTION_MOVE -> if (dragTracker.onMove(ev.x, ev.y)) dragListener?.invoke()
+        }
         val handled = super.dispatchTouchEvent(ev)
         if (isGestureDetectorEnabled) {
             gestureDetector.onTouchEvent(ev)

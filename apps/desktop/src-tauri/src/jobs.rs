@@ -1,6 +1,6 @@
 //! Background checks while the app or the tray is alive (plan §1.7, §2.10): the library update for new chapters (only
 //! the titles that are due, by the same rules as a manual update: Settings › Library › Global update) and an episode
-//! check for anime and TV in the library, every `check_hours` (default 6), and airing reminders ("Remind
+//! check for anime and TV in the library, every `check_hours` (default 24, iOS's interval; never at launch), and airing reminders ("Remind
 //! me" on the schedule) checked every minute. Once a reminded episode has aired, the reminder moves on to the next
 //! episode by itself (AniList's `nextAiringEpisode`), or goes away when nothing more is scheduled. No OS background
 //! service.
@@ -39,8 +39,11 @@ pub fn start<R: Runtime>(app: AppHandle<R>) {
         loop {
             let prefs = app.state::<Arc<Prefs>>().inner().clone();
             let n = prefs.get().notifications;
-            let due = n.check_hours > 0 && now_ms() as f64 - n.last_check >= n.check_hours as f64 * 3_600_000.0;
-            if due {
+            // As the phones: never at launch, only once an interval has passed since the last check. A first start
+            // (no check yet) only starts the clock.
+            if n.check_hours > 0 && n.last_check <= 0.0 {
+                let _ = prefs.update(|p| p.notifications.last_check = now_ms() as f64);
+            } else if yorin_core::library_update::auto_update_due(n.check_hours, n.last_check as i64, now_ms()) {
                 let _ = prefs.update(|p| p.notifications.last_check = now_ms() as f64);
                 if n.new_chapters {
                     let state: State<'_, Arc<MangaState>> = app.state();

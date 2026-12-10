@@ -99,6 +99,7 @@
   import Volume2 from '@lucide/svelte/icons/volume-2';
   import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
   import X from '@lucide/svelte/icons/x';
+  import BookText from '@lucide/svelte/icons/book-text';
 
   /** One stroke family (Lucide, ISC). Names are ours, so call sites stay stable if an icon changes. */
   export const icons = {
@@ -109,6 +110,7 @@
     updates: Bell,
     book: Book,
     manga: BookOpen,
+    novels: BookText,
     bookmark: Bookmark,
     calendar: Calendar,
     check: Check,

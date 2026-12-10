@@ -146,6 +146,15 @@ object AboutScreen : Screen() {
                     }
                 }
 
+                if (BuildConfig.YORIN_NIGHTLY) {
+                    item {
+                        TextPreferenceWidget(
+                            title = stringResource(MR.strings.nightly_report_bug),
+                            onPreferenceClick = { uriHandler.openUri(Constants.URL_DISCORD) },
+                        )
+                    }
+                }
+
                 item {
                     TextPreferenceWidget(
                         title = stringResource(MR.strings.whats_new),
@@ -251,6 +260,7 @@ object AboutScreen : Screen() {
 
     fun getVersionName(buildTime: String?): String {
         return when {
+            BuildConfig.YORIN_NIGHTLY -> "Nightly ${BuildConfig.VERSION_NAME}"
             isNightlyBuildType -> {
                 "Nightly r${BuildConfig.COMMIT_COUNT}".let {
                     if (buildTime != null) {

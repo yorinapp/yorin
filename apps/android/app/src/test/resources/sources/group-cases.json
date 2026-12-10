@@ -1,0 +1,660 @@
+{
+  "about": "groupAvailable(sources, languages, order) cases. `order` is popular (default), az or newest. Source fields: id, name, lang, popular, runnable (default true), installed, updated (seconds, default 0). `expect.sections[].visible` is 5 rows for an open language, 0 for a folded one; `more` is count - visible; `ticked` is the popular sources of open languages.",
+  "cases": [
+    {
+      "name": "Languages first, popular first, others folded",
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "sources": [
+        {
+          "id": "a",
+          "name": "Moonlit",
+          "lang": "en",
+          "popular": true
+        },
+        {
+          "id": "b",
+          "name": "Kumo",
+          "lang": "ja",
+          "popular": true
+        },
+        {
+          "id": "c",
+          "name": "Tidewater",
+          "lang": "en"
+        },
+        {
+          "id": "d",
+          "name": "Yoru",
+          "lang": "ja"
+        },
+        {
+          "id": "e",
+          "name": "Blue Hour",
+          "lang": "en"
+        },
+        {
+          "id": "f",
+          "name": "Aurora",
+          "lang": "de"
+        }
+      ],
+      "expect": {
+        "leftOut": 0,
+        "total": 6,
+        "sections": [
+          {
+            "lang": "en",
+            "open": true,
+            "count": 3,
+            "ids": [
+              "a",
+              "e",
+              "c"
+            ],
+            "visible": 3,
+            "more": 0,
+            "ticked": [
+              "a"
+            ]
+          },
+          {
+            "lang": "ja",
+            "open": true,
+            "count": 2,
+            "ids": [
+              "b",
+              "d"
+            ],
+            "visible": 2,
+            "more": 0,
+            "ticked": [
+              "b"
+            ]
+          },
+          {
+            "lang": "de",
+            "open": false,
+            "count": 1,
+            "ids": [
+              "f"
+            ],
+            "visible": 0,
+            "more": 1,
+            "ticked": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "Order follows the user's languages, not the alphabet",
+      "languages": [
+        "ja",
+        "en"
+      ],
+      "sources": [
+        {
+          "id": "a",
+          "name": "Moonlit",
+          "lang": "en",
+          "popular": true
+        },
+        {
+          "id": "b",
+          "name": "Kumo",
+          "lang": "ja",
+          "popular": true
+        },
+        {
+          "id": "c",
+          "name": "Tidewater",
+          "lang": "en"
+        },
+        {
+          "id": "d",
+          "name": "Yoru",
+          "lang": "ja"
+        },
+        {
+          "id": "e",
+          "name": "Blue Hour",
+          "lang": "en"
+        },
+        {
+          "id": "f",
+          "name": "Aurora",
+          "lang": "de"
+        }
+      ],
+      "expect": {
+        "leftOut": 0,
+        "total": 6,
+        "sections": [
+          {
+            "lang": "ja",
+            "open": true,
+            "count": 2,
+            "ids": [
+              "b",
+              "d"
+            ],
+            "visible": 2,
+            "more": 0,
+            "ticked": [
+              "b"
+            ]
+          },
+          {
+            "lang": "en",
+            "open": true,
+            "count": 3,
+            "ids": [
+              "a",
+              "e",
+              "c"
+            ],
+            "visible": 3,
+            "more": 0,
+            "ticked": [
+              "a"
+            ]
+          },
+          {
+            "lang": "de",
+            "open": false,
+            "count": 1,
+            "ids": [
+              "f"
+            ],
+            "visible": 0,
+            "more": 1,
+            "ticked": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "An open language shows 5 rows, then more",
+      "languages": [
+        "en"
+      ],
+      "sources": [
+        {
+          "id": "s00",
+          "name": "Source 00",
+          "lang": "en"
+        },
+        {
+          "id": "s01",
+          "name": "Source 01",
+          "lang": "en"
+        },
+        {
+          "id": "s02",
+          "name": "Source 02",
+          "lang": "en"
+        },
+        {
+          "id": "s03",
+          "name": "Source 03",
+          "lang": "en",
+          "popular": true
+        },
+        {
+          "id": "s04",
+          "name": "Source 04",
+          "lang": "en"
+        },
+        {
+          "id": "s05",
+          "name": "Source 05",
+          "lang": "en"
+        },
+        {
+          "id": "s06",
+          "name": "Source 06",
+          "lang": "en"
+        },
+        {
+          "id": "s07",
+          "name": "Source 07",
+          "lang": "en",
+          "popular": true
+        },
+        {
+          "id": "s08",
+          "name": "Source 08",
+          "lang": "en"
+        },
+        {
+          "id": "s09",
+          "name": "Source 09",
+          "lang": "en"
+        },
+        {
+          "id": "s10",
+          "name": "Source 10",
+          "lang": "en"
+        },
+        {
+          "id": "s11",
+          "name": "Source 11",
+          "lang": "en"
+        }
+      ],
+      "expect": {
+        "leftOut": 0,
+        "total": 12,
+        "sections": [
+          {
+            "lang": "en",
+            "open": true,
+            "count": 12,
+            "ids": [
+              "s03",
+              "s07",
+              "s00",
+              "s01",
+              "s02",
+              "s04",
+              "s05",
+              "s06",
+              "s08",
+              "s09",
+              "s10",
+              "s11"
+            ],
+            "visible": 5,
+            "more": 7,
+            "ticked": [
+              "s03",
+              "s07"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Sources the device cannot run are left out and counted; installed ones are skipped",
+      "languages": [
+        "en"
+      ],
+      "sources": [
+        {
+          "id": "a",
+          "name": "Alpha",
+          "lang": "en"
+        },
+        {
+          "id": "b",
+          "name": "Beta",
+          "lang": "en",
+          "runnable": false
+        },
+        {
+          "id": "c",
+          "name": "Gamma",
+          "lang": "en",
+          "installed": true
+        },
+        {
+          "id": "d",
+          "name": "Delta",
+          "lang": "fr",
+          "runnable": false
+        }
+      ],
+      "expect": {
+        "leftOut": 2,
+        "total": 1,
+        "sections": [
+          {
+            "lang": "en",
+            "open": true,
+            "count": 1,
+            "ids": [
+              "a"
+            ],
+            "visible": 1,
+            "more": 0,
+            "ticked": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "Folded languages order by size, then code",
+      "languages": [
+        "en"
+      ],
+      "sources": [
+        {
+          "id": "1",
+          "name": "One",
+          "lang": "fr"
+        },
+        {
+          "id": "2",
+          "name": "Two",
+          "lang": "de"
+        },
+        {
+          "id": "3",
+          "name": "Three",
+          "lang": "de"
+        },
+        {
+          "id": "4",
+          "name": "Four",
+          "lang": "es"
+        },
+        {
+          "id": "5",
+          "name": "Five",
+          "lang": "es"
+        },
+        {
+          "id": "6",
+          "name": "Six",
+          "lang": "it"
+        }
+      ],
+      "expect": {
+        "leftOut": 0,
+        "total": 6,
+        "sections": [
+          {
+            "lang": "de",
+            "open": false,
+            "count": 2,
+            "ids": [
+              "3",
+              "2"
+            ],
+            "visible": 0,
+            "more": 2,
+            "ticked": []
+          },
+          {
+            "lang": "es",
+            "open": false,
+            "count": 2,
+            "ids": [
+              "5",
+              "4"
+            ],
+            "visible": 0,
+            "more": 2,
+            "ticked": []
+          },
+          {
+            "lang": "fr",
+            "open": false,
+            "count": 1,
+            "ids": [
+              "1"
+            ],
+            "visible": 0,
+            "more": 1,
+            "ticked": []
+          },
+          {
+            "lang": "it",
+            "open": false,
+            "count": 1,
+            "ids": [
+              "6"
+            ],
+            "visible": 0,
+            "more": 1,
+            "ticked": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "A language you picked with nothing on offer has no section",
+      "languages": [
+        "en",
+        "ko"
+      ],
+      "sources": [
+        {
+          "id": "a",
+          "name": "Alpha",
+          "lang": "en"
+        }
+      ],
+      "expect": {
+        "leftOut": 0,
+        "total": 1,
+        "sections": [
+          {
+            "lang": "en",
+            "open": true,
+            "count": 1,
+            "ids": [
+              "a"
+            ],
+            "visible": 1,
+            "more": 0,
+            "ticked": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "Language codes compare without case; multi and all are one",
+      "languages": [
+        "pt-BR",
+        "ALL"
+      ],
+      "sources": [
+        {
+          "id": "a",
+          "name": "Alpha",
+          "lang": "pt-br"
+        },
+        {
+          "id": "b",
+          "name": "Beta",
+          "lang": "multi",
+          "popular": true
+        },
+        {
+          "id": "c",
+          "name": "Gamma",
+          "lang": ""
+        }
+      ],
+      "expect": {
+        "leftOut": 0,
+        "total": 3,
+        "sections": [
+          {
+            "lang": "pt-BR",
+            "open": true,
+            "count": 1,
+            "ids": [
+              "a"
+            ],
+            "visible": 1,
+            "more": 0,
+            "ticked": []
+          },
+          {
+            "lang": "all",
+            "open": true,
+            "count": 2,
+            "ids": [
+              "b",
+              "c"
+            ],
+            "visible": 2,
+            "more": 0,
+            "ticked": [
+              "b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "A to Z ignores popular",
+      "languages": [
+        "en"
+      ],
+      "order": "az",
+      "sources": [
+        {
+          "id": "a",
+          "name": "Zeta",
+          "lang": "en",
+          "popular": true
+        },
+        {
+          "id": "b",
+          "name": "alpha",
+          "lang": "en"
+        },
+        {
+          "id": "c",
+          "name": "Mid",
+          "lang": "en"
+        }
+      ],
+      "expect": {
+        "leftOut": 0,
+        "total": 3,
+        "sections": [
+          {
+            "lang": "en",
+            "open": true,
+            "count": 3,
+            "ids": [
+              "b",
+              "c",
+              "a"
+            ],
+            "visible": 3,
+            "more": 0,
+            "ticked": [
+              "a"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Newest first, then by name",
+      "languages": [
+        "en"
+      ],
+      "order": "newest",
+      "sources": [
+        {
+          "id": "a",
+          "name": "Old",
+          "lang": "en",
+          "updated": 100
+        },
+        {
+          "id": "b",
+          "name": "New",
+          "lang": "en",
+          "updated": 300
+        },
+        {
+          "id": "c",
+          "name": "Also new",
+          "lang": "en",
+          "updated": 300
+        },
+        {
+          "id": "d",
+          "name": "Unknown",
+          "lang": "en"
+        }
+      ],
+      "expect": {
+        "leftOut": 0,
+        "total": 4,
+        "sections": [
+          {
+            "lang": "en",
+            "open": true,
+            "count": 4,
+            "ids": [
+              "c",
+              "b",
+              "a",
+              "d"
+            ],
+            "visible": 4,
+            "more": 0,
+            "ticked": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "Nothing on offer",
+      "languages": [
+        "en"
+      ],
+      "sources": [],
+      "expect": {
+        "leftOut": 0,
+        "total": 0,
+        "sections": []
+      }
+    },
+    {
+      "name": "No languages picked: everything is folded",
+      "languages": [],
+      "sources": [
+        {
+          "id": "a",
+          "name": "Alpha",
+          "lang": "en",
+          "popular": true
+        },
+        {
+          "id": "b",
+          "name": "Beta",
+          "lang": "ja"
+        }
+      ],
+      "expect": {
+        "leftOut": 0,
+        "total": 2,
+        "sections": [
+          {
+            "lang": "en",
+            "open": false,
+            "count": 1,
+            "ids": [
+              "a"
+            ],
+            "visible": 0,
+            "more": 1,
+            "ticked": []
+          },
+          {
+            "lang": "ja",
+            "open": false,
+            "count": 1,
+            "ids": [
+              "b"
+            ],
+            "visible": 0,
+            "more": 1,
+            "ticked": []
+          }
+        ]
+      }
+    }
+  ]
+}

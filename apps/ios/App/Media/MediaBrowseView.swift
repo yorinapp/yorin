@@ -9,6 +9,8 @@ struct MediaBrowseView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.navigate) private var navigate
     @State private var showingExtensions = false
+    /// Adding a source or add-on goes to the sources hub, where they are added.
+    @State private var showingSourcesHub = false
     @Bindable private var discover = DiscoverPreferences.shared
 
     init(mode: MediaMode) {
@@ -54,17 +56,18 @@ struct MediaBrowseView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showingExtensions = true } label: {
-                    Image(systemName: "shippingbox")
+                    Label("Extensions", systemImage: "puzzlepiece.extension")
                 }
-                .accessibilityLabel("Sources")
+                .accessibilityIdentifier("browse-extensions")
             }
         }
-        .pushesSources($showingExtensions, route: .mediaSourcesHub)
+        .pushesSources($showingExtensions, route: .extensions(ExtensionsTab(mode: mode)))
+        .pushesSources($showingSourcesHub, route: .mediaSourcesHub)
         .task {
             await app.media.start()
             #if DEBUG
                 if mode == .moviesTV, TVDebugSeed.opensAddons {
-                    showingExtensions = true
+                    showingSourcesHub = true
                 }
             #endif
         }
@@ -73,7 +76,7 @@ struct MediaBrowseView: View {
     @ViewBuilder
     private var content: some View {
         if mode == .moviesTV {
-            StremioSourcesList { showingExtensions = true }
+            StremioSourcesList { showingSourcesHub = true }
         } else {
             let sources = app.media.sources(for: mode)
             List {
@@ -84,7 +87,7 @@ struct MediaBrowseView: View {
                         } description: {
                             Text("Install a source from Sources to start watching.")
                         } actions: {
-                            Button("Sources") { showingExtensions = true }
+                            Button("Sources") { showingSourcesHub = true }
                                 .buttonStyle(.borderedProminent)
                                 .buttonBorderShape(.capsule)
                         }
@@ -96,7 +99,7 @@ struct MediaBrowseView: View {
                 MediaSharesBrowseSection()
                 section("Our sources", sources.filter(\.isVerified))
                 section("From external repos", sources.filter { !$0.isVerified })
-                AnimeAddonsSection { showingExtensions = true }
+                AnimeAddonsSection { showingSourcesHub = true }
                 if !app.media.broken.isEmpty {
                     Section("Need attention") {
                         ForEach(app.media.broken) { broken in

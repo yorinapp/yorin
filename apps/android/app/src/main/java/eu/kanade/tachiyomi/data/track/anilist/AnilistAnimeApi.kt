@@ -73,10 +73,10 @@ class AnilistAnimeApi(
         return AnilistAnimeRequests.parseList(data)
     }
 
-    /** The user's manga list, for Import from trackers. */
+    /** The user's manga list (novels excluded: they belong to Novels), for Import from trackers. */
     suspend fun mangaList(): List<AnimeListEntry> {
         val data = execute(AnilistAnimeRequests.mangaList(userId))
-        return AnilistAnimeRequests.parseList(data)
+        return AnilistAnimeRequests.parseList(data).filterNot { it.format == AnilistAnimeRequests.NOVEL_FORMAT }
     }
 
     private suspend fun execute(request: Request): JsonObject = withContext(Dispatchers.IO) {
@@ -92,12 +92,15 @@ class AnilistAnimeApi(
 
 /** The GraphQL documents and parsers, kept pure for tests. */
 object AnilistAnimeRequests {
+    /** AniList files light and web novels under MANGA with this format. */
+    const val NOVEL_FORMAT = "NOVEL"
+
     private const val ENDPOINT = "https://graphql.anilist.co"
     private val jsonType = "application/json; charset=utf-8".toMediaType()
 
     private const val MEDIA_FIELDS =
-        "id idMal title { userPreferred romaji english native } synonyms coverImage { large } episodes format " +
-            "status seasonYear siteUrl"
+        "id idMal title { userPreferred romaji english native } synonyms coverImage { large } episodes chapters " +
+            "format status seasonYear siteUrl"
 
     private const val ENTRY_FIELDS =
         "id status progress score(format: POINT_100) private updatedAt " +
@@ -197,7 +200,7 @@ object AnilistAnimeRequests {
             title = titles.firstOrNull() ?: return null,
             altTitles = titles.drop(1),
             cover = (media["coverImage"] as? JsonObject)?.string("large"),
-            totalEpisodes = media.int("episodes") ?: 0,
+            totalEpisodes = media.int("episodes") ?: media.int("chapters") ?: 0,
             year = media.int("seasonYear"),
             format = media.string("format"),
             remoteUrl = media.string("siteUrl") ?: "https://anilist.co/anime/$id",
@@ -225,6 +228,7 @@ object AnilistAnimeRequests {
             malId = result.malId,
             cover = result.cover,
             year = result.year,
+            format = result.format,
         )
     }
 
@@ -262,7 +266,7 @@ object AnilistAnimeRequests {
             .atStartOfDay(zone).toInstant().toEpochMilli()
     }
 
-    private fun request(query: String, variables: JsonObject): Request {
+    internal fun request(query: String, variables: JsonObject): Request {
         val body = buildJsonObject {
             put("query", query)
             put("variables", variables)

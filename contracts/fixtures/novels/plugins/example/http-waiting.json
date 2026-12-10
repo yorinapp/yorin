@@ -1,0 +1,69 @@
+{
+  "_comment": "Recorded answers for plugin-waiting.js (expected-waiting.json). Several recordings for the same request are answered in turn: the n-th request gets the n-th one, the last one repeats.",
+  "site": "https://example.test",
+  "recordings": [
+    {
+      "method": "GET",
+      "url": "https://example.test/book/9",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "bodyFile": "responses/waiting-book-9.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/book/10",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "bodyFile": "responses/waiting-book-10-first.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/book/10",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "bodyFile": "responses/waiting-book-10-second.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/wait/5",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "bodyFile": "responses/waiting-wait-5-first.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/wait/5",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "bodyFile": "responses/waiting-wait-5-second.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/wait/6",
+      "status": 503,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "bodyFile": "responses/waiting-503-with-link.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/wait/7",
+      "status": 503,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "bodyFile": "responses/waiting-503-check.html"
+    }
+  ]
+}

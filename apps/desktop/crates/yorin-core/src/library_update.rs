@@ -164,6 +164,28 @@ pub fn skip_reason(c: &Candidate, rules: &UpdateRules) -> Option<SkipReason> {
     }
 }
 
+// ── first fetch and automatic runs ──────────────────────────────────────────────────────────
+
+/// Whether the check about to run is a title's first full look at its source: it has no chapters stored, or it came
+/// over by sync or restore (`initialized = 0`: only the chapters somebody read exist) and this install has not fetched
+/// its full list yet (`listed_before`). The phone's `SyncChaptersWithSource` says the same: "a first fetch lists the
+/// back catalogue", so it is no release. Its chapters get the fetch time the phones give chapters that "came with the
+/// manga" (the title's `date_added`), which keeps them out of Updates, the notification and automatic downloads.
+///
+/// Only that one run counts: a title whose details keep failing has `initialized = 0` for good, but every list after
+/// the first is checked for new chapters as usual.
+pub fn is_first_fetch(stored_chapters: u32, initialized: bool, listed_before: bool) -> bool {
+    stored_chapters == 0 || (!initialized && !listed_before)
+}
+
+/// Whether an automatic library update is due, as iOS's `LibraryUpdater.isUpdateDue`: never when the interval is 0
+/// (off), otherwise once the last update is an interval ago less a few minutes. A `last` of 0 (no update yet) is not due:
+/// an install never updates the library on its own the moment it starts, the first one comes an interval after the
+/// check was set up.
+pub fn auto_update_due(interval_hours: u32, last_ms: i64, now_ms: i64) -> bool {
+    interval_hours > 0 && last_ms > 0 && now_ms - last_ms >= i64::from(interval_hours) * 3_600_000 - 15 * 60_000
+}
+
 // ── time zone ───────────────────────────────────────────────────────────────────────────────
 
 /// Calendar days in the user's time zone. Any `chrono::TimeZone` is one (`Local` in the app, `Utc` in tests).
@@ -814,6 +836,31 @@ mod tests {
             next_update: None,
             tracker_finished: false,
         }
+    }
+
+    #[test]
+    fn first_fetch_is_a_title_never_checked_here() {
+        // Nothing stored: always the first.
+        assert!(is_first_fetch(0, true, false));
+        assert!(is_first_fetch(0, false, true));
+        // Synced title (read chapters only), full list not fetched yet: the first, whether or not details arrive.
+        assert!(is_first_fetch(12, false, false));
+        // Its details failed and the list was fetched: later chapters are new, again and again.
+        assert!(!is_first_fetch(12, false, true));
+        assert!(!is_first_fetch(13, false, true));
+        // A normal title (details fetched, even before this was recorded).
+        assert!(!is_first_fetch(12, true, false));
+        assert!(!is_first_fetch(12, true, true));
+    }
+
+    #[test]
+    fn automatic_update_waits_an_interval_and_never_runs_at_install() {
+        let h = 3_600_000;
+        assert!(!auto_update_due(0, 1, 100 * h));
+        assert!(!auto_update_due(24, 0, 100 * h));
+        assert!(!auto_update_due(24, 10 * h, 20 * h));
+        assert!(auto_update_due(24, 10 * h, 34 * h - 15 * 60_000));
+        assert!(auto_update_due(24, 10 * h, 40 * h));
     }
 
     #[test]

@@ -25,7 +25,7 @@ struct SourceSettingsView: View {
     }
 }
 
-private struct PreferenceRow: View {
+struct PreferenceRow: View {
     let definition: SourcePreference
     let store: SourcePreferences
 

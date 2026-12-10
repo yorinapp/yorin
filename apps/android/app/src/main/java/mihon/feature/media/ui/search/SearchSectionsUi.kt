@@ -54,6 +54,8 @@ fun SearchSection.label(): String = stringResource(
         SearchSection.TV -> MR.strings.search_section_tv
         SearchSection.ANIME -> MR.strings.media_mode_anime
         SearchSection.MANGA -> MR.strings.media_mode_manga
+        SearchSection.NOVELS -> MR.strings.media_mode_novels
+        SearchSection.BOOKS -> MR.strings.novels_search_books
     },
 )
 

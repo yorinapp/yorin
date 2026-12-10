@@ -1,0 +1,34 @@
+CREATE TABLE novel_source_repo(
+    _id INTEGER NOT NULL PRIMARY KEY,
+    url TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL DEFAULT '',
+    kind TEXT NOT NULL DEFAULT 'lnreader',
+    added_at INTEGER NOT NULL DEFAULT 0,
+    position INTEGER NOT NULL DEFAULT 0
+);
+
+getAll:
+SELECT *
+FROM novel_source_repo
+ORDER BY position, added_at;
+
+getByUrl:
+SELECT *
+FROM novel_source_repo
+WHERE url = :url;
+
+insert:
+INSERT INTO novel_source_repo(url, name, kind, added_at, position)
+VALUES (:url, :name, :kind, :addedAt, (SELECT COALESCE(MAX(position), -1) + 1 FROM novel_source_repo));
+
+update:
+UPDATE novel_source_repo SET name = :name, kind = :kind
+WHERE url = :url;
+
+delete:
+DELETE FROM novel_source_repo
+WHERE url = :url;
+
+setPosition:
+UPDATE novel_source_repo SET position = :position
+WHERE url = :url;

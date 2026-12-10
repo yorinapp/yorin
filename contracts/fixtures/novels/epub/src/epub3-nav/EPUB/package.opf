@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="pub-id" xml:lang="en">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="alt-id">yorin-fixture-epub3-nav</dc:identifier>
+    <dc:identifier id="pub-id">urn:uuid:3e9d4b6a-1c2f-4e7a-8b5d-6f7a8b9c0d1e</dc:identifier>
+    <dc:title id="t1">Two Harbours</dc:title>
+    <dc:title id="t2">A Fixture in Two Volumes</dc:title>
+    <meta refines="#t1" property="title-type">main</meta>
+    <meta refines="#t2" property="title-type">subtitle</meta>
+    <dc:creator id="c1">Kai Fixture</dc:creator>
+    <meta refines="#c1" property="role" scheme="marc:relators">aut</meta>
+    <meta refines="#c1" property="file-as">Fixture, Kai</meta>
+    <dc:language>en</dc:language>
+    <dc:rights>CC0 1.0 Universal. Written for the Yorin test fixtures.</dc:rights>
+    <meta property="dcterms:modified">2026-12-07T00:00:00Z</meta>
+  </metadata>
+  <manifest>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+    <item id="cover-img" href="images/cover.png" media-type="image/png" properties="cover-image"/>
+    <item id="map" href="images/map.png" media-type="image/png"/>
+    <item id="vol1" href="text/vol1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="v1c1" href="text/v1c1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="v1c2" href="text/v1c2.xhtml" media-type="application/xhtml+xml"/>
+    <item id="vol2" href="text/vol2.xhtml" media-type="application/xhtml+xml"/>
+    <item id="v2c1" href="text/v2c1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="notes" href="text/notes.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine>
+    <itemref idref="vol1"/>
+    <itemref idref="v1c1"/>
+    <itemref idref="v1c2"/>
+    <itemref idref="vol2"/>
+    <itemref idref="v2c1" linear="yes"/>
+    <itemref idref="notes" linear="no"/>
+  </spine>
+</package>

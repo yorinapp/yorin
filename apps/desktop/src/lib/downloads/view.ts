@@ -1,6 +1,6 @@
 /** How the Downloads screen sorts, groups and filters the queue (pure, so it is tested without the core). */
 
-export type DownloadType = 'movie' | 'tv' | 'anime' | 'manga';
+export type DownloadType = 'movie' | 'tv' | 'anime' | 'manga' | 'novel';
 export type DownloadFilter = 'all' | DownloadType;
 
 type Item = {
@@ -23,6 +23,7 @@ export const downloadTypes: { id: DownloadType; label: string; plural: string; i
   { id: 'tv', label: 'TV show', plural: 'TV', icon: 'tv' },
   { id: 'anime', label: 'Anime', plural: 'Anime', icon: 'anime' },
   { id: 'manga', label: 'Manga', plural: 'Manga', icon: 'manga' },
+  { id: 'novel', label: 'Novel', plural: 'Novels', icon: 'novels' },
 ];
 
 /**
@@ -34,12 +35,14 @@ export const typeAccent: Record<DownloadType, string> = {
   tv: 'var(--sys-purple)',
   anime: '#FF2D55',
   manga: 'var(--sys-indigo)',
+  novel: 'var(--mode-novels)',
 };
 
 export const typeInfo = (t: DownloadType) => downloadTypes.find((x) => x.id === t)!;
 
 /** The item's type from its kind and mode: chapters are manga; episodes say movie, tv or anime (TV if unknown). */
 export function typeOf(d: Pick<Item, 'kind' | 'mode'>): DownloadType {
+  if (d.kind === 'novel' || d.mode === 'novel') return 'novel';
   if (d.kind === 'chapter' || d.mode === 'manga') return 'manga';
   if (d.mode === 'movie' || d.mode === 'anime' || d.mode === 'tv') return d.mode;
   return 'tv';
@@ -51,7 +54,14 @@ export function matches(d: Pick<Item, 'kind' | 'mode'>, filter: DownloadFilter):
 
 /** Items per type, plus `all`. */
 export function countByType(items: readonly Pick<Item, 'kind' | 'mode'>[]): Record<DownloadFilter, number> {
-  const out: Record<DownloadFilter, number> = { all: items.length, movie: 0, tv: 0, anime: 0, manga: 0 };
+  const out: Record<DownloadFilter, number> = {
+    all: items.length,
+    movie: 0,
+    tv: 0,
+    anime: 0,
+    manga: 0,
+    novel: 0,
+  };
   for (const d of items) out[typeOf(d)]++;
   return out;
 }
@@ -111,7 +121,7 @@ export function groupByTitle<T extends Item>(items: readonly T[]): TitleGroup<T>
 /** "12 episodes", "1 chapter", "Movie". */
 export function countLabel(type: DownloadType, n: number): string {
   if (type === 'movie') return n === 1 ? 'Movie' : `${n} files`;
-  const word = type === 'manga' ? 'chapter' : 'episode';
+  const word = type === 'manga' || type === 'novel' ? 'chapter' : 'episode';
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
 
@@ -173,7 +183,7 @@ export class SpeedMeter {
 }
 
 const FILTER_KEY = 'pref_downloads_filter';
-const filters: DownloadFilter[] = ['all', 'movie', 'tv', 'anime', 'manga'];
+const filters: DownloadFilter[] = ['all', 'movie', 'tv', 'anime', 'manga', 'novel'];
 
 /** The remembered type filter (a per-viewer convenience in localStorage). */
 export function loadFilter(): DownloadFilter {

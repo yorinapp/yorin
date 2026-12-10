@@ -30,6 +30,7 @@ pub mod progress;
 pub mod ranker;
 pub mod release;
 pub mod skip;
+pub mod sub_dub;
 pub mod subtitles;
 pub mod titles;
 

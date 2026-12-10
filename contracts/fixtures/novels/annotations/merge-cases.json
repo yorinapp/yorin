@@ -1,0 +1,453 @@
+{
+  "comment": "Restore merge of BackupNovel.19 into one novel's novel_annotation rows. Insert 'local' as stored rows, restore 'backup', then compare all rows sorted by (chapterUrl, locator, kind) with 'expected'; 'added' is how many rows the restore inserted. See README.md.",
+  "cases": [
+    {
+      "name": "new annotations are added",
+      "local": [],
+      "backup": [
+        {
+          "chapterUrl": "/novel/quiet-tower/1",
+          "locator": "{\"v\":1,\"b\":3,\"o\":0}",
+          "kind": 0,
+          "color": 0,
+          "text": "",
+          "note": "",
+          "createdAt": 100,
+          "updatedAt": 100
+        },
+        {
+          "chapterUrl": "/novel/quiet-tower/2",
+          "locator": "{\"v\":1,\"b\":12,\"o\":40,\"e\":{\"b\":12,\"o\":77}}",
+          "kind": 1,
+          "color": 2,
+          "text": "quiet",
+          "note": "",
+          "createdAt": 200,
+          "updatedAt": 250
+        }
+      ],
+      "added": 2,
+      "expected": [
+        {
+          "chapterUrl": "/novel/quiet-tower/1",
+          "locator": "{\"v\":1,\"b\":3,\"o\":0}",
+          "kind": 0,
+          "color": 0,
+          "text": "",
+          "note": "",
+          "createdAt": 100,
+          "updatedAt": 100
+        },
+        {
+          "chapterUrl": "/novel/quiet-tower/2",
+          "locator": "{\"v\":1,\"b\":12,\"o\":40,\"e\":{\"b\":12,\"o\":77}}",
+          "kind": 1,
+          "color": 2,
+          "text": "quiet",
+          "note": "",
+          "createdAt": 200,
+          "updatedAt": 250
+        }
+      ]
+    },
+    {
+      "name": "a newer backup row wins colour, text, note and updatedAt; createdAt keeps the earlier",
+      "local": [
+        {
+          "chapterUrl": "/novel/quiet-tower/2",
+          "locator": "{\"v\":1,\"b\":12,\"o\":40,\"e\":{\"b\":12,\"o\":77}}",
+          "kind": 1,
+          "color": 0,
+          "text": "quiet",
+          "note": "mine",
+          "createdAt": 500,
+          "updatedAt": 600
+        }
+      ],
+      "backup": [
+        {
+          "chapterUrl": "/novel/quiet-tower/2",
+          "locator": "{\"v\":1,\"b\":12,\"o\":40,\"e\":{\"b\":12,\"o\":77}}",
+          "kind": 1,
+          "color": 3,
+          "text": "quiet tower",
+          "note": "theirs",
+          "createdAt": 400,
+          "updatedAt": 700
+        }
+      ],
+      "added": 0,
+      "expected": [
+        {
+          "chapterUrl": "/novel/quiet-tower/2",
+          "locator": "{\"v\":1,\"b\":12,\"o\":40,\"e\":{\"b\":12,\"o\":77}}",
+          "kind": 1,
+          "color": 3,
+          "text": "quiet tower",
+          "note": "theirs",
+          "createdAt": 400,
+          "updatedAt": 700
+        }
+      ]
+    },
+    {
+      "name": "an older backup row loses but its earlier createdAt is kept",
+      "local": [
+        {
+          "chapterUrl": "/novel/quiet-tower/2",
+          "locator": "{\"v\":1,\"b\":12,\"o\":40,\"e\":{\"b\":12,\"o\":77}}",
+          "kind": 1,
+          "color": 1,
+          "text": "quiet",
+          "note": "mine",
+          "createdAt": 500,
+          "updatedAt": 900
+        }
+      ],
+      "backup": [
+        {
+          "chapterUrl": "/novel/quiet-tower/2",
+          "locator": "{\"v\":1,\"b\":12,\"o\":40,\"e\":{\"b\":12,\"o\":77}}",
+          "kind": 1,
+          "color": 2,
+          "text": "other",
+          "note": "theirs",
+          "createdAt": 300,
+          "updatedAt": 800
+        }
+      ],
+      "added": 0,
+      "expected": [
+        {
+          "chapterUrl": "/novel/quiet-tower/2",
+          "locator": "{\"v\":1,\"b\":12,\"o\":40,\"e\":{\"b\":12,\"o\":77}}",
+          "kind": 1,
+          "color": 1,
+          "text": "quiet",
+          "note": "mine",
+          "createdAt": 300,
+          "updatedAt": 900
+        }
+      ]
+    },
+    {
+      "name": "a tie keeps the local row",
+      "local": [
+        {
+          "chapterUrl": "/novel/quiet-tower/1",
+          "locator": "{\"v\":1,\"b\":3,\"o\":0}",
+          "kind": 0,
+          "color": 0,
+          "text": "",
+          "note": "mine",
+          "createdAt": 100,
+          "updatedAt": 300
+        }
+      ],
+      "backup": [
+        {
+          "chapterUrl": "/novel/quiet-tower/1",
+          "locator": "{\"v\":1,\"b\":3,\"o\":0}",
+          "kind": 0,
+          "color": 1,
+          "text": "",
+          "note": "theirs",
+          "createdAt": 100,
+          "updatedAt": 300
+        }
+      ],
+      "added": 0,
+      "expected": [
+        {
+          "chapterUrl": "/novel/quiet-tower/1",
+          "locator": "{\"v\":1,\"b\":3,\"o\":0}",
+          "kind": 0,
+          "color": 0,
+          "text": "",
+          "note": "mine",
+          "createdAt": 100,
+          "updatedAt": 300
+        }
+      ]
+    },
+    {
+      "name": "a createdAt of 0 takes the other side's",
+      "local": [
+        {
+          "chapterUrl": "/novel/quiet-tower/1",
+          "locator": "{\"v\":1,\"b\":3,\"o\":0}",
+          "kind": 0,
+          "color": 0,
+          "text": "",
+          "note": "",
+          "createdAt": 0,
+          "updatedAt": 300
+        }
+      ],
+      "backup": [
+        {
+          "chapterUrl": "/novel/quiet-tower/1",
+          "locator": "{\"v\":1,\"b\":3,\"o\":0}",
+          "kind": 0,
+          "color": 0,
+          "text": "",
+          "note": "",
+          "createdAt": 150,
+          "updatedAt": 200
+        }
+      ],
+      "added": 0,
+      "expected": [
+        {
+          "chapterUrl": "/novel/quiet-tower/1",
+          "locator": "{\"v\":1,\"b\":3,\"o\":0}",
+          "kind": 0,
+          "color": 0,
+          "text": "",
+          "note": "",
+          "createdAt": 150,
+          "updatedAt": 300
+        }
+      ]
+    },
+    {
+      "name": "the same locator with another kind is a separate row",
+      "local": [
+        {
+          "chapterUrl": "/novel/quiet-tower/2",
+          "locator": "{\"v\":1,\"b\":12,\"o\":40,\"e\":{\"b\":12,\"o\":77}}",
+          "kind": 0,
+          "color": 0,
+          "text": "",
+          "note": "",
+          "createdAt": 100,
+          "updatedAt": 100
+        }
+      ],
+      "backup": [
+        {
+          "chapterUrl": "/novel/quiet-tower/2",
+          "locator": "{\"v\":1,\"b\":12,\"o\":40,\"e\":{\"b\":12,\"o\":77}}",
+          "kind": 1,
+          "color": 1,
+          "text": "quiet",
+          "note": "",
+          "createdAt": 200,
+          "updatedAt": 200
+        }
+      ],
+      "added": 1,
+      "expected": [
+        {
+          "chapterUrl": "/novel/quiet-tower/2",
+          "locator": "{\"v\":1,\"b\":12,\"o\":40,\"e\":{\"b\":12,\"o\":77}}",
+          "kind": 0,
+          "color": 0,
+          "text": "",
+          "note": "",
+          "createdAt": 100,
+          "updatedAt": 100
+        },
+        {
+          "chapterUrl": "/novel/quiet-tower/2",
+          "locator": "{\"v\":1,\"b\":12,\"o\":40,\"e\":{\"b\":12,\"o\":77}}",
+          "kind": 1,
+          "color": 1,
+          "text": "quiet",
+          "note": "",
+          "createdAt": 200,
+          "updatedAt": 200
+        }
+      ]
+    },
+    {
+      "name": "the same locator in another chapter is a separate row",
+      "local": [
+        {
+          "chapterUrl": "/novel/quiet-tower/1",
+          "locator": "{\"v\":1,\"b\":3,\"o\":0}",
+          "kind": 0,
+          "color": 0,
+          "text": "",
+          "note": "",
+          "createdAt": 100,
+          "updatedAt": 100
+        }
+      ],
+      "backup": [
+        {
+          "chapterUrl": "/novel/quiet-tower/2",
+          "locator": "{\"v\":1,\"b\":3,\"o\":0}",
+          "kind": 0,
+          "color": 0,
+          "text": "",
+          "note": "",
+          "createdAt": 100,
+          "updatedAt": 100
+        }
+      ],
+      "added": 1,
+      "expected": [
+        {
+          "chapterUrl": "/novel/quiet-tower/1",
+          "locator": "{\"v\":1,\"b\":3,\"o\":0}",
+          "kind": 0,
+          "color": 0,
+          "text": "",
+          "note": "",
+          "createdAt": 100,
+          "updatedAt": 100
+        },
+        {
+          "chapterUrl": "/novel/quiet-tower/2",
+          "locator": "{\"v\":1,\"b\":3,\"o\":0}",
+          "kind": 0,
+          "color": 0,
+          "text": "",
+          "note": "",
+          "createdAt": 100,
+          "updatedAt": 100
+        }
+      ]
+    },
+    {
+      "name": "unknown kinds and colours, empty chapter urls and locators are skipped",
+      "local": [
+        {
+          "chapterUrl": "/novel/quiet-tower/1",
+          "locator": "{\"v\":1,\"b\":3,\"o\":0}",
+          "kind": 0,
+          "color": 0,
+          "text": "",
+          "note": "",
+          "createdAt": 100,
+          "updatedAt": 100
+        }
+      ],
+      "backup": [
+        {
+          "chapterUrl": "/novel/quiet-tower/1",
+          "locator": "{\"v\":1,\"b\":12,\"o\":40,\"e\":{\"b\":12,\"o\":77}}",
+          "kind": 2,
+          "color": 0,
+          "text": "",
+          "note": "",
+          "createdAt": 100,
+          "updatedAt": 100
+        },
+        {
+          "chapterUrl": "/novel/quiet-tower/1",
+          "locator": "{\"v\":1,\"b\":12,\"o\":40,\"e\":{\"b\":12,\"o\":77}}",
+          "kind": 1,
+          "color": 4,
+          "text": "x",
+          "note": "",
+          "createdAt": 100,
+          "updatedAt": 100
+        },
+        {
+          "chapterUrl": "/novel/quiet-tower/1",
+          "locator": "{\"v\":1,\"b\":12,\"o\":40,\"e\":{\"b\":12,\"o\":77}}",
+          "kind": 1,
+          "color": -1,
+          "text": "x",
+          "note": "",
+          "createdAt": 100,
+          "updatedAt": 100
+        },
+        {
+          "chapterUrl": "",
+          "locator": "{\"v\":1,\"b\":12,\"o\":40,\"e\":{\"b\":12,\"o\":77}}",
+          "kind": 0,
+          "color": 0,
+          "text": "",
+          "note": "",
+          "createdAt": 100,
+          "updatedAt": 100
+        },
+        {
+          "chapterUrl": "/novel/quiet-tower/1",
+          "locator": "",
+          "kind": 0,
+          "color": 0,
+          "text": "",
+          "note": "",
+          "createdAt": 100,
+          "updatedAt": 100
+        },
+        {
+          "chapterUrl": "/novel/quiet-tower/1",
+          "locator": "{\"v\":1,\"b\":3,\"o\":0}",
+          "kind": 0,
+          "color": 9,
+          "text": "",
+          "note": "newer",
+          "createdAt": 100,
+          "updatedAt": 999
+        }
+      ],
+      "added": 0,
+      "expected": [
+        {
+          "chapterUrl": "/novel/quiet-tower/1",
+          "locator": "{\"v\":1,\"b\":3,\"o\":0}",
+          "kind": 0,
+          "color": 0,
+          "text": "",
+          "note": "",
+          "createdAt": 100,
+          "updatedAt": 100
+        }
+      ]
+    },
+    {
+      "name": "repeated backup rows apply in order, the newest winning",
+      "local": [],
+      "backup": [
+        {
+          "chapterUrl": "/novel/quiet-tower/2",
+          "locator": "{\"v\":1,\"b\":12,\"o\":40,\"e\":{\"b\":12,\"o\":77}}",
+          "kind": 1,
+          "color": 1,
+          "text": "quiet",
+          "note": "first",
+          "createdAt": 100,
+          "updatedAt": 200
+        },
+        {
+          "chapterUrl": "/novel/quiet-tower/2",
+          "locator": "{\"v\":1,\"b\":12,\"o\":40,\"e\":{\"b\":12,\"o\":77}}",
+          "kind": 1,
+          "color": 2,
+          "text": "quiet",
+          "note": "second",
+          "createdAt": 100,
+          "updatedAt": 400
+        },
+        {
+          "chapterUrl": "/novel/quiet-tower/2",
+          "locator": "{\"v\":1,\"b\":12,\"o\":40,\"e\":{\"b\":12,\"o\":77}}",
+          "kind": 1,
+          "color": 3,
+          "text": "quiet",
+          "note": "stale",
+          "createdAt": 100,
+          "updatedAt": 300
+        }
+      ],
+      "added": 1,
+      "expected": [
+        {
+          "chapterUrl": "/novel/quiet-tower/2",
+          "locator": "{\"v\":1,\"b\":12,\"o\":40,\"e\":{\"b\":12,\"o\":77}}",
+          "kind": 1,
+          "color": 2,
+          "text": "quiet",
+          "note": "second",
+          "createdAt": 100,
+          "updatedAt": 400
+        }
+      ]
+    }
+  ]
+}

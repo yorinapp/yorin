@@ -1,0 +1,31 @@
+{
+  "numFound": 3,
+  "start": 0,
+  "docs": [
+    {
+      "key": "/works/OL100W",
+      "title": "The Lantern Year",
+      "subtitle": "A Novel",
+      "author_name": ["Ada Example"],
+      "first_publish_year": 2011,
+      "cover_i": 555,
+      "isbn": ["0123456789", "978-0-12-345678-6", "9780123456786"],
+      "ratings_average": 4.2345,
+      "ratings_count": 1203,
+      "number_of_pages_median": 352,
+      "publisher": ["Example House", "Second Press"],
+      "subject": ["Lanterns", "Fiction", "Voyages", "Seasons", "Lanterns", "Islands", "Letters", "Harbours", "Winter", "Memory"]
+    },
+    {
+      "key": "/works/OL101W",
+      "title": "The Lantern Year: A Study Guide",
+      "author_name": ["Study Press"],
+      "first_publish_year": 2013
+    },
+    {
+      "key": "/works/OL102W",
+      "title": "Untitled Moon",
+      "author_name": []
+    }
+  ]
+}

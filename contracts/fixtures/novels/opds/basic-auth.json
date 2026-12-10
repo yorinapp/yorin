@@ -1,0 +1,30 @@
+{
+  "note": "Authorization: Basic base64(user:password) as UTF-8, sent only to the server's own origin. Nothing is sent when the user is empty and so is the password. An empty user with a password still sends one (the Standard Ebooks rule is the other way round: the user is the Patrons Circle e-mail and the password is empty).",
+  "cases": [
+    {
+      "user": "reader",
+      "password": "p4ss:word",
+      "header": "Basic cmVhZGVyOnA0c3M6d29yZA=="
+    },
+    {
+      "user": "",
+      "password": "secret",
+      "header": "Basic OnNlY3JldA=="
+    },
+    {
+      "user": "ré",
+      "password": "pä",
+      "header": "Basic csOpOnDDpA=="
+    },
+    {
+      "user": "patron@example.org",
+      "password": "",
+      "header": "Basic cGF0cm9uQGV4YW1wbGUub3JnOg=="
+    },
+    {
+      "user": "",
+      "password": "",
+      "header": null
+    }
+  ]
+}

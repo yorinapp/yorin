@@ -103,6 +103,8 @@ import mihon.core.migration.Migrator
 import mihon.data.cache.ChapterCache
 import mihon.domain.database.repository.DatabaseRepository
 import mihon.feature.account.AccountLinks
+import mihon.feature.account.setup.SetupSheetHost
+import mihon.feature.account.setup.SetupSnackbarHost
 import mihon.feature.friends.cards.CardsHubScreen
 import mihon.feature.friends.ui.ArenaAlerts
 import mihon.feature.friends.ui.ArenaScreen
@@ -111,6 +113,9 @@ import mihon.feature.habits.TodayScreen
 import mihon.feature.media.ui.detail.MediaDetailScreen
 import mihon.feature.sourcehealth.SourceHealthMonitor
 import mihon.feature.sourcehealth.SourceHealthScreen
+import mihon.feature.sources.BigRepoScreen
+import mihon.feature.sources.SourceKind
+import mihon.feature.sources.SourcesScreen
 import mihon.feature.tv.TvRootScreen
 import mihon.feature.whatsnew.WhatsNewSheet
 import mihon.feature.whatsnew.shouldShowWhatsNew
@@ -152,6 +157,10 @@ class MainActivity : BaseActivity() {
 
     // To be checked by splash screen. If true then splash screen will be removed.
     var ready = false
+        set(value) {
+            field = value
+            if (value) mihon.app.LaunchGate.firstScreenShown()
+        }
 
     private var navigator: Navigator? = null
 
@@ -258,6 +267,9 @@ class MainActivity : BaseActivity() {
                             modifier = Modifier.windowInsetsPadding(scaffoldInsets),
                         )
                     },
+                    snackbarHost = {
+                        if (remember { appGraph.yorinAccount.available }) SetupSnackbarHost(appGraph.yorinAccount)
+                    },
                     contentWindowInsets = scaffoldInsets,
                 ) { contentPadding ->
                     // Consume insets already used by app state banners
@@ -282,6 +294,15 @@ class MainActivity : BaseActivity() {
                             )
                         }
                     }
+                }
+
+                if (remember { appGraph.yorinAccount.available }) {
+                    SetupSheetHost(
+                        onOpen = {
+                            appGraph.yorinAccount.closeSetupSheet()
+                            lifecycleScope.launch { HomeScreen.openTab(HomeScreen.Tab.Browse(true)) }
+                        },
+                    )
                 }
 
                 // Pop source-related screens when incognito mode is turned off
@@ -364,6 +385,8 @@ class MainActivity : BaseActivity() {
             if (!updaterEnabled) return@LaunchedEffect
             // On every app open: each time the app comes to the foreground.
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                // The release lookup and its JSON compete with the library's first load
+                mihon.app.LaunchGate.awaitIdle()
                 try {
                     val result = context.appGraph.updateChecker.checkForUpdate()
                     if (
@@ -389,6 +412,7 @@ class MainActivity : BaseActivity() {
 
         // Extensions updates
         LaunchedEffect(Unit) {
+            mihon.app.LaunchGate.awaitIdle()
             try {
                 extensionManager.checkForUpdates()
             } catch (e: Exception) {
@@ -507,6 +531,24 @@ class MainActivity : BaseActivity() {
             )
         }
 
+        // Debug builds only: opens the Sources page for screenshots and tests (`--es kind MOVIES_TV --es link <url>`)
+        if (BuildConfig.DEBUG && intent.action == "app.yorin.debug.SOURCES") {
+            val kind = intent.getStringExtra("kind")?.let { runCatching { SourceKind.valueOf(it) }.getOrNull() }
+            val big = intent.getStringExtra("big")
+            navigator.push(
+                if (big != null) {
+                    BigRepoScreen(big, kind ?: SourceKind.ALL)
+                } else {
+                    SourcesScreen(
+                        kind ?: SourceKind.ALL,
+                        intent.getStringExtra("link"),
+                        debugAddOnly = intent.getBooleanExtra("addOnly", false),
+                    )
+                },
+            )
+            return true
+        }
+
         val tabToOpen = when (intent.action) {
             Constants.SHORTCUT_LIBRARY -> HomeScreen.Tab.Library()
             Constants.SHORTCUT_MANGA -> {
@@ -603,7 +645,7 @@ class MainActivity : BaseActivity() {
                     navigator.push(RestoreBackupScreen(intent.data.toString()))
                 }
                 // Yorin account: a device asking to be signed in (AccountLinkActivity passes it on)
-                else if (intent.data?.scheme == "yorin") {
+                else if (intent.data?.scheme == yorin.account.AccountConfig.SCHEME) {
                     AccountLinks.handle(this, intent.data!!, navigator)
                 }
                 // Deep link to add extension store

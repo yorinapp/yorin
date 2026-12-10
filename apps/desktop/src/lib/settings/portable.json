@@ -31,7 +31,10 @@
     "hiddenCategories",
     "player",
     "seasonStyle",
-    "layout"
+    "layout",
+    "novels",
+    "groupChaptersUpdates",
+    "collapseGroupedUpdates"
   ],
   "local": [
     "version",
@@ -42,7 +45,10 @@
     "autoUpdate",
     "onboarded",
     "seenRelease",
-    "librarySource"
+    "librarySource",
+    "migrationSources",
+    "migrateFlags",
+    "migrateReplace"
   ],
   "localFields": {
     "library": ["category"],

@@ -3,9 +3,18 @@ import { errorText } from '$lib/api';
 import { isTauri, platform } from '$lib/platform';
 import { settings } from '$lib/settings/settings.svelte';
 import { ui } from '$lib/stores/ui.svelte';
+import { accountSetup } from '$lib/sources/account.svelte';
 import { remoteImg } from './format';
 import { accountApi } from './index';
-import type { AccountStatus, Activity, Friend, Recommendation, SharedItem } from './types';
+import type {
+  AccountStatus,
+  Activity,
+  Friend,
+  Recommendation,
+  SetupNotice,
+  SetupStatus,
+  SharedItem,
+} from './types';
 
 /** The account as the UI sees it: status, and the friends, inbox and feed while signed in. */
 class AccountStore {
@@ -17,6 +26,10 @@ class AccountStore {
   socialError = $state<string | null>(null);
   /** A `yorin://login` code waiting for the user to approve or decline. */
   approveCode = $state<string | null>(null);
+  /** Setup sync: the switch and the last plan (docs/setup-sync.md). */
+  setup = $state<SetupStatus | null>(null);
+  /** The "Set up from your account" dialog. */
+  setupOpen = $state(false);
   #started = false;
 
   /** Signed in with the beta switch on: the Friends page and "Recommend to a friend" show. */
@@ -40,11 +53,14 @@ class AccountStore {
     if (this.#started) return;
     this.#started = true;
     void this.refresh().then(() => {
+      void this.refreshSetup();
       if (this.active) void this.refreshSocial();
     });
+    void accountApi.onSetupNotice((n) => this.setupNotice(n));
     void accountApi.onChanged(() => {
       const wasActive = this.active;
       void this.refresh().then(() => {
+        void this.refreshSetup();
         if (this.active && !wasActive) void this.refreshSocial();
         if (!this.active) {
           this.friends = [];
@@ -65,6 +81,72 @@ class AccountStore {
     } catch {
       /* the core isn't up yet; the next event refreshes */
     }
+  }
+
+  /** Reads the setup plan and tells the Sources page's "From your account" card. */
+  async refreshSetup() {
+    try {
+      this.setup = this.active ? await accountApi.setupStatus() : null;
+    } catch {
+      this.setup = null;
+    }
+    this.publishSetup();
+  }
+
+  publishSetup() {
+    const r = this.setup?.enabled ? this.setup.result : null;
+    if (!r || !this.active) return accountSetup.set(null);
+    const total = r.ready.length + r.needsYou.length + r.failed.length;
+    accountSetup.set({
+      done: r.ready.length,
+      total,
+      needYou: r.needsYou.length + r.failed.length,
+      review: () => (this.setupOpen = true),
+    });
+  }
+
+  async setSetupEnabled(on: boolean) {
+    const st = await this.run(() => accountApi.setupSetEnabled(on), "Couldn't change that");
+    if (st) {
+      this.setup = st;
+      this.publishSetup();
+    }
+  }
+
+  async retrySetup(key: string | null) {
+    const st = await this.run(() => accountApi.setupRetry(key), "Couldn't try again");
+    if (st) {
+      this.setup = st;
+      this.publishSetup();
+    }
+  }
+
+  /** "Don't set up here" (`skip`) or "Set up here": this computer only. */
+  async skipSetup(key: string, skip: boolean) {
+    const st = await this.run(
+      () => accountApi.setupSkip(key, skip),
+      skip ? "Couldn't skip that" : "Couldn't set that up",
+    );
+    if (st) {
+      this.setup = st;
+      this.publishSetup();
+    }
+  }
+
+  /** A sync set something up: one toast, with the dialog behind it. */
+  setupNotice(n: SetupNotice) {
+    void this.refreshSetup();
+    if (n.changed <= 0) return;
+    const rest = n.needYou + n.failed;
+    ui.toast(
+      {
+        title: `Set up ${n.ready} of ${n.total} from your account`,
+        detail: rest ? `${rest} ${rest === 1 ? 'needs' : 'need'} you.` : undefined,
+        icon: 'refresh',
+        action: { label: 'View', run: () => (this.setupOpen = true) },
+      },
+      7000,
+    );
   }
 
   async refreshSocial() {

@@ -174,7 +174,7 @@ object HomeScreen : Screen() {
                             }
                             is Tab.Browse -> {
                                 if (it.toExtensions) {
-                                    BrowseTab.showExtension()
+                                    BrowseTab.showExtension(it.query)
                                 }
                                 BrowseTab
                             }
@@ -372,7 +372,9 @@ object HomeScreen : Screen() {
         data class Library(val mangaIdToOpen: Long? = null) : Tab
         data object Updates : Tab
         data object History : Tab
-        data class Browse(val toExtensions: Boolean = false) : Tab
+
+        /** [query] filters the extensions by name, with [toExtensions]. */
+        data class Browse(val toExtensions: Boolean = false, val query: String? = null) : Tab
         data object Search : Tab
         data class More(val toDownloads: Boolean) : Tab
     }

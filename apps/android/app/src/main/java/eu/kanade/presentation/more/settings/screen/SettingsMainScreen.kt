@@ -2,6 +2,10 @@ package eu.kanade.presentation.more.settings.screen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -36,7 +40,10 @@ import eu.kanade.presentation.util.LocalBackPress
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.R
 import mihon.app.di.appGraph
+import mihon.feature.account.AccountSettingsCard
 import mihon.feature.account.AccountSettingsScreen
+import mihon.feature.habits.SettingsHabitsScreen
+import mihon.feature.sources.SourcesScreen
 import mihon.feature.transfer.ReceiveFromPhoneScreen
 import mihon.feature.transfer.SendToTvScreen
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -46,16 +53,22 @@ import mihon.icons.materialsymbols.rounded.CollectionsBookmark
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Explore
 import mihon.icons.materialsymbols.rounded.Info
+import mihon.icons.materialsymbols.rounded.LocalFireDepartment
 import mihon.icons.materialsymbols.rounded.Palette
-import mihon.icons.materialsymbols.rounded.Person
 import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.rounded.Security
 import mihon.icons.materialsymbols.rounded.SmartDisplay
 import mihon.icons.materialsymbols.rounded.Storage
 import mihon.icons.materialsymbols.rounded.Sync
+import mihon.icons.materialsymbols.roundedfilled.Extension
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.GroupedDivider
+import tachiyomi.presentation.core.components.GroupedRow
+import tachiyomi.presentation.core.components.IosSearchField
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.theme.IosColors
+import tachiyomi.presentation.core.theme.groupedRow
 import tachiyomi.presentation.core.util.collectAsState
 import tachiyomi.presentation.core.util.isTelevision
 import androidx.compose.ui.res.stringResource as androidStringResource
@@ -92,13 +105,15 @@ object SettingsMainScreen : Screen() {
         val context = LocalContext.current
         val mediaEnabled by context.appGraph.mediaPreferences.enabled.collectAsState()
         val isTv = remember(context) { context.isTelevision() }
-        val items = remember(mediaEnabled, isTv) {
+        val groups = remember(mediaEnabled, isTv) {
             val otherSide = if (isTv) SendToTvScreen else ReceiveFromPhoneScreen
-            allItems.filter { (mediaEnabled || it.screen != SettingsWatchingScreen) && it.screen != otherSide }
-                // A build without an account backend has no account page.
-                .filter { yorin.account.AccountConfig.isConfigured || it.screen != AccountSettingsScreen }
+            allGroups
+                .map { group ->
+                    group.filter { (mediaEnabled || it.screen != SettingsWatchingScreen) && it.screen != otherSide }
+                }
+                .filter { it.isNotEmpty() }
                 // A TV is set up from the phone: that comes first in its settings, not under Advanced.
-                .sortedByDescending { isTv && it.screen == ReceiveFromPhoneScreen }
+                .sortedByDescending { group -> isTv && group.any { it.screen == ReceiveFromPhoneScreen } }
         }
         val topBarState = rememberTopAppBarState()
 
@@ -108,76 +123,91 @@ object SettingsMainScreen : Screen() {
                 AppBar(
                     title = stringResource(MR.strings.label_settings),
                     navigateUp = backPress::invoke,
-                    actions = {
-                        AppBarActions(
-                            listOf(
-                                AppBar.Action(
-                                    title = stringResource(MR.strings.action_search),
-                                    icon = MaterialSymbols.Rounded.Search,
-                                    onClick = { navigator.navigate(SettingsSearchScreen(), twoPane) },
-                                ),
-                            ),
-                        )
-                    },
                     scrollBehavior = scrollBehavior,
                 )
             },
             containerColor = containerColor,
             content = { contentPadding ->
                 val state = rememberLazyListState()
-                val indexSelected = if (twoPane) {
-                    items.indexOfFirst { it.screen::class == navigator.items.first()::class }
-                        .also {
-                            LaunchedEffect(Unit) {
-                                // The right pane can show a screen the list doesn't have (e.g. after signing in): -1.
-                                if (it < 0) return@LaunchedEffect
-                                state.animateScrollToItem(it)
-                                if (it > 0) {
-                                    // Lift scroll
-                                    topBarState.contentOffset = topBarState.heightOffsetLimit
-                                }
-                            }
-                        }
-                } else {
-                    null
-                }
-
                 LazyColumn(
                     state = state,
                     contentPadding = contentPadding,
                 ) {
-                    itemsIndexed(
-                        items = items,
-                        key = { _, item -> item.hashCode() },
-                    ) { index, item ->
-                        val selected = indexSelected == index
-                        var modifier: Modifier = Modifier
-                        var contentColor = LocalContentColor.current
-                        if (twoPane) {
-                            modifier = Modifier
-                                .padding(horizontal = 8.dp)
-                                .clip(RoundedCornerShape(24.dp))
+                    item(key = "search") {
+                        IosSearchField(
+                            query = "",
+                            onQueryChange = {},
+                            placeholder = stringResource(MR.strings.search_settings_hint),
+                            onClick = { navigator.navigate(SettingsSearchScreen(), twoPane) },
+                        )
+                    }
+                    item(key = "account") {
+                        val accountSelected = twoPane && navigator.items.first() == AccountSettingsScreen
+                        Box(
+                            Modifier
+                                .padding(top = 8.dp)
+                                .groupedRow(0, 1)
                                 .then(
-                                    if (selected) {
+                                    if (accountSelected) {
                                         Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
                                     } else {
                                         Modifier
                                     },
-                                )
-                            if (selected) {
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            }
+                                ),
+                        ) {
+                            AccountSettingsCard(onClick = { navigator.navigate(AccountSettingsScreen, twoPane) })
                         }
-                        CompositionLocalProvider(LocalContentColor provides contentColor) {
-                            TextPreferenceWidget(
-                                modifier = modifier,
-                                title = stringResource(item.titleRes),
-                                subtitle = item.formatSubtitle(),
-                                icon = item.icon,
-                                onPreferenceClick = { navigator.navigate(item.screen, twoPane) },
+                    }
+                    // One place for repos, add-ons and servers, highlighted near the top as on iOS.
+                    item(key = "sources") {
+                        Spacer(Modifier.height(24.dp))
+                        Column(
+                            Modifier
+                                .groupedRow(0, 1)
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                        ) {
+                            GroupedRow(
+                                title = stringResource(MR.strings.src_title),
+                                subtitle = stringResource(MR.strings.settings_sources_row_subtitle),
+                                icon = MaterialSymbols.RoundedFilled.Extension,
+                                iconColor = IosColors.Purple,
+                                onClick = { navigator.navigate(SourcesScreen(), twoPane) },
                             )
                         }
                     }
+                    // Sections as in iOS Settings, one rounded card per group of rows.
+                    groups.forEachIndexed { groupIndex, group ->
+                        item(key = "gap$groupIndex") { Spacer(Modifier.height(24.dp)) }
+                        itemsIndexed(
+                            items = group,
+                            key = { _, item -> item.hashCode() },
+                        ) { index, item ->
+                            val selected = twoPane && navigator.items.first()::class == item.screen::class
+                            // Grey on grey is too faint to read from a couch.
+                            val titleColor = if (selected && !isTv) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                            Column(modifier = Modifier.groupedRow(index, group.size)) {
+                                if (index > 0) GroupedDivider()
+                                GroupedRow(
+                                    title = stringResource(item.titleRes),
+                                    icon = item.icon,
+                                    iconColor = item.color,
+                                    value = item.formatValue?.invoke(),
+                                    titleColor = titleColor,
+                                    modifier = if (selected) {
+                                        Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+                                    } else {
+                                        Modifier
+                                    },
+                                    onClick = { navigator.navigate(item.screen, twoPane) },
+                                )
+                            }
+                        }
+                    }
+                    item { Spacer(Modifier.height(24.dp)) }
                 }
             },
         )
@@ -189,98 +219,113 @@ object SettingsMainScreen : Screen() {
 
     private data class Item(
         val titleRes: StringResource,
-        val subtitleRes: StringResource? = null,
-        val formatSubtitle: @Composable () -> String? = { subtitleRes?.let { stringResource(it) } },
         val icon: ImageVector,
+        val color: Color,
         val screen: VoyagerScreen,
+        val formatValue: (@Composable () -> String?)? = null,
     )
 
-    private val allItems = listOf(
-        Item(
-            titleRes = MR.strings.pref_category_appearance,
-            subtitleRes = MR.strings.pref_appearance_summary,
-            icon = MaterialSymbols.Rounded.Palette,
-            screen = SettingsAppearanceScreen,
+    private val allGroups = listOf(
+        listOf(
+            Item(
+                MR.strings.pref_category_appearance,
+                MaterialSymbols.Rounded.Palette,
+                IosColors.Blue,
+                SettingsAppearanceScreen,
+            ),
         ),
-        Item(
-            titleRes = MR.strings.pref_category_library,
-            subtitleRes = MR.strings.pref_library_summary,
-            icon = MaterialSymbols.Rounded.CollectionsBookmark,
-            screen = SettingsLibraryScreen,
+        listOf(
+            Item(
+                MR.strings.pref_category_library,
+                MaterialSymbols.Rounded.CollectionsBookmark,
+                IosColors.Red,
+                SettingsLibraryScreen,
+            ),
+            Item(
+                MR.strings.pref_category_reader,
+                MaterialSymbols.AutoMirroredRounded.ChromeReaderMode,
+                IosColors.Green,
+                SettingsReaderScreen,
+            ),
+            Item(
+                MR.strings.habits_pref_group,
+                MaterialSymbols.Rounded.LocalFireDepartment,
+                IosColors.Orange,
+                SettingsHabitsScreen,
+                formatValue = {
+                    val goalOn by LocalContext.current.appGraph.habitsPreferences.dailyGoalEnabled.collectAsState()
+                    if (goalOn) null else stringResource(MR.strings.off)
+                },
+            ),
+            Item(
+                MR.strings.pref_category_watching,
+                MaterialSymbols.Rounded.SmartDisplay,
+                IosColors.Pink,
+                SettingsWatchingScreen,
+            ),
+            Item(
+                MR.strings.pref_category_downloads,
+                MaterialSymbols.Rounded.Download,
+                IosColors.Teal,
+                SettingsDownloadScreen,
+            ),
+            Item(
+                MR.strings.browse,
+                MaterialSymbols.Rounded.Explore,
+                IosColors.Cyan,
+                SettingsBrowseScreen,
+            ),
         ),
-        Item(
-            titleRes = MR.strings.pref_category_reader,
-            subtitleRes = MR.strings.pref_reader_summary,
-            icon = MaterialSymbols.AutoMirroredRounded.ChromeReaderMode,
-            screen = SettingsReaderScreen,
+        listOf(
+            Item(
+                MR.strings.pref_category_tracking,
+                MaterialSymbols.Rounded.Sync,
+                IosColors.Orange,
+                SettingsTrackingScreen,
+            ),
+            Item(
+                MR.strings.label_data_storage,
+                MaterialSymbols.Rounded.Storage,
+                IosColors.Purple,
+                SettingsDataScreen,
+            ),
         ),
-        Item(
-            titleRes = MR.strings.pref_category_watching,
-            subtitleRes = MR.strings.pref_watching_summary,
-            icon = MaterialSymbols.Rounded.SmartDisplay,
-            screen = SettingsWatchingScreen,
+        listOf(
+            Item(
+                MR.strings.pref_category_security,
+                MaterialSymbols.Rounded.Security,
+                IosColors.Indigo,
+                SettingsSecurityScreen,
+            ),
+            Item(
+                MR.strings.pref_category_advanced,
+                MaterialSymbols.Rounded.Code,
+                IosColors.DarkGray,
+                SettingsAdvancedScreen,
+            ),
         ),
-        Item(
-            titleRes = MR.strings.pref_category_downloads,
-            subtitleRes = MR.strings.pref_downloads_summary,
-            icon = MaterialSymbols.Rounded.Download,
-            screen = SettingsDownloadScreen,
+        listOf(
+            Item(
+                MR.strings.transfer_send_title,
+                MaterialSymbols.Rounded.SmartDisplay,
+                IosColors.Indigo,
+                SendToTvScreen,
+            ),
+            Item(
+                MR.strings.transfer_receive_title,
+                MaterialSymbols.Rounded.Sync,
+                IosColors.Blue,
+                ReceiveFromPhoneScreen,
+            ),
         ),
-        Item(
-            titleRes = MR.strings.pref_category_tracking,
-            subtitleRes = MR.strings.pref_tracking_summary,
-            icon = MaterialSymbols.Rounded.Sync,
-            screen = SettingsTrackingScreen,
-        ),
-        Item(
-            titleRes = MR.strings.browse,
-            subtitleRes = MR.strings.pref_browse_summary,
-            icon = MaterialSymbols.Rounded.Explore,
-            screen = SettingsBrowseScreen,
-        ),
-        Item(
-            titleRes = MR.strings.label_data_storage,
-            subtitleRes = MR.strings.pref_backup_summary,
-            icon = MaterialSymbols.Rounded.Storage,
-            screen = SettingsDataScreen,
-        ),
-        Item(
-            titleRes = MR.strings.pref_category_security,
-            subtitleRes = MR.strings.pref_security_summary,
-            icon = MaterialSymbols.Rounded.Security,
-            screen = SettingsSecurityScreen,
-        ),
-        Item(
-            titleRes = MR.strings.pref_category_advanced,
-            subtitleRes = MR.strings.pref_advanced_summary,
-            icon = MaterialSymbols.Rounded.Code,
-            screen = SettingsAdvancedScreen,
-        ),
-        Item(
-            titleRes = MR.strings.account_title,
-            subtitleRes = MR.strings.account_summary,
-            icon = MaterialSymbols.Rounded.Person,
-            screen = AccountSettingsScreen,
-        ),
-        Item(
-            titleRes = MR.strings.transfer_send_title,
-            subtitleRes = MR.strings.transfer_send_summary,
-            icon = MaterialSymbols.Rounded.SmartDisplay,
-            screen = SendToTvScreen,
-        ),
-        Item(
-            titleRes = MR.strings.transfer_receive_title,
-            subtitleRes = MR.strings.transfer_receive_summary,
-            icon = MaterialSymbols.Rounded.Sync,
-            screen = ReceiveFromPhoneScreen,
-        ),
-        Item(
-            titleRes = MR.strings.pref_category_about,
-            formatSubtitle = {
-                "${androidStringResource(R.string.launcher_name)} ${AboutScreen.getVersionName(buildTime = null)}"
-            },
-            icon = MaterialSymbols.Rounded.Info,
-            screen = AboutScreen,
+        listOf(
+            Item(
+                MR.strings.pref_category_about,
+                MaterialSymbols.Rounded.Info,
+                IosColors.Gray,
+                AboutScreen,
+                formatValue = { AboutScreen.getVersionName(buildTime = null) },
+            ),
         ),
     )
 }

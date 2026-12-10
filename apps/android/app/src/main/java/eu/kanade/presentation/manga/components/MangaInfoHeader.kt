@@ -773,7 +773,7 @@ private fun TagsChip(
 
 /** An iOS details action tile: icon over a caption on a rounded card, filled with the accent when on. */
 @Composable
-private fun RowScope.MangaActionButton(
+internal fun RowScope.MangaActionButton(
     title: String,
     icon: ImageVector,
     color: Color,

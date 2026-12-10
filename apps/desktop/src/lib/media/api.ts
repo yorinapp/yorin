@@ -65,6 +65,8 @@ export interface MediaApi {
 
   // Plugin repositories (Nuvio format)
   pluginRepos(): Promise<PluginRepo[]>;
+  /** The text a web address answers, to tell what a pasted link is (same client and size cap as the previews). */
+  linkText(link: string): Promise<string>;
   /** The repository behind a link (a manifest.json or its folder), before adding it. */
   previewPluginRepo(link: string): Promise<PluginRepoPreview>;
   /** Adds (or updates) the repository and downloads its providers; a bundle adds every repository it lists. */

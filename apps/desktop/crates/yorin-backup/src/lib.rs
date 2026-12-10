@@ -22,9 +22,12 @@
 //! [`decode`] also accepts plain (uncompressed) protobuf, as iOS does.
 
 mod export;
+mod export_novels;
 pub mod model;
+mod novel_model;
 mod proto;
 mod restore;
+mod restore_novels;
 mod scanlators;
 
 use std::io::{Read, Write};
@@ -38,6 +41,7 @@ pub use model::{
     BackupMediaSourceRepo, BackupSetting, BackupSource, BackupStremioAddon, BackupStremioRef, BackupTracking,
     SettingValue, ShioriExtras,
 };
+pub use novel_model::{BackupNovel, BackupNovelAnnotation, BackupNovelChapter, BackupNovelRepo};
 
 /// `ShioriExtras.appId` written by desktop.
 pub const DESKTOP_APP_ID: &str = "shiori-desktop";
@@ -70,6 +74,8 @@ pub struct BackupPreview {
     pub sources: u32,
     pub anime: u32,
     pub episodes: u32,
+    pub novels: u32,
+    pub novel_chapters: u32,
     /// `ShioriExtras.appId` (`shiori-ios`, `shiori-android`, `shiori-desktop`), `None` for other apps' backups.
     pub app_id: Option<String>,
 }
@@ -81,6 +87,8 @@ pub struct RestoreOptions {
     pub manga: bool,
     /// Media entries, episodes, media categories/history/tracks, Stremio add-ons and media repos.
     pub media: bool,
+    /// Novels, novel categories/history/tracks and the LNReader repos.
+    pub novels: bool,
     /// Return the backup's media settings in [`RestoreSummary::settings`] for the app to apply.
     pub settings: bool,
 }
@@ -90,6 +98,7 @@ impl Default for RestoreOptions {
         RestoreOptions {
             manga: true,
             media: true,
+            novels: true,
             settings: true,
         }
     }
@@ -137,6 +146,14 @@ pub struct RestoreSummary {
     pub media_sources: Vec<SourceName>,
     pub stremio_addons_added: u32,
     pub media_repos_added: u32,
+    /// Novels restored (new or merged).
+    pub novels: u32,
+    pub novel_chapters_added: u32,
+    pub novel_categories_created: u32,
+    pub novel_history: u32,
+    pub novel_tracks: u32,
+    pub novel_sources: Vec<SourceName>,
+    pub novel_repos_added: u32,
     /// Media settings for the app's preferences (empty unless [`RestoreOptions::settings`]).
     pub settings: Vec<RestoredSetting>,
     /// Entries that failed ("title: reason"); everything else was restored.
@@ -155,6 +172,10 @@ pub struct ExportOptions {
     pub media: bool,
     /// Every episode, not only those with state (seen, bookmark, filler, a position or history).
     pub full_episode_lists: bool,
+    /// Novels (7701–7703) and the novel repos (`ShioriExtras` 6).
+    pub novels: bool,
+    /// Every novel chapter, not only those with state (read, bookmark, a locator, progress or history).
+    pub full_chapter_lists: bool,
 }
 
 impl Default for ExportOptions {
@@ -166,6 +187,8 @@ impl Default for ExportOptions {
             tracking: true,
             media: true,
             full_episode_lists: false,
+            novels: true,
+            full_chapter_lists: false,
         }
     }
 }
@@ -177,6 +200,8 @@ pub struct ExportContext {
     pub source_names: Vec<(i64, String)>,
     /// Media source names by id, for 503 (media sources have no table of names).
     pub media_source_names: Vec<(i64, String)>,
+    /// Novel source names by id, for 7703 (an installed LNReader plugin knows its name).
+    pub novel_source_names: Vec<(i64, String)>,
     /// Media settings for `ShioriExtras.settings`.
     pub settings: Vec<BackupSetting>,
 }
@@ -230,6 +255,8 @@ impl Backup {
             sources: n(self.sources.len()),
             anime: n(self.anime.len()),
             episodes: n(self.anime.iter().map(|a| a.episodes.len()).sum()),
+            novels: n(self.novels.len()),
+            novel_chapters: n(self.novels.iter().map(|x| x.chapters.len()).sum()),
             app_id: self.extras.as_ref().map(|e| e.app_id.clone()),
         }
     }

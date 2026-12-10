@@ -25,6 +25,7 @@ import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
 import eu.kanade.tachiyomi.data.library.MetadataUpdateWorker
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.data.track.hardcover.HardcoverTracker
 import eu.kanade.tachiyomi.data.updater.AppUpdateChecker
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.extension.util.ExtensionInstallActivity
@@ -46,13 +47,18 @@ import mihon.data.cache.ChapterCache
 import mihon.domain.extension.interactor.GetExtensionStoreCountAsFlow
 import mihon.domain.extension.repository.ExtensionStoreRepository
 import mihon.feature.account.YorinAccount
+import mihon.feature.account.continueon.ContinueOnCenter
+import mihon.feature.account.continueon.NowPlayingPublisher
 import mihon.feature.browse.modern.BrowseStylePreferences
 import mihon.feature.browse.modern.ModernScheduleStore
 import mihon.feature.cleanup.ReadChapterCleanup
+import mihon.feature.foldersync.FolderSync
 import mihon.feature.friends.data.FriendsPreferences
 import mihon.feature.friends.ui.ArenaAlerts
 import mihon.feature.habits.HabitsPreferences
 import mihon.feature.habits.ReadingHabits
+import mihon.feature.habits.ReadingLock
+import mihon.feature.habits.ReadingPlanCenter
 import mihon.feature.library.LibraryExtrasPreferences
 import mihon.feature.media.anilist.AniListAnimeProvider
 import mihon.feature.media.aniyomi.AniyomiExtensionManager
@@ -81,6 +87,17 @@ import mihon.feature.media.tracking.tv.TvTrackers
 import mihon.feature.media.ui.MediaPreferences
 import mihon.feature.media.ui.detail.MediaPlaybackLauncher
 import mihon.feature.media.ui.detail.MediaSync
+import mihon.feature.novels.NovelBookCache
+import mihon.feature.novels.NovelBookPlacement
+import mihon.feature.novels.NovelContent
+import mihon.feature.novels.NovelFiles
+import mihon.feature.novels.NovelImporter
+import mihon.feature.novels.NovelPreferences
+import mihon.feature.novels.NovelSync
+import mihon.feature.novels.details.NovelCatalogCovers
+import mihon.feature.novels.runtime.NovelSourceManager
+import mihon.feature.novels.tracking.NovelTrackingManager
+import mihon.feature.queue.BingeQueue
 import mihon.feature.sourcehealth.SourceHealthMonitor
 import mihon.feature.sourcehealth.SourceHealthPreferences
 import mihon.feature.suwayomi.SuwayomiServers
@@ -90,6 +107,10 @@ import mihon.feature.tracklibrary.TrackLibraryPreferences
 import nl.adaptivity.xmlutil.serialization.XML
 import shiori.domain.media.repository.MediaEpisodeRepository
 import shiori.domain.media.repository.MediaRepository
+import shiori.domain.novel.repository.NovelAnnotationRepository
+import shiori.domain.novel.repository.NovelCategoryRepository
+import shiori.domain.novel.repository.NovelChapterRepository
+import shiori.domain.novel.repository.NovelRepository
 import tachiyomi.domain.backup.service.BackupPreferences
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.interactor.ResetCategoryFlags
@@ -141,8 +162,14 @@ interface AppGraph : ViewModelGraph {
     val downloadPreferences: DownloadPreferences
     val friendsPreferences: FriendsPreferences
     val yorinAccount: YorinAccount
+    val folderSync: FolderSync
+    val continueOn: ContinueOnCenter
+    val nowPlayingPublisher: NowPlayingPublisher
     val habitsPreferences: HabitsPreferences
     val readingHabits: ReadingHabits
+    val readingPlanCenter: ReadingPlanCenter
+    val readingLock: ReadingLock
+    val bingeQueue: BingeQueue
     val trackLibraryPreferences: TrackLibraryPreferences
     val arenaAlerts: ArenaAlerts
     val sourceHealthPreferences: SourceHealthPreferences
@@ -162,6 +189,20 @@ interface AppGraph : ViewModelGraph {
     val mediaSourceManager: MediaSourceManager
     val aniyomiExtensionManager: AniyomiExtensionManager
     val mediaRepository: MediaRepository
+    val novelRepository: NovelRepository
+    val novelChapterRepository: NovelChapterRepository
+    val novelAnnotationRepository: NovelAnnotationRepository
+    val novelCategoryRepository: NovelCategoryRepository
+    val novelSourceManager: NovelSourceManager
+    val novelPreferences: NovelPreferences
+    val novelContent: NovelContent
+    val novelSync: NovelSync
+    val novelTrackingManager: NovelTrackingManager
+    val novelImporter: NovelImporter
+    val novelBookPlacement: NovelBookPlacement
+    val novelFiles: NovelFiles
+    val novelBookCache: NovelBookCache
+    val novelCatalogCovers: NovelCatalogCovers
     val mediaPlaybackLauncher: MediaPlaybackLauncher
     val mediaDownloads: MediaDownloads
     val mediaDownloadPreferences: MediaDownloadPreferences
@@ -171,6 +212,7 @@ interface AppGraph : ViewModelGraph {
     val mediaTrackingManager: MediaTrackingManager
     val mediaTrackingPreferences: MediaTrackingPreferences
     val tvTrackers: TvTrackers
+    val hardcover: HardcoverTracker
     val tvRecommendations: TvRecommendations
     val titleAliases: TitleAliases
     val discoverPreferences: DiscoverPreferences

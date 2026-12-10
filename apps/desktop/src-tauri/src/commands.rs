@@ -19,6 +19,10 @@ pub enum AppError {
     /// A Cloudflare check: the UI offers the visible challenge window for `url`.
     #[error("{host} is showing a Cloudflare check")]
     Challenge { host: String, url: String },
+    /// The site refused with its own block page (Cloudflare's "Sorry, you have been blocked"): no check passes it,
+    /// so the UI offers Try again and the system browser for `url`, never the challenge window.
+    #[error("{host} refused the request")]
+    Blocked { host: String, url: String },
     #[error("{0}")]
     Source(String),
     #[error("{0}")]

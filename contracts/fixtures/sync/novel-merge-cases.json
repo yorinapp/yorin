@@ -1,0 +1,571 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "name": "new novel library row is taken",
+      "table": "library",
+      "local": null,
+      "incoming": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "kind": "novel",
+        "data": {
+          "title": "The Quiet Tower",
+          "cover": null,
+          "source_id": "3635821895227388696",
+          "url": "/novel/the-quiet-tower/",
+          "favorite": true,
+          "categories": [
+            "novel:reading"
+          ],
+          "external_ids": {
+            "anilist": "100001"
+          },
+          "added_at": 1764500000000
+        },
+        "updated_at": "2026-12-05T10:00:00.000Z",
+        "deleted": false
+      },
+      "expect": "incoming"
+    },
+    {
+      "name": "newer novel library row wins (removed from the library)",
+      "table": "library",
+      "local": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "kind": "novel",
+        "data": {
+          "title": "The Quiet Tower",
+          "cover": null,
+          "source_id": "3635821895227388696",
+          "url": "/novel/the-quiet-tower/",
+          "favorite": true,
+          "categories": [
+            "novel:reading"
+          ],
+          "external_ids": {
+            "anilist": "100001"
+          },
+          "added_at": 1764500000000
+        },
+        "updated_at": "2026-12-05T10:00:00.000Z",
+        "deleted": false
+      },
+      "incoming": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "kind": "novel",
+        "data": {
+          "title": "The Quiet Tower",
+          "cover": null,
+          "source_id": "3635821895227388696",
+          "url": "/novel/the-quiet-tower/",
+          "favorite": false,
+          "categories": [
+            "novel:reading"
+          ],
+          "external_ids": {
+            "anilist": "100001"
+          },
+          "added_at": 1764500000000
+        },
+        "updated_at": "2026-12-05T10:00:01.000Z",
+        "deleted": false
+      },
+      "expect": "incoming"
+    },
+    {
+      "name": "older novel library row loses",
+      "table": "library",
+      "local": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "kind": "novel",
+        "data": {
+          "title": "The Quiet Tower",
+          "cover": null,
+          "source_id": "3635821895227388696",
+          "url": "/novel/the-quiet-tower/",
+          "favorite": true,
+          "categories": [
+            "novel:reading"
+          ],
+          "external_ids": {
+            "anilist": "100001"
+          },
+          "added_at": 1764500000000
+        },
+        "updated_at": "2026-12-05T10:00:05.000Z",
+        "deleted": false
+      },
+      "incoming": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "kind": "novel",
+        "data": {
+          "title": "The Quiet Tower",
+          "cover": null,
+          "source_id": "3635821895227388696",
+          "url": "/novel/the-quiet-tower/",
+          "favorite": false,
+          "categories": [
+            "novel:reading"
+          ],
+          "external_ids": {
+            "anilist": "100001"
+          },
+          "added_at": 1764500000000
+        },
+        "updated_at": "2026-12-05T10:00:01.000Z",
+        "deleted": false
+      },
+      "expect": "local"
+    },
+    {
+      "name": "equal time novel library row keeps local",
+      "table": "library",
+      "local": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "kind": "novel",
+        "data": {
+          "title": "The Quiet Tower",
+          "cover": null,
+          "source_id": "3635821895227388696",
+          "url": "/novel/the-quiet-tower/",
+          "favorite": true,
+          "categories": [
+            "novel:reading"
+          ],
+          "external_ids": {
+            "anilist": "100001"
+          },
+          "added_at": 1764500000000
+        },
+        "updated_at": "2026-12-05T10:00:00.000Z",
+        "deleted": false
+      },
+      "incoming": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "kind": "novel",
+        "data": {
+          "title": "The Quiet Tower (edited)",
+          "cover": null,
+          "source_id": "3635821895227388696",
+          "url": "/novel/the-quiet-tower/",
+          "favorite": true,
+          "categories": [
+            "novel:reading"
+          ],
+          "external_ids": {
+            "anilist": "100001"
+          },
+          "added_at": 1764500000000
+        },
+        "updated_at": "2026-12-05T10:00:00.000Z",
+        "deleted": false
+      },
+      "expect": "local"
+    },
+    {
+      "name": "local book library row (sha256 url) is taken",
+      "table": "library",
+      "local": null,
+      "incoming": {
+        "item_key": "novel:7561669353597394509:sha256:d9cb246e72c95cdc369e86d03c25f0f29d2eb26a8bd6868c206392435410eff4",
+        "kind": "novel",
+        "data": {
+          "title": "Two Harbours",
+          "cover": null,
+          "source_id": "7561669353597394509",
+          "url": "sha256:d9cb246e72c95cdc369e86d03c25f0f29d2eb26a8bd6868c206392435410eff4",
+          "favorite": true,
+          "categories": [
+            "novel:reading"
+          ],
+          "external_ids": {
+            "anilist": "100001"
+          },
+          "added_at": 1764500000000
+        },
+        "updated_at": "2026-12-05T10:00:00.000Z",
+        "deleted": false
+      },
+      "expect": "incoming"
+    },
+    {
+      "name": "newer novel tombstone removes",
+      "table": "library",
+      "local": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "kind": "novel",
+        "data": {
+          "title": "The Quiet Tower",
+          "cover": null,
+          "source_id": "3635821895227388696",
+          "url": "/novel/the-quiet-tower/",
+          "favorite": true,
+          "categories": [
+            "novel:reading"
+          ],
+          "external_ids": {
+            "anilist": "100001"
+          },
+          "added_at": 1764500000000
+        },
+        "updated_at": "2026-12-05T10:00:00.000Z",
+        "deleted": false
+      },
+      "incoming": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "kind": "novel",
+        "data": {},
+        "updated_at": "2026-12-05T11:00:00.000Z",
+        "deleted": true
+      },
+      "expect": "incoming"
+    },
+    {
+      "name": "older novel tombstone from an offline device is ignored",
+      "table": "library",
+      "local": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "kind": "novel",
+        "data": {
+          "title": "The Quiet Tower",
+          "cover": null,
+          "source_id": "3635821895227388696",
+          "url": "/novel/the-quiet-tower/",
+          "favorite": true,
+          "categories": [
+            "novel:reading"
+          ],
+          "external_ids": {
+            "anilist": "100001"
+          },
+          "added_at": 1764500000000
+        },
+        "updated_at": "2026-12-05T11:00:00.000Z",
+        "deleted": false
+      },
+      "incoming": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "kind": "novel",
+        "data": {},
+        "updated_at": "2026-12-05T09:00:00.000Z",
+        "deleted": true
+      },
+      "expect": "local"
+    },
+    {
+      "name": "new novel progress is taken",
+      "table": "progress",
+      "local": null,
+      "incoming": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "unit_key": "ch:/novel/the-quiet-tower/chapter-48/",
+        "data": {
+          "read": false,
+          "locator": "opaque:block=12;offset=40",
+          "progress": 0.4213,
+          "chapter_number": 48,
+          "name": "Chapter 48",
+          "position_ms": 421300
+        },
+        "updated_at": "2026-12-05T10:00:00.000Z",
+        "deleted": false
+      },
+      "expect": "incoming"
+    },
+    {
+      "name": "newer novel progress wins even further back (reading again)",
+      "table": "progress",
+      "local": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "unit_key": "ch:/novel/the-quiet-tower/chapter-48/",
+        "data": {
+          "read": true,
+          "locator": "opaque:block=31;offset=0",
+          "progress": 1.0,
+          "chapter_number": 48,
+          "name": "Chapter 48",
+          "position_ms": 1000000
+        },
+        "updated_at": "2026-12-05T10:00:00.000Z",
+        "deleted": false
+      },
+      "incoming": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "unit_key": "ch:/novel/the-quiet-tower/chapter-48/",
+        "data": {
+          "read": false,
+          "locator": "opaque:block=0;offset=0",
+          "progress": 0.0,
+          "chapter_number": 48,
+          "name": "Chapter 48",
+          "position_ms": 0
+        },
+        "updated_at": "2026-12-05T12:00:00.000Z",
+        "deleted": false
+      },
+      "expect": "incoming"
+    },
+    {
+      "name": "older novel progress loses",
+      "table": "progress",
+      "local": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "unit_key": "ch:/novel/the-quiet-tower/chapter-48/",
+        "data": {
+          "read": false,
+          "locator": "opaque:block=31;offset=0",
+          "progress": 0.875,
+          "chapter_number": 48,
+          "name": "Chapter 48",
+          "position_ms": 875000
+        },
+        "updated_at": "2026-12-05T12:00:00.000Z",
+        "deleted": false
+      },
+      "incoming": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "unit_key": "ch:/novel/the-quiet-tower/chapter-48/",
+        "data": {
+          "read": false,
+          "locator": "opaque:block=12;offset=40",
+          "progress": 0.4213,
+          "chapter_number": 48,
+          "name": "Chapter 48",
+          "position_ms": 421300
+        },
+        "updated_at": "2026-12-05T11:00:00.000Z",
+        "deleted": false
+      },
+      "expect": "local"
+    },
+    {
+      "name": "novel locator tie goes to the further progress",
+      "table": "progress",
+      "local": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "unit_key": "ch:/novel/the-quiet-tower/chapter-48/",
+        "data": {
+          "read": false,
+          "locator": "opaque:block=12;offset=40",
+          "progress": 0.4213,
+          "chapter_number": 48,
+          "name": "Chapter 48",
+          "position_ms": 421300
+        },
+        "updated_at": "2026-12-05T11:00:00.000Z",
+        "deleted": false
+      },
+      "incoming": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "unit_key": "ch:/novel/the-quiet-tower/chapter-48/",
+        "data": {
+          "read": false,
+          "locator": "opaque:block=31;offset=0",
+          "progress": 0.875,
+          "chapter_number": 48,
+          "name": "Chapter 48",
+          "position_ms": 875000
+        },
+        "updated_at": "2026-12-05T11:00:00.000Z",
+        "deleted": false
+      },
+      "expect": "incoming"
+    },
+    {
+      "name": "novel locator tie with less progress keeps local",
+      "table": "progress",
+      "local": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "unit_key": "ch:/novel/the-quiet-tower/chapter-48/",
+        "data": {
+          "read": false,
+          "locator": "opaque:block=31;offset=0",
+          "progress": 0.875,
+          "chapter_number": 48,
+          "name": "Chapter 48",
+          "position_ms": 875000
+        },
+        "updated_at": "2026-12-05T11:00:00.000Z",
+        "deleted": false
+      },
+      "incoming": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "unit_key": "ch:/novel/the-quiet-tower/chapter-48/",
+        "data": {
+          "read": false,
+          "locator": "opaque:block=12;offset=40",
+          "progress": 0.4213,
+          "chapter_number": 48,
+          "name": "Chapter 48",
+          "position_ms": 421300
+        },
+        "updated_at": "2026-12-05T11:00:00.000Z",
+        "deleted": false
+      },
+      "expect": "local"
+    },
+    {
+      "name": "novel locator tie with equal progress keeps local",
+      "table": "progress",
+      "local": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "unit_key": "ch:/novel/the-quiet-tower/chapter-48/",
+        "data": {
+          "read": false,
+          "locator": "opaque:block=12;offset=40",
+          "progress": 0.4213,
+          "chapter_number": 48,
+          "name": "Chapter 48",
+          "position_ms": 421300
+        },
+        "updated_at": "2026-12-05T11:00:00.000Z",
+        "deleted": false
+      },
+      "incoming": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "unit_key": "ch:/novel/the-quiet-tower/chapter-48/",
+        "data": {
+          "read": false,
+          "locator": "opaque:block=12;offset=41",
+          "progress": 0.4213,
+          "chapter_number": 48,
+          "name": "Chapter 48",
+          "position_ms": 421300
+        },
+        "updated_at": "2026-12-05T11:00:00.000Z",
+        "deleted": false
+      },
+      "expect": "local"
+    },
+    {
+      "name": "novel locator tie with a missing position_ms counts as zero",
+      "table": "progress",
+      "local": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "unit_key": "ch:/novel/the-quiet-tower/chapter-48/",
+        "data": {
+          "read": false,
+          "locator": "opaque:block=12;offset=40",
+          "progress": 0.4213,
+          "chapter_number": 48,
+          "name": "Chapter 48"
+        },
+        "updated_at": "2026-12-05T11:00:00.000Z",
+        "deleted": false
+      },
+      "incoming": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "unit_key": "ch:/novel/the-quiet-tower/chapter-48/",
+        "data": {
+          "read": false,
+          "locator": "opaque:block=12;offset=40",
+          "progress": 1e-06,
+          "chapter_number": 48,
+          "name": "Chapter 48",
+          "position_ms": 1
+        },
+        "updated_at": "2026-12-05T11:00:00.000Z",
+        "deleted": false
+      },
+      "expect": "incoming"
+    },
+    {
+      "name": "newer novel progress tombstone removes",
+      "table": "progress",
+      "local": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "unit_key": "ch:/novel/the-quiet-tower/chapter-48/",
+        "data": {
+          "read": false,
+          "locator": "opaque:block=12;offset=40",
+          "progress": 0.4213,
+          "chapter_number": 48,
+          "name": "Chapter 48",
+          "position_ms": 421300
+        },
+        "updated_at": "2026-12-05T10:00:00.000Z",
+        "deleted": false
+      },
+      "incoming": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "unit_key": "ch:/novel/the-quiet-tower/chapter-48/",
+        "data": {},
+        "updated_at": "2026-12-05T10:30:00.000Z",
+        "deleted": true
+      },
+      "expect": "incoming"
+    },
+    {
+      "name": "older novel progress tombstone is ignored",
+      "table": "progress",
+      "local": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "unit_key": "ch:/novel/the-quiet-tower/chapter-48/",
+        "data": {
+          "read": false,
+          "locator": "opaque:block=12;offset=40",
+          "progress": 0.4213,
+          "chapter_number": 48,
+          "name": "Chapter 48",
+          "position_ms": 421300
+        },
+        "updated_at": "2026-12-05T10:30:00.000Z",
+        "deleted": false
+      },
+      "incoming": {
+        "item_key": "novel:3635821895227388696:/novel/the-quiet-tower/",
+        "unit_key": "ch:/novel/the-quiet-tower/chapter-48/",
+        "data": {},
+        "updated_at": "2026-12-05T10:00:00.000Z",
+        "deleted": true
+      },
+      "expect": "local"
+    },
+    {
+      "name": "newer novel category change wins",
+      "table": "categories",
+      "local": {
+        "category_key": "novel:reading",
+        "data": {
+          "name": "Reading",
+          "order": 0,
+          "kind": "novel"
+        },
+        "updated_at": "2026-12-05T10:00:00.000Z",
+        "deleted": false
+      },
+      "incoming": {
+        "category_key": "novel:reading",
+        "data": {
+          "name": "Reading",
+          "order": 3,
+          "kind": "novel"
+        },
+        "updated_at": "2026-12-05T10:30:00.000Z",
+        "deleted": false
+      },
+      "expect": "incoming"
+    },
+    {
+      "name": "older novel category tombstone is ignored",
+      "table": "categories",
+      "local": {
+        "category_key": "novel:reading",
+        "data": {
+          "name": "Reading",
+          "order": 0,
+          "kind": "novel"
+        },
+        "updated_at": "2026-12-05T10:30:00.000Z",
+        "deleted": false
+      },
+      "incoming": {
+        "category_key": "novel:reading",
+        "data": {},
+        "updated_at": "2026-12-05T10:00:00.000Z",
+        "deleted": true
+      },
+      "expect": "local"
+    }
+  ]
+}

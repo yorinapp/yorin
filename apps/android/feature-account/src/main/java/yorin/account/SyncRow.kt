@@ -15,6 +15,7 @@ enum class SyncTable(val wire: String) {
     LIBRARY("library"),
     PROGRESS("progress"),
     CATEGORIES("categories"),
+    SETUP("setup"),
     ;
 
     companion object {
@@ -29,7 +30,7 @@ enum class SyncTable(val wire: String) {
 data class SyncRow(
     val table: SyncTable,
     val key: String,
-    /** Library only: `manga`, `anime`, `movie` or `tv`. */
+    /** Library: `manga`, `anime`, `movie`, `tv` or `novel`. Setup: the key's first segment. */
     val kind: String?,
     val data: JsonObject,
     val updatedAt: Long,
@@ -47,6 +48,10 @@ data class SyncRow(
                 put("unit_key", unit)
             }
             SyncTable.CATEGORIES -> put("category_key", key)
+            SyncTable.SETUP -> {
+                put("setup_key", key)
+                put("kind", kind ?: key.substringBefore(':'))
+            }
         }
         put("data", data)
         put("updated_at", IsoTime.format(updatedAt))
@@ -64,6 +69,7 @@ data class SyncRow(
                     row.string("unit_key") ?: throw bad("unit_key"),
                 )
                 SyncTable.CATEGORIES -> row.string("category_key") ?: throw bad("category_key")
+                SyncTable.SETUP -> row.string("setup_key") ?: throw bad("setup_key")
             }
             return SyncRow(
                 table = table,

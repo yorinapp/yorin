@@ -26,6 +26,60 @@ class ReaderPreferences(
 
     // region General
 
+    val readerStyle: Preference<ReaderStyle> = preferenceStore.getEnum("reader_style", ReaderStyle.REGULAR)
+
+    val showPageSlider: Preference<Boolean> = preferenceStore.getBoolean("reader_show_page_slider", true)
+
+    val showChapterButtons: Preference<Boolean> = preferenceStore.getBoolean("reader_show_chapter_buttons", true)
+
+    val showRotationLock: Preference<Boolean> = preferenceStore.getBoolean("reader_show_rotation_lock", true)
+
+    val showCropButton: Preference<Boolean> = preferenceStore.getBoolean("reader_show_crop_button", true)
+
+    /** A small "12 / 110" pill while the controls are hidden. */
+    val showPagePill: Preference<Boolean> = preferenceStore.getBoolean("reader_show_page_pill", false)
+
+    val hideControlsOnScroll: Preference<Boolean> = preferenceStore.getBoolean("reader_hide_controls_on_scroll", true)
+
+    val shortcutLongPress: Preference<ReaderShortcut> =
+        preferenceStore.getEnum("reader_shortcut_long_press", ReaderShortcuts.DEFAULTS.longPress)
+
+    val shortcutDoubleTap: Preference<ReaderShortcut> =
+        preferenceStore.getEnum("reader_shortcut_double_tap", ReaderShortcuts.DEFAULTS.doubleTap)
+
+    val shortcutSwipeRight: Preference<ReaderShortcut> =
+        preferenceStore.getEnum("reader_shortcut_swipe_right", ReaderShortcuts.DEFAULTS.swipeRight)
+
+    val shortcutSwipeLeft: Preference<ReaderShortcut> =
+        preferenceStore.getEnum("reader_shortcut_swipe_left", ReaderShortcuts.DEFAULTS.swipeLeft)
+
+    /** Where the Minimal style's page slider sits: [MinimalSliderSide] keys. The Minimal layout keys are device only. */
+    val minimalSliderSide: Preference<String> =
+        preferenceStore.getString(
+            Preference.appStateKey("reader_minimal_slider_side"),
+            MinimalSliderSide.LEFT.key,
+        )
+
+    /** Which edge Settings and its buttons sit on: [MinimalButtonsSide] keys; empty until chosen (see [MinimalButtonsSide.resolve]). */
+    val minimalButtonsSide: Preference<String> =
+        preferenceStore.getString(Preference.appStateKey("reader_minimal_buttons_side"), "")
+
+    /** How high the Minimal style's side columns sit: [MinimalSliderPlacement] keys. */
+    val minimalSliderPlacement: Preference<String> =
+        preferenceStore.getString(
+            Preference.appStateKey("reader_minimal_slider_placement"),
+            MinimalSliderPlacement.LOW.key,
+        )
+
+    /** The buttons under Settings in the Minimal style: up to [MinimalActions.MAX] ids, comma separated. */
+    val minimalButtons: Preference<String> =
+        preferenceStore.getString(Preference.appStateKey("reader_minimal_buttons"), "").also {
+            // Once: whoever never chose buttons keeps what Minimal showed (rotation only; its crop toggle was regular-only).
+            if (!it.isSet()) {
+                it.set(MinimalActions.serialize(MinimalActions.migrate(showRotationLock.get(), cropBorders = false)))
+            }
+        }
+
     val pageTransitions: Preference<Boolean> = preferenceStore.getBoolean("pref_enable_transitions_key", true)
 
     val loadAheadOnlyOverWifi: Preference<Boolean> = preferenceStore.getBoolean(

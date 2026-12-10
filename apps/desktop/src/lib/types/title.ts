@@ -39,6 +39,8 @@ export const modeKinds: Record<ModeId, Kind[]> = {
   manga: ['manga'],
   anime: ['anime'],
   movies: ['tv', 'movie'],
+  /** Novels have their own types (`$lib/novels`); the design-system `Title` never carries one. */
+  novels: [],
 };
 
 export function modeOf(kind: Kind): ModeId {

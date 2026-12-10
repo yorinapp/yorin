@@ -30,24 +30,50 @@ impl UserNet {
         Ok(Self { http })
     }
 
-    /// Sends `req` (http or https only), capped at 20 MB.
-    pub async fn send(&self, req: Request) -> Result<Response, NetError> {
+    fn builder(&self, req: &Request) -> Result<reqwest::RequestBuilder, NetError> {
         let url = Url::parse(&req.url).map_err(|_| NetError::InvalidUrl(req.url.clone()))?;
         if url.scheme() != "http" && url.scheme() != "https" {
             return Err(NetError::InvalidUrl(req.url.clone()));
         }
         let method =
             reqwest::Method::from_bytes(req.method.as_bytes()).map_err(|_| NetError::InvalidUrl(req.method.clone()))?;
-        let mut rb = self
-            .http
-            .request(method, url)
-            .timeout(req.timeout.unwrap_or(DEFAULT_TIMEOUT).min(MAX_TIMEOUT));
+        let mut rb = self.http.request(method, url);
         for (k, v) in &req.headers {
             rb = rb.header(k.as_str(), v.as_str());
         }
-        if let Some(body) = req.body {
-            rb = rb.body(body);
+        if let Some(body) = &req.body {
+            rb = rb.body(body.clone());
         }
+        Ok(rb)
+    }
+
+    /// Like [`UserNet::send`] but the body is read chunk by chunk, with no 20 MB cap (a book from the user's own
+    /// server). Each chunk must arrive within [`crate::STREAM_IDLE_TIMEOUT`].
+    pub async fn open(&self, req: Request) -> Result<crate::Streaming, NetError> {
+        let rb = self.builder(&req)?;
+        let resp = tokio::time::timeout(req.timeout.unwrap_or(DEFAULT_TIMEOUT).min(MAX_TIMEOUT), rb.send())
+            .await
+            .map_err(|_| NetError::Timeout)?
+            .map_err(map_reqwest)?;
+        let headers = resp
+            .headers()
+            .iter()
+            .filter_map(|(k, v)| Some((k.as_str().to_ascii_lowercase(), v.to_str().ok()?.to_string())))
+            .collect();
+        Ok(crate::Streaming {
+            status: resp.status().as_u16(),
+            url: resp.url().to_string(),
+            headers,
+            resp,
+            first: None,
+        })
+    }
+
+    /// Sends `req` (http or https only), capped at 20 MB.
+    pub async fn send(&self, req: Request) -> Result<Response, NetError> {
+        let rb = self
+            .builder(&req)?
+            .timeout(req.timeout.unwrap_or(DEFAULT_TIMEOUT).min(MAX_TIMEOUT));
         let mut resp = rb.send().await.map_err(map_reqwest)?;
         let status = resp.status().as_u16();
         let final_url = resp.url().to_string();

@@ -108,6 +108,78 @@ enum ManageSourcesLogic {
             }
     }
 
+    /// Installed rows under the repository they came from (named after the repository item in `repositories`, else
+    /// its address), sorted by name; rows with no repository follow, grouped by kind. Inside a group, broken rows
+    /// come first, then by title.
+    static func repositoryGroups(
+        _ sources: [ManagedSourceItem],
+        repositories: [ManagedSourceItem]
+    ) -> [SourceGroup] {
+        var byRepo: [String: [ManagedSourceItem]] = [:]
+        var names: [String: String] = [:]
+        var loose: [String: [ManagedSourceItem]] = [:]
+        var looseTitles: [String: String] = [:]
+        for item in sources {
+            if let repo = item.repository, !repo.isEmpty {
+                let key = comparable(repo)
+                byRepo[key, default: []].append(item)
+                if names[key] == nil {
+                    names[key] = repositories.first { $0.repositoryURL.map { sameRepository($0, repo) } == true }?.title
+                        ?? URL(string: repo).map(AppModel.repositoryLabel) ?? repo
+                }
+            } else {
+                let (key, title) = kindGroup(item)
+                loose[key, default: []].append(item)
+                looseTitles[key] = title
+            }
+        }
+        let byName: (SourceGroup, SourceGroup) -> Bool = {
+            $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
+        }
+        let repoGroups = byRepo
+            .map { SourceGroup(id: "repo:\($0.key)", title: names[$0.key] ?? $0.key, items: sortedRows($0.value)) }
+            .sorted(by: byName)
+        let kindGroups = loose
+            .map { SourceGroup(id: "kind:\($0.key)", title: looseTitles[$0.key] ?? $0.key, items: sortedRows($0.value))
+            }
+            .sorted(by: byName)
+        return repoGroups + kindGroups
+    }
+
+    /// Groups with more rows than this start collapsed.
+    static let groupCollapseThreshold = 8
+
+    /// A group is open when it is small, or searching, unless the user flipped it.
+    static func isExpanded(group: SourceGroup, searching: Bool, flipped: Set<String>) -> Bool {
+        if searching {
+            return true
+        }
+        return (group.items.count <= groupCollapseThreshold) != flipped.contains(group.id)
+    }
+
+    private static func kindGroup(_ item: ManagedSourceItem) -> (key: String, title: String) {
+        switch item.kind {
+        case .stremioAddon: ("stremio", "Stremio add-ons")
+        case .pluginRepository: ("plugins", "Plugins")
+        default: ("other", "Other sources")
+        }
+    }
+
+    private static func sortedRows(_ rows: [ManagedSourceItem]) -> [ManagedSourceItem] {
+        rows.sorted {
+            if $0.isBroken != $1.isBroken {
+                return $0.isBroken
+            }
+            return $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
+        }
+    }
+
+    struct SourceGroup: Identifiable {
+        let id: String
+        let title: String
+        let items: [ManagedSourceItem]
+    }
+
     static func startsCollapsed(count: Int, searching: Bool) -> Bool {
         !searching && count > collapseThreshold
     }

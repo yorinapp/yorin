@@ -37,7 +37,9 @@ fun EditTextPreferenceWidget(
 
     TextPreferenceWidget(
         title = title,
-        subtitle = subtitle?.format(value),
+        subtitle = if (pickerValue(subtitle?.format(value)) == null) subtitle?.format(value) else null,
+        value = pickerValue(subtitle?.format(value)),
+        chevron = true,
         icon = icon,
         onPreferenceClick = { isDialogShown = true },
     )

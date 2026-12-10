@@ -60,10 +60,18 @@
         'button:not(:disabled), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
       ),
     ].filter((el) => el.offsetParent !== null);
-    if (!items.length) return;
+    if (!items.length) {
+      e.preventDefault(); // nothing to focus yet (e.g. a button disabled while loading): stay in the sheet
+      panel.focus();
+      return;
+    }
     const first = items[0]!;
     const last = items[items.length - 1]!;
-    if (e.shiftKey && document.activeElement === first) {
+    // Focus on the panel itself (or outside it): enter the sheet instead of leaving it.
+    if (!items.includes(document.activeElement as HTMLElement)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    } else if (e.shiftKey && document.activeElement === first) {
       e.preventDefault();
       last.focus();
     } else if (!e.shiftKey && document.activeElement === last) {

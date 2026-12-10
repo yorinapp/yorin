@@ -1,5 +1,6 @@
 package eu.kanade.presentation.more
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -31,12 +32,14 @@ import mihon.icons.materialsymbols.rounded.EmojiEvents
 import mihon.icons.materialsymbols.rounded.Explore
 import mihon.icons.materialsymbols.rounded.Eyeglasses2
 import mihon.icons.materialsymbols.rounded.Info
+import mihon.icons.materialsymbols.rounded.LocalFireDepartment
 import mihon.icons.materialsymbols.rounded.Lock
 import mihon.icons.materialsymbols.rounded.Palette
 import mihon.icons.materialsymbols.rounded.QueryStats
 import mihon.icons.materialsymbols.rounded.SmartDisplay
 import mihon.icons.materialsymbols.rounded.Storage
 import mihon.icons.materialsymbols.rounded.Sync
+import mihon.icons.materialsymbols.roundedfilled.Extension
 import mihon.icons.materialsymbols.roundedfilled.VolunteerActivism
 import tachiyomi.core.common.Constants
 import tachiyomi.i18n.MR
@@ -73,6 +76,8 @@ fun MoreScreen(
     onClickAccount: () -> Unit,
     onClickFriends: () -> Unit,
     onClickSendToTv: () -> Unit,
+    onClickSources: () -> Unit,
+    onClickHabits: () -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
     val mediaEnabled by androidx.compose.ui.platform.LocalContext.current.appGraph.mediaPreferences.enabled
@@ -104,6 +109,19 @@ fun MoreScreen(
                     onClickFriends = onClickFriends,
                     modifier = Modifier.padding(top = 16.dp),
                 )
+            }
+            item {
+                // One place for repos, add-ons and servers, highlighted near the top as on iOS.
+                GroupedSection(modifier = Modifier.padding(top = SectionGap)) {
+                    GroupedRow(
+                        title = stringResource(MR.strings.src_title),
+                        subtitle = stringResource(MR.strings.settings_sources_row_subtitle),
+                        icon = MaterialSymbols.RoundedFilled.Extension,
+                        iconColor = IosColors.Purple,
+                        modifier = Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                        onClick = onClickSources,
+                    )
+                }
             }
             item {
                 GroupedSection(modifier = Modifier.padding(top = SectionGap)) {
@@ -207,6 +225,16 @@ fun MoreScreen(
                         icon = MaterialSymbols.AutoMirroredRounded.ChromeReaderMode,
                         iconColor = IosColors.Green,
                         onClick = { onClickSettings(SettingsScreen.Destination.Reader) },
+                    )
+                    GroupedDivider()
+                    val goalOn by androidx.compose.ui.platform.LocalContext.current.appGraph.habitsPreferences
+                        .dailyGoalEnabled.collectAsState()
+                    GroupedRow(
+                        title = stringResource(MR.strings.habits_pref_group),
+                        icon = MaterialSymbols.Rounded.LocalFireDepartment,
+                        iconColor = IosColors.Orange,
+                        value = if (goalOn) null else stringResource(MR.strings.off),
+                        onClick = onClickHabits,
                     )
                     if (mediaEnabled) {
                         GroupedDivider()

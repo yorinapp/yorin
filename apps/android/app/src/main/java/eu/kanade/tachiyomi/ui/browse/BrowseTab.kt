@@ -12,10 +12,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
+import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabbedScreen
 import eu.kanade.presentation.util.Tab
 import eu.kanade.presentation.util.rememberAnimatedVectorPainter
@@ -35,11 +38,17 @@ import mihon.feature.browse.modern.CustomizeBrowseSheet
 import mihon.feature.browse.modern.ModernMangaBrowse
 import mihon.feature.browse.modern.StyledBrowse
 import mihon.feature.browse.modern.browseOptions
+import mihon.feature.managesources.ExtensionsScreen
+import mihon.feature.managesources.ExtensionsTab
 import mihon.feature.media.ui.MediaMode
 import mihon.feature.media.ui.MediaTabHost
 import mihon.feature.media.ui.browse.MediaBrowseScreen
+import mihon.feature.novels.ui.NovelBrowseScreen
+import mihon.feature.sources.SourceKind
+import mihon.feature.sources.SourcesScreen
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.roundedfilled.Explore
+import mihon.icons.materialsymbols.roundedfilled.Extension
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -59,15 +68,19 @@ data object BrowseTab : Tab {
         navigator.push(GlobalSearchScreen())
     }
 
-    private val switchToExtensionTabChannel = Channel<Unit>(1, BufferOverflow.DROP_OLDEST)
+    private val switchToExtensionTabChannel = Channel<String?>(1, BufferOverflow.DROP_OLDEST)
 
-    fun showExtension() {
-        switchToExtensionTabChannel.trySend(Unit)
+    /** Shows the extensions tab, searched for [query] when given. */
+    fun showExtension(query: String? = null) {
+        switchToExtensionTabChannel.trySend(query)
     }
 
     @Composable
     override fun Content() {
-        MediaTabHost(manga = { MangaContent() }, media = { MediaBrowseScreen(it) })
+        MediaTabHost(
+            manga = { MangaContent() },
+            media = { if (it == MediaMode.NOVELS) NovelBrowseScreen() else MediaBrowseScreen(it) },
+        )
     }
 
     @Composable
@@ -76,6 +89,8 @@ data object BrowseTab : Tab {
         val context = LocalContext.current
         LaunchedEffect(Unit) {
             (context as? MainActivity)?.ready = true
+            // Sources come from the extensions, which wait for the first screen otherwise
+            mihon.app.LaunchGate.demand()
         }
     }
 
@@ -84,7 +99,14 @@ data object BrowseTab : Tab {
     internal fun TraditionalMangaContent() {
         var picking by rememberSaveable { mutableStateOf(false) }
         var customizing by rememberSaveable { mutableStateOf(false) }
-        val options = browseOptions(MediaMode.MANGA, onStyle = { picking = true }, onCustomize = { customizing = true })
+        val navigator = LocalNavigator.currentOrThrow
+        val options = listOf<AppBar.AppBarAction>(
+            AppBar.Action(
+                title = stringResource(MR.strings.label_extensions),
+                icon = MaterialSymbols.RoundedFilled.Extension,
+                onClick = { navigator.push(SourcesScreen(SourceKind.MANGA)) },
+            ),
+        ) + browseOptions(MediaMode.MANGA, onStyle = { picking = true }, onCustomize = { customizing = true })
 
         // Hoisted for extensions tab's search bar
         val extensionsViewModel = metroViewModel<ExtensionsViewModel>()
@@ -107,7 +129,10 @@ data object BrowseTab : Tab {
         )
         LaunchedEffect(Unit) {
             switchToExtensionTabChannel.receiveAsFlow()
-                .collectLatest { state.scrollToPage(1) }
+                .collectLatest { query ->
+                    if (query != null) extensionsViewModel.search(query)
+                    state.scrollToPage(1)
+                }
         }
 
         if (picking) BrowseStyleDialog(onDismissRequest = { picking = false })

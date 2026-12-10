@@ -1,4 +1,4 @@
-const INHERITED = ['--mode-accent', '--mode-on', '--mode-glow', '--page-x'];
+const INHERITED = ['--mode-accent', '--mode-on', '--mode-glow', '--mode-text', '--page-x'];
 
 /**
  * Moves an element to `<body>` so no ancestor can clip it (`overflow: hidden`), trap it in a stacking context

@@ -1,0 +1,215 @@
+-- Folder sync: change tracking for the manga library (see data/sync.sq). Categories get the identity other devices
+-- know them by; the system category (id 0) stays without one.
+
+ALTER TABLE category ADD COLUMN sync_uuid TEXT;
+UPDATE category SET sync_uuid = lower(hex(randomblob(16))) WHERE id > 0;
+CREATE UNIQUE INDEX category_sync_uuid_index ON category(sync_uuid);
+
+-- Folder sync's change tracking (port of the iOS SyncSchema): `sync_changes` holds, per (entity, key, field), when
+-- that field last changed on this device, in milliseconds. Keys are cross-device identities, never row ids: a manga
+-- is `source_id \n remote_url`, a chapter `source_id \n manga url \n chapter url`, a tracker entry
+-- `source_id \n manga url \n tracker_id`, a category its `sync_uuid`. Triggers fill it from every write path, so
+-- screens, restores and migrations need no sync code. A removal leaves its stamp (`deleted`, `historyCleared`; a
+-- library removal is the `favorite` stamp with `user_favorite_at` NULL), which keeps it from coming back.
+--
+-- `sync_flags.suppress` is set while sync applies another device's changes, so those keep that device's time.
+-- `sync_flags.clock`, when set, replaces the wall clock (tests only).
+
+CREATE TABLE sync_changes(
+    entity TEXT NOT NULL,
+    key TEXT NOT NULL,
+    field TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY(entity, key, field)
+) WITHOUT ROWID;
+
+CREATE TABLE sync_flags(
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    suppress INTEGER NOT NULL,
+    clock INTEGER
+);
+
+CREATE TABLE sync_position_devices(
+    key TEXT NOT NULL PRIMARY KEY,
+    device_id TEXT NOT NULL,
+    device_name TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+) WITHOUT ROWID;
+
+INSERT OR IGNORE INTO sync_flags(id, suppress, clock) VALUES (1, 0, NULL);
+
+CREATE TRIGGER sync_manga_insert AFTER INSERT ON manga FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 AND new.user_favorite_at IS NOT NULL BEGIN
+DELETE FROM sync_changes WHERE entity = 'manga' AND field = 'favorite' AND key = (new.source_id || char(10) || new.remote_url) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'manga', k, 'favorite', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (new.source_id || char(10) || new.remote_url) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER sync_manga_favorite AFTER UPDATE OF user_favorite_at ON manga FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 AND (old.user_favorite_at IS NOT new.user_favorite_at) BEGIN
+DELETE FROM sync_changes WHERE entity = 'manga' AND field = 'favorite' AND key = (new.source_id || char(10) || new.remote_url) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'manga', k, 'favorite', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (new.source_id || char(10) || new.remote_url) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER sync_manga_viewer AFTER UPDATE OF user_reader_flags ON manga FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 AND (old.user_reader_flags IS NOT new.user_reader_flags) BEGIN
+DELETE FROM sync_changes WHERE entity = 'manga' AND field = 'viewer' AND key = (new.source_id || char(10) || new.remote_url) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'manga', k, 'viewer', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (new.source_id || char(10) || new.remote_url) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER sync_manga_chapterFlags AFTER UPDATE OF user_chapter_flags ON manga FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 AND (old.user_chapter_flags IS NOT new.user_chapter_flags) BEGIN
+DELETE FROM sync_changes WHERE entity = 'manga' AND field = 'chapterFlags' AND key = (new.source_id || char(10) || new.remote_url) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'manga', k, 'chapterFlags', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (new.source_id || char(10) || new.remote_url) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER sync_manga_category_insert AFTER INSERT ON manga_category FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 BEGIN
+DELETE FROM sync_changes WHERE entity = 'manga' AND field = 'categories' AND key = (SELECT m.source_id || char(10) || m.remote_url FROM manga m WHERE m.id = new.manga_id) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'manga', k, 'categories', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.remote_url FROM manga m WHERE m.id = new.manga_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER sync_manga_category_delete AFTER DELETE ON manga_category FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 BEGIN
+DELETE FROM sync_changes WHERE entity = 'manga' AND field = 'categories' AND key = (SELECT m.source_id || char(10) || m.remote_url FROM manga m WHERE m.id = old.manga_id) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'manga', k, 'categories', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.remote_url FROM manga m WHERE m.id = old.manga_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER sync_excluded_scanlator_insert AFTER INSERT ON excluded_scanlator FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 BEGIN
+DELETE FROM sync_changes WHERE entity = 'manga' AND field = 'scanlators' AND key = (SELECT m.source_id || char(10) || m.remote_url FROM manga m WHERE m.id = new.manga_id) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'manga', k, 'scanlators', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.remote_url FROM manga m WHERE m.id = new.manga_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER sync_excluded_scanlator_delete AFTER DELETE ON excluded_scanlator FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 BEGIN
+DELETE FROM sync_changes WHERE entity = 'manga' AND field = 'scanlators' AND key = (SELECT m.source_id || char(10) || m.remote_url FROM manga m WHERE m.id = old.manga_id) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'manga', k, 'scanlators', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.remote_url FROM manga m WHERE m.id = old.manga_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER sync_category_uuid AFTER INSERT ON category FOR EACH ROW WHEN new.sync_uuid IS NULL AND new.id > 0 BEGIN
+UPDATE category SET sync_uuid = lower(hex(randomblob(16))) WHERE id = new.id;
+DELETE FROM sync_changes WHERE entity = 'category' AND field = 'name' AND key = (SELECT sync_uuid FROM category WHERE id = new.id) AND (SELECT suppress FROM sync_flags WHERE id = 1) = 0;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'category', k, 'name', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT sync_uuid FROM category WHERE id = new.id) AS k) WHERE k IS NOT NULL AND (SELECT suppress FROM sync_flags WHERE id = 1) = 0;
+DELETE FROM sync_changes WHERE entity = 'category' AND field = 'order' AND key = (SELECT sync_uuid FROM category WHERE id = new.id) AND (SELECT suppress FROM sync_flags WHERE id = 1) = 0;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'category', k, 'order', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT sync_uuid FROM category WHERE id = new.id) AS k) WHERE k IS NOT NULL AND (SELECT suppress FROM sync_flags WHERE id = 1) = 0;
+DELETE FROM sync_changes WHERE entity = 'category' AND field = 'flags' AND key = (SELECT sync_uuid FROM category WHERE id = new.id) AND (SELECT suppress FROM sync_flags WHERE id = 1) = 0;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'category', k, 'flags', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT sync_uuid FROM category WHERE id = new.id) AS k) WHERE k IS NOT NULL AND (SELECT suppress FROM sync_flags WHERE id = 1) = 0;
+END;
+
+CREATE TRIGGER sync_category_name AFTER UPDATE OF name ON category FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 AND (old.name IS NOT new.name) BEGIN
+DELETE FROM sync_changes WHERE entity = 'category' AND field = 'name' AND key = new.sync_uuid AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'category', k, 'name', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT new.sync_uuid AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER sync_category_order AFTER UPDATE OF `order` ON category FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 AND (old.`order` IS NOT new.`order`) BEGIN
+DELETE FROM sync_changes WHERE entity = 'category' AND field = 'order' AND key = new.sync_uuid AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'category', k, 'order', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT new.sync_uuid AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER sync_category_flags AFTER UPDATE OF flags ON category FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 AND (old.flags IS NOT new.flags) BEGIN
+DELETE FROM sync_changes WHERE entity = 'category' AND field = 'flags' AND key = new.sync_uuid AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'category', k, 'flags', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT new.sync_uuid AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER sync_category_delete AFTER DELETE ON category FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 BEGIN
+DELETE FROM sync_changes WHERE entity = 'category' AND field = 'deleted' AND key = old.sync_uuid AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'category', k, 'deleted', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT old.sync_uuid AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER sync_chapter_insert AFTER INSERT ON chapter FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 AND (new.user_read = 1 OR new.user_bookmark = 1 OR new.user_last_page_read > 0) BEGIN
+DELETE FROM sync_changes WHERE entity = 'chapter' AND field = 'read' AND key = (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.remote_url FROM manga m WHERE m.id = new.manga_id) AND new.user_read = 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'chapter', k, 'read', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.remote_url FROM manga m WHERE m.id = new.manga_id) AS k) WHERE k IS NOT NULL AND new.user_read = 1;
+DELETE FROM sync_changes WHERE entity = 'chapter' AND field = 'bookmark' AND key = (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.remote_url FROM manga m WHERE m.id = new.manga_id) AND new.user_bookmark = 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'chapter', k, 'bookmark', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.remote_url FROM manga m WHERE m.id = new.manga_id) AS k) WHERE k IS NOT NULL AND new.user_bookmark = 1;
+DELETE FROM sync_changes WHERE entity = 'chapter' AND field = 'lastPage' AND key = (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.remote_url FROM manga m WHERE m.id = new.manga_id) AND new.user_last_page_read > 0;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'chapter', k, 'lastPage', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.remote_url FROM manga m WHERE m.id = new.manga_id) AS k) WHERE k IS NOT NULL AND new.user_last_page_read > 0;
+END;
+
+CREATE TRIGGER sync_chapter_read AFTER UPDATE OF user_read ON chapter FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 AND (old.user_read IS NOT new.user_read) BEGIN
+DELETE FROM sync_changes WHERE entity = 'chapter' AND field = 'read' AND key = (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.remote_url FROM manga m WHERE m.id = new.manga_id) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'chapter', k, 'read', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.remote_url FROM manga m WHERE m.id = new.manga_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER sync_chapter_bookmark AFTER UPDATE OF user_bookmark ON chapter FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 AND (old.user_bookmark IS NOT new.user_bookmark) BEGIN
+DELETE FROM sync_changes WHERE entity = 'chapter' AND field = 'bookmark' AND key = (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.remote_url FROM manga m WHERE m.id = new.manga_id) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'chapter', k, 'bookmark', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.remote_url FROM manga m WHERE m.id = new.manga_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER sync_chapter_lastPage AFTER UPDATE OF user_last_page_read ON chapter FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 AND (old.user_last_page_read IS NOT new.user_last_page_read) BEGIN
+DELETE FROM sync_changes WHERE entity = 'chapter' AND field = 'lastPage' AND key = (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.remote_url FROM manga m WHERE m.id = new.manga_id) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'chapter', k, 'lastPage', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.remote_url FROM manga m WHERE m.id = new.manga_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER sync_history_reset AFTER UPDATE OF read_at ON history FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 AND old.read_at IS NOT NULL AND new.read_at IS NULL BEGIN
+DELETE FROM sync_changes WHERE entity = 'chapter' AND field = 'historyCleared' AND key = (SELECT m.source_id || char(10) || m.remote_url || char(10) || c.remote_url FROM chapter c JOIN manga m ON m.id = c.manga_id WHERE c.id = new.chapter_id) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'chapter', k, 'historyCleared', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.remote_url || char(10) || c.remote_url FROM chapter c JOIN manga m ON m.id = c.manga_id WHERE c.id = new.chapter_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER sync_history_delete AFTER DELETE ON history FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 AND old.read_at IS NOT NULL BEGIN
+DELETE FROM sync_changes WHERE entity = 'chapter' AND field = 'historyCleared' AND key = (SELECT m.source_id || char(10) || m.remote_url || char(10) || c.remote_url FROM chapter c JOIN manga m ON m.id = c.manga_id WHERE c.id = old.chapter_id) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'chapter', k, 'historyCleared', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.remote_url || char(10) || c.remote_url FROM chapter c JOIN manga m ON m.id = c.manga_id WHERE c.id = old.chapter_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER sync_manga_track_insert AFTER INSERT ON manga_track FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 BEGIN
+DELETE FROM sync_changes WHERE entity = 'track' AND field = 'link' AND key = (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.tracker_id FROM manga m WHERE m.id = new.manga_id) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'track', k, 'link', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.tracker_id FROM manga m WHERE m.id = new.manga_id) AS k) WHERE k IS NOT NULL AND 1;
+DELETE FROM sync_changes WHERE entity = 'track' AND field = 'status' AND key = (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.tracker_id FROM manga m WHERE m.id = new.manga_id) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'track', k, 'status', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.tracker_id FROM manga m WHERE m.id = new.manga_id) AS k) WHERE k IS NOT NULL AND 1;
+DELETE FROM sync_changes WHERE entity = 'track' AND field = 'score' AND key = (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.tracker_id FROM manga m WHERE m.id = new.manga_id) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'track', k, 'score', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.tracker_id FROM manga m WHERE m.id = new.manga_id) AS k) WHERE k IS NOT NULL AND 1;
+DELETE FROM sync_changes WHERE entity = 'track' AND field = 'progress' AND key = (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.tracker_id FROM manga m WHERE m.id = new.manga_id) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'track', k, 'progress', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.tracker_id FROM manga m WHERE m.id = new.manga_id) AS k) WHERE k IS NOT NULL AND 1;
+DELETE FROM sync_changes WHERE entity = 'track' AND field = 'deleted' AND key = (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.tracker_id FROM manga m WHERE m.id = new.manga_id) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'track', k, 'deleted', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.tracker_id FROM manga m WHERE m.id = new.manga_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER sync_manga_track_link AFTER UPDATE OF remote_id, library_id, title, remote_url, total_chapters, private ON manga_track FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 AND (old.remote_id IS NOT new.remote_id OR old.library_id IS NOT new.library_id OR old.title IS NOT new.title OR old.remote_url IS NOT new.remote_url OR old.total_chapters IS NOT new.total_chapters OR old.private IS NOT new.private) BEGIN
+DELETE FROM sync_changes WHERE entity = 'track' AND field = 'link' AND key = (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.tracker_id FROM manga m WHERE m.id = new.manga_id) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'track', k, 'link', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.tracker_id FROM manga m WHERE m.id = new.manga_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER sync_manga_track_status AFTER UPDATE OF status ON manga_track FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 AND (old.status IS NOT new.status) BEGIN
+DELETE FROM sync_changes WHERE entity = 'track' AND field = 'status' AND key = (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.tracker_id FROM manga m WHERE m.id = new.manga_id) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'track', k, 'status', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.tracker_id FROM manga m WHERE m.id = new.manga_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER sync_manga_track_score AFTER UPDATE OF score ON manga_track FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 AND (old.score IS NOT new.score) BEGIN
+DELETE FROM sync_changes WHERE entity = 'track' AND field = 'score' AND key = (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.tracker_id FROM manga m WHERE m.id = new.manga_id) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'track', k, 'score', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.tracker_id FROM manga m WHERE m.id = new.manga_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER sync_manga_track_progress AFTER UPDATE OF last_chapter_read ON manga_track FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 AND (old.last_chapter_read IS NOT new.last_chapter_read) BEGIN
+DELETE FROM sync_changes WHERE entity = 'track' AND field = 'progress' AND key = (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.tracker_id FROM manga m WHERE m.id = new.manga_id) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'track', k, 'progress', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.remote_url || char(10) || new.tracker_id FROM manga m WHERE m.id = new.manga_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+
+CREATE TRIGGER sync_manga_track_delete AFTER DELETE ON manga_track FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 BEGIN
+DELETE FROM sync_changes WHERE entity = 'track' AND field = 'deleted' AND key = (SELECT m.source_id || char(10) || m.remote_url || char(10) || old.tracker_id FROM manga m WHERE m.id = old.manga_id) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'track', k, 'deleted', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (SELECT m.source_id || char(10) || m.remote_url || char(10) || old.tracker_id FROM manga m WHERE m.id = old.manga_id) AS k) WHERE k IS NOT NULL AND 1;
+END;
+

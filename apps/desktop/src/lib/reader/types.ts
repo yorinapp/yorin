@@ -37,6 +37,8 @@ export interface ReaderDataSource {
   setBookmarks(chapterId: string, pages: number[]): Promise<void>;
   /** Back to the manga page. Without it the reader goes back in history. */
   exit?(): void;
+  /** The reader closed on this chapter (Continue on keeps the record at its last page as paused). */
+  closed?(chapterId: string): void;
 }
 
 /** Paged (turn by page or spread) or the long strip (webtoon). */

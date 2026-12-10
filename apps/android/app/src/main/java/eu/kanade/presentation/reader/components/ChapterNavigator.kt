@@ -74,10 +74,12 @@ fun ChapterNavigator(
     onPageIndexChange: (Int) -> Unit,
     onPageIndexChangeFinished: () -> Unit,
     modifier: Modifier = Modifier,
+    showSlider: Boolean = true,
+    showChapterButtons: Boolean = true,
 ) {
     val haptic = LocalHapticFeedback.current
 
-    val state = if (totalPages > 1) {
+    val state = if (showSlider && totalPages > 1) {
         key(totalPages) {
             rememberSliderState(
                 value = currentPage.toFloat(),
@@ -130,6 +132,7 @@ fun ChapterNavigator(
             mainAxisPadding = mainAxisPadding,
             backgroundColor = backgroundColor,
             buttonColor = buttonColor,
+            showChapterButtons = showChapterButtons,
             modifier = modifier,
         )
     } else {
@@ -147,6 +150,7 @@ fun ChapterNavigator(
             mainAxisPadding = mainAxisPadding,
             backgroundColor = backgroundColor,
             buttonColor = buttonColor,
+            showChapterButtons = showChapterButtons,
             modifier = modifier,
         )
     }
@@ -169,6 +173,7 @@ fun HorizontalChapterNavigator(
     backgroundColor: Color,
     buttonColor: IconButtonColors,
     modifier: Modifier = Modifier,
+    showChapterButtons: Boolean = true,
 ) {
     val layoutDirection = if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
 
@@ -180,17 +185,19 @@ fun HorizontalChapterNavigator(
                 .padding(horizontal = mainAxisPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FilledIconButton(
-                enabled = if (isRtl) enabledNext else enabledPrevious,
-                onClick = if (isRtl) onNextChapter else onPreviousChapter,
-                colors = buttonColor,
-            ) {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.SkipPrevious,
-                    contentDescription = stringResource(
-                        if (isRtl) MR.strings.action_next_chapter else MR.strings.action_previous_chapter,
-                    ),
-                )
+            if (showChapterButtons) {
+                FilledIconButton(
+                    enabled = if (isRtl) enabledNext else enabledPrevious,
+                    onClick = if (isRtl) onNextChapter else onPreviousChapter,
+                    colors = buttonColor,
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.SkipPrevious,
+                        contentDescription = stringResource(
+                            if (isRtl) MR.strings.action_next_chapter else MR.strings.action_previous_chapter,
+                        ),
+                    )
+                }
             }
 
             if (state != null) {
@@ -226,17 +233,19 @@ fun HorizontalChapterNavigator(
                 Spacer(Modifier.weight(1f))
             }
 
-            FilledIconButton(
-                enabled = if (isRtl) enabledPrevious else enabledNext,
-                onClick = if (isRtl) onPreviousChapter else onNextChapter,
-                colors = buttonColor,
-            ) {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.SkipNext,
-                    contentDescription = stringResource(
-                        if (isRtl) MR.strings.action_previous_chapter else MR.strings.action_next_chapter,
-                    ),
-                )
+            if (showChapterButtons) {
+                FilledIconButton(
+                    enabled = if (isRtl) enabledPrevious else enabledNext,
+                    onClick = if (isRtl) onPreviousChapter else onNextChapter,
+                    colors = buttonColor,
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.SkipNext,
+                        contentDescription = stringResource(
+                            if (isRtl) MR.strings.action_previous_chapter else MR.strings.action_next_chapter,
+                        ),
+                    )
+                }
             }
         }
     }
@@ -258,6 +267,7 @@ fun VerticalChapterNavigator(
     backgroundColor: Color,
     buttonColor: IconButtonColors,
     modifier: Modifier = Modifier,
+    showChapterButtons: Boolean = true,
 ) {
     Column(
         modifier = modifier
@@ -265,16 +275,18 @@ fun VerticalChapterNavigator(
             .padding(vertical = mainAxisPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        FilledIconButton(
-            enabled = enabledPrevious,
-            onClick = onPreviousChapter,
-            colors = buttonColor,
-        ) {
-            Icon(
-                imageVector = MaterialSymbols.Rounded.SkipPrevious,
-                contentDescription = stringResource(MR.strings.action_previous_chapter),
-                modifier = Modifier.rotate(90f),
-            )
+        if (showChapterButtons) {
+            FilledIconButton(
+                enabled = enabledPrevious,
+                onClick = onPreviousChapter,
+                colors = buttonColor,
+            ) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.SkipPrevious,
+                    contentDescription = stringResource(MR.strings.action_previous_chapter),
+                    modifier = Modifier.rotate(90f),
+                )
+            }
         }
 
         if (state != null) {
@@ -304,16 +316,18 @@ fun VerticalChapterNavigator(
             Spacer(Modifier.weight(1f))
         }
 
-        FilledIconButton(
-            enabled = enabledNext,
-            onClick = onNextChapter,
-            colors = buttonColor,
-        ) {
-            Icon(
-                imageVector = MaterialSymbols.Rounded.SkipNext,
-                contentDescription = stringResource(MR.strings.action_next_chapter),
-                modifier = Modifier.rotate(90f),
-            )
+        if (showChapterButtons) {
+            FilledIconButton(
+                enabled = enabledNext,
+                onClick = onNextChapter,
+                colors = buttonColor,
+            ) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.SkipNext,
+                    contentDescription = stringResource(MR.strings.action_next_chapter),
+                    modifier = Modifier.rotate(90f),
+                )
+            }
         }
     }
 }

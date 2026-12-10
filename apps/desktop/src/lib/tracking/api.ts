@@ -29,6 +29,8 @@ export interface TrackingApi {
   loginPaste(tracker: TrackerId, input: string): Promise<void>;
   loginCancel(): Promise<void>;
   loginPassword(tracker: TrackerId, username: string, password: string): Promise<void>;
+  /** A personal API token (Hardcover): checked with the tracker, then kept in the OS keychain. */
+  loginToken(tracker: TrackerId, token: string): Promise<void>;
   logout(tracker: TrackerId): Promise<void>;
 
   get(owner: Owner, localId: number): Promise<TitleTracking>;

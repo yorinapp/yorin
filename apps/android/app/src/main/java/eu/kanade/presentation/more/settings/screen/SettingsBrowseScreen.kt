@@ -17,6 +17,8 @@ import mihon.domain.extension.model.ContentWarning
 import mihon.feature.browse.modern.BrowseStylePicker
 import mihon.feature.browse.modern.CustomizeBrowseScreen
 import mihon.feature.managesources.ManageSourcesScreen
+import mihon.feature.sources.SourceKind
+import mihon.feature.sources.SourcesScreen
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.pluralStringResource
@@ -61,13 +63,13 @@ object SettingsBrowseScreen : SearchableSettings {
                     Preference.PreferenceItem.TextPreference(
                         title = stringResource(MR.strings.manage_sources),
                         subtitle = stringResource(MR.strings.manage_sources_summary),
-                        onClick = { navigator.push(ManageSourcesScreen()) },
+                        onClick = { navigator.push(SourcesScreen()) },
                     ),
                     Preference.PreferenceItem.TextPreference(
                         title = stringResource(MR.strings.extensionStores),
                         subtitle = pluralStringResource(MR.plurals.num_repos, reposCount.toInt(), reposCount),
                         onClick = {
-                            navigator.push(ExtensionStoresScreen())
+                            navigator.push(SourcesScreen())
                         },
                     ),
                 ),

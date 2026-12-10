@@ -474,6 +474,7 @@ export const categories: Record<ModeId, string[]> = {
   manga: ['Reading', 'Plan to read', 'On hold', 'Completed'],
   anime: ['Watching', 'Plan to watch', 'On hold', 'Completed'],
   movies: ['Watching', 'Plan to watch', 'On hold', 'Completed'],
+  novels: ['Reading', 'Plan to read', 'On hold', 'Completed'],
 };
 
 export function continueItems(): Title[] {

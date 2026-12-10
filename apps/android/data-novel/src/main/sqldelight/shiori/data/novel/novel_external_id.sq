@@ -1,0 +1,17 @@
+CREATE TABLE novel_external_id(
+    novel_id INTEGER NOT NULL REFERENCES novel(_id) ON DELETE CASCADE,
+    provider TEXT NOT NULL,
+    value TEXT NOT NULL,
+    PRIMARY KEY(novel_id, provider)
+);
+
+CREATE INDEX novel_external_id_lookup_index ON novel_external_id(provider, value);
+
+getByNovelId:
+SELECT provider, value
+FROM novel_external_id
+WHERE novel_id = :novelId;
+
+upsert:
+INSERT OR REPLACE INTO novel_external_id(novel_id, provider, value)
+VALUES (:novelId, :provider, :value);

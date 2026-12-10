@@ -127,6 +127,7 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer, AutoPageTarge
             )
             activity.onViewerTap(pos)
         }
+        pager.dragListener = { activity.onViewerDrag() }
         pager.touchDownListener = { onTouchDown?.invoke() }
         pager.longTapListener = f@{
             if (activity.viewModel.state.value.menuVisible || general.longTapEnabled) {

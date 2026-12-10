@@ -194,7 +194,7 @@ pub struct MediaSyncTrack {
 }
 
 impl MediaSyncTrack {
-    fn to_j(&self) -> J {
+    pub(crate) fn to_j(&self) -> J {
         let mut o = Obj::new();
         o.put("id", J::Int(self.tracker_id));
         o.put("l", self.link.to_j());
@@ -206,7 +206,7 @@ impl MediaSyncTrack {
         o.done()
     }
 
-    fn from_j(value: &Value) -> DResult<Self> {
+    pub(crate) fn from_j(value: &Value) -> DResult<Self> {
         let o = as_obj(value, "media track")?;
         Ok(Self {
             tracker_id: int(req(o, "id")?, "id")?,

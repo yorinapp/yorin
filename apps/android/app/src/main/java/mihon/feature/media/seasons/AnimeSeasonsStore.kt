@@ -65,7 +65,7 @@ class AnimeSeasonsStore(
     @Serializable
     private data class Entry(val fetchedAt: Long, val lifetime: Long, val list: AnimeSeasonList)
 
-    private val client = AnimeSeasonsClient(OkHttpMediaHttp(network.client))
+    private val client = AnimeSeasonsClient(OkHttpMediaHttp(network))
     private val file = File(context.cacheDir, "anime-seasons.json")
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = ListSerializer(Entry.serializer())

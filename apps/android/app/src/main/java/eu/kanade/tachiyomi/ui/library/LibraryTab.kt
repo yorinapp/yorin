@@ -38,7 +38,6 @@ import eu.kanade.presentation.library.LibrarySettingsDialog
 import eu.kanade.presentation.library.components.LibraryContent
 import eu.kanade.presentation.library.components.LibraryToolbar
 import eu.kanade.presentation.manga.components.LibraryBottomActionMenu
-import eu.kanade.presentation.more.onboarding.GETTING_STARTED_URL
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
@@ -54,6 +53,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import mihon.feature.account.LibraryFriendsRow
+import mihon.feature.account.continueon.ContinueOnSection
 import mihon.feature.friends.cards.CardAlbumScreen
 import mihon.feature.friends.cards.CardDetailScreen
 import mihon.feature.friends.cards.CardsHubScreen
@@ -67,11 +67,14 @@ import mihon.feature.friends.ui.SuggestionsScreen
 import mihon.feature.habits.TodayPill
 import mihon.feature.library.LibrarySections
 import mihon.feature.library.SurpriseMeScreen
+import mihon.feature.media.ui.MediaMode
 import mihon.feature.media.ui.MediaTabHost
 import mihon.feature.media.ui.library.MediaLibraryScreen
 import mihon.feature.media.ui.libraryIcon
 import mihon.feature.media.ui.rememberMediaMode
 import mihon.feature.migration.config.MigrationConfigScreen
+import mihon.feature.novels.ui.NovelLibraryScreen
+import mihon.feature.onboarding.GETTING_STARTED_URL
 import mihon.feature.queue.BingeQueueScreen
 import mihon.feature.shelves.LibraryShelvesViewModel
 import mihon.feature.tracklibrary.TrackLibraryScreen
@@ -110,7 +113,10 @@ data object LibraryTab : Tab {
 
     @Composable
     override fun Content() {
-        MediaTabHost(manga = { MangaContent() }, media = { MediaLibraryScreen(it) })
+        MediaTabHost(
+            manga = { MangaContent() },
+            media = { if (it == MediaMode.NOVELS) NovelLibraryScreen() else MediaLibraryScreen(it) },
+        )
     }
 
     @Composable
@@ -281,6 +287,7 @@ data object LibraryTab : Tab {
                         header = if (state.selection.isEmpty() && state.searchQuery.isNullOrEmpty()) {
                             {
                                 Column {
+                                    ContinueOnSection()
                                     TodayPill()
                                     LibraryFriendsRow()
                                     LibraryArenaCard(

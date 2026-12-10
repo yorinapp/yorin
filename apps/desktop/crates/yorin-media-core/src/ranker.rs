@@ -3,6 +3,7 @@
 use crate::{
     language,
     models::{MediaStream, StreamContainer, StreamKind},
+    sub_dub,
 };
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -58,8 +59,10 @@ pub fn is_auto(quality: Option<&str>) -> bool {
     })
 }
 
-/// Keys, most important first: engine support, remembered label, preferred kind, preferred audio language,
-/// quality, container (HLS, MP4, MKV, unknown), then source order.
+/// Keys, most important first: engine support, preferred kind (the title's Sub / Dub choice beats a remembered server
+/// of the other kind; multi-audio, then unknown kind, between a match and the other kind; Raw wanted puts raw streams
+/// first), remembered label, preferred audio language, quality, container (HLS, MP4, MKV, unknown), then source
+/// order. Plugin streams and binge groups are ordered by the callers (`play_order`, the picker).
 pub fn rank(streams: &[MediaStream], prefs: &StreamPreferences) -> Vec<RankedStream> {
     let mut keyed: Vec<(Vec<i64>, &MediaStream)> = streams
         .iter()
@@ -83,7 +86,9 @@ pub fn rank(streams: &[MediaStream], prefs: &StreamPreferences) -> Vec<RankedStr
 fn sort_key(s: &MediaStream, prefs: &StreamPreferences) -> Vec<i64> {
     let supported = is_supported(s.container, prefs.supports_mkv);
     let remembered = prefs.remembered_label.is_some() && s.label == prefs.remembered_label;
-    let kind = prefs.kind.is_some_and(|k| s.kind == k);
+    let raw_wanted = prefs.kind == Some(StreamKind::Raw);
+    let kind = sub_dub::match_rank(s, if raw_wanted { None } else { prefs.kind });
+    let raw = raw_wanted && s.kind != StreamKind::Raw;
     let lang = prefs.audio_lang.is_some() && language::matches(s.audio_lang.as_deref(), prefs.audio_lang.as_deref());
     let container = match s.container {
         StreamContainer::Hls => 0,
@@ -92,7 +97,7 @@ fn sort_key(s: &MediaStream, prefs: &StreamPreferences) -> Vec<i64> {
         StreamContainer::Unknown => 3,
     };
     let b = |v: bool| if v { 0 } else { 1 };
-    let mut key = vec![b(supported), b(remembered), b(kind), b(lang)];
+    let mut key = vec![b(supported), kind, i64::from(raw), b(remembered), b(lang)];
     key.extend(quality_key(s.quality.as_deref(), prefs.quality));
     key.push(container);
     key

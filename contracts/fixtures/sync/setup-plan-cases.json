@@ -1,0 +1,248 @@
+{
+  "version": 1,
+  "about": "plan(rows, local, platform) (README.md, Setup › Apply plan). rows: {setup_key, kind, data, deleted?}. local: {installed: [setup keys], sources: [source ids]}. platform: {os, installer?}. expect: install, update, remove, later as keys; needsUser, unavailable, failed as {key, reason}; every list sorted by key; a list missing from expect is empty.",
+  "cases": [
+    {
+      "name": "iOS, fresh device: APK formats are not available",
+      "platform": {"os": "ios"},
+      "local": {"installed": [], "sources": ["1001"]},
+      "rows": [
+        {"setup_key": "repo:yorin-js:https://example.org/yorin/index.json", "kind": "repo", "data": {"url": "https://example.org/yorin/index.json", "name": "Example JS", "kind": "manga"}},
+        {"setup_key": "repo:aidoku:https://example.org/aidoku/index.min.json", "kind": "repo", "data": {"url": "https://example.org/aidoku/index.min.json", "name": "Example list", "kind": "manga"}},
+        {"setup_key": "repo:mihon-apk:https://example.org/mihon-repo", "kind": "repo", "data": {"url": "https://example.org/mihon-repo", "name": "Example APKs", "kind": "manga", "signing_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0"}},
+        {"setup_key": "repo:aniyomi-apk:https://example.org/aniyomi/index.min.json", "kind": "repo", "data": {"url": "https://example.org/aniyomi/index.min.json", "name": "Example anime APKs", "kind": "media", "signing_key": "a0b1c2d3e4f5061728394a5b6c7d8e9fa0b1c2d3e4f5061728394a5b6c7d8e9f"}},
+        {"setup_key": "repo:shiori:https://example.org/media.json", "kind": "repo", "data": {"url": "https://example.org/media.json", "name": "Example media", "kind": "media"}},
+        {"setup_key": "repo:lnreader:https://example.org/novels/plugins.json", "kind": "repo", "data": {"url": "https://example.org/novels/plugins.json", "name": "Example novels", "kind": "novel"}},
+        {"setup_key": "repo:nuvio:https://example.org/nuvio/manifest.json", "kind": "repo", "data": {"url": "https://example.org/nuvio/manifest.json", "name": "Example providers", "kind": "media"}},
+        {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {"repo_url": "https://example.org/yorin/index.json", "name": "Example", "lang": "en", "version": "1.4.0"}},
+        {"setup_key": "ext:aidoku:en.example", "kind": "ext", "data": {"repo_url": "https://example.org/aidoku/index.min.json", "name": "Example", "lang": "en", "version": "7"}},
+        {"setup_key": "ext:mihon-apk:eu.kanade.tachiyomi.extension.en.example", "kind": "ext", "data": {"repo_url": "https://example.org/mihon-repo", "name": "Example", "lang": "en", "version": "1.4.12"}},
+        {"setup_key": "ext:aniyomi-apk:eu.kanade.tachiyomi.animeextension.en.example", "kind": "ext", "data": {"repo_url": "https://example.org/aniyomi/index.min.json", "name": "Example anime", "lang": "en", "version": "14.3"}},
+        {"setup_key": "media:https://example.org/media.json:example-anime", "kind": "media", "data": {"repo_url": "https://example.org/media.json", "key": "example-anime", "name": "Example Anime", "settings": {"preferred_quality": "1080p"}}},
+        {"setup_key": "plugin:lnreader:example.novels", "kind": "plugin", "data": {"repo_url": "https://example.org/novels/plugins.json", "name": "Example Novels", "version": "2.1.0"}},
+        {"setup_key": "nuvio:https://example.org/nuvio/manifest.json:example-provider", "kind": "nuvio", "data": {"repo_url": "https://example.org/nuvio/manifest.json", "id": "example-provider", "name": "Example Provider", "version": "1.0.0", "enabled": true}},
+        {"setup_key": "addon:stremio:https://addon.example.org/manifest.json", "kind": "addon", "data": {"transport_url": "https://addon.example.org/manifest.json", "manifest_json": "{\"id\":\"org.example.addon\",\"name\":\"Example\"}", "position": 0, "enabled": true, "needs_secret": false}},
+        {"setup_key": "addon:stremio:stremio-secret://secret.example.org/0123456789abcdef", "kind": "addon", "data": {"transport_url": "stremio-secret://secret.example.org/0123456789abcdef", "manifest_json": "{\"id\":\"org.example.configured\",\"name\":\"Configured\"}", "position": 1, "enabled": true, "needs_secret": true}},
+        {"setup_key": "server:opds:https://books.example.org/opds|", "kind": "server", "data": {"url": "https://books.example.org/opds", "user": "", "name": "Example Library"}},
+        {"setup_key": "server:opds:https://books.example.org/private|reader", "kind": "server", "data": {"url": "https://books.example.org/private", "user": "reader", "name": "Private shelf"}},
+        {"setup_key": "server:jellyfin:http://media.example.org:8096|alice", "kind": "server", "data": {"url": "http://media.example.org:8096", "user": "alice", "name": "Home"}},
+        {"setup_key": "server:suwayomi:http://192.168.1.20:4567|", "kind": "server", "data": {"url": "http://192.168.1.20:4567", "user": "", "name": "Suwayomi"}},
+        {"setup_key": "source:1001", "kind": "source", "data": {"pinned": true, "hidden": false, "settings": {"lang_filter": "en"}, "kind": "manga"}},
+        {"setup_key": "source:2002", "kind": "source", "data": {"pinned": false, "hidden": true, "settings": {}}},
+        {"setup_key": "langs", "kind": "langs", "data": {"codes": ["en", "ja"]}}
+      ],
+      "expect": {"install": ["addon:stremio:https://addon.example.org/manifest.json", "ext:aidoku:en.example", "ext:yorin-js:en.example", "langs", "media:https://example.org/media.json:example-anime", "nuvio:https://example.org/nuvio/manifest.json:example-provider", "plugin:lnreader:example.novels", "repo:aidoku:https://example.org/aidoku/index.min.json", "repo:lnreader:https://example.org/novels/plugins.json", "repo:nuvio:https://example.org/nuvio/manifest.json", "repo:shiori:https://example.org/media.json", "repo:yorin-js:https://example.org/yorin/index.json", "server:opds:https://books.example.org/opds|", "server:suwayomi:http://192.168.1.20:4567|", "source:1001"], "needsUser": [{"key": "addon:stremio:stremio-secret://secret.example.org/0123456789abcdef", "reason": "secret"}, {"key": "server:jellyfin:http://media.example.org:8096|alice", "reason": "sign_in"}, {"key": "server:opds:https://books.example.org/private|reader", "reason": "sign_in"}], "unavailable": [{"key": "ext:aniyomi-apk:eu.kanade.tachiyomi.animeextension.en.example", "reason": "platform"}, {"key": "ext:mihon-apk:eu.kanade.tachiyomi.extension.en.example", "reason": "platform"}, {"key": "repo:aniyomi-apk:https://example.org/aniyomi/index.min.json", "reason": "platform"}, {"key": "repo:mihon-apk:https://example.org/mihon-repo", "reason": "platform"}], "later": ["source:2002"]}
+    },
+    {
+      "name": "desktop, fresh device: same as iOS",
+      "platform": {"os": "desktop"},
+      "local": {"installed": [], "sources": ["1001"]},
+      "rows": [
+        {"setup_key": "repo:yorin-js:https://example.org/yorin/index.json", "kind": "repo", "data": {"url": "https://example.org/yorin/index.json", "name": "Example JS", "kind": "manga"}},
+        {"setup_key": "repo:aidoku:https://example.org/aidoku/index.min.json", "kind": "repo", "data": {"url": "https://example.org/aidoku/index.min.json", "name": "Example list", "kind": "manga"}},
+        {"setup_key": "repo:mihon-apk:https://example.org/mihon-repo", "kind": "repo", "data": {"url": "https://example.org/mihon-repo", "name": "Example APKs", "kind": "manga", "signing_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0"}},
+        {"setup_key": "repo:aniyomi-apk:https://example.org/aniyomi/index.min.json", "kind": "repo", "data": {"url": "https://example.org/aniyomi/index.min.json", "name": "Example anime APKs", "kind": "media", "signing_key": "a0b1c2d3e4f5061728394a5b6c7d8e9fa0b1c2d3e4f5061728394a5b6c7d8e9f"}},
+        {"setup_key": "repo:shiori:https://example.org/media.json", "kind": "repo", "data": {"url": "https://example.org/media.json", "name": "Example media", "kind": "media"}},
+        {"setup_key": "repo:lnreader:https://example.org/novels/plugins.json", "kind": "repo", "data": {"url": "https://example.org/novels/plugins.json", "name": "Example novels", "kind": "novel"}},
+        {"setup_key": "repo:nuvio:https://example.org/nuvio/manifest.json", "kind": "repo", "data": {"url": "https://example.org/nuvio/manifest.json", "name": "Example providers", "kind": "media"}},
+        {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {"repo_url": "https://example.org/yorin/index.json", "name": "Example", "lang": "en", "version": "1.4.0"}},
+        {"setup_key": "ext:aidoku:en.example", "kind": "ext", "data": {"repo_url": "https://example.org/aidoku/index.min.json", "name": "Example", "lang": "en", "version": "7"}},
+        {"setup_key": "ext:mihon-apk:eu.kanade.tachiyomi.extension.en.example", "kind": "ext", "data": {"repo_url": "https://example.org/mihon-repo", "name": "Example", "lang": "en", "version": "1.4.12"}},
+        {"setup_key": "ext:aniyomi-apk:eu.kanade.tachiyomi.animeextension.en.example", "kind": "ext", "data": {"repo_url": "https://example.org/aniyomi/index.min.json", "name": "Example anime", "lang": "en", "version": "14.3"}},
+        {"setup_key": "media:https://example.org/media.json:example-anime", "kind": "media", "data": {"repo_url": "https://example.org/media.json", "key": "example-anime", "name": "Example Anime", "settings": {"preferred_quality": "1080p"}}},
+        {"setup_key": "plugin:lnreader:example.novels", "kind": "plugin", "data": {"repo_url": "https://example.org/novels/plugins.json", "name": "Example Novels", "version": "2.1.0"}},
+        {"setup_key": "nuvio:https://example.org/nuvio/manifest.json:example-provider", "kind": "nuvio", "data": {"repo_url": "https://example.org/nuvio/manifest.json", "id": "example-provider", "name": "Example Provider", "version": "1.0.0", "enabled": true}},
+        {"setup_key": "addon:stremio:https://addon.example.org/manifest.json", "kind": "addon", "data": {"transport_url": "https://addon.example.org/manifest.json", "manifest_json": "{\"id\":\"org.example.addon\",\"name\":\"Example\"}", "position": 0, "enabled": true, "needs_secret": false}},
+        {"setup_key": "addon:stremio:stremio-secret://secret.example.org/0123456789abcdef", "kind": "addon", "data": {"transport_url": "stremio-secret://secret.example.org/0123456789abcdef", "manifest_json": "{\"id\":\"org.example.configured\",\"name\":\"Configured\"}", "position": 1, "enabled": true, "needs_secret": true}},
+        {"setup_key": "server:opds:https://books.example.org/opds|", "kind": "server", "data": {"url": "https://books.example.org/opds", "user": "", "name": "Example Library"}},
+        {"setup_key": "server:opds:https://books.example.org/private|reader", "kind": "server", "data": {"url": "https://books.example.org/private", "user": "reader", "name": "Private shelf"}},
+        {"setup_key": "server:jellyfin:http://media.example.org:8096|alice", "kind": "server", "data": {"url": "http://media.example.org:8096", "user": "alice", "name": "Home"}},
+        {"setup_key": "server:suwayomi:http://192.168.1.20:4567|", "kind": "server", "data": {"url": "http://192.168.1.20:4567", "user": "", "name": "Suwayomi"}},
+        {"setup_key": "source:1001", "kind": "source", "data": {"pinned": true, "hidden": false, "settings": {"lang_filter": "en"}, "kind": "manga"}},
+        {"setup_key": "source:2002", "kind": "source", "data": {"pinned": false, "hidden": true, "settings": {}}},
+        {"setup_key": "langs", "kind": "langs", "data": {"codes": ["en", "ja"]}}
+      ],
+      "expect": {"install": ["addon:stremio:https://addon.example.org/manifest.json", "ext:aidoku:en.example", "ext:yorin-js:en.example", "langs", "media:https://example.org/media.json:example-anime", "nuvio:https://example.org/nuvio/manifest.json:example-provider", "plugin:lnreader:example.novels", "repo:aidoku:https://example.org/aidoku/index.min.json", "repo:lnreader:https://example.org/novels/plugins.json", "repo:nuvio:https://example.org/nuvio/manifest.json", "repo:shiori:https://example.org/media.json", "repo:yorin-js:https://example.org/yorin/index.json", "server:opds:https://books.example.org/opds|", "server:suwayomi:http://192.168.1.20:4567|", "source:1001"], "needsUser": [{"key": "addon:stremio:stremio-secret://secret.example.org/0123456789abcdef", "reason": "secret"}, {"key": "server:jellyfin:http://media.example.org:8096|alice", "reason": "sign_in"}, {"key": "server:opds:https://books.example.org/private|reader", "reason": "sign_in"}], "unavailable": [{"key": "ext:aniyomi-apk:eu.kanade.tachiyomi.animeextension.en.example", "reason": "platform"}, {"key": "ext:mihon-apk:eu.kanade.tachiyomi.extension.en.example", "reason": "platform"}, {"key": "repo:aniyomi-apk:https://example.org/aniyomi/index.min.json", "reason": "platform"}, {"key": "repo:mihon-apk:https://example.org/mihon-repo", "reason": "platform"}], "later": ["source:2002"]}
+    },
+    {
+      "name": "Android, Private installer: Mihon APKs install, Aniyomi APKs need the system installer, Aidoku is not available",
+      "platform": {"os": "android", "installer": "private"},
+      "local": {"installed": [], "sources": ["1001"]},
+      "rows": [
+        {"setup_key": "repo:yorin-js:https://example.org/yorin/index.json", "kind": "repo", "data": {"url": "https://example.org/yorin/index.json", "name": "Example JS", "kind": "manga"}},
+        {"setup_key": "repo:aidoku:https://example.org/aidoku/index.min.json", "kind": "repo", "data": {"url": "https://example.org/aidoku/index.min.json", "name": "Example list", "kind": "manga"}},
+        {"setup_key": "repo:mihon-apk:https://example.org/mihon-repo", "kind": "repo", "data": {"url": "https://example.org/mihon-repo", "name": "Example APKs", "kind": "manga", "signing_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0"}},
+        {"setup_key": "repo:aniyomi-apk:https://example.org/aniyomi/index.min.json", "kind": "repo", "data": {"url": "https://example.org/aniyomi/index.min.json", "name": "Example anime APKs", "kind": "media", "signing_key": "a0b1c2d3e4f5061728394a5b6c7d8e9fa0b1c2d3e4f5061728394a5b6c7d8e9f"}},
+        {"setup_key": "repo:shiori:https://example.org/media.json", "kind": "repo", "data": {"url": "https://example.org/media.json", "name": "Example media", "kind": "media"}},
+        {"setup_key": "repo:lnreader:https://example.org/novels/plugins.json", "kind": "repo", "data": {"url": "https://example.org/novels/plugins.json", "name": "Example novels", "kind": "novel"}},
+        {"setup_key": "repo:nuvio:https://example.org/nuvio/manifest.json", "kind": "repo", "data": {"url": "https://example.org/nuvio/manifest.json", "name": "Example providers", "kind": "media"}},
+        {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {"repo_url": "https://example.org/yorin/index.json", "name": "Example", "lang": "en", "version": "1.4.0"}},
+        {"setup_key": "ext:aidoku:en.example", "kind": "ext", "data": {"repo_url": "https://example.org/aidoku/index.min.json", "name": "Example", "lang": "en", "version": "7"}},
+        {"setup_key": "ext:mihon-apk:eu.kanade.tachiyomi.extension.en.example", "kind": "ext", "data": {"repo_url": "https://example.org/mihon-repo", "name": "Example", "lang": "en", "version": "1.4.12"}},
+        {"setup_key": "ext:aniyomi-apk:eu.kanade.tachiyomi.animeextension.en.example", "kind": "ext", "data": {"repo_url": "https://example.org/aniyomi/index.min.json", "name": "Example anime", "lang": "en", "version": "14.3"}},
+        {"setup_key": "media:https://example.org/media.json:example-anime", "kind": "media", "data": {"repo_url": "https://example.org/media.json", "key": "example-anime", "name": "Example Anime", "settings": {"preferred_quality": "1080p"}}},
+        {"setup_key": "plugin:lnreader:example.novels", "kind": "plugin", "data": {"repo_url": "https://example.org/novels/plugins.json", "name": "Example Novels", "version": "2.1.0"}},
+        {"setup_key": "nuvio:https://example.org/nuvio/manifest.json:example-provider", "kind": "nuvio", "data": {"repo_url": "https://example.org/nuvio/manifest.json", "id": "example-provider", "name": "Example Provider", "version": "1.0.0", "enabled": true}},
+        {"setup_key": "addon:stremio:https://addon.example.org/manifest.json", "kind": "addon", "data": {"transport_url": "https://addon.example.org/manifest.json", "manifest_json": "{\"id\":\"org.example.addon\",\"name\":\"Example\"}", "position": 0, "enabled": true, "needs_secret": false}},
+        {"setup_key": "addon:stremio:stremio-secret://secret.example.org/0123456789abcdef", "kind": "addon", "data": {"transport_url": "stremio-secret://secret.example.org/0123456789abcdef", "manifest_json": "{\"id\":\"org.example.configured\",\"name\":\"Configured\"}", "position": 1, "enabled": true, "needs_secret": true}},
+        {"setup_key": "server:opds:https://books.example.org/opds|", "kind": "server", "data": {"url": "https://books.example.org/opds", "user": "", "name": "Example Library"}},
+        {"setup_key": "server:opds:https://books.example.org/private|reader", "kind": "server", "data": {"url": "https://books.example.org/private", "user": "reader", "name": "Private shelf"}},
+        {"setup_key": "server:jellyfin:http://media.example.org:8096|alice", "kind": "server", "data": {"url": "http://media.example.org:8096", "user": "alice", "name": "Home"}},
+        {"setup_key": "server:suwayomi:http://192.168.1.20:4567|", "kind": "server", "data": {"url": "http://192.168.1.20:4567", "user": "", "name": "Suwayomi"}},
+        {"setup_key": "source:1001", "kind": "source", "data": {"pinned": true, "hidden": false, "settings": {"lang_filter": "en"}, "kind": "manga"}},
+        {"setup_key": "source:2002", "kind": "source", "data": {"pinned": false, "hidden": true, "settings": {}}},
+        {"setup_key": "langs", "kind": "langs", "data": {"codes": ["en", "ja"]}}
+      ],
+      "expect": {"install": ["addon:stremio:https://addon.example.org/manifest.json", "ext:mihon-apk:eu.kanade.tachiyomi.extension.en.example", "ext:yorin-js:en.example", "langs", "media:https://example.org/media.json:example-anime", "nuvio:https://example.org/nuvio/manifest.json:example-provider", "plugin:lnreader:example.novels", "repo:aniyomi-apk:https://example.org/aniyomi/index.min.json", "repo:lnreader:https://example.org/novels/plugins.json", "repo:mihon-apk:https://example.org/mihon-repo", "repo:nuvio:https://example.org/nuvio/manifest.json", "repo:shiori:https://example.org/media.json", "repo:yorin-js:https://example.org/yorin/index.json", "server:opds:https://books.example.org/opds|", "server:suwayomi:http://192.168.1.20:4567|", "source:1001"], "needsUser": [{"key": "addon:stremio:stremio-secret://secret.example.org/0123456789abcdef", "reason": "secret"}, {"key": "ext:aniyomi-apk:eu.kanade.tachiyomi.animeextension.en.example", "reason": "system_installer"}, {"key": "server:jellyfin:http://media.example.org:8096|alice", "reason": "sign_in"}, {"key": "server:opds:https://books.example.org/private|reader", "reason": "sign_in"}], "unavailable": [{"key": "ext:aidoku:en.example", "reason": "platform"}, {"key": "repo:aidoku:https://example.org/aidoku/index.min.json", "reason": "platform"}], "later": ["source:2002"]}
+    },
+    {
+      "name": "Android, Shizuku: both APK formats install",
+      "platform": {"os": "android", "installer": "shizuku"},
+      "local": {"installed": [], "sources": ["1001"]},
+      "rows": [
+        {"setup_key": "repo:yorin-js:https://example.org/yorin/index.json", "kind": "repo", "data": {"url": "https://example.org/yorin/index.json", "name": "Example JS", "kind": "manga"}},
+        {"setup_key": "repo:aidoku:https://example.org/aidoku/index.min.json", "kind": "repo", "data": {"url": "https://example.org/aidoku/index.min.json", "name": "Example list", "kind": "manga"}},
+        {"setup_key": "repo:mihon-apk:https://example.org/mihon-repo", "kind": "repo", "data": {"url": "https://example.org/mihon-repo", "name": "Example APKs", "kind": "manga", "signing_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0"}},
+        {"setup_key": "repo:aniyomi-apk:https://example.org/aniyomi/index.min.json", "kind": "repo", "data": {"url": "https://example.org/aniyomi/index.min.json", "name": "Example anime APKs", "kind": "media", "signing_key": "a0b1c2d3e4f5061728394a5b6c7d8e9fa0b1c2d3e4f5061728394a5b6c7d8e9f"}},
+        {"setup_key": "repo:shiori:https://example.org/media.json", "kind": "repo", "data": {"url": "https://example.org/media.json", "name": "Example media", "kind": "media"}},
+        {"setup_key": "repo:lnreader:https://example.org/novels/plugins.json", "kind": "repo", "data": {"url": "https://example.org/novels/plugins.json", "name": "Example novels", "kind": "novel"}},
+        {"setup_key": "repo:nuvio:https://example.org/nuvio/manifest.json", "kind": "repo", "data": {"url": "https://example.org/nuvio/manifest.json", "name": "Example providers", "kind": "media"}},
+        {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {"repo_url": "https://example.org/yorin/index.json", "name": "Example", "lang": "en", "version": "1.4.0"}},
+        {"setup_key": "ext:aidoku:en.example", "kind": "ext", "data": {"repo_url": "https://example.org/aidoku/index.min.json", "name": "Example", "lang": "en", "version": "7"}},
+        {"setup_key": "ext:mihon-apk:eu.kanade.tachiyomi.extension.en.example", "kind": "ext", "data": {"repo_url": "https://example.org/mihon-repo", "name": "Example", "lang": "en", "version": "1.4.12"}},
+        {"setup_key": "ext:aniyomi-apk:eu.kanade.tachiyomi.animeextension.en.example", "kind": "ext", "data": {"repo_url": "https://example.org/aniyomi/index.min.json", "name": "Example anime", "lang": "en", "version": "14.3"}},
+        {"setup_key": "media:https://example.org/media.json:example-anime", "kind": "media", "data": {"repo_url": "https://example.org/media.json", "key": "example-anime", "name": "Example Anime", "settings": {"preferred_quality": "1080p"}}},
+        {"setup_key": "plugin:lnreader:example.novels", "kind": "plugin", "data": {"repo_url": "https://example.org/novels/plugins.json", "name": "Example Novels", "version": "2.1.0"}},
+        {"setup_key": "nuvio:https://example.org/nuvio/manifest.json:example-provider", "kind": "nuvio", "data": {"repo_url": "https://example.org/nuvio/manifest.json", "id": "example-provider", "name": "Example Provider", "version": "1.0.0", "enabled": true}},
+        {"setup_key": "addon:stremio:https://addon.example.org/manifest.json", "kind": "addon", "data": {"transport_url": "https://addon.example.org/manifest.json", "manifest_json": "{\"id\":\"org.example.addon\",\"name\":\"Example\"}", "position": 0, "enabled": true, "needs_secret": false}},
+        {"setup_key": "addon:stremio:stremio-secret://secret.example.org/0123456789abcdef", "kind": "addon", "data": {"transport_url": "stremio-secret://secret.example.org/0123456789abcdef", "manifest_json": "{\"id\":\"org.example.configured\",\"name\":\"Configured\"}", "position": 1, "enabled": true, "needs_secret": true}},
+        {"setup_key": "server:opds:https://books.example.org/opds|", "kind": "server", "data": {"url": "https://books.example.org/opds", "user": "", "name": "Example Library"}},
+        {"setup_key": "server:opds:https://books.example.org/private|reader", "kind": "server", "data": {"url": "https://books.example.org/private", "user": "reader", "name": "Private shelf"}},
+        {"setup_key": "server:jellyfin:http://media.example.org:8096|alice", "kind": "server", "data": {"url": "http://media.example.org:8096", "user": "alice", "name": "Home"}},
+        {"setup_key": "server:suwayomi:http://192.168.1.20:4567|", "kind": "server", "data": {"url": "http://192.168.1.20:4567", "user": "", "name": "Suwayomi"}},
+        {"setup_key": "source:1001", "kind": "source", "data": {"pinned": true, "hidden": false, "settings": {"lang_filter": "en"}, "kind": "manga"}},
+        {"setup_key": "source:2002", "kind": "source", "data": {"pinned": false, "hidden": true, "settings": {}}},
+        {"setup_key": "langs", "kind": "langs", "data": {"codes": ["en", "ja"]}}
+      ],
+      "expect": {"install": ["addon:stremio:https://addon.example.org/manifest.json", "ext:aniyomi-apk:eu.kanade.tachiyomi.animeextension.en.example", "ext:mihon-apk:eu.kanade.tachiyomi.extension.en.example", "ext:yorin-js:en.example", "langs", "media:https://example.org/media.json:example-anime", "nuvio:https://example.org/nuvio/manifest.json:example-provider", "plugin:lnreader:example.novels", "repo:aniyomi-apk:https://example.org/aniyomi/index.min.json", "repo:lnreader:https://example.org/novels/plugins.json", "repo:mihon-apk:https://example.org/mihon-repo", "repo:nuvio:https://example.org/nuvio/manifest.json", "repo:shiori:https://example.org/media.json", "repo:yorin-js:https://example.org/yorin/index.json", "server:opds:https://books.example.org/opds|", "server:suwayomi:http://192.168.1.20:4567|", "source:1001"], "needsUser": [{"key": "addon:stremio:stremio-secret://secret.example.org/0123456789abcdef", "reason": "secret"}, {"key": "server:jellyfin:http://media.example.org:8096|alice", "reason": "sign_in"}, {"key": "server:opds:https://books.example.org/private|reader", "reason": "sign_in"}], "unavailable": [{"key": "ext:aidoku:en.example", "reason": "platform"}, {"key": "repo:aidoku:https://example.org/aidoku/index.min.json", "reason": "platform"}], "later": ["source:2002"]}
+    },
+    {
+      "name": "Android, system installer: APKs wait for Install all",
+      "platform": {"os": "android", "installer": "packageinstaller"},
+      "local": {"installed": [], "sources": ["1001"]},
+      "rows": [
+        {"setup_key": "repo:mihon-apk:https://example.org/mihon-repo", "kind": "repo", "data": {"url": "https://example.org/mihon-repo", "name": "Example APKs", "kind": "manga", "signing_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0"}},
+        {"setup_key": "ext:mihon-apk:eu.kanade.tachiyomi.extension.en.example", "kind": "ext", "data": {"repo_url": "https://example.org/mihon-repo", "name": "Example", "lang": "en", "version": "1.4.12"}},
+        {"setup_key": "ext:aniyomi-apk:eu.kanade.tachiyomi.animeextension.en.example", "kind": "ext", "data": {"repo_url": "https://example.org/aniyomi/index.min.json", "name": "Example anime", "lang": "en", "version": "14.3"}},
+        {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {"repo_url": "https://example.org/yorin/index.json", "name": "Example", "lang": "en", "version": "1.4.0"}}
+      ],
+      "expect": {"install": ["ext:yorin-js:en.example", "repo:mihon-apk:https://example.org/mihon-repo"], "needsUser": [{"key": "ext:aniyomi-apk:eu.kanade.tachiyomi.animeextension.en.example", "reason": "system_installer"}, {"key": "ext:mihon-apk:eu.kanade.tachiyomi.extension.en.example", "reason": "system_installer"}]}
+    },
+    {
+      "name": "Android, legacy installer: APKs wait for Install all",
+      "platform": {"os": "android", "installer": "legacy"},
+      "local": {"installed": [], "sources": ["1001"]},
+      "rows": [
+        {"setup_key": "ext:mihon-apk:eu.kanade.tachiyomi.extension.en.example", "kind": "ext", "data": {"repo_url": "https://example.org/mihon-repo", "name": "Example", "lang": "en", "version": "1.4.12"}},
+        {"setup_key": "ext:aniyomi-apk:eu.kanade.tachiyomi.animeextension.en.example", "kind": "ext", "data": {"repo_url": "https://example.org/aniyomi/index.min.json", "name": "Example anime", "lang": "en", "version": "14.3"}}
+      ],
+      "expect": {"needsUser": [{"key": "ext:aniyomi-apk:eu.kanade.tachiyomi.animeextension.en.example", "reason": "system_installer"}, {"key": "ext:mihon-apk:eu.kanade.tachiyomi.extension.en.example", "reason": "system_installer"}]}
+    },
+    {
+      "name": "Android without an installer setting counts as the system installer",
+      "platform": {"os": "android"},
+      "local": {"installed": [], "sources": ["1001"]},
+      "rows": [
+        {"setup_key": "ext:mihon-apk:eu.kanade.tachiyomi.extension.en.example", "kind": "ext", "data": {"repo_url": "https://example.org/mihon-repo", "name": "Example", "lang": "en", "version": "1.4.12"}}
+      ],
+      "expect": {"needsUser": [{"key": "ext:mihon-apk:eu.kanade.tachiyomi.extension.en.example", "reason": "system_installer"}]}
+    },
+    {
+      "name": "tombstones remove what this device has, and nothing else",
+      "platform": {"os": "ios"},
+      "local": {"installed": ["ext:yorin-js:en.example", "server:jellyfin:http://media.example.org:8096|alice"], "sources": []},
+      "rows": [
+        {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {}, "deleted": true},
+        {"setup_key": "addon:stremio:https://addon.example.org/manifest.json", "kind": "addon", "data": {}, "deleted": true},
+        {"setup_key": "repo:mihon-apk:https://example.org/mihon-repo", "kind": "repo", "data": {}, "deleted": true},
+        {"setup_key": "server:jellyfin:http://media.example.org:8096|alice", "kind": "server", "data": {}, "deleted": true}
+      ],
+      "expect": {"remove": ["ext:yorin-js:en.example", "server:jellyfin:http://media.example.org:8096|alice"]}
+    },
+    {
+      "name": "tombstones of keys this device can't parse or run stay silent",
+      "platform": {"os": "ios"},
+      "local": {"installed": [], "sources": []},
+      "rows": [
+        {"setup_key": "widget:home:1", "kind": "widget", "data": {}, "deleted": true},
+        {"setup_key": "repo:yorin-js", "kind": "repo", "data": {}, "deleted": true},
+        {"setup_key": "ext:mihon-apk:eu.kanade.tachiyomi.extension.en.example", "kind": "ext", "data": {}, "deleted": true}
+      ],
+      "expect": {}
+    },
+    {
+      "name": "items this device already has are updated, not installed or asked for",
+      "platform": {"os": "android", "installer": "packageinstaller"},
+      "local": {"installed": ["ext:yorin-js:en.example", "addon:stremio:stremio-secret://secret.example.org/0123456789abcdef", "ext:mihon-apk:eu.kanade.tachiyomi.extension.en.example", "server:jellyfin:http://media.example.org:8096|alice", "media:https://example.org/media.json:example-anime"], "sources": []},
+      "rows": [
+        {"setup_key": "ext:yorin-js:en.example", "kind": "ext", "data": {"repo_url": "https://example.org/yorin/index.json", "name": "Example", "lang": "en", "version": "1.4.0"}},
+        {"setup_key": "addon:stremio:stremio-secret://secret.example.org/0123456789abcdef", "kind": "addon", "data": {"transport_url": "stremio-secret://secret.example.org/0123456789abcdef", "manifest_json": "{\"id\":\"org.example.configured\",\"name\":\"Configured\"}", "position": 1, "enabled": true, "needs_secret": true}},
+        {"setup_key": "ext:mihon-apk:eu.kanade.tachiyomi.extension.en.example", "kind": "ext", "data": {"repo_url": "https://example.org/mihon-repo", "name": "Example", "lang": "en", "version": "1.4.12"}},
+        {"setup_key": "server:jellyfin:http://media.example.org:8096|alice", "kind": "server", "data": {"url": "http://media.example.org:8096", "user": "alice", "name": "Home"}},
+        {"setup_key": "media:https://example.org/media.json:example-anime", "kind": "media", "data": {"repo_url": "https://example.org/media.json", "key": "example-anime", "name": "Example Anime", "settings": {"preferred_quality": "1080p"}}}
+      ],
+      "expect": {"update": ["addon:stremio:stremio-secret://secret.example.org/0123456789abcdef", "ext:mihon-apk:eu.kanade.tachiyomi.extension.en.example", "ext:yorin-js:en.example", "media:https://example.org/media.json:example-anime", "server:jellyfin:http://media.example.org:8096|alice"]}
+    },
+    {
+      "name": "source choices wait until the source is installed",
+      "platform": {"os": "desktop"},
+      "local": {"installed": [], "sources": ["2002"]},
+      "rows": [
+        {"setup_key": "source:1001", "kind": "source", "data": {"pinned": true, "hidden": false, "settings": {"lang_filter": "en"}, "kind": "manga"}},
+        {"setup_key": "source:2002", "kind": "source", "data": {"pinned": false, "hidden": true, "settings": {}}}
+      ],
+      "expect": {"install": ["source:2002"], "later": ["source:1001"]}
+    },
+    {
+      "name": "servers: Jellyfin always signs in; OPDS and Suwayomi only with a user",
+      "platform": {"os": "android", "installer": "private"},
+      "local": {"installed": [], "sources": ["1001"]},
+      "rows": [
+        {"setup_key": "server:opds:https://books.example.org/opds|", "kind": "server", "data": {"url": "https://books.example.org/opds", "user": "", "name": "Example Library"}},
+        {"setup_key": "server:opds:https://books.example.org/private|reader", "kind": "server", "data": {"url": "https://books.example.org/private", "user": "reader", "name": "Private shelf"}},
+        {"setup_key": "server:jellyfin:http://media.example.org:8096|alice", "kind": "server", "data": {"url": "http://media.example.org:8096", "user": "alice", "name": "Home"}},
+        {"setup_key": "server:suwayomi:http://192.168.1.20:4567|", "kind": "server", "data": {"url": "http://192.168.1.20:4567", "user": "", "name": "Suwayomi"}},
+        {"setup_key": "server:suwayomi:http://192.168.1.20:4567|admin", "kind": "server", "data": {"url": "http://192.168.1.20:4567", "user": "admin", "name": "Suwayomi"}}
+      ],
+      "expect": {"install": ["server:opds:https://books.example.org/opds|", "server:suwayomi:http://192.168.1.20:4567|"], "needsUser": [{"key": "server:jellyfin:http://media.example.org:8096|alice", "reason": "sign_in"}, {"key": "server:opds:https://books.example.org/private|reader", "reason": "sign_in"}, {"key": "server:suwayomi:http://192.168.1.20:4567|admin", "reason": "sign_in"}]}
+    },
+    {
+      "name": "unknown kinds and formats are kept, never applied",
+      "platform": {"os": "ios"},
+      "local": {"installed": [], "sources": ["1001"]},
+      "rows": [
+        {"setup_key": "widget:home:1", "kind": "widget", "data": {"v": 1}},
+        {"setup_key": "repo:cloudstream:https://example.org/cs/repo.json", "kind": "repo", "data": {"url": "https://example.org/cs/repo.json"}},
+        {"setup_key": "server:smb:smb://nas.example.org/share|", "kind": "server", "data": {"url": "smb://nas.example.org/share"}},
+        {"setup_key": "plugin:other:x", "kind": "plugin", "data": {"repo_url": "https://example.org/novels/plugins.json"}},
+        {"setup_key": "ext:shiori:example-anime", "kind": "ext", "data": {"repo_url": "https://example.org/media.json"}},
+        {"setup_key": "addon:other:https://addon.example.org/manifest.json", "kind": "addon", "data": {"transport_url": "https://addon.example.org/manifest.json"}}
+      ],
+      "expect": {"unavailable": [{"key": "addon:other:https://addon.example.org/manifest.json", "reason": "unknown"}, {"key": "ext:shiori:example-anime", "reason": "unknown"}, {"key": "plugin:other:x", "reason": "unknown"}, {"key": "repo:cloudstream:https://example.org/cs/repo.json", "reason": "unknown"}, {"key": "server:smb:smb://nas.example.org/share|", "reason": "unknown"}, {"key": "widget:home:1", "reason": "unknown"}]}
+    },
+    {
+      "name": "invalid keys and missing fields fail; a format this platform can't run is unavailable first",
+      "platform": {"os": "ios"},
+      "local": {"installed": [], "sources": ["1001"]},
+      "rows": [
+        {"setup_key": "repo:yorin-js:example.org/index.json", "kind": "repo", "data": {"url": "example.org/index.json"}},
+        {"setup_key": "ext:yorin-js:en.norepo", "kind": "ext", "data": {"name": "No repo", "lang": "en", "version": "1"}},
+        {"setup_key": "addon:stremio:https://empty.example.org/manifest.json", "kind": "addon", "data": {"manifest_json": "{}", "position": 2, "enabled": true, "needs_secret": false}},
+        {"setup_key": "ext:mihon-apk:eu.kanade.tachiyomi.extension.en.norepo", "kind": "ext", "data": {"name": "No repo"}},
+        {"setup_key": "ext:yorin-js:en.example", "kind": "repo", "data": {"repo_url": "https://example.org/yorin/index.json", "name": "Example", "lang": "en", "version": "1.4.0"}},
+        {"setup_key": "media:https://example.org/media.json:no-repo", "kind": "media", "data": {"key": "no-repo", "name": "No repo", "repo_url": ""}}
+      ],
+      "expect": {"failed": [{"key": "addon:stremio:https://empty.example.org/manifest.json", "reason": "invalid"}, {"key": "ext:yorin-js:en.example", "reason": "invalid"}, {"key": "ext:yorin-js:en.norepo", "reason": "invalid"}, {"key": "media:https://example.org/media.json:no-repo", "reason": "invalid"}, {"key": "repo:yorin-js:example.org/index.json", "reason": "invalid"}], "unavailable": [{"key": "ext:mihon-apk:eu.kanade.tachiyomi.extension.en.norepo", "reason": "platform"}]}
+    }
+  ]
+}

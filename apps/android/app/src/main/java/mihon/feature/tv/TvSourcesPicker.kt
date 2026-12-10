@@ -131,7 +131,7 @@ fun TvSourcesPicker(
             ) {
                 Column(
                     Modifier
-                        .width(PanelWidth)
+                        .width(TvDimens.SidePanelWidth)
                         .fillMaxHeight()
                         .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
                         .padding(top = TvDimens.SafeVertical, start = 28.dp, end = TvDimens.SafeHorizontal),
@@ -396,8 +396,6 @@ private fun SourceRow(
     )
 }
 
-private val PanelWidth = 640.dp
-
 /** A side panel of choices (where to watch from), the current one ticked; focus starts on it. */
 @Composable
 fun TvChoicePanel(
@@ -425,7 +423,7 @@ fun TvChoicePanel(
             ) {
                 Column(
                     Modifier
-                        .width(PanelWidth)
+                        .width(TvDimens.SidePanelWidth)
                         .fillMaxHeight()
                         .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
                         .padding(top = TvDimens.SafeVertical, start = 28.dp, end = TvDimens.SafeHorizontal),

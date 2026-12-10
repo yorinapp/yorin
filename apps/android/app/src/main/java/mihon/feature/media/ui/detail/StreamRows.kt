@@ -88,6 +88,8 @@ fun StreamRowText(
     failed: Boolean = false,
     selected: Boolean = false,
     large: Boolean = false,
+    /** A narrow panel's smaller title. */
+    compact: Boolean = false,
 ) {
     val facts = remember(stream) { StreamGroups.facts(stream) }
     val lineSize = if (large) 16.sp else 12.sp
@@ -97,7 +99,13 @@ fun StreamRowText(
                 text = stream.quality ?: stringResource(MR.strings.media_auto_quality),
                 style = TextStyle(
                     color = primary,
-                    fontSize = if (large) 22.sp else 17.sp,
+                    fontSize = if (large) {
+                        22.sp
+                    } else if (compact) {
+                        15.sp
+                    } else {
+                        17.sp
+                    },
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 ),
                 maxLines = 1,

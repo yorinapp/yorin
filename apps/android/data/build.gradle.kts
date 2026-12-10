@@ -10,6 +10,16 @@ plugins {
 android {
     namespace = "tachiyomi.data"
 
+    testOptions {
+        unitTests.all {
+            // contracts/fixtures/folder-sync, shared with iOS and desktop
+            it.systemProperty(
+                "yorin.sync.fixtures",
+                rootDir.resolve("../../contracts/fixtures/folder-sync").canonicalPath,
+            )
+        }
+    }
+
     sqldelight {
         databases {
             create("Database") {
@@ -31,6 +41,7 @@ kotlin {
 dependencies {
     implementation(projects.sourceApi)
     implementation(projects.domain)
+    implementation(projects.featureSync)
     implementation(projects.core.common)
     implementation(projects.core.metro)
 
@@ -43,4 +54,9 @@ dependencies {
 
     implementation(libs.androidx.sqlite.bundled)
     implementation(libs.bundles.sqldelight)
+
+    testImplementation(libs.bundles.test)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.sqldelight.sqliteDriver)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }

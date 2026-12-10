@@ -25,6 +25,9 @@ import okhttp3.Request
 import shiori.domain.media.model.MediaSourceRepo
 import shiori.domain.media.repository.MediaSourceRepoRepository
 import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /** Downloads repository indexes, scripts and icons. */
 fun interface MediaRepoFetcher {
@@ -319,9 +322,17 @@ class MediaSourceManager(
         parentFile?.mkdirs()
         val temporary = File(parentFile, "$name.tmp")
         temporary.writeBytes(data)
-        if (!temporary.renameTo(this)) {
+        // Files.move replaces an existing file everywhere; File.renameTo does not on Windows (the PC's unit tests).
+        try {
+            Files.move(
+                temporary.toPath(),
+                toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE,
+            )
+        } catch (e: IOException) {
             temporary.delete()
-            throw IllegalStateException("Couldn't write $path")
+            throw IllegalStateException("Couldn't write $path", e)
         }
     }
 

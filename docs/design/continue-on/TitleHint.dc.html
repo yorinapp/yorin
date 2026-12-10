@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Title page hint and missing source</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; font-family: Inter, system-ui, sans-serif; background: #FFFFFF; color: #000000">
+  <div style="height: 300px; background: #8A5A3E; position: relative">
+    <div style="position: absolute; left: 20px; bottom: -60px; width: 110px; height: 160px; border-radius: 10px; background: #6E452D; border: 3px solid #FFFFFF"></div>
+  </div>
+  <div style="padding: 72px 20px 0; display: flex; flex-direction: column; gap: 6px">
+    <h1 style="margin: 0; font-size: 24px; font-weight: 700">Dungeon Meshi</h1>
+    <div style="font-size: 14px; color: #6C6C70">Ryoko Kui · MangaSource EN</div>
+  </div>
+  <div style="padding: 16px 20px 0; display: flex; flex-direction: column; gap: 10px">
+    <a href="#" style="height: 50px; border-radius: 12px; background: #1C67E9; color: #FFFFFF; text-decoration: none; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600">Continue Ch. 41</a>
+    <a href="#" style="height: 44px; border-radius: 12px; background: #EAF1FD; color: #1550B8; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 600">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"></rect><path d="M11 18h2"></path></svg>
+      Continue Ch. 42 from page 14 · iPad
+    </a>
+  </div>
+
+  <div style="position: absolute; inset: 0; background: rgba(0,0,0,0.4)"></div>
+  <div role="dialog" aria-label="Source not installed" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 16px 16px 0 0; padding: 10px 20px 34px; display: flex; flex-direction: column; gap: 12px">
+    <div style="width: 36px; height: 5px; border-radius: 3px; background: #D1D1D6; align-self: center"></div>
+    <h2 style="margin: 6px 0 0; font-size: 20px; font-weight: 700">MangaSource EN isn’t installed here</h2>
+    <p style="margin: 0; font-size: 15px; line-height: 1.4; color: #3C3C43">Your iPad read Ch. 42 from this source. Install it to continue at page 14, or find the same title on a source you have.</p>
+    <a href="#" style="height: 50px; border-radius: 12px; background: #1C67E9; color: #FFFFFF; text-decoration: none; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600; margin-top: 4px">Install MangaSource EN</a>
+    <a href="#" style="height: 50px; border-radius: 12px; background: #F2F2F7; color: #1550B8; text-decoration: none; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600">Find on another source</a>
+    <a href="#" style="height: 44px; color: #6C6C70; text-decoration: none; display: flex; align-items: center; justify-content: center; font-size: 15px">Not now</a>
+    <p style="margin: 0; font-size: 12px; line-height: 1.4; color: #6C6C70">Shows and movies never stop here: they play from the add-ons you have, at the same position, with a note naming the one used.</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

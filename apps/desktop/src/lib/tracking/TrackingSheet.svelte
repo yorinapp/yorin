@@ -115,7 +115,7 @@
   }
 
   const hitLine = (h: SearchHit) =>
-    [h.format, h.year, h.total ? `${h.total} ${kind === 'manga' ? 'ch' : 'eps'}` : null]
+    [h.format, h.year, h.total ? `${h.total} ${kind === 'manga' || kind === 'novel' ? 'ch' : 'eps'}` : null]
       .filter(Boolean)
       .join(' · ');
 </script>

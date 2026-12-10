@@ -93,6 +93,10 @@ pub struct Request {
     pub timeout: Option<Duration>,
     /// Fail on a status outside 200–299.
     pub ensure_success: bool,
+    /// Redirects followed at most (default 10).
+    pub max_redirects: Option<usize>,
+    /// When set, stored cookies are sent only to this host and its subdomains (a book file's site).
+    pub cookie_scope: Option<String>,
 }
 
 impl Request {
@@ -109,6 +113,8 @@ impl Request {
             follow_redirects: true,
             timeout: None,
             ensure_success: false,
+            max_redirects: None,
+            cookie_scope: None,
         }
     }
 
@@ -176,6 +182,29 @@ pub fn is_challenge(status: u16, headers: &[(String, String)]) -> bool {
     };
     get("cf-mitigated").as_deref() == Some("challenge")
         || matches!(get("server").as_deref(), Some("cloudflare") | Some("cloudflare-nginx"))
+}
+
+/// Cloudflare's refusal page ("Sorry, you have been blocked", error 1020): a 403 from a Cloudflare server titled
+/// "Attention Required!" like a check, but nothing passes it. Never with `cf-mitigated: challenge` or a check's marks
+/// (iOS `CloudflareChallenge.isBlockPage`, `isBlockPage` in the novel runtime, contracts/fixtures/novels/cloudflare).
+pub fn is_block_page(headers: &[(String, String)], body: &[u8]) -> bool {
+    let mitigated = headers
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case("cf-mitigated"))
+        .map(|(_, v)| v.to_ascii_lowercase());
+    if mitigated.as_deref() == Some("challenge") {
+        return false;
+    }
+    let head = String::from_utf8_lossy(&body[..body.len().min(16384)]).to_lowercase();
+    const CHECK: &[&str] = &["just a moment", "cf-chl", "challenge-platform", "turnstile"];
+    const BLOCK: &[&str] = &[
+        "sorry, you have been blocked",
+        "you are unable to access",
+        "cf-error-details",
+        "error code: 1020",
+        "access denied | ",
+    ];
+    !CHECK.iter().any(|m| head.contains(m)) && BLOCK.iter().any(|m| head.contains(m))
 }
 
 /// A cookie as the challenge window reports it.
@@ -404,7 +433,7 @@ impl Net {
     pub async fn send(&self, req: Request) -> Result<Response, NetError> {
         let mut ex = self.exchange(&req, false).await?;
         let bytes = read_capped(&mut ex.resp).await?;
-        ex.check(&req)?;
+        ex.check(&req, Some(&bytes))?;
         Ok(Response {
             status: ex.status,
             url: ex.url.to_string(),
@@ -417,13 +446,23 @@ impl Net {
     /// Like [`Net::send`] but the body is streamed (downloads of any size): no 20 MB cap and no whole-request
     /// timeout; each chunk must arrive within [`STREAM_IDLE_TIMEOUT`].
     pub async fn open(&self, req: Request) -> Result<Streaming, NetError> {
-        let ex = self.exchange(&req, true).await?;
-        ex.check(&req)?;
+        let mut ex = self.exchange(&req, true).await?;
+        // A Cloudflare 403/503 without `cf-mitigated: challenge` may be a block page: its first chunk tells, and is
+        // kept for the reader.
+        let mut first = None;
+        if is_challenge(ex.status, &ex.headers) {
+            first = tokio::time::timeout(STREAM_IDLE_TIMEOUT, ex.resp.chunk())
+                .await
+                .map_err(|_| NetError::Timeout)?
+                .map_err(map_reqwest)?;
+        }
+        ex.check(&req, first.as_deref())?;
         Ok(Streaming {
             status: ex.status,
             url: ex.url.to_string(),
             headers: ex.headers,
             resp: ex.resp,
+            first,
         })
     }
 
@@ -441,9 +480,15 @@ impl Net {
         let mut method = req.method.to_ascii_uppercase();
         let mut body = req.body.clone();
         let mut overrides = req.cookies.clone();
-        for _ in 0..=MAX_REDIRECTS {
+        let max_redirects = req.max_redirects.unwrap_or(MAX_REDIRECTS);
+        let first_origin = url.origin();
+        for _ in 0..=max_redirects {
             guard::check_url(&url)?;
             let mut headers = req.headers.clone();
+            // `Authorization` belongs to the origin it was meant for, never to a redirect target elsewhere.
+            if url.origin() != first_origin {
+                headers.retain(|(k, _)| !k.eq_ignore_ascii_case("authorization"));
+            }
             if let Some(kind) = req.fetch {
                 fetch::apply(
                     kind,
@@ -460,22 +505,36 @@ impl Net {
                 reqwest::Method::from_bytes(method.as_bytes()).map_err(|_| NetError::InvalidUrl(method.clone()))?,
                 url.clone(),
             );
+            // A host whose browser check the user passed keeps that window's User-Agent: the clearance cookie is
+            // tied to it, so a caller's own User-Agent header would only bring the check back.
+            let solved_ua = self.user_agents.read().ok().and_then(|m| m.get(&host).cloned());
             let mut has_ua = false;
             for (k, v) in &headers {
                 if k.eq_ignore_ascii_case("cookie") {
                     continue;
                 }
-                has_ua |= k.eq_ignore_ascii_case("user-agent");
+                if k.eq_ignore_ascii_case("user-agent") {
+                    if solved_ua.is_some() {
+                        continue;
+                    }
+                    has_ua = true;
+                }
                 rb = rb.header(k.as_str(), v.as_str());
             }
-            if !has_ua {
+            if let Some(ua) = &solved_ua {
+                rb = rb.header("User-Agent", ua.as_str());
+            } else if !has_ua {
                 rb = rb.header("User-Agent", self.user_agent_for(&host));
             }
             let explicit_cookie = headers
                 .iter()
                 .find(|(k, _)| k.eq_ignore_ascii_case("cookie"))
                 .map(|(_, v)| v.clone());
-            let jar_cookie = self.jar.header_for(&url, &overrides);
+            let jar_cookie = if cookie_allowed(req.cookie_scope.as_deref(), &host) {
+                self.jar.header_for(&url, &overrides)
+            } else {
+                None
+            };
             let cookie = match (explicit_cookie, jar_cookie) {
                 (Some(a), Some(b)) => Some(format!("{b}; {a}")),
                 (a, b) => a.or(b),
@@ -545,6 +604,14 @@ impl Net {
     }
 }
 
+/// Whether stored cookies may go to `host` under `scope` (none: anywhere): the scope host or a subdomain of it.
+/// Whether stored cookies may go to `host` under a request's `cookie_scope` (its host or a subdomain; no scope = any).
+pub fn cookie_allowed(scope: Option<&str>, host: &str) -> bool {
+    let Some(scope) = scope else { return true };
+    let (scope, host) = (scope.to_ascii_lowercase(), host.to_ascii_lowercase());
+    host == scope || host.ends_with(&format!(".{scope}"))
+}
+
 struct Exchange {
     resp: reqwest::Response,
     status: u16,
@@ -555,8 +622,9 @@ struct Exchange {
 }
 
 impl Exchange {
-    fn check(&self, req: &Request) -> Result<(), NetError> {
-        if is_challenge(self.status, &self.headers) {
+    /// `body`, when read: a hard block page is the answer (a plain status), never a challenge to open.
+    fn check(&self, req: &Request, body: Option<&[u8]>) -> Result<(), NetError> {
+        if is_challenge(self.status, &self.headers) && !body.is_some_and(|b| is_block_page(&self.headers, b)) {
             return Err(NetError::Challenge {
                 host: self.host.clone(),
                 url: self.url.to_string(),
@@ -584,6 +652,8 @@ pub struct Streaming {
     /// Lower-cased names, as in [`Response::headers`].
     pub headers: Vec<(String, String)>,
     resp: reqwest::Response,
+    /// A chunk read ahead (to tell a block page from a check), returned first by [`Streaming::chunk`].
+    first: Option<Bytes>,
 }
 
 impl Streaming {
@@ -594,6 +664,9 @@ impl Streaming {
 
     /// The next chunk, or `None` at the end.
     pub async fn chunk(&mut self) -> Result<Option<Bytes>, NetError> {
+        if let Some(first) = self.first.take() {
+            return Ok(Some(first));
+        }
         tokio::time::timeout(STREAM_IDLE_TIMEOUT, self.resp.chunk())
             .await
             .map_err(|_| NetError::Timeout)?
@@ -635,6 +708,20 @@ fn map_reqwest(e: reqwest::Error) -> NetError {
 }
 
 #[cfg(test)]
+mod scope_tests {
+    use super::cookie_allowed;
+
+    #[test]
+    fn cookies_stay_on_the_scope_host_and_its_subdomains() {
+        assert!(cookie_allowed(None, "anything.example"));
+        assert!(cookie_allowed(Some("novels.example"), "novels.example"));
+        assert!(cookie_allowed(Some("novels.example"), "cdn.novels.example"));
+        assert!(!cookie_allowed(Some("novels.example"), "files.example.org"));
+        assert!(!cookie_allowed(Some("novels.example"), "evilnovels.example"));
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -645,6 +732,31 @@ mod tests {
         assert!(is_challenge(503, &h("Server", "cloudflare")));
         assert!(!is_challenge(200, &h("server", "cloudflare")));
         assert!(!is_challenge(403, &h("server", "nginx")));
+    }
+
+    /// contracts/fixtures/novels/cloudflare/check-cases.json: a block page is never a challenge to open.
+    #[test]
+    fn cloudflare_check_cases() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../../contracts/fixtures/novels/cloudflare/check-cases.json"
+        );
+        let fixture: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        for case in fixture["cases"].as_array().unwrap() {
+            let name = case["name"].as_str().unwrap();
+            let status = case["status"].as_u64().unwrap() as u16;
+            let headers: Vec<(String, String)> = case["headers"]
+                .as_object()
+                .unwrap()
+                .iter()
+                .map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string()))
+                .collect();
+            let body = case["body"].as_str().unwrap().as_bytes();
+            let expected = case["expected"].as_str().unwrap();
+            assert_eq!(is_block_page(&headers, body), expected == "blocked", "{name}");
+            let challenge = is_challenge(status, &headers) && !is_block_page(&headers, body);
+            assert_eq!(challenge, expected == "challenge", "{name}");
+        }
     }
 
     #[test]

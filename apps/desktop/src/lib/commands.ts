@@ -9,6 +9,8 @@ import { settings } from '$lib/settings/settings.svelte';
 import { ui } from '$lib/stores/ui.svelte';
 import { updater } from '$lib/updater/updater.svelte';
 import { libraryTitle } from '$lib/tracking/titles';
+import { novelStore } from '$lib/novels/store.svelte';
+import { importEpubs } from '$lib/novels/actions';
 
 /** Everything the command palette can do (plan §1.3). Groups: Navigate, Library, Actions. */
 export type Command = {
@@ -170,6 +172,43 @@ export function buildCommands(): Command[] {
     thumb: e.thumbnailUrl,
     run: ({ goto }) => goto(mediaHref(e.kind, e.id)),
   }));
+  const novelLib: Command[] = settings.value.enabledModes.novels
+    ? novelStore.entries.map((e) => ({
+        id: `novel-${e.id}`,
+        group: 'Library' as const,
+        label: e.title,
+        hint: 'Novel',
+        icon: 'novels',
+        keywords: [e.title, e.author].filter(Boolean).join(' '),
+        thumb: e.coverUrl,
+        run: ({ goto }: { goto: (href: string) => unknown }) => goto(`/novel/${e.id}`),
+      }))
+    : [];
+  const novelActions: Command[] = settings.value.enabledModes.novels
+    ? [
+        {
+          id: 'act-novel-import',
+          group: 'Actions',
+          label: 'Import an EPUB or PDF',
+          hint: 'Novels',
+          icon: 'novels',
+          keywords: 'book add novel file',
+          run: () => void importEpubs(),
+        },
+        {
+          id: 'act-novel-repo',
+          group: 'Actions',
+          label: 'Add a novel plugin repo',
+          hint: 'Novels',
+          icon: 'globe',
+          keywords: 'source plugin repository light web novels',
+          run: ({ goto }) => {
+            setMode('novels');
+            goto('/sources?kind=novels&add=1');
+          },
+        },
+      ]
+    : [];
   const actions: Command[] = [
     {
       id: 'act-theme',
@@ -306,5 +345,14 @@ export function buildCommands(): Command[] {
       run: () => settings.set('sidebarCollapsed', !settings.value.sidebarCollapsed),
     },
   ];
-  return [...nav, ...modeCmds, ...mangaLib, ...mediaLib, ...actions, ...settingCmds];
+  return [
+    ...nav,
+    ...modeCmds,
+    ...mangaLib,
+    ...mediaLib,
+    ...novelLib,
+    ...actions,
+    ...novelActions,
+    ...settingCmds,
+  ];
 }

@@ -1,0 +1,678 @@
+{
+  "_comment": "Native book-file downloader cases (docs/NOVELS_PLAN.md, 'Book files' > 'Download', 'Formats' and 'Resolving a file at download time'). Each case is a fake server: `responses` answer GET requests by exact url (`bodyFile` is a file in this folder, `body` inline UTF-8; a url with no response must never be requested). Start at `start` with the entry's `headers` (lower-case names) and its `hint`; follow redirects by hand. `expected` is the detected format or `reject:<reason>`; `requests` lists, in order, every request the downloader must send (`headers`: a value that must be sent, null for one that must not); `final` is the host and HTTP status the rejection message names. The reference is shared/novel-runtime/harness/download.mjs.",
+  "limits": {
+    "maxRedirects": 5,
+    "maxBytes": 524288000
+  },
+  "reasons": {
+    "html": "the final answer is a web page (detection step 1); the message names the final host and status",
+    "challenge": "a non-2xx answer that looks like a browser check (the runtime's test)",
+    "http": "any other non-2xx answer",
+    "private-address": "the start address or a redirect target is localhost or a loopback, private, link-local, unspecified, shared or multicast address (IPv4-mapped IPv6 checked as IPv4); refused before it is requested",
+    "too-many-redirects": "a sixth redirect",
+    "bad-scheme": "a redirect target that is not http or https",
+    "too-large": "Content-Length or the bytes received pass maxBytes",
+    "archive": "a ZIP that is not a book (detection step 7)",
+    "unknown": "bytes that match no format (detection step 10)"
+  },
+  "cases": [
+    {
+      "name": "redirect engine: /download/1 answers 302 to /files/book.epub, followed natively",
+      "start": "https://example.test/download/1",
+      "hint": "epub",
+      "responses": [
+        {
+          "url": "https://example.test/download/1",
+          "status": 302,
+          "headers": {
+            "location": "/files/book.epub"
+          }
+        },
+        {
+          "url": "https://example.test/files/book.epub",
+          "status": 200,
+          "headers": {
+            "content-type": "application/epub+zip"
+          },
+          "bodyFile": "valid.epub"
+        }
+      ],
+      "expected": "epub",
+      "requests": [
+        {
+          "url": "https://example.test/download/1"
+        },
+        {
+          "url": "https://example.test/files/book.epub"
+        }
+      ]
+    },
+    {
+      "name": "fresh-token engine: the resolved one-time address downloads directly",
+      "start": "https://example.test/get?id=123&token=q7Lm2x",
+      "hint": "epub",
+      "headers": {
+        "referer": "https://example.test/book/123"
+      },
+      "responses": [
+        {
+          "url": "https://example.test/get?id=123&token=q7Lm2x",
+          "status": 200,
+          "headers": {
+            "content-type": "application/octet-stream",
+            "content-disposition": "attachment; filename=\"book.epub\""
+          },
+          "bodyFile": "valid.epub"
+        }
+      ],
+      "expected": "epub",
+      "requests": [
+        {
+          "url": "https://example.test/get?id=123&token=q7Lm2x",
+          "headers": {
+            "referer": "https://example.test/book/123"
+          }
+        }
+      ]
+    },
+    {
+      "name": "landing-page engine: the selected link downloads directly",
+      "start": "https://example.test/files/book.pdf",
+      "hint": "pdf",
+      "responses": [
+        {
+          "url": "https://example.test/files/book.pdf",
+          "status": 200,
+          "headers": {
+            "content-type": "application/pdf"
+          },
+          "bodyFile": "valid.pdf"
+        }
+      ],
+      "expected": "pdf",
+      "requests": [
+        {
+          "url": "https://example.test/files/book.pdf"
+        }
+      ]
+    },
+    {
+      "name": "a cross-origin redirect drops the entry's authorization header",
+      "start": "https://example.test/download/5",
+      "hint": "epub",
+      "headers": {
+        "authorization": "Bearer fixture-token",
+        "x-token": "t-5"
+      },
+      "responses": [
+        {
+          "url": "https://example.test/download/5",
+          "status": 302,
+          "headers": {
+            "location": "https://files.example.test/book.epub"
+          }
+        },
+        {
+          "url": "https://files.example.test/book.epub",
+          "status": 200,
+          "headers": {
+            "content-type": "application/epub+zip"
+          },
+          "bodyFile": "valid.epub"
+        }
+      ],
+      "expected": "epub",
+      "requests": [
+        {
+          "url": "https://example.test/download/5",
+          "headers": {
+            "authorization": "Bearer fixture-token",
+            "x-token": "t-5"
+          }
+        },
+        {
+          "url": "https://files.example.test/book.epub",
+          "headers": {
+            "authorization": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "exactly five redirects are followed",
+      "start": "https://example.test/five/1",
+      "hint": "pdf",
+      "responses": [
+        {
+          "url": "https://example.test/five/1",
+          "status": 302,
+          "headers": {
+            "location": "/five/2"
+          }
+        },
+        {
+          "url": "https://example.test/five/2",
+          "status": 302,
+          "headers": {
+            "location": "/five/3"
+          }
+        },
+        {
+          "url": "https://example.test/five/3",
+          "status": 302,
+          "headers": {
+            "location": "/five/4"
+          }
+        },
+        {
+          "url": "https://example.test/five/4",
+          "status": 302,
+          "headers": {
+            "location": "/five/5"
+          }
+        },
+        {
+          "url": "https://example.test/five/5",
+          "status": 302,
+          "headers": {
+            "location": "/five/6"
+          }
+        },
+        {
+          "url": "https://example.test/five/6",
+          "status": 200,
+          "headers": {
+            "content-type": "application/pdf"
+          },
+          "bodyFile": "valid.pdf"
+        }
+      ],
+      "expected": "pdf",
+      "requests": [
+        {
+          "url": "https://example.test/five/1"
+        },
+        {
+          "url": "https://example.test/five/2"
+        },
+        {
+          "url": "https://example.test/five/3"
+        },
+        {
+          "url": "https://example.test/five/4"
+        },
+        {
+          "url": "https://example.test/five/5"
+        },
+        {
+          "url": "https://example.test/five/6"
+        }
+      ]
+    },
+    {
+      "name": "a sign-in page instead of the book (redirected to /login, 200 HTML)",
+      "start": "https://example.test/download/3",
+      "hint": "epub",
+      "responses": [
+        {
+          "url": "https://example.test/download/3",
+          "status": 302,
+          "headers": {
+            "location": "/login?next=%2Fdownload%2F3"
+          }
+        },
+        {
+          "url": "https://example.test/login?next=%2Fdownload%2F3",
+          "status": 200,
+          "headers": {
+            "content-type": "text/html; charset=utf-8"
+          },
+          "body": "<!DOCTYPE html>\n<html><head><title>Sign in - Example Test</title></head>\n<body><form method=\"post\" action=\"/login\"><input name=\"user\"><input name=\"password\" type=\"password\"><button>Sign in</button></form></body></html>\n"
+        }
+      ],
+      "expected": "reject:html",
+      "final": {
+        "host": "example.test",
+        "status": 200
+      },
+      "requests": [
+        {
+          "url": "https://example.test/download/3"
+        },
+        {
+          "url": "https://example.test/login?next=%2Fdownload%2F3"
+        }
+      ]
+    },
+    {
+      "name": "a check page (403, a browser check): a challenge, nothing is solved",
+      "start": "https://example.test/download/4",
+      "hint": "epub",
+      "responses": [
+        {
+          "url": "https://example.test/download/4",
+          "status": 403,
+          "headers": {
+            "content-type": "text/html; charset=utf-8",
+            "cf-mitigated": "challenge"
+          },
+          "body": "<!doctype html>\n<html><head><title>Just a moment...</title></head><body><div id=\"cf-chl-widget\">Checking your browser</div></body></html>\n"
+        }
+      ],
+      "expected": "reject:challenge",
+      "final": {
+        "host": "example.test",
+        "status": 403
+      },
+      "requests": [
+        {
+          "url": "https://example.test/download/4"
+        }
+      ]
+    },
+    {
+      "name": "a missing file (404) is an http error",
+      "start": "https://example.test/files/gone.epub",
+      "hint": "epub",
+      "responses": [
+        {
+          "url": "https://example.test/files/gone.epub",
+          "status": 404,
+          "headers": {
+            "content-type": "text/plain"
+          },
+          "body": "Not found\n"
+        }
+      ],
+      "expected": "reject:http",
+      "final": {
+        "host": "example.test",
+        "status": 404
+      },
+      "requests": [
+        {
+          "url": "https://example.test/files/gone.epub"
+        }
+      ]
+    },
+    {
+      "name": "a redirect to 127.0.0.1 is refused before it is requested",
+      "start": "https://example.test/download/6",
+      "hint": "epub",
+      "responses": [
+        {
+          "url": "https://example.test/download/6",
+          "status": 302,
+          "headers": {
+            "location": "http://127.0.0.1/files/book.epub"
+          }
+        },
+        {
+          "url": "http://127.0.0.1/files/book.epub",
+          "status": 200,
+          "headers": {},
+          "bodyFile": "valid.epub"
+        }
+      ],
+      "expected": "reject:private-address",
+      "requests": [
+        {
+          "url": "https://example.test/download/6"
+        }
+      ]
+    },
+    {
+      "name": "a redirect to 192.168.1.2 is refused before it is requested",
+      "start": "https://example.test/download/7",
+      "hint": "epub",
+      "responses": [
+        {
+          "url": "https://example.test/download/7",
+          "status": 302,
+          "headers": {
+            "location": "http://192.168.1.2:8080/book.epub"
+          }
+        },
+        {
+          "url": "http://192.168.1.2:8080/book.epub",
+          "status": 200,
+          "headers": {},
+          "bodyFile": "valid.epub"
+        }
+      ],
+      "expected": "reject:private-address",
+      "requests": [
+        {
+          "url": "https://example.test/download/7"
+        }
+      ]
+    },
+    {
+      "name": "a redirect to an IPv4-mapped IPv6 loopback is checked as IPv4",
+      "start": "https://example.test/download/8",
+      "hint": "epub",
+      "responses": [
+        {
+          "url": "https://example.test/download/8",
+          "status": 302,
+          "headers": {
+            "location": "http://[::ffff:127.0.0.1]/book.epub"
+          }
+        },
+        {
+          "url": "http://[::ffff:7f00:1]/book.epub",
+          "status": 200,
+          "headers": {},
+          "bodyFile": "valid.epub"
+        }
+      ],
+      "expected": "reject:private-address",
+      "requests": [
+        {
+          "url": "https://example.test/download/8"
+        }
+      ]
+    },
+    {
+      "name": "a start address on localhost is refused",
+      "start": "http://localhost:8080/book.epub",
+      "hint": "epub",
+      "responses": [
+        {
+          "url": "http://localhost:8080/book.epub",
+          "status": 200,
+          "headers": {},
+          "bodyFile": "valid.epub"
+        }
+      ],
+      "expected": "reject:private-address",
+      "requests": []
+    },
+    {
+      "name": "six redirects: the sixth is not followed (at most 5)",
+      "start": "https://example.test/hop/1",
+      "hint": "epub",
+      "responses": [
+        {
+          "url": "https://example.test/hop/1",
+          "status": 302,
+          "headers": {
+            "location": "/hop/2"
+          }
+        },
+        {
+          "url": "https://example.test/hop/2",
+          "status": 302,
+          "headers": {
+            "location": "/hop/3"
+          }
+        },
+        {
+          "url": "https://example.test/hop/3",
+          "status": 302,
+          "headers": {
+            "location": "/hop/4"
+          }
+        },
+        {
+          "url": "https://example.test/hop/4",
+          "status": 302,
+          "headers": {
+            "location": "/hop/5"
+          }
+        },
+        {
+          "url": "https://example.test/hop/5",
+          "status": 302,
+          "headers": {
+            "location": "/hop/6"
+          }
+        },
+        {
+          "url": "https://example.test/hop/6",
+          "status": 302,
+          "headers": {
+            "location": "/hop/7"
+          }
+        },
+        {
+          "url": "https://example.test/hop/7",
+          "status": 200,
+          "headers": {
+            "content-type": "application/epub+zip"
+          },
+          "bodyFile": "valid.epub"
+        }
+      ],
+      "expected": "reject:too-many-redirects",
+      "requests": [
+        {
+          "url": "https://example.test/hop/1"
+        },
+        {
+          "url": "https://example.test/hop/2"
+        },
+        {
+          "url": "https://example.test/hop/3"
+        },
+        {
+          "url": "https://example.test/hop/4"
+        },
+        {
+          "url": "https://example.test/hop/5"
+        },
+        {
+          "url": "https://example.test/hop/6"
+        }
+      ]
+    },
+    {
+      "name": "a redirect to a scheme other than http(s)",
+      "start": "https://example.test/download/9",
+      "hint": "epub",
+      "responses": [
+        {
+          "url": "https://example.test/download/9",
+          "status": 302,
+          "headers": {
+            "location": "ftp://files.example.test/book.epub"
+          }
+        }
+      ],
+      "expected": "reject:bad-scheme",
+      "requests": [
+        {
+          "url": "https://example.test/download/9"
+        }
+      ]
+    },
+    {
+      "name": "HTML served as application/pdf: the content decides",
+      "start": "https://example.test/files/report.pdf",
+      "hint": "pdf",
+      "responses": [
+        {
+          "url": "https://example.test/files/report.pdf",
+          "status": 200,
+          "headers": {
+            "content-type": "application/pdf"
+          },
+          "bodyFile": "fake.pdf"
+        }
+      ],
+      "expected": "reject:html",
+      "final": {
+        "host": "example.test",
+        "status": 200
+      },
+      "requests": [
+        {
+          "url": "https://example.test/files/report.pdf"
+        }
+      ]
+    },
+    {
+      "name": "bytes that match no format",
+      "start": "https://example.test/files/book.bin",
+      "hint": "epub",
+      "responses": [
+        {
+          "url": "https://example.test/files/book.bin",
+          "status": 200,
+          "headers": {
+            "content-type": "application/octet-stream"
+          },
+          "bodyFile": "unknown.bin"
+        }
+      ],
+      "expected": "reject:unknown",
+      "requests": [
+        {
+          "url": "https://example.test/files/book.bin"
+        }
+      ]
+    },
+    {
+      "name": "a Content-Length over 500 MiB is refused before the body is read",
+      "start": "https://example.test/files/huge.epub",
+      "hint": "epub",
+      "responses": [
+        {
+          "url": "https://example.test/files/huge.epub",
+          "status": 200,
+          "headers": {
+            "content-type": "application/epub+zip",
+            "content-length": "524288001"
+          },
+          "bodyFile": "valid.epub"
+        }
+      ],
+      "expected": "reject:too-large",
+      "requests": [
+        {
+          "url": "https://example.test/files/huge.epub"
+        }
+      ]
+    },
+    {
+      "name": "a refreshed address: only the new address is requested, the stale one never",
+      "start": "https://example.test/dl/new",
+      "hint": "epub",
+      "responses": [
+        {
+          "url": "https://example.test/dl/new",
+          "status": 200,
+          "headers": {
+            "content-type": "application/octet-stream",
+            "content-disposition": "attachment; filename=\"book.epub\""
+          },
+          "bodyFile": "valid.epub"
+        }
+      ],
+      "expected": "epub",
+      "requests": [
+        {
+          "url": "https://example.test/dl/new"
+        }
+      ]
+    },
+    {
+      "name": "a keyed address: only the new key is requested, the expired one never",
+      "start": "https://example.test/get/10?key=k2",
+      "hint": "epub",
+      "headers": {
+        "referer": "https://example.test/book/10"
+      },
+      "responses": [
+        {
+          "url": "https://example.test/get/10?key=k2",
+          "status": 200,
+          "headers": {
+            "content-type": "application/octet-stream",
+            "content-disposition": "attachment; filename=\"book.epub\""
+          },
+          "bodyFile": "valid.epub"
+        }
+      ],
+      "expected": "epub",
+      "requests": [
+        {
+          "url": "https://example.test/get/10?key=k2",
+          "headers": {
+            "referer": "https://example.test/book/10"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a waiting page served as the final answer (200 HTML) is rejected, not imported",
+      "start": "https://example.test/dl/new",
+      "hint": "epub",
+      "responses": [
+        {
+          "url": "https://example.test/dl/new",
+          "status": 200,
+          "headers": {
+            "content-type": "text/html; charset=utf-8"
+          },
+          "body": "<!doctype html>\n<html><head><title>Your download</title></head><body><p>Your download starts in <span data-wait=\"3\">3</span> seconds.</p></body></html>\n"
+        }
+      ],
+      "expected": "reject:html",
+      "final": {
+        "host": "example.test",
+        "status": 200
+      },
+      "requests": [
+        {
+          "url": "https://example.test/dl/new"
+        }
+      ]
+    },
+    {
+      "name": "a resolved address on a private network is refused before it is requested",
+      "start": "http://10.0.0.5:8080/dl/new",
+      "hint": "epub",
+      "responses": [
+        {
+          "url": "http://10.0.0.5:8080/dl/new",
+          "status": 200,
+          "headers": {},
+          "bodyFile": "valid.epub"
+        }
+      ],
+      "expected": "reject:private-address",
+      "requests": []
+    },
+    {
+      "name": "a resolved address on the link-local range is refused before it is requested",
+      "start": "http://169.254.169.254/dl/new",
+      "hint": "epub",
+      "responses": [
+        {
+          "url": "http://169.254.169.254/dl/new",
+          "status": 200,
+          "headers": {},
+          "bodyFile": "valid.epub"
+        }
+      ],
+      "expected": "reject:private-address",
+      "requests": []
+    },
+    {
+      "name": "a resolved address on loopback is refused before it is requested",
+      "start": "http://127.0.0.1:9000/dl/new",
+      "hint": "epub",
+      "responses": [
+        {
+          "url": "http://127.0.0.1:9000/dl/new",
+          "status": 200,
+          "headers": {},
+          "bodyFile": "valid.epub"
+        }
+      ],
+      "expected": "reject:private-address",
+      "requests": []
+    }
+  ]
+}

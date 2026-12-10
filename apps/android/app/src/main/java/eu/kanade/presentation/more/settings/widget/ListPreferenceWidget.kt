@@ -41,7 +41,9 @@ fun <T> ListPreferenceWidget(
 
     TextPreferenceWidget(
         title = title,
-        subtitle = subtitle,
+        subtitle = if (pickerValue(subtitle) == null) subtitle else null,
+        value = pickerValue(subtitle),
+        chevron = true,
         icon = icon,
         onPreferenceClick = { isDialogShown = true },
     )

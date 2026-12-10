@@ -624,6 +624,8 @@ fn start_http(shared: &Rc<Shared>, id: u64, json: &str) {
         follow_redirects: request.follow_redirects.unwrap_or(true),
         timeout: Some(Duration::from_millis(ms)),
         ensure_success: false,
+        max_redirects: None,
+        cookie_scope: None,
     };
     let transport = shared.env.transport.clone();
     shared.env.runtime.spawn(async move {

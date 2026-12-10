@@ -360,6 +360,94 @@ pub fn remove_from_library(conn: &Connection, ids: &[i64]) -> Result<()> {
     Ok(())
 }
 
+// MARK: migration
+
+/// What a migration carries over (J2K's `MigrationFlags`, iOS `MigrationOptions`): a bitmask.
+pub const MIGRATE_CHAPTERS: u32 = 0b001;
+pub const MIGRATE_CATEGORIES: u32 = 0b010;
+pub const MIGRATE_TRACKING: u32 = 0b100;
+pub const MIGRATE_ALL: u32 = 0b111;
+
+/// Moves (or copies) a library entry to the same series on another source: J2K's `migrateMangaInternal` as iOS
+/// ports it (`AppDatabase.migrate`), in one transaction. The new manga's chapters must already be synced.
+/// `replace` ("Migrate") takes the old manga out of the library and keeps its date added; without it ("Copy") both
+/// stay. Returns false when either manga is missing.
+pub fn migrate(conn: &mut Connection, old_id: i64, new_id: i64, flags: u32, replace: bool) -> Result<bool> {
+    let tx = conn.transaction()?;
+    let (Some(old), Some(_)) = (manga(&tx, old_id)?, manga(&tx, new_id)?) else {
+        return Ok(false);
+    };
+    if flags & MIGRATE_CHAPTERS != 0 {
+        migrate_chapters(&tx, old_id, new_id)?;
+    }
+    if flags & MIGRATE_CATEGORIES != 0 {
+        tx.execute("DELETE FROM mangas_categories WHERE manga_id = ?", [new_id])?;
+        tx.execute(
+            "INSERT INTO mangas_categories (manga_id, category_id) \
+             SELECT ?, category_id FROM mangas_categories WHERE manga_id = ?",
+            params![new_id, old_id],
+        )?;
+    }
+    if flags & MIGRATE_TRACKING != 0 {
+        tx.execute(
+            "INSERT INTO manga_sync (manga_id, sync_id, remote_id, library_id, title, last_chapter_read, \
+             total_chapters, status, score, remote_url, start_date, finish_date, private) \
+             SELECT ?, sync_id, remote_id, library_id, title, last_chapter_read, total_chapters, status, score, \
+             remote_url, start_date, finish_date, private FROM manga_sync WHERE manga_id = ?",
+            params![new_id, old_id],
+        )?;
+    }
+    let date_added = if replace {
+        tx.execute("UPDATE mangas SET favorite = 0 WHERE _id = ?", [old_id])?;
+        // As leaving the library does (`set_favorite`): the old entry keeps no category links.
+        tx.execute("DELETE FROM mangas_categories WHERE manga_id = ?", [old_id])?;
+        old.date_added.map(|d| d as i64).unwrap_or(0)
+    } else {
+        now_ms()
+    };
+    tx.execute(
+        "UPDATE mangas SET favorite = 1, date_added = ?1, \
+         chapter_flags = (SELECT chapter_flags FROM mangas WHERE _id = ?2), \
+         viewer = (SELECT viewer FROM mangas WHERE _id = ?2) WHERE _id = ?3",
+        params![date_added, old_id, new_id],
+    )?;
+    tx.commit()?;
+    Ok(true)
+}
+
+/// Chapters with the same number copy read, bookmark, fetch date and history; chapters up to the highest number read
+/// are marked read.
+fn migrate_chapters(conn: &Connection, old_id: i64, new_id: i64) -> Result<()> {
+    let old = chapters(conn, old_id)?;
+    // None when nothing was read: an unmatched chapter 0 (a prologue) must not count as read.
+    let max_read = old
+        .iter()
+        .filter(|c| c.read && c.chapter_number >= 0.0)
+        .map(|c| c.chapter_number)
+        .reduce(f64::max);
+    for chapter in chapters(conn, new_id)?.iter().filter(|c| c.chapter_number >= 0.0) {
+        let previous = old
+            .iter()
+            .find(|p| p.chapter_number >= 0.0 && p.chapter_number == chapter.chapter_number);
+        if let Some(prev) = previous {
+            conn.execute(
+                "UPDATE chapters SET bookmark = ?, read = ?, date_fetch = ? WHERE _id = ?",
+                params![prev.bookmark, prev.read, prev.date_fetch as i64, chapter.id],
+            )?;
+            conn.execute(
+                "INSERT INTO history (history_chapter_id, history_last_read, history_time_read) \
+                 SELECT ?, history_last_read, history_time_read FROM history WHERE history_chapter_id = ? \
+                 ON CONFLICT(history_chapter_id) DO UPDATE SET \
+                 history_last_read = excluded.history_last_read, history_time_read = excluded.history_time_read",
+                params![chapter.id, prev.id],
+            )?;
+        } else if max_read.is_some_and(|m| chapter.chapter_number <= m) {
+            conn.execute("UPDATE chapters SET read = 1 WHERE _id = ?", [chapter.id])?;
+        }
+    }
+    Ok(())
+}
+
 // MARK: categories
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, PartialEq)]
@@ -1072,6 +1160,38 @@ pub fn release_times(conn: &Connection, manga_id: i64) -> Result<Vec<(i64, i64)>
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
+/// A first fetch's chapters "came with the title": their fetch time becomes the title's `date_added` (what the phones
+/// give synced chapters), so Updates, which lists `date_fetch > date_added`, doesn't show them. Only chapters fetched
+/// at or after `since` (this run's start) are touched.
+pub fn came_with_title(conn: &Connection, manga_id: i64, since: i64) -> Result<usize> {
+    Ok(conn.execute(
+        "UPDATE chapters SET date_fetch = (SELECT COALESCE(date_added, 0) FROM mangas WHERE _id = ?1) \
+         WHERE manga_id = ?1 AND date_fetch >= ?2",
+        params![manga_id, since],
+    )?)
+}
+
+/// Whether this install has fetched the title's full chapter list before.
+pub fn chapters_listed(conn: &Connection, manga_id: i64) -> Result<bool> {
+    Ok(conn
+        .query_row(
+            "SELECT 1 FROM desktop_manga_listed WHERE manga_id = ?",
+            [manga_id],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
+}
+
+/// Records that the title's full chapter list has been fetched.
+pub fn mark_chapters_listed(conn: &Connection, manga_id: i64) -> Result<()> {
+    conn.execute(
+        "INSERT OR IGNORE INTO desktop_manga_listed(manga_id) VALUES (?)",
+        [manga_id],
+    )?;
+    Ok(())
+}
+
 /// The number of chapters a title has.
 pub fn chapter_count(conn: &Connection, manga_id: i64) -> Result<u32> {
     Ok(
@@ -1084,6 +1204,16 @@ pub fn chapter_count(conn: &Connection, manga_id: i64) -> Result<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_full_chapter_list_is_remembered_once_fetched() {
+        let conn = crate::open_in_memory().unwrap();
+        let m = network_to_local(&conn, 42, &nm("/u", "Weekly")).unwrap();
+        assert!(!chapters_listed(&conn, m.id as i64).unwrap());
+        mark_chapters_listed(&conn, m.id as i64).unwrap();
+        mark_chapters_listed(&conn, m.id as i64).unwrap();
+        assert!(chapters_listed(&conn, m.id as i64).unwrap());
+    }
 
     #[test]
     fn update_info_and_schedules() {
@@ -1210,6 +1340,178 @@ mod tests {
             chapter_number: -1.0,
             scanlator: None,
         }
+    }
+
+    #[test]
+    fn migration_carries_chapters_categories_and_tracking() {
+        let mut conn = crate::open_in_memory().unwrap();
+        let cat = create_category(&conn, "Reading").unwrap().id as i64;
+        let old = network_to_local(&conn, 1, &nm("/old", "Series")).unwrap();
+        let oid = old.id as i64;
+        set_favorite(&conn, oid, true, &[cat]).unwrap();
+        let row = manga(&conn, oid).unwrap().unwrap();
+        let chapters_old: Vec<_> = (1..=3)
+            .rev()
+            .map(|n| nc(&format!("/old/{n}"), &format!("Ch.{n}"), 0))
+            .collect();
+        sync_chapters(&mut conn, &row, &chapters_old, 1_000).unwrap();
+        let of = chapters(&conn, oid).unwrap();
+        let id_of = |n: f64| of.iter().find(|c| c.chapter_number == n).unwrap().id as i64;
+        set_read(&conn, &[id_of(1.0), id_of(2.0)], true).unwrap();
+        set_bookmark(&conn, &[id_of(1.0)], true).unwrap();
+        record_read(&conn, id_of(2.0), 777, 9).unwrap();
+        conn.execute(
+            "INSERT INTO manga_sync(manga_id, sync_id, remote_id, title, last_chapter_read, total_chapters, status, \
+             score, remote_url, start_date, finish_date) VALUES (?, 2, 5, 't', 0, 0, 1, 0, '', 0, 0)",
+            [oid],
+        )
+        .unwrap();
+        conn.execute(
+            "UPDATE mangas SET chapter_flags = 6, viewer = 2, date_added = 42 WHERE _id = ?",
+            [oid],
+        )
+        .unwrap();
+
+        let new = network_to_local(&conn, 2, &nm("/new", "Series")).unwrap();
+        let nid = new.id as i64;
+        let new_chapters: Vec<_> = ["3", "2.5", "2", "1"]
+            .iter()
+            .map(|n| nc(&format!("/new/{n}"), &format!("Chapter {n}"), 0))
+            .collect();
+        sync_chapters(&mut conn, &new, &new_chapters, 2_000).unwrap();
+
+        assert!(migrate(&mut conn, oid, nid, MIGRATE_ALL, true).unwrap());
+        let nc_ = chapters(&conn, nid).unwrap();
+        let ch = |n: f64| nc_.iter().find(|c| c.chapter_number == n).unwrap().clone();
+        assert!(ch(1.0).read && ch(1.0).bookmark);
+        assert!(ch(2.0).read);
+        // 2.5 has no match and is above the highest chapter read (2): it stays unread.
+        assert!(!ch(2.5).read && !ch(3.0).read);
+        let lib: Vec<_> = library(&conn).unwrap().into_iter().map(|e| e.id).collect();
+        assert_eq!(lib, vec![nid as u32]);
+        assert_eq!(category_ids(&conn, nid).unwrap(), vec![cat as u32]);
+        let remote: i64 = conn
+            .query_row("SELECT remote_id FROM manga_sync WHERE manga_id = ?", [nid], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(remote, 5);
+        let hist = history(&conn, 10, 0, "").unwrap();
+        assert_eq!(hist[0].manga_id as i64, nid);
+        assert_eq!(hist[0].last_read as i64, 777);
+        let moved = manga(&conn, nid).unwrap().unwrap();
+        assert_eq!(moved.date_added, Some(42.0));
+        let flags: (i64, i64) = conn
+            .query_row("SELECT chapter_flags, viewer FROM mangas WHERE _id = ?", [nid], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap();
+        assert_eq!(flags, (6, 2));
+        assert!(!manga(&conn, oid).unwrap().unwrap().favorite);
+    }
+
+    #[test]
+    fn copy_keeps_both_and_skips_what_is_off() {
+        let mut conn = crate::open_in_memory().unwrap();
+        let old = network_to_local(&conn, 1, &nm("/old", "Series")).unwrap();
+        set_favorite(&conn, old.id as i64, true, &[]).unwrap();
+        conn.execute(
+            "INSERT INTO manga_sync(manga_id, sync_id, remote_id, title, last_chapter_read, total_chapters, status, \
+             score, remote_url, start_date, finish_date) VALUES (?, 2, 5, 't', 0, 0, 1, 0, '', 0, 0)",
+            [old.id],
+        )
+        .unwrap();
+        let new = network_to_local(&conn, 2, &nm("/new", "Series")).unwrap();
+        assert!(migrate(&mut conn, old.id as i64, new.id as i64, MIGRATE_CHAPTERS, false).unwrap());
+        let mut lib: Vec<_> = library(&conn).unwrap().into_iter().map(|e| e.id).collect();
+        lib.sort();
+        assert_eq!(lib, vec![old.id, new.id]);
+        let tracks: i64 = conn
+            .query_row("SELECT COUNT(*) FROM manga_sync WHERE manga_id = ?", [new.id], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(tracks, 0);
+        assert!(!migrate(&mut conn, old.id as i64, 9999, MIGRATE_ALL, true).unwrap());
+    }
+
+    #[test]
+    fn a_first_fetch_stays_out_of_updates() {
+        let mut conn = crate::open_in_memory().unwrap();
+        let m = network_to_local(&conn, 1, &nm("/series", "Series")).unwrap();
+        set_favorite(&conn, m.id as i64, true, &[]).unwrap();
+        conn.execute("UPDATE mangas SET date_added = 500 WHERE _id = ?", [m.id])
+            .unwrap();
+        let row = manga(&conn, m.id as i64).unwrap().unwrap();
+        let chs: Vec<_> = (1..=3)
+            .rev()
+            .map(|n| nc(&format!("/series/{n}"), &format!("Ch.{n}"), 0))
+            .collect();
+        sync_chapters(&mut conn, &row, &chs, 1_000).unwrap();
+        came_with_title(&conn, m.id as i64, 1_000).unwrap();
+        assert!(chapters(&conn, m.id as i64)
+            .unwrap()
+            .iter()
+            .all(|c| c.date_fetch == 500.0));
+        // A later release is new.
+        let mut more = chs.clone();
+        more.insert(0, nc("/series/4", "Ch.4", 0));
+        sync_chapters(&mut conn, &row, &more, 2_000).unwrap();
+        let fresh = chapters(&conn, m.id as i64)
+            .unwrap()
+            .into_iter()
+            .filter(|c| c.date_fetch > 500.0)
+            .count();
+        assert_eq!(fresh, 1);
+    }
+
+    #[test]
+    fn unmatched_chapters_up_to_the_highest_read_are_read() {
+        let mut conn = crate::open_in_memory().unwrap();
+        let old = network_to_local(&conn, 1, &nm("/old", "Series")).unwrap();
+        set_favorite(&conn, old.id as i64, true, &[]).unwrap();
+        let row = manga(&conn, old.id as i64).unwrap().unwrap();
+        let chs: Vec<_> = (1..=3)
+            .rev()
+            .map(|n| nc(&format!("/old/{n}"), &format!("Ch.{n}"), 0))
+            .collect();
+        sync_chapters(&mut conn, &row, &chs, 1_000).unwrap();
+        let three = chapters(&conn, old.id as i64)
+            .unwrap()
+            .into_iter()
+            .find(|c| c.chapter_number == 3.0)
+            .unwrap();
+        set_read(&conn, &[three.id as i64], true).unwrap();
+        let new = network_to_local(&conn, 2, &nm("/new", "Series")).unwrap();
+        let chs: Vec<_> = ["2.5", "2", "1"]
+            .iter()
+            .map(|n| nc(&format!("/new/{n}"), &format!("Chapter {n}"), 0))
+            .collect();
+        sync_chapters(&mut conn, &new, &chs, 2_000).unwrap();
+        migrate(&mut conn, old.id as i64, new.id as i64, MIGRATE_ALL, true).unwrap();
+        let got = chapters(&conn, new.id as i64).unwrap();
+        assert!(got.iter().find(|c| c.chapter_number == 2.5).unwrap().read);
+    }
+
+    #[test]
+    fn nothing_read_leaves_an_unmatched_chapter_zero_unread() {
+        let mut conn = crate::open_in_memory().unwrap();
+        let cat = create_category(&conn, "Reading").unwrap().id as i64;
+        let old = network_to_local(&conn, 1, &nm("/old", "Series")).unwrap();
+        set_favorite(&conn, old.id as i64, true, &[cat]).unwrap();
+        let row = manga(&conn, old.id as i64).unwrap().unwrap();
+        sync_chapters(&mut conn, &row, &[nc("/old/1", "Ch.1", 0)], 1_000).unwrap();
+        let new = network_to_local(&conn, 2, &nm("/new", "Series")).unwrap();
+        let chs: Vec<_> = ["1", "0"]
+            .iter()
+            .map(|n| nc(&format!("/new/{n}"), &format!("Chapter {n}"), 0))
+            .collect();
+        sync_chapters(&mut conn, &new, &chs, 2_000).unwrap();
+        migrate(&mut conn, old.id as i64, new.id as i64, MIGRATE_ALL, true).unwrap();
+        assert!(chapters(&conn, new.id as i64).unwrap().iter().all(|c| !c.read));
+        // Leaving the library drops the old entry's category links, as `set_favorite(false)` does.
+        assert!(category_ids(&conn, old.id as i64).unwrap().is_empty());
+        assert_eq!(category_ids(&conn, new.id as i64).unwrap(), vec![cat as u32]);
     }
 
     #[test]

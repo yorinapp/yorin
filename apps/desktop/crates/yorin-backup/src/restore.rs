@@ -28,25 +28,25 @@ use crate::{scanlators, Error, RestoreOptions, RestoreSummary, RestoredSetting, 
 
 /// Sources by id in first-seen order, later names overwriting earlier ones (iOS' dictionary).
 #[derive(Default)]
-struct SourceNames {
+pub(crate) struct SourceNames {
     order: Vec<i64>,
     names: HashMap<i64, String>,
 }
 
 impl SourceNames {
-    fn set(&mut self, id: i64, name: &str) {
+    pub(crate) fn set(&mut self, id: i64, name: &str) {
         if self.names.insert(id, name.to_owned()).is_none() {
             self.order.push(id);
         }
     }
 
-    fn set_if_missing(&mut self, id: i64) {
+    pub(crate) fn set_if_missing(&mut self, id: i64) {
         if !self.names.contains_key(&id) {
             self.set(id, "");
         }
     }
 
-    fn into_vec(self) -> Vec<SourceName> {
+    pub(crate) fn into_vec(self) -> Vec<SourceName> {
         let SourceNames { order, mut names } = self;
         order
             .into_iter()
@@ -72,6 +72,9 @@ pub(crate) fn restore(
     if options.media {
         restore_media_part(&tx, backup, now, &mut summary)?;
     }
+    if options.novels {
+        crate::restore_novels::restore_novels_part(&tx, backup, now, &mut summary)?;
+    }
     if options.settings {
         if let Some(extras) = &backup.extras {
             summary.settings = extras.settings.iter().map(RestoredSetting::from).collect();
@@ -82,7 +85,10 @@ pub(crate) fn restore(
 }
 
 /// Runs `body` in a savepoint; an error rolls the savepoint back and is returned as a message.
-fn in_savepoint<T>(tx: &Transaction, body: impl FnOnce() -> Result<T, Error>) -> Result<Result<T, String>, Error> {
+pub(crate) fn in_savepoint<T>(
+    tx: &Transaction,
+    body: impl FnOnce() -> Result<T, Error>,
+) -> Result<Result<T, String>, Error> {
     tx.execute_batch("SAVEPOINT backup_entry")?;
     match body() {
         Ok(value) => {
@@ -101,7 +107,7 @@ fn same_name(a: &str, b: &str) -> bool {
 }
 
 /// Backup category order → local category id, creating missing categories (manga or media table).
-fn restore_categories(
+pub(crate) fn restore_categories(
     tx: &Transaction,
     categories: &[BackupCategory],
     table: &str,
@@ -442,7 +448,7 @@ fn restore_chapters(
 }
 
 /// Upserts history rows whose url is a known chapter/episode; returns how many it wrote.
-fn restore_history(
+pub(crate) fn restore_history(
     tx: &Transaction,
     history: &[BackupHistory],
     ids: &HashMap<String, i64>,

@@ -1,0 +1,191 @@
+{
+  "_comment": "resolveBookFile with waiting pages, fresh links and progress (docs/NOVELS_PLAN.md, 'Resolving a file at download time'). Replay with http-waiting.json on a fresh runtime and replayer per entry of `calls`; `sequences` run their steps on one runtime. `events` are the `reportProgress` updates the host receives, in order (timers may be run at any speed); `requests` are the plugin's own HTTP requests, in order. `cancel`: cancel the call after `afterEvents` updates; its timers stop, nothing more is reported, no result arrives and no further request is made. A host without the progress hook gets the same results.",
+  "plugin": "plugin-waiting.js",
+  "http": "http-waiting.json",
+  "describe": {
+    "id": "example-waiting",
+    "name": "Example Waiting",
+    "version": "1.0.0",
+    "site": "https://example.test",
+    "filters": {},
+    "pluginSettings": {},
+    "hasPages": false,
+    "bookFiles": true,
+    "resolveBookFile": true
+  },
+  "calls": [
+    {
+      "name": "a stale candidate: the book's page, read now, has the fresh address (the old one is never requested)",
+      "method": "resolveBookFile",
+      "args": [
+        {
+          "url": "https://example.test/dl/old",
+          "format": "epub",
+          "name": "A Short Tale.epub"
+        },
+        "novel/short-tale"
+      ],
+      "expected": {
+        "url": "https://example.test/dl/new",
+        "format": "epub",
+        "name": "A Short Tale.epub"
+      },
+      "events": [
+        {
+          "phase": "preparing",
+          "message": "Refreshing the link"
+        }
+      ],
+      "requests": [
+        "https://example.test/book/9"
+      ]
+    },
+    {
+      "name": "a waiting page: the countdown is reported 3, 2, 1, then the refetched page's link",
+      "method": "resolveBookFile",
+      "args": [
+        {
+          "url": "https://example.test/wait/5",
+          "format": "epub",
+          "name": "A Short Tale (waiting).epub"
+        },
+        "novel/short-tale"
+      ],
+      "expected": {
+        "url": "https://example.test/files/waited.epub",
+        "format": "epub",
+        "name": "A Short Tale (waiting).epub"
+      },
+      "events": [
+        {
+          "phase": "waiting",
+          "message": "Waiting for the download link",
+          "remainingSeconds": 3
+        },
+        {
+          "phase": "waiting",
+          "message": "Waiting for the download link",
+          "remainingSeconds": 2
+        },
+        {
+          "phase": "waiting",
+          "message": "Waiting for the download link",
+          "remainingSeconds": 1
+        },
+        {
+          "phase": "resolving",
+          "message": "Reading the page"
+        }
+      ],
+      "requests": [
+        "https://example.test/wait/5",
+        "https://example.test/wait/5"
+      ]
+    },
+    {
+      "name": "a non-2xx waiting page that holds the link: the plugin resolves it, the app gets only the final link",
+      "method": "resolveBookFile",
+      "args": [
+        {
+          "url": "https://example.test/wait/6",
+          "format": "epub",
+          "name": "A Short Tale (busy).epub"
+        },
+        "novel/short-tale"
+      ],
+      "expected": {
+        "url": "https://example.test/files/busy.epub",
+        "format": "epub",
+        "name": "A Short Tale (busy).epub"
+      },
+      "events": [],
+      "requests": [
+        "https://example.test/wait/6"
+      ]
+    },
+    {
+      "name": "a 503 check page without the link stays a browser check at its own address",
+      "method": "resolveBookFile",
+      "args": [
+        {
+          "url": "https://example.test/wait/7",
+          "format": "epub",
+          "name": "A Short Tale (check).epub"
+        },
+        "novel/short-tale"
+      ],
+      "expected": {
+        "error": {
+          "message": "The page has no download link",
+          "kind": "challenge",
+          "url": "https://example.test/wait/7"
+        }
+      },
+      "events": [],
+      "requests": [
+        "https://example.test/wait/7"
+      ]
+    }
+  ],
+  "sequences": [
+    {
+      "name": "a keyed link: every download refreshes the key, the expired one is never used",
+      "steps": [
+        {
+          "method": "resolveBookFile",
+          "args": [
+            {
+              "url": "https://example.test/keyed/10?key=expired",
+              "format": "epub",
+              "name": "A Short Tale (keyed).epub"
+            },
+            "novel/short-tale"
+          ],
+          "expected": {
+            "url": "https://example.test/get/10?key=k2",
+            "format": "epub",
+            "name": "A Short Tale (keyed).epub"
+          }
+        },
+        {
+          "method": "resolveBookFile",
+          "args": [
+            {
+              "url": "https://example.test/keyed/10?key=expired",
+              "format": "epub",
+              "name": "A Short Tale (keyed).epub"
+            },
+            "novel/short-tale"
+          ],
+          "expected": {
+            "url": "https://example.test/get/10?key=k3",
+            "format": "epub",
+            "name": "A Short Tale (keyed).epub"
+          }
+        }
+      ]
+    }
+  ],
+  "cancel": {
+    "name": "cancel during the countdown",
+    "args": [
+      {
+        "url": "https://example.test/wait/5",
+        "format": "epub",
+        "name": "A Short Tale (waiting).epub"
+      },
+      "novel/short-tale"
+    ],
+    "afterEvents": 1,
+    "events": [
+      {
+        "phase": "waiting",
+        "message": "Waiting for the download link",
+        "remainingSeconds": 3
+      }
+    ],
+    "requests": [
+      "https://example.test/wait/5"
+    ]
+  }
+}

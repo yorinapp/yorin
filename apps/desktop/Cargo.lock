@@ -5574,6 +5574,8 @@ version = "1.0.154"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
 dependencies = [
+ "foldhash 0.2.0",
+ "indexmap 2.14.2",
  "itoa",
  "memchr",
  "serde",
@@ -5698,6 +5700,17 @@ dependencies = [
  "cfg-if",
  "cpufeatures 0.2.17",
  "digest 0.10.7",
+]
+
+[[package]]
+name = "sha1"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aacc4cc499359472b4abe1bf11d0b12e688af9a805fa5e3016f9a386dc2d0214"
+dependencies = [
+ "cfg-if",
+ "cpufeatures 0.3.1",
+ "digest 0.11.3",
 ]
 
 [[package]]
@@ -6815,6 +6828,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "tokio-tungstenite"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "17a073bfed563fa236697a068031408a93cd9522e08abf9933ead3e73411bd71"
+dependencies = [
+ "futures-util",
+ "log",
+ "rustls",
+ "rustls-pki-types",
+ "tokio",
+ "tokio-rustls",
+ "tungstenite",
+ "webpki-roots 0.26.11",
+]
+
+[[package]]
 name = "tokio-util"
 version = "0.7.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7003,6 +7032,24 @@ name = "try-lock"
 version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
+
+[[package]]
+name = "tungstenite"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e48ac77174b19c110a50ab2128b24215ac9cb40e0e12e093fb602d175c569d22"
+dependencies = [
+ "bytes",
+ "data-encoding",
+ "http",
+ "httparse",
+ "log",
+ "rand 0.10.4",
+ "rustls",
+ "rustls-pki-types",
+ "sha1 0.11.0",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "typed-path"
@@ -7523,6 +7570,24 @@ name = "webpki-root-certs"
 version = "1.0.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "293198dcebfb821155b5092ab94b5a82ff180eddd7241df3bd6e66a4ffd1a585"
+dependencies = [
+ "rustls-pki-types",
+]
+
+[[package]]
+name = "webpki-roots"
+version = "0.26.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "521bc38abb08001b01866da9f51eb7c5d647a19260e00054a8c7fd5f9e57f7a9"
+dependencies = [
+ "webpki-roots 1.0.12",
+]
+
+[[package]]
+name = "webpki-roots"
+version = "1.0.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7265c9301c16a8711c992c2d8da90ee77ef54b1ed51482d6dfeb00dc756b1297"
 dependencies = [
  "rustls-pki-types",
 ]
@@ -8208,10 +8273,11 @@ dependencies = [
 
 [[package]]
 name = "yorin-account"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
+ "md-5",
  "qrcode",
  "serde",
  "serde_json",
@@ -8225,7 +8291,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-aidoku"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -8247,7 +8313,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-backup"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "flate2",
  "serde",
@@ -8258,8 +8324,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "yorin-browser-bridge"
+version = "0.1.17"
+dependencies = [
+ "tauri",
+ "tauri-plugin",
+ "yorin-novel",
+]
+
+[[package]]
 name = "yorin-core"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "chrono",
  "fancy-regex",
@@ -8269,7 +8344,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-db"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "rusqlite",
  "serde",
@@ -8280,8 +8355,9 @@ dependencies = [
 
 [[package]]
 name = "yorin-desktop"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
+ "base64 0.22.1",
  "bytes",
  "chrono",
  "futures-util",
@@ -8308,10 +8384,13 @@ dependencies = [
  "tauri-specta",
  "thiserror 2.0.21",
  "tokio",
+ "tokio-tungstenite",
+ "tracing",
  "url",
  "yorin-account",
  "yorin-aidoku",
  "yorin-backup",
+ "yorin-browser-bridge",
  "yorin-core",
  "yorin-db",
  "yorin-downloads",
@@ -8321,6 +8400,7 @@ dependencies = [
  "yorin-media-core",
  "yorin-media-src",
  "yorin-net",
+ "yorin-novel",
  "yorin-nuvio",
  "yorin-player",
  "yorin-shares",
@@ -8335,7 +8415,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-downloads"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "bytes",
  "futures-util",
@@ -8352,7 +8432,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-html"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "fancy-regex",
  "html5ever",
@@ -8363,7 +8443,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-jellyfin"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "md-5",
  "serde",
@@ -8374,7 +8454,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-js"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -8392,7 +8472,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-media-core"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "serde",
  "serde_json",
@@ -8402,7 +8482,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-media-src"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "aes",
  "base64 0.22.1",
@@ -8424,7 +8504,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-net"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -8441,8 +8521,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "yorin-novel"
+version = "0.1.17"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "encoding_rs",
+ "futures-util",
+ "getrandom 0.3.4",
+ "md-5",
+ "quick-xml 0.42.0",
+ "rquickjs",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 2.0.21",
+ "tokio",
+ "url",
+ "yorin-core",
+ "yorin-db",
+ "yorin-net",
+ "zip",
+]
+
+[[package]]
 name = "yorin-nuvio"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "base64 0.22.1",
  "futures-util",
@@ -8461,7 +8565,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-player"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "libloading 0.9.1",
  "objc2",
@@ -8481,7 +8585,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-shares"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "base64 0.22.1",
  "md-5",
@@ -8493,7 +8597,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-stremio"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "futures-util",
  "md-5",
@@ -8507,7 +8611,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-suwayomi"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "base64 0.22.1",
  "serde",
@@ -8518,7 +8622,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-sync"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "flate2",
  "serde",
@@ -8529,7 +8633,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-torbox"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "serde",
  "serde_json",
@@ -8539,7 +8643,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-torrent"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "anyhow",
  "libc",
@@ -8552,7 +8656,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-track"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
@@ -8597,7 +8701,7 @@ dependencies = [
  "rand 0.8.8",
  "serde",
  "serde_repr",
- "sha1",
+ "sha1 0.10.7",
  "static_assertions",
  "tracing",
  "uds_windows",

@@ -110,9 +110,12 @@ fn watch<R: Runtime>(app: &AppHandle<R>) {
 pub fn start<R: Runtime>(app: AppHandle<R>) {
     let s = Arc::new(SyncService::default());
     app.manage(s.clone());
-    watch(&app);
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(Duration::from_secs(5)).await;
+        // The folder may be on a cloud or network drive: watching it (creating its directory) stays off `setup`.
+        let watched = app.clone();
+        let _ = tauri::async_runtime::spawn_blocking(move || watch(&watched)).await;
+        // A full snapshot and merge of the folder: after the first screen is up and used, not with it.
+        tokio::time::sleep(Duration::from_secs(10)).await;
         loop {
             let _ = run_once(&app).await;
             // Every five minutes, or a few seconds after a nudge (more nudges in that window fold into one pass).

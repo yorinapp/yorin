@@ -85,6 +85,7 @@ object BrowseSection {
             SHELVES, ALL_SOURCES,
         )
         MediaMode.MOVIES_TV -> listOf(CONTINUE, PINNED_SOURCES, "recommended", SHELVES, "genres", ALL_SOURCES)
+        MediaMode.NOVELS -> listOf(ALL_SOURCES)
     }
 
     /** Ids older layouts stored that mean something else now. */
@@ -99,6 +100,7 @@ val MediaMode.layoutKey: String
         MediaMode.MANGA -> "manga"
         MediaMode.ANIME -> "anime"
         MediaMode.MOVIES_TV -> "moviesTV"
+        MediaMode.NOVELS -> "novels"
     }
 
 /**

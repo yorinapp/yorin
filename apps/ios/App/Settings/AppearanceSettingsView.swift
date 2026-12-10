@@ -31,10 +31,13 @@ struct AppearanceSettingsView: View {
                 Text("Pure black saves battery on OLED screens.")
             }
             .themedRows()
-            Section {
-                AppIconPicker()
+            // Yorin Nightly has its one icon, no alternates.
+            if !Brand.isNightly {
+                Section {
+                    AppIconPicker()
+                }
+                .themedRows()
             }
-            .themedRows()
         }
         .navigationTitle("Appearance")
         .navigationBarTitleDisplayMode(.inline)
@@ -151,6 +154,9 @@ struct AboutView: View {
                     }
                     Text(Brand.tagline).font(.subheadline.italic()).foregroundStyle(.secondary)
                     Text("Version \(Bundle.main.versionWithBuild)").font(.footnote).foregroundStyle(.tertiary)
+                    if let label = Brand.nightlyLabel {
+                        Text("Nightly \(label)").font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+                    }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
@@ -175,6 +181,14 @@ struct AboutView: View {
                     color: .blue,
                     url: "https://yorin.app/#faq"
                 )
+                if Brand.isNightly {
+                    link(
+                        "Report a nightly bug",
+                        systemImage: "ladybug.fill",
+                        color: .orange,
+                        url: Brand.nightlyBugReport.absoluteString
+                    )
+                }
             } footer: {
                 Text(
                     "A personal iOS port of TachiyomiJ2K. Not affiliated with Tachiyomi, Mihon, TachiyomiJ2K, "

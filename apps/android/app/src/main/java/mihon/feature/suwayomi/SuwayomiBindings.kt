@@ -43,6 +43,8 @@ object SuwayomiBindings {
 
             override fun remove(serverId: Long) = store.edit { remove(key(serverId)) }
         }
-        return SuwayomiServers(OkHttpMediaHttp(network.client), network.client, storage, passwords)
+        // The client is built on first use: its platform setup took the main thread's launch time
+        val client = lazy { network.client }
+        return SuwayomiServers(OkHttpMediaHttp(client), client, storage, passwords)
     }
 }

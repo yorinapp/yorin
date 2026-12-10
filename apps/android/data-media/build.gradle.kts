@@ -9,6 +9,16 @@ plugins {
 android {
     namespace = "shiori.data.media"
 
+    testOptions {
+        unitTests.all {
+            // contracts/fixtures/folder-sync, shared with iOS and desktop
+            it.systemProperty(
+                "yorin.sync.fixtures",
+                rootDir.resolve("../../contracts/fixtures/folder-sync").canonicalPath,
+            )
+        }
+    }
+
     sqldelight {
         databases {
             // Its own file, so upstream migrations of the manga database never collide with media ones
@@ -25,6 +35,7 @@ android {
 
 dependencies {
     implementation(projects.domain)
+    implementation(projects.featureSync)
     implementation(projects.core.metro)
 
     implementation(libs.metro.runtime)

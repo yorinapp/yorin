@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Verifies 20261203000003_progress_packed.sql on a throwaway postgres:17 (data on tmpfs, container removed at the
+# Verifies 20261203000003_progress_packed.sql and the later migrations on a throwaway postgres:17 (data on tmpfs, container removed at the
 # end). Usage: backend/yorin/tests/run.sh   (needs Docker; ~4 minutes)
 set -euo pipefail
 export PATH=/Applications/Docker.app/Contents/Resources/bin:/opt/homebrew/bin:$PATH
@@ -74,4 +74,14 @@ psql -d new < $HERE/packed_test.sql 2>&1 | sed 's/^psql:<stdin>:[0-9]*: //'
 echo "== after-verify: drop the backup"
 psql -d new -q < $HERE/../supabase/after-verify/drop_progress_backup.sql
 psql -d new -Atc "select 'ok: backup dropped: ' || (to_regclass('public.progress_v1_backup') is null)"
+echo "== later migrations, then now_playing_test.sql (Continue on)"
+for f in $MIG/*.sql; do
+  [[ ${f:t} > $PACKED ]] || continue
+  sed 's/^create extension if not exists pg_cron.*$//' $f | psql -d new -q > /dev/null
+done
+psql -d new < $HERE/now_playing_test.sql 2>&1 | sed 's/^psql:<stdin>:[0-9]*: //'
+echo "== setup_test.sql (setup sync, with setup-merge-cases.json)"
+psql -d new -v cases="$(cat $ROOT/contracts/fixtures/sync/setup-merge-cases.json)" < $HERE/setup_test.sql 2>&1 \
+  | sed 's/^psql:<stdin>:[0-9]*: //'
+
 echo "== all checks passed"

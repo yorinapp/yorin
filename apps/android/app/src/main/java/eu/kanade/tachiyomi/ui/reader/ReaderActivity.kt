@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.AlertDialog
@@ -76,11 +77,19 @@ import eu.kanade.presentation.reader.ReaderNavigationOverlayState
 import eu.kanade.presentation.reader.ReaderPageActionsDialog
 import eu.kanade.presentation.reader.ReaderPageIndicator
 import eu.kanade.presentation.reader.ReadingModeSelectDialog
+import eu.kanade.presentation.reader.appbars.MinimalExtraButton
 import eu.kanade.presentation.reader.appbars.ReaderAppBars
+import eu.kanade.presentation.reader.appbars.ReaderMinimalBars
+import eu.kanade.presentation.reader.appbars.ReaderPagePill
+import eu.kanade.presentation.reader.appbars.icon
+import eu.kanade.presentation.reader.appbars.label
+import eu.kanade.presentation.reader.appbars.shortcut
 import eu.kanade.presentation.reader.capture.LongCaptureScreen
 import eu.kanade.presentation.reader.capture.StyledShotDialog
 import eu.kanade.presentation.reader.components.ChapterNavigatorType
+import eu.kanade.presentation.reader.settings.READER_INTERFACE_PAGE
 import eu.kanade.presentation.reader.settings.ReaderSettingsDialog
+import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
@@ -100,10 +109,19 @@ import eu.kanade.tachiyomi.ui.reader.capture.StripSelection
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
+import eu.kanade.tachiyomi.ui.reader.setting.MinimalAction
+import eu.kanade.tachiyomi.ui.reader.setting.MinimalActions
+import eu.kanade.tachiyomi.ui.reader.setting.MinimalButtonsSide
+import eu.kanade.tachiyomi.ui.reader.setting.MinimalSliderPlacement
+import eu.kanade.tachiyomi.ui.reader.setting.MinimalSliderSide
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderShortcut
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderShortcuts
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderStyle
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
+import eu.kanade.tachiyomi.ui.reader.setting.ShortcutAssignments
 import eu.kanade.tachiyomi.ui.reader.viewer.LocalPageColorFilter
 import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
 import eu.kanade.tachiyomi.ui.reader.viewer.ViewerNavigation.Action
@@ -138,8 +156,9 @@ import mihon.feature.friends.cards.CardRepository
 import mihon.feature.friends.cards.CardSeriesContext
 import mihon.feature.friends.data.FriendsRepository
 import mihon.feature.friends.domain.LeagueHashing
+import mihon.feature.habits.ChapterOutcome
 import mihon.feature.habits.HabitsPreferences
-import mihon.feature.habits.ReadingDays
+import mihon.feature.habits.ReadingLockGate
 import mihon.feature.habits.ReadingTimeTracker
 import mihon.feature.readerextras.ReaderExtrasHost
 import mihon.feature.readerextras.ReaderExtrasViewModel
@@ -256,6 +275,7 @@ class ReaderActivity : BaseActivity() {
             val state by viewModel.state.collectAsState()
             val general by settingsViewModel.general.collectAsState()
             val showPageNumber by readerPreferences.showPageNumber.collectAsState()
+            val showPagePill by readerPreferences.showPagePill.collectAsState()
             val flashOnPageChange by readerPreferences.flashOnPageChange.collectAsState()
             val colorOverlayEnabled by readerPreferences.colorFilter.collectAsState()
             val colorOverlay by readerPreferences.colorFilterValue.collectAsState()
@@ -308,7 +328,22 @@ class ReaderActivity : BaseActivity() {
                     colorBlendMode = colorOverlayBlendMode,
                 )
 
-                if (!state.menuVisible && showPageNumber) {
+                if (ReaderShortcuts.pagePillVisible(
+                        state.menuVisible,
+                        showPagePill,
+                        state.currentPage,
+                        state.totalPages,
+                    )
+                ) {
+                    ReaderPagePill(
+                        currentPage = state.currentPage,
+                        totalPages = state.totalPages,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(bottom = 6.dp),
+                    )
+                } else if (!state.menuVisible && showPageNumber && !showPagePill) {
                     ReaderPageIndicator(
                         currentPage = state.currentPage,
                         totalPages = state.totalPages,
@@ -343,6 +378,8 @@ class ReaderActivity : BaseActivity() {
                 },
             )
 
+            ReadingLockGate(chapterKey = state.currentChapter?.chapter?.id, onClose = ::finish)
+
             if (state.isLoadingAdjacentChapter) {
                 AlertDialog(
                     onDismissRequest = {},
@@ -363,6 +400,7 @@ class ReaderActivity : BaseActivity() {
             when (val dialog = state.dialog) {
                 is ReaderViewModel.Dialog.Settings -> {
                     ReaderSettingsDialog(
+                        initialPage = dialog.page,
                         onDismissRequest = onDismissRequest,
                         onShowMenus = { setMenuVisibility(true) },
                         onHideMenus = { setMenuVisibility(false) },
@@ -480,7 +518,7 @@ class ReaderActivity : BaseActivity() {
                         onSetAsCoverResult(event.result)
                     }
                     is ReaderViewModel.Event.ChapterFinished -> {
-                        onChapterFinished(event.today, event.goal)
+                        onChapterFinished(event.outcome)
                     }
                 }
             }
@@ -538,9 +576,8 @@ class ReaderActivity : BaseActivity() {
     }
 
     /** "Chapter 7 today · 3 left to goal", with a success haptic when it reaches the goal. */
-    private fun onChapterFinished(today: Int, goal: Int?) {
-        val left = ReadingDays.goalLeft(today, goal)
-        if (goal != null && today == goal) {
+    private fun onChapterFinished(outcome: ChapterOutcome) {
+        if (outcome.goalReached) {
             window.decorView.performHapticFeedback(
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     HapticFeedbackConstants.CONFIRM
@@ -549,13 +586,14 @@ class ReaderActivity : BaseActivity() {
                 },
             )
         }
-        if (!habitsPreferences.chapterToast.get()) return
+        outcome.nudge?.let(extrasViewModel::showNudge)
+        if (!habitsPreferences.chapterToast.get() || !habitsPreferences.dailyGoalEnabled.get()) return
         val text = listOfNotNull(
-            stringResource(MR.strings.habits_toast_today, today),
-            when (left) {
+            stringResource(MR.strings.habits_toast_today, outcome.today),
+            when (outcome.left) {
                 null -> null
                 0 -> stringResource(MR.strings.habits_toast_goal_done)
-                else -> stringResource(MR.strings.habits_toast_left, left)
+                else -> stringResource(MR.strings.habits_toast_left, outcome.left)
             },
         )
             .joinToString(" · ")
@@ -689,6 +727,175 @@ class ReaderActivity : BaseActivity() {
 
     @Composable
     fun AppBars(state: ReaderViewModel.State) {
+        val style by readerPreferences.readerStyle.collectAsState()
+        if (style == ReaderStyle.MINIMAL) {
+            MinimalBars(state)
+        } else {
+            RegularBars(state)
+        }
+    }
+
+    @Composable
+    private fun MinimalBars(state: ReaderViewModel.State) {
+        val showSlider by readerPreferences.showPageSlider.collectAsState()
+        val showChapterButtons by readerPreferences.showChapterButtons.collectAsState()
+        val buttonIds by readerPreferences.minimalButtons.collectAsState()
+        val sliderSide by readerPreferences.minimalSliderSide.collectAsState()
+        val sliderPlacement by readerPreferences.minimalSliderPlacement.collectAsState()
+        val buttonsSide by readerPreferences.minimalButtonsSide.collectAsState()
+        val longPress by readerPreferences.shortcutLongPress.collectAsState()
+        val doubleTap by readerPreferences.shortcutDoubleTap.collectAsState()
+        val swipeRight by readerPreferences.shortcutSwipeRight.collectAsState()
+        val swipeLeft by readerPreferences.shortcutSwipeLeft.collectAsState()
+        val autoScrolling by autoScroll.running.collectAsState()
+        val viewer by viewerFlow.collectAsState()
+        val canAutoScroll = viewer is AutoScrollTarget || viewer is AutoPageTarget
+        val pace by paceViewModel.pace.collectAsState()
+        val timeLeft = pace?.let { timeLeftLabel(it, state.totalPages - state.currentPage + 1) }
+        val orientation = ReaderOrientation.fromPreference(viewModel.getMangaOrientation(resolveDefault = false))
+        val cropPaged by readerPreferences.cropBorders.collectAsState()
+        val cropWebtoon by readerPreferences.cropBordersWebtoon.collectAsState()
+        val cropOn = if (ReadingMode.isPagerType(viewModel.getMangaReadingMode())) cropPaged else cropWebtoon
+        val extraButtons = MinimalActions.parse(buttonIds).mapNotNull { action ->
+            val shortcut = action.shortcut()
+            val hasPage = state.totalPages > 0
+            val applies = when (shortcut) {
+                ReaderShortcut.LONG_SCREENSHOT -> isLongStrip() && hasPage
+                ReaderShortcut.AUTO_SCROLL -> canAutoScroll
+                ReaderShortcut.BOOKMARK_PAGE, ReaderShortcut.SHARE_PAGE, ReaderShortcut.SAVE_PAGE,
+                ReaderShortcut.STYLED_SCREENSHOT,
+                -> hasPage
+                else -> true
+            }
+            if (!applies) return@mapNotNull null
+            val bookmarked = state.bookmarked
+            MinimalExtraButton(
+                icon = action.icon(
+                    orientation,
+                    on = when (action) {
+                        MinimalAction.CROP_BORDERS -> cropOn
+                        MinimalAction.BOOKMARK_CHAPTER -> bookmarked
+                        else -> autoScrolling
+                    },
+                ),
+                description = action.label(bookmarked),
+                highlighted = when (action) {
+                    MinimalAction.CROP_BORDERS -> cropOn
+                    MinimalAction.BOOKMARK_CHAPTER -> bookmarked
+                    MinimalAction.AUTO_SCROLL -> autoScrolling
+                    else -> false
+                },
+                enabled = state.currentChapter != null,
+                onClick = { runMinimalAction(action, state.bookmarked) },
+            )
+        }
+        val chapterTitle = state.currentChapter?.chapter?.let { chapter ->
+            val number = if (chapter.isRecognizedNumber) "Ch. ${formatChapterNumber(chapter.chapterNumber)} · " else ""
+            number + chapter.name
+        }
+
+        ReaderMinimalBars(
+            visible = state.menuVisible,
+            mangaTitle = state.manga?.title?.let { displayTitle(it, TitleKind.MANGA) },
+            chapterTitle = listOfNotNull(chapterTitle, timeLeft).joinToString(" · "),
+            navigateUp = onBackPressedDispatcher::onBackPressed,
+            onChapterInfo = ::openMangaScreen,
+            onClickSettings = viewModel::openSettingsDialog,
+            extraButtons = extraButtons,
+            sliderSide = MinimalSliderSide.fromKey(sliderSide),
+            sliderPlacement = MinimalSliderPlacement.fromKey(sliderPlacement),
+            buttonsSide = MinimalButtonsSide.resolve(buttonsSide, MinimalSliderSide.fromKey(sliderSide)),
+            rightToLeft = ReadingMode.fromPreference(viewModel.getMangaReadingMode()) == ReadingMode.RIGHT_TO_LEFT,
+            showSlider = showSlider,
+            showChapterButtons = showChapterButtons,
+            currentPage = state.currentPage,
+            totalPages = state.totalPages,
+            onPageIndexChange = {
+                isScrollingThroughPages = true
+                moveToPageIndex(it)
+            },
+            onPageIndexChangeFinished = { isScrollingThroughPages = false },
+            onNextChapter = ::loadNextChapter,
+            enabledNext = state.viewerChapters?.nextChapter != null,
+            onPreviousChapter = ::loadPreviousChapter,
+            enabledPrevious = state.viewerChapters?.prevChapter != null,
+            assignments = ShortcutAssignments(longPress, doubleTap, swipeRight, swipeLeft),
+            menuItems = ReaderShortcuts.menu(isLongStrip(), canAutoScroll),
+            onShortcut = ::runShortcut,
+            onEditShortcuts = { viewModel.openSettingsDialog(READER_INTERFACE_PAGE) },
+        )
+    }
+
+    /** Runs a button under Settings of the Minimal style. */
+    private fun runMinimalAction(action: MinimalAction, bookmarked: Boolean) {
+        when (action) {
+            MinimalAction.ROTATION_LOCK -> viewModel.openOrientationModeSelectDialog()
+            MinimalAction.CROP_BORDERS -> runShortcut(ReaderShortcut.CROP_BORDERS)
+            MinimalAction.BOOKMARK_CHAPTER -> {
+                viewModel.toggleChapterBookmark()
+                menuToggleToast?.cancel()
+                menuToggleToast =
+                    toast(if (bookmarked) MR.strings.action_remove_bookmark else MR.strings.action_bookmark)
+            }
+            else -> action.shortcut()?.let(::runShortcut)
+        }
+    }
+
+    /** Runs a shortcut of the Minimal style's button, from its menu or one of its gestures. */
+    private fun runShortcut(shortcut: ReaderShortcut) {
+        val state = viewModel.state.value
+        val page = state.currentChapter?.pages?.getOrNull(state.currentPage - 1)
+        when (shortcut) {
+            ReaderShortcut.NONE -> Unit
+            ReaderShortcut.STYLED_SCREENSHOT -> {
+                hideMenu()
+                captureViewModel.styleVisible(null, viewer?.visibleSelection(), isLongStrip())
+            }
+            ReaderShortcut.LONG_SCREENSHOT -> {
+                hideMenu()
+                captureViewModel.startLongCapture(null, viewer?.visibleSelection(), isLongStrip())
+            }
+            ReaderShortcut.BOOKMARK_PAGE -> {
+                val manga = state.manga ?: return
+                val chapter = state.currentChapter?.chapter ?: return
+                extrasViewModel.showBookmark(manga, chapter, (state.currentPage - 1).coerceAtLeast(0))
+            }
+            ReaderShortcut.AUTO_SCROLL -> if (viewer is AutoScrollTarget || viewer is AutoPageTarget) toggleAutoScroll()
+            ReaderShortcut.SAVE_PAGE -> if (page != null) {
+                viewModel.openPageDialog(page)
+                viewModel.saveImage()
+                viewModel.closeDialog()
+            }
+            ReaderShortcut.SHARE_PAGE -> if (page != null) {
+                viewModel.openPageDialog(page)
+                viewModel.shareImage(copyToClipboard = false)
+                viewModel.closeDialog()
+            }
+            ReaderShortcut.CHAPTERS -> openMangaScreen()
+            ReaderShortcut.READING_MODE -> viewModel.openReadingModeSelectDialog()
+            ReaderShortcut.SLEEP_TIMER -> state.currentChapter?.chapter?.let { extrasViewModel.showSleepTimer(it.id) }
+            ReaderShortcut.NEXT_CHAPTER -> loadNextChapter()
+            ReaderShortcut.PREVIOUS_CHAPTER -> loadPreviousChapter()
+            ReaderShortcut.CROP_BORDERS -> {
+                val enabled = viewModel.toggleCropBorders()
+                menuToggleToast?.cancel()
+                menuToggleToast = toast(if (enabled) MR.strings.on else MR.strings.off)
+            }
+        }
+    }
+
+    /** Called from the viewers when a finger drags over the page: the controls step aside. */
+    fun onViewerDrag() {
+        val state = viewModel.state.value
+        if (ReaderShortcuts.hidesOnDrag(state.menuVisible, readerPreferences.hideControlsOnScroll.get())) hideMenu()
+    }
+
+    @Composable
+    private fun RegularBars(state: ReaderViewModel.State) {
+        val showSlider by readerPreferences.showPageSlider.collectAsState()
+        val showChapterButtons by readerPreferences.showChapterButtons.collectAsState()
+        val showRotationLock by readerPreferences.showRotationLock.collectAsState()
+        val showCrop by readerPreferences.showCropButton.collectAsState()
         val isHttpSource = state.source is HttpSource
         val readingMode = ReadingMode.fromPreference(viewModel.getMangaReadingMode())
 
@@ -778,6 +985,10 @@ class ReaderActivity : BaseActivity() {
             },
             autoScrolling = autoScrolling.takeIf { viewer is AutoScrollTarget || viewer is AutoPageTarget },
             onToggleAutoScroll = ::toggleAutoScroll,
+            showSlider = showSlider,
+            showChapterButtons = showChapterButtons,
+            showRotationLock = showRotationLock,
+            showCrop = showCrop,
             onMakeCard = captureViewModel.cardMaker?.let {
                 {
                     hideMenu()

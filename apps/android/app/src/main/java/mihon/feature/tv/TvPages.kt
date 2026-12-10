@@ -41,6 +41,9 @@ import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
+import mihon.feature.account.continueon.MissingSource
+import mihon.feature.account.continueon.TvMissingSourcePanel
+import mihon.feature.account.continueon.rememberTvContinueOnRow
 import mihon.feature.account.rememberTvFriendsRow
 import mihon.feature.media.discover.CatalogMedia
 import mihon.feature.media.discover.DiscoverRow
@@ -320,6 +323,8 @@ fun TvHomePage() {
     val recs = if (moviesOn) recommendations() else emptyList()
     val anilist = anilistTitles()
     val fromFriends = rememberTvFriendsRow()
+    var missingSource by remember { mutableStateOf<MissingSource?>(null) }
+    val continueOn = rememberTvContinueOnRow { missingSource = it }
     val continueLabel = stringResource(MR.strings.media_continue_watching)
     val featuredLabel = stringResource(MR.strings.discover_row_featured)
     val trendingLabel = stringResource(MR.strings.discover_row_trending)
@@ -334,6 +339,7 @@ fun TvHomePage() {
             anime?.featured?.readyOrEmpty().orEmpty().take(3).map { items.catalog(it, trendingLabel) },
         )
     val rows = listOfNotNull(
+        continueOn,
         TvRowData("continue", continueLabel, continuing.map(items::continuing), wide = true),
         fromFriends,
         if (animeOn) {
@@ -370,6 +376,7 @@ fun TvHomePage() {
             ?.row(TvRow.TOP_MOVIES.id, stringResource(MR.strings.tv_row_top_movies)) { items.stremio(it) },
     )
     TvBrowse(hero = hero, rows = rows)
+    missingSource?.let { TvMissingSourcePanel(it) { missingSource = null } }
 }
 
 /** One row per library category (Watching, Plan to watch, …), most recently watched first. */

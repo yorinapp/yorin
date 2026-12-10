@@ -14,7 +14,7 @@ export function statusIcon(label: string): string {
 /** Trakt and Simkl keep no start or finish dates (iOS hides them too). */
 export const keepsDates = (t: TrackerId) => t !== 'trakt' && t !== 'simkl';
 
-export const unitFor = (kind: TrackKind) => (kind === 'manga' ? 'chapters' : 'episodes');
+export const unitFor = (kind: TrackKind) => (kind === 'manga' || kind === 'novel' ? 'chapters' : 'episodes');
 
 /** The big number on the stepper: `12`, `S2 · E5` for TV, `Not started`. */
 export function progressMain(kind: TrackKind, progress: number): string {
@@ -64,4 +64,12 @@ export function orList(names: string[]): string {
 }
 
 export const kindNoun = (kind: TrackKind) =>
-  kind === 'manga' ? 'manga' : kind === 'anime' ? 'anime' : kind === 'movie' ? 'movie' : 'show';
+  kind === 'manga'
+    ? 'manga'
+    : kind === 'novel'
+      ? 'book'
+      : kind === 'anime'
+        ? 'anime'
+        : kind === 'movie'
+          ? 'movie'
+          : 'show';

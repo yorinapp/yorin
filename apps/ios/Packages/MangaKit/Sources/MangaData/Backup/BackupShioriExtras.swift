@@ -9,21 +9,25 @@ public struct ShioriExtras: Equatable, Sendable {
     public var mediaSourceRepos: [BackupMediaSourceRepo] = []
     /// Media (watching) settings, by preference key.
     public var settings: [BackupSetting] = []
+    /// LNReader plugin repos (field 6), never mixed into `mediaSourceRepos`.
+    public var novelRepos: [BackupNovelSourceRepo] = []
 
     public static let iosAppID = "shiori-ios"
 
     public init(
         stremioAddons: [BackupStremioAddon] = [],
         mediaSourceRepos: [BackupMediaSourceRepo] = [],
-        settings: [BackupSetting] = []
+        settings: [BackupSetting] = [],
+        novelRepos: [BackupNovelSourceRepo] = []
     ) {
         self.stremioAddons = stremioAddons
         self.mediaSourceRepos = mediaSourceRepos
         self.settings = settings
+        self.novelRepos = novelRepos
     }
 
     public var isEmpty: Bool {
-        stremioAddons.isEmpty && mediaSourceRepos.isEmpty && settings.isEmpty
+        stremioAddons.isEmpty && mediaSourceRepos.isEmpty && settings.isEmpty && novelRepos.isEmpty
     }
 
     init(protobuf data: Data) throws {
@@ -38,6 +42,7 @@ public struct ShioriExtras: Equatable, Sendable {
             case Field.stremioAddons: try stremioAddons.append(BackupStremioAddon(protobuf: value.data))
             case Field.mediaSourceRepos: try mediaSourceRepos.append(BackupMediaSourceRepo(protobuf: value.data))
             case Field.settings: try settings.append(BackupSetting(protobuf: value.data))
+            case Field.novelRepos: try novelRepos.append(BackupNovelSourceRepo(protobuf: value.data))
             default: break
             }
         }
@@ -56,6 +61,9 @@ public struct ShioriExtras: Equatable, Sendable {
         }
         for setting in settings {
             writer.bytes(Field.settings, setting.protobuf())
+        }
+        for repo in novelRepos {
+            writer.bytes(Field.novelRepos, repo.protobuf())
         }
         return writer.data
     }

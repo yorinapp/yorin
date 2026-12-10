@@ -29,7 +29,7 @@ object StremioBindings {
         network: NetworkHelper,
         @IsDebugBuild isDebugBuild: Boolean,
     ): StremioClient {
-        val http = OkHttpMediaHttp(network.client)
+        val http = OkHttpMediaHttp(network)
         return StremioClient(
             http = if (isDebugBuild) StremioFixtureAddon.wrap(http) else http,
             cache = FileCatalogCache(File(context.cacheDir, "stremio")),
@@ -77,10 +77,10 @@ object StremioBindings {
     @Provides
     @SingleIn(AppScope::class)
     fun providesKitsuMappingClient(context: Context, network: NetworkHelper): KitsuMappingClient =
-        KitsuMappingClient(OkHttpMediaHttp(network.client), File(context.cacheDir, "kitsu-mappings"))
+        KitsuMappingClient(OkHttpMediaHttp(network), File(context.cacheDir, "kitsu-mappings"))
 
     @Provides
     @SingleIn(AppScope::class)
     fun providesAnimeDetector(context: Context, network: NetworkHelper): AnimeDetector =
-        AnimeDetector(OkHttpMediaHttp(network.client), File(context.cacheDir, "anime-detect"))
+        AnimeDetector(OkHttpMediaHttp(network), File(context.cacheDir, "anime-detect"))
 }

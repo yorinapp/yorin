@@ -1,0 +1,13 @@
+<html><head><title>Chapter</title><style>p{color:red}</style><script>alert(1)</script></head>
+<body onload="x()">
+<!-- a comment -->
+<script>document.write('x')</script>
+<style>.x{}</style>
+<p onclick="evil()" style="color:red" class="x" id="p1">Visible text<script>bad()</script> stays.</p>
+<noscript><p>No script text</p></noscript>
+<iframe><p>in frame</p></iframe>
+<form action="/go"><p>Form text</p><input value="x"><button>Go</button></form>
+<svg><text>svg text</text></svg>
+<p><a href="javascript:alert(1)">bad link</a> and <a href="https://elsewhere.example/a?b=1&c=2">outside</a> and <a href="ch2.xhtml#n1">inside</a> and <a href="mailto:a@b.example">mail</a>.</p>
+<p><button>Click</button><input type="text" value="hidden">after controls</p>
+</body></html>

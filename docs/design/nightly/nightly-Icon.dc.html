@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Yorin Nightly icon options</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FFC27A}a:hover{color:#ffd7a6}
+</style>
+</helmet>
+<div style="width:1100px;height:720px;overflow:hidden;background:#F3EAD3;color:#0F1030;font-family:Inter,system-ui,sans-serif;padding:36px 40px;box-sizing:border-box">
+  <div style="font-size:28px;font-weight:800">Yorin Nightly: app icon</div>
+  <div style="font-size:15px;color:#4a4a63;margin-top:6px;max-width:760px;line-height:1.45">The beta build installs next to the regular app, so the icon must be told apart at a glance on a home screen, a dock and an Android TV row, even at 40 px. Name under the icon: <b>Yorin Nightly</b>.</div>
+
+  <div style="display:flex;gap:28px;margin-top:30px">
+    <div style="width:230px">
+      <div style="font-size:12px;font-weight:700;letter-spacing:.06em;color:#6a6a80">TODAY</div>
+      <div style="margin-top:12px;width:180px;height:180px;border-radius:40px;overflow:hidden;background:url(./assets/yorin-icon.png) center/cover"></div>
+      <div style="font-size:14px;font-weight:600;margin-top:12px">Yorin</div>
+    </div>
+
+    <sc-for list="{{opts}}" as="o" hint-placeholder-count="3">
+      <div style="width:230px">
+        <div style="font-size:12px;font-weight:700;letter-spacing:.06em;color:{{o.tagColor}}">{{o.tag}}</div>
+        <div style="margin-top:12px;width:180px;height:180px;border-radius:40px;overflow:hidden;position:relative;background:url(./assets/yorin-icon.png) center/cover;filter:{{o.filter}}">
+          <sc-if value="{{o.ribbon}}" hint-placeholder-val="{{ true }}">
+            <div style="position:absolute;right:-46px;bottom:26px;width:200px;height:34px;transform:rotate(-45deg);background:repeating-linear-gradient(135deg,#FFC27A 0 14px,#F5A94F 14px 28px);box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;letter-spacing:.12em;color:#1A1208">NIGHTLY</div>
+          </sc-if>
+          <sc-if value="{{o.band}}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;left:0;right:0;bottom:0;height:40px;background:#FFC27A;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;letter-spacing:.14em;color:#1A1208">NIGHTLY</div>
+          </sc-if>
+          <sc-if value="{{o.chip}}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;left:18px;bottom:18px;width:48px;height:48px;border-radius:24px;background:#FFC27A;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;color:#1A1208">β</div>
+          </sc-if>
+        </div>
+        <div style="font-size:14px;font-weight:600;margin-top:12px">Yorin Nightly</div>
+        <div style="font-size:13px;color:#4a4a63;margin-top:6px;line-height:1.45">{{o.note}}</div>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="margin-top:34px;font-size:12px;font-weight:700;letter-spacing:.06em;color:#6a6a80">SMALL SIZES (A, B, C)</div>
+  <div style="display:flex;gap:26px;align-items:flex-end;margin-top:12px">
+    <sc-for list="{{small}}" as="s" hint-placeholder-count="6">
+      <div style="width:{{s.px}};height:{{s.px}};border-radius:{{s.r}};overflow:hidden;position:relative;background:url(./assets/yorin-icon.png) center/cover;filter:{{s.filter}}">
+        <sc-if value="{{s.ribbon}}" hint-placeholder-val="{{ false }}">
+          <div style="position:absolute;right:-30%;bottom:14%;width:120%;height:20%;transform:rotate(-45deg);background:repeating-linear-gradient(135deg,#FFC27A 0 6px,#F5A94F 6px 12px)"></div>
+        </sc-if>
+        <sc-if value="{{s.band}}" hint-placeholder-val="{{ false }}">
+          <div style="position:absolute;left:0;right:0;bottom:0;height:22%;background:#FFC27A"></div>
+        </sc-if>
+        <sc-if value="{{s.chip}}" hint-placeholder-val="{{ false }}">
+          <div style="position:absolute;left:10%;bottom:10%;width:27%;height:27%;border-radius:50%;background:#FFC27A"></div>
+        </sc-if>
+      </div>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":720}}'>
+class Component extends DCLogic {
+renderVals() {
+const none = { ribbon: false, band: false, chip: false, filter: 'none' };
+const A = { ...none, ribbon: true }, B = { ...none, band: true }, C = { ...none, chip: true, filter: 'hue-rotate(-38deg) saturate(1.3)' };
+const s = (o, px, r) => ({ ...o, px, r });
+return {
+opts: [
+{ ...A, tag: 'A · RECOMMENDED', tagColor: '#2F2F8F', note: 'Amber striped corner strip. Reads as "under construction" without hiding the moon; the stripes still show at 40 px.' },
+{ ...B, tag: 'B', tagColor: '#6a6a80', note: 'Amber band along the bottom. Clear, but covers the lower crescent and looks like a label sticker.' },
+{ ...C, tag: 'C', tagColor: '#6a6a80', note: 'Purple night sky with a β badge. Quietest look; easiest to mix up with the regular app at small sizes.' }
+],
+small: [s(A, '60px', '14px'), s(A, '40px', '9px'), s(B, '60px', '14px'), s(B, '40px', '9px'), s(C, '60px', '14px'), s(C, '40px', '9px')]
+};
+}
+}
+</script>
+</body>
+</html>

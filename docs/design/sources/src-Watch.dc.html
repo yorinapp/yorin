@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>iOS sources movies and tv</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FFC27A}a:hover{color:#ffd7a6}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:390px;height:1060px;overflow:hidden;background:#101014;color:#F2F2F5;font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column">
+  <div style="height:54px;flex:none"></div>
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 16px 0">
+    <button aria-label="Back" style="width:40px;height:40px;border-radius:20px;border:0;background:#1f1d26;color:#fff;display:flex;align-items:center;justify-content:center">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <button style="height:36px;border:0;border-radius:18px;background:#FFC27A;color:#1A1208;font-size:14px;font-weight:700;padding:0 14px;display:flex;align-items:center;gap:6px">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add
+    </button>
+  </div>
+  <div style="padding:12px 20px 0">
+    <div style="font-size:32px;font-weight:800;letter-spacing:-.01em">Sources</div>
+  </div>
+  <div style="display:flex;gap:6px;padding:12px 20px 0;overflow:hidden;white-space:nowrap">
+    <span style="flex:none;font-size:13px;font-weight:500;padding:7px 12px;border-radius:16px;background:#1f1d26">All</span>
+    <span style="flex:none;font-size:13px;font-weight:500;padding:7px 12px;border-radius:16px;background:#1f1d26">Manga</span>
+    <span style="flex:none;font-size:13px;font-weight:500;padding:7px 12px;border-radius:16px;background:#1f1d26">Anime</span>
+    <span style="flex:none;font-size:13px;font-weight:600;padding:7px 12px;border-radius:16px;background:#F2F2F5;color:#101014">Movies &amp; TV</span>
+    <span style="flex:none;font-size:13px;font-weight:500;padding:7px 12px;border-radius:16px;background:#1f1d26">Novels</span>
+  </div>
+
+  <div style="margin:16px 16px 0;border-radius:18px;background:#1a1920;padding:14px">
+    <div style="font-size:12px;font-weight:600;letter-spacing:.06em;color:#8e8e96">HOW YOU WATCH</div>
+    <div style="display:flex;align-items:stretch;gap:6px;margin-top:10px">
+      <sc-for list="{{steps}}" as="s" hint-placeholder-count="3">
+        <div style="flex:1;border-radius:12px;background:#26242e;padding:10px">
+          <div style="font-size:11px;font-weight:700;color:{{s.tint}}">{{s.step}}</div>
+          <div style="font-size:13px;font-weight:600;margin-top:4px">{{s.title}}</div>
+          <div style="font-size:11px;color:#A6A6AE;margin-top:3px;line-height:1.35">{{s.detail}}</div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;font-size:13px">
+      <span style="color:#A6A6AE">Stream order: quality first, then your languages</span>
+      <span style="color:#FFC27A;font-weight:600">Change</span>
+    </div>
+  </div>
+
+  <sc-for list="{{groups}}" as="g" hint-placeholder-count="4">
+    <div style="display:flex;flex-direction:column">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;padding:22px 20px 8px">
+        <span style="font-size:12px;font-weight:600;letter-spacing:.06em;color:#8e8e96">{{g.title}}</span>
+        <span style="font-size:12px;color:#8e8e96">{{g.hint}}</span>
+      </div>
+      <div style="margin:0 16px;border-radius:16px;background:#1a1920;overflow:hidden">
+        <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="2">
+          <div style="display:flex;align-items:center;gap:12px;padding:11px 12px 11px 14px;border-bottom:1px solid rgba(255,255,255,.06)">
+            <span style="position:relative;width:40px;height:40px;flex:none;border-radius:11px;background:{{r.color}};color:#fff;font-size:16px;font-weight:800;display:flex;align-items:center;justify-content:center">{{r.mono}}<span style="position:absolute;right:-3px;bottom:-3px;width:12px;height:12px;border-radius:6px;background:{{r.health}};border:2px solid #1a1920"></span></span>
+            <div style="flex:1;min-width:0">
+              <div style="font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.name}}</div>
+              <div style="font-size:12px;color:{{r.metaColor}};margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.meta}}</div>
+            </div>
+            <span style="flex:none;font-size:13px;font-weight:{{r.trailWeight}};color:{{r.trailColor}}">{{r.trail}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1060}}'>
+class Component extends DCLogic {
+renderVals() {
+const ok = '#3ecf8e', warn = '#f5b14c', off = '#5a5864';
+const quiet = { metaColor: '#A6A6AE', trailColor: '#6e6e76', trailWeight: 500 };
+const act = { trailColor: '#FFC27A', trailWeight: 700 };
+return {
+steps: [
+{ step: '1 · FIND', tint: '#8fb3ff', title: 'Catalogs', detail: 'Built-in discovery plus 2 add-ons' },
+{ step: '2 · STREAM', tint: '#FFC27A', title: '9 stream sources', detail: 'Add-ons, providers, plugins' },
+{ step: '3 · BOOST', tint: '#7fe0b4', title: 'TorBox', detail: 'Cached streams start faster' }
+],
+groups: [
+{ title: 'ADD-ONS', hint: 'Stremio-compatible', rows: [
+{ ...quiet, mono: 'S', color: '#2f6b4f', name: 'Example Streams', meta: 'Catalogs and streams · movies, series', health: ok, trail: '›' },
+{ mono: 'P', color: '#6b4fd8', name: 'Private add-on', meta: 'Needs its private link on this device', metaColor: '#FFC27A', health: warn, trail: 'Add link', ...act }
+]},
+{ title: 'PROVIDERS AND PLUGINS', hint: 'Nuvio, SkyStream', rows: [
+{ ...quiet, mono: 'N', color: '#8a5a2b', name: 'Nuvio providers', meta: '6 providers from Example Nuvio repo', health: ok, trail: '6 ›' },
+{ ...quiet, mono: 'K', color: '#2a6f8a', name: 'SkyStream plugins', meta: '3 plugins · 1 update ready', health: ok, trail: '3 ›' }
+]},
+{ title: 'YOUR SERVERS', hint: 'Jellyfin, Emby', rows: [
+{ ...quiet, mono: 'J', color: '#5a4ab0', name: 'Living room', meta: 'Jellyfin · 1,204 movies, 88 shows · signed in', health: ok, trail: '›' },
+{ mono: 'O', color: '#4a5a6b', name: 'Office NAS', meta: "Can't reach it · checked 2 min ago", metaColor: '#FF8A8A', health: '#ff6b6b', trail: 'Retry', ...act }
+]},
+{ title: 'FASTER STREAMS', hint: 'Debrid', rows: [
+{ ...quiet, mono: 'T', color: '#2f6b6b', name: 'TorBox', meta: 'Connected · key stays on this device', health: ok, trail: '›' }
+]}
+]
+};
+}
+}
+</script>
+</body>
+</html>

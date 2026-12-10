@@ -55,7 +55,7 @@ class MediaUpdatesViewModel(
     val refreshing: StateFlow<Boolean> = MediaUpdateJob.isRunning(context)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
-    private val airing = AniListAiring(OkHttpMediaHttp(network.client))
+    private val airing = AniListAiring(OkHttpMediaHttp(network))
 
     init {
         viewModelScope.launch {

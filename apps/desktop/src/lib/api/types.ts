@@ -272,6 +272,7 @@ export interface LocalImportResult {
 /** Errors cross IPC tagged, so a screen can show the right affordance (e.g. the challenge banner). */
 export type ApiError =
   | { kind: 'Challenge'; message: { host: string; url: string } }
+  | { kind: 'Blocked'; message: { host: string; url: string } }
   | { kind: 'Source'; message: string }
   | { kind: 'Timeout'; message: string }
   | { kind: 'Network'; message: string }

@@ -63,11 +63,19 @@ impl SyncFolder {
         self.root.join("media")
     }
 
+    pub fn novels_dir(&self) -> PathBuf {
+        self.root.join("novels")
+    }
+
     pub fn file_name(install_id: &str) -> String {
         format!("{install_id}.{FILE_EXTENSION}")
     }
 
     pub fn media_file_name(install_id: &str) -> String {
+        format!("{install_id}.{MEDIA_FILE_EXTENSION}")
+    }
+
+    pub fn novel_file_name(install_id: &str) -> String {
         format!("{install_id}.{MEDIA_FILE_EXTENSION}")
     }
 
@@ -82,6 +90,14 @@ impl SyncFolder {
 
     pub(crate) fn list_media(&self) -> Result<Listing, SyncError> {
         list(&self.media_dir(), MEDIA_FILE_EXTENSION)
+    }
+
+    pub(crate) fn list_novels(&self) -> Result<Listing, SyncError> {
+        list(&self.novels_dir(), MEDIA_FILE_EXTENSION)
+    }
+
+    pub(crate) fn write_novels(&self, data: &[u8], install_id: &str) -> Result<(), SyncError> {
+        write_atomic(&self.novels_dir(), &Self::novel_file_name(install_id), data)
     }
 
     pub(crate) fn write(&self, data: &[u8], install_id: &str) -> Result<(), SyncError> {
@@ -110,8 +126,13 @@ pub fn forget_device(picked: &Path, install_id: &str, own_install_id: &str) -> R
     let folder = SyncFolder::new(picked);
     let manga = SyncFolder::file_name(install_id);
     let media = SyncFolder::media_file_name(install_id);
+    let novels = SyncFolder::novel_file_name(install_id);
     let mut removed = 0;
-    for (dir, name) in [(folder.devices_dir(), manga), (folder.media_dir(), media)] {
+    for (dir, name) in [
+        (folder.devices_dir(), manga),
+        (folder.media_dir(), media),
+        (folder.novels_dir(), novels),
+    ] {
         for candidate in [dir.join(&name), dir.join(format!(".{name}.icloud"))] {
             match std::fs::remove_file(&candidate) {
                 Ok(()) => removed += 1,

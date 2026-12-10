@@ -1,0 +1,10 @@
+{
+  "name": "novel-runtime",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Host shim that runs LNReader plugins on a bare JS engine",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test harness/*.test.mjs"
+  }
+}

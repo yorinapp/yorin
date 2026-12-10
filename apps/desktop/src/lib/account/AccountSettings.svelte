@@ -14,6 +14,7 @@
   import { ago, platformIcon, platformLabel, prettyCode } from './format';
   import { accountApi } from './index';
   import QrLoginSheet from './QrLoginSheet.svelte';
+  import { setupSummary } from './setup';
   import { account } from './store.svelte';
   import type { Device, Provider } from './types';
 
@@ -53,6 +54,14 @@
   async function setEnabled(on: boolean) {
     account.status =
       (await account.run(() => accountApi.setEnabled(on), "Couldn't change that")) ?? account.status;
+  }
+
+  async function setContinueOnShow(on: boolean) {
+    await account.run(() => accountApi.setContinueOnShow(on), "Couldn't change that");
+  }
+  async function setShareNowPlaying(on: boolean) {
+    await account.run(() => accountApi.setShareNowPlaying(on), "Couldn't change that");
+    await account.refresh();
   }
 
   async function signIn(provider: Provider) {
@@ -168,6 +177,10 @@
     s?.sync.lastSync
       ? `Last time: ${s.sync.lastPushed} sent, ${s.sync.lastPulled} received, ${s.sync.lastApplied} applied here`
       : '',
+  );
+  const setupLine = $derived(setupSummary(account.setup));
+  const needsCount = $derived(
+    (account.setup?.result?.needsYou.length ?? 0) + (account.setup?.result?.failed.length ?? 0),
   );
   const thisDevice = (d: Device) => d.id.toLowerCase() === s?.deviceId.toLowerCase();
 </script>
@@ -354,7 +367,69 @@
         <ListRow title="Last problem" subtitle={s.sync.lastError} icon="alert" color="red" />
       {/if}
     </Group>
+
+    <Group
+      header="Sources and extensions"
+      footer="Repos, extensions, plugins, add-ons, servers and source settings. Sign-ins and keys stay on each device. What this computer can’t run stays in your account for your other devices."
+    >
+      <ListRow
+        title="Sync sources and extensions"
+        subtitle="Set this computer up like your other devices"
+        icon="layers"
+        color="indigo"
+      >
+        {#snippet trailing()}
+          <Toggle
+            label="Sync sources and extensions"
+            checked={account.setup?.enabled ?? true}
+            onchange={(on) => void account.setSetupEnabled(on)}
+          />
+        {/snippet}
+      </ListRow>
+      {#if account.setup?.enabled !== false}
+        <ListRow
+          title="Set up from your account"
+          subtitle={setupLine}
+          icon="check-circle"
+          color="green"
+          chevron
+          onclick={() => (account.setupOpen = true)}
+        >
+          {#snippet trailing()}
+            {#if needsCount}<span class="needs tabular">{needsCount} need you</span>{/if}
+          {/snippet}
+        </ListRow>
+      {/if}
+    </Group>
   {/if}
+
+  <Group
+    footer="Your other signed-in devices show “Continue on” with what this computer is watching or reading. Only you can see it, and it’s removed after 30 days. Off: this computer stops sharing and clears what it shared."
+  >
+    <ListRow title="Share what I’m playing with my devices" icon="monitor" color="teal">
+      {#snippet trailing()}
+        <Toggle
+          label="Share what I’m playing with my devices"
+          checked={s.shareNowPlaying}
+          onchange={setShareNowPlaying}
+        />
+      {/snippet}
+    </ListRow>
+    <ListRow
+      title="Show what my other devices are playing"
+      subtitle="Off hides the Continue on cards and hints on this device."
+      icon="monitor"
+      color="teal"
+    >
+      {#snippet trailing()}
+        <Toggle
+          label="Show what my other devices are playing"
+          checked={s.continueOnShow}
+          onchange={setContinueOnShow}
+        />
+      {/snippet}
+    </ListRow>
+  </Group>
 
   {#if devices.length}
     <Group
@@ -455,6 +530,11 @@
 </Sheet>
 
 <style>
+  .needs {
+    color: var(--sys-orange);
+    font-size: 14px;
+    font-weight: 600;
+  }
   .signin {
     display: flex;
     flex-direction: column;

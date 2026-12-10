@@ -325,7 +325,7 @@ pub fn ahead_message(tracker: TrackerId, kind: Kind, progress: f64) -> String {
     let p = progress as i64;
     let range = if p == 1 { "1".to_string() } else { format!("1–{p}") };
     match kind {
-        Kind::Manga => format!("{} says you're at ch {p}. Mark {range} read?", tracker.name()),
+        Kind::Manga | Kind::Novel => format!("{} says you're at ch {p}. Mark {range} read?", tracker.name()),
         Kind::Anime => format!("{} says you're at E{p}. Mark {range} watched?", tracker.name()),
         Kind::Tv => format!(
             "{} is at {}. Mark everything up to it watched?",
@@ -351,7 +351,7 @@ pub fn names(trackers: &[TrackerId]) -> String {
 pub fn updated_message(trackers: &[TrackerId], kind: Kind, progress: f64, completed: bool) -> String {
     let p = progress as i64;
     let what = match kind {
-        Kind::Manga => format!("Chapter {}", format_number(progress)),
+        Kind::Manga | Kind::Novel => format!("Chapter {}", format_number(progress)),
         Kind::Anime => format!("Episode {p}"),
         Kind::Tv => tv_code::label(p).unwrap_or_else(|| "Not started".into()),
         Kind::Movie => "Watched".into(),

@@ -86,6 +86,7 @@ import mihon.feature.account.rememberCanRecommend
 import mihon.feature.media.anilist.AniListAnimeProvider
 import mihon.feature.media.anilist.AniListMatchSheet
 import mihon.feature.media.core.MediaStream
+import mihon.feature.media.core.ShowRelation
 import mihon.feature.media.core.StreamKind
 import mihon.feature.media.runtime.ChallengeRequired
 import mihon.feature.media.seasons.AnimeSeasonRowActions
@@ -101,6 +102,7 @@ import mihon.feature.media.tracking.TrackRow
 import mihon.feature.media.tracking.TrackerScope
 import mihon.feature.media.tracking.TrackingNotice
 import mihon.feature.media.tracking.TrackingTexts
+import mihon.feature.media.tracking.tv.TvRec
 import mihon.feature.media.tracking.ui.TrackPromptDialog
 import mihon.feature.media.tracking.ui.TrackSearchDialog
 import mihon.feature.media.tracking.ui.TrackerSlot
@@ -393,6 +395,32 @@ class MediaDetailScreen(
                 }
             }
         }
+        val openRelation: (ShowRelation) -> Unit = { relation ->
+            scope.launch {
+                resolving = relation.anilistId
+                val match = runCatching { viewModel.findRelation(relation) }.getOrNull()
+                resolving = null
+                navigator.push(
+                    if (match != null) {
+                        MediaDetailScreen(match.sourceId, match.item.url, match.item.title, match.item.cover)
+                    } else {
+                        MediaDetailScreen(
+                            MediaSources.ANILIST_ID,
+                            AniListAnimeProvider.url(relation.anilistId),
+                            relation.title,
+                            relation.cover,
+                        )
+                    },
+                )
+            }
+        }
+        val openRec: (TvRec) -> Unit = { rec ->
+            scope.launch {
+                val resolved = context.appGraph.tvRecommendations.withImdb(rec)
+                val url = resolved.stremioUrl ?: return@launch
+                navigator.push(MediaDetailScreen(MediaSources.STREMIO_ID, url, rec.title, rec.poster))
+            }
+        }
         val isTv = LocalIsTv.current
         ShowKindTheme(state.showKind) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -420,6 +448,8 @@ class MediaDetailScreen(
                             onWatchFrom = switchSource,
                             onChooseAnother = { state.matchNote?.let { choosing = it.choice() } },
                             onTrailer = { openUrl("https://www.youtube.com/watch?v=$it") },
+                            onOpenRelation = openRelation,
+                            onOpenRec = openRec,
                         ),
                         switching = switchingTo,
                     )
@@ -445,39 +475,8 @@ class MediaDetailScreen(
                             onRefresh = viewModel::load,
                             onMarkAll = viewModel::markAllWatched,
                             onOpenTracking = { trackingSheet = true },
-                            onOpenRelation = { relation ->
-                                scope.launch {
-                                    resolving = relation.anilistId
-                                    val match = runCatching { viewModel.findRelation(relation) }.getOrNull()
-                                    resolving = null
-                                    navigator.push(
-                                        if (match != null) {
-                                            MediaDetailScreen(
-                                                match.sourceId,
-                                                match.item.url,
-                                                match.item.title,
-                                                match.item.cover,
-                                            )
-                                        } else {
-                                            MediaDetailScreen(
-                                                MediaSources.ANILIST_ID,
-                                                AniListAnimeProvider.url(relation.anilistId),
-                                                relation.title,
-                                                relation.cover,
-                                            )
-                                        },
-                                    )
-                                }
-                            },
-                            onOpenRec = { rec ->
-                                scope.launch {
-                                    val resolved = context.appGraph.tvRecommendations.withImdb(rec)
-                                    val url = resolved.stremioUrl ?: return@launch
-                                    navigator.push(
-                                        MediaDetailScreen(MediaSources.STREMIO_ID, url, rec.title, rec.poster),
-                                    )
-                                }
-                            },
+                            onOpenRelation = openRelation,
+                            onOpenRec = openRec,
                             onPlay = pressPlay,
                             onPicker = { pickerFor = it },
                             onMatchAniList = { matchAniList = true }.takeIf {

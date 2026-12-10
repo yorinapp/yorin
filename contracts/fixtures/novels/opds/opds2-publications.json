@@ -1,0 +1,53 @@
+{
+  "metadata": { "title": "New books", "numberOfItems": 5, "itemsPerPage": 3, "currentPage": 2 },
+  "links": [
+    { "rel": "self", "href": "/opds2/new?page=2", "type": "application/opds+json" },
+    { "rel": "first", "href": "/opds2/new?page=1", "type": "application/opds+json" },
+    { "rel": "previous", "href": "/opds2/new?page=1", "type": "application/opds+json" },
+    { "rel": "next", "href": "https://books.example/opds2/new?page=3", "type": "application/opds+json" },
+    { "rel": "last", "href": "/opds2/new?page=3", "type": "application/opds+json" },
+    { "rel": "search", "href": "/opds2/search{?query,page}", "type": "application/opds+json", "templated": true }
+  ],
+  "publications": [
+    {
+      "metadata": {
+        "identifier": "urn:uuid:7d3a0000-0000-4000-8000-000000000301",
+        "title": "The Cartographer's Apprentice",
+        "author": [{ "name": "Ola Berg" }, "Priya Nair"],
+        "description": "A map-maker's student inherits a blank atlas.",
+        "language": ["sv", "en"],
+        "published": "2026-10-02"
+      },
+      "links": [
+        { "rel": ["http://opds-spec.org/acquisition/open-access"], "href": "/files/301.epub", "type": "application/epub+zip" },
+        { "rel": "http://opds-spec.org/acquisition", "href": "/files/301.pdf", "type": "application/pdf" },
+        { "rel": "http://opds-spec.org/acquisition/sample", "href": "/files/301-sample.epub", "type": "application/epub+zip" }
+      ],
+      "images": [
+        { "href": "/covers/301-medium.jpg", "type": "image/jpeg", "width": 300, "height": 450 },
+        { "href": "/covers/301-large.jpg", "type": "image/jpeg", "width": 900, "height": 1350 },
+        { "href": "/covers/301-small.jpg", "type": "image/jpeg", "width": 100, "height": 150 }
+      ]
+    },
+    {
+      "metadata": { "title": "Harbour Lights", "author": { "name": "Sam Idowu" }, "language": "en" },
+      "links": [
+        { "rel": "self", "href": "/opds2/publication/302", "type": "application/opds-publication+json" },
+        { "rel": "http://opds-spec.org/acquisition", "href": "/files/302.epub", "type": "application/epub+zip" }
+      ],
+      "images": [{ "href": "/covers/302.jpg", "type": "image/jpeg" }]
+    },
+    {
+      "metadata": { "title": "Untitled Drafts" },
+      "links": [
+        { "rel": "http://opds-spec.org/acquisition", "href": "/files/303.pdf", "type": "application/pdf" }
+      ]
+    },
+    {
+      "metadata": { "identifier": "urn:uuid:7d3a0000-0000-4000-8000-000000000304", "title": "Not Downloadable" },
+      "links": [
+        { "rel": "http://opds-spec.org/acquisition/borrow", "href": "/borrow/304", "type": "application/vnd.adobe.adept+xml" }
+      ]
+    }
+  ]
+}

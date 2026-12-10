@@ -43,11 +43,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.AdaptiveSheet
 import eu.kanade.presentation.components.DropdownMenu
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import mihon.app.di.appGraph
 import mihon.feature.media.discover.onboarding.ModeChipCoachMark
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Book
 import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.CollectionsBookmark
 import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
@@ -71,6 +74,7 @@ val MediaMode.icon: ImageVector
         MediaMode.MANGA -> MaterialSymbols.Rounded.CollectionsBookmark
         MediaMode.ANIME -> MaterialSymbols.Rounded.SmartDisplay
         MediaMode.MOVIES_TV -> MaterialSymbols.Rounded.Movie
+        MediaMode.NOVELS -> MaterialSymbols.Rounded.Book
     }
 
 /** The Library tab's icon in this mode. */
@@ -79,6 +83,7 @@ val MediaMode.libraryIcon: ImageVector
         MediaMode.MANGA -> MaterialSymbols.RoundedFilled.CollectionsBookmarkFilled
         MediaMode.ANIME -> MaterialSymbols.RoundedFilled.SmartDisplayFilled
         MediaMode.MOVIES_TV -> MaterialSymbols.RoundedFilled.MovieFilled
+        MediaMode.NOVELS -> MaterialSymbols.Rounded.Book
     }
 
 val MediaMode.tint: Color
@@ -86,6 +91,7 @@ val MediaMode.tint: Color
         MediaMode.MANGA -> IosColors.Blue
         MediaMode.ANIME -> IosColors.Pink
         MediaMode.MOVIES_TV -> IosColors.Purple
+        MediaMode.NOVELS -> IosColors.Novels
     }
 
 @Composable
@@ -94,6 +100,7 @@ fun MediaMode.label(): String = stringResource(
         MediaMode.MANGA -> MR.strings.media_mode_manga
         MediaMode.ANIME -> MR.strings.media_mode_anime
         MediaMode.MOVIES_TV -> MR.strings.media_mode_movies_tv
+        MediaMode.NOVELS -> MR.strings.media_mode_novels
     },
 )
 
@@ -104,22 +111,30 @@ fun rememberMediaMode(): MediaMode {
     val enabled by prefs.enabled.collectAsState()
     val mode by prefs.mode.collectAsState()
     val hidden by prefs.hiddenModes.collectAsState()
-    return MediaModes.effective(enabled, mode, hidden)
+    val novels by prefs.novelsEnabled.collectAsState()
+    return MediaModes.effective(enabled, mode, hidden, novels)
 }
 
 /** Library counts per mode for the chip's menu. */
 @Composable
-private fun rememberModeCounts(): Map<MediaMode, Int> {
+private fun rememberModeCounts(active: Boolean): Map<MediaMode, Int> {
     val graph = LocalContext.current.appGraph
-    val counts by produceState(emptyMap<MediaMode, Int>()) {
+    val counts by produceState(emptyMap<MediaMode, Int>(), active) {
+        // Only the open menu shows them; counting at launch cost the first frames
+        if (!active) return@produceState
         val manga = flow { emit(graph.getFavorites.await().size) }
-        combine(manga, graph.mediaRepository.getFavoritesAsFlow()) { mangaCount, media ->
+        combine(
+            manga,
+            graph.mediaRepository.getFavoritesAsFlow(),
+            graph.novelRepository.getLibraryAsFlow(),
+        ) { mangaCount, media, novels ->
             mapOf(
                 MediaMode.MANGA to mangaCount,
                 MediaMode.ANIME to media.count { it.kind in MediaMode.ANIME.kinds },
                 MediaMode.MOVIES_TV to media.count { it.kind in MediaMode.MOVIES_TV.kinds },
+                MediaMode.NOVELS to novels.size,
             )
-        }.collect { value = it }
+        }.flowOn(Dispatchers.IO).collect { value = it }
     }
     return counts
 }
@@ -137,6 +152,8 @@ fun MediaModeChip() {
     val haptic = LocalHapticFeedback.current
     val mode = rememberMediaMode()
     val hidden by prefs.hiddenModes.collectAsState()
+    val mediaOn by prefs.enabled.collectAsState()
+    val novelsOn by prefs.novelsEnabled.collectAsState()
     var expanded by remember { mutableStateOf(false) }
     var manage by rememberSaveable { mutableStateOf(false) }
     val chipDescription = stringResource(MR.strings.media_mode_chip_description, mode.label())
@@ -183,7 +200,7 @@ fun MediaModeChip() {
         ModeMenu(
             expanded = expanded,
             current = mode,
-            visible = MediaModes.visible(hidden),
+            visible = MediaModes.visible(hidden, mediaOn, novelsOn),
             onDismiss = { expanded = false },
             onPick = {
                 expanded = false
@@ -211,7 +228,7 @@ private fun ModeMenu(
     onPick: (MediaMode) -> Unit,
     onManage: () -> Unit,
 ) {
-    val counts = rememberModeCounts()
+    val counts = rememberModeCounts(expanded)
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
@@ -254,6 +271,8 @@ private fun ModeMenu(
 fun ManageModesSheet(onDismissRequest: () -> Unit) {
     val prefs = LocalContext.current.appGraph.mediaPreferences
     val hidden by prefs.hiddenModes.collectAsState()
+    val novelsOn by prefs.novelsEnabled.collectAsState()
+    val offered = MediaModes.offered(novelsOn)
     AdaptiveSheet(onDismissRequest = onDismissRequest) {
         Column(Modifier.padding(vertical = 20.dp)) {
             Text(
@@ -262,12 +281,12 @@ fun ManageModesSheet(onDismissRequest: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
             )
             GroupedSection(footer = stringResource(MR.strings.media_manage_modes_footer)) {
-                MediaMode.entries.forEachIndexed { index, item ->
+                offered.forEachIndexed { index, item ->
                     if (index > 0) GroupedDivider()
                     GroupedSwitchRow(
                         title = item.label(),
                         checked = item.name !in hidden,
-                        onCheckedChange = { prefs.hiddenModes.set(MediaModes.toggleHidden(hidden, item)) },
+                        onCheckedChange = { prefs.hiddenModes.set(MediaModes.toggleHidden(hidden, item, offered)) },
                         icon = item.icon,
                         iconColor = item.tint,
                     )
@@ -284,6 +303,8 @@ fun MediaModeRailSegment() {
     val haptic = LocalHapticFeedback.current
     val mode = rememberMediaMode()
     val hidden by prefs.hiddenModes.collectAsState()
+    val mediaOn by prefs.enabled.collectAsState()
+    val novelsOn by prefs.novelsEnabled.collectAsState()
     Column(
         modifier = Modifier
             .padding(bottom = 16.dp)
@@ -292,7 +313,7 @@ fun MediaModeRailSegment() {
             .padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        MediaModes.visible(hidden).forEach { item ->
+        MediaModes.visible(hidden, mediaOn, novelsOn).forEach { item ->
             val selected = item == mode
             val label = item.label()
             Box(

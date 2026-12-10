@@ -23,7 +23,9 @@ struct BrowseScreen: View {
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
                             BrowseOptionsMenu(mode: mode, customize: { customizing = true }, extra: {
-                                if mode == .manga { mangaExtras }
+                                if mode == .manga {
+                                    mangaExtras
+                                }
                             })
                         }
                     }
@@ -89,6 +91,8 @@ struct BrowseScreen: View {
         case .moviesTV:
             ModernTVBrowseView()
                 .browseAccent(mode, base: palette)
+        case .novels:
+            NovelBrowseView()
         }
     }
 }
@@ -101,6 +105,7 @@ extension View {
         case .manga: self
         case .anime: showKind(.anime, base: base)
         case .moviesTV: showKind(.tv, base: base)
+        case .novels: self
         }
     }
 }

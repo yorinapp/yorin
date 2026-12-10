@@ -111,7 +111,7 @@
       <button type="button" class="chip add" onclick={() => (sheet = true)}>
         <Icon name="list-checks" size={15} stroke={2} /><span>Track</span>
       </button>
-    {:else if tracking.links.length < tracking.trackers.filter((t) => t.loggedIn).length}
+    {:else if tracking.links.length && tracking.links.length < tracking.trackers.filter((t) => t.loggedIn).length}
       <button
         type="button"
         class="chip add"

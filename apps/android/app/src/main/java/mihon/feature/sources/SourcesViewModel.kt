@@ -1,0 +1,668 @@
+package mihon.feature.sources
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.tachiyomi.extension.ExtensionManager
+import eu.kanade.tachiyomi.extension.model.Extension
+import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.network.awaitSuccess
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
+import logcat.LogPriority
+import mihon.domain.extension.interactor.AddExtensionStore
+import mihon.domain.extension.interactor.GetExtensionStores
+import mihon.feature.browse.repos.RepositoryLinkError
+import mihon.feature.jssources.JS_HOST_API_LEVEL
+import mihon.feature.jssources.JsExtensionInfo
+import mihon.feature.jssources.JsExtensionManager
+import mihon.feature.managesources.ManagedRef
+import mihon.feature.media.nuvio.NuvioPlugins
+import mihon.feature.media.runtime.MEDIA_API_LEVEL
+import mihon.feature.media.runtime.MediaRepoFormat
+import mihon.feature.media.runtime.MediaRepoParser
+import mihon.feature.media.runtime.MediaSourceManager
+import mihon.feature.media.stremio.StremioAddonManager
+import mihon.feature.media.stremio.StremioPreferences
+import mihon.feature.media.stremio.StremioSelection
+import mihon.feature.media.stremio.ui.discoverRowId
+import mihon.feature.media.ui.mediaErrorMessage
+import mihon.feature.novels.runtime.NovelRepoEntry
+import mihon.feature.novels.runtime.NovelRepoParser
+import mihon.feature.novels.runtime.NovelSourceManager
+import okhttp3.Request
+import tachiyomi.core.common.util.system.logcat
+import tachiyomi.i18n.MR
+import java.util.Locale
+import eu.kanade.tachiyomi.extension.model.InstallStep as ApkStep
+
+/**
+ * What the Sources page needs beyond the installed rows: what the repositories offer, updates, installs, and the Add
+ * sheet's reading of a pasted link.
+ */
+@Inject
+@ViewModelKey
+@ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
+class SourcesViewModel(
+    private val context: Context,
+    private val extensionManager: ExtensionManager,
+    private val getExtensionStores: GetExtensionStores,
+    private val addExtensionStore: AddExtensionStore,
+    private val jsManager: JsExtensionManager,
+    private val mediaManager: MediaSourceManager,
+    private val novels: NovelSourceManager,
+    private val plugins: NuvioPlugins,
+    private val stremio: StremioAddonManager,
+    private val sourcePreferences: SourcePreferences,
+    private val basePreferences: BasePreferences,
+    private val stremioPreferences: StremioPreferences,
+    private val network: NetworkHelper,
+) : ViewModel() {
+
+    private val novelCatalog = MutableStateFlow<List<NovelRepoEntry>>(emptyList())
+    private val novelUpdates = MutableStateFlow<Map<String, NovelRepoEntry>>(emptyMap())
+    private val novelInstalled = MutableStateFlow<Set<String>>(emptySet())
+    private val loadingCatalog = MutableStateFlow(true)
+    private val installSteps = MutableStateFlow<Map<String, InstallStep>>(emptyMap())
+    private val add = MutableStateFlow<AddState>(AddState.Closed)
+    private var installJob: Job? = null
+
+    val addState: StateFlow<AddState> = add
+
+    /** Where each queued or running install is, by [AvailableSource.id]. */
+    val installs: StateFlow<Map<String, InstallStep>> = installSteps
+
+    /** Your languages, the device's first. */
+    val languages: StateFlow<List<String>> = sourcePreferences.enabledLanguages.changes()
+        .map { set ->
+            val own = Locale.getDefault().language
+            set.sortedWith(compareBy({ it != own }, { it == "all" }, { it }))
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val installer: StateFlow<BasePreferences.ExtensionInstaller> = basePreferences.extensionInstaller.changes()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, basePreferences.extensionInstaller.get())
+
+    private val apk = combine(
+        extensionManager.availableExtensionsFlow,
+        extensionManager.loadedExtensionsFlow,
+        extensionManager.notLoadedExtensionsFlow,
+    ) { available, loaded, notLoaded ->
+        val installedBy = (loaded + notLoaded).groupBy({ it.pkgName }, { it.signatures })
+        val offered = available.map { ext ->
+            AvailableSource(
+                id = "apk:${ext.pkgName}:${ext.store.signingKey}",
+                name = ext.name.removePrefix("Tachiyomi: "),
+                lang = ext.lang,
+                runnable = ext.libVersion in APK_LIB_VERSIONS,
+                installed = installedBy[ext.pkgName].orEmpty().any { ext.store.signingKey in it },
+                kind = SourceKind.MANGA,
+                repoUrl = ext.store.indexUrl,
+                version = ext.versionName,
+                icon = ext.iconUrl,
+                nsfw = ext.contentWarning != mihon.domain.extension.model.ContentWarning.SAFE,
+                origin = SourceOrigin.Apk(ext),
+            )
+        }
+        val updates = (loaded + notLoaded).filter { it.hasUpdate }
+            .map { SourceUpdate(ManagedRef.MangaExtension(it.pkgName).key, it.name) }
+        offered to updates
+    }
+
+    private val js = combine(jsManager.available, jsManager.installed) { available, installed ->
+        val current = installed.orEmpty()
+        val offered = available.map { info ->
+            AvailableSource(
+                id = "js:${info.pkg}",
+                name = info.name,
+                lang = info.lang,
+                runnable = true,
+                installed = info.pkg in current,
+                kind = SourceKind.MANGA,
+                repoUrl = jsManager.repositories.value.firstOrNull() ?: "",
+                version = info.versionName,
+                icon = jsManager.iconUrl(info),
+                nsfw = info.nsfw,
+                origin = SourceOrigin.Js(info),
+            )
+        }
+        val updates = current.values.filter { jsManager.hasUpdate(it) }
+            .map { SourceUpdate(ManagedRef.JsExtension(it.info.pkg).key, it.info.name) }
+        offered to updates
+    }
+
+    private val media = combine(
+        mediaManager.available.onStart { emit(emptyList()) },
+        mediaManager.installed,
+    ) { available, installed ->
+        val current = installed.orEmpty()
+        val newest = available.groupBy { it.sourceId }.mapValues { (_, entries) ->
+            entries.reduce { a, b -> if (b.isNewerThan(a)) b else a }
+        }
+        val offered = available.map { entry ->
+            val types = entry.type.map { it.lowercase() }
+            AvailableSource(
+                id = "media:${entry.sourceId}",
+                name = entry.name,
+                lang = entry.lang,
+                runnable = entry.mediaApi <= MEDIA_API_LEVEL,
+                installed = entry.sourceId in current,
+                kind = if (types.isEmpty() || "anime" in types) SourceKind.ANIME else SourceKind.MOVIES_TV,
+                repoUrl = entry.repoUrl,
+                version = entry.version,
+                icon = entry.iconUrl,
+                unverified = !entry.verified,
+                nsfw = entry.nsfw,
+                origin = SourceOrigin.Media(entry),
+            )
+        }
+        val updates = current.values.mapNotNull { source ->
+            newest[source.entry.sourceId]?.takeIf { it.isNewerThan(source.entry) }
+                ?.let { SourceUpdate(ManagedRef.MediaSource(source.id).key, it.name) }
+        }
+        offered to updates
+    }
+
+    private val novel = combine(novelCatalog, novelInstalled, novelUpdates) { catalog, installed, updates ->
+        val offered = catalog.map { entry ->
+            AvailableSource(
+                id = "novel:${entry.pluginId}",
+                name = entry.name,
+                lang = entry.lang,
+                runnable = true,
+                installed = entry.pluginId in installed,
+                kind = SourceKind.NOVELS,
+                repoUrl = entry.repository,
+                version = entry.version,
+                icon = entry.iconUrl,
+                origin = SourceOrigin.Novel(entry),
+            )
+        }
+        offered to updates.map { (id, entry) -> SourceUpdate(ManagedRef.NovelPlugin(id).key, entry.name) }
+    }
+
+    data class State(
+        val available: List<AvailableSource> = emptyList(),
+        val updates: List<SourceUpdate> = emptyList(),
+        val loading: Boolean = true,
+    )
+
+    private val seeded = MutableStateFlow<List<AvailableSource>>(emptyList())
+
+    /** Debug builds: a synthetic repo for screenshots, as no repo can be added from a loopback address. */
+    fun seedForDebug(sources: List<AvailableSource>) {
+        seeded.value = sources
+    }
+
+    val state: StateFlow<State> = combine(
+        apk,
+        js,
+        media,
+        novel,
+        combine(loadingCatalog, seeded) { l, s ->
+            l to s
+        },
+    ) { a, j, m, n, (loading, seed) ->
+        State(
+            available = a.first + j.first + m.first + n.first + seed,
+            updates = a.second + j.second + m.second + n.second,
+            loading = loading,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), State())
+
+    init {
+        refresh()
+    }
+
+    /** Reads every repository again. */
+    fun refresh() {
+        viewModelScope.launch(Dispatchers.IO) {
+            loadingCatalog.value = true
+            coroutineScope {
+                listOf(
+                    async { runCatching { extensionManager.findAvailableExtensions() } },
+                    async { runCatching { jsManager.refresh(reload = true) } },
+                    async { runCatching { mediaManager.refresh() } },
+                    async { loadNovels() },
+                ).awaitAll()
+            }
+            loadingCatalog.value = false
+        }
+    }
+
+    private suspend fun loadNovels() {
+        try {
+            val installed = novels.installed().valid
+            novelInstalled.value = installed.mapTo(HashSet()) { it.pluginId }
+            val (indexes, _) = novels.allIndexes()
+            novelCatalog.value = indexes.flatMap { it.entries }.distinctBy { it.pluginId }
+            novelUpdates.value = mihon.feature.novels.runtime.NovelPluginStore.updates(installed, indexes)
+                .associate { (plugin, entry) -> plugin.pluginId to entry }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e) { "Couldn't read the novel repositories" }
+        }
+    }
+
+    fun setLanguages(languages: Set<String>) = sourcePreferences.enabledLanguages.set(languages)
+
+    // Installing
+
+    /** Queues [sources]: one after another when Android asks to confirm each, three at a time otherwise. */
+    fun install(sources: List<AvailableSource>) {
+        val todo = sources.filter { it.origin != null && installSteps.value[it.id] !in ACTIVE }
+        if (todo.isEmpty()) return
+        installSteps.update { steps -> steps + todo.associate { it.id to InstallStep.QUEUED } }
+        val parallel = installer.value.let {
+            it == BasePreferences.ExtensionInstaller.PRIVATE ||
+                it == BasePreferences.ExtensionInstaller.SHIZUKU
+        }
+        val gate = Semaphore(if (parallel) 3 else 1)
+        installJob = viewModelScope.launch(Dispatchers.IO) {
+            todo.map { source ->
+                async {
+                    gate.withPermit {
+                        setStep(source.id, InstallStep.WORKING)
+                        val ok = runCatching { run(source) }
+                            .onFailure { if (it is CancellationException) throw it }
+                            .onFailure { logcat(LogPriority.WARN, it) { "Installing ${source.name}" } }
+                            .isSuccess
+                        setStep(source.id, if (ok) InstallStep.DONE else InstallStep.FAILED)
+                    }
+                }
+            }.awaitAll()
+            loadNovels()
+        }
+    }
+
+    private fun setStep(id: String, step: InstallStep) = installSteps.update { it + (id to step) }
+
+    private suspend fun run(source: AvailableSource) {
+        when (val origin = source.origin) {
+            is SourceOrigin.Apk -> {
+                var last: ApkStep = ApkStep.Idle
+                extensionManager.installExtension(origin.extension).collect { last = it }
+                check(last != ApkStep.Error) { "Install failed" }
+            }
+            is SourceOrigin.Js -> jsManager.install(origin.info)
+            is SourceOrigin.Media -> mediaManager.install(origin.entry)
+            is SourceOrigin.Novel -> novels.install(origin.entry)
+            null -> Unit
+        }
+    }
+
+    /** Installs the newer version of each of [keys] (all of them when empty). */
+    fun update(keys: Collection<String> = emptyList()) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val wanted = state.value.updates.map { it.rowKey }.filter { keys.isEmpty() || it in keys }.toSet()
+            for (key in wanted) {
+                setStep(key, InstallStep.WORKING)
+                val ok = runCatching { updateOne(key) }
+                    .onFailure { if (it is CancellationException) throw it }
+                    .isSuccess
+                setStep(key, if (ok) InstallStep.DONE else InstallStep.FAILED)
+            }
+            loadNovels()
+        }
+    }
+
+    private suspend fun updateOne(key: String) {
+        when {
+            key.startsWith("manga-ext:") -> {
+                val pkg = key.removePrefix("manga-ext:")
+                val installed =
+                    (extensionManager.loadedExtensionsFlow.first() + extensionManager.notLoadedExtensionsFlow.first())
+                        .firstOrNull { it.pkgName == pkg } ?: return
+                extensionManager.updateExtension(installed).collect {}
+            }
+            key.startsWith("js-ext:") -> {
+                val pkg = key.removePrefix("js-ext:")
+                jsManager.available.value.firstOrNull { it.pkg == pkg }?.let { jsManager.install(it) }
+            }
+            key.startsWith("media-source:") -> {
+                val id = key.removePrefix("media-source:").toLong()
+                mediaManager.update(id, mediaManager.available.first())
+            }
+            key.startsWith("novel-plugin:") -> novelUpdates.value[key.removePrefix("novel-plugin:")]?.let {
+                novels.install(it)
+            }
+        }
+    }
+
+    fun clearInstall(id: String) = installSteps.update { it - id }
+
+    // The Add sheet
+
+    fun dismissAdd() {
+        add.value = AddState.Closed
+    }
+
+    /** Reads what [link] is, fetching the address when its kind needs the body. */
+    fun open(link: String) {
+        val text = link.trim()
+        if (text.isEmpty()) {
+            add.value = AddState.Start
+            return
+        }
+        add.value = AddState.Reading(text)
+        viewModelScope.launch(Dispatchers.IO) {
+            val next = try {
+                read(text)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AddState.Failed(text, mediaErrorMessage(context, e))
+            }
+            if (add.value is AddState.Reading) add.value = next
+        }
+    }
+
+    private suspend fun read(link: String): AddState {
+        // The body wins over the address, so every http(s) link is fetched; add-on and CloudStream schemes are not
+        val body = if (link.startsWith("http", ignoreCase = true)) fetch(link) else null
+        val kind = SourceLinks.detect(link, body)
+        val languages = languages.value
+        return when {
+            kind == SourceLinkKind.AIDOKU_LIST -> AddState.Aidoku(link)
+            kind == SourceLinkKind.UNSUPPORTED && body != null && isApkRepo(body) -> apkPreview(link, body, languages)
+            kind == SourceLinkKind.UNSUPPORTED -> AddState.AniyomiRepo(link)
+            kind == SourceLinkKind.MANGA_REPO -> jsPreview(link, requireNotNull(body), languages)
+            kind == SourceLinkKind.MEDIA_REPO -> mediaPreview(link, requireNotNull(body), languages)
+            kind == SourceLinkKind.NOVEL_REPO -> novelPreview(link, requireNotNull(body), languages)
+            kind == SourceLinkKind.STREMIO_ADDON -> {
+                val preview = stremio.preview(link)
+                val manifest = preview.manifest
+                AddState.Addon(
+                    link = link,
+                    name = manifest.name,
+                    version = manifest.version,
+                    provides = buildList {
+                        if (manifest.resources.any { it.name == "stream" }) add(AddonPart.STREAMS)
+                        if (manifest.catalogs.isNotEmpty()) add(AddonPart.CATALOGS)
+                        if (manifest.resources.any { it.name == "subtitles" }) add(AddonPart.SUBTITLES)
+                        if (manifest.resources.any { it.name == "meta" }) add(AddonPart.META)
+                    },
+                    replaces = preview.replaces(stremio.addons.value.orEmpty()) != null,
+                    preview = preview,
+                )
+            }
+            kind.isPluginRepo -> {
+                val preview = plugins.preview(link)
+                AddState.Plugins(
+                    link,
+                    preview.repos.map {
+                        it.manifest.name.ifBlank { it.url } to
+                            it.manifest.providers.size
+                    },
+                )
+            }
+            kind.isServer -> AddState.Server(link, kind)
+            else -> AddState.Unknown(link)
+        }
+    }
+
+    private fun isApkRepo(body: String): Boolean = runCatching {
+        Json.parseToJsonElement(body).jsonArray.any { (it as? JsonObject)?.containsKey("apk") == true }
+    }.getOrDefault(false)
+
+    private suspend fun fetch(url: String): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            network.client.newCall(Request.Builder().url(url).build()).awaitSuccess().use { response ->
+                response.body.byteStream().readNBytes(MAX_BODY).toString(Charsets.UTF_8)
+            }
+        }.getOrNull()
+    }
+
+    private suspend fun apkPreview(link: String, body: String, languages: List<String>): AddState {
+        val anime = body.contains("animeextension")
+        if (anime) return AddState.AniyomiRepo(link)
+        val array = Json.parseToJsonElement(body).jsonArray.mapNotNull { it as? JsonObject }
+        val stores = getExtensionStores.get()
+        val list = array.mapNotNull { o ->
+            val pkg = o["pkg"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            val version = o["version"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val lib = version.split('.').take(2).joinToString(".").toDoubleOrNull()
+            AvailableSource(
+                id = "apk:$pkg",
+                name = (o["name"]?.jsonPrimitive?.contentOrNull ?: pkg).removePrefix("Tachiyomi: "),
+                lang = o["lang"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                runnable = lib != null && lib in APK_LIB_VERSIONS,
+                installed = false,
+                kind = SourceKind.MANGA,
+                repoUrl = link,
+                version = version,
+                icon = null,
+                nsfw = (o["nsfw"] as? JsonPrimitive)?.let { it.booleanOrNull ?: (it.contentOrNull == "1") } ?: false,
+            )
+        }
+        val installed = extensionManager.loadedExtensionsFlow.first().map { it.pkgName }.toSet()
+        return AddState.Repo(
+            link = link,
+            flavor = RepoFlavor.APK,
+            name = hostOf(link),
+            signed = false,
+            picks = list.map { it.copy(installed = it.id.removePrefix("apk:") in installed) },
+            alreadyAdded = stores.any { it.indexUrl == link },
+        )
+    }
+
+    private fun jsPreview(link: String, body: String, languages: List<String>): AddState {
+        val infos = Json { ignoreUnknownKeys = true }.decodeFromString(
+            kotlinx.serialization.builtins.ListSerializer(JsExtensionInfo.serializer()),
+            body,
+        )
+        val installed = jsManager.installed.value.orEmpty()
+        val list = infos.map { info ->
+            AvailableSource(
+                id = "js:${info.pkg}",
+                name = info.name,
+                lang = info.lang,
+                runnable = info.api <= JS_HOST_API_LEVEL,
+                installed = info.pkg in installed,
+                kind = SourceKind.MANGA,
+                repoUrl = link,
+                version = info.versionName,
+                icon = null,
+                nsfw = info.nsfw,
+            )
+        }
+        return AddState.Repo(link, RepoFlavor.JS, hostOf(link), true, list, link in jsManager.repositories.value)
+    }
+
+    private fun mediaPreview(link: String, body: String, languages: List<String>): AddState {
+        val index = MediaRepoParser.parse(link, body)
+        val installed = mediaManager.installed.value.orEmpty()
+        val list = index.entries.map { entry ->
+            val types = entry.type.map { it.lowercase() }
+            AvailableSource(
+                id = "media:${entry.sourceId}",
+                name = entry.name,
+                lang = entry.lang,
+                runnable = entry.mediaApi <= MEDIA_API_LEVEL,
+                installed = entry.sourceId in installed,
+                kind = if (types.isEmpty() || "anime" in types) SourceKind.ANIME else SourceKind.MOVIES_TV,
+                repoUrl = link,
+                version = entry.version,
+                icon = entry.iconUrl,
+                unverified = !entry.verified,
+                nsfw = entry.nsfw,
+            )
+        }
+        val added = mediaManager.repositories.value.any { it.url == link }
+        return AddState.Repo(link, RepoFlavor.MEDIA, index.name, index.format != MediaRepoFormat.ZANGETSU, list, added)
+    }
+
+    private fun novelPreview(link: String, body: String, languages: List<String>): AddState {
+        val index = NovelRepoParser.parse(link, body)
+        val installed = novelInstalled.value
+        val list = index.entries.map { entry ->
+            AvailableSource(
+                id = "novel:${entry.pluginId}",
+                name = entry.name,
+                lang = entry.lang,
+                runnable = true,
+                installed = entry.pluginId in installed,
+                kind = SourceKind.NOVELS,
+                repoUrl = link,
+                version = entry.version,
+                icon = entry.iconUrl,
+            )
+        }
+        return AddState.Repo(link, RepoFlavor.NOVEL, index.name, true, list, false)
+    }
+
+    private fun hostOf(link: String): String = runCatching { java.net.URI(link).host }.getOrNull() ?: link
+
+    private fun updateRepo(block: (AddState.Repo) -> AddState.Repo) = add.update {
+        if (it is AddState.Repo) block(it) else it
+    }
+
+    /** Adds the repository and installs the sources of [picked] ([picked] empty: only the repository). */
+    fun addRepo(picked: List<AvailableSource>) {
+        val state = add.value as? AddState.Repo ?: return
+        updateRepo { it.copy(busy = true, error = null) }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val toInstall = addRepository(state, picked)
+                add.value = AddState.Closed
+                if (toInstall.isNotEmpty()) install(toInstall)
+                refresh()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val message = when (state.flavor) {
+                    RepoFlavor.APK -> RepositoryLinkError.message(context, e, MR.strings.repo_link_hint_extensions)
+                    else -> mediaErrorMessage(context, e)
+                }
+                updateRepo { it.copy(busy = false, error = message) }
+            }
+        }
+    }
+
+    /** Adds the repository and finds [picked] again in what it now lists, as installable sources. */
+    private suspend fun addRepository(state: AddState.Repo, picked: List<AvailableSource>): List<AvailableSource> {
+        val ids = picked.map { it.id }.toSet()
+        return when (state.flavor) {
+            RepoFlavor.APK -> {
+                addExtensionStore(state.link).getOrThrow()
+                extensionManager.findAvailableExtensions()
+                val store = getExtensionStores.get().firstOrNull {
+                    it.indexUrl == state.link ||
+                        it.extensionListUrl == state.link
+                }
+                extensionManager.availableExtensionsFlow.value
+                    .filter { "apk:${it.pkgName}" in ids && (store == null || it.store.indexUrl == store.indexUrl) }
+                    .map { ext -> picked.first { it.id == "apk:${ext.pkgName}" }.copy(origin = SourceOrigin.Apk(ext)) }
+            }
+            RepoFlavor.JS -> {
+                jsManager.addRepository(state.link)
+                jsManager.available.value.filter { "js:${it.pkg}" in ids }
+                    .map { info -> picked.first { it.id == "js:${info.pkg}" }.copy(origin = SourceOrigin.Js(info)) }
+            }
+            RepoFlavor.MEDIA -> {
+                val index = mediaManager.addRepository(state.link)
+                index.entries.filter { "media:${it.sourceId}" in ids }
+                    .map { entry ->
+                        picked.first { it.id == "media:${entry.sourceId}" }.copy(origin = SourceOrigin.Media(entry))
+                    }
+            }
+            RepoFlavor.NOVEL -> {
+                val index = novels.addRepository(state.link)
+                index.entries.filter { "novel:${it.pluginId}" in ids }
+                    .map { entry ->
+                        picked.first { it.id == "novel:${entry.pluginId}" }.copy(origin = SourceOrigin.Novel(entry))
+                    }
+            }
+        }
+    }
+
+    fun addAniyomi() {
+        val state = add.value as? AddState.AniyomiRepo ?: return
+        add.value = state.copy(busy = true, error = null)
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                mediaManager.addRepository(state.link)
+                add.value = AddState.Closed
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                add.value = state.copy(busy = false, error = mediaErrorMessage(context, e))
+            }
+        }
+    }
+
+    fun addAddon(showCatalogs: Boolean) {
+        val state = add.value as? AddState.Addon ?: return
+        add.value = state.copy(busy = true, error = null)
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                stremio.install(state.preview)
+                if (!showCatalogs) hideCatalogs(state.preview.manifest.id)
+                add.value = AddState.Closed
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                add.value = state.copy(busy = false, error = mediaErrorMessage(context, e))
+            }
+        }
+    }
+
+    private fun hideCatalogs(manifestId: String) {
+        val addon = stremio.addons.value.orEmpty().firstOrNull { it.manifest.id == manifestId } ?: return
+        val ids = StremioSelection.discoverCatalogs(addon).map { discoverRowId(addon, it) }
+        stremioPreferences.discoverHidden.set(stremioPreferences.discoverHidden.get() + ids)
+    }
+
+    fun addPlugins() {
+        val state = add.value as? AddState.Plugins ?: return
+        add.value = state.copy(busy = true, error = null)
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                plugins.add(state.link)
+                add.value = AddState.Closed
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                add.value = state.copy(busy = false, error = mediaErrorMessage(context, e))
+            }
+        }
+    }
+
+    private companion object {
+        val APK_LIB_VERSIONS = setOf(1.4, 1.6)
+        const val MAX_BODY = 24 * 1024 * 1024
+        val ACTIVE = setOf(InstallStep.QUEUED, InstallStep.WORKING)
+    }
+}

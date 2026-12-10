@@ -116,14 +116,19 @@ fun SuwayomiServersSection() {
 
 /** The Suwayomi part of Add server: name, address, optional login, Test connection and Add server. */
 @Composable
-fun SuwayomiAddForm(onAdded: () -> Unit) {
+fun SuwayomiAddForm(
+    onAdded: () -> Unit,
+    startAddress: String = "",
+    startName: String = "",
+    startUsername: String = "",
+) {
     val context = LocalContext.current
     val servers = context.appGraph.suwayomiServers
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
-    var name by remember { mutableStateOf("") }
-    var address by remember { mutableStateOf("") }
-    var username by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf(startName) }
+    var address by remember { mutableStateOf(startAddress) }
+    var username by remember { mutableStateOf(startUsername) }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }

@@ -69,6 +69,7 @@ import tachiyomi.presentation.core.components.GroupedRow
 import tachiyomi.presentation.core.components.GroupedSwitchRow
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.GroupedSection
+import tachiyomi.presentation.core.theme.IosColors
 import tachiyomi.presentation.core.util.collectAsState
 
 internal class Highlight(val icon: ImageVector, val color: Color, val title: StringResource, val detail: StringResource)
@@ -604,6 +605,44 @@ internal val notesByVersion: List<Pair<Int, List<Highlight>>> = listOf(
             MR.strings.whats_new_72_manage_sources,
         ),
     ),
+    73 to listOf(
+        Highlight(
+            MaterialSymbols.Rounded.Book,
+            Color(0xFFFF9500),
+            MR.strings.whats_new_73_novels_title,
+            MR.strings.whats_new_73_novels,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.Share,
+            Color(0xFFAF52DE),
+            MR.strings.whats_new_73_continue_on_title,
+            MR.strings.whats_new_73_continue_on,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.Sync,
+            Color(0xFF30B0C7),
+            MR.strings.whats_new_73_setup_title,
+            MR.strings.whats_new_73_setup,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.Hub,
+            Color(0xFF5856D6),
+            MR.strings.whats_new_73_sources_title,
+            MR.strings.whats_new_73_sources,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.LocalFireDepartment,
+            Color(0xFFFF3B30),
+            MR.strings.whats_new_73_habits_title,
+            MR.strings.whats_new_73_habits,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.Speed,
+            Color(0xFFFF2D55),
+            MR.strings.whats_new_73_reader_title,
+            MR.strings.whats_new_73_reader,
+        ),
+    ),
 )
 
 /** The notes to show: every release after [sinceVersion] (so a skipped update isn't missed), else the latest. */
@@ -729,6 +768,12 @@ private fun WhatsNewList(versions: List<Int>, onDismissRequest: () -> Unit) {
                                 MR.strings.pref_media_enabled,
                                 MaterialSymbols.Rounded.SmartDisplay,
                                 Color(0xFFFF2D55),
+                            )
+                            WhatsNewSwitch.Novels -> PreferenceSwitch(
+                                graph.mediaPreferences.novelsEnabled,
+                                MR.strings.pref_novels_enabled,
+                                MaterialSymbols.Rounded.Book,
+                                IosColors.Novels,
                             )
                         }
                     }

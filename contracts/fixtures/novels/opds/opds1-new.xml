@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:opds="http://opds-spec.org/2010/catalog" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">
+  <id>urn:uuid:5b0f2c1e-0000-4000-8000-000000000002</id>
+  <title>New books</title>
+  <updated>2026-12-01T09:00:00Z</updated>
+  <link rel="self" href="/opds/new?page=1" type="application/atom+xml;profile=opds-catalog;kind=acquisition"/>
+  <link rel="up" href="/opds/" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
+  <link rel="start" href="/opds/" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
+  <link rel="search" href="/opds/search?q={searchTerms}" type="application/atom+xml"/>
+  <link rel="next" href="/opds/new?page=2" type="application/atom+xml;profile=opds-catalog;kind=acquisition"/>
+  <link rel="previous" href="/opds/new?page=0" type="application/atom+xml;profile=opds-catalog;kind=acquisition"/>
+  <opensearch:totalResults>5</opensearch:totalResults>
+  <opensearch:itemsPerPage>4</opensearch:itemsPerPage>
+  <entry>
+    <id>urn:uuid:7d3a0000-0000-4000-8000-000000000101</id>
+    <title>The Lantern Keeper</title>
+    <updated>2026-11-30T12:00:00Z</updated>
+    <author><name>Mira Tanaka</name></author>
+    <author><name>Jon Okafor</name><uri>https://books.example/authors/okafor</uri></author>
+    <summary type="text">A lighthouse keeper finds a door in the fog.</summary>
+    <dc:language>en</dc:language>
+    <link rel="http://opds-spec.org/image" href="/covers/101.jpg" type="image/jpeg"/>
+    <link rel="http://opds-spec.org/image/thumbnail" href="../thumbs/101.jpg" type="image/jpeg"/>
+    <link rel="http://opds-spec.org/acquisition" href="/books/101/lantern-keeper.epub" type="application/epub+zip" title="EPUB" length="412345"/>
+    <link rel="http://opds-spec.org/acquisition" href="/books/101/lantern-keeper.pdf" type="application/pdf" title="PDF"/>
+    <link rel="http://opds-spec.org/acquisition/sample" href="/books/101/sample.epub" type="application/epub+zip"/>
+    <link rel="alternate" href="/book/101" type="text/html"/>
+  </entry>
+  <entry>
+    <id>urn:uuid:7d3a0000-0000-4000-8000-000000000102</id>
+    <title>Tide &amp; Tallow</title>
+    <updated>2026-11-29T12:00:00Z</updated>
+    <author><name>Ruth Alder</name></author>
+    <content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml"><p>Short stories from the harbour town.</p><p>Eleven in all, with an <em>afterword</em>.</p></div></content>
+    <dcterms:language>fr</dcterms:language>
+    <link rel="x-stanza-cover-image" href="https://covers.books.example/102.png" type="image/png"/>
+    <link rel="x-stanza-cover-image-thumbnail" href="https://covers.books.example/102-small.png" type="image/png"/>
+    <link rel="http://opds-spec.org/acquisition/open-access" href="https://files.books.example/dl/102.epub" type="application/epub+zip"/>
+    <link rel="http://opds-spec.org/acquisition/open-access" href="https://files.books.example/dl/102.kepub.epub" type="application/kepub+zip"/>
+  </entry>
+  <entry>
+    <id>urn:uuid:7d3a0000-0000-4000-8000-000000000103</id>
+    <title>Field Notes on Salt</title>
+    <updated>2026-11-28T12:00:00Z</updated>
+    <link rel="http://opds-spec.org/acquisition" href="/books/103/notes.pdf" type="application/pdf"/>
+  </entry>
+  <entry>
+    <id>urn:uuid:7d3a0000-0000-4000-8000-000000000104</id>
+    <title>Only For Sale</title>
+    <updated>2026-11-27T12:00:00Z</updated>
+    <author><name>Kit Marlowe-Ng</name></author>
+    <link rel="http://opds-spec.org/acquisition/buy" href="/shop/104" type="text/html"/>
+  </entry>
+</feed>

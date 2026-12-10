@@ -1,0 +1,33 @@
+{
+  "fetchedFrom": "https://books.example/opds/search?q=lantern&page=1",
+  "feed": {
+    "title": "Search results for \"lantern\"",
+    "navigation": [],
+    "publications": [
+      {
+        "id": "urn:uuid:7d3a0000-0000-4000-8000-000000000101",
+        "title": "The Lantern Keeper",
+        "authors": [
+          "Mira Tanaka"
+        ],
+        "summary": "A lighthouse keeper finds a door in the fog.",
+        "language": "en",
+        "cover": null,
+        "thumbnail": "https://books.example/thumbs/101.jpg",
+        "acquisitions": [
+          {
+            "href": "https://books.example/books/101/lantern-keeper.epub",
+            "type": "application/epub+zip"
+          }
+        ]
+      }
+    ],
+    "groups": [],
+    "next": null,
+    "previous": null,
+    "search": {
+      "description": "https://books.example/opds/search.xml",
+      "template": null
+    }
+  }
+}

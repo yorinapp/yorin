@@ -1,0 +1,353 @@
+package eu.kanade.presentation.reader.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
+import eu.kanade.presentation.reader.appbars.label
+import eu.kanade.tachiyomi.ui.reader.setting.MinimalAction
+import eu.kanade.tachiyomi.ui.reader.setting.MinimalActions
+import eu.kanade.tachiyomi.ui.reader.setting.MinimalButtonsSide
+import eu.kanade.tachiyomi.ui.reader.setting.MinimalSliderPlacement
+import eu.kanade.tachiyomi.ui.reader.setting.MinimalSliderSide
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderShortcut
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderStyle
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
+import mihon.icons.materialsymbols.rounded.KeyboardArrowUp
+import tachiyomi.core.common.preference.Preference
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.CheckboxItem
+import tachiyomi.presentation.core.components.HeadingItem
+import tachiyomi.presentation.core.components.SelectItem
+import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState
+
+@Composable
+internal fun ColumnScope.InterfacePage(viewModel: ReaderSettingsViewModel) {
+    val prefs = viewModel.preferences
+    val style by prefs.readerStyle.collectAsState()
+
+    HeadingItem(MR.strings.reader_style)
+    Row(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        StyleCard(
+            modifier = Modifier.weight(1f),
+            title = stringResource(MR.strings.reader_style_regular),
+            summary = stringResource(MR.strings.reader_style_regular_summary),
+            selected = style == ReaderStyle.REGULAR,
+            minimal = false,
+            onClick = { prefs.readerStyle.set(ReaderStyle.REGULAR) },
+        )
+        StyleCard(
+            modifier = Modifier.weight(1f),
+            title = stringResource(MR.strings.reader_style_minimal),
+            summary = stringResource(MR.strings.reader_style_minimal_summary),
+            selected = style == ReaderStyle.MINIMAL,
+            minimal = true,
+            onClick = { prefs.readerStyle.set(ReaderStyle.MINIMAL) },
+        )
+    }
+
+    HeadingItem(MR.strings.reader_show_on_screen)
+    CheckboxItem(stringResource(MR.strings.reader_show_page_slider), prefs.showPageSlider)
+    CheckboxItem(stringResource(MR.strings.reader_show_chapter_buttons), prefs.showChapterButtons)
+    CheckboxItem(stringResource(MR.strings.reader_show_page_pill), prefs.showPagePill)
+
+    MinimalLayoutSettings(prefs)
+
+    HeadingItem(MR.strings.reader_behaviour)
+    CheckboxItem(stringResource(MR.strings.reader_hide_controls_on_scroll), prefs.hideControlsOnScroll)
+
+    HeadingItem(MR.strings.reader_shortcuts_button)
+    ShortcutPicker(stringResource(MR.strings.reader_shortcut_long_press), prefs.shortcutLongPress)
+    ShortcutPicker(stringResource(MR.strings.reader_shortcut_double_tap), prefs.shortcutDoubleTap)
+    ShortcutPicker(stringResource(MR.strings.reader_shortcut_swipe_right), prefs.shortcutSwipeRight)
+    ShortcutPicker(stringResource(MR.strings.reader_shortcut_swipe_left), prefs.shortcutSwipeLeft)
+}
+
+@Composable
+private fun MinimalLayoutSettings(prefs: ReaderPreferences) {
+    val sideKey by prefs.minimalSliderSide.collectAsState()
+    val placementKey by prefs.minimalSliderPlacement.collectAsState()
+    val buttonIds by prefs.minimalButtons.collectAsState()
+    val buttonsSideKey by prefs.minimalButtonsSide.collectAsState()
+    val side = MinimalSliderSide.fromKey(sideKey)
+    val placement = MinimalSliderPlacement.fromKey(placementKey)
+    val buttons = MinimalActions.parse(buttonIds)
+    var picking by remember { mutableStateOf(false) }
+
+    val sides = MinimalSliderSide.entries
+    SelectItem(
+        label = stringResource(MR.strings.reader_minimal_slider_side),
+        options = sides.map {
+            stringResource(
+                when (it) {
+                    MinimalSliderSide.LEFT -> MR.strings.reader_minimal_slider_left
+                    MinimalSliderSide.RIGHT -> MR.strings.reader_minimal_slider_right
+                    MinimalSliderSide.BOTTOM -> MR.strings.reader_minimal_slider_bottom
+                },
+            )
+        }.toTypedArray(),
+        selectedIndex = sides.indexOf(side),
+        onSelect = { prefs.minimalSliderSide.set(sides[it].key) },
+    )
+    val buttonsSides = MinimalButtonsSide.entries
+    SelectItem(
+        label = stringResource(MR.strings.reader_minimal_buttons_side),
+        options = buttonsSides.map {
+            stringResource(
+                if (it == MinimalButtonsSide.LEFT) {
+                    MR.strings.reader_minimal_slider_left
+                } else {
+                    MR.strings.reader_minimal_slider_right
+                },
+            )
+        }.toTypedArray(),
+        selectedIndex = buttonsSides.indexOf(MinimalButtonsSide.resolve(buttonsSideKey, side)),
+        onSelect = { prefs.minimalButtonsSide.set(buttonsSides[it].key) },
+    )
+    if (side != MinimalSliderSide.BOTTOM) {
+        val placements = MinimalSliderPlacement.entries
+        SelectItem(
+            label = stringResource(MR.strings.reader_minimal_slider_height),
+            options = placements.map {
+                stringResource(
+                    when (it) {
+                        MinimalSliderPlacement.LOW -> MR.strings.reader_minimal_slider_low
+                        MinimalSliderPlacement.LOWER_MIDDLE -> MR.strings.reader_minimal_slider_lower_middle
+                        MinimalSliderPlacement.MIDDLE -> MR.strings.reader_minimal_slider_middle
+                        MinimalSliderPlacement.HIGH -> MR.strings.reader_minimal_slider_high
+                    },
+                )
+            }.toTypedArray(),
+            selectedIndex = placements.indexOf(placement),
+            onSelect = { prefs.minimalSliderPlacement.set(placements[it].key) },
+        )
+    }
+    TextPreferenceWidget(
+        title = stringResource(MR.strings.reader_minimal_buttons),
+        subtitle = buttons.map { it.label() }.joinToString(" · ")
+            .ifEmpty { stringResource(MR.strings.reader_minimal_buttons_none) },
+        onPreferenceClick = { picking = true },
+    )
+    if (picking) {
+        MinimalButtonsDialog(
+            selected = buttons,
+            onChange = { prefs.minimalButtons.set(MinimalActions.serialize(it)) },
+            onDismiss = { picking = false },
+        )
+    }
+}
+
+/** Pick up to [MinimalActions.MAX] buttons and put them in order; the hint shows once the limit is reached. */
+@Composable
+private fun MinimalButtonsDialog(
+    selected: List<MinimalAction>,
+    onChange: (List<MinimalAction>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val full = selected.size >= MinimalActions.MAX
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(MR.strings.action_ok)) }
+        },
+        title = { Text(stringResource(MR.strings.reader_minimal_buttons)) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                selected.forEachIndexed { index, action ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { onChange(selected - action) }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(checked = true, onCheckedChange = null)
+                            Text(action.label(), modifier = Modifier.padding(start = 12.dp))
+                        }
+                        IconButton(
+                            enabled = index > 0,
+                            onClick = { onChange(selected.swap(index, index - 1)) },
+                        ) {
+                            Icon(
+                                MaterialSymbols.Rounded.KeyboardArrowUp,
+                                stringResource(MR.strings.reader_minimal_button_move_up),
+                            )
+                        }
+                        IconButton(
+                            enabled = index < selected.lastIndex,
+                            onClick = { onChange(selected.swap(index, index + 1)) },
+                        ) {
+                            Icon(
+                                MaterialSymbols.Rounded.KeyboardArrowDown,
+                                stringResource(MR.strings.reader_minimal_button_move_down),
+                            )
+                        }
+                    }
+                }
+                MinimalAction.entries.filter { it !in selected }.forEach { action ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = !full) { onChange(selected + action) }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = false, onCheckedChange = null, enabled = !full)
+                        Text(
+                            action.label(),
+                            modifier = Modifier.padding(start = 12.dp),
+                            color = if (full) {
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                            } else {
+                                Color.Unspecified
+                            },
+                        )
+                    }
+                }
+                if (full) {
+                    Text(
+                        stringResource(MR.strings.reader_minimal_buttons_limit),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+        },
+    )
+}
+
+private fun <T> List<T>.swap(a: Int, b: Int): List<T> = toMutableList().also {
+    val item = it[a]
+    it[a] = it[b]
+    it[b] = item
+}
+
+@Composable
+private fun ShortcutPicker(label: String, pref: Preference<ReaderShortcut>) {
+    val value by pref.collectAsState()
+    val options = ReaderShortcut.entries
+    val names = options.map { it.label() }
+    SelectItem(
+        label = label,
+        options = names.toTypedArray(),
+        selectedIndex = options.indexOf(value),
+        onSelect = { pref.set(options[it]) },
+    )
+}
+
+@Composable
+private fun StyleCard(
+    title: String,
+    summary: String,
+    selected: Boolean,
+    minimal: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(2.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Transparent, shape)
+            .clickable(onClick = onClick)
+            .padding(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(120.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xFF2A3050)),
+        ) {
+            if (minimal) {
+                Chip(Modifier.align(Alignment.TopStart).padding(8.dp).size(12.dp))
+                Chip(
+                    Modifier.align(
+                        Alignment.TopStart,
+                    ).padding(start = 24.dp, top = 8.dp, end = 8.dp).fillMaxWidth().height(12.dp),
+                )
+                Chip(Modifier.align(Alignment.TopEnd).padding(top = 26.dp, end = 8.dp).size(12.dp))
+                Chip(
+                    Modifier.align(
+                        Alignment.BottomStart,
+                    ).padding(start = 8.dp, bottom = 30.dp).size(width = 12.dp, height = 36.dp),
+                )
+                Chip(
+                    Modifier.align(
+                        Alignment.BottomStart,
+                    ).padding(start = 8.dp, bottom = 8.dp).size(width = 12.dp, height = 18.dp),
+                )
+            } else {
+                // The regular menu: a full-width top bar, then the slider and the button row along the bottom
+                Chip(Modifier.align(Alignment.TopStart).fillMaxWidth().height(26.dp), RoundedCornerShape(0.dp))
+                Dot(Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 9.dp))
+                Dot(Modifier.align(Alignment.TopEnd).padding(end = 8.dp, top = 9.dp))
+                Dot(Modifier.align(Alignment.TopEnd).padding(end = 22.dp, top = 9.dp))
+                Chip(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(46.dp), RoundedCornerShape(0.dp))
+                Box(
+                    Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 8.dp, bottom = 32.dp)
+                        .fillMaxWidth().height(4.dp)
+                        .background(Color.White.copy(alpha = 0.6f), RoundedCornerShape(50)),
+                )
+                Row(
+                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    repeat(5) { Dot(Modifier) }
+                }
+            }
+        }
+        Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+        Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun Chip(modifier: Modifier, shape: Shape = RoundedCornerShape(50)) {
+    Box(modifier = modifier.background(Color.Black.copy(alpha = 0.5f), shape))
+}
+
+@Composable
+private fun Dot(modifier: Modifier) {
+    Box(modifier = modifier.size(9.dp).background(Color.White.copy(alpha = 0.7f), RoundedCornerShape(50)))
+}

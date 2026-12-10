@@ -4,7 +4,7 @@ import eu.kanade.tachiyomi.data.track.anime.AnimeListEntry
 import eu.kanade.tachiyomi.data.track.anime.AnimeStatus
 import mihon.feature.tracklibrary.TitleMatcher
 
-enum class ImportKind { MANGA, ANIME, MOVIES_TV }
+enum class ImportKind { MANGA, ANIME, MOVIES_TV, NOVELS }
 
 /** A list status as the import groups it; rereading / rewatching counts as current. */
 enum class ImportStatus { CURRENT, PLANNING, COMPLETED, PAUSED, DROPPED }
@@ -54,7 +54,7 @@ object TrackerImportRules {
         else -> AnimeStatus.WATCHING
     }
 
-    /** The manga category an imported entry goes into; made when missing. */
+    /** The manga (or novel) category an imported entry goes into; made when missing. */
     fun mangaCategory(status: ImportStatus): String = when (status) {
         ImportStatus.CURRENT -> "Reading"
         ImportStatus.PLANNING -> "Plan to read"

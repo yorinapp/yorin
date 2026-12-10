@@ -217,7 +217,9 @@
                   ? 'Read from your sources, offline too'
                   : m.id === 'anime'
                     ? 'Episodes, schedules and skip intro'
-                    : 'Shows and films through Stremio add-ons'}
+                    : m.id === 'novels'
+                      ? 'Web novels, light novels and books, with a calm reader'
+                      : 'Shows and films through Stremio add-ons'}
                 icon={m.id}
                 color="var(--mode-{m.id})"
                 accessory={settings.value.enabledModes[m.id] ? 'checked' : 'unchecked'}

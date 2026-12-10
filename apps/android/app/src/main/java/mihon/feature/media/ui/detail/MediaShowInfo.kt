@@ -38,7 +38,7 @@ data class ShowInfo(
 @SingleIn(AppScope::class)
 class MediaShowInfo(network: NetworkHelper, private val tvTrackers: TvTrackers) {
 
-    private val http: MediaHttp = OkHttpMediaHttp(network.client)
+    private val http: MediaHttp = OkHttpMediaHttp(network)
     private val anilist = AniListShowClient(http)
     private val cinemeta = CinemetaClient(http)
     private val cache = object : LinkedHashMap<String, ShowInfo>(32, 0.75f, true) {

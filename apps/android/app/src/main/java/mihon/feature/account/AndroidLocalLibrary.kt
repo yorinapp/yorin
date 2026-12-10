@@ -6,7 +6,9 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import shiori.data.media.AccountMediaSource
+import shiori.data.novel.AccountNovelSource
 import shiori.domain.media.model.MediaKind
+import shiori.domain.novel.model.NovelKind
 import tachiyomi.data.account.AccountMangaSource
 import yorin.account.Keys
 import yorin.account.LocalChange
@@ -16,10 +18,13 @@ import yorin.account.SyncTable
 import yorin.account.Target
 import kotlin.time.Instant
 
-/** This device's manga and media databases as sync rows. */
+/** This device's manga, media and novel databases as sync rows. */
 class AndroidLocalLibrary(
     private val manga: AccountMangaSource,
     private val media: AccountMediaSource,
+    private val novels: AccountNovelSource,
+    /** Source ids of this device's OPDS servers: a novel sync creates from one of them is a book. */
+    private val bookSources: () -> Set<Long> = { emptySet() },
 ) : LocalLibrary {
 
     override suspend fun snapshot(cloudKeys: Set<String>): List<LocalRow> {
@@ -33,6 +38,7 @@ class AndroidLocalLibrary(
         }
         mangaRows(cloudItems, cloudUnits).forEach(::add)
         mediaRows(cloudItems, cloudUnits).forEach(::add)
+        novelRows(cloudItems, cloudUnits).forEach(::add)
         categoryRows().forEach(::add)
         return out.values.toList()
     }
@@ -181,6 +187,70 @@ class AndroidLocalLibrary(
         return rows
     }
 
+    private suspend fun novelRows(cloudItems: Set<String>, cloudUnits: Map<String, List<String>>): List<LocalRow> {
+        val titles = novels.titles().associateByTo(LinkedHashMap()) { Keys.novel(it.sourceId, it.url) }
+        for (key in cloudItems) {
+            val item = Keys.parseItem(key)?.takeIf { it.owner == Keys.Owner.NOVEL } ?: continue
+            if (key !in titles) novels.title(item.sourceId, item.url)?.let { titles[key] = it }
+        }
+        if (titles.isEmpty()) return emptyList()
+        val categories = novels.titleCategories()
+        val ids = novels.externalIds()
+        val rows = mutableListOf<LocalRow>()
+        val keyById = titles.entries.associate { it.value.id to it.key }
+        for ((key, t) in titles) {
+            rows += LocalRow(
+                table = SyncTable.LIBRARY,
+                key = key,
+                kind = "novel",
+                data = libraryData(
+                    title = t.title,
+                    cover = t.cover,
+                    sourceId = t.sourceId,
+                    url = t.url,
+                    favorite = t.favorite,
+                    categories = if (t.favorite) {
+                        categories[t.id].orEmpty().map { Keys.category("novel", it) }
+                    } else {
+                        emptyList()
+                    },
+                    externalIds = ids[t.id].orEmpty(),
+                    addedAt = t.dateAdded,
+                    novelKind = NovelKind.from(t.kind).syncName,
+                ),
+                hint = if (t.favorite) t.dateAdded else 0,
+                target = Target.Novel(t.id),
+            )
+        }
+        val chapters = novels.chapters(titles.values.map { it.id }).toMutableList()
+        for ((item, units) in cloudUnits) {
+            val id = titles[item]?.id ?: continue
+            val urls = units.filter { it.startsWith("ch:") }.map { it.removePrefix("ch:") }
+            if (urls.isNotEmpty()) chapters += novels.chapters(id, urls)
+        }
+        for (c in chapters) {
+            val item = keyById[c.novelId] ?: continue
+            rows += LocalRow(
+                table = SyncTable.PROGRESS,
+                key = Keys.progress(item, Keys.chapter(c.url)),
+                kind = null,
+                data = buildJsonObject {
+                    put("read", c.read)
+                    c.locator?.let { put("locator", it) }
+                    put("progress", c.progress)
+                    // Only breaks a tie on equal times at the server, as for episodes
+                    put("position_ms", Math.round(c.progress * POSITION_SCALE))
+                    put("chapter_number", c.number)
+                    put("name", c.name)
+                    if (c.readAt > 0) put("read_at", c.readAt)
+                },
+                hint = c.readAt,
+                target = Target.NovelChapter(c.id),
+            )
+        }
+        return rows
+    }
+
     private suspend fun categoryRows(): List<LocalRow> {
         val mangaCategories = manga.categories().map {
             categoryRow("manga", it.name, it.order, Target.MangaCategory(it.id))
@@ -188,7 +258,10 @@ class AndroidLocalLibrary(
         val mediaCategories = media.categories().map {
             categoryRow("media", it.name, it.order, Target.MediaCategory(it.id))
         }
-        return mangaCategories + mediaCategories
+        val novelCategories = novels.categories().map {
+            categoryRow("novel", it.name, it.order, Target.NovelCategory(it.id))
+        }
+        return mangaCategories + mediaCategories + novelCategories
     }
 
     private fun categoryRow(kind: String, name: String, order: Long, target: Target) = LocalRow(
@@ -205,18 +278,26 @@ class AndroidLocalLibrary(
     )
 
     override suspend fun apply(changes: List<LocalChange>) {
-        val (mangaChanges, mediaChanges) = changes.partition { it.isManga() }
-        if (mangaChanges.isNotEmpty()) manga.transaction { mangaChanges.sortedBy(::order).forEach { applyManga(it) } }
-        if (mediaChanges.isNotEmpty()) media.transaction { mediaChanges.sortedBy(::order).forEach { applyMedia(it) } }
+        val byOwner = changes.groupBy { it.owner() }
+        byOwner[Keys.Owner.MANGA]?.let { list ->
+            manga.transaction { list.sortedBy(::order).forEach { applyManga(it) } }
+        }
+        byOwner[Keys.Owner.MEDIA]?.let { list ->
+            media.transaction { list.sortedBy(::order).forEach { applyMedia(it) } }
+        }
+        byOwner[Keys.Owner.NOVEL]?.let { list ->
+            novels.transaction { list.sortedBy(::order).forEach { applyNovel(it) } }
+        }
     }
 
-    private fun LocalChange.isManga(): Boolean = when (this) {
-        is LocalChange.Library -> owner == Keys.Owner.MANGA
-        is LocalChange.Chapter -> true
-        is LocalChange.Episodes -> false
-        is LocalChange.CreateCategory -> owner == Keys.Owner.MANGA
-        is LocalChange.UpdateCategory -> owner == Keys.Owner.MANGA
-        is LocalChange.DeleteCategory -> owner == Keys.Owner.MANGA
+    private fun LocalChange.owner(): Keys.Owner = when (this) {
+        is LocalChange.Library -> owner
+        is LocalChange.Chapter -> Keys.Owner.MANGA
+        is LocalChange.Episodes -> Keys.Owner.MEDIA
+        is LocalChange.NovelChapter -> Keys.Owner.NOVEL
+        is LocalChange.CreateCategory -> owner
+        is LocalChange.UpdateCategory -> owner
+        is LocalChange.DeleteCategory -> owner
     }
 
     /** Categories first: titles are filed under them. */
@@ -299,8 +380,50 @@ class AndroidLocalLibrary(
         }
     }
 
+    private suspend fun AccountNovelSource.applyNovel(change: LocalChange) {
+        when (change) {
+            is LocalChange.CreateCategory -> {
+                val id = categoryId(change.name)
+                change.order?.let { updateCategory(id, change.name, it) }
+            }
+            is LocalChange.UpdateCategory -> updateCategory(change.id, change.name, change.order)
+            is LocalChange.DeleteCategory -> deleteCategory(change.id)
+            is LocalChange.Library -> {
+                val existing = title(change.sourceId, change.url)
+                val id = existing?.id ?: if (change.favorite) {
+                    insert(
+                        change.sourceId,
+                        change.url,
+                        change.title.ifEmpty { change.url },
+                        change.cover,
+                        change.addedAt,
+                        change.novelKind,
+                        bookSources(),
+                    )
+                } else {
+                    return
+                }
+                setFavorite(id, change.favorite, change.addedAt)
+                fill(id, change.title, change.cover)
+                change.externalIds.filterKeys { it in NOVEL_EXTERNAL_IDS }.forEach { (provider, value) ->
+                    if (value.isNotEmpty()) addExternalId(id, provider, value)
+                }
+                change.categories?.let { names -> setCategories(id, names.map { categoryId(it) }) }
+            }
+            is LocalChange.NovelChapter -> {
+                setChapter(change.id, change.read, change.locator, change.progress)
+                change.readAt?.let { setLastRead(change.id, it) }
+            }
+            else -> Unit
+        }
+    }
+
     companion object {
         private val EXTERNAL_IDS = setOf("anilist", "mal", "tmdb", "imdb")
+        private val NOVEL_EXTERNAL_IDS = setOf("anilist", "mal", "hardcover", "openlibrary", "isbn")
+
+        /** `position_ms` of a novel chapter is its progress times this, rounded. */
+        private const val POSITION_SCALE = 1_000_000.0
 
         fun kindName(kind: Long): String = when (MediaKind.from(kind)) {
             MediaKind.ANIME -> "anime"
@@ -323,6 +446,8 @@ class AndroidLocalLibrary(
             categories: List<String>,
             externalIds: Map<String, String>,
             addedAt: Long,
+            /** Novels only: `web`, `light` or `book`. */
+            novelKind: String? = null,
         ): JsonObject = buildJsonObject {
             put("title", title)
             put("cover", cover)
@@ -333,6 +458,7 @@ class AndroidLocalLibrary(
             put("categories", JsonArray(categories.distinct().map(::JsonPrimitive)))
             put("external_ids", JsonObject(externalIds.mapValues { JsonPrimitive(it.value) }))
             put("added_at", addedAt)
+            novelKind?.let { put("novel_kind", it) }
         }
     }
 }

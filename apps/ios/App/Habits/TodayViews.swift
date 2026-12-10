@@ -11,21 +11,29 @@ struct TodayPill: View {
     @State private var showingToday = false
     private let store = HabitStore.shared
     private let settings = HabitSettings.shared
+    private let plan = HabitPlan.shared
 
     var body: some View {
         // Read here so the pill follows the goal setting.
         let summary = store.summary()
+        let queueMode = settings.queueMode
         let card = palette.card(dark: colorScheme == .dark)
         let accent = palette.readableAccent(on: card)
         Button {
             showingToday = true
         } label: {
             HStack(spacing: 8) {
-                if let goal = summary.goal {
+                if queueMode {
+                    ring(plan.fraction, accent: accent)
+                    Text("\(plan.done)/\(plan.target)").monospacedDigit()
+                    if plan.streak.current > 0 {
+                        Text("🔥 \(plan.streak.current)").monospacedDigit()
+                    }
+                } else if let goal = summary.goal {
                     ring(summary.progress, accent: accent)
                     Text("\(summary.today)/\(goal)").monospacedDigit()
-                    if summary.goalStreak > 0 {
-                        Text("🔥 \(summary.goalStreak)").monospacedDigit()
+                    if plan.streak.current > 0 {
+                        Text("🔥 \(plan.streak.current)").monospacedDigit()
                     }
                 } else {
                     Text("📖 \(summary.today) today").monospacedDigit()
@@ -39,19 +47,25 @@ struct TodayPill: View {
             .contentShape(Capsule())
         }
         .buttonStyle(PressableStyle())
-        .accessibilityLabel(Self.accessibilityText(summary))
-        .accessibilityHint("Shows today's chapters")
+        .accessibilityLabel(queueMode ? Self.planAccessibilityText(plan) : Self.accessibilityText(summary, plan: plan))
+        .accessibilityHint(queueMode ? "Shows today's plan" : "Shows today's chapters")
         .accessibilityIdentifier("today-pill")
         .animation(.snappy, value: summary)
+        .animation(.snappy, value: plan.done)
         .sheet(isPresented: $showingToday) {
             NavigationStack {
-                DayChaptersView(day: .now, inSheet: true)
+                if queueMode {
+                    BingeQueueView(todayList: true, inSheet: true)
+                } else {
+                    DayChaptersView(day: .now, inSheet: true)
+                }
             }
             .presentationDetents([.medium, .large])
         }
         .task(id: scenePhase) {
             if scenePhase == .active {
                 await store.refresh(database: app.database)
+                await plan.refresh(app: app)
             }
         }
     }
@@ -67,15 +81,22 @@ struct TodayPill: View {
         .frame(width: 16, height: 16)
     }
 
-    static func accessibilityText(_ summary: HabitSummary) -> String {
+    static func accessibilityText(_ summary: HabitSummary, plan: HabitPlan) -> String {
         var text = AccessibilityText.count(summary.today, "chapter") + " read today"
         if let goal = summary.goal {
             text += ", goal \(goal)"
-            if summary.goalStreak > 0 {
-                text += ", \(AccessibilityText.count(summary.goalStreak, "day")) streak"
-            }
+            text += streakText(plan)
         }
         return text
+    }
+
+    static func planAccessibilityText(_ plan: HabitPlan) -> String {
+        "\(plan.done) of \(AccessibilityText.count(plan.target, "chapter")) in today's plan" + streakText(plan)
+    }
+
+    private static func streakText(_ plan: HabitPlan) -> String {
+        guard plan.streak.current > 0 else { return "" }
+        return ", \(AccessibilityText.count(plan.streak.current, "day")) streak, best \(plan.streak.longest)"
     }
 }
 

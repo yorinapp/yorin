@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>iOS sources first run</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FFC27A}a:hover{color:#ffd7a6}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:390px;height:844px;overflow:hidden;background:#101014;color:#F2F2F5;font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column">
+  <div style="height:54px;flex:none"></div>
+  <div style="display:flex;align-items:center;padding:4px 16px 0">
+    <button aria-label="Back" style="width:40px;height:40px;border-radius:20px;border:0;background:#1f1d26;color:#fff;display:flex;align-items:center;justify-content:center">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+  </div>
+  <div style="padding:12px 20px 0">
+    <div style="font-size:32px;font-weight:800;letter-spacing:-.01em">Sources</div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;align-items:center;text-align:center;padding:28px 32px 0">
+    <svg width="88" height="88" viewBox="0 0 88 88" fill="none" aria-hidden="true">
+      <circle cx="44" cy="44" r="34" stroke="#2c2a35" stroke-width="10"/>
+      <path d="M44 10a34 34 0 0130.6 19.2" stroke="#FFC27A" stroke-width="10" stroke-linecap="round"/>
+      <path d="M44 32v24M32 44h24" stroke="#FFC27A" stroke-width="5" stroke-linecap="round"/>
+    </svg>
+    <div style="font-size:22px;font-weight:700;margin-top:18px">Add your first source</div>
+    <div style="font-size:14px;color:#A6A6AE;margin-top:6px;line-height:1.45">Yorin comes without sources. Bring your own, and install them right here.</div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:10px;padding:26px 16px 0">
+    <div style="border-radius:18px;background:#1a1920;border:1px solid rgba(255,194,122,.3);padding:14px;display:flex;align-items:center;gap:12px">
+      <span style="width:40px;height:40px;flex:none;border-radius:20px;background:rgba(255,194,122,.16);display:flex;align-items:center;justify-content:center">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#FFC27A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 01-14.3 4.9M4 12A8 8 0 0118.3 7.1"/><path d="M18 3v4.5h-4.5M6 21v-4.5h4.5"/></svg>
+      </span>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:15px;font-weight:600">Copy from your other devices</div>
+        <div style="font-size:12px;color:#A6A6AE;margin-top:2px;line-height:1.35">17 sources in your Yorin account</div>
+      </div>
+      <button style="height:32px;flex:none;border:0;border-radius:16px;background:#FFC27A;color:#1A1208;font-size:13px;font-weight:700;padding:0 12px">Set up</button>
+    </div>
+
+    <div style="border-radius:18px;background:#1a1920;padding:14px">
+      <div style="font-size:15px;font-weight:600">Paste a link</div>
+      <div style="font-size:12px;color:#A6A6AE;margin-top:2px">A repo, add-on, plugin list or server</div>
+      <div style="margin-top:10px;height:42px;border-radius:12px;background:#26242e;display:flex;align-items:center;gap:8px;padding:0 6px 0 12px;color:#8e8e96;font-size:14px">
+        <span style="flex:1">https://</span>
+        <span style="font-size:12px;font-weight:600;color:#E4E4EA;background:#34323d;border-radius:8px;padding:6px 9px">Paste</span>
+      </div>
+    </div>
+
+    <div style="border-radius:18px;background:#1a1920;padding:13px 14px;display:flex;align-items:center;gap:12px">
+      <div style="flex:1">
+        <div style="font-size:15px;font-weight:600">Where to find sources</div>
+        <div style="font-size:12px;color:#A6A6AE;margin-top:2px">A short guide on yorin.app</div>
+      </div>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6e6e76" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>
+    </div>
+  </div>
+  <div style="padding:14px 20px 0;font-size:12px;color:#8e8e96;text-align:center;line-height:1.4">Without an account, the first card is replaced by "Sign in to copy your setup".</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

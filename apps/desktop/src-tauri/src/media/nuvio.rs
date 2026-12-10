@@ -332,9 +332,35 @@ fn repo_by_url(state: &MediaState, url: &str) -> Result<PluginRepo, AppError> {
 
 // MARK: commands
 
+/// Removes the saved "Nuvio" repositories that can't be one (an older build saved novel plugin lists there), with
+/// their providers, through the normal removal; setup sync then tombstones their rows. Returns how many went.
+fn heal_conn(conn: &yorin_db::rusqlite::Connection) -> usize {
+    let Ok(rows) = db::repos(conn) else { return 0 };
+    let mut removed = 0;
+    for r in rows
+        .iter()
+        .filter(|r| skystream::cannot_be_repo(&r.url, &r.manifest_json))
+    {
+        tracing::warn!(url = %r.url, "removing a saved plugin repository that is not a Nuvio or SkyStream repository");
+        if db::remove_repo(conn, &r.url).is_ok() {
+            removed += 1;
+        }
+    }
+    removed
+}
+
+pub fn heal_repos(state: &MediaState) -> usize {
+    let removed = heal_conn(&state.conn());
+    if removed > 0 {
+        state.plugins.forget();
+    }
+    removed
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn plugin_repos(state: St<'_>) -> Result<Vec<PluginRepo>, AppError> {
+    heal_repos(&state);
     let conn = state.conn();
     let providers = db::providers(&conn)?;
     Ok(db::repos(&conn)?
@@ -344,6 +370,20 @@ pub async fn plugin_repos(state: St<'_>) -> Result<Vec<PluginRepo>, AppError> {
             Some(repo_view(row, &m, &providers))
         })
         .collect())
+}
+
+/// The text a link answers (an http or https address), for telling what the link is before anything is added. Same
+/// network client, timeout and size cap as the repository previews.
+#[tauri::command]
+#[specta::specta]
+pub async fn link_text(state: St<'_>, link: String) -> Result<String, AppError> {
+    let link = link.trim();
+    if !(link.starts_with("https://") || link.starts_with("http://")) {
+        return Err(AppError::Source("Only web addresses can be read".into()));
+    }
+    fetch_text(&state, link, manifest::MAX_MANIFEST_BYTES)
+        .await
+        .map_err(AppError::Network)
 }
 
 /// The repository behind a link, before adding it.
@@ -786,6 +826,44 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::*;
+
+    #[test]
+    fn a_saved_novel_list_is_removed_with_its_providers() {
+        let conn = yorin_db::open_in_memory().unwrap();
+        let repo = |url: &str, text: &str| db::RepoRow {
+            url: url.into(),
+            manifest_json: text.into(),
+            position: 0,
+            added_at: 1,
+            updated_at: 1,
+        };
+        let bad = "https://example.org/lists/plugins.min.json";
+        let good = "https://example.org/manifest.json";
+        db::save_repo(&conn, &repo(bad, r#"[{"id":"a","url":"https://example.org/a.js"}]"#)).unwrap();
+        db::save_repo(&conn, &repo(good, r#"{"scrapers":[]}"#)).unwrap();
+        for url in [bad, good] {
+            db::save_provider(
+                &conn,
+                &db::ProviderRow {
+                    repo_url: url.into(),
+                    id: "a".into(),
+                    enabled: true,
+                    code: Some("x".into()),
+                    sha256: None,
+                    version: None,
+                    fetched_at: None,
+                    error: None,
+                },
+            )
+            .unwrap();
+        }
+        assert_eq!(heal_conn(&conn), 1);
+        let left = db::repos(&conn).unwrap();
+        assert_eq!(left.len(), 1);
+        assert_eq!(left[0].url, good);
+        assert!(db::providers(&conn).unwrap().iter().all(|p| p.repo_url == good));
+        assert_eq!(heal_conn(&conn), 0);
+    }
 
     fn plugin(url: &str) -> PluginStream {
         PluginStream {

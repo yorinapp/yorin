@@ -39,6 +39,7 @@ import mihon.feature.media.ui.search.LocalSearchScope
 import mihon.feature.media.ui.search.MediaSearchScreen
 import mihon.feature.media.ui.search.SearchScope
 import mihon.feature.media.ui.search.SearchScopeState
+import mihon.feature.novels.ui.NovelQueryScreen
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
@@ -110,6 +111,8 @@ class TrackerImportScreen : Screen() {
                     results(current.results) { result ->
                         if (result.kind == ImportKind.MANGA) {
                             navigator.push(GlobalSearchScreen(result.title))
+                        } else if (result.kind == ImportKind.NOVELS) {
+                            navigator.push(NovelQueryScreen(result.title))
                         } else {
                             navigator.push(MediaQueryScreen(result.title, result.kind))
                         }
@@ -132,9 +135,10 @@ private fun kindName(kind: ImportKind): StringResource = when (kind) {
     ImportKind.MANGA -> MR.strings.track_library_scope_manga
     ImportKind.ANIME -> MR.strings.track_library_scope_anime
     ImportKind.MOVIES_TV -> MR.strings.track_library_scope_tv
+    ImportKind.NOVELS -> MR.strings.media_mode_novels
 }
 
-private fun statusName(kind: ImportKind, status: ImportStatus): StringResource = if (kind == ImportKind.MANGA) {
+private fun statusName(kind: ImportKind, status: ImportStatus): StringResource = if (kind.reads()) {
     when (status) {
         ImportStatus.CURRENT -> MR.strings.reading
         ImportStatus.PLANNING -> MR.strings.plan_to_read
@@ -248,3 +252,5 @@ private class MediaQueryScreen(private val query: String, private val kind: Impo
         }
     }
 }
+
+private fun ImportKind.reads() = this == ImportKind.MANGA || this == ImportKind.NOVELS

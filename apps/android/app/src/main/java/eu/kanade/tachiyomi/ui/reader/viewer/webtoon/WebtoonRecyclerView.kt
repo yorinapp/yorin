@@ -13,7 +13,9 @@ import android.view.animation.DecelerateInterpolator
 import androidx.core.animation.doOnEnd
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import eu.kanade.tachiyomi.ui.reader.viewer.DragSlopTracker
 import eu.kanade.tachiyomi.ui.reader.viewer.GestureDetectorWithLongTap
+import eu.kanade.tachiyomi.ui.reader.viewer.isTapStoppingMotion
 import kotlin.math.abs
 
 /**
@@ -75,6 +77,10 @@ class WebtoonRecyclerView @JvmOverloads constructor(
     var tapListener: ((MotionEvent) -> Unit)? = null
     var longTapListener: ((MotionEvent) -> Boolean)? = null
 
+    /** Called once per touch when the finger drags beyond the touch slop. */
+    var dragListener: (() -> Unit)? = null
+    private val dragTracker = DragSlopTracker(ViewConfiguration.get(context).scaledTouchSlop)
+
     private var isManuallyScrolling = false
     private var tapDuringManualScroll = false
 
@@ -89,11 +95,19 @@ class WebtoonRecyclerView @JvmOverloads constructor(
         x = getPositionX(x)
     }
 
-    override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (e.actionMasked == MotionEvent.ACTION_DOWN) {
-            tapDuringManualScroll = isManuallyScrolling
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                // Read before the RecyclerView takes over the touch: it turns a settling fling into a drag on down
+                tapDuringManualScroll = isTapStoppingMotion(isManuallyScrolling || scrollState != SCROLL_STATE_IDLE)
+                dragTracker.onDown(e.x, e.y)
+            }
+            MotionEvent.ACTION_MOVE -> if (dragTracker.onMove(e.x, e.y)) dragListener?.invoke()
         }
+        return super.dispatchTouchEvent(e)
+    }
 
+    override fun onTouchEvent(e: MotionEvent): Boolean {
         detector.onTouchEvent(e)
         return super.onTouchEvent(e)
     }

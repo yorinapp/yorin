@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -39,10 +41,12 @@ import eu.kanade.presentation.manga.components.DotSeparatorText
 import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.presentation.util.relativeTimeSpanString
 import eu.kanade.tachiyomi.data.download.model.Download
+import eu.kanade.tachiyomi.ui.updates.UpdatesGroup
 import eu.kanade.tachiyomi.ui.updates.UpdatesItem
 import mihon.feature.titles.TitleKind
 import mihon.feature.titles.displayTitle
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import mihon.icons.materialsymbols.roundedfilled.Bookmark
 import mihon.icons.materialsymbols.roundedfilled.Circle
 import tachiyomi.domain.updates.model.UpdatesWithRelations
@@ -80,55 +84,114 @@ internal fun UpdatesLastUpdatedHeader(
     }
 }
 
+/** What a folded row shows of its extra chapters: the first and last five around "and N more", as iOS. */
+private const val MAX_EXTRA = 10
+
+private sealed interface UpdatesRow {
+    val key: String
+
+    data class Header(val model: UpdatesUiModel.Header) : UpdatesRow {
+        override val key = "updatesHeader-${model.hashCode()}"
+    }
+
+    data class Group(val group: UpdatesGroup, val expanded: Boolean) : UpdatesRow {
+        override val key = "updates-${group.head.update.mangaId}-${group.head.update.chapterId}"
+    }
+
+    data class Sub(val item: UpdatesItem) : UpdatesRow {
+        override val key = "updates-${item.update.mangaId}-${item.update.chapterId}"
+    }
+
+    data class More(val groupKey: String, val count: Int) : UpdatesRow {
+        override val key = "updatesMore-$groupKey"
+    }
+}
+
+private fun flattenRows(
+    uiModels: List<UpdatesUiModel>,
+    toggledGroups: Set<String>,
+    collapseGrouped: Boolean,
+): List<UpdatesRow> {
+    return uiModels.flatMap<UpdatesUiModel, UpdatesRow> { model ->
+        when (model) {
+            is UpdatesUiModel.Header -> listOf<UpdatesRow>(UpdatesRow.Header(model))
+            is UpdatesUiModel.Item -> {
+                val group = model.group
+                val expanded = (group.key in toggledGroups) == collapseGrouped
+                buildList<UpdatesRow> {
+                    add(UpdatesRow.Group(group, expanded))
+                    if (expanded) {
+                        val extra = group.extra
+                        if (extra.size > MAX_EXTRA + 1) {
+                            extra.take(MAX_EXTRA / 2).forEach { add(UpdatesRow.Sub(it)) }
+                            add(UpdatesRow.More(group.key, extra.size - MAX_EXTRA))
+                            extra.takeLast(MAX_EXTRA / 2).forEach { add(UpdatesRow.Sub(it)) }
+                        } else {
+                            extra.forEach { add(UpdatesRow.Sub(it)) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 internal fun LazyListScope.updatesUiItems(
     uiModels: List<UpdatesUiModel>,
     selectionMode: Boolean,
+    collapseGrouped: Boolean,
+    toggledGroups: Set<String>,
+    onToggleGroup: (String) -> Unit,
     onUpdateSelected: (UpdatesItem, Boolean, Boolean) -> Unit,
+    onUpdateGroupSelected: (UpdatesGroup, Boolean) -> Unit,
     onClickCover: (UpdatesItem) -> Unit,
     onClickUpdate: (UpdatesItem) -> Unit,
     onDownloadChapter: (List<UpdatesItem>, ChapterDownloadAction) -> Unit,
 ) {
     items(
-        items = uiModels,
+        items = flattenRows(uiModels, toggledGroups, collapseGrouped),
         contentType = {
             when (it) {
-                is UpdatesUiModel.Header -> "header"
-                is UpdatesUiModel.Item -> "item"
+                is UpdatesRow.Header -> "header"
+                is UpdatesRow.Group -> "item"
+                is UpdatesRow.Sub -> "sub"
+                is UpdatesRow.More -> "more"
             }
         },
-        key = {
-            when (it) {
-                is UpdatesUiModel.Header -> "updatesHeader-${it.hashCode()}"
-                is UpdatesUiModel.Item -> "updates-${it.item.update.mangaId}-${it.item.update.chapterId}"
-            }
-        },
-    ) { item ->
-        when (item) {
-            is UpdatesUiModel.Header -> {
+        key = { it.key },
+    ) { row ->
+        when (row) {
+            is UpdatesRow.Header -> {
                 ListGroupHeader(
                     modifier = Modifier.animateItem(),
-                    text = relativeDateText(item.date),
+                    text = relativeDateText(row.model.date),
                 )
             }
-            is UpdatesUiModel.Item -> {
-                val updatesItem = item.item
+            is UpdatesRow.Group -> {
+                val group = row.group
+                val updatesItem = group.head
+                val folded = group.extra.isNotEmpty()
+                val selected = group.all.all { it.selected }
                 UpdatesUiItem(
                     modifier = Modifier.animateItem(),
                     update = updatesItem.update,
-                    selected = updatesItem.selected,
+                    selected = selected,
                     readProgress = updatesItem.update.lastPageRead
                         .takeIf { !updatesItem.update.read && it > 0L }
-                        ?.let {
-                            stringResource(
-                                MR.strings.chapter_progress,
-                                it + 1,
-                            )
-                        },
+                        ?.let { stringResource(MR.strings.chapter_progress, it + 1) },
+                    foldedCount = if (folded && !row.expanded) group.extra.size else 0,
+                    onToggleFold = { onToggleGroup(group.key) }.takeIf { folded && !selectionMode },
+                    expanded = row.expanded,
                     onLongClick = {
-                        onUpdateSelected(updatesItem, !updatesItem.selected, true)
+                        if (folded) {
+                            onUpdateGroupSelected(group, !selected)
+                        } else {
+                            onUpdateSelected(updatesItem, !updatesItem.selected, true)
+                        }
                     },
                     onClick = {
                         when {
+                            selectionMode && folded -> onUpdateGroupSelected(group, !selected)
                             selectionMode -> onUpdateSelected(updatesItem, !updatesItem.selected, false)
                             else -> onClickUpdate(updatesItem)
                         }
@@ -141,7 +204,101 @@ internal fun LazyListScope.updatesUiItems(
                     downloadProgressProvider = updatesItem.downloadProgressProvider,
                 )
             }
+            is UpdatesRow.Sub -> {
+                val updatesItem = row.item
+                UpdatesSubRow(
+                    modifier = Modifier.animateItem(),
+                    item = updatesItem,
+                    onLongClick = { onUpdateSelected(updatesItem, !updatesItem.selected, true) },
+                    onClick = {
+                        if (selectionMode) {
+                            onUpdateSelected(updatesItem, !updatesItem.selected, false)
+                        } else {
+                            onClickUpdate(updatesItem)
+                        }
+                    },
+                    onDownloadChapter = { action: ChapterDownloadAction ->
+                        onDownloadChapter(listOf(updatesItem), action)
+                    }.takeIf { !selectionMode },
+                )
+            }
+            is UpdatesRow.More -> {
+                Text(
+                    text = stringResource(MR.strings.updates_and_more, row.count),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LocalContentColor.current.copy(alpha = DISABLED_ALPHA),
+                    modifier = Modifier
+                        .animateItem()
+                        .padding(start = SUB_ROW_INDENT, top = 6.dp, bottom = 6.dp),
+                )
+            }
         }
+    }
+}
+
+private val SUB_ROW_INDENT = 76.dp
+
+/** A chapter folded under its manga's row: smaller, indented under the title, with its own download state. */
+@Composable
+private fun UpdatesSubRow(
+    item: UpdatesItem,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onDownloadChapter: ((ChapterDownloadAction) -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    val update = item.update
+    val textAlpha = if (update.read) READ_ALPHA else 1f
+    Row(
+        modifier = modifier
+            .selectedBackground(item.selected)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = {
+                    onLongClick()
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                },
+            )
+            .padding(start = SUB_ROW_INDENT, end = MaterialTheme.padding.medium, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (update.bookmark) {
+                    Icon(
+                        imageVector = MaterialSymbols.RoundedFilled.Bookmark,
+                        contentDescription = stringResource(MR.strings.action_filter_bookmarked),
+                        modifier = Modifier.height(14.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(modifier = Modifier.width(2.dp))
+                }
+                Text(
+                    text = update.chapterName,
+                    maxLines = 1,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LocalContentColor.current.copy(alpha = textAlpha),
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            update.scanlator?.takeIf { it.isNotBlank() }?.let {
+                Text(
+                    text = it,
+                    maxLines = 1,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LocalContentColor.current.copy(alpha = DISABLED_ALPHA),
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        ChapterDownloadIndicator(
+            enabled = onDownloadChapter != null,
+            modifier = Modifier.padding(start = 4.dp),
+            downloadStateProvider = item.downloadStateProvider,
+            downloadProgressProvider = item.downloadProgressProvider,
+            onClick = { onDownloadChapter?.invoke(it) },
+        )
     }
 }
 
@@ -154,6 +311,9 @@ private fun UpdatesUiItem(
     update: UpdatesWithRelations,
     selected: Boolean,
     readProgress: String?,
+    foldedCount: Int,
+    expanded: Boolean,
+    onToggleFold: (() -> Unit)?,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onClickCover: (() -> Unit)?,
@@ -246,6 +406,14 @@ private fun UpdatesUiItem(
                     )
                 }
             }
+            if (foldedCount > 0) {
+                Text(
+                    text = stringResource(MR.strings.updates_and_more, foldedCount),
+                    maxLines = 1,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LocalContentColor.current.copy(alpha = DISABLED_ALPHA),
+                )
+            }
         }
 
         ChapterDownloadIndicator(
@@ -255,5 +423,16 @@ private fun UpdatesUiItem(
             downloadProgressProvider = downloadProgressProvider,
             onClick = { onDownloadChapter?.invoke(it) },
         )
+        if (onToggleFold != null) {
+            IconButton(onClick = onToggleFold) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.KeyboardArrowDown,
+                    contentDescription = stringResource(
+                        if (expanded) MR.strings.updates_show_fewer_chapters else MR.strings.updates_show_more_chapters,
+                    ),
+                    modifier = Modifier.rotate(if (expanded) 180f else 0f),
+                )
+            }
+        }
     }
 }

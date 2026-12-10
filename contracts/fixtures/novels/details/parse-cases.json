@@ -1,0 +1,310 @@
+{
+  "_doc": "Parsers of the recorded catalog answers in responses/ (synthetic, realistic shapes). `expected` is the Details model: rating 0..5 with one decimal, genres at most 8 without repeats, description as plain text, authors for AniList only from staff whose role contains 'story'.",
+  "cases": [
+    {
+      "name": "Open Library search: ids, large cover, ISBN-13, rating to one decimal, subjects deduped and capped at 8, publisher first",
+      "response": "openlibrary-search.json",
+      "parser": "openLibrarySearch",
+      "expected": [
+        {
+          "catalog": "openlibrary",
+          "id": "OL100W",
+          "title": "The Lantern Year: A Novel",
+          "authors": [
+            "Ada Example"
+          ],
+          "year": 2011,
+          "coverUrl": "https://covers.openlibrary.org/b/id/555-L.jpg",
+          "description": null,
+          "genres": [
+            "Lanterns",
+            "Fiction",
+            "Voyages",
+            "Seasons",
+            "Islands",
+            "Letters",
+            "Harbours",
+            "Winter"
+          ],
+          "rating": 4.2,
+          "ratingCount": 1203,
+          "pages": 352,
+          "publisher": "Example House",
+          "series": null,
+          "isbn": "9780123456786",
+          "linkUrl": "https://openlibrary.org/works/OL100W"
+        },
+        {
+          "catalog": "openlibrary",
+          "id": "OL101W",
+          "title": "The Lantern Year: A Study Guide",
+          "authors": [
+            "Study Press"
+          ],
+          "year": 2013,
+          "coverUrl": null,
+          "description": null,
+          "genres": [],
+          "rating": null,
+          "ratingCount": null,
+          "pages": null,
+          "publisher": null,
+          "series": null,
+          "isbn": null,
+          "linkUrl": "https://openlibrary.org/works/OL101W"
+        },
+        {
+          "catalog": "openlibrary",
+          "id": "OL102W",
+          "title": "Untitled Moon",
+          "authors": [],
+          "year": null,
+          "coverUrl": null,
+          "description": null,
+          "genres": [],
+          "rating": null,
+          "ratingCount": null,
+          "pages": null,
+          "publisher": null,
+          "series": null,
+          "isbn": null,
+          "linkUrl": "https://openlibrary.org/works/OL102W"
+        }
+      ]
+    },
+    {
+      "name": "Open Library work: description, CRLF to LF",
+      "response": "openlibrary-work.json",
+      "parser": "openLibraryWork",
+      "expected": "A year told in lanterns.\n\nThe second paragraph."
+    },
+    {
+      "name": "Google Books search: html description, categories split on '/', http to https, edge=curl dropped, pageCount 0 is none, series from the title, an empty title is dropped",
+      "response": "googlebooks-search.json",
+      "parser": "googleBooksSearch",
+      "expected": [
+        {
+          "catalog": "googlebooks",
+          "id": "gb1",
+          "title": "The Lantern Year",
+          "authors": [
+            "Ada Example"
+          ],
+          "year": 2011,
+          "coverUrl": "https://books.example/c?id=gb1&zoom=1",
+          "description": "A year told in lanterns.\n\nSecond & last.",
+          "genres": [
+            "Fiction",
+            "Literary",
+            "Sea Stories"
+          ],
+          "rating": 4.5,
+          "ratingCount": 87,
+          "pages": 352,
+          "publisher": "Example House",
+          "series": null,
+          "isbn": "9780123456786",
+          "linkUrl": "https://books.example/books?id=gb1&source=gbs_api"
+        },
+        {
+          "catalog": "googlebooks",
+          "id": "gb2",
+          "title": "Moon Letters (Wayfarers #2)",
+          "authors": [
+            "Ada Example",
+            "Bo Example"
+          ],
+          "year": 2014,
+          "coverUrl": null,
+          "description": null,
+          "genres": [],
+          "rating": null,
+          "ratingCount": null,
+          "pages": null,
+          "publisher": null,
+          "series": {
+            "name": "Wayfarers",
+            "position": 2.0
+          },
+          "isbn": null,
+          "linkUrl": "https://books.google.com/books?id=gb2"
+        }
+      ]
+    },
+    {
+      "name": "Google Books volume: extraLarge cover, series from the subtitle",
+      "response": "googlebooks-volume.json",
+      "parser": "googleBooksVolume",
+      "expected": {
+        "catalog": "googlebooks",
+        "id": "gb2",
+        "title": "Moon Letters: Wayfarers, Book 2",
+        "authors": [
+          "Ada Example"
+        ],
+        "year": 2014,
+        "coverUrl": "https://books.example/c?id=gb2&zoom=0",
+        "description": "Letters\nto the moon.",
+        "genres": [
+          "Fiction",
+          "Fantasy"
+        ],
+        "rating": null,
+        "ratingCount": null,
+        "pages": 410,
+        "publisher": "Example House",
+        "series": {
+          "name": "Wayfarers",
+          "position": 2.0
+        },
+        "isbn": "9780000000002",
+        "linkUrl": "https://books.example/books?id=gb2"
+      }
+    },
+    {
+      "name": "AniList search: alternative titles, Story staff as authors, extraLarge cover, averageScore/20, no rating count",
+      "response": "anilist-search.json",
+      "parser": "anilistSearch",
+      "expected": [
+        {
+          "catalog": "anilist",
+          "id": "321",
+          "title": "Moon Letters",
+          "authors": [
+            "Rin Example"
+          ],
+          "year": 2015,
+          "coverUrl": "https://img.example/anilist/321-xl.jpg",
+          "description": "Letters written\nto the moon.\n\n(Source: Example Press)",
+          "genres": [
+            "Drama",
+            "Fantasy"
+          ],
+          "rating": 4.1,
+          "ratingCount": null,
+          "pages": null,
+          "publisher": null,
+          "series": null,
+          "isbn": null,
+          "linkUrl": "https://anilist.co/manga/321",
+          "altTitles": [
+            "Tsuki no Tegami",
+            "月の手紙"
+          ]
+        },
+        {
+          "catalog": "anilist",
+          "id": "322",
+          "title": "Lantern Tales",
+          "authors": [],
+          "year": null,
+          "coverUrl": "https://img.example/anilist/322-large.jpg",
+          "description": null,
+          "genres": [],
+          "rating": null,
+          "ratingCount": null,
+          "pages": null,
+          "publisher": null,
+          "series": null,
+          "isbn": null,
+          "linkUrl": "https://anilist.co/manga/322"
+        }
+      ]
+    },
+    {
+      "name": "AniList media by id",
+      "response": "anilist-media.json",
+      "parser": "anilistMedia",
+      "expected": {
+        "catalog": "anilist",
+        "id": "321",
+        "title": "Moon Letters",
+        "authors": [
+          "Rin Example"
+        ],
+        "year": 2015,
+        "coverUrl": "https://img.example/anilist/321-xl.jpg",
+        "description": "Letters written\nto the moon.\n\n(Source: Example Press)",
+        "genres": [
+          "Drama",
+          "Fantasy"
+        ],
+        "rating": 4.1,
+        "ratingCount": null,
+        "pages": null,
+        "publisher": null,
+        "series": null,
+        "isbn": null,
+        "linkUrl": "https://anilist.co/manga/321",
+        "altTitles": [
+          "Tsuki no Tegami",
+          "月の手紙"
+        ]
+      }
+    }
+  ],
+  "text": [
+    {
+      "in": "<p>One</p><p>Two &amp; three</p>",
+      "out": "One\n\nTwo & three"
+    },
+    {
+      "in": "a<br>b<br/><br>c",
+      "out": "a\nb\n\nc"
+    },
+    {
+      "in": "1 < 2 and 3 > 2",
+      "out": "1 < 2 and 3 > 2"
+    },
+    {
+      "in": "  Line one  \r\n\r\n\r\n\r\nLine two  ",
+      "out": "Line one\n\nLine two"
+    },
+    {
+      "in": "<i>Italic</i> &quot;quoted&quot; it&#39;s&nbsp;fine",
+      "out": "Italic \"quoted\" it's fine"
+    }
+  ],
+  "series": [
+    {
+      "title": "Moon Letters (Wayfarers #2)",
+      "series": {
+        "name": "Wayfarers",
+        "position": 2.0
+      }
+    },
+    {
+      "title": "Moon Letters (Wayfarers, Book 2)",
+      "series": {
+        "name": "Wayfarers",
+        "position": 2.0
+      }
+    },
+    {
+      "title": "Moon (The Long Road, Vol. 3)",
+      "series": {
+        "name": "The Long Road",
+        "position": 3.0
+      }
+    },
+    {
+      "title": "Moon Letters (Wayfarers #2.5)",
+      "series": {
+        "name": "Wayfarers",
+        "position": 2.5
+      }
+    },
+    {
+      "title": "Moon Letters (Illustrated Edition)",
+      "series": null
+    },
+    {
+      "title": "Moon Letters",
+      "series": null
+    },
+    {
+      "title": "Moon Letters (Wayfarers #x)",
+      "series": null
+    }
+  ]
+}

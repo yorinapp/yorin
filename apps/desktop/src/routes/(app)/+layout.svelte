@@ -7,6 +7,7 @@
   import { modes, sections } from '$lib/nav';
   import { settings } from '$lib/settings/settings.svelte';
   import ApproveSheet from '$lib/account/ApproveSheet.svelte';
+  import SetupDialog from '$lib/account/SetupDialog.svelte';
   import CommandPalette from '$lib/shell/CommandPalette.svelte';
   import Sidebar from '$lib/shell/Sidebar.svelte';
   import TitleBar from '$lib/shell/TitleBar.svelte';
@@ -20,6 +21,7 @@
   import { handleDrop } from '$lib/manga/drop';
   import { library, updateJob } from '$lib/manga/stores.svelte';
   import { mediaLibrary } from '$lib/media/library.svelte';
+  import { novelStore } from '$lib/novels/store.svelte';
   import { isTauri } from '$lib/platform';
   import { downloads } from '$lib/downloads/store.svelte';
   import { continueLatest } from '$lib/downloads/tray';
@@ -28,10 +30,18 @@
   let { children } = $props();
   let dragging = $state(false);
 
-  library.init();
-  mediaLibrary.init();
-  updateJob.init();
-  downloads.start();
+  // The first route paints from its own cheap queries; the shared stores (every library, history and updates, the
+  // downloads list) fill in right after, so they never queue ahead of it on the database.
+  const startStores = () => {
+    library.init();
+    mediaLibrary.init();
+    novelStore.init();
+    updateJob.init();
+    downloads.start();
+  };
+  if (typeof window !== 'undefined') {
+    requestAnimationFrame(() => setTimeout(startStores, 120));
+  }
 
   // The tray / menu bar menu (Continue, Downloads, Check for updates); the core shows the window first.
   $effect(() => {
@@ -195,6 +205,7 @@
   class:collapsed
   style:--mode-accent="var(--mode-{settings.value.mode})"
   style:--mode-glow="var(--mode-{settings.value.mode}-glow)"
+  style:--mode-text="var(--mode-{settings.value.mode}-text)"
   style:--mode-on="var(--mode-{settings.value.mode}-on)"
 >
   <Sidebar {collapsed} />
@@ -210,6 +221,7 @@
 
 <CommandPalette />
 <ApproveSheet />
+<SetupDialog />
 <WhatsNewSheet />
 <UpdateSheet />
 <ShortcutsSheet />

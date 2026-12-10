@@ -1,5 +1,6 @@
 /** What a placeholder is tinted for: a mode or a media kind. */
-export type PosterKind = 'manga' | 'anime' | 'tv' | 'movie' | 'movies' | 'person' | 'source';
+export type PosterKind =
+  'manga' | 'anime' | 'tv' | 'movie' | 'movies' | 'novel' | 'novels' | 'person' | 'source';
 
 /** Per-kind accents (iOS `MediaKind` colours); manga follows the theme accent. */
 export const posterAccent: Record<PosterKind, string> = {
@@ -8,6 +9,8 @@ export const posterAccent: Record<PosterKind, string> = {
   tv: '#AF52DE',
   movie: '#E5B045',
   movies: '#E5B045',
+  novel: '#FFC27A',
+  novels: '#FFC27A',
   person: 'var(--color-text-3)',
   source: 'var(--color-primary)',
 };
@@ -18,6 +21,8 @@ export const posterIcon: Record<PosterKind, string> = {
   tv: 'movies',
   movie: 'film',
   movies: 'movies',
+  novel: 'novels',
+  novels: 'novels',
   person: 'user',
   source: 'puzzle',
 };
@@ -46,4 +51,23 @@ export function usableSrc(src: string | null | undefined): src is string {
   if (!src) return false;
   const s = src.trim();
   return s !== '' && s !== 'null' && s !== 'undefined';
+}
+
+/** A novel's generated cover shows its title in the book serif instead of initials. */
+export const isNovelKind = (kind: PosterKind): boolean => kind === 'novel' || kind === 'novels';
+
+/** A stable hue (0..359) from a title (FNV-1a), so a coverless novel keeps its colours everywhere. */
+export function titleHue(title: string | null | undefined): number {
+  let h = 0x811c9dc5;
+  for (const ch of (title ?? '').trim().toLowerCase()) {
+    h ^= ch.codePointAt(0)!;
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h % 360;
+}
+
+/** The title as it is set on a generated cover: single spaces, at most 70 characters. */
+export function coverTitle(title: string | null | undefined): string {
+  const t = (title ?? '').replace(/\s+/g, ' ').trim();
+  return t.length <= 70 ? t : `${t.slice(0, 69).trimEnd()}…`;
 }

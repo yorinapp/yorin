@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desktop sources movies and tv</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F2F8F}a:hover{color:#4848b8}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:100%;min-height:1060px;box-sizing:border-box;display:grid;grid-template-columns:240px 1fr;background:#F4EFE9;color:#1E1C3A;font-family:Inter,system-ui,sans-serif">
+  <aside style="background:#EAE4DE;padding:20px 14px;display:flex;flex-direction:column;gap:4px;font-size:14px">
+    <div style="font-size:15px;font-weight:800;padding:4px 10px 14px">Yorin</div>
+    <sc-for list="{{nav}}" as="n" hint-placeholder-count="7">
+      <a href="#" style="display:block;padding:9px 10px;border-radius:10px;text-decoration:none;color:#1E1C3A;font-weight:{{n.w}};background:{{n.bg}}">{{n.label}}</a>
+    </sc-for>
+  </aside>
+
+  <main style="padding:28px 40px 40px;min-width:0">
+    <div style="max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:18px">
+      <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap">
+        <div>
+          <h1 style="margin:0;font-size:34px;font-weight:800;letter-spacing:-.01em">Sources</h1>
+          <div style="font-size:14px;color:#6b6880;margin-top:4px">Movies &amp; TV · 9 stream sources · 2 servers</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button aria-label="More: Migration, Select" style="width:38px;height:38px;border-radius:19px;border:0;background:#E8E2DC;color:#1E1C3A;font-size:18px;font-weight:700">…</button>
+          <button style="height:38px;border:0;border-radius:19px;background:#2F2F8F;color:#fff;font-size:14px;font-weight:700;padding:0 16px">+ Add</button>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <sc-for list="{{chips}}" as="c" hint-placeholder-count="6">
+            <span style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:7px 12px;border-radius:16px;background:{{c.bg}};color:{{c.fg}};border:1px solid {{c.border}}"><span style="width:7px;height:7px;border-radius:4px;background:{{c.dot}}"></span>{{c.label}} <span style="opacity:.55">{{c.count}}</span></span>
+          </sc-for>
+        </div>
+        <label style="flex:1;min-width:280px;height:42px;border-radius:12px;background:#fff;border:1px solid #DED7CF;display:flex;align-items:center;gap:8px;padding:0 6px 0 12px;color:#8a8698;font-size:14px">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <span style="flex:1">Search, or paste an add-on, repo or server link</span>
+          <span style="font-size:12px;font-weight:600;color:#1E1C3A;background:#F1ECE6;border-radius:8px;padding:5px 8px">⌘V</span>
+        </label>
+      </div>
+
+      <div style="border-radius:18px;background:#fff;padding:16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.1fr);gap:10px;align-items:stretch">
+        <sc-for list="{{steps}}" as="s" hint-placeholder-count="3">
+          <div style="border-radius:12px;background:#F7F3EE;padding:12px">
+            <div style="font-size:11px;font-weight:800;letter-spacing:.04em;color:{{s.tint}}">{{s.step}}</div>
+            <div style="font-size:15px;font-weight:700;margin-top:4px">{{s.title}}</div>
+            <div style="font-size:12px;color:#6b6880;margin-top:3px">{{s.detail}}</div>
+          </div>
+        </sc-for>
+        <div style="border-radius:12px;border:1px dashed #D6CFC6;padding:12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px">
+          <div style="font-size:12px;color:#6b6880">Stream order</div>
+          <div style="font-size:14px;font-weight:700">Quality first, then your languages</div>
+          <span style="font-size:13px;font-weight:700;color:#2F2F8F">Change</span>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:20px;align-items:start">
+        <section style="display:flex;flex-direction:column;gap:16px">
+          <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+            <div>
+              <div style="display:flex;align-items:baseline;justify-content:space-between;padding:4px 4px 10px">
+                <h2 style="margin:0;font-size:18px;font-weight:800">{{g.title}} <span style="font-size:13px;color:#8a8698;font-weight:600">{{g.count}}</span></h2>
+                <span style="font-size:12px;color:#6b6880">{{g.hint}}</span>
+              </div>
+              <div style="border-radius:16px;background:#fff;overflow:hidden">
+                <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="2">
+                  <div style="display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid #F0EBE5">
+                    <span style="font-size:13px;color:#b5afa6;width:12px">{{r.grip}}</span>
+                    <span style="width:36px;height:36px;flex:none;border-radius:10px;background:{{r.color}};color:#fff;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center">{{r.mono}}</span>
+                    <div style="flex:1;min-width:0">
+                      <div style="font-size:14px;font-weight:700">{{r.name}}</div>
+                      <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#6b6880;margin-top:2px"><span style="width:8px;height:8px;border-radius:4px;background:{{r.health}}"></span><span style="color:{{r.statusColor}};font-weight:{{r.statusWeight}}">{{r.status}}</span><span>· {{r.meta}}</span></div>
+                    </div>
+                    <span style="font-size:12px;font-weight:700;color:{{r.trailColor}}">{{r.trail}}</span>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+          </sc-for>
+        </section>
+
+        <section style="display:flex;flex-direction:column;gap:16px">
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 4px 10px">
+              <h2 style="margin:0;font-size:18px;font-weight:800">Get more for Movies &amp; TV</h2>
+              <span style="font-size:12px;font-weight:600;background:#E8E2DC;border-radius:12px;padding:5px 10px">English ▾</span>
+            </div>
+            <div style="border-radius:16px;background:#fff;overflow:hidden">
+              <sc-for list="{{available}}" as="a" hint-placeholder-count="4">
+                <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid #F0EBE5">
+                  <span style="width:34px;height:34px;flex:none;border-radius:9px;background:{{a.color}};color:#fff;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center">{{a.mono}}</span>
+                  <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:700">{{a.name}}</div><div style="font-size:12px;color:#6b6880;margin-top:1px">{{a.meta}}</div></div>
+                  <button style="height:30px;border:0;border-radius:15px;background:#ECEBFA;color:#2F2F8F;font-size:12px;font-weight:700;padding:0 14px">Get</button>
+                </div>
+              </sc-for>
+              <div style="padding:12px 14px;font-size:13px;color:#6b6880">Browse all 31 from 2 repos ›</div>
+            </div>
+          </div>
+          <div>
+            <h2 style="margin:0;padding:4px 4px 10px;font-size:18px;font-weight:800">Faster streams</h2>
+            <div style="border-radius:16px;background:#fff;padding:14px;display:flex;align-items:center;gap:12px">
+              <span style="width:36px;height:36px;flex:none;border-radius:10px;background:#2f6b6b;color:#fff;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center">T</span>
+              <div style="flex:1"><div style="font-size:14px;font-weight:700">TorBox</div><div style="font-size:12px;color:#6b6880">Connected · the key stays on this computer</div></div>
+              <span style="font-size:13px;color:#8a8698">›</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1060}}'>
+class Component extends DCLogic {
+renderVals() {
+const ok = '#2fb36f', warn = '#e39b28', bad = '#e0354b';
+const plain = { statusColor: '#6b6880', statusWeight: 500, trailColor: '#8a8698' };
+return {
+nav: [
+{ label: 'Home', w: 500, bg: 'transparent' }, { label: 'Library', w: 500, bg: 'transparent' }, { label: 'Discover', w: 500, bg: 'transparent' },
+{ label: 'Search', w: 500, bg: 'transparent' }, { label: 'Updates', w: 500, bg: 'transparent' }, { label: 'Downloads', w: 500, bg: 'transparent' },
+{ label: 'Sources', w: 700, bg: '#fff' }
+],
+chips: [
+{ label: 'All', count: '23', bg: '#E8E2DC', fg: '#1E1C3A', border: 'transparent', dot: 'transparent' },
+{ label: 'Manga', count: '8', bg: '#E8E2DC', fg: '#1E1C3A', border: 'transparent', dot: '#3a3fa8' },
+{ label: 'Anime', count: '5', bg: '#E8E2DC', fg: '#1E1C3A', border: 'transparent', dot: '#e0354b' },
+{ label: 'Movies & TV', count: '6', bg: '#fff', fg: '#1E1C3A', border: '#f0a860', dot: '#f08a24' },
+{ label: 'Novels', count: '3', bg: '#E8E2DC', fg: '#1E1C3A', border: 'transparent', dot: '#8a5a2b' },
+{ label: 'Books', count: '1', bg: '#E8E2DC', fg: '#1E1C3A', border: 'transparent', dot: '#2a6fb0' }
+],
+steps: [
+{ step: '1 · FIND', tint: '#3a3fa8', title: 'Catalogs', detail: 'Built-in discovery and 2 add-ons' },
+{ step: '2 · STREAM', tint: '#c2621a', title: '9 stream sources', detail: 'Add-ons, providers, plugins' },
+{ step: '3 · BOOST', tint: '#1f8a55', title: 'TorBox', detail: 'Cached streams start faster' }
+],
+groups: [
+{ title: 'Add-ons', count: '4', hint: 'Drag to set the order · Stremio-compatible', rows: [
+{ ...plain, grip: '⋮⋮', mono: 'C', color: '#b04a6b', name: 'Cinemeta', health: ok, status: 'Working', meta: 'Catalogs · built in', trail: 'On' },
+{ ...plain, grip: '⋮⋮', mono: 'T', color: '#4a3fb0', name: 'Test Streams', health: ok, status: 'Working', meta: 'Streams · torrents', trail: 'On' },
+{ grip: '⋮⋮', mono: 'D', color: '#a8427a', name: 'Debrid Example', health: warn, status: 'Needs its private link', statusColor: '#a86a10', statusWeight: 700, meta: 'Streams', trail: 'Add link', trailColor: '#2F2F8F' }
+]},
+{ title: 'Providers and plugins', count: '9', hint: 'Nuvio, SkyStream', rows: [
+{ ...plain, grip: '', mono: 'N', color: '#8a5a2b', name: 'Nuvio providers', health: ok, status: '6 working', meta: 'from Example Nuvio repo', trail: '6 ›' },
+{ grip: '', mono: 'K', color: '#2a6f8a', name: 'SkyStream plugins', health: ok, status: '1 update ready', statusColor: '#2F2F8F', statusWeight: 700, meta: '3 plugins', trail: '3 ›', trailColor: '#8a8698' }
+]},
+{ title: 'Your servers', count: '2', hint: 'Jellyfin, Emby', rows: [
+{ ...plain, grip: '', mono: 'J', color: '#7a4ad8', name: 'Den Server', health: ok, status: 'Online', meta: 'Jellyfin · 1,204 movies, 88 shows', trail: '›' },
+{ grip: '', mono: 'O', color: '#4a5a6b', name: 'Office NAS', health: bad, status: "Can't reach it", statusColor: '#c22a3f', statusWeight: 700, meta: 'checked 2 min ago', trail: 'Retry', trailColor: '#2F2F8F' }
+]}
+],
+available: [
+{ mono: 'R', color: '#4ab08a', name: 'Riverside Movies', meta: 'English · from Example media' },
+{ mono: 'H', color: '#b0604a', name: 'Harbor TV', meta: 'English · from Example media' },
+{ mono: 'S', color: '#2a6f8a', name: 'Sky Movies plugin', meta: 'SkyStream · from Example Plugins' },
+{ mono: 'V', color: '#6b4a8a', name: 'Vista Streams', meta: 'English · from Example media' }
+]
+};
+}
+}
+</script>
+</body>
+</html>

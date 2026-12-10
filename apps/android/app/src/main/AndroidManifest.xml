@@ -42,6 +42,13 @@
         android:name="android.hardware.touchscreen"
         android:required="false" />
 
+    <!-- Voice search on TV: to see whether a speech recogniser is installed (package visibility, Android 11+). -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
+
     <application
         android:name=".App"
         android:allowBackup="false"
@@ -191,6 +198,11 @@
         </activity>
 
         <activity
+            android:name="mihon.feature.novels.reader.NovelReaderActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.security.UnlockActivity"
             android:exported="false"
             android:theme="@style/Theme.Tachiyomi" />
@@ -218,7 +230,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
-                <data android:scheme="yorin" />
+                <data android:scheme="${yorinScheme}" />
                 <data android:host="auth-callback" />
                 <data android:host="login" />
             </intent-filter>
@@ -329,6 +341,21 @@
             android:name="android.webkit.WebView.MetricsOptOut"
             android:value="true" />
 
+
+        <!-- OkHttp only stores the application context here, which nothing in OkHttp reads, and builds its platform
+             in a provider before App.onCreate; it builds it on first use otherwise -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            tools:node="merge">
+            <meta-data
+                android:name="okhttp3.internal.platform.PlatformInitializer"
+                tools:node="remove" />
+            <!-- Starts after the first screen instead (App), its font setup took a tenth of the launch's CPU -->
+            <meta-data
+                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+                tools:node="remove" />
+        </provider>
     </application>
 
 </manifest>

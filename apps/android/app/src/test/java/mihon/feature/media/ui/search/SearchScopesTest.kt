@@ -12,14 +12,23 @@ class SearchScopesTest {
         SearchScopes.sections(SearchScope.ANIME) shouldBe setOf(SearchSection.ANIME)
         SearchScopes.sections(SearchScope.MANGA) shouldBe setOf(SearchSection.MANGA)
         SearchScopes.sections(SearchScope.ALL) shouldBe SearchSection.entries.toSet()
+        SearchScopes.sections(SearchScope.NOVELS) shouldBe setOf(SearchSection.NOVELS, SearchSection.BOOKS)
     }
 
     @Test
     fun `hidden modes drop their sections and scopes`() {
         val hidden = setOf("ANIME")
         SearchScopes.sections(SearchScope.ALL, hidden) shouldBe
-            setOf(SearchSection.LIBRARY, SearchSection.MOVIES, SearchSection.TV, SearchSection.MANGA)
-        SearchScopes.available(hidden) shouldBe listOf(SearchScope.ALL, SearchScope.MANGA, SearchScope.MOVIES_TV)
+            setOf(
+                SearchSection.LIBRARY,
+                SearchSection.MOVIES,
+                SearchSection.TV,
+                SearchSection.MANGA,
+                SearchSection.NOVELS,
+                SearchSection.BOOKS,
+            )
+        SearchScopes.available(hidden + "NOVELS") shouldBe
+            listOf(SearchScope.ALL, SearchScope.MANGA, SearchScope.MOVIES_TV)
     }
 
     @Test
@@ -33,18 +42,22 @@ class SearchScopesTest {
     }
 
     @Test
-    fun `search opens on the section you're in, else the scope last searched in`() {
+    fun `search opens on the current mode's scope, never Everything`() {
+        SearchScopes.initial(MediaMode.MANGA, SearchScope.ALL) shouldBe SearchScope.MANGA
         SearchScopes.initial(MediaMode.ANIME, SearchScope.MANGA) shouldBe SearchScope.ANIME
         SearchScopes.initial(MediaMode.MOVIES_TV, null) shouldBe SearchScope.MOVIES_TV
+        SearchScopes.initial(MediaMode.NOVELS, null) shouldBe SearchScope.NOVELS
         SearchScopes.initial(null, SearchScope.MANGA) shouldBe SearchScope.MANGA
-        SearchScopes.initial(null, SearchScope.ALL) shouldBe SearchScope.ALL
-        SearchScopes.initial(null, null) shouldBe SearchScope.ALL
+        SearchScopes.initial(null, SearchScope.ALL) shouldBe SearchScope.MANGA
+        SearchScopes.initial(null, null) shouldBe SearchScope.MANGA
     }
 
     @Test
-    fun `a hidden section's scope falls back to Everything`() {
-        SearchScopes.initial(MediaMode.ANIME, null, setOf("ANIME")) shouldBe SearchScope.ALL
-        SearchScopes.initial(null, SearchScope.MANGA, setOf("MANGA")) shouldBe SearchScope.ALL
+    fun `a hidden mode's scope falls back to the first scope left`() {
+        SearchScopes.initial(MediaMode.ANIME, null, setOf("ANIME")) shouldBe SearchScope.MANGA
+        SearchScopes.initial(null, SearchScope.MANGA, setOf("MANGA")) shouldBe SearchScope.ANIME
+        SearchScopes.initial(MediaMode.ANIME, null, setOf("MANGA", "ANIME", "MOVIES_TV", "NOVELS")) shouldBe
+            SearchScope.ALL
     }
 
     @Test

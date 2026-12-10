@@ -25,6 +25,8 @@ data class RankedStream(
  * Orders streams for autoplay and failover. Keys, most important first: engine support, plugin streams after every
  * other one (unless remembered or of the binge group), preferred kind (the title's Sub / Dub choice beats a remembered server or release of the other kind), same binge group as the previous episode,
  * remembered label, preferred audio language, quality, container (HLS, MP4, MKV, unknown), then source order.
+ * The plugin and binge-group keys are Android-only (iOS and desktop order those outside their rankers) and change
+ * nothing for streams without them, so the shared `logic-cases.json` cases hold here too.
  */
 object StreamRanker {
     fun isSupported(container: StreamContainer, supportsMkv: Boolean): Boolean =

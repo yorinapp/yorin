@@ -566,8 +566,8 @@ export interface ProgressReport {
   sessionId: string;
   positionMs: number;
   durationMs: number;
-  /** Why it is written now: tick (10 s), pause, seek, close, threshold, episode change. */
-  reason: 'tick' | 'pause' | 'seek' | 'close' | 'threshold' | 'episode';
+  /** Why it is written now: first play, tick (10 s), pause, seek, close, threshold, episode change. */
+  reason: 'play' | 'tick' | 'pause' | 'seek' | 'close' | 'threshold' | 'episode';
   /** The player crossed the watched line on a real engine position; nothing else marks the episode seen. */
   watched: boolean;
 }

@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import mihon.app.LaunchGate
 import mihon.core.metro.AppCoroutineScope
 import mihon.feature.jssources.JsExtensionManager
 import mihon.feature.suwayomi.SuwayomiServers
@@ -95,7 +96,10 @@ class AndroidSourceManager(
     /**
      * Awaits the extensions to have loaded before returning the sources.
      */
-    private suspend fun sourcesMap(): Map<Long, Source> = sourcesMapFlow.filterNotNull().first()
+    private suspend fun sourcesMap(): Map<Long, Source> {
+        if (sourcesMapFlow.value == null) LaunchGate.demand()
+        return sourcesMapFlow.filterNotNull().first()
+    }
 
     override suspend fun get(sourceKey: Long): Source? {
         return sourcesMap()[sourceKey]
@@ -105,6 +109,11 @@ class AndroidSourceManager(
         return sourcesMap()[sourceKey] ?: stubSourcesMap.getOrPut(sourceKey) {
             createStubSource(sourceKey)
         }
+    }
+
+    override suspend fun getOrStubWithoutWaiting(sourceKey: Long): Source {
+        if (sourceKey == LocalSource.ID) return localSource
+        return sourcesMapFlow.value?.get(sourceKey) ?: stubSourcesMap[sourceKey] ?: createStubSource(sourceKey)
     }
 
     override suspend fun getAll(): List<Source> {

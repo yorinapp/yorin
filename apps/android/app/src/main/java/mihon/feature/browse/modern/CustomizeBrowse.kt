@@ -174,6 +174,7 @@ private fun modeTitle(mode: MediaMode) = stringResource(
         MediaMode.MANGA -> MR.strings.media_mode_manga
         MediaMode.ANIME -> MR.strings.media_mode_anime
         MediaMode.MOVIES_TV -> MR.strings.media_mode_movies_tv
+        MediaMode.NOVELS -> MR.strings.media_mode_novels
     },
 )
 
@@ -192,6 +193,7 @@ fun CustomizeBrowseContent(
         MediaMode.MANGA -> mangaCustomizeModel()
         MediaMode.ANIME -> animeCustomizeModel(layout)
         MediaMode.MOVIES_TV -> tvCustomizeModel(layout)
+        MediaMode.NOVELS -> error("Novels has its own Browse and nothing to customize")
     }
     val mangaViewModel = if (mode == MediaMode.MANGA) metroViewModel<ModernMangaViewModel>() else null
     val accent = browseAccent(mode)
@@ -348,6 +350,7 @@ fun CustomizeBrowseContent(
                                 MediaMode.MANGA -> MR.strings.browse_source_shelves
                                 MediaMode.ANIME -> MR.strings.browse_pinned_sources
                                 MediaMode.MOVIES_TV -> MR.strings.browse_pinned_addons
+                                MediaMode.NOVELS -> MR.strings.novels_sources
                             },
                         ),
                     )

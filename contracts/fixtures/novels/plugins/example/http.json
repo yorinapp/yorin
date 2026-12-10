@@ -1,0 +1,171 @@
+{
+  "site": "https://novels.example",
+  "recordings": [
+    {
+      "method": "GET",
+      "url": "https://novels.example/list?sort=popular&genre=all&page=1",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "bodyFile": "responses/list-popular.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://novels.example/list?sort=popular&genre=all&page=2",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "bodyFile": "responses/list-popular-page2.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://novels.example/list?sort=latest&genre=all&page=1",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "bodyFile": "responses/list-latest.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://novels.example/list?sort=popular&genre=fantasy&completed=1&tag=magic&page=1",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "bodyFile": "responses/list-fantasy-completed.html"
+    },
+    {
+      "method": "POST",
+      "url": "https://novels.example/search",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "bodyFile": "responses/search-moon.html",
+      "body": "q=moon&page=1"
+    },
+    {
+      "method": "GET",
+      "url": "https://novels.example/novel/short-tale",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "bodyFile": "responses/novel-short-tale.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://novels.example/chapter/short-tale/1",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "bodyFile": "responses/chapter-short-tale-1.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://novels.example/novel/silver-moon/chapters?page=1",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "bodyFile": "responses/silver-moon-chapters-1.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://novels.example/novel/silver-moon/chapters?page=2",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "bodyFile": "responses/silver-moon-chapters-2.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://novels.example/novel/silver-moon/chapters?page=3",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "bodyFile": "responses/silver-moon-chapters-3.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://novels.example/api/authors?q=ad",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "bodyFile": "responses/authors.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://novels.example/novel/gone",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "bodyFile": "responses/not-found.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://novels.example/novel/blocked",
+      "status": 403,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "server": "cloudflare"
+      },
+      "bodyFile": "responses/challenge.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://novels.example/novel/refused",
+      "status": 403,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "server": "cloudflare"
+      },
+      "bodyFile": "responses/block-1020.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://novels.example/novel/forbidden",
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "server": "nginx"
+      },
+      "bodyFile": "responses/forbidden.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://novels.example/api/novel/short-tale/files",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "bodyFile": "responses/bookfiles-short-tale.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://novels.example/api/novel/many-volumes/files",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "bodyFile": "responses/bookfiles-many.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://novels.example/api/novel/no-files/files",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "bodyFile": "responses/bookfiles-none.json"
+    }
+  ]
+}

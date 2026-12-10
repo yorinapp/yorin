@@ -1,6 +1,7 @@
 package eu.kanade.presentation.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -28,11 +29,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -120,15 +124,29 @@ private fun seasonLabel(number: Int): String = when (number) {
     else -> stringResource(MR.strings.player_season, number)
 }
 
+/** The focus ring the remote shows on a panel row or chip; nothing off TV. */
+fun Modifier.tvFocusRing(shape: Shape): Modifier = composed {
+    if (!LocalIsTv.current) return@composed this
+    var focused by remember { mutableStateOf(false) }
+    this
+        .onFocusChanged { focused = it.isFocused }
+        .then(if (focused) Modifier.border(2.dp, Color.White, shape) else Modifier)
+}
+
 /** Chips for a few seasons, a menu for many (desktop's `EpisodesPanel`). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SeasonSelector(panel: EpisodePanelState) {
-    if (panel.seasons.size > EpisodePanel.CHIP_LIMIT) {
+    val tv = LocalIsTv.current
+    val textSize = if (tv) 13.sp else 13.sp
+    val chipPadding = if (tv) 11.dp else 14.dp
+    val chipLimit = if (tv) EpisodePanel.TV_CHIP_LIMIT else EpisodePanel.CHIP_LIMIT
+    if (panel.seasons.size > chipLimit) {
         var open by remember { mutableStateOf(false) }
         Box {
             Row(
                 modifier = Modifier
+                    .tvFocusRing(RoundedCornerShape(50))
                     .clip(RoundedCornerShape(50))
                     .background(ControlFill)
                     .clickable { open = true }
@@ -169,22 +187,23 @@ private fun SeasonSelector(panel: EpisodePanelState) {
         modifier = Modifier
             .focusProperties { onEnter = { panel.seasonFocus.requestFocus() } }
             .focusGroup(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (tv) 6.dp else 8.dp),
+        verticalArrangement = Arrangement.spacedBy(if (tv) 6.dp else 8.dp),
     ) {
         panel.seasons.forEach { season ->
             val on = season.number == panel.season
             Text(
                 text = seasonLabel(season.number),
-                fontSize = 13.sp,
+                fontSize = textSize,
                 fontWeight = FontWeight.SemiBold,
                 color = if (on) Color.Black else Color.White,
                 modifier = Modifier
                     .then(if (on) Modifier.focusRequester(panel.seasonFocus) else Modifier)
+                    .tvFocusRing(RoundedCornerShape(50))
                     .clip(RoundedCornerShape(50))
                     .background(if (on) Color.White else ControlFill)
                     .clickable { panel.season = season.number }
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                    .padding(horizontal = chipPadding, vertical = if (tv) 5.dp else 7.dp),
             )
         }
     }

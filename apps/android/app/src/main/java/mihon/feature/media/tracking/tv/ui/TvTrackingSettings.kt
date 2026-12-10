@@ -110,7 +110,7 @@ private enum class TvDialog { TraktCode, SimklPin }
 
 /** A login row in the tracker list's look, with the service's initials as its logo. */
 @Composable
-private fun TvTrackerRow(
+internal fun TvTrackerRow(
     name: String,
     initials: String,
     color: Color,
@@ -311,6 +311,6 @@ private fun SimklPinDialog(trackers: TvTrackers, onDismiss: () -> Unit) {
     )
 }
 
-private fun Context.loginFailed(error: Throwable) {
+internal fun Context.loginFailed(error: Throwable) {
     toast(stringResource(MR.strings.tv_login_failed, error.message ?: error::class.simpleName.orEmpty()))
 }

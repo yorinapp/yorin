@@ -10,6 +10,8 @@ generated at runtime).
 | --- | --- | --- |
 | [Outfit](https://github.com/Outfitio/Outfit-Fonts) (`static/fonts/Outfit-Variable.ttf`) | UI and display typeface | SIL Open Font License 1.1 |
 | [Zen Kaku Gothic New](https://github.com/googlefonts/zen-kakugothic) (`static/fonts/ZenKakuGothicNew-*.ttf`) | Japanese text | SIL Open Font License 1.1 |
+| [Newsreader](https://github.com/productiontype/Newsreader) (`static/fonts/Newsreader*.ttf`) | Book serif of the Novels reader and title pages | SIL Open Font License 1.1 (`static/fonts/licenses/OFL-Newsreader.txt`) |
+| [Atkinson Hyperlegible](https://github.com/googlefonts/atkinson-hyperlegible) (`static/fonts/AtkinsonHyperlegible-*.ttf`) | Reading font of the Novels reader | SIL Open Font License 1.1 (`static/fonts/licenses/OFL-AtkinsonHyperlegible.txt`) |
 | [Lucide](https://lucide.dev) (`@lucide/svelte`) | Icons | ISC |
 | [Svelte](https://svelte.dev), [SvelteKit](https://svelte.dev/docs/kit) | UI framework (compiled in) | MIT |
 | [Tauri](https://tauri.app) 2 and its official plugins (updater, process, os, window-state, single-instance, notification) | App shell | MIT or Apache-2.0 |
@@ -18,6 +20,7 @@ generated at runtime).
 | `@tauri-apps/api`, `@tauri-apps/plugin-*` | JS side of the shell | MIT or Apache-2.0 |
 | [specta](https://github.com/specta-rs/specta), [tauri-specta](https://github.com/specta-rs/tauri-specta) | Typed IPC bindings | MIT |
 | [hls.js](https://github.com/video-dev/hls.js) | HLS playback in the webview (fallback engine, previews) | Apache-2.0 |
+| [pdf.js](https://github.com/mozilla/pdf.js) (`pdfjs-dist`) | PDF rendering in the Novels reader | Apache-2.0 |
 | [rusqlite](https://github.com/rusqlite/rusqlite) with bundled [SQLite](https://sqlite.org) | Database (`yorin-db`) | MIT; SQLite is public domain |
 | [libloading](https://github.com/nagisa/rust_libloading) | Opens libmpv at runtime (`yorin-player`) | ISC |
 | [objc2](https://github.com/madsmtm/objc2) and the `objc2-*` framework crates | macOS video surface (`yorin-player`) | MIT (Zlib/Apache-2.0 for some crates) |

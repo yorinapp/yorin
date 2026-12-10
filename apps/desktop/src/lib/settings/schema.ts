@@ -2,6 +2,7 @@ import type { PaletteId } from '$lib/ds/tokens/palettes.ts';
 import { palettes } from '$lib/ds/tokens/palettes.ts';
 import type { ModeId } from '$lib/ds/tokens/tokens.ts';
 import { readerDefaults, sanitizeReaderPrefs, type ReaderPrefs } from '$lib/reader/prefs.ts';
+import { isUpdatesGrouping, type UpdatesGrouping } from '$lib/manga/updateGrouping.ts';
 import { libraryDefaults, sanitizeLibraryPrefs, type LibraryPrefs } from '$lib/manga/library.ts';
 import { playerDefaults, sanitizePlayerPrefs, type PlayerPrefs } from '$lib/player/prefs.ts';
 import { isCategoryLayout, type CategoryLayout } from '$lib/library/layout.ts';
@@ -10,6 +11,7 @@ import {
   videoLibraryDefaults,
   type VideoLibraryPrefs,
 } from '$lib/media/library-view.ts';
+import { novelDefaults, sanitizeNovelPrefs, type NovelPrefs } from '$lib/novels/prefs.ts';
 import { layoutDefaults, sanitizeLayout, type LayoutPrefs } from './layout.ts';
 
 /** Every persisted setting, with its default. Add a key here and it is typed, validated and persisted. */
@@ -88,13 +90,25 @@ export type Settings = {
    * Categories switched off with "Show in library", per library, by key (`0` Default, `all` All, a category id).
    * Smart categories keep their own `hidden`.
    */
-  hiddenCategories: { manga: string[]; anime: string[]; movies: string[] };
+  hiddenCategories: { manga: string[]; anime: string[]; movies: string[]; novels: string[] };
   /** Player: autoplay, auto-skip, incognito (`$lib/player/prefs.ts`). */
   player: PlayerPrefs;
   /** A series' seasons as poster cards (Nuvio) or plain text tabs; the toggle beside them remembers it. */
   seasonStyle: 'cards' | 'tabs';
   /** Which quick filters, Library panels and Home rows show, and their order (`./layout.ts`). */
   layout: LayoutPrefs;
+  /** Source migration: the sources to search, enabled ones in order as "id/id/id" (iOS `migrationSources`). */
+  migrationSources: string;
+  /** Source migration: what to carry over, a bitmask (1 chapters, 2 categories, 4 tracking; iOS `migrate_flags`). */
+  migrateFlags: number;
+  /** Batch migration: Migrate (the old entries leave the library) rather than Copy (iOS `migrate_replace`). */
+  migrateReplace: boolean;
+  /** The novel reader's look (`$lib/novels/prefs.ts`), sanitised field by field. */
+  novels: NovelPrefs;
+  /** Updates › Group chapters (iOS/Android `group_chapters_updates_type`): By series, By week, By day, Never. */
+  groupChaptersUpdates: UpdatesGrouping;
+  /** Updates › Collapse grouped chapters (`collapse_grouped_updates`): the rest of a group folds under its row. */
+  collapseGroupedUpdates: boolean;
 };
 
 export const defaults: Settings = {
@@ -119,7 +133,7 @@ export const defaults: Settings = {
   sectionCounts: 'auto',
   translucency: true,
   englishTitles: false,
-  enabledModes: { manga: true, anime: true, movies: true },
+  enabledModes: { manga: true, anime: true, movies: true, novels: false },
   mode: 'manga',
   language: 'system',
   density: 'comfortable',
@@ -134,10 +148,16 @@ export const defaults: Settings = {
   librarySource: { anime: 'all', movies: 'all' },
   videoLibrary: { anime: videoLibraryDefaults, movies: videoLibraryDefaults },
   categoryLayout: 'tabs',
-  hiddenCategories: { manga: [], anime: [], movies: [] },
+  hiddenCategories: { manga: [], anime: [], movies: [], novels: [] },
   player: playerDefaults,
   seasonStyle: 'cards',
   layout: layoutDefaults,
+  migrationSources: '',
+  migrateFlags: 0b111,
+  migrateReplace: true,
+  novels: novelDefaults,
+  groupChaptersUpdates: 'ByDay',
+  collapseGroupedUpdates: true,
 };
 
 const oneOf =
@@ -148,7 +168,7 @@ const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
 const paletteIds = palettes.map((p) => p.id);
 const isPalette = (v: unknown): v is PaletteId =>
   typeof v === 'string' && (paletteIds as string[]).includes(v);
-const isMode = oneOf<ModeId>('manga', 'anime', 'movies');
+const isMode = oneOf<ModeId>('manga', 'anime', 'movies', 'novels');
 
 const validators: { [K in keyof Settings]: (v: unknown) => boolean } = {
   version: (v) => v === 1,
@@ -176,6 +196,8 @@ const validators: { [K in keyof Settings]: (v: unknown) => boolean } = {
     typeof v === 'object' &&
     v !== null &&
     (['manga', 'anime', 'movies'] as const).every((m) => isBool((v as Record<string, unknown>)[m])) &&
+    // `novels` came later: a stored value without it keeps the rest and reads as off.
+    ['undefined', 'boolean'].includes(typeof (v as Record<string, unknown>).novels) &&
     Object.values(v as Record<string, boolean>).some(Boolean),
   mode: isMode,
   language: oneOf('system', 'en'),
@@ -199,6 +221,12 @@ const validators: { [K in keyof Settings]: (v: unknown) => boolean } = {
   player: (v) => typeof v === 'object' && v !== null,
   seasonStyle: oneOf('cards', 'tabs'),
   layout: (v) => typeof v === 'object' && v !== null,
+  migrationSources: (v) => typeof v === 'string' && /^(-?\d+(\/-?\d+)*)?$/.test(v),
+  migrateFlags: (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 0b111,
+  migrateReplace: isBool,
+  novels: (v) => typeof v === 'object' && v !== null,
+  groupChaptersUpdates: isUpdatesGrouping,
+  collapseGroupedUpdates: isBool,
 };
 
 /** Keeps each stored value that validates and falls back to the default for the rest. */
@@ -228,7 +256,10 @@ export function sanitize(raw: unknown): Settings {
     manga: keys(hidden.manga),
     anime: keys(hidden.anime),
     movies: keys(hidden.movies),
+    novels: keys(hidden.novels),
   };
+  out.enabledModes = { ...defaults.enabledModes, ...out.enabledModes };
+  out.novels = sanitizeNovelPrefs(input.novels);
   if (!out.enabledModes[out.mode]) {
     out.mode = (Object.keys(out.enabledModes) as ModeId[]).find((m) => out.enabledModes[m]) ?? 'manga';
   }

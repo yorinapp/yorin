@@ -10,9 +10,13 @@ pub enum Table {
     Library,
     Progress,
     Categories,
+    /// Setup rows (repos, extensions, add-ons, servers, source choices); see [`crate::setup`]. Not in [`Table::ALL`]:
+    /// they sync in their own pass.
+    Setup,
 }
 
 impl Table {
+    /// The library tables, which sync together.
     pub const ALL: [Table; 3] = [Table::Library, Table::Progress, Table::Categories];
 
     pub fn name(self) -> &'static str {
@@ -20,11 +24,12 @@ impl Table {
             Table::Library => "library",
             Table::Progress => "progress",
             Table::Categories => "categories",
+            Table::Setup => "setup",
         }
     }
 
     pub fn parse(s: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|t| t.name() == s)
+        Self::ALL.into_iter().chain([Table::Setup]).find(|t| t.name() == s)
     }
 }
 
@@ -37,6 +42,8 @@ pub struct WireRow {
     pub unit_key: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub category_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub setup_key: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kind: Option<String>,
     #[serde(default)]
@@ -73,6 +80,7 @@ impl Row {
                 w.unit_key.as_deref().ok_or_else(|| bad("unit_key"))?,
             ),
             Table::Categories => w.category_key.clone().ok_or_else(|| bad("category_key"))?,
+            Table::Setup => w.setup_key.clone().ok_or_else(|| bad("setup_key"))?,
         };
         Ok(Self {
             table,
@@ -93,6 +101,7 @@ impl Row {
             item_key: None,
             unit_key: None,
             category_key: None,
+            setup_key: None,
             kind: None,
             data: self.data.clone(),
             updated_at: time::iso(self.updated_at),
@@ -110,6 +119,10 @@ impl Row {
                 w.unit_key = Some(unit.to_string());
             }
             Table::Categories => w.category_key = Some(self.key.clone()),
+            Table::Setup => {
+                w.setup_key = Some(self.key.clone());
+                w.kind = self.kind.clone();
+            }
         }
         w
     }
@@ -168,6 +181,34 @@ mod tests {
         let file: Value = serde_json::from_str(text).unwrap();
         let cases = file["cases"].as_array().unwrap();
         assert!(cases.len() >= 14);
+        for case in cases {
+            let name = case["name"].as_str().unwrap();
+            let table = Table::parse(case["table"].as_str().unwrap()).unwrap();
+            let parse = |v: &Value| -> Option<Row> {
+                if v.is_null() {
+                    return None;
+                }
+                let w: WireRow = serde_json::from_value(v.clone()).unwrap();
+                Some(Row::from_wire(table, &w).unwrap())
+            };
+            let local = parse(&case["local"]);
+            let incoming = parse(&case["incoming"]).unwrap();
+            let got = if replaces(local.as_ref(), &incoming) {
+                "incoming"
+            } else {
+                "local"
+            };
+            assert_eq!(got, case["expect"].as_str().unwrap(), "{name}");
+        }
+    }
+
+    /// Every case in `contracts/fixtures/sync/novel-merge-cases.json`: the same rule, so the same function.
+    #[test]
+    fn novel_merge_fixtures() {
+        let text = include_str!("../../../../../contracts/fixtures/sync/novel-merge-cases.json");
+        let file: Value = serde_json::from_str(text).unwrap();
+        let cases = file["cases"].as_array().unwrap();
+        assert!(cases.len() >= 18);
         for case in cases {
             let name = case["name"].as_str().unwrap();
             let table = Table::parse(case["table"].as_str().unwrap()).unwrap();

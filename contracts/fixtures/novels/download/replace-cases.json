@@ -1,0 +1,148 @@
+{
+  "about": "What happens to a plugin novel's entry (W) when one of its book files is downloaded into a book entry (B, url `<W path>#file:<file url>`, same source). docs/NOVELS_PLAN.md, \"Book files\" > \"Import\" > \"The book takes the page's place\" (2026-12-08). A W without readable chapters of its own (a files-only entry: no chapters, so its page state's reader is `none`, page/page-states.json) is replaced by B: B joins the library with W's categories (union with B's) and W's date added, W's tracks move to B for every tracker B has none for, W's `details` link is copied to B when B has none, and W leaves the library (favourite off, categories cleared; the row stays so its source page still resolves and a later download finds it). A W with chapters keeps everything and both stay. B is always in the library after a download (the user downloaded it from W's page: a book they own).",
+  "fields": {
+    "entries": "the rows before: id, sourceId (decimal string), url, downloaded (the row holds a stored book file), chapterCount, favorite, dateAdded (ms), categories (category ids), tracks ({tracker, remoteId}), details (the `details` link row's value, `novel_external_id` provider `details`: `<catalog>:<id>:<auto|manual>` or `none:manual`, details/link-cases.json; null for no row)",
+    "download": "op `download`: `web` and `book` are entry ids; `now` is the time of the download. B's state is the one right after the import.",
+    "cleanup": "op `cleanup`: the one-time startup pass over all entries; running it again changes nothing (the stored flag makes it run once; the rules alone are idempotent too).",
+    "expected.entries": "every entry after the op, same fields (url, sourceId, downloaded and chapterCount never change). Categories sorted ascending; tracks sorted by tracker.",
+    "expected.navigate": "download only: `replace` (the title page opens B in W's place in the navigation history, so Back goes where W's page came from) or `stay` (W's page stays; its Book files sheet marks the file downloaded and Open goes to B)"
+  },
+  "rules": {
+    "filesOnly": "W holds no stored file and has no chapters (chapterCount 0). W offering files is implied: one was downloaded from it.",
+    "download": "1. B not in the library: favorite true, dateAdded = now. 2. W files-only: take place (W, [B]), navigate `replace`. Else nothing more, navigate `stay`.",
+    "takePlace": "For each B in ascending id: favorite true; when W is in the library, categories = B's union W's and dateAdded = W's dateAdded; details = W's when B has no `details` row (any row counts, `none:manual` too; W keeps its own). Then for each W track in ascending tracker order: it moves to the first B (ascending id) that has no track for that tracker; when every B has one it stays with W. Last, when W is in the library: favorite false and categories cleared (dateAdded kept).",
+    "cleanup": "For every W that is in the library, files-only, and has at least one B: same sourceId, downloaded, url starting with W's url + `#file:` (exactly; `book/7` never matches `book/77#file:...`): take place (W, all its B)."
+  },
+  "cases": [
+    {
+      "name": "files-only entry in the library: the book takes its place",
+      "op": "download", "web": 1, "book": 2, "now": 9000,
+      "entries": [
+        { "id": 1, "sourceId": "4815162342", "url": "book/7", "downloaded": false, "chapterCount": 0, "favorite": true, "dateAdded": 1000, "categories": [1, 2], "tracks": [{ "tracker": 2, "remoteId": 55 }, { "tracker": 7702, "remoteId": 901 }], "details": "openlibrary:OL1W:manual" },
+        { "id": 2, "sourceId": "4815162342", "url": "book/7#file:https://files.novels.example/7.epub", "downloaded": true, "chapterCount": 9, "favorite": true, "dateAdded": 9000, "categories": [], "tracks": [], "details": null }
+      ],
+      "expected": {
+        "navigate": "replace",
+        "entries": [
+          { "id": 1, "favorite": false, "dateAdded": 1000, "categories": [], "tracks": [], "details": "openlibrary:OL1W:manual" },
+          { "id": 2, "favorite": true, "dateAdded": 1000, "categories": [1, 2], "tracks": [{ "tracker": 2, "remoteId": 55 }, { "tracker": 7702, "remoteId": 901 }], "details": "openlibrary:OL1W:manual" }
+        ]
+      }
+    },
+    {
+      "name": "the book already has a track for one tracker and its own details link: those stay, the rest moves",
+      "op": "download", "web": 1, "book": 2, "now": 9000,
+      "entries": [
+        { "id": 1, "sourceId": "4815162342", "url": "book/7", "downloaded": false, "chapterCount": 0, "favorite": true, "dateAdded": 1000, "categories": [1], "tracks": [{ "tracker": 2, "remoteId": 55 }, { "tracker": 7702, "remoteId": 901 }], "details": "openlibrary:OL1W:manual" },
+        { "id": 2, "sourceId": "4815162342", "url": "book/7#file:https://files.novels.example/7.pdf", "downloaded": true, "chapterCount": 1, "favorite": true, "dateAdded": 5000, "categories": [3], "tracks": [{ "tracker": 2, "remoteId": 77 }], "details": "none:manual" }
+      ],
+      "expected": {
+        "navigate": "replace",
+        "entries": [
+          { "id": 1, "favorite": false, "dateAdded": 1000, "categories": [], "tracks": [{ "tracker": 2, "remoteId": 55 }], "details": "openlibrary:OL1W:manual" },
+          { "id": 2, "favorite": true, "dateAdded": 1000, "categories": [1, 3], "tracks": [{ "tracker": 2, "remoteId": 77 }, { "tracker": 7702, "remoteId": 901 }], "details": "none:manual" }
+        ]
+      }
+    },
+    {
+      "name": "files-only entry not in the library: the book joins it and takes the tracks and link",
+      "op": "download", "web": 1, "book": 2, "now": 9000,
+      "entries": [
+        { "id": 1, "sourceId": "4815162342", "url": "book/7", "downloaded": false, "chapterCount": 0, "favorite": false, "dateAdded": 0, "categories": [], "tracks": [{ "tracker": 7702, "remoteId": 901 }], "details": "openlibrary:OL1W:manual" },
+        { "id": 2, "sourceId": "4815162342", "url": "book/7#file:https://files.novels.example/7.epub", "downloaded": true, "chapterCount": 9, "favorite": true, "dateAdded": 9000, "categories": [], "tracks": [], "details": null }
+      ],
+      "expected": {
+        "navigate": "replace",
+        "entries": [
+          { "id": 1, "favorite": false, "dateAdded": 0, "categories": [], "tracks": [], "details": "openlibrary:OL1W:manual" },
+          { "id": 2, "favorite": true, "dateAdded": 9000, "categories": [], "tracks": [{ "tracker": 7702, "remoteId": 901 }], "details": "openlibrary:OL1W:manual" }
+        ]
+      }
+    },
+    {
+      "name": "a re-download of a book the user had removed: it joins the library again, in the entry's place",
+      "op": "download", "web": 1, "book": 2, "now": 9000,
+      "entries": [
+        { "id": 1, "sourceId": "4815162342", "url": "book/7", "downloaded": false, "chapterCount": 0, "favorite": true, "dateAdded": 1000, "categories": [2], "tracks": [], "details": null },
+        { "id": 2, "sourceId": "4815162342", "url": "book/7#file:https://files.novels.example/7.epub", "downloaded": true, "chapterCount": 9, "favorite": false, "dateAdded": 4000, "categories": [], "tracks": [], "details": null }
+      ],
+      "expected": {
+        "navigate": "replace",
+        "entries": [
+          { "id": 1, "favorite": false, "dateAdded": 1000, "categories": [], "tracks": [], "details": null },
+          { "id": 2, "favorite": true, "dateAdded": 1000, "categories": [2], "tracks": [], "details": null }
+        ]
+      }
+    },
+    {
+      "name": "a web novel with chapters: nothing moves, both stay",
+      "op": "download", "web": 1, "book": 2, "now": 9000,
+      "entries": [
+        { "id": 1, "sourceId": "4815162342", "url": "novel/short-tale", "downloaded": false, "chapterCount": 12, "favorite": true, "dateAdded": 1000, "categories": [1], "tracks": [{ "tracker": 2, "remoteId": 55 }], "details": "openlibrary:OL1W:manual" },
+        { "id": 2, "sourceId": "4815162342", "url": "novel/short-tale#file:https://files.novels.example/a.epub", "downloaded": true, "chapterCount": 9, "favorite": true, "dateAdded": 9000, "categories": [], "tracks": [], "details": null }
+      ],
+      "expected": {
+        "navigate": "stay",
+        "entries": [
+          { "id": 1, "favorite": true, "dateAdded": 1000, "categories": [1], "tracks": [{ "tracker": 2, "remoteId": 55 }], "details": "openlibrary:OL1W:manual" },
+          { "id": 2, "favorite": true, "dateAdded": 9000, "categories": [], "tracks": [], "details": null }
+        ]
+      }
+    },
+    {
+      "name": "a web novel with chapters, the book removed before: the book joins the library, the novel stays",
+      "op": "download", "web": 1, "book": 2, "now": 9000,
+      "entries": [
+        { "id": 1, "sourceId": "4815162342", "url": "novel/short-tale", "downloaded": false, "chapterCount": 12, "favorite": false, "dateAdded": 0, "categories": [], "tracks": [], "details": null },
+        { "id": 2, "sourceId": "4815162342", "url": "novel/short-tale#file:https://files.novels.example/a.epub", "downloaded": true, "chapterCount": 9, "favorite": false, "dateAdded": 4000, "categories": [], "tracks": [], "details": null }
+      ],
+      "expected": {
+        "navigate": "stay",
+        "entries": [
+          { "id": 1, "favorite": false, "dateAdded": 0, "categories": [], "tracks": [], "details": null },
+          { "id": 2, "favorite": true, "dateAdded": 9000, "categories": [], "tracks": [], "details": null }
+        ]
+      }
+    },
+    {
+      "name": "startup cleanup: a files-only entry with two downloaded files leaves; both books get its categories, the tracks go to the first book without that tracker",
+      "op": "cleanup",
+      "entries": [
+        { "id": 1, "sourceId": "4815162342", "url": "book/7", "downloaded": false, "chapterCount": 0, "favorite": true, "dateAdded": 1000, "categories": [1, 2], "tracks": [{ "tracker": 2, "remoteId": 55 }, { "tracker": 7702, "remoteId": 901 }], "details": "openlibrary:OL1W:manual" },
+        { "id": 2, "sourceId": "4815162342", "url": "book/7#file:https://files.novels.example/7.epub", "downloaded": true, "chapterCount": 9, "favorite": true, "dateAdded": 5000, "categories": [3], "tracks": [{ "tracker": 2, "remoteId": 77 }], "details": null },
+        { "id": 3, "sourceId": "4815162342", "url": "book/7#file:https://files.novels.example/7.pdf", "downloaded": true, "chapterCount": 1, "favorite": false, "dateAdded": 6000, "categories": [], "tracks": [], "details": "none:manual" },
+        { "id": 4, "sourceId": "4815162342", "url": "book/77#file:https://files.novels.example/77.epub", "downloaded": true, "chapterCount": 4, "favorite": true, "dateAdded": 7000, "categories": [], "tracks": [], "details": null },
+        { "id": 5, "sourceId": "1123581321", "url": "book/7#file:https://files.novels.example/7.epub", "downloaded": true, "chapterCount": 9, "favorite": true, "dateAdded": 8000, "categories": [], "tracks": [], "details": null }
+      ],
+      "expected": {
+        "entries": [
+          { "id": 1, "favorite": false, "dateAdded": 1000, "categories": [], "tracks": [], "details": "openlibrary:OL1W:manual" },
+          { "id": 2, "favorite": true, "dateAdded": 1000, "categories": [1, 2, 3], "tracks": [{ "tracker": 2, "remoteId": 77 }, { "tracker": 7702, "remoteId": 901 }], "details": "openlibrary:OL1W:manual" },
+          { "id": 3, "favorite": true, "dateAdded": 1000, "categories": [1, 2], "tracks": [{ "tracker": 2, "remoteId": 55 }], "details": "none:manual" },
+          { "id": 4, "favorite": true, "dateAdded": 7000, "categories": [], "tracks": [], "details": null },
+          { "id": 5, "favorite": true, "dateAdded": 8000, "categories": [], "tracks": [], "details": null }
+        ]
+      }
+    },
+    {
+      "name": "startup cleanup leaves a web novel with chapters, an entry outside the library and a files-only entry without downloads alone",
+      "op": "cleanup",
+      "entries": [
+        { "id": 1, "sourceId": "4815162342", "url": "novel/short-tale", "downloaded": false, "chapterCount": 12, "favorite": true, "dateAdded": 1000, "categories": [1], "tracks": [{ "tracker": 2, "remoteId": 55 }], "details": null },
+        { "id": 2, "sourceId": "4815162342", "url": "novel/short-tale#file:https://files.novels.example/a.epub", "downloaded": true, "chapterCount": 9, "favorite": true, "dateAdded": 5000, "categories": [], "tracks": [], "details": null },
+        { "id": 3, "sourceId": "4815162342", "url": "book/8", "downloaded": false, "chapterCount": 0, "favorite": false, "dateAdded": 0, "categories": [], "tracks": [{ "tracker": 7702, "remoteId": 902 }], "details": null },
+        { "id": 4, "sourceId": "4815162342", "url": "book/8#file:https://files.novels.example/8.epub", "downloaded": true, "chapterCount": 3, "favorite": true, "dateAdded": 6000, "categories": [], "tracks": [], "details": null },
+        { "id": 5, "sourceId": "4815162342", "url": "book/9", "downloaded": false, "chapterCount": 0, "favorite": true, "dateAdded": 2000, "categories": [2], "tracks": [], "details": null }
+      ],
+      "expected": {
+        "entries": [
+          { "id": 1, "favorite": true, "dateAdded": 1000, "categories": [1], "tracks": [{ "tracker": 2, "remoteId": 55 }], "details": null },
+          { "id": 2, "favorite": true, "dateAdded": 5000, "categories": [], "tracks": [], "details": null },
+          { "id": 3, "favorite": false, "dateAdded": 0, "categories": [], "tracks": [{ "tracker": 7702, "remoteId": 902 }], "details": null },
+          { "id": 4, "favorite": true, "dateAdded": 6000, "categories": [], "tracks": [], "details": null },
+          { "id": 5, "favorite": true, "dateAdded": 2000, "categories": [2], "tracks": [], "details": null }
+        ]
+      }
+    }
+  ]
+}

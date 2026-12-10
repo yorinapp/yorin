@@ -298,7 +298,7 @@ impl MediaState {
         let fetch: Arc<dyn Fetch> = Arc::new(yorin_stremio::fixture::FixtureFetch(fetch));
         let stremio = StremioClient::new(fetch, Some(cache_dir.join("stremio")));
         let plugins = nuvio::Plugins::new(net.clone(), tauri::async_runtime::handle().inner().clone());
-        Self {
+        let state = Self {
             db,
             net,
             cache_dir,
@@ -314,7 +314,9 @@ impl MediaState {
             quality: Mutex::new(Default::default()),
             jellyfin_sessions: Mutex::new(HashMap::new()),
             torbox: Mutex::new(None),
-        }
+        };
+        nuvio::heal_repos(&state);
+        state
     }
 
     pub fn conn(&self) -> std::sync::MutexGuard<'_, yorin_db::rusqlite::Connection> {

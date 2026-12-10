@@ -80,7 +80,11 @@ fn engine_config(dir: PathBuf, prefs: &TorrentPrefs) -> EngineConfig {
 impl TorrentService {
     /// `dir` is `<app cache>/torrents`; whatever an earlier run left there is deleted now.
     pub fn new(dir: PathBuf, prefs: Arc<Prefs>) -> Self {
-        let _ = cache::clear(&dir);
+        // Off the launch path: the folder can hold gigabytes of files to delete.
+        let stale = dir.clone();
+        std::thread::spawn(move || {
+            let _ = cache::clear(&stale);
+        });
         Self {
             dir,
             prefs,

@@ -56,7 +56,7 @@ import eu.kanade.tachiyomi.ui.setting.SettingsScreen
 import kotlinx.coroutines.delay
 import mihon.app.di.appGraph
 import mihon.feature.media.ui.MediaMode
-import mihon.feature.media.ui.extensions.MediaExtensionsScreen
+import mihon.feature.media.ui.rememberMediaMode
 import mihon.feature.media.ui.search.SearchScope
 import mihon.feature.media.ui.search.SearchScopes
 import mihon.feature.transfer.TransferFirstRunPrompt
@@ -112,6 +112,7 @@ private fun TvShell() {
     // Search opened from Anime, Movies & TV or Manga starts in that section's scope.
     var searchScope by rememberSaveable { mutableStateOf(SearchScope.ALL) }
     val hidden by context.appGraph.mediaPreferences.hiddenModes.collectAsState()
+    val appMode = rememberMediaMode()
     val sections = TvSection.entries.filter { it.mode == null || it.mode.name !in hidden }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val requesters = remember { TvSection.entries.associateWith { FocusRequester() } }
@@ -177,7 +178,7 @@ private fun TvShell() {
                         selected = section == item,
                         onClick = {
                             if (item == TvSection.SEARCH && section != item) {
-                                searchScope = section.mode?.let(SearchScopes::default) ?: SearchScope.ALL
+                                searchScope = SearchScopes.default(section.mode ?: appMode)
                             }
                             if (section == item) reselected++ else section = item
                         },
@@ -223,7 +224,7 @@ private fun TvShell() {
                         TvSection.ANIME -> TvAnimePage()
                         TvSection.MOVIES -> TvMoviesPage()
                         TvSection.MANGA -> TvMangaPage()
-                        TvSection.SOURCES -> TvPhonePage { MediaExtensionsScreen() }
+                        TvSection.SOURCES -> TvPhonePage { mihon.feature.sources.SourcesScreen() }
                         TvSection.SETTINGS -> TvPhonePage { SettingsScreen() }
                     }
                 }
@@ -232,18 +233,17 @@ private fun TvShell() {
     }
 }
 
-/** A phone screen (settings, sources and add-ons) as on a tablet, right of the menu, with its own back stack. */
+/**
+ * A phone screen (settings, sources and add-ons) as on a tablet, right of the menu, with its own back stack. It runs
+ * to the screen's edges: an overscan margin around its own background reads as a framed box, and its bars and rows
+ * already keep their text off the edge.
+ */
 @Composable
 private fun TvPhonePage(root: () -> Screen) {
     Box(
         Modifier
             .fillMaxSize()
-            .padding(
-                start = LocalTvContentStart.current - 8.dp,
-                end = TvDimens.SafeHorizontal - 16.dp,
-                top = TvDimens.SafeVertical - 8.dp,
-                bottom = TvDimens.SafeVertical - 8.dp,
-            ),
+            .padding(start = LocalTvContentStart.current - 8.dp),
     ) {
         val focus = remember { FocusRequester() }
         Navigator(remember { root() }) { navigator ->

@@ -18,4 +18,9 @@ data class Backup(
     @ProtoNumber(502) var backupAnimeCategories: List<BackupCategory> = emptyList(),
     @ProtoNumber(503) var backupAnimeSources: List<BackupAnimeSource> = emptyList(),
     @ProtoNumber(7700) var shioriExtras: ShioriExtras? = null,
+    // Novels: the creator streams the entries, so they are written only from here when a whole Backup is encoded
+    @ProtoNumber(7701) var backupNovels: List<BackupNovel> = emptyList(),
+    @ProtoNumber(7702) var backupNovelCategories: List<BackupCategory> = emptyList(),
+    @ProtoNumber(7703) var backupNovelSources: List<BackupAnimeSource> = emptyList(),
+    @ProtoNumber(7704) var backupQueue: List<BackupQueueEntry> = emptyList(),
 )

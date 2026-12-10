@@ -113,13 +113,13 @@ describe('library sources', () => {
       entry(6, { sourceId: '999', sourceName: 'Old Source' }),
     ];
     const rows = librarySources(es, [
-      { id: '123', name: 'MangaDex', lang: 'en', iconUrl: 'icon.png' },
-      { id: '789', name: 'Comick', lang: 'en', serverName: 'Home server' },
+      { id: '123', name: 'Moonleaf', lang: 'en', iconUrl: 'icon.png' },
+      { id: '789', name: 'Amber Archive', lang: 'en', serverName: 'Home server' },
     ]);
     expect(rows.map((r) => [r.id, r.name, r.count])).toEqual([
-      ['789', 'Comick · Home server', 1],
+      ['789', 'Amber Archive · Home server', 1],
       ['0', 'Local source', 1],
-      ['123', 'MangaDex', 2],
+      ['123', 'Moonleaf', 2],
       ['999', 'Old Source', 1],
       ['456', 'Unknown source', 1],
     ]);

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>iOS reading lock</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FFC27A}a:hover{color:#ffd7a6}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:390px;height:844px;overflow:hidden;background:radial-gradient(circle at 50% 22%,#2a2233,#101014 60%);color:#F2F2F5;font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center">
+  <div style="height:96px;flex:none"></div>
+  <svg width="84" height="84" viewBox="0 0 88 88" fill="none" aria-hidden="true">
+    <circle cx="44" cy="44" r="34" stroke="#2c2a35" stroke-width="10"/>
+    <circle cx="44" cy="44" r="34" stroke="#FFC27A" stroke-width="10" stroke-linecap="round" stroke-dasharray="213.6" stroke-dashoffset="0" transform="rotate(-90 44 44)"/>
+    <path d="M51 31a14 14 0 1 0 6 21a11 11 0 0 1-6-21z" fill="#FFC27A"/>
+  </svg>
+  <div style="font-size:26px;font-weight:800;margin-top:20px">Today's reading is done</div>
+  <div style="font-size:15px;color:#A6A6AE;margin-top:6px">11 of 11 chapters · back tomorrow</div>
+  <div style="display:flex;align-items:center;gap:6px;margin-top:14px;padding:7px 14px;border-radius:16px;background:rgba(255,194,122,.12);color:#FFC27A;font-size:14px;font-weight:700">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="#FFC27A" aria-hidden="true"><path d="M12 2c1 4 5 5.5 5 10.5A5 5 0 017 12.5C7 9.5 9 8 9 5.5 10.5 6.5 11 8 11 9c1-1.5 1.3-4.5 1-7z"/></svg>13-day streak
+  </div>
+
+  <div style="font-size:13px;color:#8e8e96;margin-top:34px">Enter your PIN to keep reading today</div>
+  <div style="display:flex;gap:14px;margin-top:12px">
+    <span style="width:13px;height:13px;border-radius:7px;background:#F2F2F5"></span>
+    <span style="width:13px;height:13px;border-radius:7px;background:#F2F2F5"></span>
+    <span style="width:13px;height:13px;border-radius:7px;border:2px solid #6e6e76;box-sizing:border-box"></span>
+    <span style="width:13px;height:13px;border-radius:7px;border:2px solid #6e6e76;box-sizing:border-box"></span>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(3,72px);gap:14px 26px;margin-top:22px">
+    <sc-for list="{{keys}}" as="k" hint-placeholder-count="12">
+      <button aria-label="{{k.label}}" style="width:72px;height:72px;border-radius:36px;border:0;background:{{k.bg}};color:#F2F2F5;font-size:{{k.size}};font-weight:500">{{k.text}}</button>
+    </sc-for>
+  </div>
+
+  <div style="display:flex;justify-content:space-between;width:300px;margin-top:18px;font-size:14px;font-weight:600">
+    <span style="color:#A6A6AE">Close</span>
+    <span style="color:#FFC27A">Forgot PIN</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const d = (t) => ({ text: t, label: t, bg: 'rgba(255,255,255,.08)', size: '28px' });
+return {
+keys: [d('1'), d('2'), d('3'), d('4'), d('5'), d('6'), d('7'), d('8'), d('9'),
+{ text: '', label: 'Empty', bg: 'transparent', size: '20px' }, d('0'), { text: '⌫', label: 'Delete', bg: 'transparent', size: '22px' }]
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-import { api } from '$lib/api';
+import { api, challengeOf, errorText } from '$lib/api';
 import type { MangaCard as SourceManga, SourceInfo } from '$lib/api/types';
 import { inSearchOrder } from '$lib/manga/library';
 import { library, mangaHref, sources } from '$lib/manga/stores.svelte';
@@ -6,6 +6,9 @@ import { mediaHref } from '$lib/media/format';
 import { mediaApi } from '$lib/media';
 import { mediaLibrary } from '$lib/media/library.svelte';
 import type { MediaHomeRow } from '$lib/media/types';
+import { novelsApi } from '$lib/novels';
+import { silentCheck } from '$lib/novels/challenge';
+import { novelStore } from '$lib/novels/store.svelte';
 import { fuzzyScore } from '$lib/palette/fuzzy';
 import { settings } from '$lib/settings/settings.svelte';
 import { libraryTitle } from '$lib/tracking/titles';
@@ -17,6 +20,7 @@ import {
   type SearchSection,
   type SearchType,
 } from './grouping';
+import type { NovelSourceRow } from './novelRows';
 import { addQuery, parseHistory, removeQuery } from './history';
 
 /** A manga source's answer, kept per source so the Manga "See all" view can show checks and failures. */
@@ -40,6 +44,13 @@ class GlobalSearch {
   query = $state('');
   libraryHits = $state<Extract<SearchHit, { type: 'library' }>[]>([]);
   mediaRows = $state<MediaHomeRow[]>([]);
+  /** Novels: one list per installed plugin (first page of its search). */
+  novelRows = $state<Extract<SearchHit, { type: 'novel' }>[][]>([]);
+  /** Every installed plugin's search, for the rows under "Books" (see `orderNovelRows`). */
+  novelSources = $state<NovelSourceRow[]>([]);
+  #arrived = 0;
+  /** Books from Open Library, Google Books and AniList (the Novels section's "Books" group). */
+  bookHits = $state<Extract<SearchHit, { type: 'book' }>[]>([]);
   sourceRows = $state<SourceRow[]>([]);
   /** Providers still answering (media modes + manga sources). */
   pending = $state(0);
@@ -57,7 +68,13 @@ class GlobalSearch {
   /** Enabled modes, narrowed to `scope` (the held results' scope by default). */
   enabled(scope: SearchScope = this.scope): Record<SearchType, boolean> {
     const m = settings.value.enabledModes;
-    return scopedTypes(scope, { movie: m.movies, tv: m.movies, anime: m.anime, manga: m.manga });
+    return scopedTypes(scope, {
+      movie: m.movies,
+      tv: m.movies,
+      anime: m.anime,
+      manga: m.manga,
+      novel: m.novels,
+    });
   }
 
   sections(limit?: number): SearchSection[] {
@@ -65,6 +82,8 @@ class GlobalSearch {
       library: this.libraryHits,
       media: this.mediaRows,
       manga: this.sourceRows.map((r) => r.items),
+      novels: this.novelRows,
+      books: this.bookHits,
       enabled: this.enabled(),
       limit,
       showLibrary: this.showLibrary,
@@ -112,6 +131,23 @@ class GlobalSearch {
           href: mangaHref(e.id),
         });
     }
+    if (en.novel) {
+      for (const e of novelStore.entries
+        .map((e) => ({ e, s: fuzzyScore(term, `${e.title} ${e.author ?? ''}`) }))
+        .filter((x): x is { e: (typeof x)['e']; s: number } => x.s !== null && x.s >= 300)
+        .sort((a, b) => b.s - a.s)
+        .slice(0, 20)
+        .map((x) => x.e))
+        hits.push({
+          type: 'library',
+          key: `lib:novel:${e.id}`,
+          kind: 'novel',
+          title: e.title,
+          thumb: e.coverUrl,
+          caption: e.author ?? e.sourceName,
+          href: `/novel/${e.id}`,
+        });
+    }
     const media = [...(en.anime ? mediaLibrary.anime : []), ...(en.movie ? mediaLibrary.movies : [])]
       .map((e) => ({ e, s: fuzzyScore(term, e.title) }))
       .filter((x): x is { e: (typeof x)['e']; s: number } => x.s !== null && x.s >= 300)
@@ -144,6 +180,10 @@ class GlobalSearch {
     this.#ranFor = key;
     this.#at = Date.now();
     this.mediaRows = [];
+    this.novelRows = [];
+    this.novelSources = [];
+    this.#arrived = 0;
+    this.bookHits = [];
     this.sourceRows = [];
     this.mediaError = null;
     this.pending = 0;
@@ -163,6 +203,44 @@ class GlobalSearch {
         })
         .finally(() => gen === this.#gen && this.pending--),
     );
+    const novels: Promise<unknown>[] = [];
+    if (en.novel) {
+      this.pending++;
+      novels.push(
+        novelsApi
+          .bookSearch(term)
+          .then((r) => {
+            if (gen !== this.#gen) return;
+            this.bookHits = r.books.map((b) => ({
+              type: 'book' as const,
+              key: `book:${b.openlibrary ?? b.anilist ?? b.isbn ?? b.google ?? b.title}`,
+              title: b.title,
+              thumb: b.coverUrl,
+              caption: ['Book', b.authors[0]].filter(Boolean).join(' · '),
+              book: b,
+            }));
+          })
+          // The catalogues are a nicety: a failure leaves the sources' results alone.
+          .catch(() => {})
+          .finally(() => gen === this.#gen && this.pending--),
+      );
+      const installed = await novelsApi
+        .sources()
+        .then((s) => s.installed)
+        .catch(() => []);
+      if (gen !== this.#gen) return;
+      this.pending += installed.length;
+      this.novelSources = installed.map((x) => ({
+        sourceId: x.sourceId,
+        name: x.name,
+        state: 'loading' as const,
+        hits: [],
+        check: null,
+        error: null,
+        at: 0,
+      }));
+      novels.push(...installed.map((s) => this.#novelSearch(s.sourceId, s.name, term, gen, true)));
+    }
     let manga: Promise<unknown>[] = [];
     if (en.manga) {
       const list = (sources.loaded ? sources.list : await sources.load()).filter((s) => !s.isLocal);
@@ -171,7 +249,66 @@ class GlobalSearch {
       this.pending += list.length;
       manga = list.map((s, i) => this.runSource(s, i, term, gen));
     }
-    await Promise.all([...media, ...manga]);
+    await Promise.all([...media, ...novels, ...manga]);
+  }
+
+  #setNovelRow(sourceId: string, patch: Partial<NovelSourceRow>) {
+    this.novelSources = this.novelSources.map((r) => (r.sourceId === sourceId ? { ...r, ...patch } : r));
+  }
+
+  /**
+   * One plugin's search (first page). A check first tries to pass by itself in the hidden web view (never a
+   * window); otherwise the row says "Needs a quick check" with "Confirm in browser" (`confirmNovelCheck`). Any
+   * other failure is a compact row with Retry (`retryNovelSource`).
+   */
+  async #novelSearch(sourceId: string, name: string, term: string, gen: number, first: boolean) {
+    try {
+      const cards = await novelsApi.search(sourceId, term, 1);
+      if (gen !== this.#gen) return;
+      const hits = cards.slice(0, 20).map((c) => ({
+        type: 'novel' as const,
+        key: `novel:${c.novelId}`,
+        title: c.title,
+        thumb: c.coverUrl,
+        caption: name,
+        href: `/novel/${c.novelId}`,
+        inLibrary: c.inLibrary,
+      }));
+      this.#setNovelRow(sourceId, { state: 'done', hits, check: null, error: null, at: ++this.#arrived });
+      this.novelRows = [...this.novelRows, hits];
+    } catch (e) {
+      if (gen !== this.#gen) return;
+      const ch = challengeOf(e);
+      if (ch && first && (await silentCheck(ch.url)) && gen === this.#gen) {
+        await this.#novelSearch(sourceId, name, term, gen, false);
+        return;
+      }
+      if (gen !== this.#gen) return;
+      this.#setNovelRow(
+        sourceId,
+        ch
+          ? { state: 'check', check: ch, error: null, at: ++this.#arrived }
+          : { state: 'error', check: null, error: errorText(e), at: ++this.#arrived },
+      );
+    } finally {
+      if (first && gen === this.#gen) this.pending--;
+    }
+  }
+
+  /** "Confirm in browser" on a plugin's row: the visible check window, then that plugin's search again in place. */
+  async confirmNovelCheck(sourceId: string): Promise<void> {
+    const row = this.novelSources.find((x) => x.sourceId === sourceId);
+    if (!row?.check) return;
+    const solved = await api.openChallenge(row.check.url).catch(() => false);
+    if (solved) await this.retryNovelSource(sourceId);
+  }
+
+  async retryNovelSource(sourceId: string): Promise<void> {
+    const row = this.novelSources.find((x) => x.sourceId === sourceId);
+    if (!row) return;
+    this.#setNovelRow(sourceId, { state: 'loading', check: null, error: null });
+    this.pending++;
+    await this.#novelSearch(sourceId, row.name, this.query, this.#gen, true);
   }
 
   /** One manga source again (after a Cloudflare check). */

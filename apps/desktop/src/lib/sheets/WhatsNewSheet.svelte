@@ -37,7 +37,7 @@
     page === 'hero'
       ? ['#FFC27A', '#8B8CF0', '#FF7AA8'][tick % 3]!
       : page === 'modes'
-        ? ['var(--mode-manga)', 'var(--mode-anime)', 'var(--mode-movies)'][tick % 3]!
+        ? ['var(--mode-manga)', 'var(--mode-anime)', 'var(--mode-movies)', 'var(--mode-novels)'][tick % 4]!
         : page === 'keys'
           ? 'var(--sys-purple)'
           : page === 'sync'
@@ -324,9 +324,29 @@
                   <Toggle
                     label="Anime, Movies & TV"
                     checked={settings.value.enabledModes.anime || settings.value.enabledModes.movies}
-                    onchange={(v) => settings.set('enabledModes', { manga: true, anime: v, movies: v })}
+                    onchange={(v) =>
+                      settings.set('enabledModes', {
+                        ...settings.value.enabledModes,
+                        manga: true,
+                        anime: v,
+                        movies: v,
+                      })}
                   />
                 </div>
+                {#if release.section === 'novels'}
+                  <div class="sw-card">
+                    <IconSquare icon="novels" color="orange" />
+                    <span class="sw-text">
+                      <strong>Novels</strong><span>Web novels, light novels and books</span>
+                    </span>
+                    <Toggle
+                      label="Novels"
+                      checked={settings.value.enabledModes.novels}
+                      onchange={(v) =>
+                        settings.set('enabledModes', { ...settings.value.enabledModes, novels: v })}
+                    />
+                  </div>
+                {/if}
                 <span class="t-footnote t-2 foot">You can change this later in Settings.</span>
               </div>
             {/if}

@@ -63,7 +63,7 @@
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--mode-accent, var(--color-accent-text));
+    color: var(--mode-text, var(--mode-accent, var(--color-accent-text)));
   }
   .actions {
     display: flex;

@@ -3,12 +3,12 @@
 Supabase project `yorin` (`slbxukvxtlcyyhywrtjn`, Frankfurt). Plan: `docs/ACCOUNTS_PLAN.md`; client contract:
 `contracts/fixtures/sync/README.md`. Separate from `backend/supabase` (reader-league, the private Friends League).
 
-Deploy (user-run):
+Deploy (user-run; Supabase CLI v3 targets the local stack unless given `--remote`):
 
 ```
 cd backend/yorin
 supabase link --project-ref slbxukvxtlcyyhywrtjn
-supabase db push
+supabase db push --remote
 supabase functions deploy device-login --no-verify-jwt
 supabase functions deploy delete-account
 supabase functions deploy export-account
@@ -70,8 +70,8 @@ Deploy (user-run; one transaction, a few seconds; a push arriving meanwhile fail
 ```
 cd backend/yorin
 supabase link --project-ref slbxukvxtlcyyhywrtjn
-supabase db push --dry-run    # should list only 20261203000003_progress_packed.sql
-supabase db push
+supabase db push --remote --dry-run    # should list only 20261203000003_progress_packed.sql
+supabase db push --remote
 ```
 
 Verify (read-only; the first two must print `true` right after the deploy):
@@ -95,7 +95,7 @@ Clean up after a few days of normal syncing (drops the ~21 MB backup; refuses if
 ```
 cd backend/yorin
 cp supabase/after-verify/drop_progress_backup.sql supabase/migrations/$(date -u +%Y%m%d%H%M%S)_drop_progress_backup.sql
-supabase db push
+supabase db push --remote
 ```
 
 Roll back before the cleanup, if ever needed (a new migration): upsert the `progress` view's entries with a higher
@@ -103,6 +103,28 @@ Roll back before the cleanup, if ever needed (a new migration): upsert the `prog
 `progress_v1_backup` (and its two indexes) back, re-create the `sync_push`, `sync_pull`, `cleanup()` and admin view
 definitions from `20261203000002_storage.sql`, `20261203000001_closed_beta.sql` and
 `20261202000004_rate_limits.sql`, then drop `progress_packed`. Revs carry over, so clients' cursors stay valid.
+
+## Setup sync
+
+`20261209000001_setup_items.sql` adds `setup_items` (repos, extensions, add-ons, servers without secrets, source
+choices; `docs/setup-sync.md`, contract in `contracts/fixtures/sync/README.md`, "Setup"): `sync_push` accepts
+`p_changes.setup`, `sync_pull` returns `setup`, and `setup_pull` lets an app catch up on older setup rows once. Cap
+3,000 rows per account (PT413), tombstones kept 90 days. Additive: older apps neither send nor read `setup`. It must
+be live before any app build that pushes setup rows ships. Tests: `backend/yorin/tests/run.sh` (`setup_test.sql`).
+The export-account function also exports `setup_items`, so redeploy it after the migration.
+
+Deploy (user-run; one transaction, seconds):
+
+```
+cd backend/yorin
+supabase link --project-ref slbxukvxtlcyyhywrtjn
+supabase db push --remote --dry-run    # should list only 20261209000001_setup_items.sql
+supabase db push --remote
+supabase functions deploy export-account
+```
+
+Verify (read-only): `supabase db query --remote=slbxukvxtlcyyhywrtjn --read-only "select to_regclass('public.setup_items')
+is not null as table_ok, to_regprocedure('public.setup_pull(bigint, integer)') is not null as setup_pull_ok"`.
 
 ## Run your own backend
 
@@ -113,7 +135,7 @@ official one.
 1. Create a Supabase project, then from `backend/yorin`:
    ```
    supabase link --project-ref <your-ref>
-   supabase db push
+   supabase db push --remote
    supabase functions deploy device-login --no-verify-jwt
    supabase functions deploy delete-account
    supabase functions deploy export-account

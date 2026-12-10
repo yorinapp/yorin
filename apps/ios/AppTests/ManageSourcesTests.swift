@@ -85,4 +85,24 @@ struct ManageSourcesLogicTests {
         #expect(ManageSourcesLogic.title(for: [repo]) == "Remove “Example”?")
         #expect(ManageSourcesLogic.title(for: [repo, other]) == "Remove 2 items?")
     }
+
+    @Test func repositoryGroups() {
+        let repos = items.filter(\.isRepository)
+        var rows = items.filter { $0.section == .sources }
+        rows.append(ManagedSourceItem(
+            kind: .mangaPackage(entryID: "js:z"),
+            section: .sources,
+            title: "Zeta",
+            isBroken: true
+        ))
+        rows.append(ManagedSourceItem(kind: .mangaPackage(entryID: "js:y"), section: .sources, title: "Aaa"))
+        let groups = ManageSourcesLogic.repositoryGroups(rows, repositories: repos)
+        #expect(groups.map(\.title) == ["Example", "Other", "Other sources"])
+        #expect(groups[0].items.map(\.title) == ["Alpha", "Beta"])
+        #expect(groups[2].items.map(\.title) == ["Zeta", "Aaa"], "broken first")
+        let big = ManageSourcesLogic.SourceGroup(id: "g", title: "g", items: Array(repeating: rows[0], count: 9))
+        #expect(!ManageSourcesLogic.isExpanded(group: big, searching: false, flipped: []))
+        #expect(ManageSourcesLogic.isExpanded(group: big, searching: false, flipped: ["g"]))
+        #expect(ManageSourcesLogic.isExpanded(group: big, searching: true, flipped: []))
+    }
 }

@@ -52,7 +52,14 @@ data class TitleAliasState(
 
     /** The title to show for a series of [kind] (null for movies, TV and anything else without English titles). */
     fun display(title: String, kind: TitleKind?): String =
-        TitleAliasRules.display(title, kind, englishOn, english(title, kind))
+        // Looking up the English title normalises the title (NFKC), which a sort or a grid does for every row
+        if (!englishOn || kind == null ||
+            english.isEmpty()
+        ) {
+            title
+        } else {
+            TitleAliasRules.display(title, kind, englishOn, english(title, kind))
+        }
 
     /** A series page's second line, or null. */
     fun otherName(title: String, kind: TitleKind?): String? =
@@ -93,7 +100,7 @@ class TitleAliases(
     json: Json,
     @AppCoroutineScope private val scope: CoroutineScope,
 ) {
-    private val fetcher = TitleAliasFetcher(OkHttpMediaHttp(network.client), json, MyAnimeListApi.CLIENT_ID)
+    private val fetcher = TitleAliasFetcher(OkHttpMediaHttp(network), json, MyAnimeListApi.CLIENT_ID)
     private val running = Mutex()
 
     val state: StateFlow<TitleAliasState> = combine(

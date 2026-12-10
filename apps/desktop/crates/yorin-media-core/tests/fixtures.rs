@@ -182,20 +182,28 @@ fn quality_labels_and_ranking() {
         assert_eq!(ranker::is_auto(label), b(&t[2]), "{label:?}");
     }
     let spec = &l["ranker"];
-    let streams: Vec<MediaStream> = arr(&spec["streams"])
-        .iter()
-        .map(|item| {
-            let mut m = MediaStream::new(s(&item["url"]).unwrap_or(""));
-            m.quality = s(&item["quality"]).map(str::to_string);
-            m.label = s(&item["label"]).map(str::to_string);
-            m.kind = StreamKind::parse(s(&item["kind"]));
-            m.audio_lang = s(&item["audioLang"]).map(str::to_string);
-            m
-        })
-        .collect();
+    let parse = |key: &str| -> Vec<MediaStream> {
+        arr(&spec[key])
+            .iter()
+            .map(|item| {
+                let mut m = MediaStream::new(s(&item["url"]).unwrap_or(""));
+                m.quality = s(&item["quality"]).map(str::to_string);
+                m.label = s(&item["label"]).map(str::to_string);
+                m.kind = StreamKind::parse(s(&item["kind"]));
+                m.audio_lang = s(&item["audioLang"]).map(str::to_string);
+                m
+            })
+            .collect()
+    };
+    let (plain, kinds) = (parse("streams"), parse("kindStreams"));
     let cases = arr(&spec["cases"]);
     assert!(!cases.is_empty());
     for item in cases {
+        let streams = match s(&item["streams"]) {
+            None | Some("streams") => &plain,
+            Some("kinds") => &kinds,
+            Some(other) => panic!("unknown stream list {other:?}"),
+        };
         let p = &item["prefs"];
         let prefs = StreamPreferences {
             kind: s(&p["kind"]).map(|k| StreamKind::parse(Some(k))),
@@ -204,7 +212,7 @@ fn quality_labels_and_ranking() {
             quality: i(&p["quality"]).map(|q| q as i32),
             supports_mkv: b(&p["supportsMKV"]),
         };
-        let ranked = ranker::rank(&streams, &prefs);
+        let ranked = ranker::rank(streams, &prefs);
         let name = s(&item["name"]).unwrap_or("");
         let order: Vec<&str> = ranked.iter().filter_map(|r| r.stream.label.as_deref()).collect();
         let want: Vec<&str> = arr(&item["order"]).iter().filter_map(s).collect();

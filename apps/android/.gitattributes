@@ -35,3 +35,6 @@ app/src/test/resources/jssources/** -text
 # Shared player fixtures (also in the iOS repo): byte for byte, so CRLF, BOM, Windows-1252 and UTF-16
 # samples survive checkout
 docs/media-fixtures/** -text
+
+# Pinned SQLDelight schema databases are binary (SQLite); line-ending conversion corrupts them
+data-novel/src/main/sqldelight/databases/*.db binary

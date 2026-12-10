@@ -83,6 +83,10 @@ fun ReaderAppBars(
     onMakeCard: (() -> Unit)?,
     autoScrolling: Boolean?,
     onToggleAutoScroll: () -> Unit,
+    showSlider: Boolean = true,
+    showChapterButtons: Boolean = true,
+    showRotationLock: Boolean = true,
+    showCrop: Boolean = true,
 ) {
     // The iOS reader chrome: floating dark glass panels over the page, dark in either theme.
     val panel = Modifier.glassPanel()
@@ -112,7 +116,10 @@ fun ReaderAppBars(
                 )
             }
 
-            if (!chapterNavigatorType.isHorizontal()) {
+            val showNavigator = showSlider || showChapterButtons
+            if (!showNavigator) {
+                Spacer(Modifier.weight(1f))
+            } else if (!chapterNavigatorType.isHorizontal()) {
                 val sliderOnLeft = chapterNavigatorType == ChapterNavigatorType.VERTICAL_LEFT
                 val sideOffset: (Int) -> Int = { if (sliderOnLeft) -it else it }
                 CompositionLocalProvider(
@@ -143,6 +150,8 @@ fun ReaderAppBars(
                                         totalPages = totalPages,
                                         onPageIndexChange = onPageIndexChange,
                                         onPageIndexChangeFinished = onPageIndexChangeFinished,
+                                        showSlider = showSlider,
+                                        showChapterButtons = showChapterButtons,
                                     )
                                 }
                             }
@@ -160,8 +169,10 @@ fun ReaderAppBars(
                 exit = slideOutVertically(readerBarsSlideAnimationSpec) { it } + fadeOut(readerBarsFadeAnimationSpec),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small)) {
-                    if (chapterNavigatorType.isHorizontal()) {
+                    if (showNavigator && chapterNavigatorType.isHorizontal()) {
                         ChapterNavigator(
+                            showSlider = showSlider,
+                            showChapterButtons = showChapterButtons,
                             type = chapterNavigatorType,
                             onNextChapter = onNextChapter,
                             enabledNext = enabledNext,
@@ -193,6 +204,8 @@ fun ReaderAppBars(
                         onMakeCard = onMakeCard,
                         autoScrolling = autoScrolling,
                         onToggleAutoScroll = onToggleAutoScroll,
+                        showRotationLock = showRotationLock,
+                        showCrop = showCrop,
                     )
                 }
             }

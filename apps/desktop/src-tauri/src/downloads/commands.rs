@@ -22,9 +22,9 @@ type Dl<'a> = State<'a, Arc<Downloads>>;
 #[serde(rename_all = "camelCase")]
 pub struct DownloadItem {
     pub id: u32,
-    /// `chapter` or `episode`.
+    /// `chapter`, `novel` (a novel chapter) or `episode`.
     pub kind: String,
-    /// `manga`, `anime`, `tv` or `movie` (the accent).
+    /// `manga`, `novel`, `anime`, `tv` or `movie` (the accent).
     pub mode: String,
     pub owner_id: u32,
     pub target_id: u32,
@@ -51,6 +51,13 @@ fn mode_of(conn: &yorin_db::rusqlite::Connection, d: &ddb::DownloadRow) -> (Stri
             "manga".into(),
             Some(format!("{}cover/{}", MangaState::asset_base(), d.owner_id)),
         );
+    }
+    if d.kind == "novel" {
+        let cover = yorin_db::novels::novel(conn, d.owner_id)
+            .ok()
+            .flatten()
+            .and_then(|n| crate::novels::NovelsState::cover_url(n.id, n.cover_url.as_deref()));
+        return ("novel".into(), cover);
     }
     match medb::media(conn, d.owner_id) {
         Ok(Some(m)) => (
@@ -134,7 +141,7 @@ pub async fn downloads_for(dl: Dl<'_>, kind: String, owner_id: u32) -> Result<Ve
         .collect())
 }
 
-/// Queues chapters (`chapter`) or episodes/movies (`episode`) by id. Already finished ones are left alone.
+/// Queues chapters (`chapter`), novel chapters (`novel`) or episodes/movies (`episode`) by id. Already finished ones are left alone.
 #[tauri::command]
 #[specta::specta]
 pub async fn downloads_enqueue<R: Runtime>(
@@ -167,7 +174,12 @@ pub(crate) fn enqueue_ids(
     {
         let quality = Some(quality.to_string());
         for &id in ids {
-            if let Some(existing) = ddb::by_target(conn, if kind == "chapter" { "chapter" } else { "episode" }, id)? {
+            let stored_kind = match kind {
+                "chapter" => "chapter",
+                "novel" => "novel",
+                _ => "episode",
+            };
+            if let Some(existing) = ddb::by_target(conn, stored_kind, id)? {
                 if auto {
                     continue;
                 }
@@ -175,7 +187,28 @@ pub(crate) fn enqueue_ids(
                     ddb::claim(conn, existing.id)?;
                 }
             }
-            let row = if kind == "chapter" {
+            let row = if kind == "novel" {
+                let Some(c) = yorin_db::novels::chapter(conn, id)? else {
+                    continue;
+                };
+                let Some(n) = yorin_db::novels::novel(conn, c.novel_id)? else {
+                    continue;
+                };
+                if yorin_novel::service::is_local(&n) {
+                    // A book is already on this computer.
+                    continue;
+                }
+                ddb::DownloadRow {
+                    kind: "novel".into(),
+                    target_id: id,
+                    owner_id: n.id,
+                    source: format!("novel:{}", n.source_id),
+                    title: n.title,
+                    label: c.name,
+                    auto,
+                    ..Default::default()
+                }
+            } else if kind == "chapter" {
                 let Some(c) = mdb::chapter(conn, id)? else { continue };
                 let Some(m) = mdb::manga(conn, c.manga_id as i64)? else {
                     continue;

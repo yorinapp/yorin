@@ -52,9 +52,10 @@ import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import mihon.feature.queue.BingeQueueScreen
 import tachiyomi.data.habits.FinishedRead
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -74,10 +75,14 @@ import kotlin.time.toJavaInstant
 
 @Immutable
 data class TodayState(
+    /** Chapters finished today. */
     val count: Int,
-    val goal: Int?,
+    val done: Int,
+    val target: Int,
     /** Days in a row that met the goal. */
     val goalStreak: Int,
+    /** The goal counts the queue's plan, so the pill opens it. */
+    val planMode: Boolean,
     /** Today's finished chapters, newest first. */
     val reads: List<FinishedRead>,
 )
@@ -85,37 +90,37 @@ data class TodayState(
 @Inject
 @ViewModelKey
 @ContributesIntoMap(AppScope::class)
-class TodayViewModel(habits: ReadingHabits) : ViewModel() {
+class TodayViewModel(plan: ReadingPlanCenter) : ViewModel() {
 
-    val state: StateFlow<TodayState?> = combine(
-        habits.subscribeReads(),
-        habits.subscribeGoal(),
-        ReadingHabits.currentDay(),
-    ) { reads, goal, today ->
-        val zone = ReadingHabits.zone()
-        val todays = reads.filter { it.localDate(zone) == today }.sortedByDescending { it.readAt }
-        val counts = ReadingDays.countByDay(reads.map { it.readAt.toJavaInstant() }, zone)
-        TodayState(
-            count = todays.size,
-            goal = goal,
-            goalStreak = goal?.let { ReadingDays.goalStreak(counts, it, today) } ?: 0,
-            reads = todays,
-        )
-    }
+    /** Null while loading and while the daily goal is off: then nothing about habits shows. */
+    val state: StateFlow<TodayState?> = plan.subscribe()
+        .map { day ->
+            day.takeIf { it.enabled }?.let {
+                TodayState(
+                    count = it.reads.size,
+                    done = it.done,
+                    target = it.target,
+                    goalStreak = it.streak.current,
+                    planMode = it.planMode,
+                    reads = it.reads,
+                )
+            }
+        }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds), null)
 }
 
 /**
- * The "📖 N today" pill at the top of the Library and Recents, with the goal ring and 🔥 streak when a daily
- * goal is set. It opens today's chapters in a sheet, and hides while nothing is read and no goal is set.
+ * The "6/11 🔥 12" pill at the top of the Library and Recents: the goal ring, today's count and the streak. It
+ * opens today's chapters in a sheet, or the queue as today's list when the goal is the plan, and is hidden
+ * while the daily goal is off.
  */
 @Composable
 fun TodayPill(modifier: Modifier = Modifier) {
     val viewModel = metroViewModel<TodayViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val today = state ?: return
-    if (today.count == 0 && today.goal == null) return
+    val navigator = LocalNavigator.current
     var showSheet by rememberSaveable { mutableStateOf(false) }
 
     Row(
@@ -123,26 +128,28 @@ fun TodayPill(modifier: Modifier = Modifier) {
             .padding(horizontal = 16.dp, vertical = 4.dp)
             .iosGlassCapsule()
             .clip(CircleShape)
-            .clickable(role = Role.Button) { showSheet = true }
+            .clickable(role = Role.Button) {
+                if (today.planMode && navigator != null) navigator.push(BingeQueueScreen()) else showSheet = true
+            }
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (today.goal == null) {
+        if (today.target == 0) {
             Text(
                 text = "📖 " + stringResource(MR.strings.habits_today_pill, today.count),
                 style = MaterialTheme.typography.labelLarge,
             )
         } else {
-            GoalRing(progress = today.count.toFloat() / today.goal, modifier = Modifier.size(18.dp))
-            Text(text = "${today.count}/${today.goal}", style = MaterialTheme.typography.labelLarge)
-            if (today.goalStreak > 0) {
-                Text(
-                    text = "🔥 ${today.goalStreak}",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = IosColors.Orange,
-                )
-            }
+            GoalRing(progress = today.done.toFloat() / today.target, modifier = Modifier.size(18.dp))
+            Text(text = "${today.done}/${today.target}", style = MaterialTheme.typography.labelLarge)
+        }
+        if (today.goalStreak > 0) {
+            Text(
+                text = "🔥 ${today.goalStreak}",
+                style = MaterialTheme.typography.labelLarge,
+                color = IosColors.Orange,
+            )
         }
     }
 

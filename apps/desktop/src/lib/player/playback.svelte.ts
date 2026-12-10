@@ -746,7 +746,11 @@ class Playback {
   #tick(pos: number) {
     if (!this.session || this.model.phase !== 'ready') return;
     const ms = pos * 1000;
-    if (pos > 0.5) this.#everPlayed = true;
+    if (pos > 0.5 && !this.#everPlayed) {
+      this.#everPlayed = true;
+      // Playing: Continue on shows it on the other devices without waiting for the first 10 s write.
+      void this.report('play');
+    }
     const toggles = {
       op: this.prefs.autoSkipOpening,
       ed: this.prefs.autoSkipEnding,

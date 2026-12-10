@@ -23,7 +23,7 @@ const LIST_FIELDS: &str = "{start_date,finish_date,updated_at}";
 const LIST_CAP: usize = 1000;
 
 fn path(kind: Kind) -> &'static str {
-    if kind == Kind::Manga {
+    if kind.reads() {
         "manga"
     } else {
         "anime"
@@ -31,11 +31,7 @@ fn path(kind: Kind) -> &'static str {
 }
 
 fn fields(kind: Kind) -> String {
-    let count = if kind == Kind::Manga {
-        "num_chapters"
-    } else {
-        "num_episodes"
-    };
+    let count = if kind.reads() { "num_chapters" } else { "num_episodes" };
     format!("{FIELDS},{count}")
 }
 
@@ -45,8 +41,10 @@ fn enc(s: &str) -> String {
 
 fn scoped(kind: Kind) -> Result<()> {
     match kind {
-        Kind::Manga | Kind::Anime => Ok(()),
-        _ => Err(TrackError::Api("MyAnimeList only tracks manga and anime.".into())),
+        Kind::Manga | Kind::Anime | Kind::Novel => Ok(()),
+        _ => Err(TrackError::Api(
+            "MyAnimeList only tracks manga, novels and anime.".into(),
+        )),
     }
 }
 
@@ -223,11 +221,7 @@ fn alt_titles(n: &Value) -> Vec<String> {
 pub fn hit(n: &Value, kind: Kind) -> SearchHit {
     let id = n["id"].as_i64().unwrap_or(0);
     let pic = &n["main_picture"];
-    let count = if kind == Kind::Manga {
-        "num_chapters"
-    } else {
-        "num_episodes"
-    };
+    let count = if kind.reads() { "num_chapters" } else { "num_episodes" };
     SearchHit {
         tracker_id: TrackerId::MyAnimeList.id(),
         remote_id: id,
@@ -239,7 +233,7 @@ pub fn hit(n: &Value, kind: Kind) -> SearchHit {
         summary: n["synopsis"].as_str().filter(|s| !s.is_empty()).map(str::to_string),
         format: n["media_type"].as_str().map(|f| {
             // Anime formats are acronyms (TV, OVA, ONA); manga ones words ("One Shot").
-            if kind != Kind::Manga && f.len() <= 3 {
+            if !kind.reads() && f.len() <= 3 {
                 f.to_uppercase()
             } else {
                 words(f)
@@ -259,7 +253,7 @@ pub fn hit(n: &Value, kind: Kind) -> SearchHit {
 
 fn status_value(kind: Kind, ls: &Value) -> i64 {
     let name = ls["status"].as_str().unwrap_or("");
-    if kind == Kind::Manga {
+    if kind.reads() {
         if ls["is_rereading"].as_bool() == Some(true) {
             return 7;
         }
@@ -287,7 +281,7 @@ fn status_value(kind: Kind, ls: &Value) -> i64 {
 
 /// The API status name and the re-reading/re-watching flag for a stored status.
 fn status_name(kind: Kind, stored: i64) -> (&'static str, bool) {
-    if kind == Kind::Manga {
+    if kind.reads() {
         return match stored {
             2 => ("completed", false),
             3 => ("on_hold", false),
@@ -310,7 +304,7 @@ fn status_name(kind: Kind, stored: i64) -> (&'static str, bool) {
 /// A node and its list status (`my_list_status` or `list_status`) → entry.
 pub fn entry_from(n: &Value, ls: &Value, kind: Kind) -> TrackEntry {
     let h = hit(n, kind);
-    let read = if kind == Kind::Manga {
+    let read = if kind.reads() {
         "num_chapters_read"
     } else {
         "num_episodes_watched"
@@ -337,7 +331,13 @@ async fn detail(ctx: &Ctx<'_>, session: Option<&Session>, kind: Kind, id: i64) -
     get(ctx, session, &format!("{API}/{}/{id}?fields={f}", path(kind))).await
 }
 
-/// MAL search (queries trimmed to MAL's 64 characters); `id:123` looks one title up, as J2K. Novels are left out.
+/// MAL files light novels and novels under manga; `media_type` tells them apart.
+fn is_novel(n: &Value) -> bool {
+    n["media_type"].as_str().unwrap_or("").contains("novel")
+}
+
+/// MAL search (queries trimmed to MAL's 64 characters); `id:123` looks one title up, as J2K. Manga leaves novels
+/// out and novels only keep them.
 pub async fn search(ctx: &Ctx<'_>, session: Option<&Session>, kind: Kind, query: &str) -> Result<Vec<SearchHit>> {
     if scoped(kind).is_err() {
         return Ok(vec![]);
@@ -358,7 +358,7 @@ pub async fn search(ctx: &Ctx<'_>, session: Option<&Session>, kind: Kind, query:
         .into_iter()
         .flatten()
         .map(|d| &d["node"])
-        .filter(|n| !n["media_type"].as_str().unwrap_or("").contains("novel"))
+        .filter(|n| is_novel(n) == (kind == Kind::Novel))
         .map(|n| hit(n, kind))
         .collect())
 }
@@ -380,7 +380,7 @@ pub async fn bind(ctx: &Ctx<'_>, session: &Session, kind: Kind, hit_: &SearchHit
             hit_.title.clone()
         },
         total: if hit_.total > 0 { hit_.total } else { found.total },
-        status: if kind == Kind::Manga {
+        status: if kind.reads() {
             manga_status::planning(TrackerId::MyAnimeList)
         } else {
             WatchStatus::PlanToWatch.stored()
@@ -414,7 +414,7 @@ pub async fn push(
     let progress = (entry.progress.max(0.0).floor() as i64).to_string();
     let start = iso_date(entry.start_date).unwrap_or_default();
     let finish = iso_date(entry.finish_date).unwrap_or_default();
-    let (method, flag, count) = if kind == Kind::Manga {
+    let (method, flag, count) = if kind.reads() {
         ("PUT", "is_rereading", "num_chapters_read")
     } else {
         ("PATCH", "is_rewatching", "num_watched_episodes")
@@ -435,7 +435,7 @@ pub async fn push(
     let mut out = entry.clone();
     out.tracker_id = TrackerId::MyAnimeList.id();
     if saved.is_object() {
-        let read = if kind == Kind::Manga {
+        let read = if kind.reads() {
             "num_chapters_read"
         } else {
             "num_episodes_watched"
@@ -481,7 +481,8 @@ pub async fn list(ctx: &Ctx<'_>, session: &Session, kind: Kind) -> Result<Vec<Li
         let v = get(ctx, Some(session), &url).await?;
         let page = v["data"].as_array().cloned().unwrap_or_default();
         for d in &page {
-            if d["list_status"].is_object() {
+            let wanted = kind == Kind::Anime || is_novel(&d["node"]) == (kind == Kind::Novel);
+            if d["list_status"].is_object() && wanted {
                 out.push(ListItem {
                     kind,
                     entry: entry_from(&d["node"], &d["list_status"], kind),
@@ -638,6 +639,29 @@ mod tests {
         let req = http.last("manga").unwrap();
         assert_eq!(req.header_value("x-mal-client-id"), Some("cid"));
         assert!(req.url.contains("nsfw=true"));
+    }
+
+    #[tokio::test]
+    async fn novels_keep_only_novels_and_use_chapters() {
+        let body = r#"{"data":[
+            {"node":{"id":2,"title":"Berserk","media_type":"manga"},"list_status":{"status":"reading","num_chapters_read":3,"score":8}},
+            {"node":{"id":3,"title":"Some Novel","media_type":"light_novel","num_chapters":0},"list_status":{"status":"plan_to_read","num_chapters_read":0,"score":0}}],"paging":{}}"#;
+        let http = MockHttp::new()
+            .on("GET", "/v2/manga?q=", 200, body)
+            .on("GET", "/users/@me/mangalist", 200, body);
+        let clients = clients();
+        let ctx = Ctx {
+            http: &http,
+            clients: &clients,
+        };
+        let hits = search(&ctx, None, Kind::Novel, "x").await.unwrap();
+        assert_eq!(hits.iter().map(|h| h.remote_id).collect::<Vec<_>>(), vec![3]);
+        let novels = list(&ctx, &session(), Kind::Novel).await.unwrap();
+        assert_eq!(novels.len(), 1);
+        assert_eq!((novels[0].entry.remote_id, novels[0].entry.status), (3, 6));
+        let manga = list(&ctx, &session(), Kind::Manga).await.unwrap();
+        assert_eq!(manga.iter().map(|i| i.entry.remote_id).collect::<Vec<_>>(), vec![2]);
+        assert_eq!(manga[0].entry.progress, 3.0);
     }
 
     #[tokio::test]

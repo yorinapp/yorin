@@ -10,6 +10,9 @@ enum class WhatsNewSwitch {
 
     /** "Anime, Movies & TV": offered on the first page of the media showcase. */
     Media,
+
+    /** Novels: web novels, light novels and books, off until turned on. */
+    Novels,
 }
 
 /** The settings each release introduced, by versionCode; a release lists only its own new things. */
@@ -22,6 +25,7 @@ val switchesByVersion: Map<Int, List<WhatsNewSwitch>> = mapOf(
     ),
     47 to listOf(WhatsNewSwitch.EnglishTitles),
     50 to listOf(WhatsNewSwitch.Media),
+    73 to listOf(WhatsNewSwitch.Novels),
 )
 
 /** The switches to show with [versions]: only those of the releases being shown, so later updates don't repeat them. */

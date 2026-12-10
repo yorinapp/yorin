@@ -9,6 +9,7 @@
 //! trip is lossless for any value a fork may write. Fields kotlinx declares without a default (manga/anime
 //! 1/2, chapter/episode 1/2, tracking 1/2, anime source id) are always written.
 
+use crate::novel_model::{BackupNovel, BackupNovelRepo};
 use crate::proto::{fields, Writer};
 use crate::Error;
 
@@ -28,6 +29,10 @@ pub mod top {
     pub const ANIME_CATEGORIES: u64 = 502;
     pub const ANIME_SOURCES: u64 = 503;
     pub const SHIORI_EXTRAS: u64 = 7700;
+    /// Novels (`BackupNovel`), novel categories (`BackupCategory`) and novel sources.
+    pub const NOVELS: u64 = 7701;
+    pub const NOVEL_CATEGORIES: u64 = 7702;
+    pub const NOVEL_SOURCES: u64 = 7703;
     /// Never written at the top level: Aniyomi's old layout (3/4/103) and its extensions/custom buttons.
     pub const NEVER_WRITE: [u64; 5] = [3, 4, 103, 504, 506];
 }
@@ -49,6 +54,12 @@ pub struct Backup {
     pub anime_sources: Vec<BackupSource>,
     /// Ours (7700).
     pub extras: Option<ShioriExtras>,
+    /// Novels (7701).
+    pub novels: Vec<BackupNovel>,
+    /// Novel categories (7702); `BackupNovel::categories` holds their `order`.
+    pub novel_categories: Vec<BackupCategory>,
+    /// Novel source names (7703).
+    pub novel_sources: Vec<BackupSource>,
 }
 
 impl Backup {
@@ -76,6 +87,9 @@ impl Backup {
                 top::LEGACY_ANIME_CATEGORIES => legacy.anime_categories.push(BackupCategory::decode(value.data())?),
                 top::LEGACY_ANIME_SOURCES => legacy.anime_sources.push(BackupSource::decode(value.data(), 1, 2)?),
                 top::SHIORI_EXTRAS => backup.extras = Some(ShioriExtras::decode(value.data())?),
+                top::NOVELS => backup.novels.push(BackupNovel::decode(value.data())?),
+                top::NOVEL_CATEGORIES => backup.novel_categories.push(BackupCategory::decode(value.data())?),
+                top::NOVEL_SOURCES => backup.novel_sources.push(BackupSource::decode(value.data(), 1, 2)?),
                 _ => {}
             }
             Ok(())
@@ -114,6 +128,18 @@ impl Backup {
         }
         if let Some(extras) = self.extras.as_ref().filter(|e| !e.is_empty()) {
             w.bytes(top::SHIORI_EXTRAS, &extras.encode());
+        }
+        for novel in &self.novels {
+            w.bytes(top::NOVELS, &novel.encode());
+        }
+        for category in &self.novel_categories {
+            w.bytes(top::NOVEL_CATEGORIES, &category.encode(true));
+        }
+        for source in &self.novel_sources {
+            w.message(top::NOVEL_SOURCES, |m| {
+                m.string(1, &source.name, false);
+                m.int(2, source.source_id, true);
+            });
         }
         w.data
     }
@@ -890,6 +916,8 @@ pub struct ShioriExtras {
     pub media_source_repos: Vec<BackupMediaSourceRepo>,
     /// Media (watching) settings, by preference key.
     pub settings: Vec<BackupSetting>,
+    /// LNReader plugin repos (field 6). Never in `media_source_repos`: older builds would install them as media repos.
+    pub novel_repos: Vec<BackupNovelRepo>,
 }
 
 impl ShioriExtras {
@@ -900,11 +928,15 @@ impl ShioriExtras {
             stremio_addons: Vec::new(),
             media_source_repos: Vec::new(),
             settings: Vec::new(),
+            novel_repos: Vec::new(),
         }
     }
 
     pub fn is_empty(&self) -> bool {
-        self.stremio_addons.is_empty() && self.media_source_repos.is_empty() && self.settings.is_empty()
+        self.stremio_addons.is_empty()
+            && self.media_source_repos.is_empty()
+            && self.settings.is_empty()
+            && self.novel_repos.is_empty()
     }
 
     pub(crate) fn decode(data: &[u8]) -> Result<Self, Error> {
@@ -917,6 +949,7 @@ impl ShioriExtras {
                 3 => x.stremio_addons.push(BackupStremioAddon::decode(v.data())?),
                 4 => x.media_source_repos.push(BackupMediaSourceRepo::decode(v.data())?),
                 5 => x.settings.push(BackupSetting::decode(v.data())?),
+                6 => x.novel_repos.push(BackupNovelRepo::decode(v.data())?),
                 _ => {}
             }
             Ok(())
@@ -936,6 +969,9 @@ impl ShioriExtras {
         }
         for setting in &self.settings {
             w.bytes(5, &setting.encode());
+        }
+        for repo in &self.novel_repos {
+            w.bytes(6, &repo.encode());
         }
         w.data
     }

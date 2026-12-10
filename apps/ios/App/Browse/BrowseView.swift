@@ -269,12 +269,12 @@ struct BrowseView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showingExtensions = true } label: {
-                    Image(systemName: "shippingbox")
+                    Label("Extensions", systemImage: "puzzlepiece.extension")
                 }
-                .accessibilityLabel("Sources")
+                .accessibilityIdentifier("browse-extensions")
             }
         }
-        .pushesSources($showingExtensions, route: .mangaSources)
+        .pushesSources($showingExtensions, route: .extensions(.manga))
     }
 }
 

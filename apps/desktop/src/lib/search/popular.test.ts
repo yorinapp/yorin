@@ -20,7 +20,7 @@ const row = (id: string, title = id, items = [card('x', 'movie')]): MediaHomeRow
   caption: null,
   items,
 });
-const all = { movie: true, tv: true, anime: true, manga: true };
+const all = { movie: true, tv: true, anime: true, manga: true, novel: true };
 
 describe('search scope', () => {
   it('parses the scope and falls back to all', () => {
@@ -30,14 +30,39 @@ describe('search scope', () => {
   });
 
   it('keeps a section to its types, and off modes stay off', () => {
-    expect(scopedTypes('movies', all)).toEqual({ movie: true, tv: true, anime: false, manga: false });
-    expect(scopedTypes('anime', all)).toEqual({ movie: false, tv: false, anime: true, manga: false });
-    expect(scopedTypes('manga', all)).toEqual({ movie: false, tv: false, anime: false, manga: true });
+    expect(scopedTypes('movies', all)).toEqual({
+      movie: true,
+      tv: true,
+      anime: false,
+      manga: false,
+      novel: false,
+    });
+    expect(scopedTypes('anime', all)).toEqual({
+      movie: false,
+      tv: false,
+      anime: true,
+      manga: false,
+      novel: false,
+    });
+    expect(scopedTypes('manga', all)).toEqual({
+      movie: false,
+      tv: false,
+      anime: false,
+      manga: true,
+      novel: false,
+    });
+    expect(scopedTypes('novels', all)).toEqual({
+      movie: false,
+      tv: false,
+      anime: false,
+      manga: false,
+      novel: true,
+    });
     expect(scopedTypes('all', { ...all, manga: false }).manga).toBe(false);
   });
 
   it('filters "In your library" by the scope too', () => {
-    const lib = (title: string, kind: 'movie' | 'tv' | 'anime' | 'manga') =>
+    const lib = (title: string, kind: 'movie' | 'tv' | 'anime' | 'manga' | 'novel') =>
       ({
         type: 'library',
         key: `${kind}:${title}`,
@@ -55,6 +80,55 @@ describe('search scope', () => {
     });
     expect(sections.map((s) => s.id)).toEqual(['library', 'movie']);
     expect(sections[0]!.hits.map((h) => h.title)).toEqual(['Up']);
+  });
+});
+
+describe('books in the Novels section', () => {
+  const novel = (title: string) =>
+    ({
+      type: 'novel',
+      key: `novel:${title}`,
+      title,
+      thumb: null,
+      caption: 'Lantern Stories',
+      href: '/novel/1',
+      inLibrary: false,
+    }) as Extract<SearchHit, { type: 'novel' }>;
+  const bookHit = (title: string) =>
+    ({
+      type: 'book',
+      key: `book:${title}`,
+      title,
+      thumb: null,
+      caption: 'Book · Ada Example',
+      book: { title },
+    }) as unknown as Extract<SearchHit, { type: 'book' }>;
+
+  it('puts catalogue books after the sources’ novels and drops a book a source already lists', () => {
+    const sections = groupResults({
+      library: [],
+      media: [],
+      manga: [],
+      novels: [[novel('The Lantern Year')]],
+      books: [bookHit('The Lantern Year'), bookHit('Untitled Moon')],
+      enabled: scopedTypes('novels', all),
+    });
+    expect(sections.map((s) => s.id)).toEqual(['novel']);
+    expect(sections[0]!.hits.map((h) => `${h.type}:${h.title}`)).toEqual([
+      'novel:The Lantern Year',
+      'book:Untitled Moon',
+    ]);
+  });
+
+  it('shows books on their own when no source has the title', () => {
+    const sections = groupResults({
+      library: [],
+      media: [],
+      manga: [],
+      books: [bookHit('Untitled Moon')],
+      enabled: scopedTypes('novels', all),
+    });
+    expect(sections[0]!.hits).toHaveLength(1);
   });
 });
 

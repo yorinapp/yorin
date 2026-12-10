@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -47,11 +48,14 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.components.AdaptiveSheet
 import kotlinx.coroutines.delay
+import mihon.app.di.appGraph
 import mihon.feature.media.ui.MediaMode
 import mihon.feature.media.ui.extensions.MediaExtensionsScreen
 import mihon.feature.media.ui.icon
 import mihon.feature.media.ui.label
 import mihon.feature.media.ui.tint
+import mihon.feature.sources.SourceKind
+import mihon.feature.sources.SourcesScreen
 import mihon.feature.tracklibrary.TrackLibraryScreen
 import mihon.feature.whatsnew.PageText
 import mihon.feature.whatsnew.ShowcaseFooter
@@ -103,7 +107,7 @@ fun MediaOnboardingSheet(mode: MediaMode, onFinish: () -> Unit) {
                         actionIcon = MaterialSymbols.Rounded.Storage,
                     ) {
                         onFinish()
-                        navigator.push(MediaExtensionsScreen())
+                        navigator.push(SourcesScreen(SourceKind.MOVIES_TV))
                     }
                     2 -> ActionPage(
                         colors = listOf(Color(0xFF02303A), Color(0xFF02A9FF)),
@@ -167,7 +171,14 @@ private fun ModesPage(active: Boolean) {
                 Icon(MaterialSymbols.Rounded.KeyboardArrowDown, null, tint = Color.White)
             }
         }
-        PageText(MR.strings.media_onboarding_modes_title, MR.strings.media_onboarding_modes)
+        PageText(
+            MR.strings.media_onboarding_modes_title,
+            if (LocalContext.current.appGraph.mediaPreferences.novelsEnabled.get()) {
+                MR.strings.media_onboarding_modes_novels
+            } else {
+                MR.strings.media_onboarding_modes
+            },
+        )
     }
 }
 

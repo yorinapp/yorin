@@ -1,0 +1,29 @@
+CREATE TABLE novel_category(
+    _id INTEGER NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    sort INTEGER NOT NULL DEFAULT 0,
+    flags INTEGER NOT NULL DEFAULT 0,
+    sync_uuid TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16))))
+);
+
+getAll:
+SELECT *
+FROM novel_category
+ORDER BY sort;
+
+insert:
+INSERT INTO novel_category(name, sort, flags, sync_uuid)
+VALUES (:name, (SELECT COALESCE(MAX(sort), -1) + 1 FROM novel_category), :flags, :syncUuid)
+RETURNING _id;
+
+rename:
+UPDATE novel_category SET name = :name
+WHERE _id = :id;
+
+setSort:
+UPDATE novel_category SET sort = :sort
+WHERE _id = :id;
+
+delete:
+DELETE FROM novel_category
+WHERE _id = :id;

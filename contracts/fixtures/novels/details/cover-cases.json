@@ -1,0 +1,178 @@
+{
+  "_doc": "Which cover a novel shows (docs/NOVELS_PLAN.md, 'Details from catalogs', per-source 'Covers'). mode: the source's setting, `source` (default) or `catalog` (Catalog first). entry: the plugin's cover is `ok`, `missing` or `failed` to load. catalog: a matched catalog cover that loads (`match`), that fails to load (`matchFailed`), no match (`none`) or the lookup has not answered yet (`pending`). shown: `entry`, `catalog` or `placeholder` (the generated title cover). While `pending` a card keeps the plugin cover and its size, so nothing jumps. Sources on `source` never look anything up for grids (the title page already has its details).",
+  "cases": [
+    {
+      "name": "source: plugin cover ok, catalog match",
+      "mode": "source",
+      "entry": "ok",
+      "catalog": "match",
+      "shown": "entry"
+    },
+    {
+      "name": "source: plugin cover ok, catalog matchFailed",
+      "mode": "source",
+      "entry": "ok",
+      "catalog": "matchFailed",
+      "shown": "entry"
+    },
+    {
+      "name": "source: plugin cover ok, catalog none",
+      "mode": "source",
+      "entry": "ok",
+      "catalog": "none",
+      "shown": "entry"
+    },
+    {
+      "name": "source: plugin cover ok, catalog pending",
+      "mode": "source",
+      "entry": "ok",
+      "catalog": "pending",
+      "shown": "entry"
+    },
+    {
+      "name": "source: plugin cover missing, catalog match",
+      "mode": "source",
+      "entry": "missing",
+      "catalog": "match",
+      "shown": "catalog"
+    },
+    {
+      "name": "source: plugin cover missing, catalog matchFailed",
+      "mode": "source",
+      "entry": "missing",
+      "catalog": "matchFailed",
+      "shown": "placeholder"
+    },
+    {
+      "name": "source: plugin cover missing, catalog none",
+      "mode": "source",
+      "entry": "missing",
+      "catalog": "none",
+      "shown": "placeholder"
+    },
+    {
+      "name": "source: plugin cover missing, catalog pending",
+      "mode": "source",
+      "entry": "missing",
+      "catalog": "pending",
+      "shown": "placeholder"
+    },
+    {
+      "name": "source: plugin cover failed, catalog match",
+      "mode": "source",
+      "entry": "failed",
+      "catalog": "match",
+      "shown": "catalog"
+    },
+    {
+      "name": "source: plugin cover failed, catalog matchFailed",
+      "mode": "source",
+      "entry": "failed",
+      "catalog": "matchFailed",
+      "shown": "placeholder"
+    },
+    {
+      "name": "source: plugin cover failed, catalog none",
+      "mode": "source",
+      "entry": "failed",
+      "catalog": "none",
+      "shown": "placeholder"
+    },
+    {
+      "name": "source: plugin cover failed, catalog pending",
+      "mode": "source",
+      "entry": "failed",
+      "catalog": "pending",
+      "shown": "placeholder"
+    },
+    {
+      "name": "catalog: plugin cover ok, catalog match",
+      "mode": "catalog",
+      "entry": "ok",
+      "catalog": "match",
+      "shown": "catalog"
+    },
+    {
+      "name": "catalog: plugin cover ok, catalog matchFailed",
+      "mode": "catalog",
+      "entry": "ok",
+      "catalog": "matchFailed",
+      "shown": "entry"
+    },
+    {
+      "name": "catalog: plugin cover ok, catalog none",
+      "mode": "catalog",
+      "entry": "ok",
+      "catalog": "none",
+      "shown": "entry"
+    },
+    {
+      "name": "catalog: plugin cover ok, catalog pending",
+      "mode": "catalog",
+      "entry": "ok",
+      "catalog": "pending",
+      "shown": "entry"
+    },
+    {
+      "name": "catalog: plugin cover missing, catalog match",
+      "mode": "catalog",
+      "entry": "missing",
+      "catalog": "match",
+      "shown": "catalog"
+    },
+    {
+      "name": "catalog: plugin cover missing, catalog matchFailed",
+      "mode": "catalog",
+      "entry": "missing",
+      "catalog": "matchFailed",
+      "shown": "placeholder"
+    },
+    {
+      "name": "catalog: plugin cover missing, catalog none",
+      "mode": "catalog",
+      "entry": "missing",
+      "catalog": "none",
+      "shown": "placeholder"
+    },
+    {
+      "name": "catalog: plugin cover missing, catalog pending",
+      "mode": "catalog",
+      "entry": "missing",
+      "catalog": "pending",
+      "shown": "placeholder"
+    },
+    {
+      "name": "catalog: plugin cover failed, catalog match",
+      "mode": "catalog",
+      "entry": "failed",
+      "catalog": "match",
+      "shown": "catalog"
+    },
+    {
+      "name": "catalog: plugin cover failed, catalog matchFailed",
+      "mode": "catalog",
+      "entry": "failed",
+      "catalog": "matchFailed",
+      "shown": "placeholder"
+    },
+    {
+      "name": "catalog: plugin cover failed, catalog none",
+      "mode": "catalog",
+      "entry": "failed",
+      "catalog": "none",
+      "shown": "placeholder"
+    },
+    {
+      "name": "catalog: plugin cover failed, catalog pending",
+      "mode": "catalog",
+      "entry": "failed",
+      "catalog": "pending",
+      "shown": "placeholder"
+    }
+  ],
+  "queue": {
+    "_doc": "The lazy lookup of catalog covers for grid cards (mode catalog only): at most `maxInFlight` lookups at a time, in the order the cards became visible; a (source id, url) is looked up once per session (a result, including no match, is kept) and the backend keeps it for `ttlDays` in a cache file; a lookup that fails is retried only when the card becomes visible again.",
+    "maxInFlight": 2,
+    "ttlDays": 30
+  }
+}

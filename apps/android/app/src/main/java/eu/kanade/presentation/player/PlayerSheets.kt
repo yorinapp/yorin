@@ -76,6 +76,7 @@ import mihon.icons.materialsymbols.roundedfilled.CheckCircle
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.LocalIsTv
 import tachiyomi.presentation.core.util.collectAsState
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -123,37 +124,45 @@ fun PlayerSheetContent(
     if (sheet == PlayerSheet.EPISODES) {
         EpisodePanelScroll(episodePanel, state.episodes, state.episode?.id, listState, before = 0)
     }
+    val tv = LocalIsTv.current
     Column(Modifier.fillMaxWidth()) {
         // iOS: an inline navigation title with Done on the trailing side.
-        Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
-            Text(sheetTitle(sheet), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        Box(Modifier.fillMaxWidth().height(if (tv) 38.dp else 48.dp), contentAlignment = Alignment.Center) {
+            Text(
+                sheetTitle(sheet),
+                fontSize = if (tv) 15.sp else 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+            )
             Text(
                 text = stringResource(MR.strings.player_done),
-                fontSize = 17.sp,
+                fontSize = if (tv) 14.sp else 17.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .padding(end = 8.dp)
+                    .tvFocusRing(RoundedCornerShape(8.dp))
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(onClick = actions.close)
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
             )
         }
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxWidth(),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                bottom = 24.dp,
+                start = if (tv) 10.dp else 16.dp,
+                end = if (tv) 10.dp else 16.dp,
+                top = if (tv) 3.dp else 0.dp,
+                bottom = if (tv) 16.dp else 24.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(if (tv) 5.dp else 8.dp),
         ) {
             when (sheet) {
                 PlayerSheet.SPEED -> speedItems(state, actions)
                 PlayerSheet.QUALITY -> qualityItems(state, actions)
-                PlayerSheet.SOURCES -> sourceItems(state, picker, actions)
+                PlayerSheet.SOURCES -> sourceItems(state, picker, actions, tv)
                 PlayerSheet.AUDIO_SUBS -> audioSubItems(state, actions)
                 PlayerSheet.SUBTITLE_STYLE -> item { SubtitleStyleEditor(preferences, Modifier.padding(top = 8.dp)) }
                 PlayerSheet.EPISODES -> episodePanelItems(
@@ -191,7 +200,7 @@ private fun LazyListScope.header(text: @Composable () -> String) = item {
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
         color = Color.White.copy(alpha = 0.55f),
-        modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
     )
 }
 
@@ -213,19 +222,22 @@ private fun CheckRow(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
+    val tv = LocalIsTv.current
+    val shape = RoundedCornerShape(if (tv) 9.dp else 12.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .tvFocusRing(shape)
+            .clip(shape)
             .background(Color.White.copy(alpha = if (selected) 0.14f else 0.06f))
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 11.dp),
+            .padding(horizontal = if (tv) 10.dp else 14.dp, vertical = if (tv) 7.dp else 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 title,
-                fontSize = 17.sp,
+                fontSize = if (tv) 14.sp else 17.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (enabled) Color.White else Color.White.copy(alpha = 0.45f),
                 maxLines = 1,
@@ -404,7 +416,12 @@ private fun kindLabel(kind: StreamKind): String = when (kind) {
     StreamKind.UNKNOWN -> "?"
 }
 
-private fun LazyListScope.sourceItems(state: PlayerState, picker: StreamPickerState, actions: PlayerSheetActions) {
+private fun LazyListScope.sourceItems(
+    state: PlayerState,
+    picker: StreamPickerState,
+    actions: PlayerSheetActions,
+    tv: Boolean,
+) {
     if (state.availableKinds.size > 1) {
         header { stringResource(MR.strings.player_version) }
         item {
@@ -431,8 +448,9 @@ private fun LazyListScope.sourceItems(state: PlayerState, picker: StreamPickerSt
     }
     val sourceRow: @Composable (MediaStream) -> Unit = { stream ->
         val active = isPlaying(stream, state.activeStream)
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.06f))) {
-            SourceRow(stream = stream, active = active, failed = !active && stream.url in state.triedStreams) {
+        val shape = RoundedCornerShape(if (tv) 9.dp else 12.dp)
+        Box(Modifier.fillMaxWidth().tvFocusRing(shape).clip(shape).background(Color.White.copy(alpha = 0.06f))) {
+            SourceRow(stream = stream, active = active, failed = !active && stream.url in state.triedStreams, tv = tv) {
                 select(stream)
             }
         }
@@ -461,22 +479,24 @@ private fun LazyListScope.sourceItems(state: PlayerState, picker: StreamPickerSt
                 name = server.name.ifEmpty { serverOne() },
                 logo = rememberAddonLogos()[server.name],
                 qualities = server.qualities,
+                tv = tv,
             )
         },
         row = { _, stream -> sourceRow(stream) },
         toggle = { label, onClick ->
             Text(
                 text = label,
-                fontSize = 15.sp,
+                fontSize = if (tv) 13.sp else 15.sp,
                 color = Color.White,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .tvFocusRing(RoundedCornerShape(9.dp))
+                    .clip(RoundedCornerShape(9.dp))
                     .clickable(onClick = onClick)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                    .padding(horizontal = if (tv) 10.dp else 14.dp, vertical = if (tv) 6.dp else 8.dp),
             )
         },
-        note = { text -> Text(text, fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f)) },
+        note = { text -> Text(text, fontSize = if (tv) 12.sp else 13.sp, color = Color.White.copy(alpha = 0.6f)) },
     )
     if (state.searching.isNotEmpty()) {
         note { stringResource(MR.strings.media_still_searching, state.searching.joinToString(", ")) }
@@ -513,8 +533,11 @@ private fun isPlaying(stream: MediaStream, playing: MediaStream?): Boolean {
 
 /** A group's header: the add-on's logo, its name and qualities. */
 @Composable
-private fun StreamGroupHeader(name: String, logo: String?, qualities: String?) {
-    Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun StreamGroupHeader(name: String, logo: String?, qualities: String?, tv: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = if (tv) 8.dp else 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         if (logo != null) {
             AsyncImage(
                 model = logo,
@@ -546,16 +569,17 @@ private fun StreamGroupHeader(name: String, logo: String?, qualities: String?) {
 
 /** One stream in the Sources sheet: quality and chips, facts, release name; the playing one marked. */
 @Composable
-private fun SourceRow(stream: MediaStream, active: Boolean, failed: Boolean, onClick: () -> Unit) {
+private fun SourceRow(stream: MediaStream, active: Boolean, failed: Boolean, tv: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(if (active) Color.White.copy(alpha = 0.1f) else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = if (tv) 10.dp else 14.dp, vertical = if (tv) 6.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         StreamRowText(
+            compact = tv,
             stream = stream,
             primary = if (failed) Color.White.copy(alpha = 0.55f) else Color.White,
             secondary = Color.White.copy(alpha = 0.55f),
@@ -565,7 +589,12 @@ private fun SourceRow(stream: MediaStream, active: Boolean, failed: Boolean, onC
         )
         if (active) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(start = 10.dp)) {
-                Icon(MaterialSymbols.RoundedFilled.CheckCircle, contentDescription = null, tint = Color.White)
+                Icon(
+                    MaterialSymbols.RoundedFilled.CheckCircle,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(if (tv) 20.dp else 24.dp),
+                )
                 Text(stringResource(MR.strings.player_playing), fontSize = 11.sp, color = Color.White)
             }
         }
@@ -839,19 +868,22 @@ fun EpisodeRow(
     modifier: Modifier = Modifier,
 ) {
     val primary = androidx.compose.material3.MaterialTheme.colorScheme.primary
+    val tv = LocalIsTv.current
+    val shape = RoundedCornerShape(if (tv) 9.dp else 12.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .alpha(if (episode.seen && !current) 0.7f else 1f)
-            .clip(RoundedCornerShape(12.dp))
+            .tvFocusRing(shape)
+            .clip(shape)
             .background(Color.White.copy(alpha = if (current) 0.12f else 0f))
             .clickable(onClick = onClick)
-            .padding(6.dp),
+            .padding(if (tv) 5.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (tv) 9.dp else 12.dp),
     ) {
-        EpisodeStill(episode, fallbackStill, Modifier.width(120.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        EpisodeStill(episode, fallbackStill, Modifier.width(if (tv) 92.dp else 120.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (tv) 1.dp else 3.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = shortLabel(episode),
@@ -883,10 +915,10 @@ fun EpisodeRow(
             Text(
                 text = episode.title?.takeIf { it.isNotBlank() }
                     ?: stringResource(MR.strings.player_episode_title, formatNumber(episode.number)),
-                fontSize = 15.sp,
+                fontSize = if (tv) 13.sp else 15.sp,
                 fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
                 color = Color.White,
-                maxLines = 2,
+                maxLines = if (tv) 1 else 2,
                 overflow = TextOverflow.Ellipsis,
             )
             EpisodeMeta(episode, current)
@@ -896,7 +928,7 @@ fun EpisodeRow(
                 MaterialSymbols.RoundedFilled.CheckCircle,
                 contentDescription = stringResource(MR.strings.player_watched),
                 tint = Color.White.copy(alpha = 0.6f),
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(if (tv) 18.dp else 22.dp),
             )
         }
     }

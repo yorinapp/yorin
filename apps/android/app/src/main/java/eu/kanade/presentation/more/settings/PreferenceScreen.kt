@@ -69,7 +69,7 @@ fun PreferenceScreen(
                 Column(modifier = Modifier.groupedRow(index, section.items.size)) {
                     if (index > 0) {
                         HorizontalDivider(
-                            modifier = Modifier.padding(start = if (item.icon != null) 56.dp else 16.dp),
+                            modifier = Modifier.padding(start = if (item.icon != null) 61.dp else 16.dp),
                             thickness = 0.5.dp,
                             color = MaterialTheme.colorScheme.separator,
                         )

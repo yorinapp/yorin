@@ -33,6 +33,7 @@ fn context_for(backup: &Backup) -> ExportContext {
             .map(|s| (s.source_id, s.name.clone()))
             .collect(),
         settings: backup.extras.as_ref().map(|e| e.settings.clone()).unwrap_or_default(),
+        ..Default::default()
     }
 }
 
@@ -499,6 +500,7 @@ fn options_pick_what_is_restored() {
         &RestoreOptions {
             manga: false,
             media: true,
+            novels: false,
             settings: false,
         },
     )
@@ -514,6 +516,7 @@ fn options_pick_what_is_restored() {
         &RestoreOptions {
             manga: true,
             media: false,
+            novels: false,
             settings: true,
         },
     )
@@ -544,6 +547,8 @@ fn export_options_and_file() {
         tracking: false,
         media: false,
         full_episode_lists: false,
+        novels: false,
+        full_chapter_lists: false,
     };
     let backup = build_backup(&conn, &bare, &ExportContext::default()).unwrap();
     assert!(backup.categories.is_empty() && backup.anime.is_empty() && backup.extras.is_none());

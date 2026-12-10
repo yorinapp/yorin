@@ -7,6 +7,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import eu.kanade.tachiyomi.network.NetworkHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import mihon.feature.media.core.MediaHttp
@@ -75,7 +76,14 @@ fun streamDataSourceFactory(context: Context, client: OkHttpClient, stream: Medi
 }
 
 /** [MediaHttp] over the app's client, for AniSkip, AniList and add-ons. */
-class OkHttpMediaHttp(private val client: OkHttpClient) : MediaHttp {
+class OkHttpMediaHttp(private val lazyClient: Lazy<OkHttpClient>) : MediaHttp {
+    constructor(client: OkHttpClient) : this(lazyOf(client))
+
+    /** The client is built on first request, so creating this costs nothing at launch. */
+    constructor(network: NetworkHelper) : this(lazy { network.client })
+
+    private val client: OkHttpClient get() = lazyClient.value
+
     override suspend fun get(
         url: String,
         headers: Map<String, String>,

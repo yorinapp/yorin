@@ -15,6 +15,7 @@ import eu.kanade.tachiyomi.data.track.suwayomi.SuwayomiApi
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.extension.model.Extension
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import mihon.domain.extension.interactor.GetExtensionStores
 import mihon.domain.extension.interactor.RemoveExtensionStore
 import mihon.domain.extension.model.ExtensionStore
@@ -45,11 +47,18 @@ import mihon.feature.media.stremio.InstalledAddon
 import mihon.feature.media.stremio.StremioAddonManager
 import mihon.feature.media.ui.extensions.MediaSourceGroups
 import mihon.feature.media.ui.mediaErrorMessage
+import mihon.feature.novels.opds.OpdsServerRecord
+import mihon.feature.novels.opds.OpdsServers
+import mihon.feature.novels.runtime.InstalledNovelPlugin
+import mihon.feature.novels.runtime.NovelSourceManager
+import mihon.feature.sources.SourceKind
 import mihon.feature.suwayomi.SuwayomiServerRecord
 import mihon.feature.suwayomi.SuwayomiServers
 import mihon.feature.suwayomi.SuwayomiSource
 import shiori.domain.media.model.MediaSourceRepo
 import shiori.domain.media.repository.MediaRepository
+import shiori.domain.novel.model.NovelSourceRepo
+import shiori.domain.novel.repository.NovelSourceRepoRepository
 import tachiyomi.core.common.i18n.pluralStringResource
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
@@ -71,6 +80,9 @@ class ManageSourcesViewModel(
     private val mediaServers: JellyfinServers,
     private val shares: Shares,
     private val suwayomiServers: SuwayomiServers,
+    private val novels: NovelSourceManager,
+    private val novelRepos: NovelSourceRepoRepository,
+    private val opds: OpdsServers,
     getSourcesWithFavoriteCount: GetSourcesWithFavoriteCount,
     mediaRepository: MediaRepository,
 ) : ViewModel() {
@@ -82,11 +94,13 @@ class ManageSourcesViewModel(
         val items: List<ManagedItem> = emptyList(),
         val query: String = "",
         val expanded: Set<ManageSection> = emptySet(),
+        /** Installed groups opened or closed against their default. */
+        val toggledGroups: Set<String> = emptySet(),
         /** Keys of the selected rows; null when not selecting. */
         val selection: Set<String>? = null,
         val busy: Boolean = false,
     ) {
-        fun sections(tab: ManageTab) = ManageSourcesGrouping.build(items, tab, query, expanded)
+        fun sections(tab: ManageTab) = ManageSourcesGrouping.build(items, tab, query, expanded, toggledGroups)
 
         val selected: List<ManagedItem>
             get() = selection.orEmpty().let { keys -> items.filter { it.ref.key in keys } }
@@ -133,6 +147,12 @@ class ManageSourcesViewModel(
         serverRows(media, folders, suwayomi, suwayomiSources)
     }
 
+    private class NovelScan(val plugins: List<InstalledNovelPlugin>, val repos: List<NovelSourceRepo>)
+
+    private val novelScan = MutableStateFlow<NovelScan?>(null)
+
+    private val novelItems = combine(novelScan, opds.servers) { scan, books -> novelRows(scan, books) }
+
     /** Source id → library titles using it, manga and media together (their ids never collide). */
     val libraryTitles: StateFlow<Map<Long, Long>> = combine(
         getSourcesWithFavoriteCount.subscribe().onStart { emit(emptyList()) },
@@ -146,7 +166,7 @@ class ManageSourcesViewModel(
         mangaItems,
         mediaItems,
         animeItems,
-        serverItems,
+        combine(serverItems, novelItems) { servers, novel -> servers + novel },
         ui,
     ) { manga, media, anime, servers, ui ->
         val items = manga.orEmpty() + media.orEmpty() + anime + servers
@@ -159,6 +179,7 @@ class ManageSourcesViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), State())
 
     init {
+        reloadNovels()
         viewModelScope.launch {
             runAction {
                 mediaManager.start()
@@ -168,10 +189,24 @@ class ManageSourcesViewModel(
         }
     }
 
+    /** Re-reads the installed novel plugins and repositories (they live on disk and in the database). */
+    fun reloadNovels() {
+        viewModelScope.launch {
+            val scan = withContext(Dispatchers.IO) { NovelScan(novels.installed().valid, novelRepos.getAll()) }
+            novelScan.value = scan
+        }
+    }
+
     fun search(query: String) = ui.update { it.copy(query = query) }
 
     fun toggleExpanded(section: ManageSection) = ui.update {
         it.copy(expanded = if (section in it.expanded) it.expanded - section else it.expanded + section)
+    }
+
+    fun toggleGroup(key: String) = ui.update {
+        // A search opens every group: a flip now would only show once it ends.
+        if (it.query.isNotBlank()) return@update it
+        it.copy(toggledGroups = if (key in it.toggledGroups) it.toggledGroups - key else it.toggledGroups + key)
     }
 
     fun startSelection(item: ManagedItem? = null) = ui.update { it.copy(selection = setOfNotNull(item?.ref?.key)) }
@@ -204,6 +239,15 @@ class ManageSourcesViewModel(
             is ManagedRef.MangaRepo -> removeExtensionStore(ref.indexUrl)
             is ManagedRef.JsRepo -> jsManager.removeRepository(ref.url)
             is ManagedRef.MediaRepo -> mediaManager.removeRepository(ref.url)
+            is ManagedRef.NovelRepo -> {
+                novels.removeRepository(ref.url)
+                reloadNovels()
+            }
+            is ManagedRef.NovelPlugin -> {
+                novelScan.value?.plugins?.firstOrNull { it.pluginId == ref.pluginId }?.let { novels.uninstall(it) }
+                reloadNovels()
+            }
+            is ManagedRef.OpdsServer -> opds.remove(ref.sourceId)
             is ManagedRef.MangaExtension -> {
                 val extension = (extensionManager.getLoadedExtensions() + extensionManager.getNotLoadedExtensions())
                     .firstOrNull { it.pkgName == ref.pkgName }
@@ -286,6 +330,8 @@ class ManageSourcesViewModel(
                 otherRepos = others,
                 sourceIds = sourceIds,
                 icon = extension,
+                siteUrl = (extension as? Extension.Loaded)?.sources
+                    ?.firstNotNullOfOrNull { (it as? eu.kanade.tachiyomi.source.online.HttpSource)?.baseUrl },
                 problem = context.stringResource(MR.strings.ext_untrusted)
                     .takeIf { (extension as? Extension.NotLoaded)?.reason is Extension.NotLoaded.Reason.Untrusted },
             )
@@ -304,6 +350,7 @@ class ManageSourcesViewModel(
                 repo = ManagedRef.JsRepo(installed.repository),
                 sourceIds = installed.sources.mapTo(HashSet()) { it.id },
                 icon = installed.icon,
+                siteUrl = installed.info.sources.firstOrNull()?.baseUrl,
             )
         } + jsBroken.values.filter { it.pkg !in jsInstalled }.map { broken ->
             ManagedItem(
@@ -361,6 +408,7 @@ class ManageSourcesViewModel(
                 repo = ManagedRef.MediaRepo(source.entry.repoUrl),
                 sourceIds = setOf(source.id),
                 icon = source.icon ?: source.entry.iconUrl,
+                unverified = !source.entry.verified,
             )
         } + broken.values.filter { it.sourceId !in installed }.map { source ->
             ManagedItem(
@@ -489,6 +537,50 @@ class ManageSourcesViewModel(
                 sourceIds = suwayomiSources.filter { it.serverId == record.serverId }.mapTo(HashSet()) { it.id },
             )
         }
+    }
+
+    private fun novelRows(scan: NovelScan?, books: List<OpdsServerRecord>): List<ManagedItem> {
+        val novel = setOf(SourceKind.NOVELS)
+        val repoRows = scan?.repos.orEmpty().map { repo ->
+            ManagedItem(
+                ref = ManagedRef.NovelRepo(repo.url),
+                title = repo.name.ifBlank { MediaSourceGroups.repoLabel(repo.url) },
+                section = ManageSection.REPOSITORIES,
+                tabs = emptySet(),
+                subtitle = label(MR.strings.manage_kind_novel_repo, repo.url),
+                extraKinds = novel,
+            )
+        }
+        val pluginRows = scan?.plugins.orEmpty().map { plugin ->
+            ManagedItem(
+                ref = ManagedRef.NovelPlugin(plugin.pluginId),
+                title = plugin.name,
+                section = ManageSection.INSTALLED,
+                tabs = emptySet(),
+                subtitle = listOfNotNull(
+                    context.stringResource(MR.strings.manage_kind_novel),
+                    plugin.version,
+                    plugin.lang.uppercase().ifBlank { null },
+                ).joinToString(" · "),
+                repo = ManagedRef.NovelRepo(plugin.repository),
+                sourceIds = setOf(plugin.sourceId),
+                icon = plugin.iconUrl,
+                extraKinds = novel,
+            )
+        }
+        val serverRows = books.map { server ->
+            ManagedItem(
+                ref = ManagedRef.OpdsServer(server.sourceId),
+                title = server.name,
+                section = ManageSection.SERVERS,
+                tabs = emptySet(),
+                subtitle = listOf(context.stringResource(MR.strings.manage_kind_opds), server.subtitle)
+                    .joinToString(" · "),
+                sourceIds = setOf(server.sourceId),
+                extraKinds = setOf(SourceKind.BOOKS),
+            )
+        }
+        return repoRows + pluginRows + serverRows
     }
 
     private fun label(kind: dev.icerock.moko.resources.StringResource, url: String) =

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desktop sources all</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F2F8F}a:hover{color:#4848b8}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:100%;min-height:1060px;box-sizing:border-box;display:grid;grid-template-columns:240px 1fr;background:#F4EFE9;color:#1E1C3A;font-family:Inter,system-ui,sans-serif">
+  <aside style="background:#EAE4DE;padding:20px 14px;display:flex;flex-direction:column;gap:4px;font-size:14px">
+    <div style="font-size:15px;font-weight:800;padding:4px 10px 14px">Yorin</div>
+    <sc-for list="{{nav}}" as="n" hint-placeholder-count="7">
+      <a href="#" style="display:block;padding:9px 10px;border-radius:10px;text-decoration:none;color:#1E1C3A;font-weight:{{n.w}};background:{{n.bg}}">{{n.label}}</a>
+    </sc-for>
+  </aside>
+
+  <main style="padding:28px 40px 40px;min-width:0">
+    <div style="max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:18px">
+      <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap">
+        <div>
+          <h1 style="margin:0;font-size:34px;font-weight:800;letter-spacing:-.01em">Sources</h1>
+          <div style="font-size:14px;color:#6b6880;margin-top:4px">23 installed · 3 servers · 4 repos · all working but 1</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button aria-label="Check for updates" style="width:38px;height:38px;border-radius:19px;border:0;background:#E8E2DC;color:#1E1C3A;display:flex;align-items:center;justify-content:center">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 01-14.3 4.9M4 12A8 8 0 0118.3 7.1"/><path d="M18 3v4.5h-4.5M6 21v-4.5h4.5"/></svg>
+          </button>
+          <button aria-label="More: Migration, Select" style="width:38px;height:38px;border-radius:19px;border:0;background:#E8E2DC;color:#1E1C3A;font-size:18px;font-weight:700">…</button>
+          <button style="height:38px;border:0;border-radius:19px;background:#2F2F8F;color:#fff;font-size:14px;font-weight:700;padding:0 16px">+ Add</button>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <sc-for list="{{chips}}" as="c" hint-placeholder-count="6">
+            <span style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:7px 12px;border-radius:16px;background:{{c.bg}};color:{{c.fg}};border:1px solid {{c.border}}"><span style="width:7px;height:7px;border-radius:4px;background:{{c.dot}}"></span>{{c.label}} <span style="opacity:.55">{{c.count}}</span></span>
+          </sc-for>
+        </div>
+        <label style="flex:1;min-width:280px;height:42px;border-radius:12px;background:#fff;border:1px solid #DED7CF;display:flex;align-items:center;gap:8px;padding:0 6px 0 12px;color:#8a8698;font-size:14px">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <span style="flex:1">Search, or paste any link: repo, add-on, plugin list, server</span>
+          <span style="font-size:12px;font-weight:600;color:#1E1C3A;background:#F1ECE6;border-radius:8px;padding:5px 8px">⌘V</span>
+        </label>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div style="border-radius:16px;background:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px">
+          <span style="width:34px;height:34px;flex:none;border-radius:17px;background:#ECEBFA;display:flex;align-items:center;justify-content:center">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2F2F8F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 01-14.3 4.9M4 12A8 8 0 0118.3 7.1"/><path d="M18 3v4.5h-4.5M6 21v-4.5h4.5"/></svg>
+          </span>
+          <div style="flex:1"><div style="font-size:14px;font-weight:700">From your account</div><div style="font-size:12px;color:#6b6880">14 of 17 set up · 2 need you</div></div>
+          <span style="font-size:13px;font-weight:600;color:#2F2F8F">Review</span>
+        </div>
+        <div style="border-radius:16px;background:#E9E8F7;border:1px solid #CFCDEE;padding:14px 16px;display:flex;align-items:center;gap:12px">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2F2F8F" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+          <div style="flex:1;font-size:14px;font-weight:700">3 sources have updates</div>
+          <button style="height:32px;border:0;border-radius:16px;background:#2F2F8F;color:#fff;font-size:13px;font-weight:700;padding:0 14px">Update all</button>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:20px;align-items:start">
+        <section>
+          <div style="display:flex;align-items:baseline;justify-content:space-between;padding:4px 4px 10px">
+            <h2 style="margin:0;font-size:20px;font-weight:800">Installed <span style="font-size:13px;color:#8a8698;font-weight:600">23</span></h2>
+            <span style="font-size:13px;color:#6b6880">Sorted by use</span>
+          </div>
+          <div style="border-radius:16px;background:#fff;overflow:hidden">
+            <sc-for list="{{installed}}" as="s" hint-placeholder-count="8">
+              <div style="display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid #F0EBE5">
+                <span style="width:38px;height:38px;flex:none;border-radius:10px;background:{{s.color}};color:#fff;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center">{{s.mono}}</span>
+                <div style="flex:1;min-width:0">
+                  <div style="display:flex;align-items:center;gap:6px">
+                    <span style="font-size:15px;font-weight:700">{{s.name}}</span>
+                    <span style="font-size:10px;font-weight:700;letter-spacing:.04em;padding:2px 6px;border-radius:6px;background:#F1ECE6;color:#5a566c">{{s.kind}}</span>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#6b6880;margin-top:2px"><span style="width:8px;height:8px;border-radius:4px;background:{{s.health}}"></span><span style="color:{{s.statusColor}};font-weight:{{s.statusWeight}}">{{s.status}}</span><span>· {{s.meta}}</span></div>
+                </div>
+                <sc-if value="{{s.hasAction}}" hint-placeholder-val="{{ false }}">
+                  <button style="height:30px;border:0;border-radius:15px;background:{{s.actionBg}};color:{{s.actionFg}};font-size:12px;font-weight:700;padding:0 12px">{{s.action}}</button>
+                </sc-if>
+                <button aria-label="Source options" style="width:30px;height:30px;border:0;border-radius:15px;background:#F1ECE6;color:#1E1C3A;font-weight:700">…</button>
+              </div>
+            </sc-for>
+            <div style="padding:12px 14px;font-size:13px;color:#6b6880">Show all 23</div>
+          </div>
+        </section>
+
+        <section style="display:flex;flex-direction:column;gap:16px">
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 4px 10px">
+              <h2 style="margin:0;font-size:20px;font-weight:800">Get more</h2>
+              <span style="font-size:12px;font-weight:600;background:#E8E2DC;border-radius:12px;padding:5px 10px">English, Japanese ▾</span>
+            </div>
+            <div style="border-radius:16px;background:#fff;overflow:hidden">
+              <sc-for list="{{available}}" as="a" hint-placeholder-count="5">
+                <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid #F0EBE5">
+                  <span style="width:34px;height:34px;flex:none;border-radius:9px;background:{{a.color}};color:#fff;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center">{{a.mono}}</span>
+                  <div style="flex:1;min-width:0">
+                    <div style="display:flex;align-items:center;gap:6px"><span style="font-size:14px;font-weight:700">{{a.name}}</span><span style="font-size:10px;font-weight:700;letter-spacing:.04em;padding:2px 6px;border-radius:6px;background:#F1ECE6;color:#5a566c">{{a.kind}}</span></div>
+                    <div style="font-size:12px;color:#6b6880;margin-top:1px">{{a.meta}}</div>
+                  </div>
+                  <button style="height:30px;border:0;border-radius:15px;background:#ECEBFA;color:#2F2F8F;font-size:12px;font-weight:700;padding:0 14px">Get</button>
+                </div>
+              </sc-for>
+              <div style="padding:12px 14px;font-size:13px;color:#6b6880;display:flex;justify-content:space-between"><span>Browse all 142, grouped by language</span><span>›</span></div>
+            </div>
+          </div>
+          <div>
+            <h2 style="margin:0;padding:4px 4px 10px;font-size:20px;font-weight:800">Where they come from</h2>
+            <div style="border-radius:16px;background:#fff;overflow:hidden">
+              <sc-for list="{{origins}}" as="o" hint-placeholder-count="4">
+                <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid #F0EBE5">
+                  <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:700">{{o.name}}</div><div style="font-size:12px;color:#6b6880;margin-top:1px">{{o.meta}}</div></div>
+                  <span style="font-size:13px;color:#8a8698">{{o.count}} ›</span>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1060}}'>
+class Component extends DCLogic {
+renderVals() {
+const ok = '#2fb36f', warn = '#e39b28', bad = '#e0354b';
+const plain = { statusColor: '#6b6880', statusWeight: 500, hasAction: false };
+return {
+nav: [
+{ label: 'Home', w: 500, bg: 'transparent' }, { label: 'Library', w: 500, bg: 'transparent' }, { label: 'Discover', w: 500, bg: 'transparent' },
+{ label: 'Search', w: 500, bg: 'transparent' }, { label: 'Updates', w: 500, bg: 'transparent' }, { label: 'Downloads', w: 500, bg: 'transparent' },
+{ label: 'Sources', w: 700, bg: '#fff' }
+],
+chips: [
+{ label: 'All', count: '23', bg: '#fff', fg: '#1E1C3A', border: '#C9C3BB', dot: 'transparent' },
+{ label: 'Manga', count: '8', bg: '#E8E2DC', fg: '#1E1C3A', border: 'transparent', dot: '#3a3fa8' },
+{ label: 'Anime', count: '5', bg: '#E8E2DC', fg: '#1E1C3A', border: 'transparent', dot: '#e0354b' },
+{ label: 'Movies & TV', count: '6', bg: '#E8E2DC', fg: '#1E1C3A', border: 'transparent', dot: '#f08a24' },
+{ label: 'Novels', count: '3', bg: '#E8E2DC', fg: '#1E1C3A', border: 'transparent', dot: '#8a5a2b' },
+{ label: 'Books', count: '1', bg: '#E8E2DC', fg: '#1E1C3A', border: 'transparent', dot: '#2a6fb0' }
+],
+installed: [
+{ ...plain, mono: 'M', color: '#6aa832', name: 'Moonleaf Comics', kind: 'MANGA', health: ok, status: 'Working', meta: 'English · 20 titles in library' },
+{ mono: 'A', color: '#a83296', name: 'Atlas Scans', kind: 'MANGA', health: ok, status: 'Update ready', statusColor: '#2F2F8F', statusWeight: 700, meta: 'v1.5.2', hasAction: true, action: 'Update', actionBg: '#2F2F8F', actionFg: '#fff' },
+{ mono: 'N', color: '#4a6bb0', name: 'Nightfall Comics', kind: 'MANGA', health: bad, status: 'Not loading', statusColor: '#c22a3f', statusWeight: 700, meta: 'site asked for a check', hasAction: true, action: 'Open site', actionBg: '#F1ECE6', actionFg: '#1E1C3A' },
+{ ...plain, mono: 'E', color: '#6b4fd8', name: 'Example Anime', kind: 'ANIME', health: ok, status: 'Working', meta: 'English · sub and dub' },
+{ ...plain, mono: 'C', color: '#b04a6b', name: 'Cinemeta', kind: 'ADD-ON', health: ok, status: 'Working', meta: 'Catalogs · built in' },
+{ ...plain, mono: 'J', color: '#7a4ad8', name: 'Den Server', kind: 'SERVER', health: ok, status: 'Online', meta: 'Jellyfin · 1,204 movies' },
+{ ...plain, mono: 'W', color: '#8a5a2b', name: 'Web Novel Hub', kind: 'NOVEL', health: warn, status: 'Slow lately', meta: 'English' },
+{ mono: 'L', color: '#c0532b', name: 'Lecture Libre', kind: 'MANGA', health: warn, status: 'Unverified repo', statusColor: '#a86a10', statusWeight: 700, meta: 'French · v1.2.2', hasAction: false }
+],
+available: [
+{ mono: 'K', color: '#b0784a', name: 'Kumo Reader', kind: 'MANGA', meta: 'Japanese · from Kumo Extensions' },
+{ mono: 'R', color: '#4ab08a', name: 'Riverside Anime', kind: 'ANIME', meta: 'English · from Example media' },
+{ mono: 'P', color: '#4a8ab0', name: 'Paper Lantern', kind: 'MANGA', meta: 'English · from Community Mirror' },
+{ mono: 'L', color: '#b04a4a', name: 'Lantern Novels', kind: 'NOVEL', meta: 'English · from Novel Plugins' },
+{ mono: 'S', color: '#2a6f8a', name: 'Sky Movies plugin', kind: 'PLUGIN', meta: 'English · from Example Plugins' }
+],
+origins: [
+{ name: 'Repos', meta: 'Kumo Extensions, Community Mirror, Example media, Novel Plugins', count: '4' },
+{ name: 'Add-ons', meta: 'Cinemeta, OpenSubtitles v3, Test Streams, Debrid Example', count: '4' },
+{ name: 'Servers', meta: 'Suwayomi, Jellyfin, WebDAV', count: '3' },
+{ name: 'Languages', meta: 'English, Japanese', count: '2' }
+]
+};
+}
+}
+</script>
+</body>
+</html>

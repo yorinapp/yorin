@@ -4,9 +4,12 @@ import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
+import android.util.DisplayMetrics
 import android.view.View
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.TabletUiMode
+import tachiyomi.presentation.core.util.isTelevision
+import kotlin.math.roundToInt
 
 private const val TABLET_UI_REQUIRED_SCREEN_WIDTH_DP = 720
 
@@ -15,6 +18,38 @@ private const val TABLET_UI_MIN_SCREEN_WIDTH_PORTRAIT_DP = 700
 
 // make sure icons on the nav rail fit
 private const val TABLET_UI_MIN_SCREEN_WIDTH_LANDSCAPE_DP = 600
+
+/**
+ * The 10-foot UI's reference screen: every TV size is in dp of this screen. Denser than a 1080p TV's 960 dp, as
+ * Google TV's own home (six posters, four wide cards a row).
+ */
+private const val TV_REFERENCE_WIDTH_DP = 1120
+private const val TV_REFERENCE_HEIGHT_DP = 630
+
+/**
+ * On a TV, a context whose density makes the screen [TV_REFERENCE_WIDTH_DP] wide (or [TV_REFERENCE_HEIGHT_DP] tall,
+ * whichever fits first). TVs and boxes report very different dp sizes for the same picture (a 1080p box at 480 dpi
+ * is 640 dp wide, one at 240 dpi 1280 dp), so without this the UI is too big on some and tiny on others. Set on
+ * the activity, not in Compose, so dialogs, popups and View screens (the reader) get it too.
+ */
+fun Context.prepareTvContext(): Context {
+    if (!isTelevision()) return this
+    val configuration = resources.configuration
+    val density = resources.displayMetrics.density
+    val widthPx = configuration.screenWidthDp * density
+    val heightPx = configuration.screenHeightDp * density
+    if (widthPx <= 0f || heightPx <= 0f) return this
+    val tvDensity = minOf(widthPx / TV_REFERENCE_WIDTH_DP, heightPx / TV_REFERENCE_HEIGHT_DP)
+    val densityDpi = (tvDensity * DisplayMetrics.DENSITY_DEFAULT).roundToInt()
+    if (densityDpi == configuration.densityDpi) return this
+    val overrideConf = Configuration(configuration).apply {
+        this.densityDpi = densityDpi
+        screenWidthDp = (widthPx / tvDensity).roundToInt()
+        screenHeightDp = (heightPx / tvDensity).roundToInt()
+        smallestScreenWidthDp = minOf(screenWidthDp, screenHeightDp)
+    }
+    return createConfigurationContext(overrideConf)
+}
 
 fun Configuration.isTabletUi(): Boolean {
     return smallestScreenWidthDp >= TABLET_UI_REQUIRED_SCREEN_WIDTH_DP
