@@ -70,6 +70,6 @@ struct SourcesPageTests {
 
     @Test func tabsKeepTheOldRoutes() {
         #expect(ExtensionsTab(mode: .novels) == .novels)
-        #expect(ExtensionsTab.allCases.map(\.title) == ["All", "Manga", "Anime", "Movies & TV", "Novels", "Books"])
+        #expect(ExtensionsTab.allCases.map(\.title) == ["All", "Manga", "Anime", "Movies & TV", "Books", "Book servers"])
     }
 }

@@ -172,7 +172,7 @@ struct DownloadsView: View {
                         .accessibilityAction(named: "Delete downloads") { deletingNovel = item }
                     }
                 } header: {
-                    Text("Novels")
+                    Text("Books")
                 }
                 .themedRows()
             }

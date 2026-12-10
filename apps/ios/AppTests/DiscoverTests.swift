@@ -442,7 +442,7 @@ struct SearchScopeAndOnboardingTests {
         #expect(SearchScope.available(novels: false) == [.all, .manga, .anime, .moviesTV])
         #expect(SearchScope.all.includesManga && SearchScope.all.includesAnime)
         #expect(!SearchScope.anime.includesManga)
-        #expect(SearchScope.allCases.map(\.title) == ["All", "Manga", "Anime", "Movies & TV", "Novels"])
+        #expect(SearchScope.allCases.map(\.title) == ["All", "Manga", "Anime", "Movies & TV", "Books"])
     }
 
     @Test func eachScopeShowsOnlyItsTypes() {

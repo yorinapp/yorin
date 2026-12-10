@@ -183,7 +183,7 @@ struct SourcesAddSheet: View {
                 ForEach(
                     [
                         "Manga repos", "Anime and movie repos", "Stremio add-ons", "Aidoku lists",
-                        "Novel plugin lists", "Nuvio and SkyStream", "OPDS book servers", "Jellyfin and Emby",
+                        "Book plugin lists", "Nuvio and SkyStream", "OPDS book servers", "Jellyfin and Emby",
                         "Suwayomi",
                     ],
                     id: \.self

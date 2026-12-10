@@ -3265,6 +3265,8 @@
     <string name="whats_new_73_habits">A daily goal from your Binge queue, streaks, a nudge at the end of a chapter and an optional reading lock with a PIN, under Settings › Reading habits.</string>
     <string name="whats_new_73_reader_title">Minimal reader, your way</string>
     <string name="whats_new_73_reader">Put the page slider on the left, right or bottom, set its height and pick up to three buttons. Search also follows the mode you are in, and browser checks can be passed and retried.</string>
+    <string name="whats_new_74_books_title">Novels is now Books</string>
+    <string name="whats_new_74_books">The section for web novels, light novels and books is called Books, with Book sources and Search books. Your library, settings and backups stay as they are.</string>
     <string name="whats_new_70_repo_links_title">Clearer repository links</string>
     <string name="whats_new_70_repo_links">Add repository now says what you can add there, and a link Yorin can\'t use gets a plain message with a hint for what to paste instead.</string>
     <string name="accounts_showcase_eyebrow">New · Yorin account (beta)</string>
@@ -3417,9 +3419,9 @@
     <string name="folder_sync_continue_at">Continue at %1$s · %2$s</string>
     <string name="folder_sync_continue_on">Continue on %1$s · %2$s</string>
     <string name="folder_sync_chapter_short">Ch. %1$s</string>
-    <string name="media_mode_novels">Novels</string>
-    <string name="novels_title">Novels</string>
-    <string name="novels_empty">No novels yet. Add a plugin repo or import an EPUB.</string>
+    <string name="media_mode_novels">Books</string>
+    <string name="novels_title">Books</string>
+    <string name="novels_empty">No books yet. Add a plugin repo or import an EPUB.</string>
     <string name="novels_add_repo">Add a plugin repo</string>
     <string name="novels_import_epub">Import an EPUB or PDF</string>
     <string name="novels_imported">Imported %1$s</string>
@@ -3430,7 +3432,7 @@
     <string name="novels_kind_book">Book</string>
     <string name="novels_filter_downloaded">Downloaded</string>
     <string name="novels_filter_unread">Unread</string>
-    <string name="novels_filter_empty">No novels match these filters.</string>
+    <string name="novels_filter_empty">No books match these filters.</string>
     <string name="novels_badge_chapters">Ch. %1$d/%2$d</string>
     <string name="novels_sort_title">Title</string>
     <string name="novels_sort_last_read">Last read</string>
@@ -3452,7 +3454,7 @@
     <string name="novels_repo_installed_count">%1$d installed</string>
     <string name="novels_repo_more_count">%1$d more</string>
     <string name="novels_repos_footer">Sources come from repositories you add. Yorin doesn\'t provide any.</string>
-    <string name="novels_empty_title">No novel sources yet</string>
+    <string name="novels_empty_title">No book sources yet</string>
     <string name="novels_empty_text">Sources are plugins from a repository you trust. Add a repository\'s link, then pick the sources you want from it.</string>
     <string name="novels_empty_add">Add a repository</string>
     <string name="novels_installed_count">%1$d installed</string>
@@ -3571,11 +3573,11 @@
     <string name="novels_finished">You have reached the end</string>
     <string name="novels_popular">Popular</string>
     <string name="novels_latest">Latest</string>
-    <string name="novels_search_placeholder">Search novels</string>
+    <string name="novels_search_placeholder">Search books</string>
     <string name="novels_search_hint">Search your library and every installed source.</string>
     <string name="novels_no_results">No results.</string>
     <string name="novels_sources">Sources</string>
-    <string name="novels_no_sources">No novel sources yet. Add a plugin repo to browse.</string>
+    <string name="novels_no_sources">No book sources yet. Add a plugin repo to browse.</string>
     <string name="novels_repositories">Repositories</string>
     <string name="novels_installed">Installed</string>
     <string name="novels_remove_repository">Remove %1$s</string>
@@ -3595,7 +3597,7 @@
     <string name="novels_find_in_sources">Find in sources</string>
     <string name="novels_plugin_broken">The plugin file changed or is missing. Reinstall it.</string>
     <string name="novels_uninstall_title">Remove %1$s?</string>
-    <string name="novels_uninstall_text">Novels you saved stay in the library but can\'t load chapters until you install the plugin again.</string>
+    <string name="novels_uninstall_text">Books you saved stay in the library but can\'t load chapters until you install the plugin again.</string>
     <string name="novels_no_new_chapters">No new chapters</string>
     <string name="novels_history_empty">Nothing read yet</string>
     <string name="novels_history_empty_description">Chapters you read show up here.</string>
@@ -3812,9 +3814,9 @@
     <string name="hardcover_get_token">Get your token</string>
     <string name="hardcover_log_in_summary">Paste your API token</string>
     <string name="hardcover_not_accepted">Hardcover did not accept that token. Check that you copied all of it and that it has not expired.</string>
-    <string name="media_onboarding_modes_novels">The chip at the top of Library, Recents, Browse and Search switches between Manga, Anime, Movies &amp; TV and Novels. Each mode keeps its own place.</string>
-    <string name="media_showcase_modes_novels">The mode chip in Library, Recents, Browse and Search flips the whole app between Manga, Anime, Movies &amp; TV and Novels. Each keeps its own place.</string>
-    <string name="pref_novels_enabled">Novels</string>
+    <string name="media_onboarding_modes_novels">The chip at the top of Library, Recents, Browse and Search switches between Manga, Anime, Movies &amp; TV and Books. Each mode keeps its own place.</string>
+    <string name="media_showcase_modes_novels">The mode chip in Library, Recents, Browse and Search flips the whole app between Manga, Anime, Movies &amp; TV and Books. Each keeps its own place.</string>
+    <string name="pref_novels_enabled">Books</string>
     <string name="pref_novels_enabled_summary">Web novels, light novels and books, with their own library, sources and reader.</string>
     <!-- Novels: title page and reader design pass -->
     <string name="novels_read_again">Read again</string>
@@ -3995,12 +3997,12 @@
     <string name="src_menu_extensions">Extensions (old page)</string>
     <string name="src_menu_repositories">Repositories</string>
     <string name="src_menu_media_hub">Media sources hub</string>
-    <string name="src_menu_novel_sources">Novel sources</string>
+    <string name="src_menu_novel_sources">Book sources</string>
     <string name="src_menu_health">Source health</string>
     <string name="src_kind_apk_repo">Manga repo (apps)</string>
     <string name="src_kind_js_repo">Manga repo</string>
     <string name="src_kind_media_repo">Anime and movie repo</string>
-    <string name="src_kind_novel_repo">Novel plugin repo</string>
+    <string name="src_kind_novel_repo">Book plugin repo</string>
     <string name="src_kind_nuvio">Nuvio repo</string>
     <string name="src_kind_skystream">SkyStream repo</string>
     <string name="src_kind_aidoku">Aidoku source list</string>
@@ -4105,9 +4107,9 @@
     <string name="src_tv_copy">Copy from your account</string>
     <string name="src_tv_phone">Send a link from your phone</string>
     <string name="src_tv_phone_detail">Scan the code with your phone and share a link to this TV.</string>
-    <string name="manage_group_novel_repos">Novel plugin repositories</string>
-    <string name="manage_kind_novel">Novel plugin</string>
-    <string name="manage_kind_novel_repo">Novel plugin repository</string>
+    <string name="manage_group_novel_repos">Book plugin repositories</string>
+    <string name="manage_kind_novel">Book plugin</string>
+    <string name="manage_kind_novel_repo">Book plugin repository</string>
     <string name="manage_group_opds">Book servers</string>
     <string name="manage_kind_opds">Book server</string>
     <string name="src_kind_books">Books</string>

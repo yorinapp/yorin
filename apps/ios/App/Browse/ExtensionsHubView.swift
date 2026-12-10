@@ -20,8 +20,8 @@ enum ExtensionsTab: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .manga: "Manga"
         case .anime: "Anime"
         case .moviesTV: "Movies & TV"
-        case .novels: "Novels"
-        case .books: "Books"
+        case .novels: "Books"
+        case .books: "Book servers"
         }
     }
 

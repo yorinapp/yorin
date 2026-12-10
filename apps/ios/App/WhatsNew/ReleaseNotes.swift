@@ -39,6 +39,7 @@ struct ReleaseNotes: Identifiable, Equatable {
     /// Newest first.
     static var all: [ReleaseNotes] {
         [
+            booksRename2026,
             novels2026,
             manageSources2026,
             libraryLayouts2026,
@@ -583,6 +584,25 @@ extension ReleaseNotes {
 
 /// Newer entries live here to keep the main body within swiftlint's length limit.
 extension ReleaseNotes {
+    /// 0.22.14: the Novels section is called Books.
+    private static var booksRename2026: ReleaseNotes {
+        ReleaseNotes(
+            id: "2026-12-books-rename",
+            version: "0.22.14",
+            title: "Novels is now Books",
+            date: DateComponents(year: 2026, month: 12),
+            highlights: [
+                Highlight(
+                    systemImage: "books.vertical.fill",
+                    color: .orange,
+                    title: "Novels is now Books",
+                    detail: "The section for web novels, light novels and books is called Books, with Book sources "
+                        + "and Search books. Your library, settings and backups stay as they are."
+                ),
+            ]
+        )
+    }
+
     /// 0.22.10: torrent streaming (on by default, VPN rule opt-in), fixes.
     private static var torrents2026: ReleaseNotes {
         ReleaseNotes(

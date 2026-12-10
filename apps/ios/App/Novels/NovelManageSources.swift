@@ -292,7 +292,7 @@ struct NovelManageSourcesView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("Novel sources")
+            Text("Book sources")
                 .font(.title.weight(.bold))
                 .accessibilityAddTraits(.isHeader)
             Text(subtitle).font(.footnote).foregroundStyle(.secondary)

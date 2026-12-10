@@ -82,7 +82,7 @@ struct UnifiedSearchView: View {
         case .anime: "Search anime"
         case .manga: "Search manga"
         case .all: "Movies, shows, anime and manga"
-        case .novels: "Search novels"
+        case .novels: "Search books"
         }
     }
 

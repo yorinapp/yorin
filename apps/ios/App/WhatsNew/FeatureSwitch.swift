@@ -23,7 +23,7 @@ enum FeatureSwitch: String, Identifiable, Equatable {
         case .readerNote: "Chapters-today note in the reader"
         case .englishTitles: "English titles"
         case .media: "Anime, Movies & TV"
-        case .novels: "Novels"
+        case .novels: "Books"
         }
     }
 

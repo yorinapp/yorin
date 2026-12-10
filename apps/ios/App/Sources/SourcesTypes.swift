@@ -204,7 +204,7 @@ struct SourceRepoItem: Identifiable, Hashable {
         case .mangaRepo: "Manga repo"
         case .aidokuList: "Aidoku list"
         case .mediaRepo: "Anime and movie repo"
-        case .novelRepo: "Novel plugin repo"
+        case .novelRepo: "Book plugin repo"
         case .nuvioRepo: "Nuvio repo"
         case .skystreamRepo: "SkyStream repo"
         default: "Repo"

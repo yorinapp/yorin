@@ -643,6 +643,14 @@ internal val notesByVersion: List<Pair<Int, List<Highlight>>> = listOf(
             MR.strings.whats_new_73_reader,
         ),
     ),
+    74 to listOf(
+        Highlight(
+            MaterialSymbols.Rounded.Book,
+            Color(0xFFFF9500),
+            MR.strings.whats_new_74_books_title,
+            MR.strings.whats_new_74_books,
+        ),
+    ),
 )
 
 /** The notes to show: every release after [sinceVersion] (so a skipped update isn't missed), else the latest. */

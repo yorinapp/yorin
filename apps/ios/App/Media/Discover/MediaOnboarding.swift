@@ -150,7 +150,7 @@ private struct ModeChipCoach: View {
             names += ["Anime", "Movies & TV"]
         }
         if modes.novelsEnabled {
-            names.append("Novels")
+            names.append("Books")
         }
         let list = names.count > 1
             ? names.dropLast().joined(separator: ", ") + " and " + names[names.count - 1] : names[0]

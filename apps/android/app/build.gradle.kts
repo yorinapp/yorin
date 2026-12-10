@@ -200,8 +200,8 @@ android {
             else -> "app.yorin"
         }
 
-        versionCode = if (yorinNightly) nightlyVersionCode else 73
-        versionName = if (yorinNightly) nightlyVersionName else "0.22.13"
+        versionCode = if (yorinNightly) nightlyVersionCode else 74
+        versionName = if (yorinNightly) nightlyVersionName else "0.22.14"
 
         buildConfigField("boolean", "YORIN_NIGHTLY", "$yorinNightly")
         // The link scheme of sign-in redirects and QR sign-in links; the nightly has its own so no chooser shows

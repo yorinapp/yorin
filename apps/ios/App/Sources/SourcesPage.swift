@@ -101,7 +101,7 @@ struct SourcesPage: View {
             .task { await debugScene() }
             .navigationDestination(isPresented: $debugBigRepo) {
                 SourcesRepoPage(
-                    title: "Example Novel Plugins",
+                    title: "Example Book Plugins",
                     subtitle: "412 sources · signed · 9 installed",
                     items: SourcesDebugSample.bigItems,
                     state: SourcesDebugSample.bigState

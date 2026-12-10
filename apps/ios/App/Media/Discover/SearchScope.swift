@@ -15,7 +15,7 @@ enum SearchScope: String, CaseIterable, Identifiable, Sendable {
         case .manga: "Manga"
         case .anime: "Anime"
         case .moviesTV: "Movies & TV"
-        case .novels: "Novels"
+        case .novels: "Books"
         }
     }
 

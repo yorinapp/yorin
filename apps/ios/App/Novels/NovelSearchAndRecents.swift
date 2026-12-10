@@ -413,7 +413,7 @@ struct NovelRecentsView: View {
                 ContentUnavailableView(
                     "Nothing read yet",
                     systemImage: "clock",
-                    description: Text("Novels you read show up here, with the chapter you stopped at.")
+                    description: Text("Books you read show up here, with the chapter you stopped at.")
                 )
             } else {
                 List(items) { item in

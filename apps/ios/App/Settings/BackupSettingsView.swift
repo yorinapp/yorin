@@ -91,14 +91,14 @@ struct BackupSettingsView: View {
             .themedRows()
 
             Section {
-                Toggle("Novels in backups", isOn: $includeNovels)
+                Toggle("Books in backups", isOn: $includeNovels)
                 Toggle("Every chapter of each novel", isOn: $fullNovelChapters).disabled(!includeNovels)
-                Toggle("Restore novels", isOn: $restoreNovels)
+                Toggle("Restore books", isOn: $restoreNovels)
             } header: {
-                Text("Novels")
+                Text("Books")
             } footer: {
                 Text(
-                    "Novels are kept with their reading position, tracking and sources. By default only chapters "
+                    "Books are kept with their reading position, tracking and sources. By default only chapters "
                         + "you have read or bookmarked are saved; the rest come back when a source is refreshed."
                 )
             }
@@ -328,7 +328,7 @@ private struct RestoreSummary: View {
             LabeledContent("New chapters", value: "\(result.chaptersAdded)")
             LabeledContent("New categories", value: "\(result.categoriesCreated)")
             if result.novelsRestored > 0 || result.novelChaptersAdded > 0 {
-                LabeledContent("Novels", value: "\(result.novelsRestored)")
+                LabeledContent("Books", value: "\(result.novelsRestored)")
                 LabeledContent("New novel chapters", value: "\(result.novelChaptersAdded)")
             }
         }

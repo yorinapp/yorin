@@ -267,7 +267,7 @@ struct SettingsView: View {
                     FeatureSwitchRow(feature: .novels)
                 } footer: {
                     Text(
-                        "Watch anime and shows, or read novels, next to your manga. Pick a mode from the chip."
+                        "Watch anime and shows, or read books, next to your manga. Pick a mode from the chip."
                     )
                 }
                 .themedRows()
