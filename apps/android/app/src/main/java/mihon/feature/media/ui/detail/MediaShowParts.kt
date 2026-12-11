@@ -81,15 +81,6 @@ val ShowFill: Color @Composable get() = MaterialTheme.colorScheme.card
 /** One fact line under the title: an icon and its text. */
 data class ShowFact(val icon: ImageVector, val text: String)
 
-/** A tile in the action row, like the manga page's: icon over a caption, filled with the accent when on. */
-data class ShowAction(
-    val label: String,
-    val icon: ImageVector,
-    val filled: Boolean = false,
-    val onLongClick: (() -> Unit)? = null,
-    val onClick: () -> Unit,
-)
-
 /**
  * The header of every kind, laid out like the manga page's: the art, blurred, runs edge to edge behind the status bar
  * and the top bar and fades into the page, with the poster and the kind, title and fact lines beside it, top-aligned.
@@ -261,52 +252,6 @@ fun MoveToAnimeLine(onMove: () -> Unit, modifier: Modifier = Modifier) {
                 fontWeight = FontWeight.SemiBold,
             )
         }
-    }
-}
-
-/** The manga page's action row: equal tiles, the accent fill marking what is on. */
-@Composable
-fun ShowActionRow(actions: List<ShowAction>, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        actions.forEach { ActionTile(it) }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun RowScope.ActionTile(action: ShowAction) {
-    val haptic = LocalHapticFeedback.current
-    val colors = MaterialTheme.colorScheme
-    val content = if (action.filled) colors.onPrimary else colors.readableAccent()
-    Column(
-        modifier = Modifier
-            .weight(1f)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (action.filled) colors.primary else colors.card)
-            .combinedClickable(
-                role = Role.Button,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                    action.onClick()
-                },
-                onLongClick = action.onLongClick,
-            )
-            .padding(horizontal = 4.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(action.icon, null, tint = content, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = action.label,
-            color = content,
-            style = MaterialTheme.typography.labelSmall,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 

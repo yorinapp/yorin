@@ -60,6 +60,7 @@ import mihon.icons.materialsymbols.rounded.Subtitles
 import mihon.icons.materialsymbols.rounded.SwapHoriz
 import mihon.icons.materialsymbols.rounded.Sync
 import mihon.icons.materialsymbols.rounded.TravelExplore
+import mihon.icons.materialsymbols.rounded.Tune
 import mihon.icons.materialsymbols.rounded.Verified
 import mihon.icons.materialsymbols.rounded.VideoLibrary
 import tachiyomi.core.common.preference.Preference
@@ -649,6 +650,20 @@ internal val notesByVersion: List<Pair<Int, List<Highlight>>> = listOf(
             Color(0xFFFF9500),
             MR.strings.whats_new_74_books_title,
             MR.strings.whats_new_74_books,
+        ),
+    ),
+    75 to listOf(
+        Highlight(
+            MaterialSymbols.Rounded.Tune,
+            Color(0xFFAF52DE),
+            MR.strings.whats_new_75_title_pages_title,
+            MR.strings.whats_new_75_title_pages,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.Book,
+            Color(0xFF007AFF),
+            MR.strings.whats_new_75_other_title_title,
+            MR.strings.whats_new_75_other_title,
         ),
     ),
 )

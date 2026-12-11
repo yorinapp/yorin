@@ -27,6 +27,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toJavaLocalDateTime
 import kotlinx.datetime.toLocalDateTime
 import mihon.app.di.appGraph
+import mihon.feature.titlepage.SettingsTitlePagesScreen
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -214,6 +215,11 @@ object SettingsAppearanceScreen : SearchableSettings {
                 Preference.PreferenceItem.SwitchPreference(
                     preference = uiPreferences.imagesInDescription,
                     title = stringResource(MR.strings.pref_display_images_description),
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.title_pages_pref),
+                    subtitle = stringResource(MR.strings.title_pages_pref_summary),
+                    onClick = { navigator.push(SettingsTitlePagesScreen()) },
                 ),
             ),
         )

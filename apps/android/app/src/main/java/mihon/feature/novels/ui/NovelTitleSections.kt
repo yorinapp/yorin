@@ -59,7 +59,6 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.manga.components.DotSeparatorText
-import eu.kanade.presentation.manga.components.MangaActionButton
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import mihon.app.di.appGraph
 import mihon.feature.media.ui.MediaProgressBar
@@ -71,13 +70,20 @@ import mihon.feature.novels.details.CatalogCover
 import mihon.feature.novels.details.DetailsView
 import mihon.feature.novels.details.EntryFields
 import mihon.feature.novels.details.NovelDetailsFill
+import mihon.feature.titlepage.TitleAction
+import mihon.feature.titlepage.TitleActionBar
+import mihon.feature.titlepage.TitleBarButton
+import mihon.feature.titlepage.TitlePageLayout
+import mihon.feature.titlepage.shownIn
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Check
+import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Favorite
 import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import mihon.icons.materialsymbols.rounded.Person
 import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Schedule
+import mihon.icons.materialsymbols.rounded.Share
 import mihon.icons.materialsymbols.rounded.Sync
 import mihon.icons.materialsymbols.roundedfilled.CheckCircle
 import mihon.icons.materialsymbols.roundedfilled.Favorite
@@ -257,50 +263,81 @@ internal fun NovelInfoBox(
     }
 }
 
-/** The manga action row, in its order and style: library, tracking, web view (no update interval for a novel). */
+/** The title page's button bar: library, tracking, web view, share and download, as the book layout arranges them. */
 @Composable
 internal fun NovelActionRow(
+    layout: TitlePageLayout,
     favorite: Boolean,
     trackingCount: Int,
     onAddToLibrary: () -> Unit,
     onEditCategory: () -> Unit,
     onTracking: () -> Unit,
     onWebView: (() -> Unit)?,
+    onShare: (() -> Unit)?,
+    onDownload: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val color = MaterialTheme.colorScheme.readableAccent()
-    Row(
-        modifier = modifier.padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        MangaActionButton(
-            title = stringResource(if (favorite) MR.strings.in_library else MR.strings.add_to_library),
-            icon = if (favorite) MaterialSymbols.RoundedFilled.Favorite else MaterialSymbols.Rounded.Favorite,
-            color = color,
-            filled = favorite,
-            onClick = onAddToLibrary,
-            onLongClick = onEditCategory,
+    val available = buildMap {
+        put(
+            TitleAction.LIBRARY,
+            TitleBarButton(
+                action = TitleAction.LIBRARY,
+                label = stringResource(if (favorite) MR.strings.in_library else MR.strings.add_to_library),
+                icon = if (favorite) MaterialSymbols.RoundedFilled.Favorite else MaterialSymbols.Rounded.Favorite,
+                on = favorite,
+                onLongClick = onEditCategory,
+                onClick = onAddToLibrary,
+            ),
         )
-        MangaActionButton(
-            title = if (trackingCount == 0) {
-                stringResource(MR.strings.manga_tracking_tab)
-            } else {
-                pluralStringResource(MR.plurals.num_trackers, count = trackingCount, trackingCount)
-            },
-            icon = if (trackingCount == 0) MaterialSymbols.Rounded.Sync else MaterialSymbols.Rounded.Check,
-            color = color,
-            filled = trackingCount > 0,
-            onClick = onTracking,
+        put(
+            TitleAction.TRACKING,
+            TitleBarButton(
+                action = TitleAction.TRACKING,
+                label = if (trackingCount == 0) {
+                    stringResource(MR.strings.manga_tracking_tab)
+                } else {
+                    pluralStringResource(MR.plurals.num_trackers, count = trackingCount, trackingCount)
+                },
+                icon = if (trackingCount == 0) MaterialSymbols.Rounded.Sync else MaterialSymbols.Rounded.Check,
+                on = trackingCount > 0,
+                onClick = onTracking,
+            ),
         )
         if (onWebView != null) {
-            MangaActionButton(
-                title = stringResource(MR.strings.action_web_view),
-                icon = MaterialSymbols.Rounded.Public,
-                color = color,
-                onClick = onWebView,
+            put(
+                TitleAction.WEB_VIEW,
+                TitleBarButton(
+                    action = TitleAction.WEB_VIEW,
+                    label = stringResource(MR.strings.action_web_view),
+                    icon = MaterialSymbols.Rounded.Public,
+                    onClick = onWebView,
+                ),
+            )
+        }
+        if (onShare != null) {
+            put(
+                TitleAction.SHARE,
+                TitleBarButton(
+                    action = TitleAction.SHARE,
+                    label = stringResource(MR.strings.action_share),
+                    icon = MaterialSymbols.Rounded.Share,
+                    onClick = onShare,
+                ),
+            )
+        }
+        if (onDownload != null) {
+            put(
+                TitleAction.DOWNLOAD,
+                TitleBarButton(
+                    action = TitleAction.DOWNLOAD,
+                    label = stringResource(MR.strings.manga_download),
+                    icon = MaterialSymbols.Rounded.Download,
+                    onClick = onDownload,
+                ),
             )
         }
     }
+    TitleActionBar(layout, layout.shownIn(available), modifier)
 }
 
 /**

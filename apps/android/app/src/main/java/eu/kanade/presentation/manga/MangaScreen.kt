@@ -69,6 +69,7 @@ import eu.kanade.presentation.manga.components.MangaChapterListItem
 import eu.kanade.presentation.manga.components.MangaInfoBox
 import eu.kanade.presentation.manga.components.MangaToolbar
 import eu.kanade.presentation.manga.components.MissingChapterCountListItem
+import eu.kanade.presentation.manga.components.rememberMangaTitlePage
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.source.getNameForMangaInfo
@@ -295,6 +296,18 @@ private fun MangaScreenSmallImpl(
     extras: @Composable () -> Unit,
 ) {
     val chapterListState = rememberLazyListState()
+    val titlePage = rememberMangaTitlePage(
+        manga = state.manga,
+        sourceName = state.sourceName,
+        webView = onWebViewClicked != null,
+        share = onShareClicked != null,
+        download = onDownloadActionClicked != null,
+        onAddToLibrary = onAddToLibraryClicked,
+        onEditCategory = onEditCategoryClicked,
+        onTracking = onTrackingClicked,
+        onWebView = onWebViewClicked,
+        onEditInterval = onEditIntervalClicked,
+    )
 
     val (chapters, listItem, isAnySelected) = remember(state) {
         Triple(
@@ -326,6 +339,12 @@ private fun MangaScreenSmallImpl(
             )
             MangaToolbar(
                 title = displayTitle(state.manga.title, TitleKind.MANGA),
+                layout = titlePage.layout,
+                inBar = titlePage.inBar,
+                actionEntries = titlePage.actionEntries,
+                downloadExpanded = titlePage.downloadMenu,
+                onDownloadExpandedChange = { titlePage.downloadMenu = it },
+                onCustomize = { titlePage.customizing = true },
                 hasFilters = state.filterActive,
                 navigateUp = navigateUp,
                 onClickFilter = onFilterClicked,
@@ -416,6 +435,7 @@ private fun MangaScreenSmallImpl(
                         contentType = MangaScreenItem.ACTION_ROW,
                     ) {
                         MangaActionRow(
+                            layout = titlePage.layout,
                             favorite = state.manga.favorite,
                             trackingCount = state.trackingCount,
                             nextUpdate = nextUpdate,
@@ -426,6 +446,9 @@ private fun MangaScreenSmallImpl(
                             onTrackingClicked = onTrackingClicked,
                             onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
+                            onShareClicked = onShareClicked,
+                            onDownloadClicked = onDownloadActionClicked?.let { { titlePage.downloadMenu = true } },
+                            onEditNotesClicked = onEditNotesClicked,
                         )
                     }
 
@@ -483,6 +506,7 @@ private fun MangaScreenSmallImpl(
             }
         }
     }
+    titlePage.EditorSheet()
 }
 
 @Composable
@@ -553,6 +577,18 @@ fun MangaScreenLargeImpl(
     var topBarHeight by remember { mutableIntStateOf(0) }
 
     val chapterListState = rememberLazyListState()
+    val titlePage = rememberMangaTitlePage(
+        manga = state.manga,
+        sourceName = state.sourceName,
+        webView = onWebViewClicked != null,
+        share = onShareClicked != null,
+        download = onDownloadActionClicked != null,
+        onAddToLibrary = onAddToLibraryClicked,
+        onEditCategory = onEditCategoryClicked,
+        onTracking = onTrackingClicked,
+        onWebView = onWebViewClicked,
+        onEditInterval = onEditIntervalClicked,
+    )
 
     BackHandler(enabled = isAnySelected) {
         onAllChapterSelected(false)
@@ -563,6 +599,12 @@ fun MangaScreenLargeImpl(
             MangaToolbar(
                 modifier = Modifier.onSizeChanged { topBarHeight = it.height },
                 title = displayTitle(state.manga.title, TitleKind.MANGA),
+                layout = titlePage.layout,
+                inBar = titlePage.inBar,
+                actionEntries = titlePage.actionEntries,
+                downloadExpanded = titlePage.downloadMenu,
+                onDownloadExpandedChange = { titlePage.downloadMenu = it },
+                onCustomize = { titlePage.customizing = true },
                 hasFilters = state.filterActive,
                 navigateUp = navigateUp,
                 onClickFilter = onFilterButtonClicked,
@@ -646,6 +688,7 @@ fun MangaScreenLargeImpl(
                             doSearch = onSearch,
                         )
                         MangaActionRow(
+                            layout = titlePage.layout,
                             favorite = state.manga.favorite,
                             trackingCount = state.trackingCount,
                             nextUpdate = nextUpdate,
@@ -656,6 +699,9 @@ fun MangaScreenLargeImpl(
                             onTrackingClicked = onTrackingClicked,
                             onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
+                            onShareClicked = onShareClicked,
+                            onDownloadClicked = onDownloadActionClicked?.let { { titlePage.downloadMenu = true } },
+                            onEditNotesClicked = onEditNotesClicked,
                         )
                         CatchUpBanner(state.manga.id, state.chapters.map { it.chapter }, onResume = onContinueReading)
                         MangaContinueElsewhere(state.manga.id, state.chapters.map { it.chapter }, onChapterClicked)
@@ -715,6 +761,7 @@ fun MangaScreenLargeImpl(
             )
         }
     }
+    titlePage.EditorSheet()
 }
 
 @Composable

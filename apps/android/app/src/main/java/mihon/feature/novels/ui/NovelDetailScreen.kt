@@ -85,6 +85,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import eu.kanade.presentation.components.AdaptiveSheet
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.manga.components.ExpandableMangaDescription
 import eu.kanade.presentation.util.Screen
@@ -118,6 +119,16 @@ import mihon.feature.novels.details.NovelDetailsFill
 import mihon.feature.novels.reader.NovelReaderActivity
 import mihon.feature.novels.runtime.NovelBookDetector
 import mihon.feature.novels.runtime.NovelBookFile
+import mihon.feature.titlepage.TitleAction
+import mihon.feature.titlepage.TitleBarActionColor
+import mihon.feature.titlepage.TitleMenuEntry
+import mihon.feature.titlepage.TitlePageEditorSheet
+import mihon.feature.titlepage.TitlePageKind
+import mihon.feature.titlepage.TitlePreviewContent
+import mihon.feature.titlepage.actionMenuEntry
+import mihon.feature.titlepage.libraryMenuEntries
+import mihon.feature.titlepage.rememberTitleLayout
+import mihon.feature.titlepage.titleBarActions
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Bookmark
 import mihon.icons.materialsymbols.rounded.BookmarkAdd
@@ -129,7 +140,7 @@ import mihon.icons.materialsymbols.rounded.DoneAll
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import mihon.icons.materialsymbols.rounded.KeyboardArrowUp
-import mihon.icons.materialsymbols.rounded.MoreVert
+import mihon.icons.materialsymbols.rounded.Person
 import mihon.icons.materialsymbols.rounded.RemoveDone
 import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.roundedfilled.CheckCircle
@@ -177,7 +188,6 @@ class NovelDetailScreen(private val novelId: Long) : Screen() {
         var categorySheet by remember { mutableStateOf(false) }
         var trackingSheet by remember { mutableStateOf(false) }
         var downloadMenu by remember { mutableStateOf(false) }
-        var moreMenu by remember { mutableStateOf(false) }
         val online = remember(state.refreshing, state.error) { context.isOnline() }
 
         // The check a chapter download stopped at, open in the web view: its host, told to the plugin when it closes.
@@ -296,6 +306,33 @@ class NovelDetailScreen(private val novelId: Long) : Screen() {
                 }
             }
         }
+        val shareBook: () -> Unit = {
+            scope.launch {
+                val url = viewModel.novelPageUrl()
+                if (url != null) {
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, url)
+                    }
+                    context.startActivity(Intent.createChooser(intent, null))
+                } else {
+                    snackbar.showSnackbar(context.stringResource(MR.strings.unknown_error))
+                }
+            }
+        }
+        val titleLayout = rememberTitleLayout(TitlePageKind.BOOKS).layout
+        val webShown = page?.updates == true && !state.fromTracker
+        val downloadShown = state.chapters.isNotEmpty() && page?.updates == true && page.chapterList
+        val barActions = titleLayout.shownButtons(
+            setOfNotNull(
+                TitleAction.LIBRARY,
+                TitleAction.TRACKING,
+                TitleAction.WEB_VIEW.takeIf { webShown },
+                TitleAction.SHARE.takeIf { webShown },
+                TitleAction.DOWNLOAD.takeIf { downloadShown },
+            ),
+        )
+        var customizing by remember { mutableStateOf(false) }
         val primary = page?.primary
         val finished = state.chapters.isNotEmpty() && state.chapters.all { it.read }
         val readBook = primary == NovelPageState.Primary.BOOK_FILES && !state.refreshing
@@ -342,121 +379,134 @@ class NovelDetailScreen(private val novelId: Long) : Screen() {
                     backgroundColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp).copy(alpha = barAlpha),
                     navigateUp = navigator::pop,
                     actions = {
-                        if (state.chapters.isNotEmpty() && page?.updates == true && page.chapterList) {
+                        if (downloadShown) {
                             Box {
-                                IconButton(onClick = { downloadMenu = true }, modifier = Modifier.size(48.dp)) {
-                                    Icon(
-                                        MaterialSymbols.Rounded.Download,
-                                        stringResource(MR.strings.action_download),
-                                    )
-                                }
                                 DropdownMenu(expanded = downloadMenu, onDismissRequest = { downloadMenu = false }) {
                                     DownloadMenu(state, resume, viewModel) { downloadMenu = false }
                                 }
                             }
                         }
-                        Box {
-                            IconButton(onClick = { moreMenu = true }, modifier = Modifier.size(48.dp)) {
-                                Icon(MaterialSymbols.Rounded.MoreVert, stringResource(MR.strings.label_more))
+                        val entries = buildList {
+                            if (webShown) {
+                                add(
+                                    TitleMenuEntry(
+                                        id = "webView",
+                                        title = stringResource(MR.strings.action_open_in_web_view),
+                                        onClick = openWebView,
+                                    ),
+                                )
                             }
-                            DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
-                                if (page?.updates == true && !state.fromTracker) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(MR.strings.action_open_in_web_view)) },
-                                        onClick = {
-                                            moreMenu = false
-                                            scope.launch {
-                                                val url = viewModel.novelPageUrl()
-                                                if (url != null) {
-                                                    navigator.push(WebViewScreen(url, novel?.title.orEmpty()))
-                                                } else {
-                                                    snackbar.showSnackbar(
-                                                        context.stringResource(MR.strings.unknown_error),
-                                                    )
-                                                }
-                                            }
+                            add(
+                                TitleMenuEntry(
+                                    id = "searchElsewhere",
+                                    title = stringResource(MR.strings.novels_search_elsewhere),
+                                    onClick = { navigator.push(NovelQueryScreen(novel?.title.orEmpty())) },
+                                ),
+                            )
+                            add(
+                                TitleMenuEntry(
+                                    id = "details",
+                                    title = stringResource(
+                                        if (state.details == DetailsView.Unlinked) {
+                                            MR.strings.novels_details_find_menu
+                                        } else {
+                                            MR.strings.novels_details_change_match
                                         },
-                                    )
-                                }
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(MR.strings.novels_search_elsewhere)) },
-                                    onClick = {
-                                        moreMenu = false
-                                        navigator.push(NovelQueryScreen(novel?.title.orEmpty()))
-                                    },
+                                    ),
+                                    onClick = viewModel::openMatchSheet,
+                                ),
+                            )
+                            if (state.details is DetailsView.Linked) {
+                                add(
+                                    TitleMenuEntry(
+                                        id = "unlink",
+                                        title = stringResource(MR.strings.novels_details_unlink),
+                                        onClick = viewModel::unlinkDetails,
+                                    ),
                                 )
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            stringResource(
-                                                if (state.details == DetailsView.Unlinked) {
-                                                    MR.strings.novels_details_find_menu
-                                                } else {
-                                                    MR.strings.novels_details_change_match
-                                                },
-                                            ),
-                                        )
-                                    },
-                                    onClick = {
-                                        moreMenu = false
-                                        viewModel.openMatchSheet()
-                                    },
-                                )
-                                if (state.details is DetailsView.Linked) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(MR.strings.novels_details_unlink)) },
-                                        onClick = {
-                                            moreMenu = false
-                                            viewModel.unlinkDetails()
-                                        },
-                                    )
-                                }
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(MR.strings.action_edit_categories)) },
-                                    onClick = {
-                                        moreMenu = false
-                                        categorySheet = true
-                                    },
-                                )
-                                if (page?.updates == true && !state.fromTracker) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(MR.strings.action_webview_refresh)) },
-                                        onClick = {
-                                            moreMenu = false
-                                            viewModel.refresh()
-                                        },
-                                    )
-                                }
-                                if (state.chapters.isNotEmpty()) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(MR.strings.novels_mark_all_read)) },
-                                        onClick = {
-                                            moreMenu = false
-                                            viewModel.setRead(state.chapters.map { it.id }, true)
-                                        },
-                                    )
-                                }
-                                if (page?.bookFilesAction == true) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(MR.strings.novels_download_book)) },
-                                        onClick = {
-                                            moreMenu = false
-                                            viewModel.openBookFiles()
-                                        },
-                                    )
-                                }
-                                NovelKind.entries.filter { it != novel?.kind }.forEach { kind ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(stringResource(MR.strings.novels_mark_as, kind.label()))
-                                        },
-                                        onClick = {
-                                            moreMenu = false
-                                            viewModel.setKind(kind)
-                                        },
-                                    )
-                                }
                             }
+                            add(
+                                TitleMenuEntry(
+                                    id = "editCategories",
+                                    title = stringResource(MR.strings.action_edit_categories),
+                                    onClick = { categorySheet = true },
+                                ),
+                            )
+                            if (webShown) {
+                                add(
+                                    TitleMenuEntry(
+                                        id = "refresh",
+                                        title = stringResource(MR.strings.action_webview_refresh),
+                                        onClick = viewModel::refresh,
+                                    ),
+                                )
+                            }
+                            if (state.chapters.isNotEmpty()) {
+                                add(
+                                    TitleMenuEntry(
+                                        id = "markRead",
+                                        title = stringResource(MR.strings.novels_mark_all_read),
+                                        onClick = { viewModel.setRead(state.chapters.map { it.id }, true) },
+                                    ),
+                                )
+                            }
+                            if (page?.bookFilesAction == true) {
+                                add(
+                                    TitleMenuEntry(
+                                        id = "bookFiles",
+                                        title = stringResource(MR.strings.novels_download_book),
+                                        onClick = { viewModel.openBookFiles() },
+                                    ),
+                                )
+                            }
+                            NovelKind.entries.filter { it != novel?.kind }.forEach { kind ->
+                                add(
+                                    TitleMenuEntry(
+                                        id = "markAs",
+                                        title = stringResource(MR.strings.novels_mark_as, kind.label()),
+                                        onClick = { viewModel.setKind(kind) },
+                                    ),
+                                )
+                            }
+                            if (webShown) {
+                                add(
+                                    TitleMenuEntry(
+                                        id = "share",
+                                        title = stringResource(MR.strings.action_share),
+                                        onClick = shareBook,
+                                    ),
+                                )
+                            }
+                            if (downloadShown) {
+                                add(
+                                    TitleMenuEntry(
+                                        id = "download",
+                                        title = stringResource(MR.strings.action_download),
+                                        onClick = { downloadMenu = true },
+                                    ),
+                                )
+                            }
+                        }
+                        TitleBarActionColor(titleLayout) {
+                            AppBarActions(
+                                titleBarActions(
+                                    layout = titleLayout,
+                                    inBar = barActions,
+                                    entries = entries,
+                                    onShare = shareBook.takeIf { webShown },
+                                    onCustomize = { customizing = true },
+                                    actionEntries = mapOf(
+                                        TitleAction.LIBRARY to libraryMenuEntries(
+                                            inLibrary = novel?.favorite == true,
+                                            onToggle = { novel?.let { viewModel.setFavorite(!it.favorite) } },
+                                            onEditCategories = { categorySheet = true },
+                                        ),
+                                        TitleAction.TRACKING to listOf(
+                                            actionMenuEntry(TitleAction.TRACKING) { trackingSheet = true },
+                                        ),
+                                    ),
+                                ),
+                            )
                         }
                     },
                 )
@@ -504,12 +554,15 @@ class NovelDetailScreen(private val novelId: Long) : Screen() {
                     item(key = "progress") { NovelProgressLine(state, resume) }
                     item(key = "actions") {
                         NovelActionRow(
+                            layout = titleLayout,
                             favorite = novel.favorite,
                             trackingCount = state.tracks.size,
                             onAddToLibrary = { viewModel.setFavorite(!novel.favorite) },
                             onEditCategory = { categorySheet = true },
                             onTracking = { trackingSheet = true },
-                            onWebView = openWebView.takeIf { page?.updates == true && !state.fromTracker },
+                            onWebView = openWebView.takeIf { webShown },
+                            onShare = shareBook.takeIf { webShown },
+                            onDownload = { downloadMenu = true }.takeIf { downloadShown },
                         )
                     }
                     item(key = "continueElsewhere") {
@@ -765,6 +818,19 @@ class NovelDetailScreen(private val novelId: Long) : Screen() {
                 onDismiss = { categorySheet = false },
                 onToggle = viewModel::toggleCategory,
                 onCreate = viewModel::createCategory,
+            )
+        }
+        if (customizing && novel != null) {
+            val author = novel.author?.takeIf { it.isNotBlank() }
+            TitlePageEditorSheet(
+                kind = TitlePageKind.BOOKS,
+                content = TitlePreviewContent(
+                    title = novel.title,
+                    details = listOfNotNull(author?.let { MaterialSymbols.Rounded.Person to it }),
+                    inLibrary = novel.favorite,
+                    cover = remember(novel) { context.appGraph.novelFiles.cover(novel) },
+                ),
+                onDismiss = { customizing = false },
             )
         }
     }

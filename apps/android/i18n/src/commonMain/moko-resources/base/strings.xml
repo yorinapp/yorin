@@ -3267,6 +3267,10 @@
     <string name="whats_new_73_reader">Put the page slider on the left, right or bottom, set its height and pick up to three buttons. Search also follows the mode you are in, and browser checks can be passed and retried.</string>
     <string name="whats_new_74_books_title">Novels is now Books</string>
     <string name="whats_new_74_books">The section for web novels, light novels and books is called Books, with Book sources and Search books. Your library, settings and backups stay as they are.</string>
+    <string name="whats_new_75_title_pages_title">Your title pages</string>
+    <string name="whats_new_75_title_pages">Pick the button bar\'s style (Connected, Tiles or Compact), its buttons and their order, theme-coloured or white icons, Share next to ⋯, and what the ⋯ menu shows. Open ⋯ › Customize page, or Settings › Appearance › Title pages.</string>
+    <string name="whats_new_75_other_title_title">Show other title</string>
+    <string name="whats_new_75_other_title">The original or English title shows under the name, when there is one. A manga\'s description shows three full lines before More.</string>
     <string name="whats_new_70_repo_links_title">Clearer repository links</string>
     <string name="whats_new_70_repo_links">Add repository now says what you can add there, and a link Yorin can\'t use gets a plain message with a hint for what to paste instead.</string>
     <string name="accounts_showcase_eyebrow">New · Yorin account (beta)</string>
@@ -4113,4 +4117,44 @@
     <string name="manage_group_opds">Book servers</string>
     <string name="manage_kind_opds">Book server</string>
     <string name="src_kind_books">Books</string>
+
+    <!-- Customizable title pages -->
+    <string name="title_pages_pref">Title pages</string>
+    <string name="title_pages_pref_summary">Button bar, top right and ⋯ menu of each kind of title page</string>
+    <string name="title_page_customize">Customize page…</string>
+    <string name="title_page_customize_title">Customize page</string>
+    <string name="title_page_preview">Preview of a title page</string>
+    <string name="title_page_bar">Button bar</string>
+    <string name="title_page_style">Style</string>
+    <string name="title_page_style_connected">Connected</string>
+    <string name="title_page_style_tiles">Tiles</string>
+    <string name="title_page_style_compact">Compact</string>
+    <string name="title_page_icons">Icons</string>
+    <string name="title_page_icons_theme">Theme colour</string>
+    <string name="title_page_icons_white">White</string>
+    <string name="title_page_in_bar">In the bar</string>
+    <string name="title_page_in_bar_hint">Up to 3 in Connected with the label beside the icon (4 or 5 put it under), %1$d in the %2$s style here.</string>
+    <string name="title_page_add_button">Add a button</string>
+    <string name="title_page_remove">Remove %1$s</string>
+    <string name="title_page_move_up">Move %1$s up</string>
+    <string name="title_page_move_down">Move %1$s down</string>
+    <string name="title_page_top_right">Top right</string>
+    <string name="title_page_share_button">Share button</string>
+    <string name="title_page_share_button_hint">Next to ⋯, as one capsule</string>
+    <string name="title_page_menu">⋯ Menu</string>
+    <string name="title_page_menu_hint">Actions that aren\'t in the bar or at the top right come first and can\'t be hidden. Customize page… is always the last entry.</string>
+    <string name="title_page_title">Title</string>
+    <string name="title_page_other_title">Show other title</string>
+    <string name="title_page_other_title_hint">The original or English title under the name, when there is one</string>
+    <string name="title_page_same">Same for every type</string>
+    <string name="title_page_same_hint">Each type keeps its own layout; Same for every type uses this one everywhere.</string>
+    <string name="title_page_reset">Reset to default</string>
+    <string name="title_page_reset_confirm">Reset this layout to its default?</string>
+    <string name="title_page_remove_from_library">Remove from library</string>
+    <string name="title_page_update_interval">Update interval</string>
+    <string name="title_page_mark_as_kind">Mark as another kind</string>
+    <string name="title_page_sample_title" translatable="false">Moonlit Archive</string>
+    <string name="title_page_sample_other" translatable="false">月光のアーカイブ</string>
+    <string name="title_page_sample_author" translatable="false">Rin Aoki</string>
+    <string name="title_page_sample_source" translatable="false">Example Source</string>
 </resources>

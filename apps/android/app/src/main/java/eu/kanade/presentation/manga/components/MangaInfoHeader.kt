@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -88,6 +89,13 @@ import eu.kanade.tachiyomi.util.system.copyToClipboard
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
 import mihon.app.di.appGraph
+import mihon.feature.titlepage.TitleAction
+import mihon.feature.titlepage.TitleActionBar
+import mihon.feature.titlepage.TitleBarButton
+import mihon.feature.titlepage.TitlePageKind
+import mihon.feature.titlepage.TitlePageLayout
+import mihon.feature.titlepage.rememberTitleLayout
+import mihon.feature.titlepage.shownIn
 import mihon.feature.titles.TitleKind
 import mihon.feature.titles.rememberTitleAliasState
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -97,12 +105,15 @@ import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.ContentCopy
 import mihon.icons.materialsymbols.rounded.DoneAll
+import mihon.icons.materialsymbols.rounded.Download
+import mihon.icons.materialsymbols.rounded.EditNote
 import mihon.icons.materialsymbols.rounded.Favorite
 import mihon.icons.materialsymbols.rounded.HourglassEmpty
 import mihon.icons.materialsymbols.rounded.Person
 import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.rounded.Search
+import mihon.icons.materialsymbols.rounded.Share
 import mihon.icons.materialsymbols.rounded.Sync
 import mihon.icons.materialsymbols.roundedfilled.Brush
 import mihon.icons.materialsymbols.roundedfilled.Favorite
@@ -195,6 +206,7 @@ fun MangaInfoBox(
 
 @Composable
 fun MangaActionRow(
+    layout: TitlePageLayout,
     favorite: Boolean,
     trackingCount: Int,
     nextUpdate: Instant?,
@@ -205,10 +217,11 @@ fun MangaActionRow(
     onTrackingClicked: () -> Unit,
     onEditIntervalClicked: (() -> Unit)?,
     onEditCategory: (() -> Unit)?,
+    onShareClicked: (() -> Unit)?,
+    onDownloadClicked: (() -> Unit)?,
+    onEditNotesClicked: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val defaultActionButtonColor = MaterialTheme.colorScheme.readableAccent()
-
     // TODO: show something better when using custom interval
     val nextUpdateDays = remember(nextUpdate) {
         return@remember if (nextUpdate != null) {
@@ -219,58 +232,94 @@ fun MangaActionRow(
         }
     }
 
-    Row(
-        modifier = modifier.padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        MangaActionButton(
-            title = if (favorite) {
-                stringResource(MR.strings.in_library)
-            } else {
-                stringResource(MR.strings.add_to_library)
-            },
-            icon = if (favorite) MaterialSymbols.RoundedFilled.Favorite else MaterialSymbols.Rounded.Favorite,
-            color = defaultActionButtonColor,
-            filled = favorite,
-            onClick = onAddToLibraryClicked,
-            onLongClick = onEditCategory,
+    val intervalLabel = when (nextUpdateDays) {
+        null -> stringResource(MR.strings.not_applicable)
+        0 -> stringResource(MR.strings.manga_interval_expected_update_soon)
+        else -> pluralStringResource(MR.plurals.day, count = nextUpdateDays, nextUpdateDays)
+    }
+    val trackingLabel = if (trackingCount == 0) {
+        stringResource(MR.strings.manga_tracking_tab)
+    } else {
+        pluralStringResource(MR.plurals.num_trackers, count = trackingCount, trackingCount)
+    }
+    val libraryLabel = stringResource(if (favorite) MR.strings.in_library else MR.strings.add_to_library)
+    val available = buildMap {
+        put(
+            TitleAction.LIBRARY,
+            TitleBarButton(
+                action = TitleAction.LIBRARY,
+                label = libraryLabel,
+                icon = if (favorite) MaterialSymbols.RoundedFilled.Favorite else MaterialSymbols.Rounded.Favorite,
+                on = favorite,
+                onLongClick = onEditCategory,
+                onClick = onAddToLibraryClicked,
+            ),
         )
-        MangaActionButton(
-            title = when (nextUpdateDays) {
-                null -> stringResource(MR.strings.not_applicable)
-                0 -> stringResource(MR.strings.manga_interval_expected_update_soon)
-                else -> pluralStringResource(
-                    MR.plurals.day,
-                    count = nextUpdateDays,
-                    nextUpdateDays,
-                )
-            },
-            icon = MaterialSymbols.Rounded.HourglassEmpty,
-            color = defaultActionButtonColor,
-            filled = isUserIntervalMode,
-            onClick = { onEditIntervalClicked?.invoke() },
+        put(
+            TitleAction.INTERVAL,
+            TitleBarButton(
+                action = TitleAction.INTERVAL,
+                label = intervalLabel,
+                icon = MaterialSymbols.Rounded.HourglassEmpty,
+                on = isUserIntervalMode,
+                onClick = { onEditIntervalClicked?.invoke() },
+            ),
         )
-        MangaActionButton(
-            title = if (trackingCount == 0) {
-                stringResource(MR.strings.manga_tracking_tab)
-            } else {
-                pluralStringResource(MR.plurals.num_trackers, count = trackingCount, trackingCount)
-            },
-            icon = if (trackingCount == 0) MaterialSymbols.Rounded.Sync else MaterialSymbols.Rounded.Check,
-            color = defaultActionButtonColor,
-            filled = trackingCount > 0,
-            onClick = onTrackingClicked,
+        put(
+            TitleAction.TRACKING,
+            TitleBarButton(
+                action = TitleAction.TRACKING,
+                label = trackingLabel,
+                icon = if (trackingCount == 0) MaterialSymbols.Rounded.Sync else MaterialSymbols.Rounded.Check,
+                on = trackingCount > 0,
+                onClick = onTrackingClicked,
+            ),
+        )
+        put(
+            TitleAction.NOTES,
+            TitleBarButton(
+                action = TitleAction.NOTES,
+                label = stringResource(MR.strings.action_notes),
+                icon = MaterialSymbols.Rounded.EditNote,
+                onClick = onEditNotesClicked,
+            ),
         )
         if (onWebViewClicked != null) {
-            MangaActionButton(
-                title = stringResource(MR.strings.action_web_view),
-                icon = MaterialSymbols.Rounded.Public,
-                color = defaultActionButtonColor,
-                onClick = onWebViewClicked,
-                onLongClick = onWebViewLongClicked,
+            put(
+                TitleAction.WEB_VIEW,
+                TitleBarButton(
+                    action = TitleAction.WEB_VIEW,
+                    label = stringResource(MR.strings.action_web_view),
+                    icon = MaterialSymbols.Rounded.Public,
+                    onLongClick = onWebViewLongClicked,
+                    onClick = onWebViewClicked,
+                ),
+            )
+        }
+        if (onShareClicked != null) {
+            put(
+                TitleAction.SHARE,
+                TitleBarButton(
+                    action = TitleAction.SHARE,
+                    label = stringResource(MR.strings.action_share),
+                    icon = MaterialSymbols.Rounded.Share,
+                    onClick = onShareClicked,
+                ),
+            )
+        }
+        if (onDownloadClicked != null) {
+            put(
+                TitleAction.DOWNLOAD,
+                TitleBarButton(
+                    action = TitleAction.DOWNLOAD,
+                    label = stringResource(MR.strings.manga_download),
+                    icon = MaterialSymbols.Rounded.Download,
+                    onClick = onDownloadClicked,
+                ),
             )
         }
     }
+    TitleActionBar(layout, layout.shownIn(available), modifier)
 }
 
 @Composable
@@ -296,6 +345,7 @@ fun ExpandableMangaDescription(
             expanded = expanded,
             notes = notes,
             onEditNotesClicked = onEditNotes,
+            onToggle = { onExpanded(!expanded) },
             modifier = Modifier
                 .padding(top = 8.dp)
                 .padding(horizontal = 16.dp)
@@ -490,7 +540,12 @@ private fun ColumnScope.MangaContentInfo(
         textAlign = textAlign,
     )
 
-    titleAliases.otherName(title, TitleKind.MANGA)?.let { otherName ->
+    val layout = rememberTitleLayout(TitlePageKind.MANGA).layout
+    TitlePageLayout.otherTitle(
+        shown = titleAliases.display(title, TitleKind.MANGA),
+        other = titleAliases.otherName(title, TitleKind.MANGA),
+        enabled = layout.showOtherTitle,
+    )?.let { otherName ->
         Text(
             text = otherName,
             style = MaterialTheme.typography.bodyMedium,
@@ -665,6 +720,7 @@ private fun MangaSummary(
     notes: String,
     expanded: Boolean,
     onEditNotesClicked: () -> Unit,
+    onToggle: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -675,77 +731,67 @@ private fun MangaSummary(
         label = "summary",
     )
     var infoHeight by remember { mutableIntStateOf(0) }
-    Layout(
-        modifier = modifier.clipToBounds(),
-        contents = listOf(
-            {
-                Text(
-                    // Shows at least 3 lines if no notes
-                    // when there are notes show 6
-                    text = if (notes.isBlank()) "\n\n" else "\n\n\n\n\n",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            },
-            {
-                Column(
-                    modifier = Modifier.onSizeChanged { size ->
-                        infoHeight = size.height
-                    },
-                ) {
-                    MangaNotesSection(
-                        content = notes,
-                        expanded = expanded,
-                        onEditNotes = onEditNotesClicked,
+    var collapsedHeight by remember { mutableIntStateOf(0) }
+    // Short descriptions show whole, without the More button
+    val expandable = collapsedHeight > 0 && infoHeight > collapsedHeight
+    Column(modifier = modifier) {
+        Layout(
+            modifier = Modifier.clipToBounds(),
+            contents = listOf(
+                {
+                    Text(
+                        // Three full lines, or six when there are notes
+                        text = if (notes.isBlank()) "\n\n" else "\n\n\n\n\n",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.onSizeChanged { size -> collapsedHeight = size.height },
                     )
-                    SelectionContainer {
-                        MarkdownRender(
-                            content = description,
-                            modifier = Modifier.secondaryItemAlpha(),
-                            annotator = descriptionAnnotator(
-                                loadImages = loadImages,
-                                linkStyle = getMarkdownLinkStyle().toSpanStyle(),
-                            ),
-                            loadImages = loadImages,
+                },
+                {
+                    Column(
+                        modifier = Modifier.onSizeChanged { size ->
+                            infoHeight = size.height
+                        },
+                    ) {
+                        MangaNotesSection(
+                            content = notes,
+                            expanded = expanded,
+                            onEditNotes = onEditNotesClicked,
                         )
+                        SelectionContainer {
+                            MarkdownRender(
+                                content = description,
+                                modifier = Modifier.secondaryItemAlpha(),
+                                annotator = descriptionAnnotator(
+                                    loadImages = loadImages,
+                                    linkStyle = getMarkdownLinkStyle().toSpanStyle(),
+                                ),
+                                loadImages = loadImages,
+                            )
+                        }
                     }
-                }
-            },
-            {
-                val colors = listOf(Color.Transparent, MaterialTheme.colorScheme.background)
-                Box(
-                    modifier = Modifier.background(Brush.verticalGradient(colors = colors)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val image = AnimatedImageVector.animatedVectorResource(R.drawable.animated_caret_flip)
-                    Icon(
-                        painter = rememberAnimatedVectorPainter(image, !expanded),
-                        contentDescription = stringResource(
-                            if (expanded) MR.strings.manga_info_collapse else MR.strings.manga_info_expand,
-                        ),
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.background(Brush.radialGradient(colors = colors.asReversed())),
-                    )
-                }
-            },
-        ),
-    ) { (shrunk, actual, scrim), constraints ->
-        val shrunkHeight = shrunk.single()
-            .measure(constraints)
-            .height
-        val heightDelta = infoHeight - shrunkHeight
-        val scrimHeight = 24.dp.roundToPx()
-
-        val actualPlaceable = actual.single()
-            .measure(constraints)
-        val scrimPlaceable = scrim.single()
-            .measure(Constraints.fixed(width = constraints.maxWidth, height = scrimHeight))
-
-        val currentHeight = shrunkHeight + ((heightDelta + scrimHeight) * animProgress).roundToInt()
-        layout(constraints.maxWidth, currentHeight) {
-            actualPlaceable.place(0, 0)
-
-            val scrimY = currentHeight - scrimHeight
-            scrimPlaceable.place(0, scrimY)
+                },
+            ),
+        ) { (shrunk, actual), constraints ->
+            val shrunkPlaceable = shrunk.single().measure(constraints)
+            val actualPlaceable = actual.single().measure(constraints)
+            val collapsed = minOf(shrunkPlaceable.height, actualPlaceable.height)
+            val currentHeight = collapsed + ((actualPlaceable.height - collapsed) * animProgress).roundToInt()
+            layout(constraints.maxWidth, currentHeight) {
+                shrunkPlaceable.place(0, 0)
+                actualPlaceable.place(0, 0)
+            }
+        }
+        if (expandable) {
+            Text(
+                text = stringResource(if (expanded) MR.strings.manga_info_collapse else MR.strings.manga_info_expand),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.readableAccent(MaterialTheme.colorScheme.background),
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .clickable(role = Role.Button, onClick = onToggle)
+                    .padding(vertical = 14.dp),
+            )
         }
     }
 }
@@ -769,43 +815,4 @@ private fun TagsChip(
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 5.dp),
     )
-}
-
-/** An iOS details action tile: icon over a caption on a rounded card, filled with the accent when on. */
-@Composable
-internal fun RowScope.MangaActionButton(
-    title: String,
-    icon: ImageVector,
-    color: Color,
-    onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
-    filled: Boolean = false,
-) {
-    val shape = RoundedCornerShape(12.dp)
-    val content = if (filled) MaterialTheme.colorScheme.onPrimary else color
-    Column(
-        modifier = Modifier
-            .weight(1f)
-            .clip(shape)
-            .background(if (filled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.card)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button)
-            .padding(horizontal = 4.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = content,
-            modifier = Modifier.size(24.dp),
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = title,
-            color = content,
-            style = MaterialTheme.typography.labelSmall,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
 }

@@ -55,6 +55,20 @@ import mihon.feature.media.seasons.AnimeSeasonRowModel
 import mihon.feature.media.seasons.animeSeasonItems
 import mihon.feature.media.tracking.tv.TvRec
 import mihon.feature.media.ui.library.remainingText
+import mihon.feature.titlepage.TitleAction
+import mihon.feature.titlepage.TitleActionBar
+import mihon.feature.titlepage.TitleBarActionColor
+import mihon.feature.titlepage.TitleBarButton
+import mihon.feature.titlepage.TitleMenuEntry
+import mihon.feature.titlepage.TitlePageEditorSheet
+import mihon.feature.titlepage.TitlePageKind
+import mihon.feature.titlepage.TitlePageLayout
+import mihon.feature.titlepage.TitlePreviewContent
+import mihon.feature.titlepage.actionMenuEntry
+import mihon.feature.titlepage.libraryMenuEntries
+import mihon.feature.titlepage.rememberTitleLayout
+import mihon.feature.titlepage.shownIn
+import mihon.feature.titlepage.titleBarActions
 import mihon.feature.titles.TitleKind
 import mihon.feature.titles.rememberTitleAliasState
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -68,6 +82,7 @@ import mihon.icons.materialsymbols.rounded.NewReleases
 import mihon.icons.materialsymbols.rounded.Person
 import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Schedule
+import mihon.icons.materialsymbols.rounded.Share
 import mihon.icons.materialsymbols.rounded.SmartDisplay
 import mihon.icons.materialsymbols.rounded.Sync
 import mihon.icons.materialsymbols.rounded.VideoLibrary
@@ -103,6 +118,7 @@ const val TABS_KEY = "tabs"
 fun ShowScaffold(
     title: String,
     onBack: () -> Unit,
+    layout: TitlePageLayout,
     menu: List<AppBar.AppBarAction>,
     tabs: ShowTabs?,
     content: LazyListScope.(ShowScope) -> Unit,
@@ -163,7 +179,7 @@ fun ShowScaffold(
             modifier = Modifier.onSizeChanged { barHeightPx = it.height },
             backgroundColor = barColor.copy(alpha = barAlpha),
             navigateUp = onBack,
-            actions = { if (menu.isNotEmpty()) AppBarActions(menu) },
+            actions = { if (menu.isNotEmpty()) TitleBarActionColor(layout) { AppBarActions(menu) } },
         )
     }
 }
@@ -240,7 +256,13 @@ fun ShowPage(
     val aliasKind = TitleKind.ANIME.takeIf { kind == ShowKind.ANIME }
     val aliasTitle = state.media?.title ?: sourceTitle
     val title = titles.display(aliasTitle, aliasKind).takeIf { it != aliasTitle } ?: sourceTitle
-    val otherName = titles.otherName(aliasTitle, aliasKind)
+    val titleKind = if (kind == ShowKind.ANIME) TitlePageKind.ANIME else TitlePageKind.MOVIES
+    val layout = rememberTitleLayout(titleKind).layout
+    val otherName = TitlePageLayout.otherTitle(
+        shown = title,
+        other = titles.otherName(aliasTitle, aliasKind),
+        enabled = layout.showOtherTitle,
+    )
     val cover = detail?.item?.cover ?: state.media?.thumbnailUrl ?: fallbackCover
     val backdrop = anilist?.banner ?: info?.cinemeta?.background ?: state.media?.backgroundUrl
     val trailer = state.trailer ?: tmdb?.trailerYoutube
@@ -273,9 +295,36 @@ fun ShowPage(
     val genres = anilist?.genres.orEmpty().ifEmpty { info?.cinemeta?.genres.orEmpty() }
         .ifEmpty { detail?.genres.orEmpty().ifEmpty { detail?.item?.genres.orEmpty() } }
     val recs = rememberMoreLikeThis(state, kind)
-    val menu = showMenu(state, kind, actions)
+    var customizing by rememberSaveable { mutableStateOf(false) }
+    val barButtons = barButtons(state, kind, trailer, actions)
+    val inBar = layout.shownIn(barButtons)
+    val menu = titleBarActions(
+        layout = layout,
+        inBar = inBar.map { it.action },
+        entries = showMenu(state, actions),
+        onShare = actions.onShare,
+        onCustomize = { customizing = true },
+        actionEntries = buildMap {
+            put(
+                TitleAction.LIBRARY,
+                libraryMenuEntries(state.favorite, actions.onToggleFavorite, actions.onEditCategories),
+            )
+            put(TitleAction.WEB_VIEW, listOf(actionMenuEntry(TitleAction.WEB_VIEW, onClick = actions.onWebView)))
+            if (TitleAction.TRAILER in barButtons) {
+                put(
+                    TitleAction.TRAILER,
+                    listOf(actionMenuEntry(TitleAction.TRAILER) { trailer?.let(actions.onTrailer) }),
+                )
+            }
+        },
+    )
+    val facts = when {
+        movie -> movieFacts(state)
+        kind == ShowKind.ANIME && !state.fromStremio -> animeFacts(state)
+        else -> tvFacts(state)
+    }
 
-    ShowScaffold(title = title, onBack = actions.onBack, menu = menu, tabs = showTabs) { scope ->
+    ShowScaffold(title = title, onBack = actions.onBack, layout = layout, menu = menu, tabs = showTabs) { scope ->
         item(key = "header") {
             ShowHero(
                 kind = kind,
@@ -283,11 +332,7 @@ fun ShowPage(
                 subtitle = otherName,
                 cover = cover,
                 backdrop = backdrop,
-                facts = when {
-                    movie -> movieFacts(state)
-                    kind == ShowKind.ANIME && !state.fromStremio -> animeFacts(state)
-                    else -> tvFacts(state)
-                },
+                facts = facts,
                 // A movie's ratings sit in the pills under the header.
                 rating = info?.rating.takeUnless { movie },
                 topPadding = scope.barHeight,
@@ -298,7 +343,7 @@ fun ShowPage(
             // An anime film that is one of a franchise's extras switches back from here.
             animeSeasonItems(seasonRow, seasonActions)
         }
-        item(key = "actions") { ShowActionRow(actionTiles(state, kind, trailer, actions)) }
+        item(key = "actions") { TitleActionBar(layout, inBar) }
         state.media?.id?.let { mediaId ->
             item(key = "continueElsewhere") {
                 MediaContinueElsewhere(
@@ -348,6 +393,19 @@ fun ShowPage(
             ShowTab.RELATIONS -> relationItems(relations, resolving, actions.onOpenRelation)
             ShowTab.DETAILS -> detailItems(detail, info, state.sourceName)
         }
+    }
+    if (customizing) {
+        TitlePageEditorSheet(
+            kind = titleKind,
+            content = TitlePreviewContent(
+                title = title,
+                otherTitle = titles.otherName(aliasTitle, aliasKind),
+                details = facts.map { it.icon to it.text },
+                inLibrary = state.favorite,
+                cover = cover,
+            ),
+            onDismiss = { customizing = false },
+        )
     }
 }
 
@@ -401,62 +459,78 @@ private fun LazyListScope.movieItems(
     }
 }
 
-/** Library, Tracking, Trailer (Movies & TV, when there is one) and WebView, as on the manga page. */
+/** What the bar can offer this title: Trailer (Movies & TV, when there is one) and Share always, as the layout asks. */
 @Composable
-private fun actionTiles(
+private fun barButtons(
     state: MediaDetailViewModel.State,
     kind: ShowKind,
     trailer: String?,
     actions: ShowPageActions,
-): List<ShowAction> = buildList {
-    add(
-        ShowAction(
+): Map<TitleAction, TitleBarButton> = buildMap {
+    put(
+        TitleAction.LIBRARY,
+        TitleBarButton(
+            action = TitleAction.LIBRARY,
             label = stringResource(if (state.favorite) MR.strings.in_library else MR.strings.add_to_library),
             icon = if (state.favorite) MaterialSymbols.RoundedFilled.Favorite else MaterialSymbols.Rounded.Favorite,
-            filled = state.favorite,
+            on = state.favorite,
             onLongClick = actions.onEditCategories.takeIf { state.favorite },
             onClick = actions.onToggleFavorite,
         ),
     )
     val count = state.tracks.size
-    add(
-        ShowAction(
+    put(
+        TitleAction.TRACKING,
+        TitleBarButton(
+            action = TitleAction.TRACKING,
             label = if (count == 0) {
                 stringResource(MR.strings.manga_tracking_tab)
             } else {
                 pluralStringResource(MR.plurals.num_trackers, count, count)
             },
             icon = if (count == 0) MaterialSymbols.Rounded.Sync else MaterialSymbols.Rounded.Check,
-            filled = count > 0,
+            on = count > 0,
             onClick = actions.onOpenTracking,
         ),
     )
     if (trailer != null && kind != ShowKind.ANIME) {
-        add(
-            ShowAction(
+        put(
+            TitleAction.TRAILER,
+            TitleBarButton(
+                action = TitleAction.TRAILER,
                 label = stringResource(MR.strings.media_trailer),
                 icon = MaterialSymbols.Rounded.SmartDisplay,
                 onClick = { actions.onTrailer(trailer) },
             ),
         )
     }
-    add(
-        ShowAction(
+    put(
+        TitleAction.WEB_VIEW,
+        TitleBarButton(
+            action = TitleAction.WEB_VIEW,
             label = stringResource(MR.strings.action_web_view),
             icon = MaterialSymbols.Rounded.Public,
             onLongClick = actions.onOpenBrowser,
             onClick = actions.onWebView,
         ),
     )
+    put(
+        TitleAction.SHARE,
+        TitleBarButton(
+            action = TitleAction.SHARE,
+            label = stringResource(MR.strings.action_share),
+            icon = MaterialSymbols.Rounded.Share,
+            onClick = actions.onShare,
+        ),
+    )
 }
 
-/** The top bar's overflow menu, in the manga menu's order where it applies. */
+/** The top bar's ⋯ entries, in the manga menu's order where it applies; the layout arranges and hides them. */
 @Composable
 private fun showMenu(
     state: MediaDetailViewModel.State,
-    kind: ShowKind,
     actions: ShowPageActions,
-): List<AppBar.AppBarAction> {
+): List<TitleMenuEntry> {
     val allSeen = state.episodes.isNotEmpty() && state.episodes.all { it.seen }
     val markLabel = when {
         state.movieLayout && allSeen -> MR.strings.media_mark_unwatched
@@ -465,28 +539,41 @@ private fun showMenu(
         else -> MR.strings.media_mark_all_watched
     }
     return buildList {
-        add(AppBar.OverflowAction(stringResource(MR.strings.media_refresh), onClick = actions.onRefresh))
+        add(TitleMenuEntry("refresh", stringResource(MR.strings.media_refresh), onClick = actions.onRefresh))
         if (state.episodes.isNotEmpty()) {
-            add(AppBar.OverflowAction(stringResource(markLabel), onClick = { actions.onMarkAll(!allSeen) }))
+            add(
+                TitleMenuEntry(
+                    "markWatched",
+                    stringResource(markLabel),
+                    onClick = { actions.onMarkAll(!allSeen) },
+                ),
+            )
         }
         if (state.favorite) {
             add(
-                AppBar.OverflowAction(
+                TitleMenuEntry(
+                    "editCategories",
                     stringResource(MR.strings.action_edit_categories),
                     onClick = actions.onEditCategories,
                 ),
             )
         }
-        add(AppBar.OverflowAction(stringResource(MR.strings.manga_tracking_tab), onClick = actions.onOpenTracking))
+        add(TitleMenuEntry("tracking", stringResource(MR.strings.manga_tracking_tab), onClick = actions.onOpenTracking))
         val match = actions.onMatchAniList
         if (match != null && state.kind == MediaKind.ANIME && state.info != null && !state.anilistLinked) {
-            add(AppBar.OverflowAction(stringResource(MR.strings.media_match_anilist), onClick = match))
+            add(TitleMenuEntry("matchAniList", stringResource(MR.strings.media_match_anilist), onClick = match))
         }
-        add(AppBar.OverflowAction(stringResource(MR.strings.action_share), onClick = actions.onShare))
+        add(TitleMenuEntry("share", stringResource(MR.strings.action_share), onClick = actions.onShare))
         actions.onRecommend?.let {
-            add(AppBar.OverflowAction(stringResource(MR.strings.account_recommend), onClick = it))
+            add(TitleMenuEntry("recommend", stringResource(MR.strings.account_recommend), onClick = it))
         }
-        add(AppBar.OverflowAction(stringResource(MR.strings.action_open_in_browser), onClick = actions.onOpenBrowser))
+        add(
+            TitleMenuEntry(
+                "openBrowser",
+                stringResource(MR.strings.action_open_in_browser),
+                onClick = actions.onOpenBrowser,
+            ),
+        )
     }
 }
 

@@ -10,6 +10,7 @@ import eu.kanade.domain.ui.model.ThemeMode
 import eu.kanade.domain.ui.model.TimeFormat
 import eu.kanade.tachiyomi.util.system.isDynamicColorAvailable
 import logcat.LogPriority
+import mihon.feature.titlepage.TitlePageKind
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.getEnum
@@ -22,7 +23,7 @@ import java.util.Locale
 @Inject
 @SingleIn(AppScope::class)
 class UiPreferences(
-    preferenceStore: PreferenceStore,
+    private val preferenceStore: PreferenceStore,
 ) {
 
     val themeMode: Preference<ThemeMode> = preferenceStore.getEnum("pref_theme_mode_key", ThemeMode.SYSTEM)
@@ -41,6 +42,14 @@ class UiPreferences(
     val tabletUiMode: Preference<TabletUiMode> = preferenceStore.getEnum("tablet_ui_mode", TabletUiMode.AUTOMATIC)
 
     val imagesInDescription: Preference<Boolean> = preferenceStore.getBoolean("pref_render_images_description", true)
+
+    /** Title page layouts as JSON, one per kind of page and one shared by all while [titlePagesSame] is on. */
+    val titlePagesSame: Preference<Boolean> = preferenceStore.getBoolean("title_page_same", false)
+
+    val titlePagesShared: Preference<String> = preferenceStore.getString("title_page_all", "")
+
+    fun titlePageOwn(kind: TitlePageKind): Preference<String> =
+        preferenceStore.getString("title_page_${kind.name.lowercase()}", "")
 
     companion object {
         fun dateFormat(format: String, locale: Locale): DateTimeFormatter = when (format) {
