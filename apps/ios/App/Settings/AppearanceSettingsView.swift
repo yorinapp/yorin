@@ -31,6 +31,12 @@ struct AppearanceSettingsView: View {
                 Text("Pure black saves battery on OLED screens.")
             }
             .themedRows()
+            Section {
+                NavigationLink("Title pages") { TitlePagesSettingsView() }
+            } footer: {
+                Text("The button bar, the top right and the \u{22EF} menu of the manga, anime, movie and book pages.")
+            }
+            .themedRows()
             // Yorin Nightly has its one icon, no alternates.
             if !Brand.isNightly {
                 Section {

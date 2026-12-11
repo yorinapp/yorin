@@ -39,6 +39,7 @@ struct ReleaseNotes: Identifiable, Equatable {
     /// Newest first.
     static var all: [ReleaseNotes] {
         [
+            titlePages2026,
             readerChapters2026,
             sourceSheet2026,
             booksRename2026,
@@ -586,6 +587,38 @@ extension ReleaseNotes {
 
 /// Newer entries live here to keep the main body within swiftlint's length limit.
 extension ReleaseNotes {
+    /// 0.22.17: customizable title pages, the other title under the name, three lines of description.
+    private static var titlePages2026: ReleaseNotes {
+        ReleaseNotes(
+            id: "2026-12-title-pages",
+            version: "0.22.17",
+            title: "Your title pages",
+            date: DateComponents(year: 2026, month: 12),
+            highlights: [
+                Highlight(
+                    systemImage: "slider.horizontal.3",
+                    color: .purple,
+                    title: "Your title pages",
+                    detail: "Pick the button bar's style (Connected, Tiles or Compact), its buttons and their order, "
+                        + "theme-coloured or white icons, Share next to \u{22EF}, and what the \u{22EF} menu shows. "
+                        + "Open \u{22EF} \u{203A} Customize page, or Settings \u{203A} Appearance \u{203A} Title pages."
+                ),
+                Highlight(
+                    systemImage: "character.book.closed",
+                    color: .blue,
+                    title: "Show other title",
+                    detail: "The original or English title shows under the name, when there is one."
+                ),
+                Highlight(
+                    systemImage: "text.alignleft",
+                    color: .orange,
+                    title: "Three lines of description",
+                    detail: "A manga's description shows three full lines before More."
+                ),
+            ]
+        )
+    }
+
     /// 0.22.16: chapter buttons respond at once; the Today card and its Recents option.
     private static var readerChapters2026: ReleaseNotes {
         ReleaseNotes(

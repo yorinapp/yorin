@@ -38,7 +38,7 @@ enum SyncedSettings {
             LibraryInsightsSettings.Keys.statusBadges,
             // Reading habits.
             HabitSettings.Keys.goalEnabled, HabitSettings.Keys.readerToast, HabitSettings.Keys.pickUpAgain,
-            HabitSettings.Keys.readingLock,
+            HabitSettings.Keys.readingLock, TitlePageSettings.sameKey,
         ] {
             kinds[key] = .bool
         }
@@ -67,7 +67,8 @@ enum SyncedSettings {
             PersonalStore.Keys.bookmarks,
             // Reading plan: chapters a day per queued series (JSON), and how the goal is counted.
             PersonalStore.Keys.dailyCounts, HabitSettings.Keys.goalMode,
-        ] {
+            // Title page layouts, as JSON per kind of page and one shared by all.
+        ] + TitlePageSettings.layoutKeys {
             kinds[key] = .string
         }
         for key in [

@@ -152,6 +152,7 @@ Web novels (LNReader plugins), light novels and books (EPUB, PDF, OPDS, Project 
 | Feature | Contract | iOS | Android | Desktop | Web | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | Themes, appearance, settings search | – | ✅ `App/Theme`, `App/Settings/SettingsView.swift` | ✅ `SettingsAppearanceScreen.kt` | ✅ `src/lib/settings` | ➖ | |
+| Customizable title pages (bar style, icon colour, bar and ⋯ buttons, Share at the top right, other title) | – | ✅ `App/Settings/TitlePageSettings.swift`, `App/Shell/TitleBar.swift` | ❌ | ❌ | ➖ | iOS first (design `docs/design/title-pages`); Android and desktop to follow. TV ➖ |
 | App lock (PIN, biometrics) | – | ✅ `App/Shell/Security.swift` | ✅ `SettingsSecurityScreen.kt` | ➖ | ➖ | Desktop relies on the OS session lock |
 | Onboarding, What's new, self-updater | – | ✅ `App/Onboarding`, `App/Updater` | ✅ `mihon/feature/whatsnew`, `…/data/updater` | ✅ `src/routes/welcome`, `tauri_plugin_updater` | ➖ | |
 | Notifications, reminders | – | ✅ `App/Library/UpdateNotifications.swift` | ✅ `…/data/notification` | ✅ `src-tauri/src/notify.rs`, `jobs.rs` | ➖ | |

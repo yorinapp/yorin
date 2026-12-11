@@ -30,6 +30,8 @@ struct NovelDetailView: View {
     @State private var catalog = NovelCatalogDetailsModel()
     @State private var matching = false
     @State private var editingCategories = false
+    @State private var customizing = false
+    private let titleLayout = TitleLayout(.books)
     /// The novel's own page on its site (Share, WebView).
     @State private var pageURL: URL?
     private var reachability = NovelReachability.shared
@@ -134,7 +136,11 @@ struct NovelDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let novel = model.novel {
-                ToolbarItem(placement: .topBarTrailing) { moreMenu(novel).tint(Color.novelsAccentText) }
+                TitleTopRight(layout: titleLayout.value, showShare: true, accent: Color.novelsAccentText) {
+                    shareLink(novel) { Image(systemName: "square.and.arrow.up") }
+                } more: {
+                    moreMenu(novel)
+                }
             }
         }
         .refreshable { await model.refresh(app: app) }
@@ -145,6 +151,18 @@ struct NovelDetailView: View {
             }
         }
         .sheet(isPresented: $editingCategories) { categoriesSheet }
+        .titlePageEditor(.books, isPresented: $customizing) {
+            model.novel.map { novel in
+                TitlePreviewContent(
+                    title: novel.title,
+                    details: novel.author.map { [("person", $0)] } ?? [],
+                    inLibrary: novel.favorite,
+                    cover: AnyView(
+                        NovelCoverView(novel: novel, cornerRadius: 6, fallbackURL: catalog.details?.coverUrl)
+                    )
+                )
+            }
+        }
         .task(id: model.novel?.id) {
             if let novel = model.novel {
                 await catalog.load(novel, app: app)
@@ -584,17 +602,22 @@ struct NovelDetailView: View {
                 }
                 .accessibilityElement(children: .combine)
             }
-            let cards = typeSize.isAccessibilitySize
-                ? AnyLayout(GridRowsLayout(columns: 2, spacing: 8))
-                : AnyLayout(HStackLayout(spacing: 8))
-            cards {
-                // The manga page's set and order: Library, Tracking, WebView, Share (Download is in More).
-                libraryMenu(novel)
-                trackingCard(novel)
-                if !model.isLocal, novel.sourceID != NovelIDs.trackerSourceID, !state.isBook {
-                    webViewCard(novel)
+            TitleActionBar(layout: titleLayout.value, available: barAvailable(novel)) { action in
+                switch action {
+                case .library: AnyView(libraryMenu(novel))
+                case .tracking: AnyView(trackingCard(novel))
+                case .webView where canOpenWebPage(novel): AnyView(webViewCard(novel))
+                case .share: AnyView(shareCard(novel))
+                case .download where canDownload:
+                    AnyView(Menu { downloadButtons } label: {
+                        ActionLabel(title: "Download", filled: false, accent: Self.accent) {
+                            Image(systemName: "arrow.down.circle").font(.title3)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Download"))
+                default: nil
                 }
-                shareCard(novel)
             }
         }
         .frame(maxWidth: wide ? 520 : .infinity)
@@ -628,25 +651,28 @@ struct NovelDetailView: View {
         .accessibilityIdentifier("novel-webview-button")
     }
 
-    @ViewBuilder
     private func shareCard(_ novel: NovelRecord) -> some View {
-        if let url = pageURL {
-            ShareLink(item: url) {
-                ActionLabel(title: "Share", filled: false, accent: Self.accent) {
-                    Image(systemName: "square.and.arrow.up").font(.title3)
-                }
+        shareLink(novel) {
+            ActionLabel(title: "Share", filled: false, accent: Self.accent) {
+                Image(systemName: "square.and.arrow.up").font(.title3)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Share the novel's link")
-        } else {
-            ShareLink(item: novel.title) {
-                ActionLabel(title: "Share", filled: false, accent: Self.accent) {
-                    Image(systemName: "square.and.arrow.up").font(.title3)
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Share")
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(pageURL == nil ? "Share" : "Share the novel's link")
+    }
+
+    /// Shares the novel's page when it has one, else its title.
+    @ViewBuilder
+    private func shareLink(_ novel: NovelRecord, @ViewBuilder label: () -> some View) -> some View {
+        if let url = pageURL {
+            ShareLink(item: url, label: label)
+        } else {
+            ShareLink(item: novel.title, label: label)
+        }
+    }
+
+    private func canOpenWebPage(_ novel: NovelRecord) -> Bool {
+        !model.isLocal && novel.sourceID != NovelIDs.trackerSourceID && !state.isBook
     }
 
     /// The manga page's tracking button: the tracker's logo once tracked, the same sheet either way.
@@ -828,10 +854,15 @@ struct NovelDetailView: View {
         return names.first ?? "In library"
     }
 
-    /// Download actions for the More menu (the manga page has no Download card).
+    /// Whether the chapters can be downloaded: a web novel with its list.
+    private var canDownload: Bool {
+        state.chapterList && state.entry == .web && !model.isLocal && !model.chapters.isEmpty
+    }
+
+    /// Download actions, for the More menu and the bar's Download button.
     @ViewBuilder
-    private var downloadItems: some View {
-        if state.chapterList, state.entry == .web, !model.isLocal, !model.chapters.isEmpty {
+    private var downloadButtons: some View {
+        if canDownload {
             let unread = model.chapters.filter { !$0.read && !$0.downloaded }
             Button("Download next 5 unread", systemImage: "arrow.down.circle") {
                 Task { await model.download(Array(unread.prefix(5)), app: app) }
@@ -845,19 +876,62 @@ struct NovelDetailView: View {
                 Task { await model.removeDownloads(model.chapters, app: app) }
             }
             .disabled(!model.chapters.contains { $0.downloaded })
-            Divider()
         }
     }
 
-    /// The top bar's "More": the page's less common actions.
+    /// The top bar's "More": the page's less common actions, as the layout arranges them.
     private func moreMenu(_ novel: NovelRecord) -> some View {
         Menu {
-            if !model.isLocal, novel.sourceID != NovelIDs.trackerSourceID, !state.isBook {
+            TitleMenu(
+                layout: titleLayout.value,
+                entries: menuEntries(novel),
+                inBar: titleLayout.value.shownButtons(available: barAvailable(novel)),
+                actions: barActionEntries(novel),
+                customize: { customizing = true }
+            )
+        } label: {
+            Label("More", systemImage: "ellipsis.circle")
+        }
+        .accessibilityIdentifier("novel-more-menu")
+    }
+
+    /// The bar actions this book can show: WebView needs a web page, Download its chapter list.
+    private func barAvailable(_ novel: NovelRecord) -> Set<TitleAction> {
+        var available = Set(TitleAction.available(for: .books))
+        if !canOpenWebPage(novel) { available.remove(.webView) }
+        if !canDownload { available.remove(.download) }
+        return available
+    }
+
+    /// The ⋯ menu's version of the bar-only actions, for the ones the bar doesn't show.
+    private func barActionEntries(_ novel: NovelRecord) -> [TitleAction: AnyView] {
+        var actions: [TitleAction: AnyView] = [:]
+        actions[.library] = AnyView(Button(
+            novel.favorite ? "Remove from library" : "Add to library",
+            systemImage: novel.favorite ? "bookmark.slash" : "bookmark"
+        ) {
+            Task { await model.setFavorite(!novel.favorite, app: app) }
+        })
+        actions[.tracking] = AnyView(Button("Tracking", systemImage: "arrow.triangle.2.circlepath") {
+            tracking = true
+        })
+        actions[.share] = AnyView(shareLink(novel) { Label("Share", systemImage: "square.and.arrow.up") })
+        return actions
+    }
+
+    private func menuEntries(_ novel: NovelRecord) -> [TitleMenuEntry] {
+        var entries: [TitleMenuEntry] = []
+        if canOpenWebPage(novel) {
+            entries.append(TitleMenuEntry("webView") {
                 Button("Open in WebView", systemImage: "globe") { openNovelPage(novel) }
-            }
-            if !model.isLocal {
+            })
+        }
+        if !model.isLocal {
+            entries.append(TitleMenuEntry("searchElsewhere") {
                 Button("Search elsewhere", systemImage: "magnifyingglass") { findingInSources = true }
-            }
+            })
+        }
+        entries.append(TitleMenuEntry("details") {
             Button(catalog.isLinked ? "Change match\u{2026}" : "Find details\u{2026}", systemImage: "link") {
                 matching = true
             }
@@ -866,11 +940,15 @@ struct NovelDetailView: View {
                     Task { await catalog.unlink(novel, app: app) }
                 }
             }
+        })
+        entries.append(TitleMenuEntry("editCategories") {
             Button("Edit categories", systemImage: "folder") { editingCategories = true }
-            Divider()
-            downloadItems
-            if !model.isLocal, novel.sourceID != NovelIDs.trackerSourceID, !state.isBook {
-                Divider()
+        })
+        if canDownload {
+            entries.append(TitleMenuEntry("download") { downloadButtons })
+        }
+        if canOpenWebPage(novel) {
+            entries.append(TitleMenuEntry("sourceTools") {
                 if state.updates {
                     Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.refresh(app: app) } }
                 }
@@ -885,18 +963,17 @@ struct NovelDetailView: View {
                     Text("Web novel").tag(NovelKind.web)
                     Text("Light novel").tag(NovelKind.light)
                 }
-            }
-            Divider()
+            })
+        }
+        entries.append(TitleMenuEntry("markRead") {
             Button("Mark all as read", systemImage: "checkmark.circle") {
                 Task { await model.setRead(model.chapters.compactMap(\.id), true, app: app) }
             }
             Button("Mark all as unread", systemImage: "circle") {
                 Task { await model.setRead(model.chapters.compactMap(\.id), false, app: app) }
             }
-        } label: {
-            Label("More", systemImage: "ellipsis.circle")
-        }
-        .accessibilityIdentifier("novel-more-menu")
+        })
+        return entries
     }
 
     private func failureBanner(_ failure: NovelFailure) -> some View {

@@ -83,7 +83,20 @@ struct SettingsView: View {
                     "Starting screen", "Date format", "Incognito mode", "Search tab", "Haptics",
                     "Pick up again", "Anime, Movies & TV", "Modes",
                 ]
-            case .appearance: ["Theme", "Light theme", "Dark theme", "Pure black dark mode", "Night mode", "App icon"]
+            case .appearance: [
+                    "Theme",
+                    "Light theme",
+                    "Dark theme",
+                    "Pure black dark mode",
+                    "Night mode",
+                    "App icon",
+                    "Title pages",
+                    "Button bar",
+                    "Share button",
+                    "Other title",
+                    "Original title",
+                    "Customize page",
+                ]
             case .library: [
                     "Layout", "Unread badge", "Show all categories", "Number of items", "Automatic updates",
                     "Only on Wi-Fi", "Skip completed series", "Skip series with unread chapters", "Refresh covers",
