@@ -39,6 +39,7 @@ struct ReleaseNotes: Identifiable, Equatable {
     /// Newest first.
     static var all: [ReleaseNotes] {
         [
+            chapterSelection2026,
             titlePages2026,
             readerChapters2026,
             sourceSheet2026,
@@ -588,6 +589,25 @@ extension ReleaseNotes {
 /// Newer entries live here to keep the main body within swiftlint's length limit.
 extension ReleaseNotes {
     /// 0.22.17: customizable title pages, the other title under the name, three lines of description.
+    /// 0.22.18: the chapter selection bar gives feedback.
+    private static var chapterSelection2026: ReleaseNotes {
+        ReleaseNotes(
+            id: "2026-12-chapter-selection",
+            version: "0.22.18",
+            title: "Clearer chapter selection",
+            date: DateComponents(year: 2026, month: 12),
+            highlights: [
+                Highlight(
+                    systemImage: "checklist",
+                    color: .blue,
+                    title: "Clearer chapter selection",
+                    detail: "Read, Unread, Bookmark and Download on selected chapters now respond with a tap and "
+                        + "close the selection, so you see the change on the list right away."
+                ),
+            ]
+        )
+    }
+
     private static var titlePages2026: ReleaseNotes {
         ReleaseNotes(
             id: "2026-12-title-pages",

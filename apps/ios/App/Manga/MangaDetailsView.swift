@@ -242,16 +242,12 @@ struct MangaDetailsView: View {
     private var toolbar: some ToolbarContent {
         if selecting {
             ToolbarItem(placement: .topBarLeading) {
-                Button("Done") {
-                    withAnimation(.snappy) {
-                        selecting = false
-                        selection = []
-                    }
-                }
+                Button("Done") { endSelection() }
             }
             ToolbarItem(placement: .bottomBar) {
                 HStack {
                     let chosen = model.chapters.filter { selection.contains($0.id ?? -1) }
+                    // Like the library: a haptic, then the selection ends, so the rows show what changed.
                     Button("Read", systemImage: "eye") {
                         Haptics.play(.toggle)
                         Task { await model.setRead(
@@ -260,23 +256,32 @@ struct MangaDetailsView: View {
                             app: app,
                             removeDownloads: preferences.removeAfterMarkedAsRead
                         ) }
+                        endSelection()
                     }
                     Spacer()
                     Button("Unread", systemImage: "eye.slash") {
                         Haptics.play(.toggle)
                         Task { await model.setRead(chosen, false, app: app) }
+                        endSelection()
                     }
                     Spacer()
                     Button("Bookmark", systemImage: "bookmark") {
                         Haptics.play(.toggle)
                         Task { await model.setBookmark(chosen, !chosen.allSatisfy(\.bookmark), app: app) }
+                        endSelection()
                     }
                     Spacer()
                     Button("Download", systemImage: "arrow.down.circle") {
                         if let manga = model.manga {
+                            Haptics.play(.toggle)
                             app.downloads.enqueue(chosen, manga: manga, app: app)
+                            AccessibilityNotification.Announcement(
+                                chosen.count == 1 ? "Downloading 1 chapter" : "Downloading \(chosen.count) chapters"
+                            ).post()
                         }
+                        endSelection()
                     }
+                    .disabled(model.manga == nil)
                     Spacer()
                     Button("All", systemImage: "checklist") {
                         selection = Set(model.displayedChapters.compactMap(\.id))
@@ -644,6 +649,13 @@ extension MangaDetailsView {
             .padding(.horizontal, 24)
             .padding(.bottom, 12)
             .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+
+    private func endSelection() {
+        withAnimation(.snappy) {
+            selecting = false
+            selection = []
         }
     }
 

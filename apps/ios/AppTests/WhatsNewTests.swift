@@ -108,28 +108,32 @@ struct WhatsNewTests {
     }
 
     @Test func novelsIsTheLatestThenSourcesLayoutsTorrentsBetaFinalIDsAndAccounts() throws {
-        // 0.22.17: customizable title pages; 0.22.16: faster chapter switching and Today's reading;
+        // 0.22.18: chapter selection feedback; 0.22.17: customizable title pages; 0.22.16: faster chapter switching and Today's reading;
         // 0.22.15: a tidier source sheet;
         // 0.22.14: Novels is now Books; 0.22.13: Novels; 0.22.12: batch migration and Manage sources; 0.22.11:
         // category layouts, Show in library, clearer repository links; then 0.22.10's torrents, TorBox, your own servers, plugins, live streams, search
         // and subtitles; 0.22.9's Find repositories and beta, 0.22.8's final IDs and the 0.22.7 accounts showcase.
-        let pages = ReleaseNotes.latest
+        let selection = ReleaseNotes.latest
+        #expect(selection.id == "2026-12-chapter-selection")
+        #expect(selection.version == "0.22.18")
+        #expect(selection.highlights.map(\.title) == ["Clearer chapter selection"])
+        let pages = try #require(ReleaseNotes.all.dropFirst().first)
         #expect(pages.id == "2026-12-title-pages")
         #expect(pages.version == "0.22.17")
         #expect(pages.highlights.map(\.title) == ["Your title pages", "Show other title", "Three lines of description"])
-        let reader = try #require(ReleaseNotes.all.dropFirst().first)
+        let reader = try #require(ReleaseNotes.all.dropFirst(2).first)
         #expect(reader.id == "2026-12-reader-chapters")
         #expect(reader.version == "0.22.16")
         #expect(reader.highlights.map(\.title) == ["Faster chapter switching", "Today's reading"])
-        let fixes = try #require(ReleaseNotes.all.dropFirst(2).first)
+        let fixes = try #require(ReleaseNotes.all.dropFirst(3).first)
         #expect(fixes.id == "2026-12-source-sheet")
         #expect(fixes.version == "0.22.15")
         #expect(fixes.highlights.map(\.title) == ["A tidier source sheet"])
-        let books = try #require(ReleaseNotes.all.dropFirst(3).first)
+        let books = try #require(ReleaseNotes.all.dropFirst(4).first)
         #expect(books.id == "2026-12-books-rename")
         #expect(books.version == "0.22.14")
         #expect(books.highlights.map(\.title) == ["Novels is now Books"])
-        let novels = try #require(ReleaseNotes.all.dropFirst(4).first)
+        let novels = try #require(ReleaseNotes.all.dropFirst(5).first)
         #expect(novels.id == "2026-12-novels")
         #expect(novels.version == "0.22.13")
         #expect(novels.highlights.map(\.title) == [
@@ -137,17 +141,17 @@ struct WhatsNewTests {
             "Continue on", "Set up from your account", "Sources on one page", "Reading habits",
             "Minimal reader, your way",
         ])
-        let sources = try #require(ReleaseNotes.all.dropFirst(5).first)
+        let sources = try #require(ReleaseNotes.all.dropFirst(6).first)
         #expect(sources.id == "2026-12-manage-sources")
         #expect(sources.version == "0.22.12")
         #expect(sources.highlights.map(\.title) == ["Migrate many at once", "Manage sources"])
-        let layouts = try #require(ReleaseNotes.all.dropFirst(6).first)
+        let layouts = try #require(ReleaseNotes.all.dropFirst(7).first)
         #expect(layouts.id == "2026-12-library-layouts")
         #expect(layouts.version == "0.22.11")
         #expect(layouts.highlights.map(\.title) == [
             "Category layouts", "Show in library", "Clearer repository links", "Import from trackers",
         ])
-        let latest = try #require(ReleaseNotes.all.dropFirst(7).first)
+        let latest = try #require(ReleaseNotes.all.dropFirst(8).first)
         #expect(latest.id == "2026-12-torrents")
         #expect(latest.version == "0.22.10")
         #expect(latest.showcase == nil)
@@ -161,15 +165,15 @@ struct WhatsNewTests {
         #expect(newest.contains("Streams as they arrive"))
         #expect(newest.contains("Search and subtitles"))
         #expect(newest.count == 8)
-        let beta = try #require(ReleaseNotes.all.dropFirst(8).first)
+        let beta = try #require(ReleaseNotes.all.dropFirst(9).first)
         #expect(beta.id == "2026-12-beta")
         #expect(beta.version == "0.22.9")
         #expect(beta.highlights.map(\.title).contains("Find repositories"))
-        let finalIDs = try #require(ReleaseNotes.all.dropFirst(9).first)
+        let finalIDs = try #require(ReleaseNotes.all.dropFirst(10).first)
         #expect(finalIDs.id == "2026-12-final-ids")
         #expect(finalIDs.version == "0.22.8")
         #expect(finalIDs.highlights.map(\.title).contains("Add your sources"))
-        let accounts = try #require(ReleaseNotes.all.dropFirst(10).first)
+        let accounts = try #require(ReleaseNotes.all.dropFirst(11).first)
         #expect(accounts.id == "2026-12-accounts")
         #expect(accounts.showcase == .accounts)
         #expect(AccountShowcaseView.Page.allCases.count == 5)
@@ -179,6 +183,7 @@ struct WhatsNewTests {
         #expect(titles.contains("Watching from"))
         let ids = ReleaseNotes.all.map(\.id)
         let expected = [
+            "2026-12-chapter-selection",
             "2026-12-title-pages",
             "2026-12-reader-chapters",
             "2026-12-source-sheet",
