@@ -34,6 +34,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read # the publishing job waits for the Friends build (.github/scripts/wait-for-job.sh)
 
 env:
   RELEASE_REPO: yorinapp/yorin-android
@@ -44,8 +45,16 @@ defaults:
 
 jobs:
   release:
-    name: Build and publish APKs
+    # Friends and plain build in parallel; the plain job publishes both once the Friends one is done.
+    name: ${{ matrix.name }}
     if: github.repository == 'yorinapp/yorin'
+    strategy:
+      matrix:
+        include:
+          - flavor: friends
+            name: Build Friends APKs
+          - flavor: plain
+            name: Build and publish APKs
     environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -175,11 +184,35 @@ jobs:
           fi
 
       - name: Build the APKs
-        run: zsh apps/android/scripts/build-shiori.sh all
+        env:
+          FLAVOR: ${{ matrix.flavor }}
+        run: zsh apps/android/scripts/build-shiori.sh "$FLAVOR"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.flavor == 'friends'
+        with:
+          name: android-friends
+          path: build-out/android/Yorin-Friends-*.apk
+          if-no-files-found: error
+          retention-days: 1
+
+      # The two flavors build at the same time on two runners (one approval starts both); this job publishes, so it
+      # waits for the Friends build and takes its files.
+      - name: Wait for the Friends build
+        if: matrix.flavor == 'plain'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/wait-for-job.sh "Build Friends APKs"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: matrix.flavor == 'plain'
+        with:
+          name: android-friends
+          path: build-out/android
 
       # build-shiori.sh checks the applicationIds only when it finds aapt2; here it must, and every APK must carry the
       # release certificate (a different key would stop installed apps from updating).
       - name: Check applicationIds and signatures
+        if: matrix.flavor == 'plain'
         env:
           EXPECTED_CERT: ${{ vars.ANDROID_CERT_SHA256 }}
         run: |
@@ -210,7 +243,7 @@ jobs:
             | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Publish to yorinapp/yorin-android
-        if: env.DRY_RUN != 'true'
+        if: matrix.flavor == 'plain' && env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ secrets.YORIN_RELEASE_TOKEN }}
           CODE: ${{ steps.version.outputs.code }}
@@ -225,7 +258,7 @@ jobs:
           echo "Published [v$NAME-$CODE](https://github.com/$RELEASE_REPO/releases/tag/v$NAME-$CODE)." >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: env.DRY_RUN == 'true'
+        if: matrix.flavor == 'plain' && env.DRY_RUN == 'true'
         with:
           name: android-apks
           path: build-out/android/*.apk

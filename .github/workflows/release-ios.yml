@@ -33,6 +33,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read # the publishing job waits for the Friends build (.github/scripts/wait-for-job.sh)
 
 env:
   RELEASE_REPO: yorinapp/yorin-ios
@@ -43,8 +44,18 @@ defaults:
 
 jobs:
   release:
-    name: Build and publish IPAs
+    # Friends and plain build in parallel; the plain job publishes both once the Friends one is done.
+    name: ${{ matrix.name }}
     if: github.repository == 'yorinapp/yorin'
+    strategy:
+      matrix:
+        include:
+          - flavor: friends
+            scheme: YorinFriends
+            name: Build Friends IPAs
+          - flavor: plain
+            scheme: Yorin
+            name: Build and publish IPAs
     environment: release
     # The project needs the iOS 26+ SDK (#available(iOS 26.0)) and is developed on Xcode 27 (apps/ios/README.md):
     # the hosted Xcode 27 image (macOS 27, Xcode 27.x).
@@ -157,14 +168,37 @@ jobs:
       - name: Build the IPAs
         env:
           DD_PREFIX: ${{ runner.temp }}/dd-release
-        run: apps/ios/scripts/build-ipas.sh
+          SCHEME: ${{ matrix.scheme }}
+        run: apps/ios/scripts/build-ipas.sh "$SCHEME"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.flavor == 'friends'
+        with:
+          name: ios-friends
+          path: build-out/ios/*.ipa
+          if-no-files-found: error
+          retention-days: 1
+
+      # The two flavors build at the same time on two runners (one approval starts both); this job publishes, so it
+      # waits for the Friends build and takes its files.
+      - name: Wait for the Friends build
+        if: matrix.flavor == 'plain'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/wait-for-job.sh "Build Friends IPAs"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: matrix.flavor == 'plain'
+        with:
+          name: ios-friends
+          path: build-out/ios
 
       - name: Checksums
+        if: matrix.flavor == 'plain'
         working-directory: build-out/ios
         run: shasum -a 256 ./*.ipa | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Publish to yorinapp/yorin-ios
-        if: env.DRY_RUN != 'true'
+        if: matrix.flavor == 'plain' && env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ secrets.YORIN_RELEASE_TOKEN }}
           VERSION: ${{ steps.version.outputs.version }}
@@ -184,7 +218,7 @@ jobs:
       # docs/RELEASING-IOS.md step 4: regenerate the sources from the published release, commit them as the noreply
       # identity only (never through the contents API) and push to yorinapp/yorin-ios main.
       - name: SideStore sources
-        if: env.DRY_RUN != 'true'
+        if: matrix.flavor == 'plain' && env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ secrets.YORIN_RELEASE_TOKEN }}
           VERSION: ${{ steps.version.outputs.version }}
@@ -206,7 +240,7 @@ jobs:
           git -C "$repo" push origin main
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: env.DRY_RUN == 'true'
+        if: matrix.flavor == 'plain' && env.DRY_RUN == 'true'
         with:
           name: ios-ipas
           path: build-out/ios/*.ipa
