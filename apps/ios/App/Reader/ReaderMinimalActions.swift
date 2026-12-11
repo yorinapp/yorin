@@ -193,7 +193,7 @@ extension ReaderView {
     // swiftlint:enable cyclomatic_complexity
 
     private func adjacentChapter(_ step: Int) {
-        guard let current = model.currentChapter,
+        guard let current = model.navigationChapter,
               let target = step > 0 ? model.next(after: current) : model.previous(before: current)
         else {
             model.toast = step > 0 ? "No next chapter" : "No previous chapter"

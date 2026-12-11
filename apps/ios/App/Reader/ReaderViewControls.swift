@@ -164,7 +164,7 @@ extension ReaderView {
     }
 
     func chapterButton(previous: Bool) -> some View {
-        let target = model.currentChapter.flatMap { previous ? model.previous(before: $0) : model.next(after: $0) }
+        let target = model.navigationChapter.flatMap { previous ? model.previous(before: $0) : model.next(after: $0) }
         let vertical = preferences.readerSliderPlacement.isVertical
         return ReaderControl(
             systemImage: vertical
@@ -261,7 +261,7 @@ extension ReaderView {
 
     /// The keyboard's [ and ]: the previous or next chapter, from its start.
     func openAdjacentChapter(_ step: Int) {
-        guard let current = model.currentChapter,
+        guard let current = model.navigationChapter,
               let target = step > 0 ? model.next(after: current) : model.previous(before: current)
         else { return }
         Task { await model.open(target, app: app) }

@@ -213,7 +213,7 @@ extension ReaderView {
     }
 
     private func minimalChapterButton(previous: Bool) -> some View {
-        let target = model.currentChapter.flatMap { previous ? model.previous(before: $0) : model.next(after: $0) }
+        let target = model.navigationChapter.flatMap { previous ? model.previous(before: $0) : model.next(after: $0) }
         return Button {
             guard let target else { return }
             Haptics.play(.toggle)

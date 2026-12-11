@@ -21,6 +21,7 @@ struct RecentsView: View {
     @AppStorage(RecentsOptionKeys.showDownloads) private var showDownloads: RecentsDownloadButtons = .all
     @AppStorage(RecentsOptionKeys.showRemoveHistory) private var showRemoveHistory = true
     @AppStorage(RecentsOptionKeys.showReadingStats) private var showReadingStats = true
+    @AppStorage(RecentsOptionKeys.showToday) private var showToday = true
     @State private var model = RecentsModel()
     @State private var query = ""
     /// Rows whose folded chapters are flipped from the default (J2K's `expandedSectionsMap`).
@@ -70,7 +71,7 @@ struct RecentsView: View {
             .listRowSeparator(.hidden)
 
             if query.isEmpty, model.activity.hasHistory {
-                HabitsHeader(showsPickUpAgain: true)
+                HabitsHeader(showsPickUpAgain: true, showsToday: showToday)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 6, trailing: 16))

@@ -106,8 +106,8 @@ targetTemplates:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_STYLE: Automatic
         # Shared with the Android app's versionCode/versionName; bump with scripts/bump-ios-build.sh.
-        CURRENT_PROJECT_VERSION: 77
-        MARKETING_VERSION: "0.22.15"
+        CURRENT_PROJECT_VERSION: 78
+        MARKETING_VERSION: "0.22.16"
         # The home screen name since build 52: Yorin, or Yorin Friends (SocialApp). Brand.name
         # follows it.
         YORIN_DISPLAY_NAME: Yorin
@@ -328,8 +328,8 @@ targets:
         CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "3"
         # Shared with the iOS and Android apps (scripts/bump-ios-build.sh keeps the iOS ones in step).
-        CURRENT_PROJECT_VERSION: 77
-        MARKETING_VERSION: "0.22.15"
+        CURRENT_PROJECT_VERSION: 78
+        MARKETING_VERSION: "0.22.16"
         SHIORI_UPDATE_ASSET: Yorin-tvOS.ipa
 
   TachiyomiTests:

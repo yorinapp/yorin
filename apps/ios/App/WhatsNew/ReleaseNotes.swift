@@ -39,6 +39,7 @@ struct ReleaseNotes: Identifiable, Equatable {
     /// Newest first.
     static var all: [ReleaseNotes] {
         [
+            readerChapters2026,
             sourceSheet2026,
             booksRename2026,
             novels2026,
@@ -585,6 +586,32 @@ extension ReleaseNotes {
 
 /// Newer entries live here to keep the main body within swiftlint's length limit.
 extension ReleaseNotes {
+    /// 0.22.16: chapter buttons respond at once; the Today card and its Recents option.
+    private static var readerChapters2026: ReleaseNotes {
+        ReleaseNotes(
+            id: "2026-12-reader-chapters",
+            version: "0.22.16",
+            title: "Faster chapter switching",
+            date: DateComponents(year: 2026, month: 12),
+            highlights: [
+                Highlight(
+                    systemImage: "forward.end.fill",
+                    color: .blue,
+                    title: "Faster chapter switching",
+                    detail: "Next and Previous chapter respond at once, in the regular and the minimal reader. "
+                        + "A chapter loaded ahead opens instantly, and tapping twice moves two chapters."
+                ),
+                Highlight(
+                    systemImage: "book.fill",
+                    color: .orange,
+                    title: "Today's reading",
+                    detail: "A card at the top of Recents shows the chapters and time you read today, with your goal "
+                        + "and streak. Turn it off in Recents' display options."
+                ),
+            ]
+        )
+    }
+
     /// 0.22.15: the source sheet's settings and status card, tidied.
     private static var sourceSheet2026: ReleaseNotes {
         ReleaseNotes(

@@ -13,6 +13,7 @@ enum RecentsOptionKeys {
     static let showDownloads = "show_dls_in_recents"
     static let showRemoveHistory = "show_rem_history_in_recents"
     static let showReadingStats = "recents_reading_stats"
+    static let showToday = "recents_today"
 }
 
 /// J2K's `TabbedRecentsOptionsSheet`: General, History and Updates display options.
@@ -47,6 +48,7 @@ struct RecentsOptionsSheet: View {
     @AppStorage(RecentsOptionKeys.showDownloads) private var showDownloads: RecentsDownloadButtons = .all
     @AppStorage(RecentsOptionKeys.showRemoveHistory) private var showRemoveHistory = true
     @AppStorage(RecentsOptionKeys.showReadingStats) private var showReadingStats = true
+    @AppStorage(RecentsOptionKeys.showToday) private var showToday = true
     @State private var tab: Tab
     @State private var confirmingClear = false
 
@@ -78,6 +80,10 @@ struct RecentsOptionsSheet: View {
 
     private var general: some View {
         Section {
+            Toggle(isOn: $showToday) {
+                Text("Today's reading")
+                Text("Chapters and time read today, at the top. Tap it for today's chapters.")
+            }
             Toggle(isOn: $showReadingStats) {
                 Text("Reading stats card")
                 Text("Your streak and the last 7 days of reading, above the list.")

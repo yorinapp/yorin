@@ -32,7 +32,7 @@ enum SyncedSettings {
             // Recents display options.
             RecentsOptionKeys.collapseHistory, RecentsOptionKeys.collapseUpdates, RecentsOptionKeys.showReadInAll,
             RecentsOptionKeys.sortFetchedTime, RecentsOptionKeys.showTitleFirst, RecentsOptionKeys.showUpdatedTime,
-            RecentsOptionKeys.showRemoveHistory, RecentsOptionKeys.showReadingStats,
+            RecentsOptionKeys.showRemoveHistory, RecentsOptionKeys.showReadingStats, RecentsOptionKeys.showToday,
             // Library extras: stalled series and tracker status badges.
             LibraryInsightsSettings.Keys.stalledEnabled, LibraryInsightsSettings.Keys.stalledFilter,
             LibraryInsightsSettings.Keys.statusBadges,
