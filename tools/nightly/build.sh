@@ -80,7 +80,7 @@ if want android; then
     if [ "$dry" = 1 ]; then
       echo "+ $bt/apksigner verify --print-certs $dest   # the SHA-256 must equal $want_cert"
     else
-      got="$("$bt/apksigner" verify --print-certs "$dest" | sed -n 's/^Signer #1 certificate SHA-256 digest: *//p' | head -1)"
+      got="$("$bt/apksigner" verify --print-certs "$dest" | sed -n 's/^.*[Ss]igner.*certificate SHA-256 digest: *//p' | head -1)"
       [ "$got" = "$want_cert" ] || { echo "build.sh: $dest is signed with $got, not the release key $want_cert" >&2; exit 1; }
       rm -f "$dest.idsig"
     fi

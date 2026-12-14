@@ -1,0 +1,88 @@
+{
+  "about": "Restore merge of CloudStream repositories (top-level 7705) into the repositories saved on the device. Android only: iOS and desktop have no CloudStream and skip 7705. 'local' and 'result' list each repository's url and the internal names of its installed extensions, in order; 'backup' is what 7705 holds. A union: nothing is removed, a repository already here keeps its place and name, and the backup's extensions become installed so the add-on installs them again on its next reconcile. Example names only.",
+  "cases": [
+    {
+      "name": "new phone: every repository and extension comes back",
+      "local": [],
+      "backup": [
+        { "url": "https://example.org/cloudstream/repo.json", "name": "Example Repo", "extensions": [ { "internalName": "ExampleProvider", "name": "Example Provider" }, { "internalName": "ExampleAnime", "name": "Example Anime" } ] },
+        { "url": "https://example.org/cs-empty/repo.json", "name": "", "extensions": [] }
+      ],
+      "result": [
+        { "url": "https://example.org/cloudstream/repo.json", "name": "Example Repo", "installed": [ "ExampleProvider", "ExampleAnime" ] },
+        { "url": "https://example.org/cs-empty/repo.json", "name": "", "installed": [] }
+      ]
+    },
+    {
+      "name": "a repository already here keeps its name and gains the backup's extensions",
+      "local": [
+        { "url": "https://example.org/cloudstream/repo.json", "name": "Mine", "installed": [ "ExampleMovies" ] }
+      ],
+      "backup": [
+        { "url": "https://example.org/cloudstream/repo.json", "name": "Example Repo", "extensions": [ { "internalName": "ExampleProvider", "name": "Example Provider" }, { "internalName": "ExampleMovies", "name": "Example Movies" } ] }
+      ],
+      "result": [
+        { "url": "https://example.org/cloudstream/repo.json", "name": "Mine", "installed": [ "ExampleMovies", "ExampleProvider" ] }
+      ]
+    },
+    {
+      "name": "an extension listed here but not installed is marked installed",
+      "local": [
+        { "url": "https://example.org/cloudstream/repo.json", "name": "Example Repo", "installed": [], "listed": [ "ExampleProvider" ] }
+      ],
+      "backup": [
+        { "url": "https://example.org/cloudstream/repo.json", "name": "Example Repo", "extensions": [ { "internalName": "ExampleProvider", "name": "Example Provider" } ] }
+      ],
+      "result": [
+        { "url": "https://example.org/cloudstream/repo.json", "name": "Example Repo", "installed": [ "ExampleProvider" ] }
+      ]
+    },
+    {
+      "name": "nothing is removed: repositories and extensions only here stay",
+      "local": [
+        { "url": "https://example.org/other/repo.json", "name": "Other", "installed": [ "ExampleOther" ] }
+      ],
+      "backup": [
+        { "url": "https://example.org/cloudstream/repo.json", "name": "Example Repo", "extensions": [ { "internalName": "ExampleProvider", "name": "" } ] }
+      ],
+      "result": [
+        { "url": "https://example.org/other/repo.json", "name": "Other", "installed": [ "ExampleOther" ] },
+        { "url": "https://example.org/cloudstream/repo.json", "name": "Example Repo", "installed": [ "ExampleProvider" ] }
+      ]
+    },
+    {
+      "name": "urls are trimmed; empty, non-http and cloudstreamrepo addresses and empty names are skipped",
+      "local": [],
+      "backup": [
+        { "url": "  https://example.org/cloudstream/repo.json ", "name": "Example Repo", "extensions": [ { "internalName": "", "name": "No name" }, { "internalName": "ExampleProvider", "name": "Example Provider" } ] },
+        { "url": "", "name": "Empty", "extensions": [] },
+        { "url": "not a url", "name": "Broken", "extensions": [] },
+        { "url": "cloudstreamrepo://example.org/link/repo.json", "name": "Link", "extensions": [] }
+      ],
+      "result": [
+        { "url": "https://example.org/cloudstream/repo.json", "name": "Example Repo", "installed": [ "ExampleProvider" ] }
+      ]
+    },
+    {
+      "name": "the same url twice in a backup is one repository",
+      "local": [],
+      "backup": [
+        { "url": "https://example.org/cloudstream/repo.json", "name": "Example Repo", "extensions": [ { "internalName": "ExampleProvider", "name": "" } ] },
+        { "url": "https://example.org/cloudstream/repo.json", "name": "Again", "extensions": [ { "internalName": "ExampleProvider", "name": "" }, { "internalName": "ExampleAnime", "name": "" } ] }
+      ],
+      "result": [
+        { "url": "https://example.org/cloudstream/repo.json", "name": "Example Repo", "installed": [ "ExampleProvider", "ExampleAnime" ] }
+      ]
+    },
+    {
+      "name": "an empty backup changes nothing",
+      "local": [
+        { "url": "https://example.org/cloudstream/repo.json", "name": "Example Repo", "installed": [ "ExampleProvider" ] }
+      ],
+      "backup": [],
+      "result": [
+        { "url": "https://example.org/cloudstream/repo.json", "name": "Example Repo", "installed": [ "ExampleProvider" ] }
+      ]
+    }
+  ]
+}

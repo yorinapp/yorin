@@ -38,6 +38,7 @@ strings and messages, repeated fields one entry per tag.
 | 7702 | `BackupCategory` (repeated) | yes | Novel categories; written with field 3 = local id. |
 | 7703 | `BackupNovelSource` (repeated) | yes | 1 name, 2 source id (always written). |
 | 7704 | `BackupQueueEntry` (repeated) | when the Binge queue isn't empty | Ours; see "Binge queue (7704)". |
+| 7705 | `BackupCloudStreamRepo` (repeated) | Android only, with extension repos | Ours; see "CloudStream repositories (7705)". iOS and desktop never write it and skip it on read. |
 
 **Why 3/4/103 are never written.** Aniyomi's `BackupDetector.isLegacyBackup` treats a backup as its
 old layout when `isLegacy` (500, default true) is true *and* field 103 has entries; it then decodes
@@ -388,6 +389,29 @@ The Binge queue with the Reading plan's per-series daily counts (`contracts/fixt
 - A backup without 7704 leaves the queue as it is. Older Yorin versions, stock Mihon, J2K and Aniyomi skip 7704.
 - Never written: the reading lock's PIN, `unlockedUntil` and the PIN reset time (device-only).
 
+## CloudStream repositories (top-level 7705)
+
+Android only: the repositories of the CloudStream add-on (`docs/cloudstream-companion.md`) added in Yorin, with the
+extensions installed from them. Written when "extension repos" is included in the backup; one entry per repository:
+
+| Field | Name | Type | Notes |
+|---|---|---|---|
+| 1 | url | string | always written; the http(s) address of the repository file, as Yorin stores it |
+| 2 | name | string | always written, may be empty |
+| 3 | extensions | repeated `BackupCloudStreamExtension { 1 internalName (always written), 2 name }` | installed ones only |
+
+- Not backed up: the `.cs3` files, the extensions' own settings (both live in the add-on) and the managed Stremio
+  add-ons (`cloudstream-addon://<name>`), which are left out of `ShioriExtras.stremioAddons` and come back from the
+  add-on.
+- Restore is a union into Yorin's saved list (`contracts/fixtures/backup/cloudstream_cases.json`): a repository whose
+  URL (trimmed) is already there keeps its place and name; the others are appended in backup order; URLs that aren't
+  http(s) and empty internal names are skipped; the backup's extensions are marked installed (added when the list
+  lacks them). Nothing is removed and nothing is fetched during the restore.
+- The add-on's next reconcile (app in front, or the add-on installed) gives it the missing repositories and installs
+  again every extension marked installed that it lists but hasn't installed, as after its data is wiped.
+- iOS and desktop have no CloudStream: they read a backup with 7705 without error, skip it and never write it, as
+  with 106. Older Yorin versions, stock Mihon, J2K and Aniyomi skip it too.
+
 ## Which episodes
 
 By default only episodes with state are written: seen, bookmarked, filler, a position above 0, or a
@@ -440,6 +464,12 @@ with `WRITE_MEDIA_FIXTURES=1 swift test --package-path Packages/MangaKit --filte
 `mangaRepos` only (a `yorin-js` repo, an Aidoku list and a kind no app knows). `manga_repos_expected.json` pins its
 protobuf and `mangaOnlySha256` and lists the repos; `manga_repos_cases.json` (written by hand) holds the restore
 merge cases. Every app decodes the fixture, writes the same field 7 bytes back and runs the cases.
+
+`cloudstream_small.tachibk` (made by Android's `CloudStreamBackupTest`; delete it to regenerate): the manga records
+of `manga_repos_small` followed by 7705 (two repositories, one with two extensions, one with none).
+`cloudstream_expected.json` pins its protobuf, `mangaOnlySha256` (the same as `manga_repos_small`'s) and the
+repositories; `cloudstream_cases.json` (by hand) holds the restore merge cases, run by Android. iOS and desktop
+decode the fixture, find the same manga and write back fields 1/2/101 only.
 
 Android should decode both with stock Mihon's `Backup.serializer()` (manga equal to the iOS
 summary) and with Aniyomi's models (anime, episodes, positions, categories and tracks equal), and

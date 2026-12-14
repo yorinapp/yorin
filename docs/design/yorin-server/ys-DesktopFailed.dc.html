@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desktop · Settings › Yorin server, couldn’t start</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;display:grid;grid-template-columns:240px 1fr;background:#12111F;color:#EDEAFF;font-family:Inter,system-ui,sans-serif;overflow:hidden">
+<aside style="background:#0B0A1C;padding:20px 14px;display:flex;flex-direction:column;gap:2px;font-size:14px">
+<div style="font-size:15px;font-weight:800;padding:4px 10px 14px">Settings</div>
+<a href="#" style="display:block;padding:9px 10px;border-radius:10px;text-decoration:none;color:#EDEAFF;font-weight:500;background:transparent">General</a><a href="#" style="display:block;padding:9px 10px;border-radius:10px;text-decoration:none;color:#EDEAFF;font-weight:500;background:transparent">Appearance</a><a href="#" style="display:block;padding:9px 10px;border-radius:10px;text-decoration:none;color:#EDEAFF;font-weight:500;background:transparent">Library</a><a href="#" style="display:block;padding:9px 10px;border-radius:10px;text-decoration:none;color:#EDEAFF;font-weight:500;background:transparent">Reader</a><a href="#" style="display:block;padding:9px 10px;border-radius:10px;text-decoration:none;color:#EDEAFF;font-weight:500;background:transparent">Player</a><a href="#" style="display:block;padding:9px 10px;border-radius:10px;text-decoration:none;color:#EDEAFF;font-weight:500;background:transparent">Subtitles</a><a href="#" style="display:block;padding:9px 10px;border-radius:10px;text-decoration:none;color:#EDEAFF;font-weight:500;background:transparent">Sources</a><a href="#" style="display:block;padding:9px 10px;border-radius:10px;text-decoration:none;color:#EDEAFF;font-weight:700;background:rgba(255,255,255,.08)" aria-current="page">Yorin server</a><a href="#" style="display:block;padding:9px 10px;border-radius:10px;text-decoration:none;color:#EDEAFF;font-weight:500;background:transparent">Tracking</a><a href="#" style="display:block;padding:9px 10px;border-radius:10px;text-decoration:none;color:#EDEAFF;font-weight:500;background:transparent">Backup</a><a href="#" style="display:block;padding:9px 10px;border-radius:10px;text-decoration:none;color:#EDEAFF;font-weight:500;background:transparent">About</a>
+</aside>
+<main style="padding:36px 48px 40px;min-width:0">
+<div style="max-width:880px;display:flex;flex-direction:column;gap:18px">
+<div><h1 style="margin:0;font-size:32px;font-weight:800;letter-spacing:-.01em">Yorin server</h1>
+<div style="font-size:14px;color:#A9A6C8;margin-top:6px;line-height:20px">Runs Mihon and CloudStream extensions on this computer, for Yorin here and on your other devices.</div></div>
+<section style="border-radius:16px;background:#1C1B2E;padding:18px 20px;border:1px solid rgba(255,255,255,.08)"><div style="display:flex;align-items:center;gap:14px">
+<span style="width:44px;height:44px;border-radius:12px;background:rgba(248,113,113,.14);display:flex;align-items:center;justify-content:center;flex:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg></span>
+<div style="flex:1"><div style="font-size:16px;font-weight:700">The Yorin server couldn’t start</div>
+<div style="font-size:13px;color:#A9A6C8;margin-top:3px">Port 4610 is used by another app. Pick another port or close that app.</div></div>
+<span role="switch" aria-checked="true" aria-label="Yorin server" style="width:46px;height:28px;border-radius:14px;background:#FFC27A;position:relative;flex:none;display:inline-block"><span style="position:absolute;right:2px;top:2px;width:24px;height:24px;border-radius:12px;background:#1E1C3A;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span>
+</div>
+<div style="display:flex;gap:8px;margin-top:16px;padding-left:58px"><button style="height:36px;border:0;border-radius:18px;background:#FFC27A;color:#1E1C3A;font-size:14px;font-weight:700;padding:0 16px">Retry</button><button style="height:36px;border:1px solid rgba(255,255,255,.08);border-radius:18px;background:transparent;color:#EDEAFF;font-size:14px;font-weight:600;padding:0 14px">Change port</button><button style="height:36px;border:1px solid rgba(255,255,255,.08);border-radius:18px;background:transparent;color:#EDEAFF;font-size:14px;font-weight:600;padding:0 14px">Show full log</button></div></section><section style="border-radius:16px;background:#1C1B2E;padding:18px 20px;border:1px solid rgba(255,255,255,.08)"><div style="font-size:11.5px;font-weight:700;letter-spacing:.08em;color:#8E8BAE;margin:2px 0 10px">LAST LINES OF THE LOG</div><pre style="margin:0;font:13px/20px ui-monospace,Menlo,monospace;color:#A9A6C8;background:#151425;border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:12px 14px;white-space:pre-wrap">18:42:07  Starting Yorin server 1.0.0 (Java 21, macOS arm64)
+18:42:07  CloudStream engine: 6 extensions loaded
+18:42:08  Suwayomi-Server 2.4 ready on 127.0.0.1 (private port)
+18:42:08  Listening on 0.0.0.0:4610 …
+18:42:08  Error: address already in use (port 4610)
+18:42:08  Stopped. Library and settings are unchanged.</pre></section><section style="border-radius:16px;background:#1C1B2E;padding:18px 20px;border:1px solid rgba(255,255,255,.08)"><div style="font-size:11.5px;font-weight:700;letter-spacing:.08em;color:#8E8BAE;margin:2px 0 10px">ENGINES</div><div style="display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.08);">
+<span style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#6366f1,#22d3ee);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:14px;flex:none" aria-hidden="true">M</span>
+<div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:600">Mihon extensions</div>
+<div style="font-size:13px;color:#A9A6C8;margin-top:2px">Through Suwayomi · 14 sources</div></div>
+<div style="display:flex;align-items:center;gap:7px;font-size:13px;color:#A9A6C8;margin-right:8px"><span style="width:8px;height:8px;border-radius:4px;background:#8E8BAE;display:inline-block"></span>Stopped</div>
+<span role="switch" aria-checked="true" aria-label="Mihon extensions" style="width:46px;height:28px;border-radius:14px;background:#FFC27A;position:relative;flex:none;display:inline-block"><span style="position:absolute;right:2px;top:2px;width:24px;height:24px;border-radius:12px;background:#1E1C3A;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span>
+</div><div style="display:flex;align-items:center;gap:14px;padding:12px 0;">
+<span style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#f97316,#ef4444);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:14px;flex:none" aria-hidden="true">C</span>
+<div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:600">CloudStream extensions</div>
+<div style="font-size:13px;color:#A9A6C8;margin-top:2px">6 extensions</div></div>
+<div style="display:flex;align-items:center;gap:7px;font-size:13px;color:#A9A6C8;margin-right:8px"><span style="width:8px;height:8px;border-radius:4px;background:#8E8BAE;display:inline-block"></span>Stopped</div>
+<span role="switch" aria-checked="true" aria-label="CloudStream extensions" style="width:46px;height:28px;border-radius:14px;background:#FFC27A;position:relative;flex:none;display:inline-block"><span style="position:absolute;right:2px;top:2px;width:24px;height:24px;border-radius:12px;background:#1E1C3A;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span>
+</div></section><div style="font-size:13px;color:#A9A6C8">While it is stopped, its sources and add-ons show as Paused. Titles and progress stay in your library.</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
