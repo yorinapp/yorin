@@ -1,0 +1,883 @@
+{
+  "supportedLibVersions": [
+    1.4,
+    1.6
+  ],
+  "reasons": {
+    "ok": "runs",
+    "malformed": "no metadata, no version name, or no source class",
+    "unsupportedLibVersion": "extensions-lib version is not one the host runs",
+    "unsigned": "the package has no signature",
+    "untrusted": "no signature matches a store's signing key and the user has not trusted this version",
+    "filtered": "its content warning is not allowed and installed extensions are filtered"
+  },
+  "rules": [
+    "Checks run in this order and the first that fails is the reason: metadata present and a non-empty versionName (malformed); lib version in supportedLibVersions (unsupportedLibVersion); at least one signature (unsigned); trusted (untrusted); content warning allowed (filtered); a non-blank tachiyomi.extension.class (malformed).",
+    "libVersion is tachiyomix.extensionLib (a float; 0 or absent counts as absent), else the versionName without its last dot part read as a number, else null. libVersion is reported for every reason after the metadata check (null for malformed metadata or version name).",
+    "contentWarning: tachiyomix.contentWarning when present (1 MIXED, 2 NSFW, anything else SAFE), else tachiyomi.extension.nsfw 1 is NSFW, else SAFE. With no metadata it is SAFE.",
+    "Trusted: any signature equals a store's signing key, or '<pkgName>:<versionCode>:<last signature>' is in trustedExtensions.",
+    "allowedContentWarnings null means installed extensions are not filtered by content warning."
+  ],
+  "cases": [
+    {
+      "name": "lib 1.4, signed with a store's key",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.4.12",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.4,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source"
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": null,
+      "expect": {
+        "supported": true,
+        "reason": "ok",
+        "libVersion": 1.4,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "lib 1.6",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.6.3",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.6,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source"
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": null,
+      "expect": {
+        "supported": true,
+        "reason": "ok",
+        "libVersion": 1.6,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "lib 1.5 is not a version the host runs",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.5.1",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.5,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source"
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": null,
+      "expect": {
+        "supported": false,
+        "reason": "unsupportedLibVersion",
+        "libVersion": 1.5,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "lib 1.3 is too old",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.3.40",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.3,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source"
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": null,
+      "expect": {
+        "supported": false,
+        "reason": "unsupportedLibVersion",
+        "libVersion": 1.3,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "lib 1.7 is too new",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.7.1",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.7,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source"
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": null,
+      "expect": {
+        "supported": false,
+        "reason": "unsupportedLibVersion",
+        "libVersion": 1.7,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "no extensionLib: the version name without its last part",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.4.12",
+        "metaData": {
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source"
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": null,
+      "expect": {
+        "supported": true,
+        "reason": "ok",
+        "libVersion": 1.4,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "extensionLib 0 counts as missing",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.6.3",
+        "metaData": {
+          "tachiyomix.extensionLib": 0,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source"
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": null,
+      "expect": {
+        "supported": true,
+        "reason": "ok",
+        "libVersion": 1.6,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "no extensionLib and a two-part version name",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.4",
+        "metaData": {
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source"
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": null,
+      "expect": {
+        "supported": false,
+        "reason": "unsupportedLibVersion",
+        "libVersion": 1.0,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "no extensionLib and a version name that is not a number",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "beta",
+        "metaData": {
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source"
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": null,
+      "expect": {
+        "supported": false,
+        "reason": "unsupportedLibVersion",
+        "libVersion": null,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "no metadata at all",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.4.12",
+        "metaData": null,
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": null,
+      "expect": {
+        "supported": false,
+        "reason": "malformed",
+        "libVersion": null,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "no version name",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "metaData": {
+          "tachiyomix.extensionLib": 1.4,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source"
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": null,
+      "expect": {
+        "supported": false,
+        "reason": "malformed",
+        "libVersion": null,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "empty version name",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.4,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source"
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": null,
+      "expect": {
+        "supported": false,
+        "reason": "malformed",
+        "libVersion": null,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "not signed",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.4.12",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.4,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source"
+        },
+        "signatures": []
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": null,
+      "expect": {
+        "supported": false,
+        "reason": "unsigned",
+        "libVersion": 1.4,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "signed with a key no store has",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.4.12",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.4,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source"
+        },
+        "signatures": [
+          "a6134f90690b4385bc02a3b91bbeff64a03f478b2576081317848d53a802e10c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": null,
+      "expect": {
+        "supported": false,
+        "reason": "untrusted",
+        "libVersion": 1.4,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "trusted by the user for this version and key",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.4.12",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.4,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source"
+        },
+        "signatures": [
+          "a6134f90690b4385bc02a3b91bbeff64a03f478b2576081317848d53a802e10c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [
+        "org.example.extension.en.examplesource:12:a6134f90690b4385bc02a3b91bbeff64a03f478b2576081317848d53a802e10c"
+      ],
+      "allowedContentWarnings": null,
+      "expect": {
+        "supported": true,
+        "reason": "ok",
+        "libVersion": 1.4,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "the user trusted an older version",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.4.12",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.4,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source"
+        },
+        "signatures": [
+          "a6134f90690b4385bc02a3b91bbeff64a03f478b2576081317848d53a802e10c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [
+        "org.example.extension.en.examplesource:11:a6134f90690b4385bc02a3b91bbeff64a03f478b2576081317848d53a802e10c"
+      ],
+      "allowedContentWarnings": null,
+      "expect": {
+        "supported": false,
+        "reason": "untrusted",
+        "libVersion": 1.4,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "several signatures: a store key anywhere is enough",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.4.12",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.4,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source"
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c",
+          "a6134f90690b4385bc02a3b91bbeff64a03f478b2576081317848d53a802e10c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": null,
+      "expect": {
+        "supported": true,
+        "reason": "ok",
+        "libVersion": 1.4,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "several signatures: the user's trust is for the last one",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.4.12",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.4,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source"
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c",
+          "a6134f90690b4385bc02a3b91bbeff64a03f478b2576081317848d53a802e10c"
+        ]
+      },
+      "storeSigningKeys": [],
+      "trustedExtensions": [
+        "org.example.extension.en.examplesource:12:a6134f90690b4385bc02a3b91bbeff64a03f478b2576081317848d53a802e10c"
+      ],
+      "allowedContentWarnings": null,
+      "expect": {
+        "supported": true,
+        "reason": "ok",
+        "libVersion": 1.4,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "nsfw 1 is NSFW; kept when installed extensions are not filtered",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.4.12",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.4,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source",
+          "tachiyomi.extension.nsfw": 1
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": null,
+      "expect": {
+        "supported": true,
+        "reason": "ok",
+        "libVersion": 1.4,
+        "contentWarning": "NSFW"
+      }
+    },
+    {
+      "name": "nsfw 1 with only SAFE allowed",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.4.12",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.4,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source",
+          "tachiyomi.extension.nsfw": 1
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": [
+        "SAFE"
+      ],
+      "expect": {
+        "supported": false,
+        "reason": "filtered",
+        "libVersion": 1.4,
+        "contentWarning": "NSFW"
+      }
+    },
+    {
+      "name": "nsfw 0 is SAFE",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.4.12",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.4,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source",
+          "tachiyomi.extension.nsfw": 0
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": [
+        "SAFE"
+      ],
+      "expect": {
+        "supported": true,
+        "reason": "ok",
+        "libVersion": 1.4,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "contentWarning 1 is MIXED",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.4.12",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.4,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source",
+          "tachiyomix.contentWarning": 1
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": [
+        "SAFE",
+        "MIXED"
+      ],
+      "expect": {
+        "supported": true,
+        "reason": "ok",
+        "libVersion": 1.4,
+        "contentWarning": "MIXED"
+      }
+    },
+    {
+      "name": "contentWarning 1 with only SAFE allowed",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.4.12",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.4,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source",
+          "tachiyomix.contentWarning": 1
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": [
+        "SAFE"
+      ],
+      "expect": {
+        "supported": false,
+        "reason": "filtered",
+        "libVersion": 1.4,
+        "contentWarning": "MIXED"
+      }
+    },
+    {
+      "name": "contentWarning 2 is NSFW",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.4.12",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.4,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source",
+          "tachiyomix.contentWarning": 2
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": [
+        "SAFE",
+        "NSFW"
+      ],
+      "expect": {
+        "supported": true,
+        "reason": "ok",
+        "libVersion": 1.4,
+        "contentWarning": "NSFW"
+      }
+    },
+    {
+      "name": "contentWarning wins over nsfw",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.4.12",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.4,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source",
+          "tachiyomix.contentWarning": 0,
+          "tachiyomi.extension.nsfw": 1
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": [
+        "SAFE"
+      ],
+      "expect": {
+        "supported": true,
+        "reason": "ok",
+        "libVersion": 1.4,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "an unknown contentWarning is SAFE",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.4.12",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.4,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source",
+          "tachiyomix.contentWarning": 7
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": [
+        "SAFE"
+      ],
+      "expect": {
+        "supported": true,
+        "reason": "ok",
+        "libVersion": 1.4,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "no source class",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.4.12",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.4,
+          "tachiyomix.name": "Example Source"
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": null,
+      "expect": {
+        "supported": false,
+        "reason": "malformed",
+        "libVersion": 1.4,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "a blank source class",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.4.12",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.4,
+          "tachiyomi.extension.class": "  ",
+          "tachiyomix.name": "Example Source"
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": null,
+      "expect": {
+        "supported": false,
+        "reason": "malformed",
+        "libVersion": 1.4,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "order: the lib version is checked before the signature",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.4.12",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.5,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source"
+        },
+        "signatures": []
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": null,
+      "expect": {
+        "supported": false,
+        "reason": "unsupportedLibVersion",
+        "libVersion": 1.5,
+        "contentWarning": "SAFE"
+      }
+    },
+    {
+      "name": "order: trust is checked before the content filter",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.4.12",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.4,
+          "tachiyomi.extension.class": ".ExampleSource",
+          "tachiyomix.name": "Example Source",
+          "tachiyomi.extension.nsfw": 1
+        },
+        "signatures": [
+          "a6134f90690b4385bc02a3b91bbeff64a03f478b2576081317848d53a802e10c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": [
+        "SAFE"
+      ],
+      "expect": {
+        "supported": false,
+        "reason": "untrusted",
+        "libVersion": 1.4,
+        "contentWarning": "NSFW"
+      }
+    },
+    {
+      "name": "order: the content filter is checked before the source class",
+      "extension": {
+        "pkgName": "org.example.extension.en.examplesource",
+        "versionCode": 12,
+        "versionName": "1.4.12",
+        "metaData": {
+          "tachiyomix.extensionLib": 1.4,
+          "tachiyomix.name": "Example Source",
+          "tachiyomi.extension.nsfw": 1
+        },
+        "signatures": [
+          "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+        ]
+      },
+      "storeSigningKeys": [
+        "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c"
+      ],
+      "trustedExtensions": [],
+      "allowedContentWarnings": [
+        "SAFE"
+      ],
+      "expect": {
+        "supported": false,
+        "reason": "filtered",
+        "libVersion": 1.4,
+        "contentWarning": "NSFW"
+      }
+    }
+  ]
+}

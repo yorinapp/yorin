@@ -1,0 +1,349 @@
+{
+  "rules": [
+    "A body starting with '[' is a legacy extension list (index.min.json); it is only accepted at an address ending in /index.min.json, and the store is then read from repo.json next to it.",
+    "A body starting with '{' is first read as legacy repo.json ({meta: {...}, index_v2?}); if it has no meta it is read as a store index. A repo.json with index_v2 is replaced by the store at that address.",
+    "Unknown fields are ignored; absent optional fields are null.",
+    "Legacy extensions: name loses a leading 'Tachiyomi: '; apk and icon live at <repo>/apk/<apk> and <repo>/icon/<pkg>.png where <repo> is the store address without /repo.json; libVersion is the version without its last part; nsfw 1 is NSFW, anything else SAFE; with no sources, one source with id 0, the raw name, the extension's lang and an empty baseUrl.",
+    "Store extensions: lang is the one language of its sources, or 'all' when they have none or several; libVersion is extensionLib as a number; contentWarning SAFE, MIXED or NSFW (also with the CONTENT_WARNING_ prefix), anything else SAFE; baseUrl is homeUrl or empty.",
+    "Source ids are Int64, given as JSON numbers or strings; expected ids are strings."
+  ],
+  "index": [
+    {
+      "name": "repo.json, the legacy repository metadata with its signing key fingerprint",
+      "url": "https://example.org/repo/repo.json",
+      "body": "{\"meta\":{\"name\":\"Example Repo\",\"shortName\":\"EX\",\"website\":\"https://example.org\",\"signingKeyFingerprint\":\"3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c\"}}",
+      "expect": {
+        "kind": "store",
+        "store": {
+          "indexUrl": "https://example.org/repo/repo.json",
+          "name": "Example Repo",
+          "badgeLabel": "EX",
+          "signingKey": "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c",
+          "website": "https://example.org",
+          "discord": null,
+          "isLegacy": true,
+          "extensionListUrl": null
+        }
+      }
+    },
+    {
+      "name": "repo.json without shortName: the badge is the name",
+      "url": "https://example.org/repo/repo.json",
+      "body": "{\"meta\":{\"name\":\"Example Repo\",\"website\":\"https://example.org\",\"signingKeyFingerprint\":\"3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c\"}}",
+      "expect": {
+        "kind": "store",
+        "store": {
+          "indexUrl": "https://example.org/repo/repo.json",
+          "name": "Example Repo",
+          "badgeLabel": "Example Repo",
+          "signingKey": "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c",
+          "website": "https://example.org",
+          "discord": null,
+          "isLegacy": true,
+          "extensionListUrl": null
+        }
+      }
+    },
+    {
+      "name": "repo.json that points at a newer store: follow index_v2",
+      "url": "https://example.org/repo/repo.json",
+      "body": "{\"index_v2\":\"https://example.org/store/index.json\",\"meta\":{\"name\":\"Example Repo\",\"shortName\":\"EX\",\"website\":\"https://example.org\",\"signingKeyFingerprint\":\"3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c\"}}",
+      "expect": {
+        "kind": "follow",
+        "url": "https://example.org/store/index.json"
+      }
+    },
+    {
+      "name": "index.min.json, the current legacy list: read repo.json next to it",
+      "url": "https://example.org/repo/index.min.json",
+      "body": "[{\"name\":\"Tachiyomi: Example Source\",\"pkg\":\"org.example.extension.en.examplesource\",\"apk\":\"example-en.examplesource-v1.4.12.apk\",\"lang\":\"en\",\"code\":12,\"version\":\"1.4.12\",\"nsfw\":0,\"sources\":[{\"name\":\"Example Source\",\"lang\":\"en\",\"id\":\"6628183722287643656\",\"baseUrl\":\"https://example.org/source\"}]},{\"name\":\"Tachiyomi: Example Comics\",\"pkg\":\"org.example.extension.all.examplecomics\",\"apk\":\"example-all.examplecomics-v1.6.3.apk\",\"lang\":\"all\",\"code\":3,\"version\":\"1.6.3\",\"nsfw\":1,\"hasReadme\":0,\"hasChangelog\":0,\"sources\":[{\"name\":\"Example Comics\",\"lang\":\"en\",\"id\":7739332824941461370,\"baseUrl\":\"https://example.org/comics\"},{\"name\":\"Example Comics\",\"lang\":\"es\",\"id\":6669664257669765521,\"baseUrl\":\"https://example.org/comics/es\"}]}]",
+      "expect": {
+        "kind": "legacyList",
+        "repoUrl": "https://example.org/repo/repo.json"
+      }
+    },
+    {
+      "name": "a legacy list at any other address is refused",
+      "url": "https://example.org/repo/extensions.json",
+      "body": "[{\"name\":\"Tachiyomi: Example Source\",\"pkg\":\"org.example.extension.en.examplesource\",\"apk\":\"example-en.examplesource-v1.4.12.apk\",\"lang\":\"en\",\"code\":12,\"version\":\"1.4.12\",\"nsfw\":0,\"sources\":[{\"name\":\"Example Source\",\"lang\":\"en\",\"id\":\"6628183722287643656\",\"baseUrl\":\"https://example.org/source\"}]},{\"name\":\"Tachiyomi: Example Comics\",\"pkg\":\"org.example.extension.all.examplecomics\",\"apk\":\"example-all.examplecomics-v1.6.3.apk\",\"lang\":\"all\",\"code\":3,\"version\":\"1.6.3\",\"nsfw\":1,\"hasReadme\":0,\"hasChangelog\":0,\"sources\":[{\"name\":\"Example Comics\",\"lang\":\"en\",\"id\":7739332824941461370,\"baseUrl\":\"https://example.org/comics\"},{\"name\":\"Example Comics\",\"lang\":\"es\",\"id\":6669664257669765521,\"baseUrl\":\"https://example.org/comics/es\"}]}]",
+      "expect": {
+        "kind": "error"
+      }
+    },
+    {
+      "name": "store index with the extension list inline",
+      "url": "https://example.org/store/index.json",
+      "body": "{\"name\":\"Example Store\",\"badgeLabel\":\"EXS\",\"signingKey\":\"8db6119237c948163ef8cb4ff74c43c9da39332852c58252f385c3d2edb75c44\",\"contact\":{\"website\":\"https://example.org\",\"discord\":\"https://example.org/chat\"},\"extensionList\":{\"extensions\":[{\"name\":\"Example Source\",\"packageName\":\"org.example.store.examplesource\",\"resources\":{\"apkUrl\":\"https://example.org/store/examplesource.apk\",\"iconUrl\":\"https://example.org/store/examplesource.png\"},\"extensionLib\":\"1.6\",\"versionCode\":40,\"versionName\":\"1.6.40\",\"contentWarning\":\"SAFE\",\"sources\":[{\"id\":\"6628183722287643656\",\"name\":\"Example Source\",\"language\":\"en\",\"homeUrl\":\"https://example.org/source\",\"mirrorUrls\":[\"https://mirror.example.org\"],\"message\":\"Example message\"}]},{\"name\":\"Example Comics\",\"packageName\":\"org.example.store.examplecomics\",\"resources\":{\"apkUrl\":\"https://example.org/store/examplecomics.apk\",\"iconUrl\":\"https://example.org/store/examplecomics.png\"},\"extensionLib\":\"1.4\",\"versionCode\":7,\"versionName\":\"1.4.7\",\"contentWarning\":\"CONTENT_WARNING_NSFW\",\"sources\":[{\"id\":7739332824941461370,\"name\":\"Example Comics\",\"language\":\"en\"},{\"id\":6669664257669765521,\"name\":\"Example Comics\",\"language\":\"es\"}]},{\"name\":\"Example Mixed\",\"packageName\":\"org.example.store.examplemixed\",\"resources\":{\"apkUrl\":\"https://example.org/store/examplemixed.apk\",\"iconUrl\":\"https://example.org/store/examplemixed.png\"},\"extensionLib\":\"1.4\",\"versionCode\":2,\"versionName\":\"1.4.2\",\"contentWarning\":\"MIXED\",\"futureField\":true,\"sources\":[{\"id\":4251459055455136184,\"name\":\"Example Source\",\"language\":\"all\",\"homeUrl\":\"https://example.org/all\"}]},{\"name\":\"Example Unspecified\",\"packageName\":\"org.example.store.exampleunspecified\",\"resources\":{\"apkUrl\":\"https://example.org/store/exampleunspecified.apk\",\"iconUrl\":\"https://example.org/store/exampleunspecified.png\"},\"extensionLib\":\"1.6\",\"versionCode\":1,\"versionName\":\"1.6.1\",\"contentWarning\":\"UNSPECIFIED\",\"sources\":[]}]}}",
+      "expect": {
+        "kind": "store",
+        "store": {
+          "indexUrl": "https://example.org/store/index.json",
+          "name": "Example Store",
+          "badgeLabel": "EXS",
+          "signingKey": "8db6119237c948163ef8cb4ff74c43c9da39332852c58252f385c3d2edb75c44",
+          "website": "https://example.org",
+          "discord": "https://example.org/chat",
+          "isLegacy": false,
+          "extensionListUrl": null
+        },
+        "extensions": [
+          {
+            "name": "Example Source",
+            "pkg": "org.example.store.examplesource",
+            "apkUrl": "https://example.org/store/examplesource.apk",
+            "iconUrl": "https://example.org/store/examplesource.png",
+            "libVersion": 1.6,
+            "versionCode": 40,
+            "versionName": "1.6.40",
+            "lang": "en",
+            "contentWarning": "SAFE",
+            "sources": [
+              {
+                "id": "6628183722287643656",
+                "name": "Example Source",
+                "lang": "en",
+                "baseUrl": "https://example.org/source"
+              }
+            ]
+          },
+          {
+            "name": "Example Comics",
+            "pkg": "org.example.store.examplecomics",
+            "apkUrl": "https://example.org/store/examplecomics.apk",
+            "iconUrl": "https://example.org/store/examplecomics.png",
+            "libVersion": 1.4,
+            "versionCode": 7,
+            "versionName": "1.4.7",
+            "lang": "all",
+            "contentWarning": "NSFW",
+            "sources": [
+              {
+                "id": "7739332824941461370",
+                "name": "Example Comics",
+                "lang": "en",
+                "baseUrl": ""
+              },
+              {
+                "id": "6669664257669765521",
+                "name": "Example Comics",
+                "lang": "es",
+                "baseUrl": ""
+              }
+            ]
+          },
+          {
+            "name": "Example Mixed",
+            "pkg": "org.example.store.examplemixed",
+            "apkUrl": "https://example.org/store/examplemixed.apk",
+            "iconUrl": "https://example.org/store/examplemixed.png",
+            "libVersion": 1.4,
+            "versionCode": 2,
+            "versionName": "1.4.2",
+            "lang": "all",
+            "contentWarning": "MIXED",
+            "sources": [
+              {
+                "id": "4251459055455136184",
+                "name": "Example Source",
+                "lang": "all",
+                "baseUrl": "https://example.org/all"
+              }
+            ]
+          },
+          {
+            "name": "Example Unspecified",
+            "pkg": "org.example.store.exampleunspecified",
+            "apkUrl": "https://example.org/store/exampleunspecified.apk",
+            "iconUrl": "https://example.org/store/exampleunspecified.png",
+            "libVersion": 1.6,
+            "versionCode": 1,
+            "versionName": "1.6.1",
+            "lang": "all",
+            "contentWarning": "SAFE",
+            "sources": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "store index with the extension list elsewhere",
+      "url": "https://example.org/store/index.json",
+      "body": "{\"name\":\"Example Remote Store\",\"badgeLabel\":\"EXR\",\"signingKey\":\"8db6119237c948163ef8cb4ff74c43c9da39332852c58252f385c3d2edb75c44\",\"contact\":{\"website\":\"https://example.org\"},\"extensionListUrl\":\"https://example.org/store/extensions.json\"}",
+      "expect": {
+        "kind": "store",
+        "store": {
+          "indexUrl": "https://example.org/store/index.json",
+          "name": "Example Remote Store",
+          "badgeLabel": "EXR",
+          "signingKey": "8db6119237c948163ef8cb4ff74c43c9da39332852c58252f385c3d2edb75c44",
+          "website": "https://example.org",
+          "discord": null,
+          "isLegacy": false,
+          "extensionListUrl": "https://example.org/store/extensions.json"
+        }
+      }
+    },
+    {
+      "name": "an object that is neither is refused",
+      "url": "https://example.org/other.json",
+      "body": "{\"name\":\"Example\"}",
+      "expect": {
+        "kind": "error"
+      }
+    }
+  ],
+  "extensions": [
+    {
+      "name": "index.min.json, current form with sources[] (ids as strings or numbers)",
+      "store": {
+        "indexUrl": "https://example.org/repo/repo.json",
+        "name": "Example Repo",
+        "badgeLabel": "EX",
+        "signingKey": "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c",
+        "website": "https://example.org",
+        "discord": null,
+        "isLegacy": true,
+        "extensionListUrl": null
+      },
+      "url": "https://example.org/repo/index.min.json",
+      "body": "[{\"name\":\"Tachiyomi: Example Source\",\"pkg\":\"org.example.extension.en.examplesource\",\"apk\":\"example-en.examplesource-v1.4.12.apk\",\"lang\":\"en\",\"code\":12,\"version\":\"1.4.12\",\"nsfw\":0,\"sources\":[{\"name\":\"Example Source\",\"lang\":\"en\",\"id\":\"6628183722287643656\",\"baseUrl\":\"https://example.org/source\"}]},{\"name\":\"Tachiyomi: Example Comics\",\"pkg\":\"org.example.extension.all.examplecomics\",\"apk\":\"example-all.examplecomics-v1.6.3.apk\",\"lang\":\"all\",\"code\":3,\"version\":\"1.6.3\",\"nsfw\":1,\"hasReadme\":0,\"hasChangelog\":0,\"sources\":[{\"name\":\"Example Comics\",\"lang\":\"en\",\"id\":7739332824941461370,\"baseUrl\":\"https://example.org/comics\"},{\"name\":\"Example Comics\",\"lang\":\"es\",\"id\":6669664257669765521,\"baseUrl\":\"https://example.org/comics/es\"}]}]",
+      "expect": [
+        {
+          "name": "Example Source",
+          "pkg": "org.example.extension.en.examplesource",
+          "apkUrl": "https://example.org/repo/apk/example-en.examplesource-v1.4.12.apk",
+          "iconUrl": "https://example.org/repo/icon/org.example.extension.en.examplesource.png",
+          "libVersion": 1.4,
+          "versionCode": 12,
+          "versionName": "1.4.12",
+          "lang": "en",
+          "contentWarning": "SAFE",
+          "sources": [
+            {
+              "id": "6628183722287643656",
+              "name": "Example Source",
+              "lang": "en",
+              "baseUrl": "https://example.org/source"
+            }
+          ]
+        },
+        {
+          "name": "Example Comics",
+          "pkg": "org.example.extension.all.examplecomics",
+          "apkUrl": "https://example.org/repo/apk/example-all.examplecomics-v1.6.3.apk",
+          "iconUrl": "https://example.org/repo/icon/org.example.extension.all.examplecomics.png",
+          "libVersion": 1.6,
+          "versionCode": 3,
+          "versionName": "1.6.3",
+          "lang": "all",
+          "contentWarning": "NSFW",
+          "sources": [
+            {
+              "id": "7739332824941461370",
+              "name": "Example Comics",
+              "lang": "en",
+              "baseUrl": "https://example.org/comics"
+            },
+            {
+              "id": "6669664257669765521",
+              "name": "Example Comics",
+              "lang": "es",
+              "baseUrl": "https://example.org/comics/es"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "index.min.json, older form without sources: one placeholder source with id 0 and the raw name",
+      "store": {
+        "indexUrl": "https://example.org/repo/repo.json",
+        "name": "Example Repo",
+        "badgeLabel": "EX",
+        "signingKey": "3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c",
+        "website": "https://example.org",
+        "discord": null,
+        "isLegacy": true,
+        "extensionListUrl": null
+      },
+      "url": "https://example.org/repo/index.min.json",
+      "body": "[{\"name\":\"Tachiyomi: Example Manga\",\"pkg\":\"org.example.extension.en.examplemanga\",\"apk\":\"example-en.examplemanga-v1.2.5.apk\",\"lang\":\"en\",\"code\":5,\"version\":\"1.2.5\",\"nsfw\":0},{\"name\":\"Example Plain\",\"pkg\":\"org.example.extension.ja.exampleplain\",\"apk\":\"example-ja.exampleplain-v1.4.1.apk\",\"lang\":\"ja\",\"code\":1,\"version\":\"1.4.1\",\"nsfw\":1,\"sources\":[]}]",
+      "expect": [
+        {
+          "name": "Example Manga",
+          "pkg": "org.example.extension.en.examplemanga",
+          "apkUrl": "https://example.org/repo/apk/example-en.examplemanga-v1.2.5.apk",
+          "iconUrl": "https://example.org/repo/icon/org.example.extension.en.examplemanga.png",
+          "libVersion": 1.2,
+          "versionCode": 5,
+          "versionName": "1.2.5",
+          "lang": "en",
+          "contentWarning": "SAFE",
+          "sources": [
+            {
+              "id": "0",
+              "name": "Tachiyomi: Example Manga",
+              "lang": "en",
+              "baseUrl": ""
+            }
+          ]
+        },
+        {
+          "name": "Example Plain",
+          "pkg": "org.example.extension.ja.exampleplain",
+          "apkUrl": "https://example.org/repo/apk/example-ja.exampleplain-v1.4.1.apk",
+          "iconUrl": "https://example.org/repo/icon/org.example.extension.ja.exampleplain.png",
+          "libVersion": 1.4,
+          "versionCode": 1,
+          "versionName": "1.4.1",
+          "lang": "ja",
+          "contentWarning": "NSFW",
+          "sources": [
+            {
+              "id": "0",
+              "name": "Example Plain",
+              "lang": "ja",
+              "baseUrl": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a store's separate extension list",
+      "store": {
+        "indexUrl": "https://example.org/store/index.json",
+        "name": "Example Remote Store",
+        "badgeLabel": "EXR",
+        "signingKey": "8db6119237c948163ef8cb4ff74c43c9da39332852c58252f385c3d2edb75c44",
+        "website": "https://example.org",
+        "discord": null,
+        "isLegacy": false,
+        "extensionListUrl": "https://example.org/store/extensions.json"
+      },
+      "url": "https://example.org/store/extensions.json",
+      "body": "{\"extensions\":[{\"name\":\"Example Source\",\"packageName\":\"org.example.store.examplesource\",\"resources\":{\"apkUrl\":\"https://example.org/store/examplesource.apk\",\"iconUrl\":\"https://example.org/store/examplesource.png\"},\"extensionLib\":\"1.6\",\"versionCode\":40,\"versionName\":\"1.6.40\",\"contentWarning\":\"SAFE\",\"sources\":[{\"id\":\"6628183722287643656\",\"name\":\"Example Source\",\"language\":\"en\",\"homeUrl\":\"https://example.org/source\",\"mirrorUrls\":[\"https://mirror.example.org\"],\"message\":\"Example message\"}]}]}",
+      "expect": [
+        {
+          "name": "Example Source",
+          "pkg": "org.example.store.examplesource",
+          "apkUrl": "https://example.org/store/examplesource.apk",
+          "iconUrl": "https://example.org/store/examplesource.png",
+          "libVersion": 1.6,
+          "versionCode": 40,
+          "versionName": "1.6.40",
+          "lang": "en",
+          "contentWarning": "SAFE",
+          "sources": [
+            {
+              "id": "6628183722287643656",
+              "name": "Example Source",
+              "lang": "en",
+              "baseUrl": "https://example.org/source"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

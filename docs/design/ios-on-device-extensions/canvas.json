@@ -1,0 +1,62 @@
+{
+  "notes": {
+    "ios-on-device": {
+      "x": 0,
+      "y": 27594,
+      "text": "Proposed: Extensions on iPhone (beta)",
+      "kind": "title1",
+      "maxW": 2740,
+      "page": "ios"
+    }
+  },
+  "boards": {
+    "ios-ExtOff.dc.html": {
+      "x": 0,
+      "y": 27854,
+      "w": 390,
+      "h": 844,
+      "title": "iPhone · Settings › Sources, run extensions on this iPhone: off (light) (proposed)",
+      "page": "ios"
+    },
+    "ios-ExtDownloading.dc.html": {
+      "x": 470,
+      "y": 27854,
+      "w": 390,
+      "h": 844,
+      "title": "iPhone · Downloading the extension runtime (proposed)",
+      "page": "ios"
+    },
+    "ios-ExtOn.dc.html": {
+      "x": 940,
+      "y": 27854,
+      "w": 390,
+      "h": 844,
+      "title": "iPhone · Extensions on this iPhone: on (proposed)",
+      "page": "ios"
+    },
+    "ios-ExtFailed.dc.html": {
+      "x": 1410,
+      "y": 27854,
+      "w": 390,
+      "h": 844,
+      "title": "iPhone · Runtime couldn’t start (light) (proposed)",
+      "page": "ios"
+    },
+    "ios-ExtRepo.dc.html": {
+      "x": 1880,
+      "y": 27854,
+      "w": 390,
+      "h": 1000,
+      "title": "iPhone · A Mihon repository, with one extension not supported yet (proposed)",
+      "page": "ios"
+    },
+    "ios-ExtPaused.dc.html": {
+      "x": 2350,
+      "y": 27854,
+      "w": 390,
+      "h": 844,
+      "title": "iPhone · Browse with paused sources (proposed)",
+      "page": "ios"
+    }
+  }
+}

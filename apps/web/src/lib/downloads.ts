@@ -207,7 +207,7 @@ export function deviceCard(key: Exclude<DeviceKey, 'unknown'>, d: DownloadData):
           { label: 'Add to Obtainium', file: `Filter: ${obtainiumFilter}`, href: obtainiumAdd },
         ],
         qr: false,
-        help: `Setting up an Android TV too? It needs ${tvName}, under Other platforms. Then Send to TV moves your library from this phone.`,
+        help: `If Android says "App not installed", your phone runs 32-bit Android: get ${tvName} instead (under Other platforms). Android TV needs it too; Send to TV then moves your library from this phone.`,
         stepsTitle: 'Three steps',
         steps: [
           { text: 'Download the APK and open it.' },
@@ -217,7 +217,7 @@ export function deviceCard(key: Exclude<DeviceKey, 'unknown'>, d: DownloadData):
           },
         ],
         notes: ['Android 8 or later, 64-bit.'],
-        popNote: `For Android TV, get ${tvName} instead (under Other platforms).`,
+        popNote: `Older or 32-bit phones and Android TV: get ${tvName} (under Other platforms).`,
         extras: [{ label: 'Follow updates with Obtainium', href: obtainiumAdd }],
       };
     case 'androidtv':
@@ -399,7 +399,7 @@ export function otherLine(group: DeviceGroup, d: DownloadData): { line: string; 
       return { line: 'Android 8 or later, 64-bit.', file: d.android?.file.name ?? 'Yorin-arm64.apk' };
     case 'androidtv':
       return {
-        line: 'A home screen built for the remote.',
+        line: 'For older or 32-bit phones and Android TV.',
         file: d.android?.tvFile?.name ?? 'Yorin-armeabi-v7a.apk',
       };
     case 'mac':

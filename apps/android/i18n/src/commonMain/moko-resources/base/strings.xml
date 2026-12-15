@@ -3283,6 +3283,10 @@
     <string name="whats_new_77_servers">Long-press a server in Settings › Sources, tap its ⋮, or use Remove server on its page. It asks first, and your library titles stay.</string>
     <string name="whats_new_78_uninstall_title">Uninstall extensions, clear history</string>
     <string name="whats_new_78_uninstall">Long-press a source in Browse, or use ⋮ › Uninstall on a repository page; it asks first. Recents for Anime and Movies &amp; TV can now be cleared, and your watched marks stay.</string>
+    <string name="whats_new_79_fixes_title">Fixes for Android 8 to 12</string>
+    <string name="whats_new_79_fixes">Searching Movies &amp; TV, playing episodes, adding a repository link and opening some novels no longer crash on Android 8 to 12. Thanks to leierx!</string>
+    <string name="whats_new_80_android17_title">Opens on Android 17</string>
+    <string name="whats_new_80_android17">Yorin no longer crashes on start on Android 17.</string>
     <string name="whats_new_70_repo_links_title">Clearer repository links</string>
     <string name="whats_new_70_repo_links">Add repository now says what you can add there, and a link Yorin can\'t use gets a plain message with a hint for what to paste instead.</string>
     <string name="accounts_showcase_eyebrow">New · Yorin account (beta)</string>
