@@ -40,6 +40,8 @@
   title="Features"
   path="/features"
   description="Which Yorin app has what: manga, anime, movies and TV and books on iPhone, iPad, Android, Android TV and desktop (Mac, Windows and Linux)."
+  image="/og-features.png"
+  imageAlt="Yorin features card: what each Yorin app can do"
 />
 
 <div class="container page">

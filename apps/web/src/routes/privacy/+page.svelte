@@ -6,6 +6,8 @@
   title="Privacy"
   path="/privacy"
   description="Yorin's apps for iPhone, Android, Mac, Windows and Linux have no analytics, and the website has no tracking or cookies. Your library stays on your device unless you turn on an optional Yorin account."
+  image="/og-privacy.png"
+  imageAlt="Yorin privacy card: no analytics, no tracking, no cookies"
 />
 
 <div class="container page">

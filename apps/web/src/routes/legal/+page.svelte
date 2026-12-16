@@ -6,6 +6,8 @@
   title="Legal & disclaimer"
   path="/legal"
   description="Yorin hosts and distributes no content. Sources and add-ons are third-party. Yorin is not affiliated with any tracker or service it works with."
+  image="/og-legal.png"
+  imageAlt="Yorin legal card: Yorin hosts no content"
 />
 
 <div class="container page">

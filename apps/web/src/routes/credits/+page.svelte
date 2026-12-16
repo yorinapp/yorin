@@ -7,6 +7,8 @@
   title="Credits"
   path="/credits"
   description="The public-domain and Creative Commons works shown in Yorin's screenshots, with their authors and licences."
+  image="/og-credits.png"
+  imageAlt="Yorin credits card: the works shown in Yorin screenshots"
 />
 
 <div class="container page">

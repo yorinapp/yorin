@@ -30,7 +30,7 @@ or inside `apps/web`: `corepack pnpm install`, then `pnpm dev | check | lint | t
   light (console errors, third-party requests, overflow, titles, no links to social builds); with `dir` it
   also writes screenshots. Needs Playwright's Chromium (`CHROMIUM_PATH` to override).
 - `pnpm shots <captures dir>` rebuilds the app screenshots (see "Screenshots").
-- `pnpm images` re-renders `static/og.png` and the PNG icons from `scripts/brand/` (the brand pack's
+- `pnpm images` re-renders the Open Graph cards (`static/og.png` plus one `og-<route>.png` per route) and the PNG icons from `scripts/brand/` (the brand pack's
   Crescent O). The outputs are committed; normal builds need no browser.
 
 ## Release data
