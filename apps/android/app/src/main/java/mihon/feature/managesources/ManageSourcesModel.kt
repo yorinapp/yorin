@@ -29,6 +29,11 @@ sealed interface ManagedRef {
         override val key get() = "plugin-repo:$url"
     }
 
+    /** A CloudStream repository, whose extensions run in the CloudStream add-on. */
+    data class CloudStreamRepo(val url: String) : ManagedRef {
+        override val key get() = "cloudstream-repo:$url"
+    }
+
     /** An installed Aniyomi anime extension (APK), uninstalled through Android's own flow. */
     data class AniyomiExtension(val pkgName: String, val settingsSourceId: Long? = null) : ManagedRef {
         override val key get() = "aniyomi-ext:$pkgName"
@@ -46,6 +51,11 @@ sealed interface ManagedRef {
 
     data class SuwayomiServer(val serverId: Long) : ManagedRef {
         override val key get() = "suwayomi:$serverId"
+    }
+
+    /** A connected Yorin server: its Mihon sources, Suwayomi sources and CloudStream add-ons. */
+    data class YorinServer(val serverId: Long) : ManagedRef {
+        override val key get() = "yorin-server:$serverId"
     }
 
     /** An installed APK extension, uninstalled through Android's own flow. */
@@ -80,7 +90,8 @@ sealed interface ManagedRef {
     }
 
     val isRepository: Boolean
-        get() = this is MangaRepo || this is JsRepo || this is MediaRepo || this is PluginRepo || this is NovelRepo
+        get() = this is MangaRepo || this is JsRepo || this is MediaRepo || this is PluginRepo || this is NovelRepo ||
+            this is CloudStreamRepo
 
     /** Uninstalled by Android's own dialog, one confirmation each. */
     val isApk: Boolean get() = this is MangaExtension || this is AniyomiExtension
@@ -243,6 +254,7 @@ object ManageSourcesGrouping {
             is ManagedRef.JsRepo -> ref.url
             is ManagedRef.MediaRepo -> ref.url
             is ManagedRef.PluginRepo -> ref.url
+            is ManagedRef.CloudStreamRepo -> ref.url
             is ManagedRef.NovelRepo -> ref.url
             else -> return null
         }

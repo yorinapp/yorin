@@ -39,6 +39,7 @@ struct ReleaseNotes: Identifiable, Equatable {
     /// Newest first.
     static var all: [ReleaseNotes] {
         [
+            yorinServer2026,
             removeServers2026,
             browseSources2026,
             chapterSelection2026,
@@ -627,6 +628,45 @@ extension ReleaseNotes {
     /// 0.22.17: customizable title pages, the other title under the name, three lines of description.
     /// 0.22.18: the chapter selection bar gives feedback.
     /// 0.22.20: remove a server from Settings › Sources.
+    private static var yorinServer2026: ReleaseNotes {
+        ReleaseNotes(
+            id: "2026-12-yorin-server",
+            version: "0.22.23",
+            title: "Yorin Server and Stremio",
+            date: DateComponents(year: 2026, month: 12),
+            highlights: [
+                Highlight(
+                    systemImage: "server.rack",
+                    color: .blue,
+                    title: "Connect to a Yorin Server",
+                    detail: "Use Mihon, Aniyomi and CloudStream extensions through a server someone runs. "
+                        + "Repository links you paste are offered to it."
+                ),
+                Highlight(
+                    systemImage: "square.and.arrow.down",
+                    color: .purple,
+                    title: "Import from Stremio",
+                    detail: "Bring your library, progress and add-ons over with a link code. "
+                        + "You see what will be added first."
+                ),
+                Highlight(
+                    systemImage: "person.2.fill",
+                    color: .pink,
+                    title: "Contributors",
+                    detail: "Settings \u{203A} About thanks the people who wrote code for Yorin or gave it an idea, "
+                        + "including Least Magician for the Discord idea."
+                ),
+                Highlight(
+                    systemImage: "wrench.and.screwdriver.fill",
+                    color: .green,
+                    title: "Fixes",
+                    detail: "View all on lists such as Discover opens titles the way Search does, "
+                        + "and the long-press menu on a reader page is readable in every theme."
+                ),
+            ]
+        )
+    }
+
     private static var removeServers2026: ReleaseNotes {
         ReleaseNotes(
             id: "2026-12-remove-servers",

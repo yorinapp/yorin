@@ -82,6 +82,16 @@ const previewPrefs: CorePrefs = {
     syncSetup: true,
     sourceLanguages: [],
   },
+  discord: {
+    enabled: false,
+    showTitles: true,
+    showCovers: true,
+    anilistButton: true,
+    hideAdult: true,
+    shareVideo: true,
+    shareManga: true,
+    shareBooks: true,
+  },
   libraryUpdate: {
     skipUnread: true,
     skipCompleted: true,

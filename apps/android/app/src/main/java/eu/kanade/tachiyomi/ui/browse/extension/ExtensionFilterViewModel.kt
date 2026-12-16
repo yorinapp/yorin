@@ -11,6 +11,7 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.domain.extension.interactor.GetExtensionLanguages
 import eu.kanade.domain.source.interactor.ToggleLanguage
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.tachiyomi.extension.ExtensionManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -22,7 +23,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import logcat.LogPriority
+import mihon.feature.media.aniyomi.AniyomiExtensionManager
+import mihon.feature.media.runtime.MediaSourceManager
 import tachiyomi.core.common.util.system.logcat
 import kotlin.time.Duration.Companion.seconds
 
@@ -33,7 +37,22 @@ class ExtensionFilterViewModel(
     private val preferences: SourcePreferences,
     private val getExtensionLanguages: GetExtensionLanguages,
     private val toggleLanguage: ToggleLanguage,
+    private val extensionManager: ExtensionManager,
+    private val aniyomi: AniyomiExtensionManager,
+    private val media: MediaSourceManager,
 ) : ViewModel() {
+
+    init {
+        // Repository lists that haven't loaded yet are fetched in the background; the screen doesn't wait.
+        viewModelScope.launch(Dispatchers.IO) {
+            if (extensionManager.availableExtensionsFlow.value.isEmpty()) {
+                runCatching { extensionManager.findAvailableExtensions() }
+            }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            if (aniyomi.available.value.isEmpty()) runCatching { media.refresh() }
+        }
+    }
 
     private val _events: Channel<ExtensionFilterEvent> = Channel()
     val events: Flow<ExtensionFilterEvent> = _events.receiveAsFlow()

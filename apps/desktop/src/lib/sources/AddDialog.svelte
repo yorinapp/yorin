@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
   import { api, challengeOf, errorText } from '$lib/api';
   import Button from '$lib/ds/components/Button.svelte';
   import Icon from '$lib/ds/components/Icon.svelte';
@@ -11,11 +12,16 @@
   import type { PluginRepoPreview, StremioPreview } from '$lib/media/types';
   import { novelsApi } from '$lib/novels';
   import { passCheck } from '$lib/novels/challenge';
-  import { explainRepoFailure, repoLinkKind, repoLinkMessage, type RepoField } from '$lib/repoLink';
+  import { explainRepoFailure, repoLinkMessage, type RepoField } from '$lib/repoLink';
   import { ui } from '$lib/stores/ui.svelte';
+  import { yorinServerApi } from '$lib/yorinserver';
+  import { readServerRepo } from '$lib/yorinserver/repoLink';
+  import type { ServerFamily } from '$lib/yorinserver/types';
+  import { yorinServer } from '$lib/yorinserver/store.svelte';
   import { installMany, KIND_TAG, type AvailableItem, type InstallState } from './available';
   import { langLabel, mangaAvailable, mediaAvailable, novelAvailable } from './builders';
   import {
+    apkFamily,
     detectLink,
     kindLabel,
     looksLikeLink,
@@ -52,6 +58,8 @@
   let text = $state('');
   const url = $derived(text.trim());
   let kind = $state<LinkKind>('unknown');
+  /** What the link answered, when it was fetched to tell its kind (says whose APK extensions it has). */
+  let fetched = $state<string | null>(null);
   let addon = $state<StremioPreview | null>(null);
   let plugin = $state<PluginRepoPreview | null>(null);
   let working = $state(false);
@@ -80,6 +88,49 @@
     }
   });
 
+  // Mihon, Aniyomi and CloudStream repositories run on this computer's Yorin server (Settings › Yorin server): when it
+  // is on, a pasted link is added to it; when it is off, the dialog offers to turn it on. Only without a server at all
+  // does it say the extensions can't run.
+  $effect(() => (open ? yorinServer.follow() : undefined));
+  const serverReady = $derived(yorinServer.view?.phase === 'running');
+  const serverRunning = $derived(yorinServer.view?.phase === 'running');
+  const hasServer = $derived(!!yorinServer.view);
+  const mihonLink = $derived(kind === 'unsupported' && !!url && apkFamily(url, fetched) === 'mihon');
+  const aniyomiLink = $derived(kind === 'unsupported' && !!url && apkFamily(url, fetched) === 'aniyomi');
+  /** Set by `analyse` when the shared rules (contracts/fixtures/yorin-server/repo-links.json) say CloudStream. */
+  let cloudstreamUrl = $state<string | null>(null);
+  const serverFamily = $derived<ServerFamily | null>(
+    cloudstreamUrl ? 'cloudstream' : aniyomiLink ? 'aniyomi' : mihonLink ? 'mihon' : null,
+  );
+  const serverCloudstreamOn = $derived(!!yorinServer.view?.prefs.cloudstream);
+
+  async function addToServer() {
+    if (serverFamily) return addServerRepo(serverFamily);
+  }
+
+  /** Mihon, CloudStream and Aniyomi repositories: added to the server, then their page lists the extensions to install. */
+  async function addServerRepo(family: ServerFamily) {
+    working = true;
+    error = null;
+    try {
+      const address = family === 'cloudstream' ? (cloudstreamUrl ?? url) : url;
+      const r = await yorinServerApi.addRepo(family, address);
+      await onchanged();
+      ui.toast({ title: `Added ${r.name}`, detail: 'Pick the extensions to install.', tone: 'success' });
+      open = false;
+      void goto(`/yorin-server/repo?family=${family}&url=${encodeURIComponent(r.url)}`);
+    } catch (e) {
+      error = errorText(e);
+    } finally {
+      working = false;
+    }
+  }
+
+  function openServerSettings() {
+    open = false;
+    void goto('/settings/server');
+  }
+
   let wasOpen = false;
   $effect(() => {
     if (open && !wasOpen) {
@@ -95,12 +146,14 @@
     const value = url;
     const mine = ++seq;
     addon = plugin = added = null;
+    fetched = null;
     error = null;
     checkUrl = null;
     picked = {};
     states = {};
     working = false;
     kind = looksLikeLink(value) ? detectLink(value) : 'unknown';
+    cloudstreamUrl = null;
     if (!open || !looksLikeLink(value)) return;
     const t = setTimeout(() => void analyse(value, mine), 350);
     return () => clearTimeout(t);
@@ -111,12 +164,29 @@
     try {
       let k = detectLink(value);
       // The body wins over the address: fetch it (through the core) when the address alone can't say.
-      if (['unknown', 'stremioAddon', 'mangaRepo'].includes(k) && /^https?:\/\//i.test(value)) {
+      // A repo.json may be a Mihon repository (index_v2) as well as a SkyStream one.
+      const shared = k === 'skystreamRepo' && /\/repo\.json(\?|$)/i.test(value);
+      if (
+        (['unknown', 'stremioAddon', 'mangaRepo', 'aidokuList'].includes(k) || shared) &&
+        /^https?:\/\//i.test(value)
+      ) {
         const body = await mediaApi.linkText(value).catch(() => null);
         if (mine !== seq) return;
-        if (body) k = detectLink(value, body);
+        if (body) {
+          fetched = body;
+          k = detectLink(value, body);
+        }
       }
       kind = k;
+      if (k === 'skystreamRepo' || k === 'unknown') {
+        // CloudStream repositories share repo.json with SkyStream's: the shared rules tell them apart.
+        const read = await readServerRepo(value, (u) => mediaApi.linkText(u).catch(() => null));
+        if (mine !== seq) return;
+        if (read.kind === 'cloudstream') {
+          cloudstreamUrl = read.repoUrl ?? value;
+          return;
+        }
+      }
       if (k === 'stremioAddon') {
         const p = await mediaApi.previewAddon(value).catch((e) => {
           error = errorText(e);
@@ -189,7 +259,14 @@
         checkUrl = check.url || (check.host ? `https://${check.host}/` : null);
         error = `${check.host || host} needs a quick check before it shows its plugins.`;
         await onchanged();
-      } else error = explainRepoFailure(url, field(kind), e).text;
+      } else {
+        const why = explainRepoFailure(url, field(kind), e);
+        if (why.kind === 'mihon' && serverReady) {
+          await addServerRepo('mihon');
+          return;
+        }
+        error = why.text;
+      }
     } finally {
       working = false;
     }
@@ -310,7 +387,9 @@
   const isServer = $derived(kind === 'jellyfinServer' || kind === 'suwayomiServer' || kind === 'opdsServer');
   const isRepo = $derived(REPO_KINDS.includes(kind));
   const mark = $derived(kind === 'mediaRepo' ? 'M' : kind === 'novelRepo' ? 'N' : 'R');
-  const unsupportedLine = $derived(repoLinkMessage(repoLinkKind(url) ?? 'mihon', 'manga'));
+  const CLOUDSTREAM_LINE =
+    "This is a CloudStream repository. CloudStream extensions are Android code made for the CloudStream app, and Yorin can't run them without the Yorin server. Yorin runs Nuvio and SkyStream plugins.";
+  const unsupportedLine = $derived(repoLinkMessage(apkFamily(url, fetched), 'manga'));
   const showUnknown = $derived(
     !!url && !working && !addon && !plugin && (kind === 'unknown' || !looksLikeLink(url)),
   );
@@ -562,7 +641,29 @@
       </div>
     {/if}
 
-    {#if kind === 'unsupported' && url}
+    {#if serverFamily && serverRunning && (serverFamily !== 'cloudstream' || serverCloudstreamOn)}
+      <p class="hint">
+        {serverFamily === 'cloudstream'
+          ? 'This is a CloudStream extension repository. Your Yorin server can run its extensions.'
+          : serverFamily === 'aniyomi'
+            ? 'This is an Aniyomi anime extension repository. Your Yorin server can run its extensions.'
+            : 'This is a Mihon extension repository. Your Yorin server can run its extensions.'}
+      </p>
+      <Button variant="primary" size="sm" loading={working} onclick={() => void addToServer()}>
+        Add to Yorin server
+      </Button>
+    {:else if serverFamily && hasServer}
+      <p class="warnText">
+        {serverRunning
+          ? 'This is a CloudStream extension repository. Turn on CloudStream extensions in the Yorin server settings to add it.'
+          : `This is ${serverFamily === 'cloudstream' ? 'a CloudStream' : serverFamily === 'aniyomi' ? 'an Aniyomi' : 'a Mihon'} extension repository. Your Yorin server runs these extensions; it is off.`}
+      </p>
+      <Button size="sm" onclick={openServerSettings}>
+        {serverRunning ? 'Open Yorin server settings' : 'Turn on Yorin server'}
+      </Button>
+    {:else if cloudstreamUrl}
+      <p class="warnText">{CLOUDSTREAM_LINE}</p>
+    {:else if kind === 'unsupported' && url}
       <p class="warnText">{unsupportedLine}</p>
     {:else if showUnknown && !error}
       <p class="hint">{UNKNOWN_LINK_LINE}</p>

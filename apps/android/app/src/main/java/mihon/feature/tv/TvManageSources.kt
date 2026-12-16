@@ -81,10 +81,12 @@ import mihon.feature.media.jellyfin.ui.SERVER_KIND_SUWAYOMI
 import mihon.feature.media.ui.extensions.MediaExtensionsScreen
 import mihon.feature.media.ui.extensions.MediaReposScreen
 import mihon.feature.media.ui.extensions.SourcesSection
+import mihon.feature.yorinserver.ui.YorinServerTvDialog
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Add
 import mihon.icons.materialsymbols.rounded.ChevronRight
 import mihon.icons.materialsymbols.rounded.Code
+import mihon.icons.materialsymbols.rounded.Dns
 import mihon.icons.materialsymbols.rounded.Hub
 import mihon.icons.materialsymbols.roundedfilled.Extension
 import mihon.icons.materialsymbols.roundedfilled.Folder
@@ -113,6 +115,7 @@ class TvManageSourcesScreen : Screen() {
         var removing by remember { mutableStateOf<RemovalPlan?>(null) }
         var acting by remember { mutableStateOf<ManagedItem?>(null) }
         var addingServer by remember { mutableStateOf(false) }
+        var yorinDialog by remember { mutableStateOf(false) }
         val chip = remember { FocusRequester() }
         // Only when the page opens: coming back from a pushed screen, focus returns to where it was.
         var opened by rememberSaveable { mutableStateOf(false) }
@@ -183,7 +186,12 @@ class TvManageSourcesScreen : Screen() {
                             ) {
                                 if (state.query.isBlank()) {
                                     item(key = "${tab.name}-add") {
-                                        AddRow(tab, onOpen = open, onAddServer = { addingServer = true })
+                                        AddRow(tab, onOpen = open, onAddServer = {
+                                            addingServer = true
+                                        }, onYorinServer = {
+                                            yorinDialog =
+                                                true
+                                        })
                                     }
                                 }
                                 sections.forEach { section ->
@@ -228,6 +236,7 @@ class TvManageSourcesScreen : Screen() {
             }
         }
 
+        if (yorinDialog) YorinServerTvDialog(onClose = { yorinDialog = false }, onOpen = open)
         if (addingServer) {
             AddServerSheet(
                 onDismissRequest = { addingServer = false },
@@ -480,6 +489,7 @@ private class AddChoice(
     val about: StringResource,
     val icon: ImageVector,
     val color: Color,
+    val yorin: Boolean = false,
     val open: () -> VoyagerScreen?,
 )
 
@@ -490,6 +500,13 @@ private fun addChoices(tab: ManageTab): List<AddChoice> {
         if (tab == ManageTab.MANGA) MR.strings.tvui_add_suwayomi_about else MR.strings.tvui_add_servers_about,
         MaterialSymbols.RoundedFilled.Folder,
         IosColors.Teal,
+    ) { null }
+    val yorin = AddChoice(
+        MR.strings.yorin_server_connect,
+        MR.strings.yorin_server_tv_add_about,
+        MaterialSymbols.Rounded.Dns,
+        IosColors.Pink,
+        yorin = true,
     ) { null }
     val addon = AddChoice(
         MR.strings.hub_addons,
@@ -518,8 +535,9 @@ private fun addChoices(tab: ManageTab): List<AddChoice> {
                 IosColors.Orange,
             ) { JsReposScreen() },
             server,
+            yorin,
         )
-        ManageTab.ANIME -> listOf(mediaRepo, addon, server)
+        ManageTab.ANIME -> listOf(mediaRepo, addon, server, yorin)
         ManageTab.MOVIES_TV -> listOf(
             addon,
             AddChoice(
@@ -530,12 +548,18 @@ private fun addChoices(tab: ManageTab): List<AddChoice> {
             ) { MediaExtensionsScreen(SourcesSection.PLUGINS, true) },
             mediaRepo,
             server,
+            yorin,
         )
     }
 }
 
 @Composable
-private fun AddRow(tab: ManageTab, onOpen: (VoyagerScreen) -> Unit, onAddServer: () -> Unit) {
+private fun AddRow(
+    tab: ManageTab,
+    onOpen: (VoyagerScreen) -> Unit,
+    onAddServer: () -> Unit,
+    onYorinServer: () -> Unit,
+) {
     Column(Modifier.padding(top = 14.dp)) {
         Text(
             stringResource(MR.strings.tvui_add_heading).uppercase(),
@@ -550,7 +574,7 @@ private fun AddRow(tab: ManageTab, onOpen: (VoyagerScreen) -> Unit, onAddServer:
         ) {
             items(addChoices(tab), key = { it.title.resourceId }) { choice ->
                 Card(
-                    onClick = { choice.open()?.let(onOpen) ?: onAddServer() },
+                    onClick = { choice.open()?.let(onOpen) ?: if (choice.yorin) onYorinServer() else onAddServer() },
                     modifier = Modifier.width(TvDimens.AddCardWidth).height(TvDimens.AddCardHeight),
                     shape = CardDefaults.shape(RoundedCornerShape(12.dp)),
                     colors = CardDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceVariant),

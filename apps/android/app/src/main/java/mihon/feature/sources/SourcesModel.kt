@@ -88,7 +88,25 @@ sealed interface AddState {
         val error: String? = null,
     ) : AddState
 
+    /** A CloudStream repository while the add-on that runs its extensions isn't installed. */
+    data class CloudStream(
+        val link: String,
+        val info: mihon.feature.media.cloudstream.CloudStreamRepoInfo,
+        val install: mihon.feature.media.cloudstream.CompanionInstall =
+            mihon.feature.media.cloudstream.CompanionInstall.IDLE,
+        val error: String? = null,
+    ) : AddState
+
     data class Server(val link: String, val kind: SourceLinkKind) : AddState
+
+    /** A Mihon or CloudStream repository while a Yorin server that can run it is connected. */
+    data class YorinRepo(
+        val link: String,
+        val servers: List<Pair<Long, String>>,
+        val busy: Boolean = false,
+        val error: String? = null,
+        val addedTo: String? = null,
+    ) : AddState
 }
 
 enum class AddonPart { STREAMS, CATALOGS, SUBTITLES, META }

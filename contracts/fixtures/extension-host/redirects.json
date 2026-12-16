@@ -1,0 +1,181 @@
+{
+  "about": "Redirects on repository fetches (indexes, extension lists) and APK downloads. Not for an extension's own HTTP: the host's HostHttp never follows redirects, its interceptor applies OkHttp's rules per extension.",
+  "maxRedirects": 5,
+  "rules": [
+    "301, 302, 303, 307 and 308 are redirects; every other status is the answer (done).",
+    "hop is the number of the redirect being considered, 1 for the first answer of the address asked for. Hops 1 to 5 are followed; the 6th is refused (tooManyRedirects).",
+    "Location is resolved against the address that answered (absolute, path or relative).",
+    "A redirect from https to http is refused (insecureRedirect); http to https and http to http are followed.",
+    "No Location, or one that is not http(s) after resolving, is refused (badRedirect).",
+    "Checks run in this order: done, badRedirect, tooManyRedirects, insecureRedirect."
+  ],
+  "cases": [
+    {
+      "name": "a 302 to another https host is followed",
+      "from": "https://example.org/owner/r/raw/main/index.pb",
+      "status": 302,
+      "location": "https://raw.example.org/owner/r/main/index.pb",
+      "hop": 1,
+      "expect": {
+        "follow": "https://raw.example.org/owner/r/main/index.pb"
+      }
+    },
+    {
+      "name": "301 is followed",
+      "from": "https://example.org/a",
+      "status": 301,
+      "location": "https://example.org/b",
+      "hop": 1,
+      "expect": {
+        "follow": "https://example.org/b"
+      }
+    },
+    {
+      "name": "303 is followed",
+      "from": "https://example.org/a",
+      "status": 303,
+      "location": "https://example.org/b",
+      "hop": 1,
+      "expect": {
+        "follow": "https://example.org/b"
+      }
+    },
+    {
+      "name": "307 is followed",
+      "from": "https://example.org/a",
+      "status": 307,
+      "location": "https://example.org/b",
+      "hop": 1,
+      "expect": {
+        "follow": "https://example.org/b"
+      }
+    },
+    {
+      "name": "308 is followed",
+      "from": "https://example.org/a",
+      "status": 308,
+      "location": "https://example.org/b",
+      "hop": 1,
+      "expect": {
+        "follow": "https://example.org/b"
+      }
+    },
+    {
+      "name": "an absolute path resolves against the address",
+      "from": "https://example.org/x/index.pb",
+      "status": 302,
+      "location": "/y/index.pb",
+      "hop": 1,
+      "expect": {
+        "follow": "https://example.org/y/index.pb"
+      }
+    },
+    {
+      "name": "a relative path resolves against the address",
+      "from": "https://example.org/x/z/index.pb",
+      "status": 302,
+      "location": "../y/index.pb",
+      "hop": 1,
+      "expect": {
+        "follow": "https://example.org/x/y/index.pb"
+      }
+    },
+    {
+      "name": "the fifth redirect is followed",
+      "from": "https://example.org/a",
+      "status": 302,
+      "location": "https://example.org/b",
+      "hop": 5,
+      "expect": {
+        "follow": "https://example.org/b"
+      }
+    },
+    {
+      "name": "a sixth redirect is refused",
+      "from": "https://example.org/a",
+      "status": 302,
+      "location": "https://example.org/b",
+      "hop": 6,
+      "expect": {
+        "error": "tooManyRedirects"
+      }
+    },
+    {
+      "name": "https to http is refused",
+      "from": "https://example.org/a",
+      "status": 302,
+      "location": "http://example.org/a",
+      "hop": 1,
+      "expect": {
+        "error": "insecureRedirect"
+      }
+    },
+    {
+      "name": "http to https is followed",
+      "from": "http://example.org/a",
+      "status": 301,
+      "location": "https://example.org/a",
+      "hop": 1,
+      "expect": {
+        "follow": "https://example.org/a"
+      }
+    },
+    {
+      "name": "http to http is followed",
+      "from": "http://example.org/a",
+      "status": 302,
+      "location": "http://example.org/b",
+      "hop": 1,
+      "expect": {
+        "follow": "http://example.org/b"
+      }
+    },
+    {
+      "name": "a redirect without Location is refused",
+      "from": "https://example.org/a",
+      "status": 302,
+      "hop": 1,
+      "expect": {
+        "error": "badRedirect"
+      }
+    },
+    {
+      "name": "a Location that is not http(s) is refused",
+      "from": "https://example.org/a",
+      "status": 302,
+      "location": "ftp://example.org/a",
+      "hop": 1,
+      "expect": {
+        "error": "badRedirect"
+      }
+    },
+    {
+      "name": "200 is no redirect",
+      "from": "https://example.org/a",
+      "status": 200,
+      "hop": 1,
+      "expect": {
+        "done": true
+      }
+    },
+    {
+      "name": "304 is no redirect",
+      "from": "https://example.org/a",
+      "status": 304,
+      "location": "https://example.org/b",
+      "hop": 1,
+      "expect": {
+        "done": true
+      }
+    },
+    {
+      "name": "404 is no redirect",
+      "from": "https://example.org/a",
+      "status": 404,
+      "hop": 1,
+      "expect": {
+        "done": true
+      }
+    }
+  ]
+}

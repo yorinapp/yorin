@@ -79,6 +79,7 @@ import mihon.feature.media.discover.CatalogSort
 import mihon.feature.media.discover.DiscoverPreferences
 import mihon.feature.media.discover.Loadable
 import mihon.feature.media.discover.ui.DiscoverGridScreen
+import mihon.feature.media.discover.ui.openCatalogTitle
 import mihon.feature.media.runtime.MediaItem
 import mihon.feature.media.runtime.MediaSourceManager
 import mihon.feature.media.stremio.StremioAddonManager
@@ -675,14 +676,7 @@ private fun popularCards(
             is Loadable.Ready -> anime.value.map { media ->
                 val name = AniListAnimeProvider.displayTitle(media, popular.englishTitles)
                 SearchCard("popular-anilist-${media.id}", name, media.cover, catalogFacts(media)) {
-                    navigator.push(
-                        MediaDetailScreen(
-                            MediaSources.ANILIST_ID,
-                            AniListAnimeProvider.url(media.id.toLong()),
-                            name,
-                            media.cover,
-                        ),
-                    )
+                    navigator.openCatalogTitle(media, popular.englishTitles)
                 }
             }.ifEmpty { return@mapNotNull null }
             is Loadable.Failed -> return@mapNotNull null
@@ -748,14 +742,7 @@ private fun searchCards(
     val anime = state.catalog.orEmpty().takeIf { SearchSection.ANIME in kinds }.orEmpty().map { media ->
         val title = AniListAnimeProvider.displayTitle(media, state.englishTitles)
         SearchCard("anilist-${media.id}", title, media.cover, catalogFacts(media)) {
-            navigator.push(
-                MediaDetailScreen(
-                    MediaSources.ANILIST_ID,
-                    AniListAnimeProvider.url(media.id.toLong()),
-                    title,
-                    media.cover,
-                ),
-            )
+            navigator.openCatalogTitle(media, state.englishTitles)
         }
     }
     val mangaCards = manga.orEmpty().values.filterIsInstance<SearchItemResult.Success>()
@@ -840,14 +827,7 @@ private fun CatalogRow(
                     cover = media.cover,
                     subtitle = catalogFacts(media),
                     onClick = {
-                        navigator.push(
-                            MediaDetailScreen(
-                                MediaSources.ANILIST_ID,
-                                AniListAnimeProvider.url(media.id.toLong()),
-                                title,
-                                media.cover,
-                            ),
-                        )
+                        navigator.openCatalogTitle(media, english)
                     },
                 )
             }

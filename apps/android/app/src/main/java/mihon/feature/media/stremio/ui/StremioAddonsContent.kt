@@ -207,13 +207,23 @@ private fun AddonRow(
                 HealthDot(status, Modifier.padding(start = 6.dp))
             }
             Text(
-                text = if (addon.needsSetup) {
+                text = if (addon.paused) {
+                    stringResource(MR.strings.cs_paused)
+                } else if (addon.managed) {
+                    stringResource(MR.strings.cs_via_addon)
+                } else if (addon.needsSetup) {
                     stringResource(MR.strings.stremio_needs_setup)
                 } else {
                     resourceSummary(addon)
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = if (addon.needsSetup) IosColors.Orange else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (addon.needsSetup ||
+                    addon.paused
+                ) {
+                    IosColors.Orange
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

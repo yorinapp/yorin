@@ -56,6 +56,7 @@ import eu.kanade.tachiyomi.util.system.openInBrowser
 import mihon.app.di.appGraph
 import mihon.feature.managesources.ManageSourcesViewModel
 import mihon.feature.managesources.ManagedItem
+import mihon.feature.media.cloudstream.ui.CloudStreamBadge
 import mihon.feature.media.servers.ConnectedServersSection
 import mihon.feature.media.servers.ServerScope
 import mihon.feature.media.stremio.ui.StremioAddonScreen
@@ -518,7 +519,7 @@ private fun EntryRow(
             val line = entry.subtitle.takeIf { entry.tag != null }
                 ?: LocaleHelper.getSourceDisplayName(entry.lang, context).takeIf { entry.lang.isNotEmpty() }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                entry.tag?.let { Tag(it) }
+                if (entry.cloudStream) CloudStreamBadge() else entry.tag?.let { Tag(it) }
                 if (line != null) {
                     Text(
                         line,

@@ -37,4 +37,10 @@ class SourcesGroupingTest {
         items.first() shouldBe SourceUiModel.Header("suwayomi:pc", server = "pc")
         items.drop(1).map { (it as SourceUiModel.Item).source.id } shouldBe listOf(1L, 2L)
     }
+
+    @Test
+    fun `a server's header says when it is away`() {
+        val items = SourcesViewModel.toSourceUiModels(listOf(source(1, "en")), paused = { true }) { "pc" }
+        items.first() shouldBe SourceUiModel.Header("suwayomi:pc", server = "pc", paused = true)
+    }
 }

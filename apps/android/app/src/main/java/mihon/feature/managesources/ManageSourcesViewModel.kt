@@ -32,6 +32,8 @@ import mihon.domain.extension.model.ExtensionStore
 import mihon.feature.jssources.JsExtensionManager
 import mihon.feature.media.aniyomi.AniyomiExtension
 import mihon.feature.media.aniyomi.AniyomiExtensionManager
+import mihon.feature.media.cloudstream.CloudStreamCompanion
+import mihon.feature.media.cloudstream.CloudStreamRepo
 import mihon.feature.media.jellyfin.JellyfinServers
 import mihon.feature.media.jellyfin.ServerRecord
 import mihon.feature.media.nuvio.NuvioPlugins
@@ -55,6 +57,9 @@ import mihon.feature.sources.SourceKind
 import mihon.feature.suwayomi.SuwayomiServerRecord
 import mihon.feature.suwayomi.SuwayomiServers
 import mihon.feature.suwayomi.SuwayomiSource
+import mihon.feature.yorinserver.YorinServerConnections
+import mihon.feature.yorinserver.YorinServerRecord
+import mihon.feature.yorinserver.YorinServerRules
 import shiori.domain.media.model.MediaSourceRepo
 import shiori.domain.media.repository.MediaRepository
 import shiori.domain.novel.model.NovelSourceRepo
@@ -77,9 +82,11 @@ class ManageSourcesViewModel(
     private val stremioManager: StremioAddonManager,
     private val aniyomi: AniyomiExtensionManager,
     private val plugins: NuvioPlugins,
+    private val cloudStream: CloudStreamCompanion,
     private val mediaServers: JellyfinServers,
     private val shares: Shares,
     private val suwayomiServers: SuwayomiServers,
+    private val yorinServers: YorinServerConnections,
     private val novels: NovelSourceManager,
     private val novelRepos: NovelSourceRepoRepository,
     private val opds: OpdsServers,
@@ -143,8 +150,9 @@ class ManageSourcesViewModel(
         shares.shares,
         suwayomiServers.servers,
         suwayomiServers.sources,
-    ) { media, folders, suwayomi, suwayomiSources ->
-        serverRows(media, folders, suwayomi, suwayomiSources)
+        yorinServers.servers,
+    ) { media, folders, suwayomi, suwayomiSources, yorin ->
+        serverRows(media, folders, suwayomi, suwayomiSources, yorin)
     }
 
     private class NovelScan(val plugins: List<InstalledNovelPlugin>, val repos: List<NovelSourceRepo>)
@@ -166,7 +174,9 @@ class ManageSourcesViewModel(
         mangaItems,
         mediaItems,
         animeItems,
-        combine(serverItems, novelItems) { servers, novel -> servers + novel },
+        combine(serverItems, novelItems, cloudStream.state) { servers, novel, cloud ->
+            servers + novel + cloudStreamRows(cloud.repos)
+        },
         ui,
     ) { manga, media, anime, servers, ui ->
         val items = manga.orEmpty() + media.orEmpty() + anime + servers
@@ -256,10 +266,12 @@ class ManageSourcesViewModel(
             is ManagedRef.JsExtension -> jsManager.uninstall(ref.pkg)
             is ManagedRef.MediaSource -> mediaManager.uninstall(ref.sourceId)
             is ManagedRef.PluginRepo -> plugins.remove(ref.url)
+            is ManagedRef.CloudStreamRepo -> cloudStream.removeRepository(ref.url)
             is ManagedRef.AniyomiExtension -> aniyomi.uninstall(ref.pkgName)
             is ManagedRef.MediaServer -> mediaServers.remove(ref.sourceId)
             is ManagedRef.Share -> shares.remove(ref.sourceId)
             is ManagedRef.SuwayomiServer -> suwayomiServers.remove(ref.serverId)
+            is ManagedRef.YorinServer -> yorinServers.disconnect(ref.serverId)
             is ManagedRef.StremioAddon ->
                 stremioManager.addons.value
                     ?.firstOrNull { it.key == ref.addonKey }
@@ -487,6 +499,21 @@ class ManageSourcesViewModel(
             }
     }
 
+    private fun cloudStreamRows(repos: List<CloudStreamRepo>): List<ManagedItem> = repos.map { repo ->
+        val anime = repo.extensions.any { e -> e.tvTypes.any { it.equals("Anime", true) || it.equals("OVA", true) } }
+        ManagedItem(
+            ref = ManagedRef.CloudStreamRepo(repo.url),
+            title = repo.name.ifBlank { repo.url },
+            section = ManageSection.REPOSITORIES,
+            tabs = if (anime) setOf(ManageTab.MOVIES_TV, ManageTab.ANIME) else setOf(ManageTab.MOVIES_TV),
+            subtitle = listOf(
+                context.stringResource(MR.strings.cs_badge),
+                context.pluralStringResource(MR.plurals.cs_extensions, repo.extensions.size, repo.extensions.size),
+                repo.url,
+            ).joinToString(" · "),
+        )
+    }
+
     private fun pluginRows(repos: List<PluginRepoView>): List<ManagedItem> = repos.map { repo ->
         ManagedItem(
             ref = ManagedRef.PluginRepo(repo.url),
@@ -506,6 +533,7 @@ class ManageSourcesViewModel(
         folders: List<ShareRecord>,
         suwayomi: List<SuwayomiServerRecord>,
         suwayomiSources: List<SuwayomiSource>,
+        yorin: List<YorinServerRecord>,
     ): List<ManagedItem> {
         val video = setOf(ManageTab.ANIME, ManageTab.MOVIES_TV)
         return media.map {
@@ -535,6 +563,25 @@ class ManageSourcesViewModel(
                 tabs = setOf(ManageTab.MANGA),
                 subtitle = record.subtitle,
                 sourceIds = suwayomiSources.filter { it.serverId == record.serverId }.mapTo(HashSet()) { it.id },
+            )
+        } + yorin.map { record ->
+            val suwayomiId = YorinServerRules.Urls(record.baseUrl, "").suwayomiServerId
+            ManagedItem(
+                ref = ManagedRef.YorinServer(record.serverId),
+                title = record.name,
+                section = ManageSection.SERVERS,
+                tabs = buildSet {
+                    if (record.engines.isEmpty() || record.engines.any { it != YorinServerRules.CLOUDSTREAM }) {
+                        add(ManageTab.MANGA)
+                    }
+                    if (record.engines.isEmpty() || YorinServerRules.CLOUDSTREAM in record.engines) {
+                        add(ManageTab.ANIME)
+                        add(ManageTab.MOVIES_TV)
+                    }
+                },
+                subtitle = record.subtitle,
+                sourceIds = record.mihonSources.mapNotNullTo(HashSet()) { it.id.toLongOrNull() } +
+                    suwayomiSources.filter { it.serverId == suwayomiId }.map { it.id },
             )
         }
     }

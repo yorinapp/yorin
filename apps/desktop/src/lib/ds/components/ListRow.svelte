@@ -85,6 +85,7 @@
   }
   .sub {
     font-size: 12px;
+    white-space: pre-line;
     color: var(--color-text-2);
   }
   .trail {

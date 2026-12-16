@@ -1,0 +1,340 @@
+{
+  "about": "Reading a repository end to end: the address the user added, what each address answers, and the store with its extensions' packages. Synthetic addresses; `file` is in index-v2/.",
+  "rules": [
+    "Every fetch (indexes, lists, and APK downloads too) follows redirects.json: up to 5 redirects, never from https to http.",
+    "The store's indexUrl is the address asked for (after index_v2 and legacy hops), not where its redirects ended.",
+    "index.min.json leads to repo.json next to it; a repo.json with index_v2 is replaced by that store, so index_v2 wins over index.min.json. Without index_v2 the legacy JSON list stays the store's list.",
+    "Bodies are read by repo-index.json and repo-index-v2.json; packages are the extensions in list order.",
+    "Errors: tooManyRedirects, insecureRedirect, badRedirect (no usable Location), http (an answer outside 200-299 that is not a followed redirect), badRepository (a body that is no index, or more than 5 index hops)."
+  ],
+  "responses": "Map of address to {status, body?, file?, location?}. An address not in the map answers 404.",
+  "cases": [
+    {
+      "name": "index.min.json that is a stub: repo.json's index_v2 wins over the list",
+      "url": "https://example.org/repo/index.min.json",
+      "responses": {
+        "https://example.org/repo/index.min.json": {
+          "status": 200,
+          "body": "[{\"name\":\"Tachiyomi: Outdated App\",\"pkg\":\"org.example.extension.all.outdatedapp\",\"apk\":\"example-all.outdatedapp-v1.4.1.apk\",\"lang\":\"all\",\"code\":1,\"version\":\"1.4.1\",\"nsfw\":0,\"sources\":[{\"name\":\"Outdated App\",\"lang\":\"all\",\"id\":\"1\",\"baseUrl\":\"https://example.org\"}]},{\"name\":\"Tachiyomi: Update to a newer app\",\"pkg\":\"org.example.extension.all.updateapp\",\"apk\":\"example-all.updateapp-v1.4.1.apk\",\"lang\":\"all\",\"code\":1,\"version\":\"1.4.1\",\"nsfw\":0,\"sources\":[{\"name\":\"Update to a newer app\",\"lang\":\"all\",\"id\":\"2\",\"baseUrl\":\"https://example.org\"}]}]"
+        },
+        "https://example.org/repo/repo.json": {
+          "status": 200,
+          "body": "{\"index_v2\":\"https://example.org/repo/index.pb\",\"meta\":{\"name\":\"Example Repo\",\"shortName\":\"EX\",\"website\":\"https://example.org\",\"signingKeyFingerprint\":\"3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c\"}}"
+        },
+        "https://example.org/repo/index.pb": {
+          "status": 200,
+          "file": "index.pb"
+        }
+      },
+      "expect": {
+        "store": {
+          "indexUrl": "https://example.org/repo/index.pb",
+          "name": "Example Store",
+          "isLegacy": false,
+          "extensionListUrl": null
+        },
+        "packages": [
+          "org.example.store.examplesource",
+          "org.example.store.examplecomics",
+          "org.example.store.examplemixed",
+          "org.example.store.exampleunspecified"
+        ]
+      }
+    },
+    {
+      "name": "repo.json with index_v2 reads the protobuf store",
+      "url": "https://example.org/repo/repo.json",
+      "responses": {
+        "https://example.org/repo/repo.json": {
+          "status": 200,
+          "body": "{\"index_v2\":\"https://example.org/repo/index.pb\",\"meta\":{\"name\":\"Example Repo\",\"shortName\":\"EX\",\"website\":\"https://example.org\",\"signingKeyFingerprint\":\"3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c\"}}"
+        },
+        "https://example.org/repo/index.pb": {
+          "status": 200,
+          "file": "index.pb"
+        }
+      },
+      "expect": {
+        "store": {
+          "indexUrl": "https://example.org/repo/index.pb",
+          "name": "Example Store",
+          "isLegacy": false,
+          "extensionListUrl": null
+        },
+        "packages": [
+          "org.example.store.examplesource",
+          "org.example.store.examplecomics",
+          "org.example.store.examplemixed",
+          "org.example.store.exampleunspecified"
+        ]
+      }
+    },
+    {
+      "name": "index.pb pasted directly",
+      "url": "https://example.org/repo/index.pb",
+      "responses": {
+        "https://example.org/repo/index.pb": {
+          "status": 200,
+          "file": "index.pb"
+        }
+      },
+      "expect": {
+        "store": {
+          "indexUrl": "https://example.org/repo/index.pb",
+          "name": "Example Store",
+          "isLegacy": false,
+          "extensionListUrl": null
+        },
+        "packages": [
+          "org.example.store.examplesource",
+          "org.example.store.examplecomics",
+          "org.example.store.examplemixed",
+          "org.example.store.exampleunspecified"
+        ]
+      }
+    },
+    {
+      "name": "an old repository without index_v2 keeps the JSON list (by repo.json)",
+      "url": "https://example.org/old/repo.json",
+      "responses": {
+        "https://example.org/old/repo.json": {
+          "status": 200,
+          "body": "{\"meta\":{\"name\":\"Example Repo\",\"shortName\":\"EX\",\"website\":\"https://example.org\",\"signingKeyFingerprint\":\"3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c\"}}"
+        },
+        "https://example.org/old/index.min.json": {
+          "status": 200,
+          "body": "[{\"name\":\"Tachiyomi: Example Source\",\"pkg\":\"org.example.extension.en.examplesource\",\"apk\":\"example-en.examplesource-v1.4.12.apk\",\"lang\":\"en\",\"code\":12,\"version\":\"1.4.12\",\"nsfw\":0,\"sources\":[{\"name\":\"Example Source\",\"lang\":\"en\",\"id\":\"6628183722287643656\",\"baseUrl\":\"https://example.org/source\"}]},{\"name\":\"Tachiyomi: Example Comics\",\"pkg\":\"org.example.extension.all.examplecomics\",\"apk\":\"example-all.examplecomics-v1.6.3.apk\",\"lang\":\"all\",\"code\":3,\"version\":\"1.6.3\",\"nsfw\":1,\"hasReadme\":0,\"hasChangelog\":0,\"sources\":[{\"name\":\"Example Comics\",\"lang\":\"en\",\"id\":7739332824941461370,\"baseUrl\":\"https://example.org/comics\"},{\"name\":\"Example Comics\",\"lang\":\"es\",\"id\":6669664257669765521,\"baseUrl\":\"https://example.org/comics/es\"}]}]"
+        }
+      },
+      "expect": {
+        "store": {
+          "indexUrl": "https://example.org/old/repo.json",
+          "name": "Example Repo",
+          "isLegacy": true,
+          "extensionListUrl": null
+        },
+        "packages": [
+          "org.example.extension.en.examplesource",
+          "org.example.extension.all.examplecomics"
+        ]
+      }
+    },
+    {
+      "name": "an old repository without index_v2 keeps the JSON list (by index.min.json)",
+      "url": "https://example.org/old/index.min.json",
+      "responses": {
+        "https://example.org/old/index.min.json": {
+          "status": 200,
+          "body": "[{\"name\":\"Tachiyomi: Example Source\",\"pkg\":\"org.example.extension.en.examplesource\",\"apk\":\"example-en.examplesource-v1.4.12.apk\",\"lang\":\"en\",\"code\":12,\"version\":\"1.4.12\",\"nsfw\":0,\"sources\":[{\"name\":\"Example Source\",\"lang\":\"en\",\"id\":\"6628183722287643656\",\"baseUrl\":\"https://example.org/source\"}]},{\"name\":\"Tachiyomi: Example Comics\",\"pkg\":\"org.example.extension.all.examplecomics\",\"apk\":\"example-all.examplecomics-v1.6.3.apk\",\"lang\":\"all\",\"code\":3,\"version\":\"1.6.3\",\"nsfw\":1,\"hasReadme\":0,\"hasChangelog\":0,\"sources\":[{\"name\":\"Example Comics\",\"lang\":\"en\",\"id\":7739332824941461370,\"baseUrl\":\"https://example.org/comics\"},{\"name\":\"Example Comics\",\"lang\":\"es\",\"id\":6669664257669765521,\"baseUrl\":\"https://example.org/comics/es\"}]}]"
+        },
+        "https://example.org/old/repo.json": {
+          "status": 200,
+          "body": "{\"meta\":{\"name\":\"Example Repo\",\"shortName\":\"EX\",\"website\":\"https://example.org\",\"signingKeyFingerprint\":\"3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c\"}}"
+        }
+      },
+      "expect": {
+        "store": {
+          "indexUrl": "https://example.org/old/repo.json",
+          "name": "Example Repo",
+          "isLegacy": true,
+          "extensionListUrl": null
+        },
+        "packages": [
+          "org.example.extension.en.examplesource",
+          "org.example.extension.all.examplecomics"
+        ]
+      }
+    },
+    {
+      "name": "a protobuf store whose list is elsewhere, in protobuf at a .json address",
+      "url": "https://example.org/store/index.pb",
+      "responses": {
+        "https://example.org/store/index.pb": {
+          "status": 200,
+          "file": "store-remote.pb"
+        },
+        "https://example.org/store/extensions.json": {
+          "status": 200,
+          "file": "extensions.pb"
+        }
+      },
+      "expect": {
+        "store": {
+          "indexUrl": "https://example.org/store/index.pb",
+          "name": "Example Remote Store",
+          "isLegacy": false,
+          "extensionListUrl": "https://example.org/store/extensions.json"
+        },
+        "packages": [
+          "org.example.store.examplesource"
+        ]
+      }
+    },
+    {
+      "name": "a code-hosting /raw/ link redirects to another https host: followed; the store keeps the pasted address",
+      "url": "https://example.org/owner/extensions/raw/main/index.pb",
+      "responses": {
+        "https://example.org/owner/extensions/raw/main/index.pb": {
+          "status": 302,
+          "location": "https://raw.example.org/owner/extensions/main/index.pb"
+        },
+        "https://raw.example.org/owner/extensions/main/index.pb": {
+          "status": 200,
+          "file": "index.pb"
+        }
+      },
+      "expect": {
+        "store": {
+          "indexUrl": "https://example.org/owner/extensions/raw/main/index.pb",
+          "name": "Example Store",
+          "isLegacy": false,
+          "extensionListUrl": null
+        },
+        "packages": [
+          "org.example.store.examplesource",
+          "org.example.store.examplecomics",
+          "org.example.store.examplemixed",
+          "org.example.store.exampleunspecified"
+        ]
+      }
+    },
+    {
+      "name": "a relative Location resolves against the address",
+      "url": "https://example.org/moved/index.pb",
+      "responses": {
+        "https://example.org/moved/index.pb": {
+          "status": 301,
+          "location": "../repo/index.pb"
+        },
+        "https://example.org/repo/index.pb": {
+          "status": 200,
+          "file": "index.pb"
+        }
+      },
+      "expect": {
+        "store": {
+          "indexUrl": "https://example.org/moved/index.pb",
+          "name": "Example Store",
+          "isLegacy": false,
+          "extensionListUrl": null
+        },
+        "packages": [
+          "org.example.store.examplesource",
+          "org.example.store.examplecomics",
+          "org.example.store.examplemixed",
+          "org.example.store.exampleunspecified"
+        ]
+      }
+    },
+    {
+      "name": "five redirects are followed",
+      "url": "https://example.org/hop/0",
+      "responses": {
+        "https://example.org/hop/0": {
+          "status": 302,
+          "location": "https://example.org/hop/1"
+        },
+        "https://example.org/hop/1": {
+          "status": 302,
+          "location": "https://example.org/hop/2"
+        },
+        "https://example.org/hop/2": {
+          "status": 302,
+          "location": "https://example.org/hop/3"
+        },
+        "https://example.org/hop/3": {
+          "status": 302,
+          "location": "https://example.org/hop/4"
+        },
+        "https://example.org/hop/4": {
+          "status": 302,
+          "location": "https://example.org/hop/5"
+        },
+        "https://example.org/hop/5": {
+          "status": 200,
+          "file": "index.pb"
+        }
+      },
+      "expect": {
+        "store": {
+          "indexUrl": "https://example.org/hop/0",
+          "name": "Example Store",
+          "isLegacy": false,
+          "extensionListUrl": null
+        },
+        "packages": [
+          "org.example.store.examplesource",
+          "org.example.store.examplecomics",
+          "org.example.store.examplemixed",
+          "org.example.store.exampleunspecified"
+        ]
+      }
+    },
+    {
+      "name": "a sixth redirect is refused",
+      "url": "https://example.org/hop/0",
+      "responses": {
+        "https://example.org/hop/0": {
+          "status": 302,
+          "location": "https://example.org/hop/1"
+        },
+        "https://example.org/hop/1": {
+          "status": 302,
+          "location": "https://example.org/hop/2"
+        },
+        "https://example.org/hop/2": {
+          "status": 302,
+          "location": "https://example.org/hop/3"
+        },
+        "https://example.org/hop/3": {
+          "status": 302,
+          "location": "https://example.org/hop/4"
+        },
+        "https://example.org/hop/4": {
+          "status": 302,
+          "location": "https://example.org/hop/5"
+        },
+        "https://example.org/hop/5": {
+          "status": 302,
+          "location": "https://example.org/hop/6"
+        },
+        "https://example.org/hop/6": {
+          "status": 200,
+          "file": "index.pb"
+        }
+      },
+      "expect": {
+        "error": "tooManyRedirects"
+      }
+    },
+    {
+      "name": "a redirect from https to http is refused",
+      "url": "https://example.org/repo/index.pb",
+      "responses": {
+        "https://example.org/repo/index.pb": {
+          "status": 302,
+          "location": "http://example.org/repo/index.pb"
+        },
+        "http://example.org/repo/index.pb": {
+          "status": 200,
+          "file": "index.pb"
+        }
+      },
+      "expect": {
+        "error": "insecureRedirect"
+      }
+    },
+    {
+      "name": "an error status is an error",
+      "url": "https://example.org/gone/index.pb",
+      "responses": {
+        "https://example.org/gone/index.pb": {
+          "status": 404
+        }
+      },
+      "expect": {
+        "error": "http"
+      }
+    }
+  ]
+}

@@ -1,0 +1,1473 @@
+{
+  "about": "Stremio datastoreGet libraryItem results, one item per case, classified and mapped. See README.md.",
+  "rules": [
+    "Checks in this order; the first that applies decides. malformed: not an object, _id or type not a non-empty string, or _mtime missing or not an ISO date. otherType: type is \"other\". removed: removed is true and temp is false. unknownId: _id is neither tt followed by digits only nor kitsu: followed by digits only. unsupportedType: type is neither movie nor series. Otherwise the item is in the library when removed is false (temp does not matter), and history when removed and temp are both true; history with no progress (timesWatched 0, flaggedWatched 0, timeOffset 0 and an empty or missing watched) is skipped as noProgress.",
+    "kind: movie or series for tt ids (from type); anime for kitsu ids, whatever the type. stremioUrl is type/_id for tt ids and null for kitsu ids (they go through the Kitsu mapping, kitsuId the number).",
+    "title: name trimmed, else _id. year: a number as is, or the first four digits of a string (\"2018–2021\" is 2018), else null. poster: a non-empty string, else null.",
+    "Times are milliseconds since 1970 (UTC). addedAt: _ctime, or _mtime when _ctime is null, missing or not a date. lastWatched: state.lastWatched or null.",
+    "watched: for type movie, timesWatched > 0 or flaggedWatched == 1; null for series. watchedField: for type series, state.watched when it is a non-empty string, else null (decoded with watched-bitfield.json against the series' videos); null for movies.",
+    "resume: {videoId: state.video_id, positionMs: timeOffset, durationMs: duration, or null when 0} when timeOffset > 0 and video_id is a non-empty string; else null.",
+    "A missing state counts as all zeros and nulls. logo, background, posterShape, timeWatched, overallTimeWatched, noNotif, state.season, state.episode and behaviorHints are read but not used.",
+    "summary counts the cases: classes, skip reasons, kinds of the mapped entries and how many have a resume point (the preview's numbers)."
+  ],
+  "cases": [
+    {
+      "name": "movie in the library, watched once",
+      "item": {
+        "_id": "tt9000101",
+        "name": "Example Movie One",
+        "type": "movie",
+        "poster": "https://img.example.org/poster/tt9000101.jpg",
+        "posterShape": "poster",
+        "removed": false,
+        "temp": false,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": "2019",
+        "logo": "https://img.example.org/logo/tt9000101.png",
+        "background": "https://img.example.org/background/tt9000101.jpg",
+        "state": {
+          "lastWatched": "2026-03-05T21:30:00.000Z",
+          "timeWatched": 6000000,
+          "timeOffset": 0,
+          "overallTimeWatched": 6000000,
+          "timesWatched": 1,
+          "flaggedWatched": 0,
+          "duration": 6000000,
+          "video_id": "tt9000101",
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "library",
+        "entry": {
+          "kind": "movie",
+          "stremioType": "movie",
+          "imdbId": "tt9000101",
+          "kitsuId": null,
+          "stremioUrl": "movie/tt9000101",
+          "title": "Example Movie One",
+          "year": 2019,
+          "poster": "https://img.example.org/poster/tt9000101.jpg",
+          "addedAt": 1772359200000,
+          "mtime": 1772746200000,
+          "lastWatched": 1772746200000,
+          "watched": true,
+          "watchedField": null,
+          "resume": null
+        }
+      }
+    },
+    {
+      "name": "movie flagged watched without a play",
+      "item": {
+        "_id": "tt9000102",
+        "name": "Example Movie Two",
+        "type": "movie",
+        "poster": "https://img.example.org/poster/tt9000102.jpg",
+        "posterShape": "poster",
+        "removed": false,
+        "temp": false,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": "2020",
+        "logo": "https://img.example.org/logo/tt9000102.png",
+        "background": "https://img.example.org/background/tt9000102.jpg",
+        "state": {
+          "lastWatched": null,
+          "timeWatched": 0,
+          "timeOffset": 0,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 1,
+          "duration": 0,
+          "video_id": null,
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "library",
+        "entry": {
+          "kind": "movie",
+          "stremioType": "movie",
+          "imdbId": "tt9000102",
+          "kitsuId": null,
+          "stremioUrl": "movie/tt9000102",
+          "title": "Example Movie Two",
+          "year": 2020,
+          "poster": "https://img.example.org/poster/tt9000102.jpg",
+          "addedAt": 1772359200000,
+          "mtime": 1772746200000,
+          "lastWatched": null,
+          "watched": true,
+          "watchedField": null,
+          "resume": null
+        }
+      }
+    },
+    {
+      "name": "movie in progress: resume point",
+      "item": {
+        "_id": "tt9000103",
+        "name": "Example Movie Three",
+        "type": "movie",
+        "poster": "https://img.example.org/poster/tt9000103.jpg",
+        "posterShape": "poster",
+        "removed": false,
+        "temp": false,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-04-02T20:15:00.000Z",
+        "year": "2021",
+        "logo": "https://img.example.org/logo/tt9000103.png",
+        "background": "https://img.example.org/background/tt9000103.jpg",
+        "state": {
+          "lastWatched": "2026-04-02T20:15:00.000Z",
+          "timeWatched": 2400000,
+          "timeOffset": 2400000,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 7200000,
+          "video_id": "tt9000103",
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "library",
+        "entry": {
+          "kind": "movie",
+          "stremioType": "movie",
+          "imdbId": "tt9000103",
+          "kitsuId": null,
+          "stremioUrl": "movie/tt9000103",
+          "title": "Example Movie Three",
+          "year": 2021,
+          "poster": "https://img.example.org/poster/tt9000103.jpg",
+          "addedAt": 1772359200000,
+          "mtime": 1775160900000,
+          "lastWatched": 1775160900000,
+          "watched": false,
+          "watchedField": null,
+          "resume": {
+            "videoId": "tt9000103",
+            "positionMs": 2400000,
+            "durationMs": 7200000
+          }
+        }
+      }
+    },
+    {
+      "name": "movie with timeOffset 0: no resume, not watched",
+      "item": {
+        "_id": "tt9000104",
+        "name": "Example Movie Four",
+        "type": "movie",
+        "poster": "https://img.example.org/poster/tt9000104.jpg",
+        "posterShape": "poster",
+        "removed": false,
+        "temp": false,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": "2022",
+        "logo": "https://img.example.org/logo/tt9000104.png",
+        "background": "https://img.example.org/background/tt9000104.jpg",
+        "state": {
+          "lastWatched": null,
+          "timeWatched": 0,
+          "timeOffset": 0,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 5400000,
+          "video_id": "tt9000104",
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "library",
+        "entry": {
+          "kind": "movie",
+          "stremioType": "movie",
+          "imdbId": "tt9000104",
+          "kitsuId": null,
+          "stremioUrl": "movie/tt9000104",
+          "title": "Example Movie Four",
+          "year": 2022,
+          "poster": "https://img.example.org/poster/tt9000104.jpg",
+          "addedAt": 1772359200000,
+          "mtime": 1772746200000,
+          "lastWatched": null,
+          "watched": false,
+          "watchedField": null,
+          "resume": null
+        }
+      }
+    },
+    {
+      "name": "series in the library with watched episodes and a resume point (state.season/episode are informational)",
+      "item": {
+        "_id": "tt9000105",
+        "name": "Example Show Five",
+        "type": "series",
+        "poster": "https://img.example.org/poster/tt9000105.jpg",
+        "posterShape": "poster",
+        "removed": false,
+        "temp": false,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-05-10T18:00:00.000Z",
+        "year": "2024",
+        "logo": "https://img.example.org/logo/tt9000105.png",
+        "background": "https://img.example.org/background/tt9000105.jpg",
+        "state": {
+          "lastWatched": "2026-05-10T18:00:00.000Z",
+          "timeWatched": 0,
+          "timeOffset": 600000,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 2700000,
+          "video_id": "tt9000105:1:4",
+          "watched": "tt9000105:1:3:3:eJxjBwAACAAI",
+          "noNotif": false,
+          "season": 1,
+          "episode": 4
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "library",
+        "entry": {
+          "kind": "series",
+          "stremioType": "series",
+          "imdbId": "tt9000105",
+          "kitsuId": null,
+          "stremioUrl": "series/tt9000105",
+          "title": "Example Show Five",
+          "year": 2024,
+          "poster": "https://img.example.org/poster/tt9000105.jpg",
+          "addedAt": 1772359200000,
+          "mtime": 1778436000000,
+          "lastWatched": 1778436000000,
+          "watched": null,
+          "watchedField": "tt9000105:1:3:3:eJxjBwAACAAI",
+          "resume": {
+            "videoId": "tt9000105:1:4",
+            "positionMs": 600000,
+            "durationMs": 2700000
+          }
+        }
+      }
+    },
+    {
+      "name": "_ctime null: added at _mtime; year range gives its first year",
+      "item": {
+        "_id": "tt9000106",
+        "name": "Example Show Six",
+        "type": "series",
+        "poster": "https://img.example.org/poster/tt9000106.jpg",
+        "posterShape": "poster",
+        "removed": false,
+        "temp": false,
+        "_ctime": null,
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": "2018–2021",
+        "logo": "https://img.example.org/logo/tt9000106.png",
+        "background": "https://img.example.org/background/tt9000106.jpg",
+        "state": {
+          "lastWatched": null,
+          "timeWatched": 0,
+          "timeOffset": 0,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 0,
+          "video_id": null,
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "library",
+        "entry": {
+          "kind": "series",
+          "stremioType": "series",
+          "imdbId": "tt9000106",
+          "kitsuId": null,
+          "stremioUrl": "series/tt9000106",
+          "title": "Example Show Six",
+          "year": 2018,
+          "poster": "https://img.example.org/poster/tt9000106.jpg",
+          "addedAt": 1772746200000,
+          "mtime": 1772746200000,
+          "lastWatched": null,
+          "watched": null,
+          "watchedField": null,
+          "resume": null
+        }
+      }
+    },
+    {
+      "name": "_ctime missing: added at _mtime; year open range",
+      "item": {
+        "_id": "tt9000107",
+        "name": "Example Show Seven",
+        "type": "series",
+        "poster": "https://img.example.org/poster/tt9000107.jpg",
+        "posterShape": "poster",
+        "removed": false,
+        "temp": false,
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": "2023–",
+        "logo": "https://img.example.org/logo/tt9000107.png",
+        "background": "https://img.example.org/background/tt9000107.jpg",
+        "state": {
+          "lastWatched": null,
+          "timeWatched": 0,
+          "timeOffset": 0,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 0,
+          "video_id": null,
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "library",
+        "entry": {
+          "kind": "series",
+          "stremioType": "series",
+          "imdbId": "tt9000107",
+          "kitsuId": null,
+          "stremioUrl": "series/tt9000107",
+          "title": "Example Show Seven",
+          "year": 2023,
+          "poster": "https://img.example.org/poster/tt9000107.jpg",
+          "addedAt": 1772746200000,
+          "mtime": 1772746200000,
+          "lastWatched": null,
+          "watched": null,
+          "watchedField": null,
+          "resume": null
+        }
+      }
+    },
+    {
+      "name": "_ctime not a date: added at _mtime; year as a number",
+      "item": {
+        "_id": "tt9000108",
+        "name": "Example Movie Eight",
+        "type": "movie",
+        "poster": "https://img.example.org/poster/tt9000108.jpg",
+        "posterShape": "poster",
+        "removed": false,
+        "temp": false,
+        "_ctime": "not a date",
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": 2017,
+        "logo": "https://img.example.org/logo/tt9000108.png",
+        "background": "https://img.example.org/background/tt9000108.jpg",
+        "state": {
+          "lastWatched": null,
+          "timeWatched": 0,
+          "timeOffset": 0,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 0,
+          "video_id": null,
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "library",
+        "entry": {
+          "kind": "movie",
+          "stremioType": "movie",
+          "imdbId": "tt9000108",
+          "kitsuId": null,
+          "stremioUrl": "movie/tt9000108",
+          "title": "Example Movie Eight",
+          "year": 2017,
+          "poster": "https://img.example.org/poster/tt9000108.jpg",
+          "addedAt": 1772746200000,
+          "mtime": 1772746200000,
+          "lastWatched": null,
+          "watched": false,
+          "watchedField": null,
+          "resume": null
+        }
+      }
+    },
+    {
+      "name": "history (removed and temp): a show from Continue watching",
+      "item": {
+        "_id": "tt9000109",
+        "name": "Example Show Nine",
+        "type": "series",
+        "poster": "https://img.example.org/poster/tt9000109.jpg",
+        "posterShape": "poster",
+        "removed": true,
+        "temp": true,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-06-01T22:00:00.000Z",
+        "year": "2025",
+        "logo": "https://img.example.org/logo/tt9000109.png",
+        "background": "https://img.example.org/background/tt9000109.jpg",
+        "state": {
+          "lastWatched": "2026-06-01T22:00:00.000Z",
+          "timeWatched": 0,
+          "timeOffset": 1200000,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 2600000,
+          "video_id": "tt9000109:2:1",
+          "watched": "tt9000109:1:8:8:eJz7DwABAAEA",
+          "noNotif": false,
+          "season": 2,
+          "episode": 1
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "history",
+        "entry": {
+          "kind": "series",
+          "stremioType": "series",
+          "imdbId": "tt9000109",
+          "kitsuId": null,
+          "stremioUrl": "series/tt9000109",
+          "title": "Example Show Nine",
+          "year": 2025,
+          "poster": "https://img.example.org/poster/tt9000109.jpg",
+          "addedAt": 1772359200000,
+          "mtime": 1780351200000,
+          "lastWatched": 1780351200000,
+          "watched": null,
+          "watchedField": "tt9000109:1:8:8:eJz7DwABAAEA",
+          "resume": {
+            "videoId": "tt9000109:2:1",
+            "positionMs": 1200000,
+            "durationMs": 2600000
+          }
+        }
+      }
+    },
+    {
+      "name": "history movie watched",
+      "item": {
+        "_id": "tt9000110",
+        "name": "Example Movie Ten",
+        "type": "movie",
+        "poster": "https://img.example.org/poster/tt9000110.jpg",
+        "posterShape": "poster",
+        "removed": true,
+        "temp": true,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": "2016",
+        "logo": "https://img.example.org/logo/tt9000110.png",
+        "background": "https://img.example.org/background/tt9000110.jpg",
+        "state": {
+          "lastWatched": "2026-03-05T21:30:00.000Z",
+          "timeWatched": 0,
+          "timeOffset": 0,
+          "overallTimeWatched": 0,
+          "timesWatched": 1,
+          "flaggedWatched": 0,
+          "duration": 5000000,
+          "video_id": "tt9000110",
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "history",
+        "entry": {
+          "kind": "movie",
+          "stremioType": "movie",
+          "imdbId": "tt9000110",
+          "kitsuId": null,
+          "stremioUrl": "movie/tt9000110",
+          "title": "Example Movie Ten",
+          "year": 2016,
+          "poster": "https://img.example.org/poster/tt9000110.jpg",
+          "addedAt": 1772359200000,
+          "mtime": 1772746200000,
+          "lastWatched": 1772746200000,
+          "watched": true,
+          "watchedField": null,
+          "resume": null
+        }
+      }
+    },
+    {
+      "name": "history without any progress: skipped",
+      "item": {
+        "_id": "tt9000111",
+        "name": "Example Movie Eleven",
+        "type": "movie",
+        "poster": "https://img.example.org/poster/tt9000111.jpg",
+        "posterShape": "poster",
+        "removed": true,
+        "temp": true,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": "2015",
+        "logo": "https://img.example.org/logo/tt9000111.png",
+        "background": "https://img.example.org/background/tt9000111.jpg",
+        "state": {
+          "lastWatched": "2026-03-05T21:30:00.000Z",
+          "timeWatched": 0,
+          "timeOffset": 0,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 0,
+          "video_id": "tt9000111",
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "skip",
+        "reason": "noProgress"
+      }
+    },
+    {
+      "name": "history series whose watched field is empty and no resume: skipped",
+      "item": {
+        "_id": "tt9000112",
+        "name": "Example Show Twelve",
+        "type": "series",
+        "poster": "https://img.example.org/poster/tt9000112.jpg",
+        "posterShape": "poster",
+        "removed": true,
+        "temp": true,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": null,
+        "logo": "https://img.example.org/logo/tt9000112.png",
+        "background": "https://img.example.org/background/tt9000112.jpg",
+        "state": {
+          "lastWatched": null,
+          "timeWatched": 0,
+          "timeOffset": 0,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 0,
+          "video_id": null,
+          "watched": "",
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "skip",
+        "reason": "noProgress"
+      }
+    },
+    {
+      "name": "removed by the user (removed, not temp): skipped",
+      "item": {
+        "_id": "tt9000113",
+        "name": "Example Show Thirteen",
+        "type": "series",
+        "poster": "https://img.example.org/poster/tt9000113.jpg",
+        "posterShape": "poster",
+        "removed": true,
+        "temp": false,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": null,
+        "logo": "https://img.example.org/logo/tt9000113.png",
+        "background": "https://img.example.org/background/tt9000113.jpg",
+        "state": {
+          "lastWatched": null,
+          "timeWatched": 0,
+          "timeOffset": 0,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 0,
+          "video_id": null,
+          "watched": "tt9000105:1:3:3:eJxjBwAACAAI",
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "skip",
+        "reason": "removed"
+      }
+    },
+    {
+      "name": "not removed but temp: in the library (removed alone decides)",
+      "item": {
+        "_id": "tt9000114",
+        "name": "Example Movie Fourteen",
+        "type": "movie",
+        "poster": "https://img.example.org/poster/tt9000114.jpg",
+        "posterShape": "poster",
+        "removed": false,
+        "temp": true,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": null,
+        "logo": "https://img.example.org/logo/tt9000114.png",
+        "background": "https://img.example.org/background/tt9000114.jpg",
+        "state": {
+          "lastWatched": null,
+          "timeWatched": 0,
+          "timeOffset": 0,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 0,
+          "video_id": null,
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "library",
+        "entry": {
+          "kind": "movie",
+          "stremioType": "movie",
+          "imdbId": "tt9000114",
+          "kitsuId": null,
+          "stremioUrl": "movie/tt9000114",
+          "title": "Example Movie Fourteen",
+          "year": null,
+          "poster": "https://img.example.org/poster/tt9000114.jpg",
+          "addedAt": 1772359200000,
+          "mtime": 1772746200000,
+          "lastWatched": null,
+          "watched": false,
+          "watchedField": null,
+          "resume": null
+        }
+      }
+    },
+    {
+      "name": "type other (an add-on's own item): skipped",
+      "item": {
+        "_id": "exampleaddon:9000201",
+        "name": "Example Channel",
+        "type": "other",
+        "poster": "https://img.example.org/poster/exampleaddon:9000201.jpg",
+        "posterShape": "poster",
+        "removed": false,
+        "temp": false,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": null,
+        "logo": "https://img.example.org/logo/exampleaddon:9000201.png",
+        "background": "https://img.example.org/background/exampleaddon:9000201.jpg",
+        "state": {
+          "lastWatched": null,
+          "timeWatched": 0,
+          "timeOffset": 0,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 0,
+          "video_id": null,
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "skip",
+        "reason": "otherType"
+      }
+    },
+    {
+      "name": "type other with an IMDb id: still skipped as other",
+      "item": {
+        "_id": "tt9000115",
+        "name": "Example Other",
+        "type": "other",
+        "poster": "https://img.example.org/poster/tt9000115.jpg",
+        "posterShape": "poster",
+        "removed": false,
+        "temp": false,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": null,
+        "logo": "https://img.example.org/logo/tt9000115.png",
+        "background": "https://img.example.org/background/tt9000115.jpg",
+        "state": {
+          "lastWatched": null,
+          "timeWatched": 0,
+          "timeOffset": 0,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 0,
+          "video_id": null,
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "skip",
+        "reason": "otherType"
+      }
+    },
+    {
+      "name": "type other that is also removed: other comes first",
+      "item": {
+        "_id": "exampleaddon:9000202",
+        "name": "Example Channel Two",
+        "type": "other",
+        "poster": "https://img.example.org/poster/exampleaddon:9000202.jpg",
+        "posterShape": "poster",
+        "removed": true,
+        "temp": false,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": null,
+        "logo": "https://img.example.org/logo/exampleaddon:9000202.png",
+        "background": "https://img.example.org/background/exampleaddon:9000202.jpg",
+        "state": {
+          "lastWatched": null,
+          "timeWatched": 0,
+          "timeOffset": 0,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 0,
+          "video_id": null,
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "skip",
+        "reason": "otherType"
+      }
+    },
+    {
+      "name": "unknown id prefix: skipped and counted",
+      "item": {
+        "_id": "tmdb:9000301",
+        "name": "Example Show From Another Catalog",
+        "type": "series",
+        "poster": "https://img.example.org/poster/tmdb:9000301.jpg",
+        "posterShape": "poster",
+        "removed": false,
+        "temp": false,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": null,
+        "logo": "https://img.example.org/logo/tmdb:9000301.png",
+        "background": "https://img.example.org/background/tmdb:9000301.jpg",
+        "state": {
+          "lastWatched": null,
+          "timeWatched": 0,
+          "timeOffset": 0,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 0,
+          "video_id": null,
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "skip",
+        "reason": "unknownId"
+      }
+    },
+    {
+      "name": "tt id that is not tt plus digits: unknown",
+      "item": {
+        "_id": "tt90001ab",
+        "name": "Example Broken Id",
+        "type": "movie",
+        "poster": "https://img.example.org/poster/tt90001ab.jpg",
+        "posterShape": "poster",
+        "removed": false,
+        "temp": false,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": null,
+        "logo": "https://img.example.org/logo/tt90001ab.png",
+        "background": "https://img.example.org/background/tt90001ab.jpg",
+        "state": {
+          "lastWatched": null,
+          "timeWatched": 0,
+          "timeOffset": 0,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 0,
+          "video_id": null,
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "skip",
+        "reason": "unknownId"
+      }
+    },
+    {
+      "name": "kitsu id without a number: unknown",
+      "item": {
+        "_id": "kitsu:abc",
+        "name": "Example Broken Kitsu",
+        "type": "series",
+        "poster": "https://img.example.org/poster/kitsu:abc.jpg",
+        "posterShape": "poster",
+        "removed": false,
+        "temp": false,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": null,
+        "logo": "https://img.example.org/logo/kitsu:abc.png",
+        "background": "https://img.example.org/background/kitsu:abc.jpg",
+        "state": {
+          "lastWatched": null,
+          "timeWatched": 0,
+          "timeOffset": 0,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 0,
+          "video_id": null,
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "skip",
+        "reason": "unknownId"
+      }
+    },
+    {
+      "name": "removed comes before the id check",
+      "item": {
+        "_id": "tmdb:9000302",
+        "name": "Example Removed Unknown",
+        "type": "movie",
+        "poster": "https://img.example.org/poster/tmdb:9000302.jpg",
+        "posterShape": "poster",
+        "removed": true,
+        "temp": false,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": null,
+        "logo": "https://img.example.org/logo/tmdb:9000302.png",
+        "background": "https://img.example.org/background/tmdb:9000302.jpg",
+        "state": {
+          "lastWatched": null,
+          "timeWatched": 0,
+          "timeOffset": 0,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 0,
+          "video_id": null,
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "skip",
+        "reason": "removed"
+      }
+    },
+    {
+      "name": "IMDb id of a type Yorin does not import (channel): skipped",
+      "item": {
+        "_id": "tt9000116",
+        "name": "Example Channel Three",
+        "type": "channel",
+        "poster": "https://img.example.org/poster/tt9000116.jpg",
+        "posterShape": "poster",
+        "removed": false,
+        "temp": false,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": null,
+        "logo": "https://img.example.org/logo/tt9000116.png",
+        "background": "https://img.example.org/background/tt9000116.jpg",
+        "state": {
+          "lastWatched": null,
+          "timeWatched": 0,
+          "timeOffset": 0,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 0,
+          "video_id": null,
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "skip",
+        "reason": "unsupportedType"
+      }
+    },
+    {
+      "name": "kitsu series: anime through the Kitsu mapping, no Stremio url",
+      "item": {
+        "_id": "kitsu:9000050",
+        "name": "Example Anime Fifty",
+        "type": "series",
+        "poster": "https://img.example.org/poster/kitsu:9000050.jpg",
+        "posterShape": "poster",
+        "removed": false,
+        "temp": false,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-07-01T12:00:00.000Z",
+        "year": "2025",
+        "logo": "https://img.example.org/logo/kitsu:9000050.png",
+        "background": "https://img.example.org/background/kitsu:9000050.jpg",
+        "state": {
+          "lastWatched": "2026-07-01T12:00:00.000Z",
+          "timeWatched": 0,
+          "timeOffset": 300000,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 1440000,
+          "video_id": "kitsu:9000050:4",
+          "watched": "kitsu:9000050:3:3:eJxjBwAACAAI",
+          "noNotif": false,
+          "season": 1,
+          "episode": 4
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "library",
+        "entry": {
+          "kind": "anime",
+          "stremioType": "series",
+          "imdbId": null,
+          "kitsuId": 9000050,
+          "stremioUrl": null,
+          "title": "Example Anime Fifty",
+          "year": 2025,
+          "poster": "https://img.example.org/poster/kitsu:9000050.jpg",
+          "addedAt": 1772359200000,
+          "mtime": 1782907200000,
+          "lastWatched": 1782907200000,
+          "watched": null,
+          "watchedField": "kitsu:9000050:3:3:eJxjBwAACAAI",
+          "resume": {
+            "videoId": "kitsu:9000050:4",
+            "positionMs": 300000,
+            "durationMs": 1440000
+          }
+        }
+      }
+    },
+    {
+      "name": "kitsu movie watched twice: anime, watched",
+      "item": {
+        "_id": "kitsu:9000051",
+        "name": "Example Anime Film",
+        "type": "movie",
+        "poster": "https://img.example.org/poster/kitsu:9000051.jpg",
+        "posterShape": "poster",
+        "removed": false,
+        "temp": false,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": "2024",
+        "logo": "https://img.example.org/logo/kitsu:9000051.png",
+        "background": "https://img.example.org/background/kitsu:9000051.jpg",
+        "state": {
+          "lastWatched": "2026-03-05T21:30:00.000Z",
+          "timeWatched": 0,
+          "timeOffset": 0,
+          "overallTimeWatched": 0,
+          "timesWatched": 2,
+          "flaggedWatched": 0,
+          "duration": 6600000,
+          "video_id": "kitsu:9000051",
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "library",
+        "entry": {
+          "kind": "anime",
+          "stremioType": "movie",
+          "imdbId": null,
+          "kitsuId": 9000051,
+          "stremioUrl": null,
+          "title": "Example Anime Film",
+          "year": 2024,
+          "poster": "https://img.example.org/poster/kitsu:9000051.jpg",
+          "addedAt": 1772359200000,
+          "mtime": 1772746200000,
+          "lastWatched": 1772746200000,
+          "watched": true,
+          "watchedField": null,
+          "resume": null
+        }
+      }
+    },
+    {
+      "name": "no name, empty poster, duration 0: title is the id, no poster, no duration",
+      "item": {
+        "_id": "tt9000117",
+        "name": "",
+        "type": "movie",
+        "poster": "",
+        "posterShape": "poster",
+        "removed": false,
+        "temp": false,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": null,
+        "logo": "https://img.example.org/logo/tt9000117.png",
+        "background": "https://img.example.org/background/tt9000117.jpg",
+        "state": {
+          "lastWatched": "2026-03-05T21:30:00.000Z",
+          "timeWatched": 0,
+          "timeOffset": 120000,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 0,
+          "video_id": "tt9000117",
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "library",
+        "entry": {
+          "kind": "movie",
+          "stremioType": "movie",
+          "imdbId": "tt9000117",
+          "kitsuId": null,
+          "stremioUrl": "movie/tt9000117",
+          "title": "tt9000117",
+          "year": null,
+          "poster": null,
+          "addedAt": 1772359200000,
+          "mtime": 1772746200000,
+          "lastWatched": 1772746200000,
+          "watched": false,
+          "watchedField": null,
+          "resume": {
+            "videoId": "tt9000117",
+            "positionMs": 120000,
+            "durationMs": null
+          }
+        }
+      }
+    },
+    {
+      "name": "timeOffset without video_id: no resume",
+      "item": {
+        "_id": "tt9000118",
+        "name": "Example Show Eighteen",
+        "type": "series",
+        "poster": "https://img.example.org/poster/tt9000118.jpg",
+        "posterShape": "poster",
+        "removed": false,
+        "temp": false,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": null,
+        "logo": "https://img.example.org/logo/tt9000118.png",
+        "background": "https://img.example.org/background/tt9000118.jpg",
+        "state": {
+          "lastWatched": "2026-03-05T21:30:00.000Z",
+          "timeWatched": 0,
+          "timeOffset": 900000,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 2400000,
+          "video_id": null,
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "library",
+        "entry": {
+          "kind": "series",
+          "stremioType": "series",
+          "imdbId": "tt9000118",
+          "kitsuId": null,
+          "stremioUrl": "series/tt9000118",
+          "title": "Example Show Eighteen",
+          "year": null,
+          "poster": "https://img.example.org/poster/tt9000118.jpg",
+          "addedAt": 1772359200000,
+          "mtime": 1772746200000,
+          "lastWatched": 1772746200000,
+          "watched": null,
+          "watchedField": null,
+          "resume": null
+        }
+      }
+    },
+    {
+      "name": "no state at all: nothing watched",
+      "item": {
+        "_id": "tt9000119",
+        "name": "Example Show Nineteen",
+        "type": "series",
+        "poster": "https://img.example.org/poster/tt9000119.jpg",
+        "posterShape": "poster",
+        "removed": false,
+        "temp": false,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": null,
+        "logo": "https://img.example.org/logo/tt9000119.png",
+        "background": "https://img.example.org/background/tt9000119.jpg",
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "library",
+        "entry": {
+          "kind": "series",
+          "stremioType": "series",
+          "imdbId": "tt9000119",
+          "kitsuId": null,
+          "stremioUrl": "series/tt9000119",
+          "title": "Example Show Nineteen",
+          "year": null,
+          "poster": "https://img.example.org/poster/tt9000119.jpg",
+          "addedAt": 1772359200000,
+          "mtime": 1772746200000,
+          "lastWatched": null,
+          "watched": null,
+          "watchedField": null,
+          "resume": null
+        }
+      }
+    },
+    {
+      "name": "malformed: no _id",
+      "item": {
+        "name": "Example No Id",
+        "type": "movie",
+        "poster": "https://img.example.org/poster/tt9000120.jpg",
+        "posterShape": "poster",
+        "removed": false,
+        "temp": false,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": null,
+        "logo": "https://img.example.org/logo/tt9000120.png",
+        "background": "https://img.example.org/background/tt9000120.jpg",
+        "state": {
+          "lastWatched": null,
+          "timeWatched": 0,
+          "timeOffset": 0,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 0,
+          "video_id": null,
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "skip",
+        "reason": "malformed"
+      }
+    },
+    {
+      "name": "malformed: no type",
+      "item": {
+        "_id": "tt9000121",
+        "name": "Example No Type",
+        "poster": "https://img.example.org/poster/tt9000121.jpg",
+        "posterShape": "poster",
+        "removed": false,
+        "temp": false,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "_mtime": "2026-03-05T21:30:00.000Z",
+        "year": null,
+        "logo": "https://img.example.org/logo/tt9000121.png",
+        "background": "https://img.example.org/background/tt9000121.jpg",
+        "state": {
+          "lastWatched": null,
+          "timeWatched": 0,
+          "timeOffset": 0,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 0,
+          "video_id": null,
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "skip",
+        "reason": "malformed"
+      }
+    },
+    {
+      "name": "malformed: _mtime missing",
+      "item": {
+        "_id": "tt9000122",
+        "name": "Example No Mtime",
+        "type": "movie",
+        "poster": "https://img.example.org/poster/tt9000122.jpg",
+        "posterShape": "poster",
+        "removed": false,
+        "temp": false,
+        "_ctime": "2026-03-01T10:00:00.000Z",
+        "year": null,
+        "logo": "https://img.example.org/logo/tt9000122.png",
+        "background": "https://img.example.org/background/tt9000122.jpg",
+        "state": {
+          "lastWatched": null,
+          "timeWatched": 0,
+          "timeOffset": 0,
+          "overallTimeWatched": 0,
+          "timesWatched": 0,
+          "flaggedWatched": 0,
+          "duration": 0,
+          "video_id": null,
+          "watched": null,
+          "noNotif": false,
+          "season": 0,
+          "episode": 0
+        },
+        "behaviorHints": {
+          "defaultVideoId": null,
+          "featuredVideoId": null,
+          "hasScheduledVideos": false
+        }
+      },
+      "expect": {
+        "class": "skip",
+        "reason": "malformed"
+      }
+    }
+  ],
+  "summary": {
+    "library": 14,
+    "history": 2,
+    "skip": {
+      "noProgress": 2,
+      "removed": 2,
+      "otherType": 3,
+      "unknownId": 3,
+      "unsupportedType": 1,
+      "malformed": 3
+    },
+    "movie": 8,
+    "series": 6,
+    "anime": 2,
+    "inProgress": 5
+  }
+}

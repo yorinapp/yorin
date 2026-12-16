@@ -4,6 +4,7 @@
 pub mod aidoku;
 pub mod commands;
 pub mod local;
+pub mod mihon;
 pub mod protocol;
 pub mod suwayomi;
 
@@ -114,6 +115,8 @@ pub struct MangaState {
     pub suwayomi: suwayomi::Servers,
     /// Installed Aidoku sources (`aidoku.rs`).
     pub aidoku: aidoku::Sources,
+    /// Mihon sources on the Yorin server's extension host (`mihon.rs`).
+    pub mihon: mihon::Hosts,
     /// Aidoku source lists by repo URL, as last fetched.
     pub aidoku_lists: RwLock<HashMap<String, yorin_aidoku::SourceList>>,
 }
@@ -151,6 +154,7 @@ impl MangaState {
         std::fs::create_dir_all(&cache_dir)?;
         let conn = yorin_db::open(data_dir.join("yorin.db"))?;
         let suwayomi = suwayomi::Servers::load(&conn);
+        let mihon = mihon::Hosts::load(&conn);
         let jar = Arc::new(Jar::load(data_dir.join("cookies.json")));
         let net = Arc::new(Net::new(jar)?);
         Ok(Self {
@@ -167,6 +171,7 @@ impl MangaState {
             update: Mutex::new(LibraryUpdateProgress::default()),
             suwayomi,
             aidoku: aidoku::Sources::default(),
+            mihon,
             aidoku_lists: RwLock::new(HashMap::new()),
         })
     }
@@ -244,7 +249,7 @@ impl MangaState {
 
     /// An installed extension's source or a Suwayomi server's source.
     pub fn knows_source(&self, id: i64) -> bool {
-        self.source(id).is_ok() || self.suwayomi.is_source(id) || self.aidoku.is_source(id)
+        self.source(id).is_ok() || self.suwayomi.is_source(id) || self.aidoku.is_source(id) || self.mihon.is_source(id)
     }
 
     /// Every source's name by id (extensions and Suwayomi servers), for backups.
@@ -262,6 +267,7 @@ impl MangaState {
             }
         }
         names.extend(self.aidoku.all().iter().map(|s| (s.id, s.name.clone())));
+        names.extend(mihon::names(self));
         names
     }
 

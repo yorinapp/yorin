@@ -18,7 +18,13 @@ export default defineConfig({
           'default-src': ['self'],
           'script-src': ['self'],
           'style-src': ['self', 'unsafe-inline'],
-          'img-src': ['self', 'data:'],
+          'img-src': [
+            'self',
+            'data:',
+            'https://styles.redditmedia.com',
+            'https://avatars.githubusercontent.com',
+            'https://cdn.discordapp.com',
+          ],
           'font-src': ['self'],
           'connect-src': ['self'],
           'manifest-src': ['self'],
@@ -31,7 +37,12 @@ export default defineConfig({
   ],
   // `$lib` as before SvelteKit 3 (mirrored in tsconfig `paths`).
   resolve: { alias: { $lib: fileURLToPath(new URL('./src/lib', import.meta.url)) } },
-  server: { port: 5180, strictPort: true },
+  // The People section imports contracts/contributors.json and the desktop parser (docs/contributors.md).
+  server: {
+    port: 5180,
+    strictPort: true,
+    fs: { allow: ['.', '../../contracts', '../desktop/src/lib/contributors'] },
+  },
   preview: { port: 5181, strictPort: true },
   test: {
     include: ['src/**/*.test.ts'],

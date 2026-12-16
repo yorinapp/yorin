@@ -17,6 +17,7 @@ import eu.kanade.tachiyomi.data.backup.models.MediaBackupFields
 import eu.kanade.tachiyomi.data.backup.models.ShioriExtras
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import mihon.feature.media.cloudstream.CloudStreamAddonSync
 import shiori.domain.media.model.Media
 import shiori.domain.media.model.MediaEpisode
 import shiori.domain.media.model.MediaExternalId
@@ -89,7 +90,8 @@ class AnimeBackupCreator(
     }
 
     private suspend fun extras(): ShioriExtras? {
-        val addons = stremioAddonRepository.getAll().map {
+        // The CloudStream add-on's add-ons point at a server of this device and come back with its extensions
+        val addons = stremioAddonRepository.getAll().filterNot { CloudStreamAddonSync.isManaged(it.transportUrl) }.map {
             BackupStremioAddon(it.transportUrl, it.manifestJson, it.position, it.enabled, it.addedAt)
         }
         val repos = mediaSourceRepoRepository.getAll().map {

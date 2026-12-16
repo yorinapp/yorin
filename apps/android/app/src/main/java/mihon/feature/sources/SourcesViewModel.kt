@@ -13,6 +13,7 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.extension.model.Extension
 import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.network.await
 import eu.kanade.tachiyomi.network.awaitSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -39,9 +40,11 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import logcat.LogPriority
 import mihon.core.common.extensions.readAtMost
+import mihon.data.extension.host.RepoRedirects
 import mihon.domain.extension.interactor.AddExtensionStore
 import mihon.domain.extension.interactor.GetExtensionStores
 import mihon.feature.browse.repos.RepositoryLinkError
@@ -50,6 +53,9 @@ import mihon.feature.jssources.JsExtensionInfo
 import mihon.feature.jssources.JsExtensionManager
 import mihon.feature.managesources.ManagedRef
 import mihon.feature.media.aniyomi.AniyomiExtensionManager
+import mihon.feature.media.cloudstream.CloudStreamCompanion
+import mihon.feature.media.cloudstream.CloudStreamLinks
+import mihon.feature.media.cloudstream.CompanionInstall
 import mihon.feature.media.nuvio.NuvioPlugins
 import mihon.feature.media.runtime.MEDIA_API_LEVEL
 import mihon.feature.media.runtime.MediaRepoFormat
@@ -63,7 +69,10 @@ import mihon.feature.media.ui.mediaErrorMessage
 import mihon.feature.novels.runtime.NovelRepoEntry
 import mihon.feature.novels.runtime.NovelRepoParser
 import mihon.feature.novels.runtime.NovelSourceManager
+import mihon.feature.yorinserver.YorinServerConnections
+import mihon.feature.yorinserver.YorinServerRules
 import okhttp3.Request
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
 import java.util.Locale
@@ -86,11 +95,13 @@ class SourcesViewModel(
     private val aniyomi: AniyomiExtensionManager,
     private val novels: NovelSourceManager,
     private val plugins: NuvioPlugins,
+    private val cloudStream: CloudStreamCompanion,
     private val stremio: StremioAddonManager,
     private val sourcePreferences: SourcePreferences,
     private val basePreferences: BasePreferences,
     private val stremioPreferences: StremioPreferences,
     private val network: NetworkHelper,
+    private val yorinServers: YorinServerConnections,
 ) : ViewModel() {
 
     private val novelCatalog = MutableStateFlow<List<NovelRepoEntry>>(emptyList())
@@ -388,7 +399,7 @@ class SourcesViewModel(
     }
 
     /** Reads what [link] is, fetching the address when its kind needs the body. */
-    fun open(link: String) {
+    fun open(link: String, onDevice: Boolean = false) {
         val text = link.trim()
         if (text.isEmpty()) {
             add.value = AddState.Start
@@ -397,13 +408,48 @@ class SourcesViewModel(
         add.value = AddState.Reading(text)
         viewModelScope.launch(Dispatchers.IO) {
             val next = try {
-                read(text)
+                (if (onDevice) null else offerYorin(text)) ?: read(text)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 AddState.Failed(text, mediaErrorMessage(context, e))
             }
             if (add.value is AddState.Reading) add.value = next
+        }
+    }
+
+    /** The Yorin servers that can take [link] when it is a Mihon or CloudStream repository, else null. */
+    private suspend fun offerYorin(link: String): AddState? {
+        if (yorinServers.servers.value.isEmpty()) return null
+        val kind = yorinServers.classify(link)?.kind ?: return null
+        val servers = yorinServers.serversFor(kind)
+        if (servers.isEmpty()) return null
+        return AddState.YorinRepo(link, servers.map { it.serverId to it.name })
+    }
+
+    /** Adds the pasted repository to the server [serverId]. */
+    fun addToYorin(serverId: Long) {
+        val state = add.value as? AddState.YorinRepo ?: return
+        add.value = state.copy(busy = true, error = null)
+        viewModelScope.launch(Dispatchers.IO) {
+            val next = try {
+                when (yorinServers.addRepository(serverId, state.link)) {
+                    is YorinServerConnections.RepoResult.Added ->
+                        state.copy(busy = false, addedTo = state.servers.first { it.first == serverId }.second)
+                    is YorinServerConnections.RepoResult.EngineOff ->
+                        state.copy(
+                            busy = false,
+                            error = context.stringResource(MR.strings.yorin_server_repo_engine_off),
+                        )
+                    YorinServerConnections.RepoResult.NotRepository ->
+                        state.copy(busy = false, error = context.stringResource(MR.strings.yorin_server_repo_invalid))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                state.copy(busy = false, error = mediaErrorMessage(context, e))
+            }
+            if (add.value is AddState.YorinRepo) add.value = next
         }
     }
 
@@ -491,13 +537,23 @@ class SourcesViewModel(
         if (bytes != null && (binary != null || storeCandidate)) {
             binaryApkPreview(link, bytes)?.let { return it }
         }
-        if (binary != null && body == null) {
-            return if (kind == SourceLinkKind.UNSUPPORTED) AddState.AniyomiRepo(link) else AddState.Unknown(link)
+        if (kind == SourceLinkKind.UNSUPPORTED && SourceLinks.apkFamily(link, body) == ApkFamily.MIHON) {
+            mihonRepoPreview(link, body, languages)?.let { return it }
         }
+        if (binary != null && body == null) {
+            return if (kind == SourceLinkKind.UNSUPPORTED && SourceLinks.apkFamily(link) == ApkFamily.ANIYOMI) {
+                AddState.AniyomiRepo(link)
+            } else {
+                AddState.Unknown(link)
+            }
+        }
+        if (kind == SourceLinkKind.SKYSTREAM_REPO) readCloudStream(link)?.let { return it }
         return when {
             kind == SourceLinkKind.AIDOKU_LIST -> AddState.Aidoku(link)
             kind == SourceLinkKind.UNSUPPORTED && body != null && isApkRepo(body) -> apkPreview(link, body, languages)
-            kind == SourceLinkKind.UNSUPPORTED -> AddState.AniyomiRepo(link)
+            kind == SourceLinkKind.UNSUPPORTED && SourceLinks.apkFamily(link, body) == ApkFamily.ANIYOMI ->
+                AddState.AniyomiRepo(link)
+            kind == SourceLinkKind.UNSUPPORTED -> AddState.Unknown(link)
             body == null && (
                 kind == SourceLinkKind.MANGA_REPO || kind == SourceLinkKind.MEDIA_REPO ||
                     kind == SourceLinkKind.NOVEL_REPO
@@ -537,18 +593,92 @@ class SourcesViewModel(
         }
     }
 
+    /**
+     * A CloudStream repository (`.cs3` extensions) goes to the add-on: added at once when it is installed, otherwise
+     * the install sheet. Null for anything else, which the plugin reader takes.
+     */
+    private suspend fun readCloudStream(link: String): AddState? {
+        val info = cloudStream.readLink(link)
+        if (info == null) {
+            return if (CloudStreamLinks.isCloudStreamLink(link)) {
+                AddState.Failed(link, context.stringResource(MR.strings.cs_add_failed))
+            } else {
+                null
+            }
+        }
+        if (cloudStream.state.value.installed) {
+            cloudStream.addRepository(info.url)
+            return AddState.Closed
+        }
+        return AddState.CloudStream(link, info)
+    }
+
+    /** Installs the add-on from the sheet; the repository is added once it is there. */
+    fun installCloudStream() {
+        val state = add.value as? AddState.CloudStream ?: return
+        add.value = state.copy(install = CompanionInstall.DOWNLOADING, error = null)
+        viewModelScope.launch(Dispatchers.IO) {
+            val progress = launch {
+                cloudStream.state.collect { s ->
+                    (add.value as? AddState.CloudStream)?.let { add.value = it.copy(install = s.companion) }
+                }
+            }
+            val ok = try {
+                cloudStream.installAndAdd(state.info.url)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
+            progress.cancel()
+            add.value = if (ok) AddState.Closed else state.copy(install = CompanionInstall.FAILED)
+        }
+    }
+
     private fun isApkRepo(body: String): Boolean = runCatching {
         Json.parseToJsonElement(body).jsonArray.any { (it as? JsonObject)?.containsKey("apk") == true }
     }.getOrDefault(false)
 
     private suspend fun fetch(url: String): String? = fetchBytes(url)?.toString(Charsets.UTF_8)
 
+    // Repository links follow RepoRedirects (at most 5, never https to http), so OkHttp's own are off
+    private val repoClient by lazy {
+        network.client.newBuilder().followRedirects(false).followSslRedirects(false).build()
+    }
+
     private suspend fun fetchBytes(url: String): ByteArray? = withContext(Dispatchers.IO) {
         runCatching {
-            network.client.newCall(Request.Builder().url(url).build()).awaitSuccess().use { response ->
-                response.body.byteStream().readAtMost(MAX_BODY)
+            RepoRedirects.fetch(url) { address ->
+                repoClient.newCall(Request.Builder().url(address).build()).await().use { response ->
+                    val body = if (response.isSuccessful) response.body.byteStream().readAtMost(MAX_BODY) else null
+                    RepoRedirects.Answer(response.code, response.header("Location"), body ?: ByteArray(0))
+                }
             }
         }.getOrNull()
+    }
+
+    /**
+     * A Mihon `repo.json`, or an `index.min.json` next to one: the store its `index_v2` names (which wins over the
+     * list, as the list may be a stub asking for a newer app), or the legacy list when it has none. Null when [link]
+     * is neither.
+     */
+    private suspend fun mihonRepoPreview(link: String, body: String?, languages: List<String>): AddState? {
+        val path = link.substringBefore('?').trimEnd('/')
+        val repoJson = when {
+            body?.trimStart()?.startsWith("{") == true -> body
+            path.endsWith("/index.min.json") -> fetch(path.removeSuffix("/index.min.json") + "/repo.json")
+            else -> null
+        } ?: return null
+        val repo = runCatching { Json.parseToJsonElement(repoJson).jsonObject }.getOrNull() ?: return null
+        if ("meta" !in repo) return null
+        val indexV2 = repo["index_v2"]?.jsonPrimitive?.contentOrNull
+        if (indexV2 != null) {
+            val bytes = fetchBytes(indexV2) ?: return null
+            return binaryApkPreview(link, bytes)
+        }
+        if (path.endsWith("/index.min.json")) return null
+        val list = fetch(path.substringBeforeLast('/') + "/index.min.json") ?: return null
+        return if (isApkRepo(list)) apkPreview(link, list, languages) else null
     }
 
     /** A Mihon store index in protobuf (`index.pb`), an Aniyomi one for Aniyomi, or null when [data] isn't one. */

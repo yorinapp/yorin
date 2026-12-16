@@ -90,7 +90,10 @@ export const tauriReaderSource: ReaderDataSource = {
     >,
   saveProgress: (chapterId, page, total, read) => tauriApi.saveProgress(Number(chapterId), page, total, read),
   setBookmarks: (chapterId, pages) => tauriApi.setPageBookmarks(Number(chapterId), pages),
-  closed: (chapterId) => void commands.continueOnReaderClosed(Number(chapterId)).catch(() => {}),
+  closed: (chapterId) => {
+    void commands.continueOnReaderClosed(Number(chapterId)).catch(() => {});
+    void commands.discordReaderClosed().catch(() => {});
+  },
 };
 
 if (isTauri) setReaderSource(tauriReaderSource);

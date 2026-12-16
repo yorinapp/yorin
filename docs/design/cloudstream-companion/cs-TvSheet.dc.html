@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TV · Add a CloudStream repo: install the add-on</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#E91E7A}a:hover{color:#f06aa5}
+button{font-family:inherit;cursor:pointer}
+
+</style>
+</helmet>
+<div style="width:960px;height:540px;position:relative;overflow:hidden;background:#0f0e13;font-family:Inter,system-ui,sans-serif;color:#F4F3F7">
+<div style="position:absolute;inset:0;padding:36px 48px;opacity:.35">
+<div style="font-size:28px;font-weight:800">Sources</div>
+<div style="display:flex;gap:16px;margin-top:24px"><div style="width:260px;height:150px;border-radius:14px;background:#2a2731"></div><div style="width:260px;height:150px;border-radius:14px;background:#2a2731"></div><div style="width:260px;height:150px;border-radius:14px;background:#2a2731"></div></div>
+</div>
+<div style="position:absolute;inset:0;background:rgba(0,0,0,.55)"></div>
+<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:560px;border-radius:24px;background:#211f27;padding:32px;box-sizing:border-box">
+<div style="display:flex;gap:18px;align-items:center">
+<div style="width:60px;height:60px;border-radius:16px;background:#F9731622;display:flex;align-items:center;justify-content:center;flex:none"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4a2 2 0 1 1 4 0v2h4v4h-2a2 2 0 1 0 0 4h2v4h-4v-2a2 2 0 1 0-4 0v2H6v-4h2a2 2 0 1 0 0-4H6V6h4z"/></svg></div>
+<h1 style="margin:0;font-size:26px;line-height:32px;font-weight:800">CloudStream extensions need the CloudStream add-on</h1>
+</div>
+<p style="margin:16px 0 0;font-size:18px;line-height:26px;color:#A7A5B0">A small free add-on runs them for Yorin. Android will ask you to install it.</p>
+<div style="margin-top:14px;font-size:16px;color:#A7A5B0">Example Streams · 12 extensions</div>
+<div style="display:flex;gap:14px;margin-top:26px">
+<button style="flex:1;height:56px;border-radius:28px;border:0;background:#E91E7A;color:#fff;font-size:19px;font-weight:700;outline:4px solid #fff;outline-offset:3px">Install add-on</button>
+<button style="flex:1;height:56px;border-radius:28px;border:0;background:#2a2731;color:#F4F3F7;font-size:19px;font-weight:600">Not now</button>
+</div>
+<div style="margin-top:14px;font-size:14px;color:#8e8b96">Focus starts on Install · Back closes</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":540}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

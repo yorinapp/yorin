@@ -29,6 +29,9 @@ class SourcesFixturesTest {
         for (case in all) {
             withClue(case.str("name")) {
                 SourceLinks.detect(case.str("url")!!, case.str("fetched")).fixtureName shouldBe case.str("expect")
+                case.str("apk")?.let {
+                    SourceLinks.apkFamily(case.str("url")!!, case.str("fetched")).name.lowercase() shouldBe it
+                }
             }
         }
     }

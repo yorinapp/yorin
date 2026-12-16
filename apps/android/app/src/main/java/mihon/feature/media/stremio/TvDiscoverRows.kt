@@ -40,7 +40,7 @@ object TvDiscoverRows {
 
     fun catalogRows(addons: List<InstalledAddon>, year: Int): List<TvCatalogRow> {
         val enabled = addons.filter {
-            it.enabled && !it.needsSetup && it.manifest.has("catalog")
+            it.enabled && !it.unavailable && it.manifest.has("catalog")
         }.sortedBy { it.position }
         val cinemeta = enabled.firstOrNull { it.manifest.id == CINEMETA_ID }
         val fixed = if (cinemeta == null) {

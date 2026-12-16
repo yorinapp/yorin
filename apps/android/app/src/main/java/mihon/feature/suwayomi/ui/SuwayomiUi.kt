@@ -208,7 +208,7 @@ class SuwayomiServerScreen(private val serverId: Long) : Screen() {
         val context = LocalContext.current
         val uriHandler = LocalUriHandler.current
         val servers = context.appGraph.suwayomiServers
-        val list by servers.servers.collectAsState()
+        val list by servers.allServers.collectAsState()
         val record = list.firstOrNull { it.serverId == serverId }
         val scope = rememberCoroutineScope()
         var extensions by remember { mutableStateOf<List<SuwayomiExtension>?>(null) }
@@ -331,25 +331,31 @@ class SuwayomiServerScreen(private val serverId: Long) : Screen() {
                         )
                     }
                 }
-                item(key = "web") {
-                    GroupedSection(Modifier.padding(top = 24.dp)) {
-                        GroupedRow(
-                            title = stringResource(MR.strings.suwayomi_open_web),
-                            icon = MaterialSymbols.Rounded.ArrowOutward,
-                            chevron = false,
-                            onClick = { uriHandler.openUri(record.url) },
-                        )
+                // The address of a Yorin server's Suwayomi has no access key; the key stays out of anything shown
+                if (record.yorinServerId == null) {
+                    item(key = "web") {
+                        GroupedSection(Modifier.padding(top = 24.dp)) {
+                            GroupedRow(
+                                title = stringResource(MR.strings.suwayomi_open_web),
+                                icon = MaterialSymbols.Rounded.ArrowOutward,
+                                chevron = false,
+                                onClick = { uriHandler.openUri(record.url) },
+                            )
+                        }
                     }
                 }
-                item(key = "remove") {
-                    RemoveServerRow(
-                        name = record.name,
-                        message = stringResource(MR.strings.suwayomi_remove_message),
-                        onRemove = {
-                            servers.remove(serverId)
-                            navigator.pop()
-                        },
-                    )
+                // A Yorin server's Suwayomi goes with that server
+                if (record.yorinServerId == null) {
+                    item(key = "remove") {
+                        RemoveServerRow(
+                            name = record.name,
+                            message = stringResource(MR.strings.suwayomi_remove_message),
+                            onRemove = {
+                                servers.remove(serverId)
+                                navigator.pop()
+                            },
+                        )
+                    }
                 }
             }
         }

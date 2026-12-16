@@ -1,5 +1,5 @@
 {
-  "about": "detectLink(url, fetched?) cases. `fetched` is the body of the link as text, when the app fetched it; absent means the address alone. `expect` is a SourceLinkKind name. Synthetic addresses only.",
+  "about": "detectLink(url, fetched?) cases. `fetched` is the body of the link as text, when the app fetched it; absent means the address alone. `expect` is a SourceLinkKind name; `apk` (on `unsupported` cases) says whose APK extensions they are, `mihon` or `aniyomi`. Synthetic addresses only.",
   "cases": [
     {
       "name": "JS repo by address",
@@ -152,20 +152,83 @@
       "expect": "suwayomiServer"
     },
     {
-      "name": "Aniyomi index.pb",
-      "url": "https://example.org/anime/index.pb",
-      "expect": "unsupported"
+      "name": "Mihon index.pb (index_v2, a gzipped protobuf store)",
+      "url": "https://example.org/repo/index.pb",
+      "expect": "unsupported",
+      "apk": "mihon"
     },
     {
       "name": "Aniyomi repository by name",
       "url": "https://example.org/owner/aniyomi-extensions/repo",
-      "expect": "unsupported"
+      "expect": "unsupported",
+      "apk": "aniyomi"
     },
     {
       "name": "Mihon-style packages are not runnable",
       "url": "https://example.org/mihon/index.json",
       "fetched": "[{\"name\":\"Tachiyomi: Example\",\"pkg\":\"eu.kanade.tachiyomi.extension.en.example\",\"apk\":\"example.apk\"}]",
-      "expect": "unsupported"
+      "expect": "unsupported",
+      "apk": "mihon"
+    },
+    {
+      "name": "Mihon index.pb behind a code-hosting /raw/ link",
+      "url": "https://example.org/owner/extensions/raw/main/index.pb",
+      "expect": "unsupported",
+      "apk": "mihon"
+    },
+    {
+      "name": "index.pb in an Aniyomi-named repository is Aniyomi",
+      "url": "https://example.org/owner/aniyomi-extensions/raw/main/index.pb",
+      "expect": "unsupported",
+      "apk": "aniyomi"
+    },
+    {
+      "name": "Mihon repo.json with index_v2 by body",
+      "url": "https://example.org/repo/repo.json",
+      "fetched": "{\"index_v2\":\"https://example.org/repo/index.pb\",\"meta\":{\"name\":\"Example Repo\",\"shortName\":\"EX\",\"website\":\"https://example.org\",\"signingKeyFingerprint\":\"3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c\"}}",
+      "expect": "unsupported",
+      "apk": "mihon"
+    },
+    {
+      "name": "Legacy Mihon repo.json (meta with a signing key) by body",
+      "url": "https://example.org/old/repo.json",
+      "fetched": "{\"meta\":{\"name\":\"Example Repo\",\"website\":\"https://example.org\",\"signingKeyFingerprint\":\"3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c\"}}",
+      "expect": "unsupported",
+      "apk": "mihon"
+    },
+    {
+      "name": "Mihon store index in JSON by body",
+      "url": "https://example.org/store/index.json",
+      "fetched": "{\"name\":\"Example Store\",\"badgeLabel\":\"EXS\",\"signingKey\":\"8db6119237c948163ef8cb4ff74c43c9da39332852c58252f385c3d2edb75c44\",\"contact\":{\"website\":\"https://example.org\"},\"extensionListUrl\":\"https://example.org/store/extensions.json\"}",
+      "expect": "unsupported",
+      "apk": "mihon"
+    },
+    {
+      "name": "Stub index.min.json asking for a newer app is Mihon",
+      "url": "https://example.org/repo/index.min.json",
+      "fetched": "[{\"name\":\"Tachiyomi: Outdated App\",\"pkg\":\"org.example.extension.all.outdatedapp\",\"apk\":\"example-all.outdatedapp-v1.4.1.apk\",\"lang\":\"all\",\"code\":1,\"version\":\"1.4.1\",\"nsfw\":0}]",
+      "expect": "unsupported",
+      "apk": "mihon"
+    },
+    {
+      "name": "Aniyomi list by an anime extension package",
+      "url": "https://example.org/anime/index.min.json",
+      "fetched": "[{\"name\":\"Aniyomi: Example\",\"pkg\":\"org.example.animeextension.en.example\",\"apk\":\"example-en.example-v14.1.apk\",\"lang\":\"en\",\"code\":1,\"version\":\"14.1\",\"nsfw\":0}]",
+      "expect": "unsupported",
+      "apk": "aniyomi"
+    },
+    {
+      "name": "Aniyomi-named repository with a repo.json body stays Aniyomi",
+      "url": "https://example.org/owner/aniyomi-extensions/raw/main/repo.json",
+      "fetched": "{\"index_v2\":\"https://example.org/owner/aniyomi-extensions/raw/main/index.pb\",\"meta\":{\"name\":\"Example Anime\",\"website\":\"https://example.org\",\"signingKeyFingerprint\":\"3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c\"}}",
+      "expect": "unsupported",
+      "apk": "aniyomi"
+    },
+    {
+      "name": "SkyStream repo.json by body is not Mihon",
+      "url": "https://example.org/plugins/repo.json",
+      "fetched": "{\"name\":\"Example Plugins\",\"description\":\"Example\",\"manifestVersion\":1,\"pluginLists\":[\"https://example.org/plugins/plugins.json\"]}",
+      "expect": "skystreamRepo"
     },
     {
       "name": "A web page",

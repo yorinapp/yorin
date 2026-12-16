@@ -63,6 +63,7 @@ import mihon.feature.media.shares.ui.MediaSharesSection
 import mihon.feature.media.ui.mediaErrorMessage
 import mihon.feature.suwayomi.ui.SuwayomiAddForm
 import mihon.feature.suwayomi.ui.SuwayomiServersSection
+import mihon.feature.yorinserver.ui.YorinServersSection
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Add
 import mihon.icons.materialsymbols.rounded.Delete
@@ -113,6 +114,7 @@ fun MediaServersContent(startAdding: Boolean = false) {
         }
         item(key = "shares") { MediaSharesSection() }
         item(key = "suwayomi") { SuwayomiServersSection() }
+        item(key = "yorin") { YorinServersSection() }
         item(key = "footer") {
             val footer = if (list.isEmpty() && shares.isEmpty() && suwayomi.isEmpty()) {
                 MR.strings.jellyfin_no_servers_description

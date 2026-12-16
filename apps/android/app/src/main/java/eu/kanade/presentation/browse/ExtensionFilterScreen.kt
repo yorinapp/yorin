@@ -11,16 +11,20 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.tachiyomi.ui.browse.extension.ExtensionFilterState
 import eu.kanade.tachiyomi.util.system.LocaleHelper
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Add
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
+import tachiyomi.presentation.core.screens.EmptyScreenAction
 
 @Composable
 fun ExtensionFilterScreen(
     navigateUp: () -> Unit,
     state: ExtensionFilterState.Success,
     onClickToggle: (String) -> Unit,
+    onAddRepository: () -> Unit,
 ) {
     Scaffold(
         topBar = { scrollBehavior ->
@@ -33,8 +37,11 @@ fun ExtensionFilterScreen(
     ) { contentPadding ->
         if (state.isEmpty) {
             EmptyScreen(
-                stringRes = MR.strings.empty_screen,
+                stringRes = MR.strings.ms_languages_empty,
                 modifier = Modifier.padding(contentPadding),
+                actions = listOf(
+                    EmptyScreenAction(MR.strings.media_repo_add, MaterialSymbols.Rounded.Add, onAddRepository),
+                ),
             )
             return@Scaffold
         }

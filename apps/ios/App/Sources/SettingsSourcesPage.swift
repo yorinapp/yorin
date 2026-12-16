@@ -347,6 +347,10 @@ struct SettingsSourcesPage: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
                 .padding(.bottom, 10)
+            // Builds without the extension runtime (the public ones, for now) don't offer a switch with nothing behind it.
+            if tab == .manga || tab == .anime, app.localExtensions.isInBuild {
+                LocalExtensionsSection()
+            }
             VStack(spacing: 0) {
                 if !repoList.isEmpty {
                     groupLabel(tab == .novels ? "PLUGIN REPOSITORIES" : "EXTENSION REPOSITORIES")
@@ -395,6 +399,23 @@ struct SettingsSourcesPage: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("sources.add.\(tab.rawValue)")
+                if tab == .manga {
+                    Divider()
+                    Button { navigate(.yorinServerConnect) } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "server.rack")
+                            Text("Connect a Yorin server")
+                            Spacer()
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(palette.readableAccent(on: palette.background))
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 48)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("sources.yorinServer.connect")
+                }
             }
             .sourcesCard()
             .padding(.horizontal, 16)
@@ -558,7 +579,8 @@ struct SettingsSourcesPage: View {
     @ViewBuilder
     private func addonSwitch(_ item: SourceListItem) -> some View {
         if case let .addon(key) = item.target,
-           let addon = app.media.stremio.addons.first(where: { $0.key == key }), !addon.ref.needsSetup {
+           let addon = app.media.stremio.addons.first(where: { $0.key == key }), !addon.ref.needsSetup,
+           app.yorinServer.owner(ofAddon: key) == nil {
             Toggle("Enabled", isOn: Binding {
                 addon.ref.enabled
             } set: { on in
@@ -765,7 +787,7 @@ struct SettingsSourcesPage: View {
 
     private func open(_ item: SourceListItem) {
         switch item.target {
-        case .manga, .media, .novel: detail = item
+        case .manga, .local, .media, .novel: detail = item
         case let .addon(key): navigate(.stremioAddon(key: key))
         case .pluginRepo: navigate(.watchingSettings)
         case let .jellyfin(id): navigate(.mediaServer(sourceID: id))

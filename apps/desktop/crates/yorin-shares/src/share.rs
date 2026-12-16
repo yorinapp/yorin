@@ -13,7 +13,8 @@ pub fn registry_id() -> i64 {
     id_of_key("shares/list")
 }
 
-fn id_of_key(key: &str) -> i64 {
+/// `md5(key)` as an id: the first 8 bytes big-endian, sign bit cleared (the Stremio rule).
+pub fn id_of_key(key: &str) -> i64 {
     use md5::{Digest, Md5};
     let d = Md5::digest(key.as_bytes());
     let mut b = [0u8; 8];

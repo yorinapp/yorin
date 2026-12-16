@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import mihon.feature.media.core.MediaHttp
+import mihon.feature.yorinserver.YorinServerRules
 import okhttp3.OkHttpClient
 
 /**
@@ -20,6 +21,8 @@ data class SuwayomiServerRecord(
     val userName: String,
     val addedAt: Long,
     val sources: List<SuwayomiRemoteSource> = emptyList(),
+    /** Set on the record a Yorin server adds for its Suwayomi engine: no login, the access key comes from the app. */
+    val yorinServerId: Long? = null,
 ) {
     /** "Suwayomi · host/path · user". */
     val subtitle: String
@@ -36,6 +39,8 @@ class SuwayomiServers(
     private val okHttp: Lazy<OkHttpClient>,
     private val storage: Storage,
     private val passwords: Passwords,
+    /** A connected Yorin server's access key (never stored in a record), by server id. */
+    private val yorinToken: (Long) -> String? = { null },
 ) {
     interface Storage {
         var servers: String
@@ -49,7 +54,13 @@ class SuwayomiServers(
 
     private val json = Json { ignoreUnknownKeys = true }
     private val _servers = MutableStateFlow(read())
-    val servers: StateFlow<List<SuwayomiServerRecord>> = _servers.asStateFlow()
+
+    /** The servers the user added; a Yorin server's Suwayomi record is shown with that server instead. */
+    private val addedServers = MutableStateFlow(_servers.value.filter { it.yorinServerId == null })
+    val servers: StateFlow<List<SuwayomiServerRecord>> = addedServers.asStateFlow()
+
+    /** Every record, a Yorin server's included. */
+    val allServers: StateFlow<List<SuwayomiServerRecord>> = _servers.asStateFlow()
     private val _sources = MutableStateFlow(buildSources(_servers.value))
     val sources: StateFlow<List<SuwayomiSource>> = _sources.asStateFlow()
 
@@ -60,12 +71,16 @@ class SuwayomiServers(
     private fun write(list: List<SuwayomiServerRecord>) {
         storage.servers = json.encodeToString(list)
         _servers.value = list
+        addedServers.value = list.filter { it.yorinServerId == null }
         _sources.value = buildSources(list)
     }
 
     private fun buildSources(list: List<SuwayomiServerRecord>): List<SuwayomiSource> = list.flatMap { record ->
         val api = client(record)
-        record.sources.map { SuwayomiSource(record.serverId, record.name, it, api, okHttp.value) }
+        val client = record.yorinServerId?.let { id ->
+            okHttp.value.newBuilder().addInterceptor(RewriteBase(record.url) { yorinBase(id, record.url) }).build()
+        } ?: okHttp.value
+        record.sources.map { SuwayomiSource(record.serverId, record.name, it, api, client) }
     }
 
     fun record(serverId: Long): SuwayomiServerRecord? = _servers.value.firstOrNull { it.serverId == serverId }
@@ -73,8 +88,21 @@ class SuwayomiServers(
     /** The server a Yorin source id belongs to, if it is a Suwayomi source. */
     fun source(sourceId: Long): SuwayomiSource? = _sources.value.firstOrNull { it.id == sourceId }
 
-    fun client(record: SuwayomiServerRecord): SuwayomiClient =
-        SuwayomiClient(http, record.url, record.userName, passwords.get(record.serverId).orEmpty())
+    /** The Yorin server a Suwayomi source is reached through, null for a server added on its own. */
+    fun yorinServerOf(sourceId: Long): Long? =
+        source(sourceId)?.let { s -> _servers.value.firstOrNull { it.serverId == s.serverId }?.yorinServerId }
+
+    /** The Suwayomi base of a Yorin server's [url] (token-free) with its access key in the path. */
+    private fun yorinBase(yorinServerId: Long, url: String): String? = yorinToken(yorinServerId)
+        ?.let { YorinServerRules.Urls(url.removeSuffix("/suwayomi"), it).suwayomiBase }
+
+    fun client(record: SuwayomiServerRecord): SuwayomiClient {
+        val yorin = record.yorinServerId
+        if (yorin != null) {
+            return SuwayomiClient(http, record.url, "", "", requestBase = yorinBase(yorin, record.url) ?: record.url)
+        }
+        return SuwayomiClient(http, record.url, record.userName, passwords.get(record.serverId).orEmpty())
+    }
 
     fun client(serverId: Long): SuwayomiClient = client(record(serverId) ?: throw SuwayomiException.Removed())
 
@@ -119,5 +147,44 @@ class SuwayomiServers(
     fun remove(serverId: Long) {
         passwords.remove(serverId)
         write(_servers.value.filterNot { it.serverId == serverId })
+    }
+
+    /**
+     * The record of a Yorin server's Suwayomi engine: [serverId] and [baseUrl] are token-free, so library titles keep
+     * their source when the access key changes (`contracts/fixtures/yorin-server/urls.json`).
+     */
+    suspend fun addYorinServer(
+        serverId: Long,
+        yorinServerId: Long,
+        name: String,
+        baseUrl: String,
+    ): SuwayomiServerRecord {
+        val api = SuwayomiClient(http, baseUrl, "", "", requestBase = yorinBase(yorinServerId, baseUrl) ?: baseUrl)
+        val sources = api.sources()
+        val record = SuwayomiServerRecord(
+            serverId = serverId,
+            name = name,
+            url = baseUrl,
+            userName = "",
+            addedAt = record(serverId)?.addedAt ?: System.currentTimeMillis(),
+            sources = sources,
+            yorinServerId = yorinServerId,
+        )
+        write(_servers.value.filterNot { it.serverId == serverId } + record)
+        return record
+    }
+
+    fun removeYorinServer(yorinServerId: Long) =
+        write(_servers.value.filterNot { it.yorinServerId == yorinServerId })
+
+    /** Sends requests for [from] (a record's token-free base) to the address [to] gives. */
+    private class RewriteBase(private val from: String, private val to: () -> String?) : okhttp3.Interceptor {
+        override fun intercept(chain: okhttp3.Interceptor.Chain): okhttp3.Response {
+            val request = chain.request()
+            val target = to()
+            val url = request.url.toString()
+            if (target == null || !url.startsWith(from)) return chain.proceed(request)
+            return chain.proceed(request.newBuilder().url(target + url.removePrefix(from)).build())
+        }
     }
 }

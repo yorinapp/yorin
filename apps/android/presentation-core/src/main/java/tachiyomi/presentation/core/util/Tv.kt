@@ -41,9 +41,12 @@ import kotlinx.coroutines.launch
 val LocalIsTv = staticCompositionLocalOf { false }
 
 fun Context.isTelevision(): Boolean {
-    val uiMode = getSystemService(UiModeManager::class.java)?.currentModeType
+    // Asked through the application: an activity's own UiModeManager reads the activity's display id, which on
+    // Android 17 throws before the activity is attached (BaseActivity.attachBaseContext asks this that early).
+    val context = applicationContext ?: this
+    val uiMode = runCatching { context.getSystemService(UiModeManager::class.java)?.currentModeType }.getOrNull()
     return uiMode == Configuration.UI_MODE_TYPE_TELEVISION ||
-        packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
 }
 
 /** On TV, moves D-pad focus to the element this is applied to (before its `clickable`) once [enabled]. */

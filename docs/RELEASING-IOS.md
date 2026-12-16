@@ -205,6 +205,16 @@ If only one variant needs a release, upload only its IPA and its `<bundle ID>.ip
 from that tag (variants missing from it keep their file). The other builds skip the release because their asset is
 missing.
 
+## Discord presence needs the Discord Social SDK
+
+Discord status (`docs/discord-presence.md`) links the proprietary Discord Social SDK, which is never in the repo.
+`apps/ios/scripts/discord-sdk.sh` (run by `xcodegen` as its `preGenCommand`) looks for it in `$YORIN_DISCORD_SDK`, else
+`~/Library/Caches/yorin-discord-sdk/<version>/discord_social_sdk`, and links it when found. **Release CI must provide
+the SDK** (download it into that folder or set `YORIN_DISCORD_SDK`) before `build-ipas.sh` generates the project;
+without it the build still succeeds but ships with Discord status compiled out (Settings > Discord says "Not in this
+build"), so check Settings > Discord on the built IPA. The framework is embedded and signed by the project's
+"Embed the Discord SDK" step; SideStore re-signs the whole bundle on install.
+
 ## Releasing from the monorepo
 
 **Primary:** `.github/workflows/release-ios.yml` in the public `yorinapp/yorin` (`docs/RELEASING.md` section 0). On

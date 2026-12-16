@@ -648,5 +648,1326 @@
       [21, 20],
       [999, 20]
     ]
+  },
+  "discordPresence": {
+    "activity": [
+      {
+        "name": "episode playing: bar from position and duration",
+        "event": {
+          "kind": "episode",
+          "title": "Frieren: Beyond Journey's End",
+          "season": 1,
+          "episode": 5,
+          "unitTitle": "Phantoms of the Dead",
+          "positionMs": 300000,
+          "durationMs": 1440000,
+          "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "anilistId": 154587
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "watching",
+          "details": "Frieren: Beyond Journey's End",
+          "state": "S1 · E5: Phantoms of the Dead",
+          "startMs": 1799999700000,
+          "endMs": 1800001140000,
+          "largeImage": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "largeText": "Frieren: Beyond Journey's End · Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            },
+            {
+              "label": "View on AniList",
+              "url": "https://anilist.co/anime/154587"
+            }
+          ]
+        }
+      },
+      {
+        "name": "episode paused: no timestamps, Paused prefix, paused icon",
+        "event": {
+          "kind": "episode",
+          "title": "Frieren: Beyond Journey's End",
+          "season": 1,
+          "episode": 5,
+          "unitTitle": "Phantoms of the Dead",
+          "positionMs": 300000,
+          "durationMs": 1440000,
+          "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "anilistId": 154587,
+          "playback": "paused"
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "watching",
+          "details": "Frieren: Beyond Journey's End",
+          "state": "Paused · S1 · E5: Phantoms of the Dead",
+          "largeImage": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "largeText": "Frieren: Beyond Journey's End · Yorin",
+          "smallImage": "paused",
+          "smallText": "Paused",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            },
+            {
+              "label": "View on AniList",
+              "url": "https://anilist.co/anime/154587"
+            }
+          ]
+        }
+      },
+      {
+        "name": "episode without a title shows season and number",
+        "event": {
+          "kind": "episode",
+          "title": "Frieren: Beyond Journey's End",
+          "season": 1,
+          "episode": 5,
+          "positionMs": 300000,
+          "durationMs": 1440000,
+          "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "anilistId": 154587
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "watching",
+          "details": "Frieren: Beyond Journey's End",
+          "state": "S1 · E5",
+          "startMs": 1799999700000,
+          "endMs": 1800001140000,
+          "largeImage": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "largeText": "Frieren: Beyond Journey's End · Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            },
+            {
+              "label": "View on AniList",
+              "url": "https://anilist.co/anime/154587"
+            }
+          ]
+        }
+      },
+      {
+        "name": "episode without a season",
+        "event": {
+          "kind": "episode",
+          "title": "Frieren: Beyond Journey's End",
+          "episode": 5,
+          "positionMs": 300000,
+          "durationMs": 1440000,
+          "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "anilistId": 154587
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "watching",
+          "details": "Frieren: Beyond Journey's End",
+          "state": "E5",
+          "startMs": 1799999700000,
+          "endMs": 1800001140000,
+          "largeImage": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "largeText": "Frieren: Beyond Journey's End · Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            },
+            {
+              "label": "View on AniList",
+              "url": "https://anilist.co/anime/154587"
+            }
+          ]
+        }
+      },
+      {
+        "name": "unknown duration: start only",
+        "event": {
+          "kind": "episode",
+          "title": "Frieren: Beyond Journey's End",
+          "season": 1,
+          "episode": 5,
+          "unitTitle": "Phantoms of the Dead",
+          "positionMs": 300000,
+          "durationMs": 0,
+          "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "anilistId": 154587
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "watching",
+          "details": "Frieren: Beyond Journey's End",
+          "state": "S1 · E5: Phantoms of the Dead",
+          "startMs": 1799999700000,
+          "largeImage": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "largeText": "Frieren: Beyond Journey's End · Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            },
+            {
+              "label": "View on AniList",
+              "url": "https://anilist.co/anime/154587"
+            }
+          ]
+        }
+      },
+      {
+        "name": "movie: year as state, TMDB cover, no AniList button",
+        "event": {
+          "kind": "movie",
+          "title": "Your Name.",
+          "year": 2016,
+          "positionMs": 600000,
+          "durationMs": 6360000,
+          "cover": "https://image.tmdb.org/t/p/w500/movie.jpg"
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "watching",
+          "details": "Your Name.",
+          "state": "2016",
+          "startMs": 1799999400000,
+          "endMs": 1800005760000,
+          "largeImage": "https://image.tmdb.org/t/p/w500/movie.jpg",
+          "largeText": "Your Name. · Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            }
+          ]
+        }
+      },
+      {
+        "name": "movie paused",
+        "event": {
+          "kind": "movie",
+          "title": "Your Name.",
+          "year": 2016,
+          "positionMs": 600000,
+          "durationMs": 6360000,
+          "cover": "https://image.tmdb.org/t/p/w500/movie.jpg",
+          "playback": "paused"
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "watching",
+          "details": "Your Name.",
+          "state": "Paused · 2016",
+          "largeImage": "https://image.tmdb.org/t/p/w500/movie.jpg",
+          "largeText": "Your Name. · Yorin",
+          "smallImage": "paused",
+          "smallText": "Paused",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            }
+          ]
+        }
+      },
+      {
+        "name": "manga: reading, page, start when the reader opened",
+        "event": {
+          "kind": "manga",
+          "title": "Dandadan",
+          "episode": 152,
+          "page": 8,
+          "pageCount": 20,
+          "openedAtMs": 1799999880000,
+          "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "anilistId": 132029
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "playing",
+          "details": "Reading Dandadan",
+          "state": "Chapter 152 · page 8/20",
+          "startMs": 1799999880000,
+          "largeImage": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "largeText": "Dandadan · Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            },
+            {
+              "label": "View on AniList",
+              "url": "https://anilist.co/manga/132029"
+            }
+          ]
+        }
+      },
+      {
+        "name": "manga chapter 152.5",
+        "event": {
+          "kind": "manga",
+          "title": "Dandadan",
+          "episode": 152.5,
+          "page": 8,
+          "pageCount": 20,
+          "openedAtMs": 1799999880000,
+          "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg"
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "playing",
+          "details": "Reading Dandadan",
+          "state": "Chapter 152.5 · page 8/20",
+          "startMs": 1799999880000,
+          "largeImage": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "largeText": "Dandadan · Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            }
+          ]
+        }
+      },
+      {
+        "name": "novel: chapter and percent, fallback logo",
+        "event": {
+          "kind": "novel",
+          "title": "Mushoku Tensei",
+          "episode": 12,
+          "percent": 40,
+          "openedAtMs": 1799999940000
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "playing",
+          "details": "Reading Mushoku Tensei",
+          "state": "Chapter 12 · 40%",
+          "startMs": 1799999940000,
+          "largeImage": "logo",
+          "largeText": "Mushoku Tensei · Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            }
+          ]
+        }
+      },
+      {
+        "name": "titles hidden: generic text, logo only, no button, no episode line",
+        "event": {
+          "kind": "episode",
+          "title": "Frieren: Beyond Journey's End",
+          "season": 1,
+          "episode": 5,
+          "unitTitle": "Phantoms of the Dead",
+          "positionMs": 300000,
+          "durationMs": 1440000,
+          "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "anilistId": 154587
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": false,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "watching",
+          "details": "Watching anime",
+          "startMs": 1799999700000,
+          "endMs": 1800001140000,
+          "largeImage": "logo",
+          "largeText": "Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            }
+          ]
+        }
+      },
+      {
+        "name": "titles hidden for manga",
+        "event": {
+          "kind": "manga",
+          "title": "Dandadan",
+          "episode": 152,
+          "page": 8,
+          "pageCount": 20,
+          "openedAtMs": 1799999880000,
+          "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "anilistId": 132029
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": false,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "playing",
+          "details": "Reading manga",
+          "startMs": 1799999880000,
+          "largeImage": "logo",
+          "largeText": "Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            }
+          ]
+        }
+      },
+      {
+        "name": "adult title with hide 18+ on sends nothing",
+        "event": {
+          "kind": "episode",
+          "title": "Frieren: Beyond Journey's End",
+          "season": 1,
+          "episode": 5,
+          "unitTitle": "Phantoms of the Dead",
+          "positionMs": 300000,
+          "durationMs": 1440000,
+          "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "anilistId": 154587,
+          "adult": true
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": null
+      },
+      {
+        "name": "adult title with hide 18+ off is shown",
+        "event": {
+          "kind": "episode",
+          "title": "Frieren: Beyond Journey's End",
+          "season": 1,
+          "episode": 5,
+          "unitTitle": "Phantoms of the Dead",
+          "positionMs": 300000,
+          "durationMs": 1440000,
+          "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "anilistId": 154587,
+          "adult": true
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": false,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "watching",
+          "details": "Frieren: Beyond Journey's End",
+          "state": "S1 · E5: Phantoms of the Dead",
+          "startMs": 1799999700000,
+          "endMs": 1800001140000,
+          "largeImage": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "largeText": "Frieren: Beyond Journey's End · Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            },
+            {
+              "label": "View on AniList",
+              "url": "https://anilist.co/anime/154587"
+            }
+          ]
+        }
+      },
+      {
+        "name": "incognito sends nothing",
+        "event": {
+          "kind": "episode",
+          "title": "Frieren: Beyond Journey's End",
+          "season": 1,
+          "episode": 5,
+          "unitTitle": "Phantoms of the Dead",
+          "positionMs": 300000,
+          "durationMs": 1440000,
+          "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "anilistId": 154587,
+          "incognito": true
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": null
+      },
+      {
+        "name": "Friends content sends nothing",
+        "event": {
+          "kind": "episode",
+          "title": "Frieren: Beyond Journey's End",
+          "season": 1,
+          "episode": 5,
+          "unitTitle": "Phantoms of the Dead",
+          "positionMs": 300000,
+          "durationMs": 1440000,
+          "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "anilistId": 154587,
+          "friends": true
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": null
+      },
+      {
+        "name": "presence off sends nothing",
+        "event": {
+          "kind": "episode",
+          "title": "Frieren: Beyond Journey's End",
+          "season": 1,
+          "episode": 5,
+          "unitTitle": "Phantoms of the Dead",
+          "positionMs": 300000,
+          "durationMs": 1440000,
+          "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "anilistId": 154587
+        },
+        "settings": {
+          "enabled": false,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": null
+      },
+      {
+        "name": "video kind off",
+        "event": {
+          "kind": "episode",
+          "title": "Frieren: Beyond Journey's End",
+          "season": 1,
+          "episode": 5,
+          "unitTitle": "Phantoms of the Dead",
+          "positionMs": 300000,
+          "durationMs": 1440000,
+          "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "anilistId": 154587
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": false,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": null
+      },
+      {
+        "name": "manga kind off",
+        "event": {
+          "kind": "manga",
+          "title": "Dandadan",
+          "episode": 152,
+          "page": 8,
+          "pageCount": 20,
+          "openedAtMs": 1799999880000,
+          "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "anilistId": 132029
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": false,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": null
+      },
+      {
+        "name": "books kind off",
+        "event": {
+          "kind": "novel",
+          "title": "Mushoku Tensei",
+          "episode": 12,
+          "percent": 40,
+          "openedAtMs": 1799999940000
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": false
+        },
+        "now": 1800000000000,
+        "expect": null
+      },
+      {
+        "name": "no AniList id: no button",
+        "event": {
+          "kind": "episode",
+          "title": "Frieren: Beyond Journey's End",
+          "season": 1,
+          "episode": 5,
+          "unitTitle": "Phantoms of the Dead",
+          "positionMs": 300000,
+          "durationMs": 1440000,
+          "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg"
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "watching",
+          "details": "Frieren: Beyond Journey's End",
+          "state": "S1 · E5: Phantoms of the Dead",
+          "startMs": 1799999700000,
+          "endMs": 1800001140000,
+          "largeImage": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "largeText": "Frieren: Beyond Journey's End · Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            }
+          ]
+        }
+      },
+      {
+        "name": "button option off",
+        "event": {
+          "kind": "episode",
+          "title": "Frieren: Beyond Journey's End",
+          "season": 1,
+          "episode": 5,
+          "unitTitle": "Phantoms of the Dead",
+          "positionMs": 300000,
+          "durationMs": 1440000,
+          "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "anilistId": 154587
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": false,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "watching",
+          "details": "Frieren: Beyond Journey's End",
+          "state": "S1 · E5: Phantoms of the Dead",
+          "startMs": 1799999700000,
+          "endMs": 1800001140000,
+          "largeImage": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "largeText": "Frieren: Beyond Journey's End · Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            }
+          ]
+        }
+      },
+      {
+        "name": "covers option off: logo",
+        "event": {
+          "kind": "episode",
+          "title": "Frieren: Beyond Journey's End",
+          "season": 1,
+          "episode": 5,
+          "unitTitle": "Phantoms of the Dead",
+          "positionMs": 300000,
+          "durationMs": 1440000,
+          "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "anilistId": 154587
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": false,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "watching",
+          "details": "Frieren: Beyond Journey's End",
+          "state": "S1 · E5: Phantoms of the Dead",
+          "startMs": 1799999700000,
+          "endMs": 1800001140000,
+          "largeImage": "logo",
+          "largeText": "Frieren: Beyond Journey's End · Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            },
+            {
+              "label": "View on AniList",
+              "url": "https://anilist.co/anime/154587"
+            }
+          ]
+        }
+      },
+      {
+        "name": "a source or add-on cover is never sent",
+        "event": {
+          "kind": "episode",
+          "title": "Frieren: Beyond Journey's End",
+          "season": 1,
+          "episode": 5,
+          "unitTitle": "Phantoms of the Dead",
+          "positionMs": 300000,
+          "durationMs": 1440000,
+          "cover": "https://my-addon.example/poster.jpg",
+          "anilistId": 154587
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "watching",
+          "details": "Frieren: Beyond Journey's End",
+          "state": "S1 · E5: Phantoms of the Dead",
+          "startMs": 1799999700000,
+          "endMs": 1800001140000,
+          "largeImage": "logo",
+          "largeText": "Frieren: Beyond Journey's End · Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            },
+            {
+              "label": "View on AniList",
+              "url": "https://anilist.co/anime/154587"
+            }
+          ]
+        }
+      },
+      {
+        "name": "http cover is never sent",
+        "event": {
+          "kind": "episode",
+          "title": "Frieren: Beyond Journey's End",
+          "season": 1,
+          "episode": 5,
+          "unitTitle": "Phantoms of the Dead",
+          "positionMs": 300000,
+          "durationMs": 1440000,
+          "cover": "http://s4.anilist.co/x.jpg",
+          "anilistId": 154587
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "watching",
+          "details": "Frieren: Beyond Journey's End",
+          "state": "S1 · E5: Phantoms of the Dead",
+          "startMs": 1799999700000,
+          "endMs": 1800001140000,
+          "largeImage": "logo",
+          "largeText": "Frieren: Beyond Journey's End · Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            },
+            {
+              "label": "View on AniList",
+              "url": "https://anilist.co/anime/154587"
+            }
+          ]
+        }
+      },
+      {
+        "name": "long title is cut to 128 characters with an ellipsis",
+        "event": {
+          "kind": "episode",
+          "title": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+          "season": 1,
+          "episode": 5,
+          "unitTitle": "Phantoms of the Dead",
+          "positionMs": 300000,
+          "durationMs": 1440000,
+          "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg"
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "watching",
+          "details": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA…",
+          "state": "S1 · E5: Phantoms of the Dead",
+          "startMs": 1799999700000,
+          "endMs": 1800001140000,
+          "largeImage": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "largeText": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA… · Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            }
+          ]
+        }
+      },
+      {
+        "name": "position past the end is clamped",
+        "event": {
+          "kind": "episode",
+          "title": "Frieren: Beyond Journey's End",
+          "season": 1,
+          "episode": 5,
+          "unitTitle": "Phantoms of the Dead",
+          "positionMs": 9999999,
+          "durationMs": 1440000,
+          "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "anilistId": 154587
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "watching",
+          "details": "Frieren: Beyond Journey's End",
+          "state": "S1 · E5: Phantoms of the Dead",
+          "startMs": 1799998560000,
+          "endMs": 1800000000000,
+          "largeImage": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg",
+          "largeText": "Frieren: Beyond Journey's End · Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            },
+            {
+              "label": "View on AniList",
+              "url": "https://anilist.co/anime/154587"
+            }
+          ]
+        }
+      },
+      {
+        "name": "manga without a cover: the resolved AniList cover is used",
+        "event": {
+          "kind": "manga",
+          "title": "Dandadan",
+          "episode": 152,
+          "page": 8,
+          "pageCount": 20,
+          "openedAtMs": 1799999880000,
+          "cover": "https://my-source.example/c.jpg",
+          "resolvedCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx132029-resolved.jpg"
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "playing",
+          "details": "Reading Dandadan",
+          "state": "Chapter 152 · page 8/20",
+          "startMs": 1799999880000,
+          "largeImage": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx132029-resolved.jpg",
+          "largeText": "Dandadan · Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            }
+          ]
+        }
+      },
+      {
+        "name": "manga: resolved cover not yet known, logo until it arrives",
+        "event": {
+          "kind": "manga",
+          "title": "Dandadan",
+          "episode": 152,
+          "page": 8,
+          "pageCount": 20,
+          "openedAtMs": 1799999880000,
+          "cover": "https://my-source.example/c.jpg"
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "playing",
+          "details": "Reading Dandadan",
+          "state": "Chapter 152 · page 8/20",
+          "startMs": 1799999880000,
+          "largeImage": "logo",
+          "largeText": "Dandadan · Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            }
+          ]
+        }
+      },
+      {
+        "name": "manga: the title's own AniList cover wins over a resolved one",
+        "event": {
+          "kind": "manga",
+          "title": "Dandadan",
+          "episode": 152,
+          "page": 8,
+          "pageCount": 20,
+          "openedAtMs": 1799999880000,
+          "cover": "https://s4.anilist.co/own.jpg",
+          "resolvedCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx132029-resolved.jpg"
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "playing",
+          "details": "Reading Dandadan",
+          "state": "Chapter 152 · page 8/20",
+          "startMs": 1799999880000,
+          "largeImage": "https://s4.anilist.co/own.jpg",
+          "largeText": "Dandadan · Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            }
+          ]
+        }
+      },
+      {
+        "name": "a resolved cover on a non-public host is never sent",
+        "event": {
+          "kind": "manga",
+          "title": "Dandadan",
+          "episode": 152,
+          "page": 8,
+          "pageCount": 20,
+          "openedAtMs": 1799999880000,
+          "resolvedCover": "https://my-source.example/c.jpg"
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "playing",
+          "details": "Reading Dandadan",
+          "state": "Chapter 152 · page 8/20",
+          "startMs": 1799999880000,
+          "largeImage": "logo",
+          "largeText": "Dandadan · Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            }
+          ]
+        }
+      },
+      {
+        "name": "covers option off ignores the resolved cover",
+        "event": {
+          "kind": "manga",
+          "title": "Dandadan",
+          "episode": 152,
+          "page": 8,
+          "pageCount": 20,
+          "openedAtMs": 1799999880000,
+          "resolvedCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx132029-resolved.jpg"
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": false,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "playing",
+          "details": "Reading Dandadan",
+          "state": "Chapter 152 · page 8/20",
+          "startMs": 1799999880000,
+          "largeImage": "logo",
+          "largeText": "Dandadan · Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            }
+          ]
+        }
+      },
+      {
+        "name": "titles hidden ignores the resolved cover, tooltip is just Yorin, Get Yorin stays",
+        "event": {
+          "kind": "manga",
+          "title": "Dandadan",
+          "episode": 152,
+          "page": 8,
+          "pageCount": 20,
+          "openedAtMs": 1799999880000,
+          "resolvedCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx132029-resolved.jpg",
+          "anilistId": 132029
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": false,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "playing",
+          "details": "Reading manga",
+          "startMs": 1799999880000,
+          "largeImage": "logo",
+          "largeText": "Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            }
+          ]
+        }
+      },
+      {
+        "name": "resolved cover with both buttons, Get Yorin first",
+        "event": {
+          "kind": "manga",
+          "title": "Dandadan",
+          "episode": 152,
+          "page": 8,
+          "pageCount": 20,
+          "openedAtMs": 1799999880000,
+          "resolvedCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx132029-resolved.jpg",
+          "anilistId": 132029
+        },
+        "settings": {
+          "enabled": true,
+          "showTitles": true,
+          "showCovers": true,
+          "anilistButton": true,
+          "hideAdult": true,
+          "shareVideo": true,
+          "shareManga": true,
+          "shareBooks": true
+        },
+        "now": 1800000000000,
+        "expect": {
+          "type": "playing",
+          "details": "Reading Dandadan",
+          "state": "Chapter 152 · page 8/20",
+          "startMs": 1799999880000,
+          "largeImage": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx132029-resolved.jpg",
+          "largeText": "Dandadan · Yorin",
+          "smallImage": "yorin",
+          "smallText": "Yorin · yorin.app",
+          "buttons": [
+            {
+              "label": "Get Yorin",
+              "url": "https://yorin.app"
+            },
+            {
+              "label": "View on AniList",
+              "url": "https://anilist.co/manga/132029"
+            }
+          ]
+        }
+      }
+    ]
   }
 }

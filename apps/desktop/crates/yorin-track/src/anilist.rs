@@ -305,6 +305,69 @@ pub async fn search(ctx: &Ctx<'_>, session: Option<&Session>, kind: Kind, query:
         .unwrap_or_default())
 }
 
+/// A title's AniList cover for Discord presence (docs/discord-presence.md): the cover URL and the `isAdult` flag.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Cover {
+    pub id: i64,
+    pub url: String,
+    pub adult: bool,
+}
+
+fn cover_of(m: &Value) -> Option<Cover> {
+    let url = m["coverImage"]["extraLarge"]
+        .as_str()
+        .or_else(|| m["coverImage"]["large"].as_str())?;
+    Some(Cover {
+        id: m["id"].as_i64()?,
+        url: url.to_string(),
+        adult: m["isAdult"].as_bool().unwrap_or(false),
+    })
+}
+
+/// The cover of a title the app already links to AniList.
+pub async fn cover_by_id(ctx: &Ctx<'_>, media_id: i64) -> Result<Option<Cover>> {
+    let data = run(
+        ctx,
+        None,
+        "query ($id: Int) { Media(id: $id) { id isAdult coverImage { large extraLarge } } }",
+        json!({ "id": media_id }),
+    )
+    .await?;
+    Ok(cover_of(&data["Media"]))
+}
+
+/// The cover of the first AniList entry of the right type whose name equals `title` after normalising (a strong
+/// match only; `kind` Novel looks at format NOVEL, Manga leaves novels out).
+pub async fn cover_search(ctx: &Ctx<'_>, kind: Kind, title: &str) -> Result<Option<Cover>> {
+    let key = crate::titles::normalise(title);
+    if key.is_empty() {
+        return Ok(None);
+    }
+    let format = match kind {
+        Kind::Novel => "format: NOVEL",
+        Kind::Manga => "format_not_in: [NOVEL]",
+        _ => "",
+    };
+    let q = format!(
+        "query ($query: String, $type: MediaType) {{ Page (perPage: 10) {{ media(search: $query, type: $type, {format}) \
+         {{ id isAdult title {{ romaji english native }} synonyms coverImage {{ large extraLarge }} }} }} }}"
+    );
+    let data = run(ctx, None, &q, json!({ "query": title, "type": media_type(kind) })).await?;
+    let Some(list) = data["Page"]["media"].as_array() else {
+        return Ok(None);
+    };
+    for m in list {
+        let names = ["romaji", "english", "native"]
+            .iter()
+            .filter_map(|k| m["title"][*k].as_str())
+            .chain(m["synonyms"].as_array().into_iter().flatten().filter_map(Value::as_str));
+        if names.into_iter().any(|n| crate::titles::normalise(n) == key) {
+            return Ok(cover_of(m));
+        }
+    }
+    Ok(None)
+}
+
 async fn find(ctx: &Ctx<'_>, session: &Session, kind: Kind, media_id: i64) -> Result<Option<TrackEntry>> {
     let q = format!(
         "query ($id: Int!, $media_id: Int!, $type: MediaType) {{ Page {{ mediaList(userId: $id, type: $type, mediaId: $media_id) {{ {LIST_FIELDS} media {{ {MEDIA} }} }} }} }}"
@@ -597,6 +660,44 @@ mod tests {
     const ENTRY: &str = r#"{"data":{"Page":{"mediaList":[{"id":900,"status":"CURRENT","scoreRaw":80,"progress":5,"private":false,"updatedAt":1700000000,
       "startedAt":{"year":2024,"month":1,"day":2},"completedAt":{"year":null,"month":null,"day":null},
       "media":{"id":154587,"idMal":52991,"title":{"userPreferred":"Sousou no Frieren"},"coverImage":{"large":"c.jpg"},"format":"TV","status":"FINISHED","episodes":28,"chapters":null,"siteUrl":"https://anilist.co/anime/154587","startDate":{"year":2023}}}]}}}"#;
+
+    #[tokio::test]
+    async fn cover_search_needs_a_strong_title_match() {
+        let body = r#"{"data":{"Page":{"media":[
+          {"id":1,"isAdult":false,"title":{"romaji":"Dandadan Spin-off","english":null,"native":null},"synonyms":[],"coverImage":{"large":"https://s4.anilist.co/a.jpg"}},
+          {"id":2,"isAdult":true,"title":{"romaji":"Dandadan","english":null,"native":null},"synonyms":[],"coverImage":{"large":"https://s4.anilist.co/l.jpg","extraLarge":"https://s4.anilist.co/x.jpg"}}]}}}"#;
+        let http = MockHttp::new().on_body("POST", "graphql", "format_not_in", 200, body);
+        let clients = Clients::defaults();
+        let ctx = Ctx {
+            http: &http,
+            clients: &clients,
+        };
+        let hit = cover_search(&ctx, Kind::Manga, "DANDADAN").await.unwrap().unwrap();
+        assert_eq!(
+            (hit.id, hit.url.as_str(), hit.adult),
+            (2, "https://s4.anilist.co/x.jpg", true)
+        );
+        assert!(cover_search(&ctx, Kind::Manga, "Dandad").await.unwrap().is_none());
+        assert!(cover_search(&ctx, Kind::Manga, "  ").await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn cover_by_id_reads_the_cover() {
+        let http = MockHttp::new().on_body(
+            "POST",
+            "graphql",
+            "Media(id",
+            200,
+            r#"{"data":{"Media":{"id":132029,"isAdult":false,"coverImage":{"large":"https://s4.anilist.co/c.jpg"}}}}"#,
+        );
+        let clients = Clients::defaults();
+        let ctx = Ctx {
+            http: &http,
+            clients: &clients,
+        };
+        let c = cover_by_id(&ctx, 132029).await.unwrap().unwrap();
+        assert_eq!((c.url.as_str(), c.adult), ("https://s4.anilist.co/c.jpg", false));
+    }
 
     #[tokio::test]
     async fn login_reads_the_viewer() {

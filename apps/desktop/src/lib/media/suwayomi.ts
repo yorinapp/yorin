@@ -226,4 +226,10 @@ export const suwayomiLine = (s: SuwayomiServer) =>
         .join(' · ')
     : 'Password missing: add it again';
 
+/** The address stored for the Yorin server this app runs itself (`MANAGED_URL` in `manga/suwayomi.rs`). */
+export const MANAGED_SUWAYOMI_URL = 'http://yorin-server.invalid/suwayomi';
+
+/** The built-in Yorin server's Suwayomi: it has no page of its own (its repositories are the Yorin server's). */
+export const isManagedServer = (s: Pick<SuwayomiServer, 'url'>) => s.url === MANAGED_SUWAYOMI_URL;
+
 export const suwayomiHref = (s: Pick<SuwayomiServer, 'serverId'>) => `/suwayomi/${s.serverId}`;

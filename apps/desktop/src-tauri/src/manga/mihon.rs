@@ -1,0 +1,421 @@
+//! Mihon sources on the built-in Yorin server's extension host (`POST <token>/mihon/call`, `yorin-server-host::mihon`),
+//! as Android's `YorinMihonSource` does: each manga source of an extension installed there is a manga source here like
+//! any other (Browse, search with filters, the library, library updates, the reader and downloads). This is the
+//! dispatch the manga commands call for those source ids, as `suwayomi.rs` is for Suwayomi's and `aidoku.rs` for
+//! Aidoku's.
+//!
+//! A source's id is the extension's own (`Source.id`), so a title keeps its source across devices. A manga's `url` is
+//! the extension's own URL for it; a chapter's `url` the extension's chapter URL. The source list is stored (no
+//! secrets), so library titles keep their source while the server is off; the real base (`http://127.0.0.1:<port>/
+//! <token>`) holds the access key and lives in memory only. Covers and pages are fetched by the host (it applies the
+//! Referer and headers the extension needs) and come back as bytes through `yorin://`, like any other image.
+
+use std::{collections::HashMap, sync::RwLock};
+
+use serde_json::Value;
+use tauri::{AppHandle, Emitter, Runtime};
+use yorin_db::{manga as db, media as settings, rusqlite::Connection};
+use yorin_js::models::{MangasPage, Page, SChapter, SManga};
+use yorin_server_host::{
+    bridge::{Bridge, BridgeError},
+    mihon::{Browse, HostChapter, HostManga, HostPage, HostSource},
+};
+use yorin_suwayomi::BrowseType;
+
+use super::{commands::EVENT_LIBRARY_CHANGED, MangaState};
+use crate::commands::AppError;
+
+const SOURCES_KEY: &str = "mihonHostSources";
+
+impl From<BridgeError> for AppError {
+    fn from(e: BridgeError) -> Self {
+        match e {
+            BridgeError::Network(m) => AppError::Network(m),
+            BridgeError::Server(m) => AppError::Source(m),
+            e @ BridgeError::Unreadable(_) => AppError::Source(e.to_string()),
+        }
+    }
+}
+
+fn registry_id() -> i64 {
+    yorin_shares::source_id("yorin-server", "mihon-sources", "")
+}
+
+/// The Mihon sources of the Yorin server's extension host, and the base to reach it.
+#[derive(Default)]
+pub struct Hosts {
+    list: RwLock<Vec<HostSource>>,
+    /// Yorin source id → position in `list`.
+    index: RwLock<HashMap<i64, usize>>,
+    /// `http://127.0.0.1:<port>/<token>` while the server runs (memory only).
+    base: RwLock<Option<String>>,
+}
+
+impl Hosts {
+    pub fn load(conn: &Connection) -> Self {
+        let list: Vec<HostSource> = settings::setting(conn, registry_id(), SOURCES_KEY)
+            .ok()
+            .flatten()
+            .and_then(|j| serde_json::from_str(&j).ok())
+            .unwrap_or_default();
+        let s = Self::default();
+        s.replace(list);
+        s
+    }
+
+    fn replace(&self, list: Vec<HostSource>) {
+        let index = list
+            .iter()
+            .enumerate()
+            .filter_map(|(i, s)| Some((s.id.parse::<i64>().ok()?, i)))
+            .collect();
+        *self.index.write().unwrap_or_else(|e| e.into_inner()) = index;
+        *self.list.write().unwrap_or_else(|e| e.into_inner()) = list;
+    }
+
+    pub fn set_base(&self, base: Option<String>) {
+        *self.base.write().unwrap_or_else(|e| e.into_inner()) = base;
+    }
+
+    pub fn all(&self) -> Vec<HostSource> {
+        self.list.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    pub fn get(&self, id: i64) -> Option<HostSource> {
+        let i = *self.index.read().unwrap_or_else(|e| e.into_inner()).get(&id)?;
+        self.list.read().unwrap_or_else(|e| e.into_inner()).get(i).cloned()
+    }
+
+    pub fn is_source(&self, id: i64) -> bool {
+        self.index.read().unwrap_or_else(|e| e.into_inner()).contains_key(&id)
+    }
+
+    fn bridge(&self) -> Result<Bridge, AppError> {
+        let base = self
+            .base
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+            .ok_or_else(|| {
+                AppError::Network("The Yorin server is off. Turn it on in Settings › Yorin server.".into())
+            })?;
+        let net =
+            yorin_net::user::shared().ok_or_else(|| AppError::Network("The network client didn't start".into()))?;
+        Ok(Bridge::new(net, base))
+    }
+}
+
+fn find(state: &MangaState, id: i64) -> Result<HostSource, AppError> {
+    state
+        .mihon
+        .get(id)
+        .ok_or_else(|| AppError::NotFound(format!("Source {id} is not installed")))
+}
+
+fn save(state: &MangaState, list: Vec<HostSource>) -> Result<(), AppError> {
+    let json = serde_json::to_string(&list).map_err(|e| AppError::Db(e.to_string()))?;
+    {
+        let conn = state.conn();
+        settings::set_setting(&conn, registry_id(), SOURCES_KEY, Some(&json))?;
+        for s in &list {
+            if let Ok(id) = s.id.parse::<i64>() {
+                let _ = db::remember_source(&conn, id, &s.name, &s.lang);
+            }
+        }
+    }
+    state.mihon.replace(list);
+    Ok(())
+}
+
+/// Reads the host's installed manga sources and keeps them (with the icons known so far, and `icon` for `pkg`).
+pub async fn refresh_sources(state: &MangaState, icon: Option<(&str, &str)>) -> Result<usize, AppError> {
+    let mut fresh = state.mihon.bridge()?.mihon_sources().await?;
+    let old = state.mihon.all();
+    for s in &mut fresh {
+        s.icon_url = match icon {
+            Some((pkg, url)) if pkg == s.pkg_name => Some(url.to_string()),
+            _ => old
+                .iter()
+                .find(|o| o.pkg_name == s.pkg_name)
+                .and_then(|o| o.icon_url.clone()),
+        };
+    }
+    let n = fresh.len();
+    save(state, fresh)?;
+    Ok(n)
+}
+
+/// [`refresh_sources`], then tells the library screens.
+pub async fn refresh<R: Runtime>(
+    app: &AppHandle<R>,
+    state: &MangaState,
+    icon: Option<(&str, &str)>,
+) -> Result<usize, AppError> {
+    let n = refresh_sources(state, icon).await?;
+    let _ = app.emit(EVENT_LIBRARY_CHANGED, ());
+    Ok(n)
+}
+
+/// The server answers: remember its base and read its sources.
+pub async fn connect<R: Runtime>(app: &AppHandle<R>, state: &MangaState, base: String) -> Result<usize, AppError> {
+    state.mihon.set_base(Some(base));
+    refresh(app, state, None).await
+}
+
+// MARK: the manga side's dispatch
+
+fn smanga(m: &HostManga) -> SManga {
+    SManga {
+        url: m.url.clone().unwrap_or_default(),
+        title: m.title.clone().unwrap_or_default(),
+        artist: m.artist.clone(),
+        author: m.author.clone(),
+        description: m.description.clone(),
+        genre: m.genre.clone(),
+        status: m.status,
+        thumbnail_url: m.thumbnail_url.clone(),
+        update_strategy: 0,
+        initialized: m.initialized,
+    }
+}
+
+fn host_manga(m: &SManga) -> HostManga {
+    HostManga {
+        url: Some(m.url.clone()),
+        title: Some(m.title.clone()),
+        artist: m.artist.clone(),
+        author: m.author.clone(),
+        description: m.description.clone(),
+        genre: m.genre.clone(),
+        status: m.status,
+        thumbnail_url: m.thumbnail_url.clone(),
+        initialized: m.initialized,
+    }
+}
+
+fn host_chapter(c: &SChapter) -> HostChapter {
+    HostChapter {
+        url: c.url.clone(),
+        name: c.name.clone(),
+        date_upload: c.date_upload as i64,
+        chapter_number: c.chapter_number as f32,
+        scanlator: c.scanlator.clone(),
+    }
+}
+
+/// Popular, latest or search results (`page` from 1). `filters` is the filter sheet's JSON with the user's states.
+pub async fn browse(
+    state: &MangaState,
+    id: i64,
+    kind: BrowseType,
+    page: u32,
+    query: &str,
+    filters: &Value,
+) -> Result<MangasPage, AppError> {
+    let s = find(state, id)?;
+    let (kind, query) = match kind {
+        BrowseType::Popular => (Browse::Popular, ""),
+        BrowseType::Latest => (Browse::Latest, ""),
+        // A blank search lists the popular titles, as the phones do.
+        BrowseType::Search if query.trim().is_empty() && filters.as_array().is_none_or(|f| f.is_empty()) => {
+            (Browse::Popular, "")
+        }
+        BrowseType::Search => (Browse::Search, query),
+    };
+    let out = state
+        .mihon
+        .bridge()?
+        .mihon_browse(&s.id, kind, page, query, filters)
+        .await?;
+    Ok(MangasPage {
+        mangas: out.mangas.iter().map(smanga).collect(),
+        has_next_page: out.has_next_page,
+    })
+}
+
+pub async fn filters(state: &MangaState, id: i64) -> Result<String, AppError> {
+    let s = find(state, id)?;
+    Ok(state.mihon.bridge()?.mihon_filters(&s.id).await?.to_string())
+}
+
+/// A title's details (when asked for) and its chapters, as the extension lists them.
+pub async fn manga_update(
+    state: &MangaState,
+    id: i64,
+    manga: &SManga,
+    details: bool,
+) -> Result<(Option<SManga>, Vec<SChapter>), AppError> {
+    let s = find(state, id)?;
+    let bridge = state.mihon.bridge()?;
+    let arg = host_manga(manga);
+    let merged = if details {
+        let d = bridge.mihon_details(&s.id, &arg).await?;
+        let mut m = manga.merging(&smanga(&d));
+        m.initialized = true;
+        Some(m)
+    } else {
+        None
+    };
+    let chapters = bridge
+        .mihon_chapters(&s.id, &arg)
+        .await?
+        .into_iter()
+        .map(|c| SChapter {
+            url: c.url,
+            name: c.name,
+            date_upload: c.date_upload as f64,
+            chapter_number: f64::from(c.chapter_number),
+            scanlator: c.scanlator,
+        })
+        .collect();
+    Ok((merged, chapters))
+}
+
+pub async fn pages(state: &MangaState, id: i64, chapter: &SChapter) -> Result<Vec<Page>, AppError> {
+    let s = find(state, id)?;
+    Ok(state
+        .mihon
+        .bridge()?
+        .mihon_pages(&s.id, &host_chapter(chapter))
+        .await?
+        .into_iter()
+        .enumerate()
+        .map(|(i, p)| Page {
+            index: i as i32,
+            url: p.url,
+            image_url: p.image_url,
+        })
+        .collect())
+}
+
+/// A page's image through the extension (its headers, its Referer).
+pub async fn page_image(state: &MangaState, id: i64, page: &Page) -> Result<Vec<u8>, AppError> {
+    let s = find(state, id)?;
+    let host = HostPage {
+        index: page.index,
+        url: page.url.clone(),
+        image_url: page.image_url.clone(),
+    };
+    Ok(state.mihon.bridge()?.mihon_image(&s.id, &host).await?)
+}
+
+/// A cover through the extension.
+pub async fn cover_image(state: &MangaState, id: i64, url: &str) -> Result<Vec<u8>, AppError> {
+    page_image(
+        state,
+        id,
+        &Page {
+            index: 0,
+            url: String::new(),
+            image_url: Some(url.to_string()),
+        },
+    )
+    .await
+}
+
+/// The sources as the Browse list shows them.
+pub fn source_infos(state: &MangaState) -> Vec<super::commands::SourceInfo> {
+    state
+        .mihon
+        .all()
+        .into_iter()
+        .filter_map(|s| {
+            Some(super::commands::SourceInfo {
+                id: s.id.parse::<i64>().ok()?.to_string(),
+                name: s.name,
+                lang: s.lang,
+                base_url: s.base_url.unwrap_or_default(),
+                supports_latest: s.supports_latest,
+                pkg: format!("{PKG_PREFIX}{}", s.pkg_name),
+                icon_url: super::protocol::icon_url(s.icon_url.as_deref()),
+                nsfw: s.nsfw,
+                is_local: false,
+                server_id: None,
+                server_name: Some("Yorin server".into()),
+                has_settings: false,
+            })
+        })
+        .collect()
+}
+
+/// A Mihon host source's `pkg` in the source list (`mihon:<package>`).
+pub const PKG_PREFIX: &str = "mihon:";
+
+pub fn names(state: &MangaState) -> Vec<(i64, String)> {
+    state
+        .mihon
+        .all()
+        .into_iter()
+        .filter_map(|s| Some((s.id.parse().ok()?, s.name)))
+        .collect()
+}
+
+#[cfg(test)]
+mod real {
+    //! A real run against a running Yorin server (skipped unless asked for): `YORIN_REAL_BASE`
+    //! (`http://127.0.0.1:<port>/<token>`) and `YORIN_REAL_MIHON_REPO` (the server's example repository, with the
+    //! example extension installed through `cargo test -p yorin-server-host --test real_bridge`'s calls here),
+    //! then `cargo test -p yorin-desktop mihon::real -- --ignored`. It goes through the app's own dispatch.
+    use super::*;
+    use yorin_server_host::bridge::Bridge;
+
+    #[tokio::test]
+    #[ignore = "needs a running Yorin server"]
+    async fn the_apps_dispatch_browses_the_example() {
+        let (Ok(base), Ok(repo)) = (std::env::var("YORIN_REAL_BASE"), std::env::var("YORIN_REAL_MIHON_REPO")) else {
+            return;
+        };
+        yorin_net::user::trust_origin(base.rsplit_once('/').unwrap().0);
+        let dir = std::env::temp_dir().join(format!("yorin-mihon-real-{}", std::process::id()));
+        let state = MangaState::open(dir.join("data"), dir.join("cache")).unwrap();
+        state.mihon.set_base(Some(base.clone()));
+        let bridge = Bridge::new(yorin_net::user::shared().unwrap(), base);
+        let listed = bridge.mihon_repo(&repo).await.unwrap();
+        bridge.host_install(&repo, &listed.extensions[0].id).await.unwrap();
+
+        let n = refresh_sources(
+            &state,
+            Some((&listed.extensions[0].id, "https://icons.example.org/a.png")),
+        )
+        .await
+        .unwrap();
+        assert!(n >= 1);
+        let infos = source_infos(&state);
+        let en = infos.iter().find(|s| s.lang == "en").expect("an English source");
+        let id: i64 = en.id.parse().unwrap();
+        assert!(state.knows_source(id) && en.icon_url.is_some());
+
+        let popular = browse(&state, id, BrowseType::Popular, 1, "", &Value::Null)
+            .await
+            .unwrap();
+        let first = popular.mangas[0].clone();
+        let found = browse(&state, id, BrowseType::Search, 1, "Popular", &Value::Null)
+            .await
+            .unwrap();
+        assert!(!found.mangas.is_empty());
+        let filters: Value = serde_json::from_str(&filters(&state, id).await.unwrap()).unwrap();
+        assert!(filters.as_array().is_some_and(|f| !f.is_empty()));
+
+        let cover = cover_image(&state, id, first.thumbnail_url.as_deref().unwrap())
+            .await
+            .unwrap();
+        assert!(cover.starts_with(&[0x89, b'P', b'N', b'G']));
+        let (details, chapters) = manga_update(&state, id, &first, true).await.unwrap();
+        assert!(details.is_some_and(|d| d.initialized));
+        assert!(!chapters.is_empty());
+        let pages = pages(&state, id, &chapters[0]).await.unwrap();
+        let image = page_image(&state, id, &pages[0]).await.unwrap();
+        assert!(image.starts_with(&[0x89, b'P', b'N', b'G']));
+
+        // The list survives a restart (stored, no secrets), and without the server's base it says it is off.
+        drop(state);
+        let again = MangaState::open(dir.join("data"), dir.join("cache")).unwrap();
+        assert!(again.knows_source(id));
+        let err = browse(&again, id, BrowseType::Popular, 1, "", &Value::Null)
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("off"), "{err}");
+        bridge.host_uninstall(&listed.extensions[0].id).await.unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

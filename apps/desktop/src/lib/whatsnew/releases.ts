@@ -21,6 +21,41 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    id: '2026-12-desktop-0.1.19',
+    version: '0.1.19',
+    title: 'Yorin Server',
+    date: 'December 2026',
+    highlights: [
+      {
+        icon: 'server',
+        color: 'blue',
+        title: 'Yorin Server is built in',
+        detail:
+          'Add Mihon, Aniyomi and CloudStream repositories in Settings. This also fixes not being able to add a Mihon repository on the desktop.',
+      },
+      {
+        icon: 'users',
+        color: 'indigo',
+        title: 'Discord status',
+        detail:
+          'Settings › Discord shows what you watch or read on your profile, with covers and a Get Yorin button. Thanks to Least Magician for the idea.',
+      },
+      {
+        icon: 'download',
+        color: 'purple',
+        title: 'Import from Stremio',
+        detail:
+          'Bring your library, progress and add-ons over with a link code. You see what will be added first.',
+      },
+      {
+        icon: 'user',
+        color: 'orange',
+        title: 'Contributors',
+        detail: 'Settings › About thanks the people who wrote code for Yorin or gave it an idea.',
+      },
+    ],
+  },
+  {
     id: '2026-12-desktop-0.1.18',
     version: '0.1.18',
     title: 'Glass',

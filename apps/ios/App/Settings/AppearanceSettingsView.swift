@@ -175,6 +175,11 @@ struct AboutView: View {
                     color: .gray,
                     url: "https://github.com/yorinapp/yorin"
                 )
+                NavigationLink {
+                    ContributorsView()
+                } label: {
+                    SettingsLabel("Contributors", systemImage: "person.2.fill", color: .teal)
+                }
                 link(
                     "Discord",
                     systemImage: "bubble.left.and.bubble.right.fill",

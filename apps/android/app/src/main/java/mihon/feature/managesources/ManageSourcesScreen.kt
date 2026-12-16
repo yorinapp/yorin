@@ -63,6 +63,8 @@ import eu.kanade.tachiyomi.ui.browse.migration.manga.MigrateMangaScreen
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import mihon.feature.jssources.JsReposScreen
 import mihon.feature.media.aniyomi.AniyomiSourcePreferencesScreen
+import mihon.feature.media.cloudstream.ui.CloudStreamIcon
+import mihon.feature.media.cloudstream.ui.CloudStreamRepoScreen
 import mihon.feature.media.jellyfin.ui.AddServerSheet
 import mihon.feature.media.jellyfin.ui.MediaServerScreen
 import mihon.feature.media.jellyfin.ui.SERVER_KIND_SUWAYOMI
@@ -75,6 +77,7 @@ import mihon.feature.media.ui.extensions.MediaSourceSettingsScreen
 import mihon.feature.media.ui.extensions.SourcesSection
 import mihon.feature.novels.ui.NovelManageSources
 import mihon.feature.suwayomi.ui.SuwayomiServerScreen
+import mihon.feature.yorinserver.ui.YorinServerScreen
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.ChevronRight
 import mihon.icons.materialsymbols.rounded.Dns
@@ -358,9 +361,11 @@ internal fun settingsScreen(ref: ManagedRef): VoyagerScreen? = when (ref) {
     is ManagedRef.StremioAddon -> StremioAddonScreen(ref.addonKey)
     is ManagedRef.AniyomiExtension -> ref.settingsSourceId?.let(::AniyomiSourcePreferencesScreen)
     is ManagedRef.PluginRepo -> MediaExtensionsScreen(SourcesSection.PLUGINS)
+    is ManagedRef.CloudStreamRepo -> CloudStreamRepoScreen(ref.url)
     is ManagedRef.MediaServer -> MediaServerScreen(ref.sourceId)
     is ManagedRef.Share -> ShareFolderScreen(ref.sourceId, "/")
     is ManagedRef.SuwayomiServer -> SuwayomiServerScreen(ref.serverId)
+    is ManagedRef.YorinServer -> YorinServerScreen(ref.serverId)
     else -> null
 }
 
@@ -476,12 +481,14 @@ private fun repoUrl(ref: ManagedRef): String? = when (ref) {
     is ManagedRef.JsRepo -> ref.url
     is ManagedRef.MediaRepo -> ref.url
     is ManagedRef.PluginRepo -> ref.url
+    is ManagedRef.CloudStreamRepo -> ref.url
     is ManagedRef.NovelRepo -> ref.url
     else -> null
 }
 
 @Composable
 internal fun ItemIcon(item: ManagedItem, size: Dp = 32.dp) {
+    if (item.icon == null && item.ref is ManagedRef.CloudStreamRepo) return CloudStreamIcon(size)
     val modifier = Modifier.size(size).clip(RoundedCornerShape(size / 4))
     when (val icon = item.icon) {
         is Extension -> ExtensionIcon(icon, modifier)
@@ -582,7 +589,8 @@ internal fun RemoveDialog(
                 uses.forEach { use ->
                     val manga = use.item.ref is ManagedRef.MangaExtension ||
                         use.item.ref is ManagedRef.JsExtension ||
-                        use.item.ref is ManagedRef.SuwayomiServer
+                        use.item.ref is ManagedRef.SuwayomiServer ||
+                        use.item.ref is ManagedRef.YorinServer
                     Column {
                         Text(
                             pluralStringResource(
@@ -637,6 +645,7 @@ internal fun kindTitle(ref: ManagedRef): dev.icerock.moko.resources.StringResour
     is ManagedRef.JsRepo -> MR.strings.manage_group_js_repos
     is ManagedRef.MediaRepo -> MR.strings.manage_group_media_repos
     is ManagedRef.PluginRepo -> MR.strings.hub_plugins
+    is ManagedRef.CloudStreamRepo -> MR.strings.cs_badge
     is ManagedRef.MangaExtension -> MR.strings.label_extensions
     is ManagedRef.JsExtension -> MR.strings.tvui_add_js
     is ManagedRef.MediaSource -> MR.strings.hub_sources
@@ -648,6 +657,7 @@ internal fun kindTitle(ref: ManagedRef): dev.icerock.moko.resources.StringResour
     is ManagedRef.MediaServer -> MR.strings.manage_group_media_servers
     is ManagedRef.Share -> MR.strings.manage_group_shares
     is ManagedRef.SuwayomiServer -> MR.strings.manage_group_suwayomi
+    is ManagedRef.YorinServer -> MR.strings.yorin_server_group
 }
 
 /** A group's header: its repository's name, or its kind for rows from none. */

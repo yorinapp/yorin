@@ -10,7 +10,7 @@ use yorin_db::manga::{self as db, ChapterRow, LibraryEntry, NetworkChapter, Netw
 use yorin_js::models::{MangasPage, Page, SChapter, SManga};
 
 use super::{
-    aidoku, local::LocalImportResult, protocol::icon_url, repo_base, suwayomi, IndexSource, LibraryUpdateError,
+    aidoku, local::LocalImportResult, mihon, protocol::icon_url, repo_base, suwayomi, IndexSource, LibraryUpdateError,
     LibraryUpdateProgress, MangaState, LOCAL_SOURCE_ID,
 };
 use crate::commands::AppError;
@@ -298,6 +298,7 @@ pub async fn sources_list(state: St<'_>) -> Result<Vec<SourceInfo>, AppError> {
             });
         }
     }
+    out.extend(mihon::source_infos(&state));
     out.insert(
         0,
         SourceInfo {
@@ -409,6 +410,10 @@ pub async fn source_popular(state: St<'_>, source_id: String, page: u32) -> Resu
         let result = aidoku::browse(&state, id, BrowseType::Popular, page, "", &serde_json::Value::Null).await?;
         return to_page(&state, id, result);
     }
+    if state.mihon.is_source(id) {
+        let result = mihon::browse(&state, id, BrowseType::Popular, page, "", &serde_json::Value::Null).await?;
+        return to_page(&state, id, result);
+    }
     let (ext, idx) = state.source(id)?;
     let result = ext.ext.popular(idx, page).await?;
     to_page(&state, id, result)
@@ -427,6 +432,10 @@ pub async fn source_latest(state: St<'_>, source_id: String, page: u32) -> Resul
     }
     if state.aidoku.is_source(id) {
         let result = aidoku::browse(&state, id, BrowseType::Latest, page, "", &serde_json::Value::Null).await?;
+        return to_page(&state, id, result);
+    }
+    if state.mihon.is_source(id) {
+        let result = mihon::browse(&state, id, BrowseType::Latest, page, "", &serde_json::Value::Null).await?;
         return to_page(&state, id, result);
     }
     let (ext, idx) = state.source(id)?;
@@ -473,6 +482,10 @@ pub async fn search_page(
         let result = aidoku::browse(state, id, BrowseType::Search, page, query, filters).await?;
         return to_page(state, id, result);
     }
+    if state.mihon.is_source(id) {
+        let result = mihon::browse(state, id, BrowseType::Search, page, query, filters).await?;
+        return to_page(state, id, result);
+    }
     let (ext, idx) = state.source(id)?;
     let result = ext.ext.search(idx, page, query, filters).await?;
     to_page(state, id, result)
@@ -488,6 +501,9 @@ pub async fn source_filters(state: St<'_>, source_id: String) -> Result<String, 
     }
     if state.aidoku.is_source(id) {
         return aidoku::filters(&state, id).await;
+    }
+    if state.mihon.is_source(id) {
+        return mihon::filters(&state, id).await;
     }
     let (ext, idx) = state.source(id)?;
     Ok(ext.ext.filters(idx).await?.to_string())
@@ -531,6 +547,7 @@ pub async fn manga_get(state: St<'_>, id: u32) -> Result<MangaDetails, AppError>
             .ok()
             .map(|(e, i)| e.ext.sources[i].info.base_url.clone())
             .or_else(|| state.aidoku.get(source).map(|s| s.base_url.clone()))
+            .or_else(|| state.mihon.get(source).and_then(|s| s.base_url))
     };
     let web_url = base
         .as_ref()
@@ -601,6 +618,8 @@ pub async fn refresh(state: &MangaState, id: u32, details: bool, manual: bool) -
         suwayomi::manga_update(state, source, &m.url, fetch_details).await?
     } else if state.aidoku.is_source(source) {
         aidoku::manga_update(state, source, &smanga_of(&m), fetch_details).await?
+    } else if state.mihon.is_source(source) {
+        mihon::manga_update(state, source, &smanga_of(&m), fetch_details).await?
     } else {
         let update = source_update(state, source, &m, fetch_details).await?;
         (fetch_details.then_some(update.manga), update.chapters)
@@ -894,6 +913,8 @@ pub async fn manga_remote_chapters(state: St<'_>, manga_id: u32) -> Result<Vec<f
         suwayomi::manga_update(&state, source, &m.url, false).await?.1
     } else if state.aidoku.is_source(source) {
         aidoku::manga_update(&state, source, &smanga_of(&m), false).await?.1
+    } else if state.mihon.is_source(source) {
+        mihon::manga_update(&state, source, &smanga_of(&m), false).await?.1
     } else {
         source_update(&state, source, &m, false).await?.chapters
     };
@@ -1045,6 +1066,8 @@ pub async fn reader_open<R: Runtime>(
         };
         if state.aidoku.is_source(source) {
             aidoku::pages(&state, source, &sc).await?
+        } else if state.mihon.is_source(source) {
+            mihon::pages(&state, source, &sc).await?
         } else {
             let (ext, idx) = state.source(source)?;
             ext.ext.page_list(idx, &sc).await?

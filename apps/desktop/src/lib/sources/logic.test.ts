@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectLink, looksLikeLink } from './detect';
+import { apkFamily, detectLink, looksLikeLink } from './detect';
 import { groupAvailable, tickedIds, visibleRows, type AvailableSource } from './group';
 import { health, healthSummary } from './health';
 
@@ -37,13 +37,16 @@ describe('detectLink', () => {
 
   // The shared cases (contracts/fixtures/sources/detect-cases.json), one test each.
   const shared = fixture('detect-cases.json') as {
-    cases?: { name: string; url: string; fetched?: string; expect: string }[];
+    cases?: { name: string; url: string; fetched?: string; expect: string; apk?: string }[];
   };
   it.skipIf(!shared?.cases)('has the shared detect cases', () =>
     expect(shared.cases!.length).toBeGreaterThan(0),
   );
   for (const c of shared?.cases ?? []) {
-    it(`fixture: ${c.name}`, () => expect(detectLink(c.url, c.fetched ?? null)).toBe(c.expect));
+    it(`fixture: ${c.name}`, () => {
+      expect(detectLink(c.url, c.fetched ?? null)).toBe(c.expect);
+      if (c.apk) expect(apkFamily(c.url, c.fetched ?? null)).toBe(c.apk);
+    });
   }
 });
 

@@ -1,0 +1,562 @@
+{
+  "rules": [
+    "Input is what the user scanned, pasted or typed. Trim it; empty -> error empty.",
+    "A link starting yorin:// (case-insensitive) must be yorin://server (else notServerLink). Its query is split on & and = and percent-decoded (+ is not a space); the first of a repeated parameter wins. url: required (missingUrl), read with the address rule below, and must have no path (badUrl). token: required (missingToken), must be a token (badToken). id: optional, the server's own serverId from yorin.json, kept as remoteId (empty = null).",
+    "Anything else is an address. Scheme: http or https (lower-cased; others -> badScheme); none -> http. Query and fragment dropped; user info (before the last @) dropped. Host lower-cased: a name or IPv4 of [a-z0-9.-], a bracketed IPv6 literal, or a bare IPv6 (two or more colons, no port) that gets brackets; a zone id or any other character -> badUrl; whitespace -> badUrl; no host -> badUrl. Port 1..65535 (else badPort). No port: 4610 when no scheme was typed, else none (the scheme's own).",
+    "baseUrl is scheme://host[:port], no trailing slash.",
+    "Path of a pasted address: the first non-empty segment is the token when it is one; nothing, or yorin.json, means no token (token null: the access key is typed next); anything else -> badToken. Later segments (x/<name>/manifest.json, suwayomi/...) are ignored.",
+    "A token is exactly 43 characters of A-Z a-z 0-9 _ - (32 random bytes, URL-safe base64 without padding).",
+    "serverId is the client's id for the server record: md5(\"yorin/\" + baseUrl), first 8 bytes big-endian, sign bit cleared, as a decimal string (the Suwayomi and Stremio rule). serverIdKey is the hashed text. It is not the server's own serverId (remoteId), which is a UUID the server keeps."
+  ],
+  "errors": [
+    "empty",
+    "notServerLink",
+    "missingUrl",
+    "missingToken",
+    "badToken",
+    "badScheme",
+    "badUrl",
+    "badPort"
+  ],
+  "cases": [
+    {
+      "name": "QR link from desktop",
+      "input": "yorin://server?url=http%3A%2F%2F10.0.0.5%3A4610&token=WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE&id=6f1c2d3e-0000-4000-8000-00000000a001",
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827"
+      }
+    },
+    {
+      "name": "QR link, IPv6 address",
+      "input": "yorin://server?url=http%3A%2F%2F%5Bfd00%3A%3A5%5D%3A4610&token=WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE&id=6f1c2d3e-0000-4000-8000-00000000a001",
+      "expect": {
+        "baseUrl": "http://[fd00::5]:4610",
+        "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "serverIdKey": "yorin/http://[fd00::5]:4610",
+        "serverId": "4869503834944012725"
+      }
+    },
+    {
+      "name": "QR link, hostname and https",
+      "input": "yorin://server?url=https%3A%2F%2Fstudio.example.org&token=zZ9-_example-token-not-real-0000000000000aB&id=6f1c2d3e-0000-4000-8000-00000000a001",
+      "expect": {
+        "baseUrl": "https://studio.example.org",
+        "token": "zZ9-_example-token-not-real-0000000000000aB",
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "serverIdKey": "yorin/https://studio.example.org",
+        "serverId": "3982800039632908851"
+      }
+    },
+    {
+      "name": "QR link without id",
+      "input": "yorin://server?url=http%3A%2F%2F10.0.0.5%3A4610&token=WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+        "remoteId": null,
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827"
+      }
+    },
+    {
+      "name": "QR link, empty id is no id",
+      "input": "yorin://server?url=http%3A%2F%2F10.0.0.5%3A4610&token=WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE&id=",
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+        "remoteId": null,
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827"
+      }
+    },
+    {
+      "name": "QR link, url without scheme or port gets http and 4610",
+      "input": "yorin://server?url=10.0.0.5&token=WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE&id=6f1c2d3e-0000-4000-8000-00000000a001",
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827"
+      }
+    },
+    {
+      "name": "QR link, url with a trailing slash",
+      "input": "yorin://server?url=http%3A%2F%2F10.0.0.5%3A4610%2F&token=WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE&id=6f1c2d3e-0000-4000-8000-00000000a001",
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827"
+      }
+    },
+    {
+      "name": "QR link, scheme and host upper-case",
+      "input": "YORIN://Server?url=HTTP%3A%2F%2FStudio.Example.org%3A4610&token=WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+      "expect": {
+        "baseUrl": "http://studio.example.org:4610",
+        "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+        "remoteId": null,
+        "serverIdKey": "yorin/http://studio.example.org:4610",
+        "serverId": "8908931638312144867"
+      }
+    },
+    {
+      "name": "QR link, parameters in another order",
+      "input": "yorin://server?id=6f1c2d3e-0000-4000-8000-00000000a001&token=WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE&url=http%3A%2F%2F10.0.0.5%3A4610",
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827"
+      }
+    },
+    {
+      "name": "QR link, url not percent-encoded",
+      "input": "yorin://server?url=http://10.0.0.5:4610&token=WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+        "remoteId": null,
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827"
+      }
+    },
+    {
+      "name": "QR link, first of a repeated parameter wins",
+      "input": "yorin://server?url=http%3A%2F%2F10.0.0.5%3A4610&token=WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE&id=6f1c2d3e-0000-4000-8000-00000000a001&token=zZ9-_example-token-not-real-0000000000000aB",
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827"
+      }
+    },
+    {
+      "name": "QR link, surrounding spaces",
+      "input": "  yorin://server?url=http%3A%2F%2F10.0.0.5%3A4610&token=WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE&id=6f1c2d3e-0000-4000-8000-00000000a001\n",
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827"
+      }
+    },
+    {
+      "name": "QR link, missing url",
+      "input": "yorin://server?token=WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+      "expect": {
+        "error": "missingUrl"
+      }
+    },
+    {
+      "name": "QR link, missing token",
+      "input": "yorin://server?url=http%3A%2F%2F10.0.0.5%3A4610",
+      "expect": {
+        "error": "missingToken"
+      }
+    },
+    {
+      "name": "QR link, short token",
+      "input": "yorin://server?url=http%3A%2F%2F10.0.0.5%3A4610&token=WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0IS",
+      "expect": {
+        "error": "badToken"
+      }
+    },
+    {
+      "name": "QR link, token with a character outside URL-safe base64",
+      "input": "yorin://server?url=http%3A%2F%2F10.0.0.5%3A4610&token=WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0IS%2B",
+      "expect": {
+        "error": "badToken"
+      }
+    },
+    {
+      "name": "QR link, url with a path",
+      "input": "yorin://server?url=http%3A%2F%2F10.0.0.5%3A4610%2FWW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE&token=WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+      "expect": {
+        "error": "badUrl"
+      }
+    },
+    {
+      "name": "QR link, url with another scheme",
+      "input": "yorin://server?url=ftp%3A%2F%2F10.0.0.5%3A4610&token=WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+      "expect": {
+        "error": "badScheme"
+      }
+    },
+    {
+      "name": "another yorin:// link",
+      "input": "yorin://auth?code=example",
+      "expect": {
+        "error": "notServerLink"
+      }
+    },
+    {
+      "name": "pasted address with the token path",
+      "input": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+        "remoteId": null,
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827"
+      }
+    },
+    {
+      "name": "pasted address with the token path and a trailing slash",
+      "input": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/",
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+        "remoteId": null,
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827"
+      }
+    },
+    {
+      "name": "pasted add-on manifest URL: the token is kept, the rest dropped",
+      "input": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/x/ExampleProvider/manifest.json",
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+        "remoteId": null,
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827"
+      }
+    },
+    {
+      "name": "pasted Suwayomi path",
+      "input": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/suwayomi/api/graphql",
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+        "remoteId": null,
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827"
+      }
+    },
+    {
+      "name": "pasted address, query and fragment dropped",
+      "input": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE?x=1#top",
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+        "remoteId": null,
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827"
+      }
+    },
+    {
+      "name": "pasted address without scheme keeps its token",
+      "input": "10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+        "remoteId": null,
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827"
+      }
+    },
+    {
+      "name": "pasted IPv6 address with the token path",
+      "input": "http://[FD00::5]:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+      "expect": {
+        "baseUrl": "http://[fd00::5]:4610",
+        "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+        "remoteId": null,
+        "serverIdKey": "yorin/http://[fd00::5]:4610",
+        "serverId": "4869503834944012725"
+      }
+    },
+    {
+      "name": "pasted address, user info dropped",
+      "input": "http://someone@10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+        "remoteId": null,
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827"
+      }
+    },
+    {
+      "name": "pasted https address without a port keeps the scheme's port",
+      "input": "https://studio.example.org/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+      "expect": {
+        "baseUrl": "https://studio.example.org",
+        "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+        "remoteId": null,
+        "serverIdKey": "yorin/https://studio.example.org",
+        "serverId": "3982800039632908851"
+      }
+    },
+    {
+      "name": "pasted yorin.json address: the key is typed next",
+      "input": "http://10.0.0.5:4610/yorin.json",
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "token": null,
+        "remoteId": null,
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827"
+      }
+    },
+    {
+      "name": "bare host:port",
+      "input": "10.0.0.5:4610",
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "token": null,
+        "remoteId": null,
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827"
+      }
+    },
+    {
+      "name": "bare host:port, trailing slash",
+      "input": "10.0.0.5:4610/",
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "token": null,
+        "remoteId": null,
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827"
+      }
+    },
+    {
+      "name": "bare IPv4 gets port 4610",
+      "input": "10.0.0.5",
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "token": null,
+        "remoteId": null,
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827"
+      }
+    },
+    {
+      "name": "bare host name gets http and 4610",
+      "input": "Studio.Example.org",
+      "expect": {
+        "baseUrl": "http://studio.example.org:4610",
+        "token": null,
+        "remoteId": null,
+        "serverIdKey": "yorin/http://studio.example.org:4610",
+        "serverId": "8908931638312144867"
+      }
+    },
+    {
+      "name": "bare host name with a port",
+      "input": "studio.example.org:8080",
+      "expect": {
+        "baseUrl": "http://studio.example.org:8080",
+        "token": null,
+        "remoteId": null,
+        "serverIdKey": "yorin/http://studio.example.org:8080",
+        "serverId": "5347566072376582968"
+      }
+    },
+    {
+      "name": "http address without a port keeps port 80",
+      "input": "http://10.0.0.5",
+      "expect": {
+        "baseUrl": "http://10.0.0.5",
+        "token": null,
+        "remoteId": null,
+        "serverIdKey": "yorin/http://10.0.0.5",
+        "serverId": "4029820640491101683"
+      }
+    },
+    {
+      "name": "bare bracketed IPv6 with port",
+      "input": "[fd00::5]:4610",
+      "expect": {
+        "baseUrl": "http://[fd00::5]:4610",
+        "token": null,
+        "remoteId": null,
+        "serverIdKey": "yorin/http://[fd00::5]:4610",
+        "serverId": "4869503834944012725"
+      }
+    },
+    {
+      "name": "bare bracketed IPv6 without port",
+      "input": "[fd00::5]",
+      "expect": {
+        "baseUrl": "http://[fd00::5]:4610",
+        "token": null,
+        "remoteId": null,
+        "serverIdKey": "yorin/http://[fd00::5]:4610",
+        "serverId": "4869503834944012725"
+      }
+    },
+    {
+      "name": "bare IPv6 without brackets gets brackets and 4610",
+      "input": "fd00::5",
+      "expect": {
+        "baseUrl": "http://[fd00::5]:4610",
+        "token": null,
+        "remoteId": null,
+        "serverIdKey": "yorin/http://[fd00::5]:4610",
+        "serverId": "4869503834944012725"
+      }
+    },
+    {
+      "name": "IPv6 loopback",
+      "input": "http://[::1]:4610",
+      "expect": {
+        "baseUrl": "http://[::1]:4610",
+        "token": null,
+        "remoteId": null,
+        "serverIdKey": "yorin/http://[::1]:4610",
+        "serverId": "3672309077595708515"
+      }
+    },
+    {
+      "name": "IPv6 with a zone id is refused",
+      "input": "http://[fe80::1%25en0]:4610",
+      "expect": {
+        "error": "badUrl"
+      }
+    },
+    {
+      "name": "empty",
+      "input": "",
+      "expect": {
+        "error": "empty"
+      }
+    },
+    {
+      "name": "only spaces",
+      "input": "   ",
+      "expect": {
+        "error": "empty"
+      }
+    },
+    {
+      "name": "another scheme",
+      "input": "ftp://10.0.0.5:4610",
+      "expect": {
+        "error": "badScheme"
+      }
+    },
+    {
+      "name": "port zero",
+      "input": "10.0.0.5:0",
+      "expect": {
+        "error": "badPort"
+      }
+    },
+    {
+      "name": "port above 65535",
+      "input": "10.0.0.5:70000",
+      "expect": {
+        "error": "badPort"
+      }
+    },
+    {
+      "name": "port not a number",
+      "input": "10.0.0.5:abc",
+      "expect": {
+        "error": "badPort"
+      }
+    },
+    {
+      "name": "empty port",
+      "input": "10.0.0.5:",
+      "expect": {
+        "error": "badPort"
+      }
+    },
+    {
+      "name": "space inside the address",
+      "input": "10.0.0 .5:4610",
+      "expect": {
+        "error": "badUrl"
+      }
+    },
+    {
+      "name": "first path segment is not a token",
+      "input": "http://10.0.0.5:4610/suwayomi",
+      "expect": {
+        "error": "badToken"
+      }
+    },
+    {
+      "name": "token path one character short",
+      "input": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0IS",
+      "expect": {
+        "error": "badToken"
+      }
+    },
+    {
+      "name": "host with characters a host can't have",
+      "input": "http://stu_dio.example.org:4610",
+      "expect": {
+        "error": "badUrl"
+      }
+    },
+    {
+      "name": "scheme only",
+      "input": "http://",
+      "expect": {
+        "error": "badUrl"
+      }
+    }
+  ],
+  "tokens": [
+    {
+      "name": "valid",
+      "input": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+      "expect": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE"
+    },
+    {
+      "name": "valid with - and _",
+      "input": "zZ9-_example-token-not-real-0000000000000aB",
+      "expect": "zZ9-_example-token-not-real-0000000000000aB"
+    },
+    {
+      "name": "spaces around are trimmed",
+      "input": "  WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE ",
+      "expect": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE"
+    },
+    {
+      "name": "42 characters",
+      "input": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0IS",
+      "expect": null
+    },
+    {
+      "name": "44 characters",
+      "input": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISEA",
+      "expect": null
+    },
+    {
+      "name": "padding =",
+      "input": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0IS=",
+      "expect": null
+    },
+    {
+      "name": "standard base64 +",
+      "input": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0IS+",
+      "expect": null
+    },
+    {
+      "name": "space inside",
+      "input": "WW9yaW5FeGFtcGxlVG9r W4tbm90LWEtc2VjcmV0ISE",
+      "expect": null
+    },
+    {
+      "name": "empty",
+      "input": "",
+      "expect": null
+    }
+  ]
+}

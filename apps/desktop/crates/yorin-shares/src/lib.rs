@@ -17,4 +17,4 @@ pub mod share;
 
 pub use client::{BoxFuture, Http, ShareError, WebDavClient};
 pub use listing::{file_title, Entry, Subtitle};
-pub use share::{basic_auth, file_url, normalize_share_url, share_name, source_id};
+pub use share::{basic_auth, file_url, id_of_key, normalize_share_url, share_name, source_id};

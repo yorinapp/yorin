@@ -69,11 +69,16 @@ rm -rf "$stage"
 cd "$src/apps/ios"
 if [ ! -d Tachiyomi.xcodeproj ] || [ project.yml -nt Tachiyomi.xcodeproj ]; then xcodegen generate --quiet; fi
 
+# Extensions on this iPhone (beta): the Java VM and its files, when prepared (tools/ios-runtime/dev-build-settings.sh).
+runtime=()
+while IFS= read -r setting; do runtime+=("$setting"); done < <("$repo/tools/ios-runtime/dev-build-settings.sh" device)
+[ ${#runtime[@]} -gt 0 ] && echo "Linking the extension runtime into Yorin Dev." >&2
+
 YORIN_SLOT_DIR="$common" YORIN_SLOT_WHERE=ios-dev-device "$common/yorin-build-slot" xcodebuild build -project Tachiyomi.xcodeproj -scheme Yorin -configuration Debug \
   -destination "id=$udid" -derivedDataPath "$dd" -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
   DEVELOPMENT_TEAM="$team" CODE_SIGN_STYLE=Automatic PRODUCT_BUNDLE_IDENTIFIER="$bundle" \
   YORIN_DISPLAY_NAME="Yorin Dev" ASSETCATALOG_COMPILER_APPICON_NAME=NightlyIcon YORIN_URL_SCHEME=yorin-dev \
-  -quiet
+  ${runtime[@]+"${runtime[@]}"} -quiet
 app="$(ls -d "$dd"/Build/Products/Debug-iphoneos/*.app | head -1)"
 xcrun devicectl device install app --device "$device" "$app" >/dev/null
 xcrun devicectl device process launch --device "$device" --terminate-existing "$bundle" >/dev/null

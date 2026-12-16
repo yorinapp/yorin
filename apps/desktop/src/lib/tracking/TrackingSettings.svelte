@@ -8,6 +8,7 @@
   import TrackerLogin from './TrackerLogin.svelte';
   import TrackerImport from './TrackerImport.svelte';
   import TrackerMark from './TrackerMark.svelte';
+  import StremioImportRow from '$lib/stremio-import/StremioImportRow.svelte';
   import { trackingApi } from './index';
   import type { TrackerInfo } from './types';
 
@@ -131,18 +132,26 @@
   {/if}
 {/each}
 
-{#if accounts.some((a) => a.loggedIn)}
-  <Group
-    header="Import from trackers"
-    footer="Adds the titles on your lists that aren't in your library yet, into their status with your progress marked: manga from the first of your sources that has them. Titles already in your library are only linked; nothing is removed."
-  >
-    <ListRow title="Import from trackers" subtitle="Preview your lists, then pick what to add">
+<Group
+  header="Import"
+  footer="Import from trackers adds the titles on your lists that aren't in your library yet, into their status with your progress marked: manga from the first of your sources that has them. Import from Stremio brings in your Stremio library, watch progress and add-ons; Yorin only reads, nothing changes on Stremio. Titles already in your library keep their place and nothing is removed. Not affiliated with Stremio."
+>
+  {#if accounts.some((a) => a.loggedIn)}
+    <ListRow
+      title="Import from trackers"
+      subtitle="Add your tracker lists to the library, sorted by status"
+      icon="download"
+      color="blue"
+    >
       {#snippet trailing()}
         <Button size="sm" variant="secondary" onclick={() => (importOpen = true)}>Import…</Button>
       {/snippet}
     </ListRow>
-  </Group>
+  {/if}
+  <StremioImportRow />
+</Group>
 
+{#if accounts.some((a) => a.loggedIn)}
   <Group
     header="Track your library"
     footer="Links titles in your library to the matching entries on your list. Only confident matches link; the rest you can match from their page."

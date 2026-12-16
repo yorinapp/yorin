@@ -21,7 +21,7 @@ enum class SourceLinkKind {
     OPDS_SERVER,
     SUWAYOMI_SERVER,
 
-    /** Aniyomi or Mihon extensions: iOS and desktop can't run them, Android can. */
+    /** Aniyomi or Mihon extensions (Android APKs; [SourceLinks.apkFamily] says whose). */
     UNSUPPORTED,
     UNKNOWN,
     ;
@@ -51,6 +51,9 @@ enum class SourceLinkKind {
     val isServer: Boolean get() = this == JELLYFIN_SERVER || this == OPDS_SERVER || this == SUWAYOMI_SERVER
 }
 
+/** Whose APK extensions an [SourceLinkKind.UNSUPPORTED] link has. */
+enum class ApkFamily { MIHON, ANIYOMI }
+
 object SourceLinks {
 
     private val linkPattern = Regex("^(https?|stremios?|cloudstreamrepo)://\\S+$", RegexOption.IGNORE_CASE)
@@ -75,13 +78,28 @@ object SourceLinks {
         if (parsed.host.isEmpty()) return SourceLinkKind.UNKNOWN
 
         val parts = parsed.encodedPath.lowercase().split('/').filter { it.isNotEmpty() }
-        if (parts.lastOrNull() == "index.pb" || parts.getOrNull(1)?.contains("aniyomi") == true) {
-            return SourceLinkKind.UNSUPPORTED
-        }
+        if (parts.lastOrNull() == "index.pb" || isAniyomiRepository(parts)) return SourceLinkKind.UNSUPPORTED
         val body = fetched?.trim()
         if (!body.isNullOrEmpty()) detectBody(body)?.let { return it }
         return detectAddress(parsed, parts)
     }
+
+    /**
+     * Whose extensions an unsupported link has: Aniyomi only by its own signs (a repository named after it, or an
+     * anime extension package in [fetched]); anything else, `index.pb` and a `repo.json` with `index_v2` included,
+     * is Mihon's (`contracts/fixtures/sources/detect-cases.json`, `apk`).
+     */
+    fun apkFamily(url: String, fetched: String? = null): ApkFamily {
+        val parts = url.trim().toHttpUrlOrNull()?.encodedPath?.lowercase()?.split('/')?.filter { it.isNotEmpty() }
+        if (parts != null && isAniyomiRepository(parts)) return ApkFamily.ANIYOMI
+        if (fetched != null && ANIME_PACKAGE in fetched) return ApkFamily.ANIYOMI
+        return ApkFamily.MIHON
+    }
+
+    /** owner/repository[/…]: the repository's name says Aniyomi. */
+    private fun isAniyomiRepository(parts: List<String>) = parts.getOrNull(1)?.contains("aniyomi") == true
+
+    private const val ANIME_PACKAGE = "animeextension"
 
     private fun detectAddress(url: HttpUrl, parts: List<String>): SourceLinkKind {
         val file = parts.lastOrNull().orEmpty()
@@ -134,6 +152,7 @@ object SourceLinks {
 
     private fun detectObject(root: JsonObject): SourceLinkKind? {
         if ("scrapers" in root) return SourceLinkKind.NUVIO_REPO
+        if (isMihonRepo(root)) return SourceLinkKind.UNSUPPORTED
         if ("pluginLists" in root) return SourceLinkKind.SKYSTREAM_REPO
         (root["sources"] as? JsonArray)?.let { array ->
             val sources = array.filterIsInstance<JsonObject>()
@@ -155,6 +174,13 @@ object SourceLinks {
         val name = root.string("name")
         if (name != null && suwayomi.containsMatchIn(name)) return SourceLinkKind.SUWAYOMI_SERVER
         return null
+    }
+
+    /** A Mihon `repo.json` (`index_v2`, or `meta` with a signing key) or a store index in JSON. */
+    private fun isMihonRepo(root: JsonObject): Boolean {
+        if ("index_v2" in root) return true
+        if ((root["meta"] as? JsonObject)?.containsKey("signingKeyFingerprint") == true) return true
+        return "signingKey" in root && ("extensionList" in root || "extensionListUrl" in root)
     }
 
     private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content

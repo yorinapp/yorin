@@ -1,0 +1,36 @@
+{
+    "cloudstream_small": {
+        "protobufSha256": "f38f95e8ba185cb93d1cd6c2b79d8a2ab9816ddf8423a4d55f7b37f71f92b102",
+        "mangaOnlySha256": "54d9c9c33430391bbc8b0c1ebd6be2cc43effd21a8e12a40bfbd2288eeb48340",
+        "mangaTitles": [
+            "Synthetic Manga"
+        ],
+        "topLevelFields": [
+            1,
+            2,
+            101,
+            7705
+        ],
+        "cloudStreamRepos": [
+            {
+                "url": "https://example.org/cloudstream/repo.json",
+                "name": "Example Repo",
+                "extensions": [
+                    {
+                        "internalName": "ExampleProvider",
+                        "name": "Example Provider"
+                    },
+                    {
+                        "internalName": "ExampleAnime",
+                        "name": "Example Anime"
+                    }
+                ]
+            },
+            {
+                "url": "https://example.org/cs-empty/repo.json",
+                "name": "",
+                "extensions": []
+            }
+        ]
+    }
+}

@@ -15,6 +15,8 @@ class SuwayomiClient(
     val base: String,
     private val user: String,
     private val password: String,
+    /** Where requests go when that differs from [base] (a Yorin server's address with its access key in the path). */
+    private val requestBase: String = base,
 ) {
     /** The auth header for GraphQL, covers, icons and pages (empty without a user name). */
     fun headers(): Map<String, String> =
@@ -30,7 +32,7 @@ class SuwayomiClient(
         val response = try {
             withTimeout(TIMEOUT_MS) {
                 http.postJson(
-                    base + SuwayomiRules.GRAPHQL_PATH,
+                    requestBase + SuwayomiRules.GRAPHQL_PATH,
                     body.toString(),
                     headers() + ("Accept" to "application/json"),
                 )

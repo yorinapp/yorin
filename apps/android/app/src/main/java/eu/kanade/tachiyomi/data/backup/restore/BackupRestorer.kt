@@ -7,6 +7,7 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import eu.kanade.tachiyomi.data.backup.BackupDecoder
 import eu.kanade.tachiyomi.data.backup.BackupNotifier
+import eu.kanade.tachiyomi.data.backup.CloudStreamBackup
 import eu.kanade.tachiyomi.data.backup.MangaRepoBackup
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
@@ -32,6 +33,7 @@ import kotlinx.coroutines.launch
 import logcat.LogPriority
 import mihon.feature.common.utils.seriesKey
 import mihon.feature.jssources.JsExtensionManager
+import mihon.feature.media.cloudstream.CloudStreamCompanion
 import mihon.feature.queue.BingeQueue
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
@@ -66,6 +68,7 @@ class BackupRestorer(
     private val animeRestorer: AnimeRestorer,
     private val novelRestorer: NovelRestorer,
     private val bingeQueue: BingeQueue,
+    private val cloudStreamCompanion: CloudStreamCompanion,
 ) {
 
     @AssistedFactory
@@ -174,6 +177,11 @@ class BackupRestorer(
             if (options.extensionStores) {
                 restoreExtensionStores(backup.backupExtensionStores)
                 restoreMangaRepos(backup.shioriExtras?.mangaRepos.orEmpty())
+                if (backup.backupCloudStreamRepos.isNotEmpty()) {
+                    cloudStreamCompanion.restoreRepositories {
+                        CloudStreamBackup.merge(it, backup.backupCloudStreamRepos)
+                    }
+                }
             }
             if (options.media) {
                 restoreAnime(uri, backup)

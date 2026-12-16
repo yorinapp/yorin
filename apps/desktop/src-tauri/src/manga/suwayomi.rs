@@ -31,6 +31,11 @@ type St<'a> = State<'a, Arc<MangaState>>;
 
 const SERVERS_KEY: &str = "suwayomi";
 
+/// The address stored and shown for the Yorin server this app runs itself (Settings › Yorin server). Its real base,
+/// `http://127.0.0.1:<port>/<token>/suwayomi`, holds the access key, so it lives in memory only ([`Servers::managed`]):
+/// the database, backups, the webview and logged errors never see it.
+pub const MANAGED_URL: &str = "http://yorin-server.invalid/suwayomi";
+
 impl From<SuwayomiError> for AppError {
     fn from(e: SuwayomiError) -> Self {
         match e {
@@ -61,6 +66,8 @@ pub struct Servers {
     /// Yorin source id → (server id, the server's source id).
     index: RwLock<HashMap<i64, (i64, String)>>,
     passwords: RwLock<HashMap<i64, Option<String>>>,
+    /// The real base of the built-in Yorin server while it runs (see [`MANAGED_URL`]).
+    managed: RwLock<Option<String>>,
 }
 
 /// The id the server list is kept under (`desktop_media_setting`).
@@ -93,6 +100,14 @@ impl Servers {
         }
         *self.index.write().unwrap_or_else(|e| e.into_inner()) = index;
         *self.records.write().unwrap_or_else(|e| e.into_inner()) = list;
+    }
+
+    pub fn set_managed_base(&self, base: Option<String>) {
+        *self.managed.write().unwrap_or_else(|e| e.into_inner()) = base;
+    }
+
+    fn managed_base(&self) -> Option<String> {
+        self.managed.read().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     pub fn records(&self) -> Vec<ServerRecord> {
@@ -150,6 +165,12 @@ impl Servers {
 
     /// The client for a server. A server without a user name has no password, and needs none.
     pub fn client(&self, r: &ServerRecord) -> Result<SuwayomiClient, AppError> {
+        if r.url == MANAGED_URL {
+            let base = self.managed_base().ok_or_else(|| {
+                AppError::Network("The Yorin server is off. Turn it on in Settings › Yorin server.".into())
+            })?;
+            return Ok(SuwayomiClient::new(crate::media::shares::http()?, base, "", "").with_shown_base(MANAGED_URL));
+        }
         let password = if r.user_name.is_empty() {
             None
         } else {
@@ -280,6 +301,9 @@ pub async fn pages(state: &MangaState, source_id: i64, chapter_url: &str) -> Res
 /// The title's page in the server's web UI.
 pub fn web_url(state: &MangaState, source_id: i64, manga_url: &str) -> Option<String> {
     let (server, _) = state.suwayomi.lookup(source_id)?;
+    if server.url == MANAGED_URL {
+        return None;
+    }
     Some(format!("{}/manga/{}", server.url, manga_url))
 }
 
@@ -296,6 +320,13 @@ pub async fn fetch_image(state: &MangaState, server: &ServerRecord, url: &str) -
         return Err(AppError::NotFound("not on the server".into()));
     }
     let client = state.suwayomi.client(server)?;
+    // The built-in server's URLs carry a stand-in base; the request goes to the real one.
+    let real = if server.url == MANAGED_URL {
+        format!("{}{}", client.base, &url[MANAGED_URL.len()..])
+    } else {
+        url.to_string()
+    };
+    let url = real.as_str();
     let net = yorin_net::user::shared().ok_or_else(|| AppError::Network("The network client didn't start".into()))?;
     let resp = net
         .send(Request {
@@ -392,7 +423,11 @@ fn view(state: &MangaState, r: &ServerRecord) -> SuwayomiServer {
         server_id: r.server_id.to_string(),
         name: r.name.clone(),
         url: r.url.clone(),
-        host: r.url.split_once("://").map(|(_, h)| h.to_string()).unwrap_or_default(),
+        host: if r.url == MANAGED_URL {
+            "Yorin server on this computer".to_string()
+        } else {
+            r.url.split_once("://").map(|(_, h)| h.to_string()).unwrap_or_default()
+        },
         user_name: r.user_name.clone(),
         signed_in: r.user_name.is_empty() || state.suwayomi.password(r.server_id).is_some(),
         sources: r
@@ -526,6 +561,38 @@ async fn reread_sources(state: &MangaState, r: ServerRecord) -> Result<ServerRec
     }
     save(state, list)?;
     Ok(updated)
+}
+
+/// Adds or refreshes the built-in Yorin server as a Suwayomi server: `base` is `http://127.0.0.1:<port>/<token>/suwayomi`
+/// and stays in memory; the record keeps [`MANAGED_URL`]. `id` is stable for the server (its own server id), so
+/// library titles keep their source across restarts, port changes and access key resets.
+pub async fn connect_managed<R: Runtime>(
+    app: &AppHandle<R>,
+    state: &MangaState,
+    id: i64,
+    base: String,
+) -> Result<ServerRecord, AppError> {
+    state.suwayomi.set_managed_base(Some(base));
+    let mut record = ServerRecord {
+        server_id: id,
+        name: "Yorin server".into(),
+        url: MANAGED_URL.into(),
+        user_name: String::new(),
+        added_at: db::now_ms(),
+        sources: vec![],
+    };
+    let client = state.suwayomi.client(&record)?;
+    client.about().await?;
+    record.sources = client.sources().await?;
+    let mut list = state.suwayomi.records();
+    if let Some(old) = list.iter().find(|r| r.url == MANAGED_URL) {
+        record.added_at = old.added_at;
+    }
+    list.retain(|r| r.url != MANAGED_URL && r.server_id != id);
+    list.push(record.clone());
+    save(state, list)?;
+    changed(app);
+    Ok(record)
 }
 
 /// Re-reads the server's sources (the server page does this when it opens).

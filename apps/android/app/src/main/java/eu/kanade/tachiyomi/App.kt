@@ -360,6 +360,8 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         SourceHealthWorker.runIfDue(this)
         scope.launch(Dispatchers.IO) { yorinAccount.value.onForeground() }
         scope.launch(Dispatchers.IO) { folderSync.value.onForeground() }
+        scope.launch(Dispatchers.IO) { graph.cloudStreamCompanion.onForeground() }
+        graph.yorinServers.refreshAll()
     }
 
     private suspend fun startEmojiCompat() {
@@ -387,6 +389,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
     override fun onStop(owner: LifecycleOwner) {
         SecureActivityDelegate.onApplicationStopped(this)
+        graph.cloudStreamCompanion.onBackground()
     }
 
     override fun getPackageName(): String {

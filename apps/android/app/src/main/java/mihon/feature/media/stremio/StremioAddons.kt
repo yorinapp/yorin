@@ -1,5 +1,6 @@
 package mihon.feature.media.stremio
 
+import mihon.feature.media.cloudstream.CloudStreamAddonSync
 import java.security.MessageDigest
 
 /**
@@ -18,13 +19,22 @@ data class InstalledAddon(
 
     /** The configured URL went missing (restored from a backup without its secret): needs configuring again. */
     val needsSetup: Boolean get() = url.startsWith(StremioSecrets.SCHEME)
+
+    /** Made by the CloudStream add-on or a Yorin server: kept in step with it, never edited or removed by hand. */
+    val managed: Boolean get() = CloudStreamAddonSync.isManaged(key)
+
+    /** Managed, and the CloudStream add-on isn't there to serve it right now. */
+    val paused: Boolean get() = managed && url == key
+
+    /** Can't be asked anything now: its URL is missing or its server is away. */
+    val unavailable: Boolean get() = needsSetup || paused
 }
 
 /** Which add-ons answer a request: enabled ones, in the user's order, whose manifest covers the type and id. */
 object StremioSelection {
 
     fun answering(addons: List<InstalledAddon>, resource: String, type: String, id: String?): List<InstalledAddon> =
-        addons.filter { it.enabled && !it.needsSetup && it.manifest.answers(resource, type, id) }
+        addons.filter { it.enabled && !it.unavailable && it.manifest.answers(resource, type, id) }
             .sortedBy { it.position }
 
     /** The add-on whose meta the show page uses: the first that answers. */
@@ -37,7 +47,7 @@ object StremioSelection {
 
     /** Catalogs that take a search query. */
     fun searchCatalogs(addons: List<InstalledAddon>): List<Pair<InstalledAddon, StremioCatalog>> =
-        addons.filter { it.enabled && !it.needsSetup && it.manifest.has("catalog") }
+        addons.filter { it.enabled && !it.unavailable && it.manifest.has("catalog") }
             .sortedBy { it.position }
             .flatMap { addon -> addon.manifest.catalogs.filter { it.searchable }.map { addon to it } }
 }
@@ -55,13 +65,17 @@ object StremioSecrets {
      * Whether [manifestUrl] carries configuration: a query string, or a path segment that looks like a token, or any
      * path at all on an add-on that declares itself configurable.
      */
-    fun isConfigured(manifestUrl: String, manifest: StremioManifest?): Boolean {
+    fun isConfigured(manifestUrl: String, manifest: StremioManifest?): Boolean =
+        isConfigured(manifestUrl, configurable = manifest?.configurable == true)
+
+    /** [isConfigured] for an add-on known by its URL and its `behaviorHints.configurable` only. */
+    fun isConfigured(manifestUrl: String, configurable: Boolean): Boolean {
         val withoutScheme = manifestUrl.substringAfter("://")
         if ('?' in withoutScheme) return true
         val segments = withoutScheme.substringBefore('?').substringAfter('/', "").removeSuffix("manifest.json")
             .split('/').filter(String::isNotEmpty)
         if (segments.any { TOKEN.matches(it) }) return true
-        return segments.isNotEmpty() && manifest?.configurable == true
+        return segments.isNotEmpty() && configurable
     }
 
     /** The placeholder stored in place of [manifestUrl]. */

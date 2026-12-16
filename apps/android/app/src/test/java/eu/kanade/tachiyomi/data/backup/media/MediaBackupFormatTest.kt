@@ -5,6 +5,8 @@ import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeHistory
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeSource
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeTracking
+import eu.kanade.tachiyomi.data.backup.models.BackupCloudStreamExtension
+import eu.kanade.tachiyomi.data.backup.models.BackupCloudStreamRepo
 import eu.kanade.tachiyomi.data.backup.models.BackupEpisode
 import eu.kanade.tachiyomi.data.backup.models.BackupExternalId
 import eu.kanade.tachiyomi.data.backup.models.BackupMangaRepo
@@ -42,7 +44,11 @@ class MediaBackupFormatTest {
             "backupNovelCategories" to 7702,
             "backupNovelSources" to 7703,
             "backupQueue" to 7704,
+            "backupCloudStreamRepos" to 7705,
         )
+        BackupCloudStreamRepo.serializer().descriptor.numbers() shouldBe
+            mapOf("url" to 1, "name" to 2, "extensions" to 3)
+        BackupCloudStreamExtension.serializer().descriptor.numbers() shouldBe mapOf("internalName" to 1, "name" to 2)
         BackupQueueEntry.serializer().descriptor.numbers() shouldBe
             mapOf("source" to 1, "url" to 2, "dailyCount" to 3)
         BackupAnime.serializer().descriptor.numbers() shouldBe mapOf(

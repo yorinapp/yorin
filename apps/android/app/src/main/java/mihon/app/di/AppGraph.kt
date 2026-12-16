@@ -62,6 +62,7 @@ import mihon.feature.habits.ReadingPlanCenter
 import mihon.feature.library.LibraryExtrasPreferences
 import mihon.feature.media.anilist.AniListAnimeProvider
 import mihon.feature.media.aniyomi.AniyomiExtensionManager
+import mihon.feature.media.cloudstream.CloudStreamCompanion
 import mihon.feature.media.discover.AniListCatalogClient
 import mihon.feature.media.discover.CatalogLibrary
 import mihon.feature.media.discover.CatalogMatcher
@@ -77,6 +78,7 @@ import mihon.feature.media.stremio.AnimeDetector
 import mihon.feature.media.stremio.StremioAddonManager
 import mihon.feature.media.stremio.StremioPreferences
 import mihon.feature.media.stremio.StremioProvider
+import mihon.feature.media.stremio.importer.StremioImporter
 import mihon.feature.media.torbox.TorBox
 import mihon.feature.media.torrent.TorrentPreferences
 import mihon.feature.media.torrent.TorrentStreaming
@@ -104,6 +106,7 @@ import mihon.feature.suwayomi.SuwayomiServers
 import mihon.feature.titles.TitleAliases
 import mihon.feature.trackerimport.TrackerImportManager
 import mihon.feature.tracklibrary.TrackLibraryPreferences
+import mihon.feature.yorinserver.YorinServerConnections
 import nl.adaptivity.xmlutil.serialization.XML
 import shiori.domain.media.repository.MediaEpisodeRepository
 import shiori.domain.media.repository.MediaRepository
@@ -223,11 +226,13 @@ interface AppGraph : ViewModelGraph {
     val torrentStreaming: TorrentStreaming
     val torBox: TorBox
     val stremioAddonManager: StremioAddonManager
+    val cloudStreamCompanion: CloudStreamCompanion
     val stremioProvider: StremioProvider
     val animeDetector: AnimeDetector
     val jellyfinServers: JellyfinServers
     val shares: Shares
     val suwayomiServers: SuwayomiServers
+    val yorinServers: YorinServerConnections
     val nuvioPlugins: NuvioPlugins
     val catalogMatcher: CatalogMatcher
     val catalogLibrary: CatalogLibrary
@@ -235,6 +240,7 @@ interface AppGraph : ViewModelGraph {
     val aniListAnimeProvider: AniListAnimeProvider
     val trackerManager: TrackerManager
     val trackerImportManager: TrackerImportManager
+    val stremioImporter: StremioImporter
     val extensionManager: ExtensionManager
     val chapterCache: ChapterCache
     val coverCache: CoverCache

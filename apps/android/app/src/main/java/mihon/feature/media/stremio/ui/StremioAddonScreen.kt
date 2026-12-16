@@ -106,7 +106,9 @@ class StremioAddonScreen(private val addonKey: String) : Screen() {
                                 )
                             },
                         )
-                        if (addon.manifest.configurable || addon.manifest.configurationRequired || addon.needsSetup) {
+                        if (!addon.managed &&
+                            (addon.manifest.configurable || addon.manifest.configurationRequired || addon.needsSetup)
+                        ) {
                             GroupedDivider()
                             GroupedRow(
                                 title = stringResource(MR.strings.stremio_configure),
@@ -191,16 +193,27 @@ class StremioAddonScreen(private val addonKey: String) : Screen() {
                         )
                     }
                 }
-                item(key = "remove") {
-                    Box(
-                        Modifier
-                            .padding(top = 24.dp)
-                            .fillMaxWidth()
-                            .clickable { removing = true }
-                            .heightIn(min = 48.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(stringResource(MR.strings.stremio_remove), color = IosColors.Red)
+                if (addon.managed) {
+                    item(key = "managed") {
+                        Text(
+                            stringResource(if (addon.paused) MR.strings.cs_paused_long else MR.strings.cs_managed_long),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (addon.paused) IosColors.Orange else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
+                        )
+                    }
+                } else {
+                    item(key = "remove") {
+                        Box(
+                            Modifier
+                                .padding(top = 24.dp)
+                                .fillMaxWidth()
+                                .clickable { removing = true }
+                                .heightIn(min = 48.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(stringResource(MR.strings.stremio_remove), color = IosColors.Red)
+                        }
                     }
                 }
             }
@@ -240,8 +253,10 @@ private fun Header(addon: InstalledAddon) {
         Spacer(Modifier.height(12.dp))
         Text(addon.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         Text(
-            listOfNotNull("v${addon.manifest.version}", StremioSecrets.host(addon.url))
-                .joinToString(" · "),
+            listOfNotNull(
+                "v${addon.manifest.version}",
+                if (addon.managed) stringResource(MR.strings.cs_via_addon) else StremioSecrets.host(addon.url),
+            ).joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

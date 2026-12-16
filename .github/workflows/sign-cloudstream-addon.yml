@@ -1,0 +1,64 @@
+# Signs the Yorin CloudStream add-on with Yorin's release key (docs/cloudstream-companion.md). Yorin binds to the
+# add-on only when both carry the same certificate, and the key lives only in this repository's `release`
+# environment, so Yorin Server's own release (yorinapp/yorin-server) cannot sign it.
+#
+# Run from the Actions tab with a yorin-server release tag. It downloads that release's Yorin-CloudStream.apk,
+# re-signs it with ANDROID_SIGNING_KEYSTORE_B64 (the key every Yorin release uses), checks the package and the
+# certificate, and keeps the signed APK as a run artifact for 3 days. The maintainer then attaches it to the
+# yorin-server release (`gh release upload <tag> Yorin-CloudStream.apk --clobber --repo yorinapp/yorin-server`).
+name: Sign CloudStream add-on
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: yorinapp/yorin-server release tag (e.g. v0.1.5)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    runs-on: ubuntu-24.04
+    environment: release
+    steps:
+      - name: Release key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_B64 }}
+        run: |
+          [[ -n "$KEYSTORE_B64" ]] || { echo "::error::missing secret ANDROID_SIGNING_KEYSTORE_B64"; exit 1; }
+          mkdir -p ~/.android
+          printf '%s' "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+          chmod 600 ~/.android/debug.keystore
+          cert=$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey \
+            | sed -n 's/^[[:space:]]*SHA256: *//p' | tr -d ':' | tr 'A-F' 'a-f')
+          [[ -n "$cert" ]] || { echo "::error::the keystore has no androiddebugkey entry"; exit 1; }
+          echo "SIGNING_CERT_SHA256=$cert" >> "$GITHUB_ENV"
+
+      - name: Download and sign
+        env:
+          TAG: ${{ inputs.tag }}
+          EXPECTED_CERT: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::tag must look like v1.2.3"; exit 1; }
+          curl -fsSL -o in.apk "https://github.com/yorinapp/yorin-server/releases/download/$TAG/Yorin-CloudStream.apk"
+          tools=$(printf '%s\n' "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android \
+            --ks-key-alias androiddebugkey --out Yorin-CloudStream.apk in.apk
+          id=$("$tools/aapt2" dump packagename Yorin-CloudStream.apk)
+          [[ "$id" == app.yorin.cloudstream ]] || { echo "::error::package is $id, expected app.yorin.cloudstream"; exit 1; }
+          expected=$(echo "${EXPECTED_CERT:-$SIGNING_CERT_SHA256}" | tr -d ': ' | tr 'A-F' 'a-f')
+          certs=$("$tools/apksigner" verify --print-certs Yorin-CloudStream.apk)
+          cert=$(sed -nE 's/^.*Signer.* certificate SHA-256 digest: *//p' <<<"$certs" | head -1 | tr -d ': ' | tr 'A-F' 'a-f')
+          [[ "$cert" == "$expected" ]] || { echo "$certs"; echo "::error::signed with $cert, expected $expected"; exit 1; }
+          echo "Yorin-CloudStream.apk ($TAG): $id, signed with the release key $cert" | tee -a "$GITHUB_STEP_SUMMARY"
+          sha256sum Yorin-CloudStream.apk | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Yorin-CloudStream
+          path: Yorin-CloudStream.apk
+          retention-days: 3
+          if-no-files-found: error

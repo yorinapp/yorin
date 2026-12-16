@@ -10,6 +10,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNames
 import kotlinx.serialization.protobuf.ProtoBuf
 import kotlinx.serialization.protobuf.ProtoNumber
+import mihon.data.extension.host.ExtensionSupport
 import okio.Buffer
 import okio.GzipSource
 import okio.buffer
@@ -79,13 +80,13 @@ sealed interface AniyomiExtension {
 
 /** The extensions-lib versions Aniyomi loads: older ones call API this app doesn't have. */
 object AniyomiLibVersion {
-    val SUPPORTED = listOf(14.0, 16.0, 17.0)
+    val SUPPORTED = ExtensionSupport.SUPPORTED_ANIME_LIB_VERSIONS
 
     fun isSupported(version: Double?): Boolean = version != null && version in SUPPORTED
 
     /** `aniyomix.extensionLib` when set, else the major part of the version name (`14.12` → 14). */
     fun of(metadataLib: Int, versionName: String): Double? =
-        metadataLib.takeUnless { it == 0 }?.toDouble() ?: versionName.substringBeforeLast('.').toDoubleOrNull()
+        ExtensionSupport.libVersion(metadataLib.toFloat(), versionName)
 }
 
 class AniyomiIndexException(message: String) : Exception(message)
@@ -124,7 +125,7 @@ class AniyomiStoreReader(
                 }
                 val repoUrl = indexUrl.removeSuffix("/index.min.json") + "/repo.json"
                 val repo = decodeJson<NetworkLegacyAnimeExtensionRepo>(gunzip(fetch(repoUrl)))
-                if (repo.indexV2 != null) return readStore(repo.indexV2, gunzip(fetch(repo.indexV2)))
+                followIndexV2(repo)?.let { return it }
                 val store = repo.toStore(repoUrl)
                 return store.copy(extensions = legacyExtensions(store, data))
             }
@@ -140,10 +141,25 @@ class AniyomiStoreReader(
                 throw AniyomiIndexException("Not an Aniyomi index")
             }
         }
-        if (network is NetworkLegacyAnimeExtensionRepo && network.indexV2 != null) {
-            return readStore(network.indexV2, gunzip(fetch(network.indexV2)))
+        if (network is NetworkLegacyAnimeExtensionRepo) {
+            followIndexV2(network)?.let { return it }
         }
         return network.toStore(indexUrl)
+    }
+
+    /**
+     * The store a legacy repo.json's `index_v2` leads to, or null when it has none or it cannot be read (a schema
+     * we do not know, a broken file): the repository's JSON list is still there then.
+     */
+    private suspend fun followIndexV2(repo: NetworkLegacyAnimeExtensionRepo): AniyomiStore? {
+        val url = repo.indexV2 ?: return null
+        return try {
+            readStore(url, gunzip(fetch(url)))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private suspend fun extensions(store: AniyomiStore): List<AniyomiExtension.Available> = when {

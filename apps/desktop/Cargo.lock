@@ -805,7 +805,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a347dcabdae9c31b0825fd6a8bed285ec9c2acb89c47827126d52fa4f59cece3"
 dependencies = [
  "fnv",
- "uuid",
+ "uuid 1.29.3",
  "web-time",
 ]
 
@@ -1387,6 +1387,21 @@ dependencies = [
  "option-ext",
  "redox_users",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "discord-rich-presence"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "90c55d69cab17c19677ce3a5f8face993a9e6eaf847fecac3547f3a3ff4a2494"
+dependencies = [
+ "log",
+ "serde",
+ "serde_derive",
+ "serde_json",
+ "serde_repr",
+ "thiserror 2.0.21",
+ "uuid 0.8.2",
 ]
 
 [[package]]
@@ -3284,7 +3299,7 @@ dependencies = [
  "tracing",
  "url",
  "urlencoding",
- "uuid",
+ "uuid 1.29.3",
  "walkdir",
  "windows 0.62.2",
 ]
@@ -3628,7 +3643,7 @@ dependencies = [
  "objc2",
  "objc2-foundation",
  "time",
- "uuid",
+ "uuid 1.29.3",
 ]
 
 [[package]]
@@ -5388,7 +5403,7 @@ dependencies = [
  "serde",
  "serde_json",
  "url",
- "uuid",
+ "uuid 1.29.3",
 ]
 
 [[package]]
@@ -6315,7 +6330,7 @@ dependencies = [
  "syn 2.0.119",
  "tauri-utils",
  "thiserror 2.0.21",
- "uuid",
+ "uuid 1.29.3",
  "walkdir",
 ]
 
@@ -6622,7 +6637,7 @@ dependencies = [
  "toml",
  "url",
  "urlpattern",
- "uuid",
+ "uuid 1.29.3",
  "walkdir",
 ]
 
@@ -7176,6 +7191,15 @@ name = "utf_types"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
+
+[[package]]
+name = "uuid"
+version = "0.8.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bc5cf98d8186244414c848017f0e2676b3fcb46807f6668a97dfe67359a3c4b7"
+dependencies = [
+ "getrandom 0.2.17",
+]
 
 [[package]]
 name = "uuid"
@@ -8273,7 +8297,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-account"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
@@ -8291,7 +8315,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-aidoku"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -8313,7 +8337,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-backup"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "flate2",
  "serde",
@@ -8326,7 +8350,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-browser-bridge"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "tauri",
  "tauri-plugin",
@@ -8335,7 +8359,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-core"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "chrono",
  "fancy-regex",
@@ -8345,7 +8369,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-db"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "rusqlite",
  "serde",
@@ -8356,11 +8380,12 @@ dependencies = [
 
 [[package]]
 name = "yorin-desktop"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "base64 0.22.1",
  "bytes",
  "chrono",
+ "discord-rich-presence",
  "futures-util",
  "keyring",
  "notify",
@@ -8405,6 +8430,8 @@ dependencies = [
  "yorin-novel",
  "yorin-nuvio",
  "yorin-player",
+ "yorin-presence",
+ "yorin-server-host",
  "yorin-shares",
  "yorin-stremio",
  "yorin-suwayomi",
@@ -8417,7 +8444,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-downloads"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "bytes",
  "futures-util",
@@ -8434,7 +8461,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-html"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "fancy-regex",
  "html5ever",
@@ -8445,7 +8472,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-jellyfin"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "md-5",
  "serde",
@@ -8456,7 +8483,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-js"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -8474,7 +8501,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-media-core"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "serde",
  "serde_json",
@@ -8484,7 +8511,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-media-src"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "aes",
  "base64 0.22.1",
@@ -8506,7 +8533,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-net"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -8524,7 +8551,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-novel"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -8548,7 +8575,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-nuvio"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "base64 0.22.1",
  "futures-util",
@@ -8567,7 +8594,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-player"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "libloading 0.9.1",
  "objc2",
@@ -8586,8 +8613,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "yorin-presence"
+version = "0.1.19"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "yorin-server-host"
+version = "0.1.19"
+dependencies = [
+ "base64 0.22.1",
+ "flate2",
+ "libc",
+ "qrcode",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "specta",
+ "tar",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "url",
+ "windows-sys 0.61.2",
+ "yorin-net",
+ "yorin-shares",
+ "zip",
+]
+
+[[package]]
 name = "yorin-shares"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "base64 0.22.1",
  "md-5",
@@ -8599,8 +8659,10 @@ dependencies = [
 
 [[package]]
 name = "yorin-stremio"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
+ "base64 0.22.1",
+ "flate2",
  "futures-util",
  "md-5",
  "serde",
@@ -8613,7 +8675,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-suwayomi"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "base64 0.22.1",
  "serde",
@@ -8624,7 +8686,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-sync"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "flate2",
  "serde",
@@ -8635,7 +8697,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-torbox"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "serde",
  "serde_json",
@@ -8645,7 +8707,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-torrent"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "anyhow",
  "libc",
@@ -8658,7 +8720,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-track"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
@@ -8742,7 +8804,7 @@ dependencies = [
  "tokio",
  "tracing",
  "uds_windows",
- "uuid",
+ "uuid 1.29.3",
  "windows-sys 0.61.2",
  "winnow 1.0.5",
  "zbus_macros 5.19.0",
@@ -8768,7 +8830,7 @@ dependencies = [
  "serde_repr",
  "socket2 0.6.5",
  "uds_windows",
- "uuid",
+ "uuid 1.29.3",
  "windows-sys 0.61.2",
  "winnow 1.0.5",
  "zbus_macros 6.5.0",

@@ -2,9 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { explainRepoFailure, failedRepoLinkKind, repoLinkKind, repoLinkMessage } from './repoLink';
 
 describe('repoLinkKind', () => {
-  it('spots Aniyomi repositories from the address', () => {
-    expect(repoLinkKind('https://example.invalid/owner/extensions/raw/repo/index.pb')).toBe('aniyomi');
+  it('spots Aniyomi repositories by name', () => {
     expect(repoLinkKind('https://example.invalid/owner/aniyomi-extensions')).toBe('aniyomi');
+    expect(repoLinkKind('https://example.invalid/owner/aniyomi-extensions/raw/main/index.pb')).toBe(
+      'aniyomi',
+    );
+  });
+
+  it("reads index.pb as Mihon's store index (index_v2)", () => {
+    expect(repoLinkKind('https://example.invalid/owner/extensions/raw/repo/index.pb')).toBe('mihon');
   });
 
   it('leaves other addresses to the fetch', () => {
@@ -29,7 +35,7 @@ describe('failedRepoLinkKind', () => {
 
   it('calls everything else unusable', () => {
     expect(failedRepoLinkKind('https://example.invalid/repo/index.json', 'manga')).toBe('unusable');
-    expect(failedRepoLinkKind('https://example.invalid/repo/index.pb', 'media')).toBe('aniyomi');
+    expect(failedRepoLinkKind('https://example.invalid/repo/index.pb', 'media')).toBe('mihon');
   });
 });
 

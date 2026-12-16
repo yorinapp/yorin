@@ -39,9 +39,13 @@ yorin-jellyfin = { path = "../crates/yorin-jellyfin" }
 yorin-shares = { path = "../crates/yorin-shares" }
 yorin-aidoku = { path = "../crates/yorin-aidoku" }
 yorin-suwayomi = { path = "../crates/yorin-suwayomi" }
+yorin-server-host = { path = "../crates/yorin-server-host" }
 yorin-torrent = { path = "../crates/yorin-torrent" }
 yorin-torbox = { path = "../crates/yorin-torbox" }
 yorin-track = { path = "../crates/yorin-track" }
+yorin-presence = { path = "../crates/yorin-presence" }
+# Discord Rich Presence over the local IPC socket (no login, no secret).
+discord-rich-presence = "1"
 bytes = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }
@@ -49,7 +53,7 @@ futures-util = { version = "0.3", default-features = false, features = ["std", "
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
 keyring = { version = "3", features = ["apple-native", "windows-native", "linux-native"] }
 sha2 = "0.10"
-tokio = { version = "1", features = ["sync", "time", "rt", "fs", "macros", "io-util"] }
+tokio = { version = "1", features = ["signal", "sync", "time", "rt", "fs", "macros", "io-util"] }
 base64 = "0.22"
 url = "2"
 zip = { version = "9", default-features = false, features = ["deflate"] }

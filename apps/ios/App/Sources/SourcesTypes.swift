@@ -4,6 +4,7 @@ import MangaCore
 import MediaCore
 import MediaRuntime
 import NovelRuntime
+import SourceRuntime
 
 /// One thing installed or set up, whatever it is: a manga or anime source, a novel plugin, an add-on, a plugin
 /// repository or a server. The page lists these together.
@@ -11,6 +12,8 @@ struct SourceListItem: Identifiable, Hashable {
     enum Target: Hashable {
         /// An installed manga package by its entry ID (`js:<pkg>`, `aix:<id>`).
         case manga(entryID: String)
+        /// An extension running on this iPhone (Mihon or Aniyomi), by its package.
+        case local(pkg: String)
         case media(Int64)
         case novel(sourceID: Int64, pluginID: String)
         case addon(key: String)
@@ -45,7 +48,7 @@ struct SourceListItem: Identifiable, Hashable {
 
     var isSource: Bool {
         switch target {
-        case .manga, .media, .novel: true
+        case .manga, .local, .media, .novel: true
         default: false
         }
     }
@@ -55,6 +58,8 @@ struct SourceListItem: Identifiable, Hashable {
 struct AvailableItem: Identifiable, Hashable {
     enum Origin: Hashable {
         case manga(SourceEntry)
+        /// An extension of a Mihon or Aniyomi repository, installed on this iPhone.
+        case local(LocalAvailableExtension, repository: String)
         case media(MediaRepoEntry)
         case novel(NovelRepoEntry)
         /// A Nuvio or SkyStream provider: set up when its repo is added, not installed on its own.
@@ -99,6 +104,23 @@ struct AvailableItem: Identifiable, Hashable {
         self.hasUpdate = hasUpdate
         unverified = false
         nsfw = entry.isNSFW
+    }
+
+    init(_ entry: LocalAvailableExtension, repository: String, installed: Bool, hasUpdate: Bool) {
+        origin = .local(entry, repository: repository)
+        id = "local:\(entry.pkg)"
+        name = entry.displayName
+        lang = entry.lang
+        detail = "\(SourceSections.languageName(entry.lang)) · v\(entry.versionName)"
+        badge = entry.isAnime ? "ANIME" : "MANGA"
+        iconURL = entry.iconUrl.flatMap(URL.init(string:))
+        tabs = [entry.isAnime ? .anime : .manga]
+        self.repository = repository
+        runnable = entry.isSupportedLib
+        self.installed = installed
+        self.hasUpdate = hasUpdate
+        unverified = false
+        nsfw = entry.contentWarning != nil
     }
 
     init(_ entry: MediaRepoEntry, installed: Bool, hasUpdate: Bool) {
@@ -186,28 +208,36 @@ struct SourceRepoItem: Identifiable, Hashable {
     var installed = 0
     /// Checked by hash (our manga and media repos), or "Unverified".
     var signed: Bool?
+    /// A Mihon (Manga) or Aniyomi (Anime) repository whose extensions run on this iPhone: the tab it is listed in.
+    var onDevice: ExtensionsTab?
 
     var id: String {
         url
     }
 
     var tab: ExtensionsTab {
+        if let onDevice {
+            return onDevice
+        }
         switch kind {
-        case .mangaRepo, .aidokuList: .manga
-        case .novelRepo: .novels
-        default: .moviesTV
+        case .mangaRepo, .aidokuList: return .manga
+        case .novelRepo: return .novels
+        default: return .moviesTV
         }
     }
 
     var formatLabel: String {
+        if let onDevice {
+            return onDevice == .anime ? "Aniyomi repo" : "Mihon repo"
+        }
         switch kind {
-        case .mangaRepo: "Manga repo"
-        case .aidokuList: "Aidoku list"
-        case .mediaRepo: "Anime and movie repo"
-        case .novelRepo: "Book plugin repo"
-        case .nuvioRepo: "Nuvio repo"
-        case .skystreamRepo: "SkyStream repo"
-        default: "Repo"
+        case .mangaRepo: return "Manga repo"
+        case .aidokuList: return "Aidoku list"
+        case .mediaRepo: return "Anime and movie repo"
+        case .novelRepo: return "Book plugin repo"
+        case .nuvioRepo: return "Nuvio repo"
+        case .skystreamRepo: return "SkyStream repo"
+        default: return "Repo"
         }
     }
 

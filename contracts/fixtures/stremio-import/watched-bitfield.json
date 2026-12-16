@@ -1,0 +1,981 @@
+{
+  "about": "Stremio's watched bitfield (stremio-watched-bitfield). Written by generate.py; see README.md.",
+  "rules": [
+    "watched is anchorId:anchorLength:base64(zlib(bytes)); split on ':', the last part is the blob, the one before it the length, and everything before joined with ':' is the anchor id (it may hold colons).",
+    "Sort the series' videos by season, then episode, then released (ISO date), ascending and stable. A video without both a season and an episode number sorts before all that have them; a missing released sorts before any date.",
+    "Bit i is (bytes[i / 8] >> (i % 8)) & 1: least significant bit first.",
+    "If anchorLength is 0 or the anchor id is not in the sorted list, nothing is watched.",
+    "Otherwise offset = anchorLength - indexOf(anchor) - 1, and video i of the sorted list is watched when bit i + offset is set; bits outside the decoded bytes (negative or past the end) are unset, and bits past the list are ignored.",
+    "A field that does not have three parts, a length that is not a number, bad base64 or bad zlib: expectWatched is null (the item's episodes stay unwatched, the import goes on)."
+  ],
+  "cases": [
+    {
+      "name": "5-part anchor, first three episodes watched",
+      "watched": "tt9000001:1:3:3:eJxjBwAACAAI",
+      "videos": [
+        {
+          "id": "tt9000001:1:4",
+          "season": 1,
+          "episode": 4,
+          "released": "2024-01-04T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:2",
+          "season": 1,
+          "episode": 2,
+          "released": "2024-01-02T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:1",
+          "season": 1,
+          "episode": 1,
+          "released": "2024-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:3",
+          "season": 1,
+          "episode": 3,
+          "released": "2024-01-03T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:5",
+          "season": 1,
+          "episode": 5,
+          "released": "2024-01-05T00:00:00.000Z"
+        }
+      ],
+      "expectSorted": [
+        "tt9000001:1:1",
+        "tt9000001:1:2",
+        "tt9000001:1:3",
+        "tt9000001:1:4",
+        "tt9000001:1:5"
+      ],
+      "expectWatched": [
+        "tt9000001:1:1",
+        "tt9000001:1:2",
+        "tt9000001:1:3"
+      ]
+    },
+    {
+      "name": "bits are least significant first, across bytes",
+      "note": "bytes 0x85 0x01; read most significant first it would give other episodes",
+      "watched": "tt9000002:1:9:9:eJxrZQQAAQ0Ahw==",
+      "videos": [
+        {
+          "id": "tt9000002:1:10",
+          "season": 1,
+          "episode": 10,
+          "released": "2023-01-10T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000002:1:8",
+          "season": 1,
+          "episode": 8,
+          "released": "2023-01-08T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000002:1:6",
+          "season": 1,
+          "episode": 6,
+          "released": "2023-01-06T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000002:1:4",
+          "season": 1,
+          "episode": 4,
+          "released": "2023-01-04T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000002:1:2",
+          "season": 1,
+          "episode": 2,
+          "released": "2023-01-02T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000002:1:1",
+          "season": 1,
+          "episode": 1,
+          "released": "2023-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000002:1:3",
+          "season": 1,
+          "episode": 3,
+          "released": "2023-01-03T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000002:1:5",
+          "season": 1,
+          "episode": 5,
+          "released": "2023-01-05T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000002:1:7",
+          "season": 1,
+          "episode": 7,
+          "released": "2023-01-07T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000002:1:9",
+          "season": 1,
+          "episode": 9,
+          "released": "2023-01-09T00:00:00.000Z"
+        }
+      ],
+      "expectSorted": [
+        "tt9000002:1:1",
+        "tt9000002:1:2",
+        "tt9000002:1:3",
+        "tt9000002:1:4",
+        "tt9000002:1:5",
+        "tt9000002:1:6",
+        "tt9000002:1:7",
+        "tt9000002:1:8",
+        "tt9000002:1:9",
+        "tt9000002:1:10"
+      ],
+      "expectWatched": [
+        "tt9000002:1:1",
+        "tt9000002:1:3",
+        "tt9000002:1:8",
+        "tt9000002:1:9"
+      ]
+    },
+    {
+      "name": "new episodes after the anchor (offset 0)",
+      "watched": "tt9000001:1:3:3:eJxjBwAACAAI",
+      "videos": [
+        {
+          "id": "tt9000001:2:3",
+          "season": 2,
+          "episode": 3,
+          "released": "2024-02-03T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:2:1",
+          "season": 2,
+          "episode": 1,
+          "released": "2024-02-01T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:4",
+          "season": 1,
+          "episode": 4,
+          "released": "2024-01-04T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:2",
+          "season": 1,
+          "episode": 2,
+          "released": "2024-01-02T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:1",
+          "season": 1,
+          "episode": 1,
+          "released": "2024-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:3",
+          "season": 1,
+          "episode": 3,
+          "released": "2024-01-03T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:5",
+          "season": 1,
+          "episode": 5,
+          "released": "2024-01-05T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:2:2",
+          "season": 2,
+          "episode": 2,
+          "released": "2024-02-02T00:00:00.000Z"
+        }
+      ],
+      "expectSorted": [
+        "tt9000001:1:1",
+        "tt9000001:1:2",
+        "tt9000001:1:3",
+        "tt9000001:1:4",
+        "tt9000001:1:5",
+        "tt9000001:2:1",
+        "tt9000001:2:2",
+        "tt9000001:2:3"
+      ],
+      "expectWatched": [
+        "tt9000001:1:1",
+        "tt9000001:1:2",
+        "tt9000001:1:3"
+      ]
+    },
+    {
+      "name": "specials added before the anchor shift the bits (offset -2)",
+      "note": "season 0 comes first even though Cinemeta lists it last",
+      "watched": "tt9000003:1:4:4:eJzjAgAACwAL",
+      "videos": [
+        {
+          "id": "tt9000003:1:1",
+          "season": 1,
+          "episode": 1,
+          "released": "2022-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000003:1:2",
+          "season": 1,
+          "episode": 2,
+          "released": "2022-01-02T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000003:1:3",
+          "season": 1,
+          "episode": 3,
+          "released": "2022-01-03T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000003:1:4",
+          "season": 1,
+          "episode": 4,
+          "released": "2022-01-04T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000003:0:1",
+          "season": 0,
+          "episode": 1,
+          "released": "2022-12-24T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000003:0:2",
+          "season": 0,
+          "episode": 2,
+          "released": "2023-06-01T00:00:00.000Z"
+        }
+      ],
+      "expectSorted": [
+        "tt9000003:0:1",
+        "tt9000003:0:2",
+        "tt9000003:1:1",
+        "tt9000003:1:2",
+        "tt9000003:1:3",
+        "tt9000003:1:4"
+      ],
+      "expectWatched": [
+        "tt9000003:1:2",
+        "tt9000003:1:4"
+      ]
+    },
+    {
+      "name": "episodes gone before the anchor shift the other way (offset +2)",
+      "note": "bits are read from the decoded bytes, so the anchor's own bit (index 5) is still found",
+      "watched": "tt9000004:1:6:6:eJzTAAAAKQAp",
+      "videos": [
+        {
+          "id": "tt9000004:1:6",
+          "season": 1,
+          "episode": 6,
+          "released": "2021-01-06T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000004:1:4",
+          "season": 1,
+          "episode": 4,
+          "released": "2021-01-04T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000004:1:3",
+          "season": 1,
+          "episode": 3,
+          "released": "2021-01-03T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000004:1:5",
+          "season": 1,
+          "episode": 5,
+          "released": "2021-01-05T00:00:00.000Z"
+        }
+      ],
+      "expectSorted": [
+        "tt9000004:1:3",
+        "tt9000004:1:4",
+        "tt9000004:1:5",
+        "tt9000004:1:6"
+      ],
+      "expectWatched": [
+        "tt9000004:1:4",
+        "tt9000004:1:6"
+      ]
+    },
+    {
+      "name": "anchor not in the list: nothing watched",
+      "watched": "tt9000001:3:1:9:eJz7zwgAAgEBAQ==",
+      "videos": [
+        {
+          "id": "tt9000001:2:3",
+          "season": 2,
+          "episode": 3,
+          "released": "2024-02-03T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:2:1",
+          "season": 2,
+          "episode": 1,
+          "released": "2024-02-01T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:4",
+          "season": 1,
+          "episode": 4,
+          "released": "2024-01-04T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:2",
+          "season": 1,
+          "episode": 2,
+          "released": "2024-01-02T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:1",
+          "season": 1,
+          "episode": 1,
+          "released": "2024-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:3",
+          "season": 1,
+          "episode": 3,
+          "released": "2024-01-03T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:5",
+          "season": 1,
+          "episode": 5,
+          "released": "2024-01-05T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:2:2",
+          "season": 2,
+          "episode": 2,
+          "released": "2024-02-02T00:00:00.000Z"
+        }
+      ],
+      "expectSorted": [
+        "tt9000001:1:1",
+        "tt9000001:1:2",
+        "tt9000001:1:3",
+        "tt9000001:1:4",
+        "tt9000001:1:5",
+        "tt9000001:2:1",
+        "tt9000001:2:2",
+        "tt9000001:2:3"
+      ],
+      "expectWatched": []
+    },
+    {
+      "name": "bits beyond the list are ignored",
+      "watched": "tt9000002:1:3:3:eJxjDwAAAGAAWA==",
+      "videos": [
+        {
+          "id": "tt9000002:1:10",
+          "season": 1,
+          "episode": 10,
+          "released": "2023-01-10T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000002:1:8",
+          "season": 1,
+          "episode": 8,
+          "released": "2023-01-08T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000002:1:6",
+          "season": 1,
+          "episode": 6,
+          "released": "2023-01-06T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000002:1:4",
+          "season": 1,
+          "episode": 4,
+          "released": "2023-01-04T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000002:1:2",
+          "season": 1,
+          "episode": 2,
+          "released": "2023-01-02T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000002:1:1",
+          "season": 1,
+          "episode": 1,
+          "released": "2023-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000002:1:3",
+          "season": 1,
+          "episode": 3,
+          "released": "2023-01-03T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000002:1:5",
+          "season": 1,
+          "episode": 5,
+          "released": "2023-01-05T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000002:1:7",
+          "season": 1,
+          "episode": 7,
+          "released": "2023-01-07T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000002:1:9",
+          "season": 1,
+          "episode": 9,
+          "released": "2023-01-09T00:00:00.000Z"
+        }
+      ],
+      "expectSorted": [
+        "tt9000002:1:1",
+        "tt9000002:1:2",
+        "tt9000002:1:3",
+        "tt9000002:1:4",
+        "tt9000002:1:5",
+        "tt9000002:1:6",
+        "tt9000002:1:7",
+        "tt9000002:1:8",
+        "tt9000002:1:9",
+        "tt9000002:1:10"
+      ],
+      "expectWatched": [
+        "tt9000002:1:1",
+        "tt9000002:1:2",
+        "tt9000002:1:3"
+      ]
+    },
+    {
+      "name": "3-part anchor (video ids without colons)",
+      "watched": "ex9000010v2:2:eJxjBgAABAAE",
+      "videos": [
+        {
+          "id": "ex9000010v4",
+          "season": 1,
+          "episode": 4,
+          "released": "2025-03-04T00:00:00.000Z"
+        },
+        {
+          "id": "ex9000010v2",
+          "season": 1,
+          "episode": 2,
+          "released": "2025-03-02T00:00:00.000Z"
+        },
+        {
+          "id": "ex9000010v1",
+          "season": 1,
+          "episode": 1,
+          "released": "2025-03-01T00:00:00.000Z"
+        },
+        {
+          "id": "ex9000010v3",
+          "season": 1,
+          "episode": 3,
+          "released": "2025-03-03T00:00:00.000Z"
+        }
+      ],
+      "expectSorted": [
+        "ex9000010v1",
+        "ex9000010v2",
+        "ex9000010v3",
+        "ex9000010v4"
+      ],
+      "expectWatched": [
+        "ex9000010v1",
+        "ex9000010v2"
+      ]
+    },
+    {
+      "name": "kitsu anchor with colons",
+      "watched": "kitsu:9000050:3:3:eJxjBwAACAAI",
+      "videos": [
+        {
+          "id": "kitsu:9000050:6",
+          "season": 1,
+          "episode": 6,
+          "released": "2025-01-06T00:00:00.000Z"
+        },
+        {
+          "id": "kitsu:9000050:4",
+          "season": 1,
+          "episode": 4,
+          "released": "2025-01-04T00:00:00.000Z"
+        },
+        {
+          "id": "kitsu:9000050:2",
+          "season": 1,
+          "episode": 2,
+          "released": "2025-01-02T00:00:00.000Z"
+        },
+        {
+          "id": "kitsu:9000050:1",
+          "season": 1,
+          "episode": 1,
+          "released": "2025-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "kitsu:9000050:3",
+          "season": 1,
+          "episode": 3,
+          "released": "2025-01-03T00:00:00.000Z"
+        },
+        {
+          "id": "kitsu:9000050:5",
+          "season": 1,
+          "episode": 5,
+          "released": "2025-01-05T00:00:00.000Z"
+        }
+      ],
+      "expectSorted": [
+        "kitsu:9000050:1",
+        "kitsu:9000050:2",
+        "kitsu:9000050:3",
+        "kitsu:9000050:4",
+        "kitsu:9000050:5",
+        "kitsu:9000050:6"
+      ],
+      "expectWatched": [
+        "kitsu:9000050:1",
+        "kitsu:9000050:2",
+        "kitsu:9000050:3"
+      ]
+    },
+    {
+      "name": "two seasons all watched",
+      "watched": "tt9000005:2:10:20:eJz7/58fAAUNAg4=",
+      "videos": [
+        {
+          "id": "tt9000005:2:10",
+          "season": 2,
+          "episode": 10,
+          "released": "2021-02-10T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000005:2:8",
+          "season": 2,
+          "episode": 8,
+          "released": "2021-02-08T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000005:2:6",
+          "season": 2,
+          "episode": 6,
+          "released": "2021-02-06T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000005:2:4",
+          "season": 2,
+          "episode": 4,
+          "released": "2021-02-04T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000005:2:2",
+          "season": 2,
+          "episode": 2,
+          "released": "2021-02-02T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000005:1:10",
+          "season": 1,
+          "episode": 10,
+          "released": "2020-01-10T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000005:1:8",
+          "season": 1,
+          "episode": 8,
+          "released": "2020-01-08T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000005:1:6",
+          "season": 1,
+          "episode": 6,
+          "released": "2020-01-06T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000005:1:4",
+          "season": 1,
+          "episode": 4,
+          "released": "2020-01-04T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000005:1:2",
+          "season": 1,
+          "episode": 2,
+          "released": "2020-01-02T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000005:1:1",
+          "season": 1,
+          "episode": 1,
+          "released": "2020-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000005:1:3",
+          "season": 1,
+          "episode": 3,
+          "released": "2020-01-03T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000005:1:5",
+          "season": 1,
+          "episode": 5,
+          "released": "2020-01-05T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000005:1:7",
+          "season": 1,
+          "episode": 7,
+          "released": "2020-01-07T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000005:1:9",
+          "season": 1,
+          "episode": 9,
+          "released": "2020-01-09T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000005:2:1",
+          "season": 2,
+          "episode": 1,
+          "released": "2021-02-01T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000005:2:3",
+          "season": 2,
+          "episode": 3,
+          "released": "2021-02-03T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000005:2:5",
+          "season": 2,
+          "episode": 5,
+          "released": "2021-02-05T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000005:2:7",
+          "season": 2,
+          "episode": 7,
+          "released": "2021-02-07T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000005:2:9",
+          "season": 2,
+          "episode": 9,
+          "released": "2021-02-09T00:00:00.000Z"
+        }
+      ],
+      "expectSorted": [
+        "tt9000005:1:1",
+        "tt9000005:1:2",
+        "tt9000005:1:3",
+        "tt9000005:1:4",
+        "tt9000005:1:5",
+        "tt9000005:1:6",
+        "tt9000005:1:7",
+        "tt9000005:1:8",
+        "tt9000005:1:9",
+        "tt9000005:1:10",
+        "tt9000005:2:1",
+        "tt9000005:2:2",
+        "tt9000005:2:3",
+        "tt9000005:2:4",
+        "tt9000005:2:5",
+        "tt9000005:2:6",
+        "tt9000005:2:7",
+        "tt9000005:2:8",
+        "tt9000005:2:9",
+        "tt9000005:2:10"
+      ],
+      "expectWatched": [
+        "tt9000005:1:1",
+        "tt9000005:1:2",
+        "tt9000005:1:3",
+        "tt9000005:1:4",
+        "tt9000005:1:5",
+        "tt9000005:1:6",
+        "tt9000005:1:7",
+        "tt9000005:1:8",
+        "tt9000005:1:9",
+        "tt9000005:1:10",
+        "tt9000005:2:1",
+        "tt9000005:2:2",
+        "tt9000005:2:3",
+        "tt9000005:2:4",
+        "tt9000005:2:5",
+        "tt9000005:2:6",
+        "tt9000005:2:7",
+        "tt9000005:2:8",
+        "tt9000005:2:9",
+        "tt9000005:2:10"
+      ]
+    },
+    {
+      "name": "missing episode or released date: sorted first",
+      "note": "no season and episode sorts before any episode; same season and episode: released ascending, missing first",
+      "watched": "tt9000006:1:3-cut:7:eJw7DQAAzADM",
+      "videos": [
+        {
+          "id": "tt9000006:1:2",
+          "season": 1,
+          "episode": 2,
+          "released": "2024-02-08T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000006:1:3-cut",
+          "season": 1,
+          "episode": 3,
+          "released": "2024-02-20T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000006:1:3",
+          "season": 1,
+          "episode": 3,
+          "released": "2024-02-15T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000006:extra"
+        },
+        {
+          "id": "tt9000006:recap",
+          "season": 1
+        },
+        {
+          "id": "tt9000006:1:4",
+          "season": 1,
+          "episode": 4
+        },
+        {
+          "id": "tt9000006:1:1",
+          "season": 1,
+          "episode": 1,
+          "released": "2024-02-01T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000006:1:3-preview",
+          "season": 1,
+          "episode": 3
+        }
+      ],
+      "expectSorted": [
+        "tt9000006:extra",
+        "tt9000006:recap",
+        "tt9000006:1:1",
+        "tt9000006:1:2",
+        "tt9000006:1:3-preview",
+        "tt9000006:1:3",
+        "tt9000006:1:3-cut",
+        "tt9000006:1:4"
+      ],
+      "expectWatched": [
+        "tt9000006:extra",
+        "tt9000006:recap",
+        "tt9000006:1:2",
+        "tt9000006:1:3-cut",
+        "tt9000006:1:4"
+      ]
+    },
+    {
+      "name": "anchor length 0: nothing watched",
+      "watched": "tt9000001:1:1:0:eJwDAAAAAAE=",
+      "videos": [
+        {
+          "id": "tt9000001:1:4",
+          "season": 1,
+          "episode": 4,
+          "released": "2024-01-04T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:2",
+          "season": 1,
+          "episode": 2,
+          "released": "2024-01-02T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:1",
+          "season": 1,
+          "episode": 1,
+          "released": "2024-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:3",
+          "season": 1,
+          "episode": 3,
+          "released": "2024-01-03T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:5",
+          "season": 1,
+          "episode": 5,
+          "released": "2024-01-05T00:00:00.000Z"
+        }
+      ],
+      "expectSorted": [
+        "tt9000001:1:1",
+        "tt9000001:1:2",
+        "tt9000001:1:3",
+        "tt9000001:1:4",
+        "tt9000001:1:5"
+      ],
+      "expectWatched": []
+    },
+    {
+      "name": "malformed: too few parts",
+      "watched": "tt9000001:1",
+      "videos": [
+        {
+          "id": "tt9000001:1:4",
+          "season": 1,
+          "episode": 4,
+          "released": "2024-01-04T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:2",
+          "season": 1,
+          "episode": 2,
+          "released": "2024-01-02T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:1",
+          "season": 1,
+          "episode": 1,
+          "released": "2024-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:3",
+          "season": 1,
+          "episode": 3,
+          "released": "2024-01-03T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:5",
+          "season": 1,
+          "episode": 5,
+          "released": "2024-01-05T00:00:00.000Z"
+        }
+      ],
+      "expectWatched": null
+    },
+    {
+      "name": "malformed: length not a number",
+      "watched": "tt9000001:1:1:x:eJxjBAAAAgAC",
+      "videos": [
+        {
+          "id": "tt9000001:1:4",
+          "season": 1,
+          "episode": 4,
+          "released": "2024-01-04T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:2",
+          "season": 1,
+          "episode": 2,
+          "released": "2024-01-02T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:1",
+          "season": 1,
+          "episode": 1,
+          "released": "2024-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:3",
+          "season": 1,
+          "episode": 3,
+          "released": "2024-01-03T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:5",
+          "season": 1,
+          "episode": 5,
+          "released": "2024-01-05T00:00:00.000Z"
+        }
+      ],
+      "expectWatched": null
+    },
+    {
+      "name": "malformed: not base64",
+      "watched": "tt9000001:1:1:1:%%%",
+      "videos": [
+        {
+          "id": "tt9000001:1:4",
+          "season": 1,
+          "episode": 4,
+          "released": "2024-01-04T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:2",
+          "season": 1,
+          "episode": 2,
+          "released": "2024-01-02T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:1",
+          "season": 1,
+          "episode": 1,
+          "released": "2024-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:3",
+          "season": 1,
+          "episode": 3,
+          "released": "2024-01-03T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:5",
+          "season": 1,
+          "episode": 5,
+          "released": "2024-01-05T00:00:00.000Z"
+        }
+      ],
+      "expectWatched": null
+    },
+    {
+      "name": "malformed: base64 but not zlib",
+      "watched": "tt9000001:1:1:1:bm90IHpsaWI=",
+      "videos": [
+        {
+          "id": "tt9000001:1:4",
+          "season": 1,
+          "episode": 4,
+          "released": "2024-01-04T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:2",
+          "season": 1,
+          "episode": 2,
+          "released": "2024-01-02T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:1",
+          "season": 1,
+          "episode": 1,
+          "released": "2024-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:3",
+          "season": 1,
+          "episode": 3,
+          "released": "2024-01-03T00:00:00.000Z"
+        },
+        {
+          "id": "tt9000001:1:5",
+          "season": 1,
+          "episode": 5,
+          "released": "2024-01-05T00:00:00.000Z"
+        }
+      ],
+      "expectWatched": null
+    }
+  ]
+}

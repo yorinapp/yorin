@@ -699,6 +699,54 @@ internal val notesByVersion: List<Pair<Int, List<Highlight>>> = listOf(
             MR.strings.whats_new_78_uninstall,
         ),
     ),
+    79 to listOf(
+        Highlight(
+            MaterialSymbols.Rounded.BugReport,
+            Color(0xFF34C759),
+            MR.strings.whats_new_79_fixes_title,
+            MR.strings.whats_new_79_fixes,
+        ),
+    ),
+    80 to listOf(
+        Highlight(
+            MaterialSymbols.Rounded.BugReport,
+            Color(0xFF34C759),
+            MR.strings.whats_new_80_android17_title,
+            MR.strings.whats_new_80_android17,
+        ),
+    ),
+    83 to listOf(
+        Highlight(
+            MaterialSymbols.Rounded.Storage,
+            Color(0xFF007AFF),
+            MR.strings.whats_new_83_cloudstream_title,
+            MR.strings.whats_new_83_cloudstream,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.Download,
+            Color(0xFFAF52DE),
+            MR.strings.whats_new_83_stremio_title,
+            MR.strings.whats_new_83_stremio,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.Public,
+            Color(0xFF5AC8FA),
+            MR.strings.whats_new_83_server_title,
+            MR.strings.whats_new_83_server,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.Group,
+            Color(0xFFFF2D55),
+            MR.strings.whats_new_83_contributors_title,
+            MR.strings.whats_new_83_contributors,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.BugReport,
+            Color(0xFF34C759),
+            MR.strings.whats_new_83_fixes_title,
+            MR.strings.whats_new_83_fixes,
+        ),
+    ),
 )
 
 /** The notes to show: every release after [sinceVersion] (so a skipped update isn't missed), else the latest. */

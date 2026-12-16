@@ -33,6 +33,9 @@ pub mod top {
     pub const NOVELS: u64 = 7701;
     pub const NOVEL_CATEGORIES: u64 = 7702;
     pub const NOVEL_SOURCES: u64 = 7703;
+    /// CloudStream repositories with their installed extensions: Android only. Skipped on read and never written
+    /// here, like Mihon's extension repos (106).
+    pub const CLOUDSTREAM_REPOS: u64 = 7705;
     /// Never written at the top level: Aniyomi's old layout (3/4/103) and its extensions/custom buttons.
     pub const NEVER_WRITE: [u64; 5] = [3, 4, 103, 504, 506];
 }

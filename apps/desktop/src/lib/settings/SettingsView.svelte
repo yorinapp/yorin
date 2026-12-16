@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Contributors from './Contributors.svelte';
+  import DiscordSettings from '$lib/discord/DiscordSettings.svelte';
   import TrackingSettings from '$lib/tracking/TrackingSettings.svelte';
   import AccountSettings from '$lib/account/AccountSettings.svelte';
   import AccountCard from '$lib/account/AccountCard.svelte';
@@ -11,6 +13,7 @@
   import SyncSettings from '$lib/downloads/SyncSettings.svelte';
   import TorBoxSettings from '$lib/media/TorBoxSettings.svelte';
   import TorrentSettings from '$lib/media/TorrentSettings.svelte';
+  import YorinServerSettings from '$lib/yorinserver/YorinServerSettings.svelte';
   import { goto } from '$app/navigation';
   import { platform } from '$lib/platform';
   import CrescentO from '$lib/ds/brand/CrescentO.svelte';
@@ -69,7 +72,7 @@
 
   const groups: SettingsPageId[][] = [
     ['general', 'appearance'],
-    ['library', 'reader', 'player', 'tracking'],
+    ['library', 'reader', 'player', 'server', 'tracking', 'discord'],
     ['downloads', 'notifications', 'sync'],
     ['keyboard', 'advanced', 'about'],
   ];
@@ -510,8 +513,12 @@
           {/snippet}
         </ListRow>
       </Group>
+    {:else if section === 'server'}
+      <YorinServerSettings />
     {:else if section === 'tracking'}
       <TrackingSettings />
+    {:else if section === 'discord'}
+      <DiscordSettings />
     {:else if section === 'downloads'}
       <DownloadSettings />
     {:else if section === 'notifications'}
@@ -650,6 +657,7 @@
           onclick={() => void api.openExternal('https://github.com/yorinapp/yorin')}
         />
       </Group>
+      <Contributors />
       <Group
         header="Legal"
         footer="Yorin bundles Outfit and Zen Kaku Gothic New (SIL OFL 1.1) and Lucide icons (ISC). The full list is in THIRD_PARTY.md."

@@ -47,3 +47,10 @@ pub fn fetch_extensions() -> String {
 
 /// Install, update or remove an extension on the server (`id` = pkgName).
 pub const UPDATE_EXTENSION: &str = "mutation($id: String!, $install: Boolean, $update: Boolean, $uninstall: Boolean) { updateExtension(input: {id: $id, patch: {install: $install, update: $update, uninstall: $uninstall}}) { extension { pkgName isInstalled hasUpdate } } }";
+
+/// The extension repositories the server reads (`queries/SettingsQuery.kt`, `SettingsType.extensionRepos`).
+pub const EXTENSION_REPOS: &str = "query { settings { extensionRepos } }";
+
+/// Replaces the extension repositories (`mutations/SettingsMutation.kt`, `setSettings`). Yorin server uses this to
+/// add a Mihon repository link pasted in the app.
+pub const SET_EXTENSION_REPOS: &str = "mutation($repos: [String!]!) { setSettings(input: {settings: {extensionRepos: $repos}}) { settings { extensionRepos } } }";

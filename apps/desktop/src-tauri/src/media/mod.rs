@@ -11,6 +11,7 @@ pub mod nuvio;
 pub mod people;
 pub mod quick;
 pub mod shares;
+pub mod stremio_import;
 pub mod subfiles;
 pub mod subtitlecat;
 pub mod torbox;
@@ -176,7 +177,17 @@ impl Fetch for NetFetch {
         let net = self.0.clone();
         let mut request = Request::get(url).header("Accept", accept);
         request.timeout = Some(timeout);
+        // The add-ons of the Yorin server this app runs (its origin is trusted while it runs) live on this computer,
+        // where the source guard doesn't go; they get the client for servers the user added.
+        let trusted = yorin_net::user::is_trusted(url).then(yorin_net::user::shared).flatten();
         Box::pin(async move {
+            if let Some(user) = trusted {
+                return user
+                    .send(request)
+                    .await
+                    .map(|r| (r.status, r.body.to_vec()))
+                    .map_err(|e| e.to_string());
+            }
             net.send(request)
                 .await
                 .map(|r| (r.status, r.body.to_vec()))

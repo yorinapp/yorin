@@ -12,6 +12,8 @@
 //! - [`anime`]: AniList/MAL → Kitsu (Kitsu mappings) and IMDb (ani.zip), anime-capable add-ons (all of them are asked).
 //! - [`defaults`]: the bundled Cinemeta and OpenSubtitles v3 manifests.
 //! - [`client`]: the async client over an abstract [`client::Fetch`], with the disk cache and timeouts.
+//! - [`import`]: "Import from Stremio" (`docs/stremio-import.md`): rules checked against
+//!   `contracts/fixtures/stremio-import`, and Stremio's account API.
 //! - [`fixture`]: the debug-only "Test Streams" add-on.
 //!
 //! Torrents (`infoHash`, `magnet:`) are never resolved here: they are counted and kept apart with what a torrent
@@ -23,6 +25,7 @@ pub mod bridge;
 pub mod client;
 pub mod defaults;
 pub mod fixture;
+pub mod import;
 mod json;
 pub mod library;
 pub mod manifest;

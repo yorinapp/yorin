@@ -25,6 +25,9 @@ const novels = {
   seenRelease: '2026-12-desktop-0.1.17',
 };
 
+/** The latest release already seen, so no What's new sheet covers the screen. */
+const current = { seenRelease: '2026-12-desktop-0.1.18' };
+
 /** Setup sync (docs/setup-sync.md): the browser mock's account, signed in and let in from the waitlist. */
 async function signedIn(p) {
   await p.getByRole('switch', { name: 'Yorin account (beta)' }).click();
@@ -98,7 +101,13 @@ const screens = [
   ['downloads', '/downloads', {}],
   ['settings-appearance', '/settings/appearance', {}],
   ['settings-general', '/settings/general', {}],
-  ['settings-about', '/settings/about', {}],
+  ['settings-about', '/settings/about', current],
+  ['settings-discord', '/settings/discord', current],
+  // Settings › Yorin server (docs/design/yorin-server): the browser mock starts in the state named in the address.
+  ['yorin-server-off', '/settings/server?yorinServer=off', current],
+  ['yorin-server-running', '/settings/server?yorinServer=shared', current],
+  ['yorin-server-failed', '/settings/server?yorinServer=failed', current],
+  ['yorin-server-downloading', '/settings/server?yorinServer=downloading', current],
   ['account-card-signed-out', '/settings/general', { seenRelease: novels.seenRelease }],
   [
     'account-card-signed-in',
@@ -586,6 +595,54 @@ const screens = [
       await p.waitForTimeout(500);
     },
   ],
+  // Import from Stremio (docs/stremio-import.md): the browser mock stops at each step with ?mockStremio=.
+  [
+    'stremio-import-settings',
+    '/settings/tracking',
+    current,
+    async (p) => {
+      await p.getByText('Import from Stremio').first().scrollIntoViewIfNeeded();
+    },
+  ],
+  ...[
+    ['link', 'link', null],
+    [
+      'preview',
+      'preview',
+      async (p) => {
+        // Keyboard modality, so the focus ring on Import shows as it does for a keyboard user.
+        await p.keyboard.press('Shift+Tab');
+        await p.keyboard.press('Tab');
+      },
+    ],
+    ['progress', 'progress', null],
+    [
+      'result',
+      'result',
+      async (p) => {
+        await p.getByRole('button', { name: 'Show skipped' }).click();
+      },
+    ],
+    ['failed', 'failed', null],
+    [
+      'connected',
+      'result',
+      async (p) => {
+        await p.getByRole('button', { name: 'Done' }).click();
+        await p.waitForTimeout(400);
+      },
+    ],
+  ].map(([name, state, more]) => [
+    `stremio-import-${name}`,
+    `/settings/tracking?mockStremio=${state}`,
+    current,
+    async (p) => {
+      await p.waitForTimeout(400);
+      await p.getByRole('button', { name: 'Sign in…' }).click();
+      await p.waitForTimeout(700);
+      if (more) await more(p);
+    },
+  ]),
   ['ds', '/dev/ds', {}],
   ['home-narrow', '/', { mode: 'anime' }, null, { width: 980, height: 640 }],
   ['home-ultrawide', '/', { mode: 'movies' }, null, { width: 2560, height: 1080 }],

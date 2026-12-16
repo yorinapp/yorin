@@ -1,0 +1,94 @@
+{
+ "boards": {
+  "ys-DesktopSettings.dc.html": {
+   "x": 0,
+   "y": 13768,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop · Settings › Yorin server, running and shared (proposed)",
+   "page": "desktop"
+  },
+  "ys-DesktopSettingsOff.dc.html": {
+   "x": 1520,
+   "y": 13768,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop · Settings › Yorin server, off (light) (proposed)",
+   "page": "desktop"
+  },
+  "ys-DesktopFailed.dc.html": {
+   "x": 3040,
+   "y": 13768,
+   "w": 1440,
+   "h": 900,
+   "title": "Desktop · Settings › Yorin server, couldn’t start (proposed)",
+   "page": "desktop"
+  },
+  "ys-iPhoneConnect.dc.html": {
+   "x": 0,
+   "y": 26434,
+   "w": 390,
+   "h": 960,
+   "title": "iPhone · Connect a Yorin server (proposed)",
+   "page": "ios"
+  },
+  "ys-iPhoneServer.dc.html": {
+   "x": 470,
+   "y": 26434,
+   "w": 390,
+   "h": 1040,
+   "title": "iPhone · A Yorin server’s page (light) (proposed)",
+   "page": "ios"
+  },
+  "ys-AndroidConnect.dc.html": {
+   "x": 0,
+   "y": 12440,
+   "w": 390,
+   "h": 960,
+   "title": "Android · Connect a Yorin server (proposed)",
+   "page": "android"
+  },
+  "ys-TvConnect.dc.html": {
+   "x": 0,
+   "y": 1821,
+   "w": 960,
+   "h": 540,
+   "title": "TV · Connect a Yorin server (proposed)",
+   "page": "tv"
+  }
+ },
+ "notes": {
+  "desktop-yorin-server": {
+   "x": 0,
+   "y": 13508,
+   "text": "Proposed: Yorin Server",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "desktop"
+  },
+  "ios-yorin-server": {
+   "x": 0,
+   "y": 26174,
+   "text": "Proposed: Yorin Server",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "ios"
+  },
+  "android-yorin-server": {
+   "x": 0,
+   "y": 12180,
+   "text": "Proposed: Yorin Server",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "android"
+  },
+  "tv-yorin-server": {
+   "x": 0,
+   "y": 1561,
+   "text": "Proposed: Yorin Server",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "tv"
+  }
+ }
+}

@@ -4,6 +4,7 @@ import MangaData
 import MediaCore
 import Observation
 import os
+import SourceRuntime
 
 /// An installed Stremio add-on: its `stremio_addon` row key (the manifest URL, or a `stremio-secret://`
 /// placeholder for a configured URL kept in the Keychain) and what the client needs.
@@ -26,6 +27,11 @@ struct InstalledStremioAddon: Identifiable, Hashable {
 
     var isBuiltIn: Bool {
         StremioDefaults.isDefault(key)
+    }
+
+    /// An Aniyomi extension running on this iPhone (LocalAniyomiBridge), not a stored add-on.
+    var isOnThisIPhone: Bool {
+        LocalAniyomiAddons.isLocal(key)
     }
 
     /// "Catalogs · Show info · Streams · Subtitles".
@@ -77,7 +83,7 @@ final class StremioHub {
         self.database = database
         self.defaults = defaults
         defer { Self.current = self }
-        var transport: any MediaHTTP = http ?? URLSessionMediaHTTP(session: TrackerHTTP.session)
+        var transport: any MediaHTTP = LocalAniyomiHTTP(inner: http ?? URLSessionMediaHTTP(session: TrackerHTTP.session))
         #if DEBUG
             transport = StremioFixture.wrap(transport)
         #endif
@@ -150,6 +156,11 @@ final class StremioHub {
             return InstalledStremioAddon(key: row.transportURL, ref: ref, addedAt: row.addedAt)
         }
         .sorted { $0.ref.position < $1.ref.position }
+        // Aniyomi extensions running on this iPhone, after the user's own; not stored, so never backed up or synced.
+        let last = addons.map(\.ref.position).max() ?? -1
+        addons += LocalAniyomiBridge.shared.addonRefs(after: last).map {
+            InstalledStremioAddon(key: $0.manifestURL, ref: $0, addedAt: .now)
+        }
     }
 
     // MARK: Managing
@@ -195,6 +206,7 @@ final class StremioHub {
     }
 
     func remove(_ addon: InstalledStremioAddon) async {
+        guard !addon.isOnThisIPhone else { return }
         try? await database.removeStremioAddon(transportURL: addon.key)
         if StremioSecrets.isPlaceholder(addon.key) {
             Keychain.set(nil, for: Self.secretKey(addon.key))
@@ -204,6 +216,8 @@ final class StremioHub {
     }
 
     func setEnabled(_ addon: InstalledStremioAddon, _ enabled: Bool) async {
+        // An extension on this iPhone is managed in Settings › Sources › On this iPhone, never stored here.
+        guard !addon.isOnThisIPhone else { return }
         try? await database.saveStremioAddon(record(addon, enabled: enabled))
         await reload()
         MediaModeStore.shared.libraryChanged()
@@ -212,7 +226,7 @@ final class StremioHub {
     /// Saves the list's order as the stream priority.
     func reorder(_ ordered: [InstalledStremioAddon]) async {
         addons = ordered
-        for (index, addon) in ordered.enumerated() where addon.ref.position != index {
+        for (index, addon) in ordered.enumerated() where addon.ref.position != index && !addon.isOnThisIPhone {
             try? await database.saveStremioAddon(record(addon, position: index))
         }
         await reload()
@@ -220,7 +234,7 @@ final class StremioHub {
 
     /// Re-reads every manifest; a failing add-on keeps its last one and is marked in source health.
     func refreshManifests() async {
-        for addon in addons where !addon.ref.needsSetup {
+        for addon in addons where !addon.ref.needsSetup && !addon.isOnThisIPhone {
             do {
                 let manifest = try await client.manifest(url: addon.ref.manifestURL)
                 record(addon.ref, .details, error: nil)

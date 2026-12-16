@@ -74,6 +74,7 @@ are planned only in Friends-build work.
 | Trakt, Simkl (TV and movies) | – | ✅ `App/MediaTracking/TV` | ✅ `…/data/track`, `mihon/feature/media/tracking/tv` | ✅ `crates/yorin-track` | ➖ | |
 | Bangumi, Comick, Hikka, Kavita, Komga, MangaBaka, Shikimori | – | ➖ | ✅ (mostly from Mihon) | ➖ | ➖ | Android-only by decision |
 | Import library from a tracker | – | ✅ `App/Tracking/TrackerImportView.swift` | ✅ `mihon/feature/trackerimport` | ✅ `src-tauri/src/tracking/import.rs` | ➖ | |
+| Import from Stremio (library, progress, add-ons) | `stremio-import` | 🚧 `App/StremioImport` | 🚧 `mihon/feature/media/stremio/importer` | 🚧 `src-tauri/src/media/stremio_import.rs` | ➖ | Plan `docs/stremio-import.md`; built on iOS and desktop, Android in progress; not released |
 | Anime scrobbling, retry queue | – | ✅ `App/MediaTracking/TV/TVScrobbleHooks.swift` | ✅ `mihon/feature/media/tracking` | ✅ `track_retry` | ➖ | |
 
 ## Backup and sync
@@ -161,6 +162,8 @@ Web novels (LNReader plugins), light novels and books (EPUB, PDF, OPDS, Project 
 | Settings › Modes: one switch per mode (Manga, Anime, Movies & TV, Books) | – | ✅ `App/Settings/SettingsView.swift` | ✅ `…/settings/screen/SettingsMediaScreen.kt` | ❌ | ➖ | Desktop gap, no task yet |
 | App lock (PIN, biometrics) | – | ✅ `App/Shell/Security.swift` | ✅ `SettingsSecurityScreen.kt` | ➖ | ➖ | Desktop relies on the OS session lock |
 | Onboarding, What's new, self-updater | – | ✅ `App/Onboarding`, `App/Updater` | ✅ `mihon/feature/whatsnew`, `…/data/updater` | ✅ `src/routes/welcome`, `tauri_plugin_updater` | ➖ | |
+| Discord presence (what you watch or read on your Discord profile; off by default) | `discordPresence` in `logic-cases.json` | 📅 | 📅 | ✅ `src-tauri/src/presence.rs`, `crates/yorin-presence`, `src/lib/discord` | ➖ | `docs/discord-presence.md`; TV ➖; phones through the Discord Social SDK, runners for the fixture group come with them |
+| Contributors page (people who wrote code or gave an idea; refreshed when it opens; Discord credit) | `contracts/contributors.json`, `fixtures/contributors/cases.json` | ✅ `App/Settings/ContributorsView.swift`, `MangaCore/Contributors.swift` | ✅ `mihon/feature/contributors` | ✅ `src/lib/contributors`, `src/lib/settings/Contributors.svelte` | ✅ `apps/web/src/routes/credits` | TV shows no links |
 | Notifications, reminders | – | ✅ `App/Library/UpdateNotifications.swift` | ✅ `…/data/notification` | ✅ `src-tauri/src/notify.rs`, `jobs.rs` | ➖ | |
 
 ## Platform-only

@@ -1,0 +1,277 @@
+{
+  "rules": [
+    "Input: a stored baseUrl (trailing slashes are dropped first) and token. Every URL with the token is <baseUrl>/<token>/...; yorin.json has none.",
+    "Bridge v1 (the CloudStream engine): status, repos, addons. Stremio add-on of an installed extension: <baseUrl>/<token>/x/<internalName>/manifest.json, internalName percent-encoded as a path segment (UTF-8; A-Z a-z 0-9 - . _ ~ kept). The server's GET addons answers the same manifestUrl when the request used this address.",
+    "Suwayomi: the existing Suwayomi client with base <baseUrl>/<token>/suwayomi, no user or password; GraphQL at that base + /api/graphql. Mihon extension host: POST <baseUrl>/<token>/mihon/call.",
+    "serverId = md5(\"yorin/\" + baseUrl) by the Suwayomi rule (first 8 bytes big-endian, sign bit cleared, decimal string). The token is never part of an id, key, backup or log.",
+    "addonKey, the row key of each managed add-on: yorin-server://<serverId>/<internalName> (raw internalName). Stable while the token changes; the manifest URL is looked up afresh.",
+    "suwayomiServerId: the Suwayomi record of this server uses the Suwayomi server-id rule on the token-free base, md5(\"suwayomi/\" + baseUrl + \"/suwayomi/\") (url <baseUrl>/suwayomi, empty user), so its source ids survive a token reset."
+  ],
+  "cases": [
+    {
+      "name": "IPv4 with the default port",
+      "baseUrl": "http://10.0.0.5:4610",
+      "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+      "internalNames": [
+        "ExampleProvider",
+        "OtherProvider"
+      ],
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827",
+        "info": "http://10.0.0.5:4610/yorin.json",
+        "bridgeStatus": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/status",
+        "bridgeRepos": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/repos",
+        "bridgeAddons": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/addons",
+        "suwayomiBase": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/suwayomi",
+        "suwayomiGraphql": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/suwayomi/api/graphql",
+        "suwayomiServerIdKey": "suwayomi/http://10.0.0.5:4610/suwayomi/",
+        "suwayomiServerId": "3186488306027901320",
+        "mihonCall": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/mihon/call",
+        "addons": [
+          {
+            "internalName": "ExampleProvider",
+            "manifestUrl": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/x/ExampleProvider/manifest.json",
+            "addonKey": "yorin-server://2981812800586458827/ExampleProvider"
+          },
+          {
+            "internalName": "OtherProvider",
+            "manifestUrl": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/x/OtherProvider/manifest.json",
+            "addonKey": "yorin-server://2981812800586458827/OtherProvider"
+          }
+        ]
+      }
+    },
+    {
+      "name": "trailing slash on the base",
+      "baseUrl": "http://10.0.0.5:4610/",
+      "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+      "internalNames": [
+        "ExampleProvider"
+      ],
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827",
+        "info": "http://10.0.0.5:4610/yorin.json",
+        "bridgeStatus": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/status",
+        "bridgeRepos": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/repos",
+        "bridgeAddons": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/addons",
+        "suwayomiBase": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/suwayomi",
+        "suwayomiGraphql": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/suwayomi/api/graphql",
+        "suwayomiServerIdKey": "suwayomi/http://10.0.0.5:4610/suwayomi/",
+        "suwayomiServerId": "3186488306027901320",
+        "mihonCall": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/mihon/call",
+        "addons": [
+          {
+            "internalName": "ExampleProvider",
+            "manifestUrl": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/x/ExampleProvider/manifest.json",
+            "addonKey": "yorin-server://2981812800586458827/ExampleProvider"
+          }
+        ]
+      }
+    },
+    {
+      "name": "several trailing slashes",
+      "baseUrl": "http://10.0.0.5:4610///",
+      "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+      "internalNames": [],
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827",
+        "info": "http://10.0.0.5:4610/yorin.json",
+        "bridgeStatus": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/status",
+        "bridgeRepos": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/repos",
+        "bridgeAddons": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/addons",
+        "suwayomiBase": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/suwayomi",
+        "suwayomiGraphql": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/suwayomi/api/graphql",
+        "suwayomiServerIdKey": "suwayomi/http://10.0.0.5:4610/suwayomi/",
+        "suwayomiServerId": "3186488306027901320",
+        "mihonCall": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/mihon/call",
+        "addons": []
+      }
+    },
+    {
+      "name": "IPv6",
+      "baseUrl": "http://[fd00::5]:4610",
+      "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+      "internalNames": [
+        "ExampleProvider"
+      ],
+      "expect": {
+        "baseUrl": "http://[fd00::5]:4610",
+        "serverIdKey": "yorin/http://[fd00::5]:4610",
+        "serverId": "4869503834944012725",
+        "info": "http://[fd00::5]:4610/yorin.json",
+        "bridgeStatus": "http://[fd00::5]:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/status",
+        "bridgeRepos": "http://[fd00::5]:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/repos",
+        "bridgeAddons": "http://[fd00::5]:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/addons",
+        "suwayomiBase": "http://[fd00::5]:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/suwayomi",
+        "suwayomiGraphql": "http://[fd00::5]:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/suwayomi/api/graphql",
+        "suwayomiServerIdKey": "suwayomi/http://[fd00::5]:4610/suwayomi/",
+        "suwayomiServerId": "8358454884672629492",
+        "mihonCall": "http://[fd00::5]:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/mihon/call",
+        "addons": [
+          {
+            "internalName": "ExampleProvider",
+            "manifestUrl": "http://[fd00::5]:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/x/ExampleProvider/manifest.json",
+            "addonKey": "yorin-server://4869503834944012725/ExampleProvider"
+          }
+        ]
+      }
+    },
+    {
+      "name": "IPv6 loopback, trailing slash",
+      "baseUrl": "http://[::1]:4610/",
+      "token": "zZ9-_example-token-not-real-0000000000000aB",
+      "internalNames": [
+        "ExampleProvider"
+      ],
+      "expect": {
+        "baseUrl": "http://[::1]:4610",
+        "serverIdKey": "yorin/http://[::1]:4610",
+        "serverId": "3672309077595708515",
+        "info": "http://[::1]:4610/yorin.json",
+        "bridgeStatus": "http://[::1]:4610/zZ9-_example-token-not-real-0000000000000aB/status",
+        "bridgeRepos": "http://[::1]:4610/zZ9-_example-token-not-real-0000000000000aB/repos",
+        "bridgeAddons": "http://[::1]:4610/zZ9-_example-token-not-real-0000000000000aB/addons",
+        "suwayomiBase": "http://[::1]:4610/zZ9-_example-token-not-real-0000000000000aB/suwayomi",
+        "suwayomiGraphql": "http://[::1]:4610/zZ9-_example-token-not-real-0000000000000aB/suwayomi/api/graphql",
+        "suwayomiServerIdKey": "suwayomi/http://[::1]:4610/suwayomi/",
+        "suwayomiServerId": "6301703233492105259",
+        "mihonCall": "http://[::1]:4610/zZ9-_example-token-not-real-0000000000000aB/mihon/call",
+        "addons": [
+          {
+            "internalName": "ExampleProvider",
+            "manifestUrl": "http://[::1]:4610/zZ9-_example-token-not-real-0000000000000aB/x/ExampleProvider/manifest.json",
+            "addonKey": "yorin-server://3672309077595708515/ExampleProvider"
+          }
+        ]
+      }
+    },
+    {
+      "name": "host name over https without a port",
+      "baseUrl": "https://studio.example.org",
+      "token": "zZ9-_example-token-not-real-0000000000000aB",
+      "internalNames": [
+        "ExampleProvider"
+      ],
+      "expect": {
+        "baseUrl": "https://studio.example.org",
+        "serverIdKey": "yorin/https://studio.example.org",
+        "serverId": "3982800039632908851",
+        "info": "https://studio.example.org/yorin.json",
+        "bridgeStatus": "https://studio.example.org/zZ9-_example-token-not-real-0000000000000aB/status",
+        "bridgeRepos": "https://studio.example.org/zZ9-_example-token-not-real-0000000000000aB/repos",
+        "bridgeAddons": "https://studio.example.org/zZ9-_example-token-not-real-0000000000000aB/addons",
+        "suwayomiBase": "https://studio.example.org/zZ9-_example-token-not-real-0000000000000aB/suwayomi",
+        "suwayomiGraphql": "https://studio.example.org/zZ9-_example-token-not-real-0000000000000aB/suwayomi/api/graphql",
+        "suwayomiServerIdKey": "suwayomi/https://studio.example.org/suwayomi/",
+        "suwayomiServerId": "5097610760294417891",
+        "mihonCall": "https://studio.example.org/zZ9-_example-token-not-real-0000000000000aB/mihon/call",
+        "addons": [
+          {
+            "internalName": "ExampleProvider",
+            "manifestUrl": "https://studio.example.org/zZ9-_example-token-not-real-0000000000000aB/x/ExampleProvider/manifest.json",
+            "addonKey": "yorin-server://3982800039632908851/ExampleProvider"
+          }
+        ]
+      }
+    },
+    {
+      "name": "another port",
+      "baseUrl": "http://10.0.0.6:8080",
+      "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+      "internalNames": [
+        "ExampleProvider"
+      ],
+      "expect": {
+        "baseUrl": "http://10.0.0.6:8080",
+        "serverIdKey": "yorin/http://10.0.0.6:8080",
+        "serverId": "2745559154859902459",
+        "info": "http://10.0.0.6:8080/yorin.json",
+        "bridgeStatus": "http://10.0.0.6:8080/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/status",
+        "bridgeRepos": "http://10.0.0.6:8080/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/repos",
+        "bridgeAddons": "http://10.0.0.6:8080/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/addons",
+        "suwayomiBase": "http://10.0.0.6:8080/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/suwayomi",
+        "suwayomiGraphql": "http://10.0.0.6:8080/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/suwayomi/api/graphql",
+        "suwayomiServerIdKey": "suwayomi/http://10.0.0.6:8080/suwayomi/",
+        "suwayomiServerId": "2627759528037441549",
+        "mihonCall": "http://10.0.0.6:8080/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/mihon/call",
+        "addons": [
+          {
+            "internalName": "ExampleProvider",
+            "manifestUrl": "http://10.0.0.6:8080/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/x/ExampleProvider/manifest.json",
+            "addonKey": "yorin-server://2745559154859902459/ExampleProvider"
+          }
+        ]
+      }
+    },
+    {
+      "name": "the same server under another token keeps every id",
+      "baseUrl": "http://10.0.0.5:4610",
+      "token": "zZ9-_example-token-not-real-0000000000000aB",
+      "internalNames": [
+        "ExampleProvider"
+      ],
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827",
+        "info": "http://10.0.0.5:4610/yorin.json",
+        "bridgeStatus": "http://10.0.0.5:4610/zZ9-_example-token-not-real-0000000000000aB/status",
+        "bridgeRepos": "http://10.0.0.5:4610/zZ9-_example-token-not-real-0000000000000aB/repos",
+        "bridgeAddons": "http://10.0.0.5:4610/zZ9-_example-token-not-real-0000000000000aB/addons",
+        "suwayomiBase": "http://10.0.0.5:4610/zZ9-_example-token-not-real-0000000000000aB/suwayomi",
+        "suwayomiGraphql": "http://10.0.0.5:4610/zZ9-_example-token-not-real-0000000000000aB/suwayomi/api/graphql",
+        "suwayomiServerIdKey": "suwayomi/http://10.0.0.5:4610/suwayomi/",
+        "suwayomiServerId": "3186488306027901320",
+        "mihonCall": "http://10.0.0.5:4610/zZ9-_example-token-not-real-0000000000000aB/mihon/call",
+        "addons": [
+          {
+            "internalName": "ExampleProvider",
+            "manifestUrl": "http://10.0.0.5:4610/zZ9-_example-token-not-real-0000000000000aB/x/ExampleProvider/manifest.json",
+            "addonKey": "yorin-server://2981812800586458827/ExampleProvider"
+          }
+        ]
+      }
+    },
+    {
+      "name": "internal names are path-encoded in URLs, raw in keys",
+      "baseUrl": "http://10.0.0.5:4610",
+      "token": "WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE",
+      "internalNames": [
+        "Example Provider",
+        "Exämple.Provider_2~x"
+      ],
+      "expect": {
+        "baseUrl": "http://10.0.0.5:4610",
+        "serverIdKey": "yorin/http://10.0.0.5:4610",
+        "serverId": "2981812800586458827",
+        "info": "http://10.0.0.5:4610/yorin.json",
+        "bridgeStatus": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/status",
+        "bridgeRepos": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/repos",
+        "bridgeAddons": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/addons",
+        "suwayomiBase": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/suwayomi",
+        "suwayomiGraphql": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/suwayomi/api/graphql",
+        "suwayomiServerIdKey": "suwayomi/http://10.0.0.5:4610/suwayomi/",
+        "suwayomiServerId": "3186488306027901320",
+        "mihonCall": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/mihon/call",
+        "addons": [
+          {
+            "internalName": "Example Provider",
+            "manifestUrl": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/x/Example%20Provider/manifest.json",
+            "addonKey": "yorin-server://2981812800586458827/Example Provider"
+          },
+          {
+            "internalName": "Exämple.Provider_2~x",
+            "manifestUrl": "http://10.0.0.5:4610/WW9yaW5FeGFtcGxlVG9rZW4tbm90LWEtc2VjcmV0ISE/x/Ex%C3%A4mple.Provider_2~x/manifest.json",
+            "addonKey": "yorin-server://2981812800586458827/Exämple.Provider_2~x"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -20,6 +20,7 @@ import mihon.app.LaunchGate
 import mihon.core.metro.AppCoroutineScope
 import mihon.feature.jssources.JsExtensionManager
 import mihon.feature.suwayomi.SuwayomiServers
+import mihon.feature.yorinserver.YorinServerConnections
 import tachiyomi.domain.source.model.StubSource
 import tachiyomi.domain.source.repository.StubSourceRepository
 import tachiyomi.domain.source.service.SourceManager
@@ -34,6 +35,7 @@ class AndroidSourceManager(
     private val extensionManager: ExtensionManager,
     private val jsExtensionManager: JsExtensionManager,
     private val suwayomiServers: SuwayomiServers,
+    private val yorinServers: YorinServerConnections,
     private val sourceRepository: StubSourceRepository,
     private val localSource: LocalSource,
     private val downloadManager: Lazy<DownloadManager>,
@@ -53,15 +55,25 @@ class AndroidSourceManager(
     init {
         scope.launch {
             combine(
-                extensionManager.loadedExtensionsFlow,
-                jsExtensionManager.sources,
-                suwayomiServers.sources,
-                ::Triple,
+                combine(
+                    extensionManager.loadedExtensionsFlow,
+                    jsExtensionManager.sources,
+                    suwayomiServers.sources,
+                    ::Triple,
+                ),
+                yorinServers.sources,
+                ::Pair,
             )
-                .collectLatest { (extensions, jsSources, suwayomiSources) ->
+                .collectLatest { (local, yorinSources) ->
+                    val (extensions, jsSources, suwayomiSources) = local
                     val mutableMap = ConcurrentHashMap<Long, Source>(
                         mapOf(LocalSource.ID to localSource),
                     )
+                    // A Yorin server's Mihon sources share ids with their extensions: one installed here wins
+                    yorinSources.forEach {
+                        mutableMap[it.id] = it
+                        registerStubSource(StubSource.from(it))
+                    }
                     extensions.forEach { extension ->
                         extension.sources.forEach {
                             mutableMap[it.id] = it

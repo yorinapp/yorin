@@ -16,7 +16,7 @@ export type LinkKind =
   | 'jellyfinServer'
   | 'opdsServer'
   | 'suwayomiServer'
-  /** Aniyomi or Mihon extensions: Android code Yorin does not run. */
+  /** Aniyomi or Mihon extensions: Android code (Mihon's run in the Yorin server; `apkFamily` says whose). */
   | 'unsupported'
   | 'unknown';
 
@@ -45,7 +45,7 @@ export function detectLink(url: string, fetched?: string | null): LinkKind {
   if ((u.protocol !== 'http:' && u.protocol !== 'https:') || !u.hostname) return 'unknown';
 
   const parts = u.pathname.toLowerCase().split('/').filter(Boolean);
-  if (parts[parts.length - 1] === 'index.pb' || parts[1]?.includes('aniyomi')) return 'unsupported';
+  if (parts[parts.length - 1] === 'index.pb' || isAniyomiRepository(parts)) return 'unsupported';
 
   const body = fetched?.trim();
   if (body) {
@@ -53,6 +53,27 @@ export function detectLink(url: string, fetched?: string | null): LinkKind {
     if (known) return known;
   }
   return detectAddress(u, parts);
+}
+
+/** owner/repository[/…]: the repository's name says Aniyomi. */
+const isAniyomiRepository = (parts: string[]) => !!parts[1]?.includes('aniyomi');
+
+export type ApkFamily = 'mihon' | 'aniyomi';
+
+/**
+ * Whose extensions an `unsupported` link has: Aniyomi only by its own signs (a repository named after it, or an anime
+ * extension package in `fetched`); anything else, `index.pb` and a `repo.json` with `index_v2` included, is Mihon's
+ * (`apk` in detect-cases.json).
+ */
+export function apkFamily(url: string, fetched?: string | null): ApkFamily {
+  let parts: string[] = [];
+  try {
+    parts = new URL(url.trim()).pathname.toLowerCase().split('/').filter(Boolean);
+  } catch {
+    /* not a web address: only the body can tell */
+  }
+  if (isAniyomiRepository(parts) || fetched?.includes('animeextension')) return 'aniyomi';
+  return 'mihon';
 }
 
 function detectAddress(u: URL, parts: string[]): LinkKind {
@@ -83,6 +104,13 @@ function detectAddress(u: URL, parts: string[]): LinkKind {
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
 
+/** A Mihon `repo.json` (`index_v2`, or `meta` with a signing key) or a store index in JSON. */
+function isMihonRepo(json: Obj): boolean {
+  if ('index_v2' in json) return true;
+  if (isObj(json.meta) && 'signingKeyFingerprint' in json.meta) return true;
+  return 'signingKey' in json && ('extensionList' in json || 'extensionListUrl' in json);
+}
+
 /** What a fetched body shows on its own, or null when it settles nothing (the address then decides). */
 function detectBody(body: string): LinkKind | null {
   if (/<feed[\s>]/i.test(body) && /opds/i.test(body)) return 'opdsServer';
@@ -104,6 +132,7 @@ function detectBody(body: string): LinkKind | null {
   }
   if (!isObj(json)) return null;
   if ('scrapers' in json) return 'nuvioRepo';
+  if (isMihonRepo(json)) return 'unsupported';
   if ('pluginLists' in json) return 'skystreamRepo';
   if (Array.isArray(json.sources)) {
     const sources = json.sources.filter(isObj);

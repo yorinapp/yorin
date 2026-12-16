@@ -56,6 +56,7 @@ import eu.kanade.presentation.components.AdaptiveSheet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
+import mihon.feature.media.cloudstream.ui.CloudStreamLinkHost
 import mihon.feature.media.nuvio.NuvioManifestException
 import mihon.feature.media.nuvio.NuvioPlugins
 import mihon.feature.media.nuvio.NuvioRepositoryRefused
@@ -303,6 +304,7 @@ private fun AddPluginRepoSheet(onDismissRequest: () -> Unit) {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var preview by remember { mutableStateOf<PluginLinkPreview?>(null) }
+    var cloudLink by remember { mutableStateOf<String?>(null) }
 
     fun failure(e: Exception) = when (e) {
         is NuvioRepositoryRefused -> when (e.reason) {
@@ -334,10 +336,20 @@ private fun AddPluginRepoSheet(onDismissRequest: () -> Unit) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = failure(e)
+                // A CloudStream repository goes to the add-on that runs its extensions
+                if (e is NuvioRepositoryRefused && e.reason == NuvioRepositoryRefused.Reason.CLOUDSTREAM) {
+                    cloudLink = link
+                } else {
+                    error = failure(e)
+                }
             }
             loading = false
         }
+    }
+
+    cloudLink?.let {
+        CloudStreamLinkHost(it, onDone = onDismissRequest)
+        return
     }
 
     AdaptiveSheet(onDismissRequest = onDismissRequest) {

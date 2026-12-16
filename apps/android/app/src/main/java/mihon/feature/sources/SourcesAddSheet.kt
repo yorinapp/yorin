@@ -30,6 +30,7 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.AdaptiveSheet
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import mihon.app.di.appGraph
+import mihon.feature.media.cloudstream.ui.CloudStreamInstallSheet
 import mihon.feature.media.jellyfin.ui.AddServerSheet
 import mihon.feature.media.jellyfin.ui.SERVER_KIND_SUWAYOMI
 import mihon.feature.novels.ui.AddOpdsServerSheet
@@ -58,6 +59,13 @@ fun SourcesAddHost(vm: SourcesViewModel, state: AddState, languages: List<String
             onDismissRequest = onServerDone,
             startKind = if (state.kind == SourceLinkKind.SUWAYOMI_SERVER) SERVER_KIND_SUWAYOMI else 0,
             startAddress = state.link,
+        )
+        state is AddState.CloudStream -> CloudStreamInstallSheet(
+            info = state.info,
+            install = state.install,
+            error = state.error,
+            onInstall = vm::installCloudStream,
+            onDismiss = vm::dismissAdd,
         )
         else -> AdaptiveSheet(onDismissRequest = vm::dismissAdd) {
             Column(
@@ -125,8 +133,32 @@ private fun AddBody(vm: SourcesViewModel, state: AddState, languages: List<Strin
             BigButton(stringResource(MR.strings.src_plugins_add), state.busy) { vm.addPlugins() }
         }
         is AddState.Repo -> RepoBody(vm, state, languages)
-        AddState.Closed, is AddState.Server -> Unit
+        is AddState.YorinRepo -> YorinRepoBody(vm, state)
+        AddState.Closed, is AddState.Server, is AddState.CloudStream -> Unit
     }
+}
+
+@Composable
+private fun YorinRepoBody(vm: SourcesViewModel, state: AddState.YorinRepo) {
+    Text(stringResource(MR.strings.yorin_server_add_offer_title), style = MaterialTheme.typography.titleMedium)
+    Text(
+        state.link,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    state.error?.let { Text(it, color = IosColors.Red) }
+    if (state.addedTo != null) {
+        Text(stringResource(MR.strings.yorin_server_repo_added, state.addedTo))
+        return
+    }
+    state.servers.forEach { (id, name) ->
+        BigButton(stringResource(MR.strings.yorin_server_add_to, name), state.busy) { vm.addToYorin(id) }
+    }
+    OutlinedButton(
+        onClick = { vm.open(state.link, onDevice = true) },
+        enabled = !state.busy,
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text(stringResource(MR.strings.yorin_server_add_here)) }
 }
 
 @Composable

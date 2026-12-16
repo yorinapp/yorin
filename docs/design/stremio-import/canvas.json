@@ -1,0 +1,102 @@
+{
+  "notes": {
+    "si-ios": {
+      "x": 0,
+      "y": 28974,
+      "text": "Proposed: Import from Stremio",
+      "kind": "title1",
+      "maxW": 2270,
+      "page": "ios"
+    },
+    "si-android": {
+      "x": 0,
+      "y": 13520,
+      "text": "Proposed: Import from Stremio",
+      "kind": "title1",
+      "maxW": 1200,
+      "page": "android"
+    },
+    "si-tv": {
+      "x": 0,
+      "y": 2481,
+      "text": "Proposed: Import from Stremio",
+      "kind": "title1",
+      "maxW": 1920,
+      "page": "tv"
+    },
+    "si-desktop": {
+      "x": 0,
+      "y": 14788,
+      "text": "Proposed: Import from Stremio",
+      "kind": "title1",
+      "maxW": 1440,
+      "page": "desktop"
+    }
+  },
+  "boards": {
+    "si-iPhoneSettings.dc.html": {
+      "x": 0,
+      "y": 29234,
+      "w": 390,
+      "h": 1220,
+      "title": "iPhone · Settings › Library: Import from Stremio, and signed in (proposed)",
+      "page": "ios"
+    },
+    "si-iPhoneLink.dc.html": {
+      "x": 470,
+      "y": 29234,
+      "w": 390,
+      "h": 844,
+      "title": "iPhone · Import from Stremio: sign in with a code (proposed)",
+      "page": "ios"
+    },
+    "si-iPhonePreview.dc.html": {
+      "x": 940,
+      "y": 29234,
+      "w": 390,
+      "h": 844,
+      "title": "iPhone · Import from Stremio: what was found (proposed)",
+      "page": "ios"
+    },
+    "si-iPhoneResult.dc.html": {
+      "x": 1410,
+      "y": 29234,
+      "w": 390,
+      "h": 844,
+      "title": "iPhone · Import from Stremio: done (proposed)",
+      "page": "ios"
+    },
+    "si-iPhonePreviewLight.dc.html": {
+      "x": 1880,
+      "y": 29234,
+      "w": 390,
+      "h": 844,
+      "title": "iPhone · Import from Stremio: what was found (light) (proposed)",
+      "page": "ios"
+    },
+    "si-AndroidPreview.dc.html": {
+      "x": 0,
+      "y": 13780,
+      "w": 390,
+      "h": 844,
+      "title": "Android · Import from Stremio: what was found (proposed)",
+      "page": "android"
+    },
+    "si-TvLink.dc.html": {
+      "x": 0,
+      "y": 2741,
+      "w": 1920,
+      "h": 1080,
+      "title": "TV · Import from Stremio: code and QR, focus on Cancel (proposed)",
+      "page": "tv"
+    },
+    "si-Desktop.dc.html": {
+      "x": 0,
+      "y": 15048,
+      "w": 1440,
+      "h": 900,
+      "title": "Desktop · Settings › Tracking: Import from Stremio, preview (proposed)",
+      "page": "desktop"
+    }
+  }
+}

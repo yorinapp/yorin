@@ -147,6 +147,30 @@ export const commands = {
 	stremioAddons: (options?: InvokeOptions) => __TAURI_INVOKE<StremioAddon_Serialize[]>("stremio_addons", undefined, options),
 	stremioPreview: (link: string, options?: InvokeOptions) => __TAURI_INVOKE<StremioPreview_Serialize>("stremio_preview", { link }, options),
 	stremioInstall: (link: string, options?: InvokeOptions) => __TAURI_INVOKE<StremioAddon_Serialize>("stremio_install", { link }, options),
+	stremioImportSnapshot: (options?: InvokeOptions) => __TAURI_INVOKE<ImportSnapshot_Serialize>("stremio_import_snapshot", undefined, options),
+	/**  The settings row: sign in when there is no session, else read the library again. */
+	stremioImportBegin: (options?: InvokeOptions) => __TAURI_INVOKE<null>("stremio_import_begin", undefined, options),
+	/**  "Sign in again" after the session ended starts over from the code; "Try again" reads once more. */
+	stremioImportRetry: (options?: InvokeOptions) => __TAURI_INVOKE<null>("stremio_import_retry", undefined, options),
+	/**  Closes the dialog; an import goes on in the background. */
+	stremioImportClose: (options?: InvokeOptions) => __TAURI_INVOKE<null>("stremio_import_close", undefined, options),
+	/**  Stops an import (what was done stays) or leaves the link and preview steps. */
+	stremioImportCancel: (options?: InvokeOptions) => __TAURI_INVOKE<null>("stremio_import_cancel", undefined, options),
+	/**  Ends the session on Stremio and deletes the key. What was imported stays. */
+	stremioImportDisconnect: (options?: InvokeOptions) => __TAURI_INVOKE<null>("stremio_import_disconnect", undefined, options),
+	stremioImportStart: (choices: ImportChoices, options?: InvokeOptions) => __TAURI_INVOKE<null>("stremio_import_start", { choices }, options),
+	yorinServerStatus: (options?: InvokeOptions) => __TAURI_INVOKE<ServerView_Serialize>("yorin_server_status", undefined, options),
+	yorinServerSetEnabled: (on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ServerView_Serialize>("yorin_server_set_enabled", { on }, options),
+	yorinServerConfigure: (patch: HostPatch_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ServerView_Serialize>("yorin_server_configure", { patch }, options),
+	yorinServerRetry: (options?: InvokeOptions) => __TAURI_INVOKE<ServerView_Serialize>("yorin_server_retry", undefined, options),
+	yorinServerResetToken: (options?: InvokeOptions) => __TAURI_INVOKE<ServerView_Serialize>("yorin_server_reset_token", undefined, options),
+	yorinServerLog: (lines: number, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("yorin_server_log", { lines }, options),
+	yorinServerRepos: (refresh: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ServerRepo_Serialize[]>("yorin_server_repos", { refresh }, options),
+	yorinServerRepo: (family: string, url: string, refresh: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ServerRepo_Serialize>("yorin_server_repo", { family, url, refresh }, options),
+	yorinServerAddRepo: (family: string, url: string, options?: InvokeOptions) => __TAURI_INVOKE<ServerRepo_Serialize>("yorin_server_add_repo", { family, url }, options),
+	yorinServerRemoveRepo: (family: string, url: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("yorin_server_remove_repo", { family, url }, options),
+	yorinServerExtension: (action: string, family: string, repoUrl: string, id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("yorin_server_extension", { action, family, repoUrl, id }, options),
+	yorinServerRepoSummary: (options?: InvokeOptions) => __TAURI_INVOKE<RepoSummary>("yorin_server_repo_summary", undefined, options),
 	stremioRemove: (key: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("stremio_remove", { key }, options),
 	stremioSetEnabled: (key: string, enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("stremio_set_enabled", { key, enabled }, options),
 	stremioReorder: (keys: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("stremio_reorder", { keys }, options),
@@ -722,9 +746,34 @@ export const commands = {
 	continueOnSetShow: (enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("continue_on_set_show", { enabled }, options),
 	/**  The reader closed: the record stays at the last page as `paused`. */
 	continueOnReaderClosed: (chapterId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("continue_on_reader_closed", { chapterId }, options),
+	discordStatus: (options?: InvokeOptions) => __TAURI_INVOKE<DiscordStatus>("discord_status", undefined, options),
+	/**  The reader closed (works without a Yorin account, unlike Continue on's own command). */
+	discordReaderClosed: (options?: InvokeOptions) => __TAURI_INVOKE<void>("discord_reader_closed", undefined, options),
 };
 
 /* Types */
+export type Access = 
+/**  Binds 127.0.0.1: only Yorin on this computer. */
+"local" | 
+/**  Binds every interface: phones, tablets and TVs on the same network, with the access key. */
+"network";
+
+export type AccountInfo = AccountInfo_Serialize | AccountInfo_Deserialize;
+
+export type AccountInfo_Deserialize = {
+	connected: boolean,
+	email?: string | null,
+	/**  Epoch milliseconds of the last import. */
+	lastImportAt?: number | null,
+};
+
+export type AccountInfo_Serialize = {
+	connected: boolean,
+	email: string | null,
+	/**  Epoch milliseconds of the last import. */
+	lastImportAt: number | null,
+};
+
 /**  Settings › Yorin account (beta): off until the user turns it on. */
 export type AccountPrefs = AccountPrefs_Serialize | AccountPrefs_Deserialize;
 
@@ -1326,6 +1375,7 @@ export type CorePrefs_Deserialize = {
 	tray?: boolean,
 	torrent?: TorrentPrefs_Deserialize,
 	account?: AccountPrefs_Deserialize,
+	discord?: DiscordPrefs_Deserialize,
 	libraryUpdate?: LibraryUpdatePrefs_Deserialize,
 };
 
@@ -1339,6 +1389,7 @@ export type CorePrefs_Serialize = {
 	tray: boolean,
 	torrent: TorrentPrefs_Serialize,
 	account: AccountPrefs_Serialize,
+	discord: DiscordPrefs_Serialize,
 	libraryUpdate: LibraryUpdatePrefs_Serialize,
 };
 
@@ -1403,6 +1454,39 @@ export type Device = {
 	/**  Unix ms. */
 	lastSeen: number | null,
 };
+
+/**  Settings › Discord (docs/discord-presence.md): per device, off until the user turns it on. */
+export type DiscordPrefs = DiscordPrefs_Serialize | DiscordPrefs_Deserialize;
+
+/**  Settings › Discord (docs/discord-presence.md): per device, off until the user turns it on. */
+export type DiscordPrefs_Deserialize = {
+	enabled?: boolean,
+	showTitles?: boolean,
+	showCovers?: boolean,
+	anilistButton?: boolean,
+	hideAdult?: boolean,
+	shareVideo?: boolean,
+	shareManga?: boolean,
+	shareBooks?: boolean,
+};
+
+/**  Settings › Discord (docs/discord-presence.md): per device, off until the user turns it on. */
+export type DiscordPrefs_Serialize = {
+	enabled: boolean,
+	showTitles: boolean,
+	showCovers: boolean,
+	anilistButton: boolean,
+	hideAdult: boolean,
+	shareVideo: boolean,
+	shareManga: boolean,
+	shareBooks: boolean,
+};
+
+export type DiscordStatus = 
+/**  Presence is switched off. */
+"off" | "connected" | 
+/**  Switched on, but no Discord client answers. */
+"notRunning";
 
 /**
  *  A Discover card: what to show and how it opens. Movies and shows with an IMDb id open as a Cinemeta title
@@ -1595,6 +1679,16 @@ export type DownloadStatus_Serialize = {
 	error: string | null,
 };
 
+export type EngineView = {
+	/**  `mihon` or `cloudstream`. */
+	id: string,
+	name: string,
+	detail: string,
+	/**  `off`, `starting`, `running`, `stopped` or `failed`. */
+	status: string,
+	enabled: boolean,
+};
+
 export type EpisodeRow = EpisodeRow_Serialize | EpisodeRow_Deserialize;
 
 export type EpisodeRow_Deserialize = {
@@ -1736,6 +1830,53 @@ export type HistoryEntry_Serialize = {
 	lastRead: number | null,
 };
 
+export type HostPatch = HostPatch_Serialize | HostPatch_Deserialize;
+
+export type HostPatch_Deserialize = {
+	port?: number | null,
+	access?: Access | null,
+	mihon?: boolean | null,
+	cloudstream?: boolean | null,
+};
+
+export type HostPatch_Serialize = {
+	port: number | null,
+	access: Access | null,
+	mihon: boolean | null,
+	cloudstream: boolean | null,
+};
+
+/**  Desktop's own settings for its server (port, engines, access): they live here, not in the webview's settings. */
+export type HostPrefs = HostPrefs_Serialize | HostPrefs_Deserialize;
+
+/**  Desktop's own settings for its server (port, engines, access): they live here, not in the webview's settings. */
+export type HostPrefs_Deserialize = {
+	enabled?: boolean,
+	port?: number,
+	access?: Access,
+	/**  Suwayomi inside the server (optional; Mihon extensions run on the server's own extension host either way). */
+	mihon?: boolean,
+	/**  "CloudStream extensions". */
+	cloudstream?: boolean,
+};
+
+/**  Desktop's own settings for its server (port, engines, access): they live here, not in the webview's settings. */
+export type HostPrefs_Serialize = {
+	enabled: boolean,
+	port: number,
+	access: Access,
+	/**  Suwayomi inside the server (optional; Mihon extensions run on the server's own extension host either way). */
+	mihon: boolean,
+	/**  "CloudStream extensions". */
+	cloudstream: boolean,
+};
+
+export type ImportChoices = {
+	library: boolean,
+	progress: boolean,
+	addons: boolean,
+};
+
 /**  One title to import, merged over the trackers that list it. */
 export type ImportItem = ImportItem_Serialize | ImportItem_Deserialize;
 
@@ -1787,6 +1928,18 @@ export type ImportOutcome = "added" | "linked" | "notFound";
 
 export type ImportPreview = ImportPreview_Serialize | ImportPreview_Deserialize;
 
+export type ImportPreviewStats = {
+	email: string,
+	movies: number,
+	shows: number,
+	anime: number,
+	inProgress: number,
+	episodesWatched: number,
+	cantPlace: number,
+	libraryCount: number,
+	addons: number,
+};
+
 export type ImportPreview_Deserialize = {
 	items: ImportItem_Deserialize[],
 	/**  Trackers whose list couldn't be read, with why. */
@@ -1810,6 +1963,16 @@ export type ImportReport = {
 
 export type ImportResult = ImportResult_Serialize | ImportResult_Deserialize;
 
+export type ImportResultStats = {
+	added: number,
+	alreadyThere: number,
+	episodesWatched: number,
+	resumePoints: number,
+	addonsAdded: number,
+	addonsSkipped: number,
+	skippedTitles: string[],
+};
+
 export type ImportResult_Deserialize = {
 	key: string,
 	title: string,
@@ -1828,6 +1991,45 @@ export type ImportResult_Serialize = {
 	/**  `manga` or `media`, with the local id, for Added / Linked. */
 	owner: string | null,
 	localId: number | null,
+};
+
+/**  What the dialog shows. `phase`: `idle`, `linking`, `loading`, `preview`, `importing`, `finished`, `failed`. */
+export type ImportSnapshot = ImportSnapshot_Serialize | ImportSnapshot_Deserialize;
+
+/**  What the dialog shows. `phase`: `idle`, `linking`, `loading`, `preview`, `importing`, `finished`, `failed`. */
+export type ImportSnapshot_Deserialize = {
+	phase: string,
+	/**  While linking: the code, the page that takes it and a QR code of that page (SVG). */
+	code?: string | null,
+	link?: string | null,
+	qrSvg?: string | null,
+	done: number,
+	total: number,
+	/**  The title being imported. */
+	current: string,
+	error?: string | null,
+	signInAgain: boolean,
+	preview: ImportPreviewStats,
+	result: ImportResultStats,
+	account: AccountInfo_Deserialize,
+};
+
+/**  What the dialog shows. `phase`: `idle`, `linking`, `loading`, `preview`, `importing`, `finished`, `failed`. */
+export type ImportSnapshot_Serialize = {
+	phase: string,
+	/**  While linking: the code, the page that takes it and a QR code of that page (SVG). */
+	code: string | null,
+	link: string | null,
+	qrSvg: string | null,
+	done: number,
+	total: number,
+	/**  The title being imported. */
+	current: string,
+	error: string | null,
+	signInAgain: boolean,
+	preview: ImportPreviewStats,
+	result: ImportResultStats,
+	account: AccountInfo_Serialize,
 };
 
 export type IndexSource = IndexSource_Serialize | IndexSource_Deserialize;
@@ -3576,6 +3778,14 @@ export type OpenTarget = { type: "manga"; id: number } | { type: "media"; kind: 
 /**  Not here and its source isn't installed: search for it in this mode (`manga`, `anime`, `movies`). */
 { type: "search"; query: string; mode: string };
 
+export type PairingView = {
+	address: string,
+	/**  A short fingerprint of the access key, never the key. */
+	accessKey: string,
+	/**  The QR code of the pairing link (it holds the key). */
+	qrSvg: string,
+};
+
 /**  A provider still being asked. */
 export type PendingProvider = {
 	id: string,
@@ -4015,6 +4225,12 @@ export type Repo = {
 	addedAt: number | null,
 };
 
+export type RepoSummary = {
+	repositories: number,
+	/**  Installed extensions across them. */
+	extensions: number,
+};
+
 export type RestoreOptions = {
 	manga: boolean,
 	media: boolean,
@@ -4100,6 +4316,121 @@ export type SeasonArt_Serialize = {
 	/**  Nil when it is only the generic "Season 2". */
 	name: string | null,
 	posterUrl: string | null,
+};
+
+/**  One extension of a repository, as the page shows it. */
+export type ServerExtension = ServerExtension_Serialize | ServerExtension_Deserialize;
+
+/**  One extension of a repository, as the page shows it. */
+export type ServerExtension_Deserialize = {
+	/**  CloudStream: the internal name. Aniyomi: the package name. */
+	id: string,
+	name: string,
+	version: string,
+	installed: boolean,
+	hasUpdate: boolean,
+	language?: string | null,
+	iconUrl?: string | null,
+	description?: string | null,
+	/**  What it offers (CloudStream's TV types: Movie, TvSeries, Anime, ...). */
+	kinds: string[],
+	/**  The extension's site is down (CloudStream's status 0). */
+	down: boolean,
+	/**  Why an installed extension didn't load. */
+	error?: string | null,
+	hasSettings: boolean,
+};
+
+/**  One extension of a repository, as the page shows it. */
+export type ServerExtension_Serialize = {
+	/**  CloudStream: the internal name. Aniyomi: the package name. */
+	id: string,
+	name: string,
+	version: string,
+	installed: boolean,
+	hasUpdate: boolean,
+	language: string | null,
+	iconUrl: string | null,
+	description: string | null,
+	/**  What it offers (CloudStream's TV types: Movie, TvSeries, Anime, ...). */
+	kinds: string[],
+	/**  The extension's site is down (CloudStream's status 0). */
+	down: boolean,
+	/**  Why an installed extension didn't load. */
+	error: string | null,
+	hasSettings: boolean,
+};
+
+export type ServerRepo = ServerRepo_Serialize | ServerRepo_Deserialize;
+
+export type ServerRepo_Deserialize = {
+	/**  `cloudstream`, `aniyomi` or `mihon`. */
+	family: string,
+	url: string,
+	name: string,
+	description?: string | null,
+	extensions: ServerExtension_Deserialize[],
+};
+
+export type ServerRepo_Serialize = {
+	/**  `cloudstream`, `aniyomi` or `mihon`. */
+	family: string,
+	url: string,
+	name: string,
+	description: string | null,
+	extensions: ServerExtension_Serialize[],
+};
+
+export type ServerView = ServerView_Serialize | ServerView_Deserialize;
+
+export type ServerView_Deserialize = {
+	prefs: HostPrefs_Deserialize,
+	/**  `off`, `downloading`, `starting`, `running` or `failed`. */
+	phase: string,
+	/**  What failed, in words for the screen. */
+	reason?: string | null,
+	/**  `portInUse`, `download`, `spawn`, `crashed` or `timeout`. */
+	fail?: string | null,
+	downloaded: number | null,
+	total?: number | null,
+	restarts: number,
+	version?: string | null,
+	installed: boolean,
+	engines: EngineView[],
+	/**  The address on this computer (`http://127.0.0.1:4610`). */
+	localAddress: string,
+	/**  The address for other devices; only with "Share on my network", and `None` offline. */
+	pairing?: PairingView | null,
+	/**  What switching on downloads: the server, plus Suwayomi when Mihon is on. 0 when unknown. */
+	downloadBytes: number | null,
+	suwayomiBytes: number | null,
+	/**  The last lines of the log. */
+	log: string[],
+};
+
+export type ServerView_Serialize = {
+	prefs: HostPrefs_Serialize,
+	/**  `off`, `downloading`, `starting`, `running` or `failed`. */
+	phase: string,
+	/**  What failed, in words for the screen. */
+	reason: string | null,
+	/**  `portInUse`, `download`, `spawn`, `crashed` or `timeout`. */
+	fail: string | null,
+	downloaded: number | null,
+	total: number | null,
+	restarts: number,
+	version: string | null,
+	installed: boolean,
+	engines: EngineView[],
+	/**  The address on this computer (`http://127.0.0.1:4610`). */
+	localAddress: string,
+	/**  The address for other devices; only with "Share on my network", and `None` offline. */
+	pairing: PairingView | null,
+	/**  What switching on downloads: the server, plus Suwayomi when Mihon is on. 0 when unknown. */
+	downloadBytes: number | null,
+	suwayomiBytes: number | null,
+	/**  The last lines of the log. */
+	log: string[],
 };
 
 export type SettingOption = {

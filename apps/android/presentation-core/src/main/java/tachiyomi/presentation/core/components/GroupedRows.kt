@@ -41,6 +41,7 @@ fun GroupedRow(
     subtitle: String? = null,
     icon: ImageVector? = null,
     iconColor: Color = MaterialTheme.colorScheme.primary,
+    leading: (@Composable () -> Unit)? = null,
     value: String? = null,
     chevron: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
@@ -56,7 +57,10 @@ fun GroupedRow(
             .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) {
+        if (leading != null) {
+            leading()
+            Spacer(Modifier.width(14.dp))
+        } else if (icon != null) {
             SettingsIcon(icon = icon, color = iconColor)
             Spacer(Modifier.width(14.dp))
         }

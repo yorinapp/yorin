@@ -1,0 +1,62 @@
+{
+ "boards": {
+  "cs-AndroidSheet.dc.html": {
+   "x": 0,
+   "y": 11060,
+   "w": 390,
+   "h": 844,
+   "title": "Android \u00b7 Add a CloudStream repo: install the add-on (dark) (proposed)",
+   "page": "android"
+  },
+  "cs-AndroidSheetLight.dc.html": {
+   "x": 470,
+   "y": 11060,
+   "w": 390,
+   "h": 844,
+   "title": "Android \u00b7 Add a CloudStream repo: install the add-on (light) (proposed)",
+   "page": "android"
+  },
+  "cs-AndroidRepo.dc.html": {
+   "x": 940,
+   "y": 11060,
+   "w": 390,
+   "h": 1000,
+   "title": "Android \u00b7 CloudStream repository page (proposed)",
+   "page": "android"
+  },
+  "cs-AndroidSources.dc.html": {
+   "x": 1410,
+   "y": 11060,
+   "w": 390,
+   "h": 1000,
+   "title": "Android \u00b7 Settings \u203a Sources with CloudStream add-ons (proposed)",
+   "page": "android"
+  },
+  "cs-TvSheet.dc.html": {
+   "x": 0,
+   "y": 901,
+   "w": 960,
+   "h": 540,
+   "title": "TV \u00b7 Add a CloudStream repo: install the add-on (proposed)",
+   "page": "tv"
+  }
+ },
+ "notes": {
+  "android-cloudstream": {
+   "x": 0,
+   "y": 10800,
+   "text": "Proposed: CloudStream extensions through the CloudStream add-on (Android)",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "android"
+  },
+  "tv-cloudstream": {
+   "x": 0,
+   "y": 641,
+   "text": "Proposed: CloudStream add-on (TV)",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "tv"
+  }
+ }
+}

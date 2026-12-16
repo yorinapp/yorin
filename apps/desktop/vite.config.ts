@@ -23,7 +23,7 @@ export default defineConfig({
     port: 5174,
     strictPort: true,
     // The browser build inlines the shared novel reader (`../../shared/novel-reader/dist`).
-    fs: { allow: ['.', '../../shared/novel-reader'] },
+    fs: { allow: ['.', '../../shared/novel-reader', '../../contracts'] },
     host: host || false,
     hmr: host ? { protocol: 'ws', host, port: 5175 } : undefined,
     watch: { ignored: ['**/src-tauri/**', '**/crates/**', '**/target/**'] },

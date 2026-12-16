@@ -23,4 +23,6 @@ data class Backup(
     @ProtoNumber(7702) var backupNovelCategories: List<BackupCategory> = emptyList(),
     @ProtoNumber(7703) var backupNovelSources: List<BackupAnimeSource> = emptyList(),
     @ProtoNumber(7704) var backupQueue: List<BackupQueueEntry> = emptyList(),
+    // Android only: iOS and desktop skip it on read and never write it
+    @ProtoNumber(7705) var backupCloudStreamRepos: List<BackupCloudStreamRepo> = emptyList(),
 )

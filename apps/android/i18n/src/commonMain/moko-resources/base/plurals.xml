@@ -378,4 +378,32 @@
         <item quantity="one">%1$d add-on</item>
         <item quantity="other">%1$d add-ons</item>
     </plurals>
+    <plurals name="cs_extensions">
+        <item quantity="one">%1$d extension</item>
+        <item quantity="other">%1$d extensions</item>
+    </plurals>
+    <plurals name="cs_paused_count">
+        <item quantity="one">%1$d extension is paused</item>
+        <item quantity="other">%1$d extensions are paused</item>
+    </plurals>
+    <plurals name="yorin_server_sources_in_manga">
+        <item quantity="one">%1$d source in Manga</item>
+        <item quantity="other">%1$d sources in Manga</item>
+    </plurals>
+    <plurals name="yorin_server_installed">
+        <item quantity="one">%1$d installed</item>
+        <item quantity="other">%1$d installed</item>
+    </plurals>
+    <plurals name="yorin_server_updates">
+        <item quantity="one">%1$d update</item>
+        <item quantity="other">%1$d updates</item>
+    </plurals>
+    <plurals name="yorin_server_addons_in_movies">
+        <item quantity="one">%1$d extension in Movies &amp; TV and Anime</item>
+        <item quantity="other">%1$d extensions in Movies &amp; TV and Anime</item>
+    </plurals>
+    <plurals name="yorin_server_extensions_count">
+        <item quantity="one">%1$d extension</item>
+        <item quantity="other">%1$d extensions</item>
+    </plurals>
 </resources>

@@ -1,0 +1,560 @@
+{
+  "rules": [
+    "A check: GET <baseUrl>/yorin.json, then, with a token and a usable engine, one probe request under the token. info and probe are what came back: unreachable (no answer: refused, timeout, no route) or an HTTP status and body.",
+    "In order: info unreachable -> unreachable. info not 200, or its body reads as invalid (server-info.json) -> notYorinServer. updateYorin -> updateYorin. saved.remoteId and the answer's remoteId both set and different -> differentServer. No token saved -> needsToken (ask for the access key).",
+    "The probe goes to the first usable engine in the order cloudstream, suwayomi, mihon (probes: the request for each). No usable engine: any downloading or starting -> starting, else engineOff; no probe is sent.",
+    "Probe: unreachable -> unreachable; 2xx -> connected; 404 -> wrongToken (a wrong token is a plain 404); 503 -> engineOff; anything else -> serverError.",
+    "messageKey is yorinServer.state.<state>. paused: every state but connected (the server's sources and add-ons stay and show as Paused, the library is kept). readyEngines: when connected, the usable engines in server-info order; empty otherwise. probeEngine: the engine probed, or null when no probe was sent.",
+    "Request timeouts are the platform's; this file pins what each outcome means."
+  ],
+  "probes": {
+    "cloudstream": {
+      "method": "GET",
+      "path": "status"
+    },
+    "suwayomi": {
+      "method": "POST",
+      "path": "suwayomi/api/graphql",
+      "body": "{\"query\":\"{ aboutServer { version } }\"}"
+    },
+    "mihon": {
+      "method": "POST",
+      "path": "mihon/call",
+      "body": "{\"method\":\"installed\",\"args\":{}}"
+    }
+  },
+  "states": [
+    "connected",
+    "unreachable",
+    "notYorinServer",
+    "updateYorin",
+    "differentServer",
+    "needsToken",
+    "wrongToken",
+    "engineOff",
+    "starting",
+    "serverError"
+  ],
+  "cases": [
+    {
+      "name": "reachable, token right",
+      "saved": {
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "hasToken": true
+      },
+      "info": {
+        "status": 200,
+        "body": "{\"serverId\":\"6f1c2d3e-0000-4000-8000-00000000a001\",\"name\":\"Studio Mac\",\"version\":\"1.0.0\",\"apiVersion\":1,\"engines\":[{\"id\":\"cloudstream\",\"status\":\"running\",\"extensions\":6},{\"id\":\"mihon\",\"status\":\"running\"}]}"
+      },
+      "probe": {
+        "status": 200
+      },
+      "expect": {
+        "state": "connected",
+        "messageKey": "yorinServer.state.connected",
+        "paused": false,
+        "probeEngine": "cloudstream",
+        "readyEngines": [
+          "mihon",
+          "cloudstream"
+        ]
+      }
+    },
+    {
+      "name": "reachable, CloudStream failed so Mihon is probed",
+      "saved": {
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "hasToken": true
+      },
+      "info": {
+        "status": 200,
+        "body": "{\"serverId\":\"6f1c2d3e-0000-4000-8000-00000000a001\",\"name\":\"Studio Mac\",\"version\":\"1.0.0\",\"apiVersion\":1,\"engines\":[{\"id\":\"cloudstream\",\"status\":\"failed\"},{\"id\":\"mihon\",\"status\":\"running\"}]}"
+      },
+      "probe": {
+        "status": 200
+      },
+      "expect": {
+        "state": "connected",
+        "messageKey": "yorinServer.state.connected",
+        "paused": false,
+        "probeEngine": "mihon",
+        "readyEngines": [
+          "mihon"
+        ]
+      }
+    },
+    {
+      "name": "Suwayomi only, probed over GraphQL",
+      "saved": {
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "hasToken": true
+      },
+      "info": {
+        "status": 200,
+        "body": "{\"serverId\":\"6f1c2d3e-0000-4000-8000-00000000a001\",\"name\":\"Studio Mac\",\"version\":\"1.0.0\",\"apiVersion\":1,\"engines\":[{\"id\":\"suwayomi\",\"status\":\"running\",\"version\":\"v2.4.2373\",\"downloadBytes\":191889408}]}"
+      },
+      "probe": {
+        "status": 200
+      },
+      "expect": {
+        "state": "connected",
+        "messageKey": "yorinServer.state.connected",
+        "paused": false,
+        "probeEngine": "suwayomi",
+        "readyEngines": [
+          "suwayomi"
+        ]
+      }
+    },
+    {
+      "name": "all three: CloudStream is probed, all ready",
+      "saved": {
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "hasToken": true
+      },
+      "info": {
+        "status": 200,
+        "body": "{\"serverId\":\"6f1c2d3e-0000-4000-8000-00000000a001\",\"name\":\"Studio Mac\",\"version\":\"1.0.0\",\"apiVersion\":1,\"engines\":[{\"id\":\"cloudstream\",\"status\":\"running\",\"extensions\":6},{\"id\":\"mihon\",\"status\":\"running\"},{\"id\":\"suwayomi\",\"status\":\"running\",\"version\":\"v2.4.2373\",\"downloadBytes\":191889408}]}"
+      },
+      "probe": {
+        "status": 200
+      },
+      "expect": {
+        "state": "connected",
+        "messageKey": "yorinServer.state.connected",
+        "paused": false,
+        "probeEngine": "cloudstream",
+        "readyEngines": [
+          "mihon",
+          "suwayomi",
+          "cloudstream"
+        ]
+      }
+    },
+    {
+      "name": "Suwayomi still starting: ready engines leave it out",
+      "saved": {
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "hasToken": true
+      },
+      "info": {
+        "status": 200,
+        "body": "{\"serverId\":\"6f1c2d3e-0000-4000-8000-00000000a001\",\"name\":\"Studio Mac\",\"version\":\"1.0.0\",\"apiVersion\":1,\"engines\":[{\"id\":\"cloudstream\",\"status\":\"running\",\"extensions\":6},{\"id\":\"suwayomi\",\"status\":\"starting\",\"version\":\"v2.4.2373\",\"downloadBytes\":191889408}]}"
+      },
+      "probe": {
+        "status": 200
+      },
+      "expect": {
+        "state": "connected",
+        "messageKey": "yorinServer.state.connected",
+        "paused": false,
+        "probeEngine": "cloudstream",
+        "readyEngines": [
+          "cloudstream"
+        ]
+      }
+    },
+    {
+      "name": "first connection: no saved remoteId",
+      "saved": {
+        "remoteId": null,
+        "hasToken": true
+      },
+      "info": {
+        "status": 200,
+        "body": "{\"serverId\":\"6f1c2d3e-0000-4000-8000-00000000a001\",\"name\":\"Studio Mac\",\"version\":\"1.0.0\",\"apiVersion\":1,\"engines\":[{\"id\":\"cloudstream\",\"status\":\"running\",\"extensions\":6},{\"id\":\"mihon\",\"status\":\"running\"}]}"
+      },
+      "probe": {
+        "status": 200
+      },
+      "expect": {
+        "state": "connected",
+        "messageKey": "yorinServer.state.connected",
+        "paused": false,
+        "probeEngine": "cloudstream",
+        "readyEngines": [
+          "mihon",
+          "cloudstream"
+        ]
+      }
+    },
+    {
+      "name": "server without a serverId",
+      "saved": {
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "hasToken": true
+      },
+      "info": {
+        "status": 200,
+        "body": "{\"name\":\"Studio Mac\",\"version\":\"1.0.0\",\"apiVersion\":1,\"engines\":[{\"id\":\"cloudstream\",\"status\":\"running\",\"extensions\":6}]}"
+      },
+      "probe": {
+        "status": 200
+      },
+      "expect": {
+        "state": "connected",
+        "messageKey": "yorinServer.state.connected",
+        "paused": false,
+        "probeEngine": "cloudstream",
+        "readyEngines": [
+          "cloudstream"
+        ]
+      }
+    },
+    {
+      "name": "unreachable (timeout, refused, no route)",
+      "saved": {
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "hasToken": true
+      },
+      "info": {
+        "unreachable": true
+      },
+      "probe": null,
+      "expect": {
+        "state": "unreachable",
+        "messageKey": "yorinServer.state.unreachable",
+        "paused": true,
+        "probeEngine": null,
+        "readyEngines": []
+      }
+    },
+    {
+      "name": "yorin.json 404: something else on the port",
+      "saved": {
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "hasToken": true
+      },
+      "info": {
+        "status": 404,
+        "body": "{\"error\":\"not found\"}"
+      },
+      "probe": null,
+      "expect": {
+        "state": "notYorinServer",
+        "messageKey": "yorinServer.state.notYorinServer",
+        "paused": true,
+        "probeEngine": null,
+        "readyEngines": []
+      }
+    },
+    {
+      "name": "yorin.json 500",
+      "saved": {
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "hasToken": true
+      },
+      "info": {
+        "status": 500,
+        "body": ""
+      },
+      "probe": null,
+      "expect": {
+        "state": "notYorinServer",
+        "messageKey": "yorinServer.state.notYorinServer",
+        "paused": true,
+        "probeEngine": null,
+        "readyEngines": []
+      }
+    },
+    {
+      "name": "yorin.json not JSON",
+      "saved": {
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "hasToken": true
+      },
+      "info": {
+        "status": 200,
+        "body": "<html></html>"
+      },
+      "probe": null,
+      "expect": {
+        "state": "notYorinServer",
+        "messageKey": "yorinServer.state.notYorinServer",
+        "paused": true,
+        "probeEngine": null,
+        "readyEngines": []
+      }
+    },
+    {
+      "name": "newer server: update Yorin",
+      "saved": {
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "hasToken": true
+      },
+      "info": {
+        "status": 200,
+        "body": "{\"serverId\":\"6f1c2d3e-0000-4000-8000-00000000a001\",\"name\":\"Studio Mac\",\"version\":\"1.0.0\",\"apiVersion\":2,\"engines\":[{\"id\":\"cloudstream\",\"status\":\"running\",\"extensions\":6}]}"
+      },
+      "probe": null,
+      "expect": {
+        "state": "updateYorin",
+        "messageKey": "yorinServer.state.updateYorin",
+        "paused": true,
+        "probeEngine": null,
+        "readyEngines": []
+      }
+    },
+    {
+      "name": "another server at the saved address",
+      "saved": {
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "hasToken": true
+      },
+      "info": {
+        "status": 200,
+        "body": "{\"serverId\":\"6f1c2d3e-0000-4000-8000-00000000b002\",\"name\":\"Studio Mac\",\"version\":\"1.0.0\",\"apiVersion\":1,\"engines\":[{\"id\":\"cloudstream\",\"status\":\"running\",\"extensions\":6}]}"
+      },
+      "probe": null,
+      "expect": {
+        "state": "differentServer",
+        "messageKey": "yorinServer.state.differentServer",
+        "paused": true,
+        "probeEngine": null,
+        "readyEngines": []
+      }
+    },
+    {
+      "name": "address typed without the key",
+      "saved": {
+        "remoteId": null,
+        "hasToken": false
+      },
+      "info": {
+        "status": 200,
+        "body": "{\"serverId\":\"6f1c2d3e-0000-4000-8000-00000000a001\",\"name\":\"Studio Mac\",\"version\":\"1.0.0\",\"apiVersion\":1,\"engines\":[{\"id\":\"cloudstream\",\"status\":\"running\",\"extensions\":6},{\"id\":\"mihon\",\"status\":\"running\"}]}"
+      },
+      "probe": null,
+      "expect": {
+        "state": "needsToken",
+        "messageKey": "yorinServer.state.needsToken",
+        "paused": true,
+        "probeEngine": null,
+        "readyEngines": []
+      }
+    },
+    {
+      "name": "wrong token: 404",
+      "saved": {
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "hasToken": true
+      },
+      "info": {
+        "status": 200,
+        "body": "{\"serverId\":\"6f1c2d3e-0000-4000-8000-00000000a001\",\"name\":\"Studio Mac\",\"version\":\"1.0.0\",\"apiVersion\":1,\"engines\":[{\"id\":\"cloudstream\",\"status\":\"running\",\"extensions\":6},{\"id\":\"mihon\",\"status\":\"running\"}]}"
+      },
+      "probe": {
+        "status": 404
+      },
+      "expect": {
+        "state": "wrongToken",
+        "messageKey": "yorinServer.state.wrongToken",
+        "paused": true,
+        "probeEngine": "cloudstream",
+        "readyEngines": []
+      }
+    },
+    {
+      "name": "wrong token on the Suwayomi probe",
+      "saved": {
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "hasToken": true
+      },
+      "info": {
+        "status": 200,
+        "body": "{\"serverId\":\"6f1c2d3e-0000-4000-8000-00000000a001\",\"name\":\"Studio Mac\",\"version\":\"1.0.0\",\"apiVersion\":1,\"engines\":[{\"id\":\"suwayomi\",\"status\":\"running\",\"version\":\"v2.4.2373\",\"downloadBytes\":191889408}]}"
+      },
+      "probe": {
+        "status": 404
+      },
+      "expect": {
+        "state": "wrongToken",
+        "messageKey": "yorinServer.state.wrongToken",
+        "paused": true,
+        "probeEngine": "suwayomi",
+        "readyEngines": []
+      }
+    },
+    {
+      "name": "engine off between the two requests: 503",
+      "saved": {
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "hasToken": true
+      },
+      "info": {
+        "status": 200,
+        "body": "{\"serverId\":\"6f1c2d3e-0000-4000-8000-00000000a001\",\"name\":\"Studio Mac\",\"version\":\"1.0.0\",\"apiVersion\":1,\"engines\":[{\"id\":\"cloudstream\",\"status\":\"running\",\"extensions\":6},{\"id\":\"mihon\",\"status\":\"running\"}]}"
+      },
+      "probe": {
+        "status": 503
+      },
+      "expect": {
+        "state": "engineOff",
+        "messageKey": "yorinServer.state.engineOff",
+        "paused": true,
+        "probeEngine": "cloudstream",
+        "readyEngines": []
+      }
+    },
+    {
+      "name": "Suwayomi stopped: 503 from the proxy",
+      "saved": {
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "hasToken": true
+      },
+      "info": {
+        "status": 200,
+        "body": "{\"serverId\":\"6f1c2d3e-0000-4000-8000-00000000a001\",\"name\":\"Studio Mac\",\"version\":\"1.0.0\",\"apiVersion\":1,\"engines\":[{\"id\":\"suwayomi\",\"status\":\"running\",\"version\":\"v2.4.2373\",\"downloadBytes\":191889408}]}"
+      },
+      "probe": {
+        "status": 503
+      },
+      "expect": {
+        "state": "engineOff",
+        "messageKey": "yorinServer.state.engineOff",
+        "paused": true,
+        "probeEngine": "suwayomi",
+        "readyEngines": []
+      }
+    },
+    {
+      "name": "server error on the probe",
+      "saved": {
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "hasToken": true
+      },
+      "info": {
+        "status": 200,
+        "body": "{\"serverId\":\"6f1c2d3e-0000-4000-8000-00000000a001\",\"name\":\"Studio Mac\",\"version\":\"1.0.0\",\"apiVersion\":1,\"engines\":[{\"id\":\"cloudstream\",\"status\":\"running\",\"extensions\":6},{\"id\":\"mihon\",\"status\":\"running\"}]}"
+      },
+      "probe": {
+        "status": 500
+      },
+      "expect": {
+        "state": "serverError",
+        "messageKey": "yorinServer.state.serverError",
+        "paused": true,
+        "probeEngine": "cloudstream",
+        "readyEngines": []
+      }
+    },
+    {
+      "name": "bad gateway on the probe",
+      "saved": {
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "hasToken": true
+      },
+      "info": {
+        "status": 200,
+        "body": "{\"serverId\":\"6f1c2d3e-0000-4000-8000-00000000a001\",\"name\":\"Studio Mac\",\"version\":\"1.0.0\",\"apiVersion\":1,\"engines\":[{\"id\":\"suwayomi\",\"status\":\"running\",\"version\":\"v2.4.2373\",\"downloadBytes\":191889408}]}"
+      },
+      "probe": {
+        "status": 502
+      },
+      "expect": {
+        "state": "serverError",
+        "messageKey": "yorinServer.state.serverError",
+        "paused": true,
+        "probeEngine": "suwayomi",
+        "readyEngines": []
+      }
+    },
+    {
+      "name": "lost between the two requests",
+      "saved": {
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "hasToken": true
+      },
+      "info": {
+        "status": 200,
+        "body": "{\"serverId\":\"6f1c2d3e-0000-4000-8000-00000000a001\",\"name\":\"Studio Mac\",\"version\":\"1.0.0\",\"apiVersion\":1,\"engines\":[{\"id\":\"cloudstream\",\"status\":\"running\",\"extensions\":6},{\"id\":\"mihon\",\"status\":\"running\"}]}"
+      },
+      "probe": {
+        "unreachable": true
+      },
+      "expect": {
+        "state": "unreachable",
+        "messageKey": "yorinServer.state.unreachable",
+        "paused": true,
+        "probeEngine": "cloudstream",
+        "readyEngines": []
+      }
+    },
+    {
+      "name": "no engines on",
+      "saved": {
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "hasToken": true
+      },
+      "info": {
+        "status": 200,
+        "body": "{\"serverId\":\"6f1c2d3e-0000-4000-8000-00000000a001\",\"name\":\"Studio Mac\",\"version\":\"1.0.0\",\"apiVersion\":1,\"engines\":[]}"
+      },
+      "probe": null,
+      "expect": {
+        "state": "engineOff",
+        "messageKey": "yorinServer.state.engineOff",
+        "paused": true,
+        "probeEngine": null,
+        "readyEngines": []
+      }
+    },
+    {
+      "name": "every engine failed or off",
+      "saved": {
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "hasToken": true
+      },
+      "info": {
+        "status": 200,
+        "body": "{\"serverId\":\"6f1c2d3e-0000-4000-8000-00000000a001\",\"name\":\"Studio Mac\",\"version\":\"1.0.0\",\"apiVersion\":1,\"engines\":[{\"id\":\"cloudstream\",\"status\":\"failed\"},{\"id\":\"suwayomi\",\"status\":\"off\",\"version\":\"v2.4.2373\",\"downloadBytes\":191889408}]}"
+      },
+      "probe": null,
+      "expect": {
+        "state": "engineOff",
+        "messageKey": "yorinServer.state.engineOff",
+        "paused": true,
+        "probeEngine": null,
+        "readyEngines": []
+      }
+    },
+    {
+      "name": "Suwayomi downloading, nothing else",
+      "saved": {
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "hasToken": true
+      },
+      "info": {
+        "status": 200,
+        "body": "{\"serverId\":\"6f1c2d3e-0000-4000-8000-00000000a001\",\"name\":\"Studio Mac\",\"version\":\"1.0.0\",\"apiVersion\":1,\"engines\":[{\"id\":\"suwayomi\",\"status\":\"downloading\",\"version\":\"v2.4.2373\",\"downloadBytes\":191889408}]}"
+      },
+      "probe": null,
+      "expect": {
+        "state": "starting",
+        "messageKey": "yorinServer.state.starting",
+        "paused": true,
+        "probeEngine": null,
+        "readyEngines": []
+      }
+    },
+    {
+      "name": "unknown engine only",
+      "saved": {
+        "remoteId": "6f1c2d3e-0000-4000-8000-00000000a001",
+        "hasToken": true
+      },
+      "info": {
+        "status": 200,
+        "body": "{\"serverId\":\"6f1c2d3e-0000-4000-8000-00000000a001\",\"name\":\"Studio Mac\",\"version\":\"1.0.0\",\"apiVersion\":1,\"engines\":[{\"id\":\"aniyomi\",\"status\":\"running\"}]}"
+      },
+      "probe": null,
+      "expect": {
+        "state": "engineOff",
+        "messageKey": "yorinServer.state.engineOff",
+        "paused": true,
+        "probeEngine": null,
+        "readyEngines": []
+      }
+    }
+  ]
+}

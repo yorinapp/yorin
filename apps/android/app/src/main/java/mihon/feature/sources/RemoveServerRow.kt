@@ -19,11 +19,17 @@ import tachiyomi.presentation.core.theme.IosColors
 
 /** The destructive last row of a server's page: asks first, then [onRemove] forgets the server (the caller leaves). */
 @Composable
-fun RemoveServerRow(name: String, message: String, onRemove: () -> Unit, modifier: Modifier = Modifier) {
+fun RemoveServerRow(
+    name: String,
+    message: String,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
+    title: String = stringResource(MR.strings.jellyfin_remove),
+) {
     var asking by rememberSaveable { mutableStateOf(false) }
     GroupedSection(modifier.padding(top = 24.dp)) {
         GroupedRow(
-            title = stringResource(MR.strings.jellyfin_remove),
+            title = title,
             titleColor = IosColors.Red,
             chevron = false,
             onClick = { asking = true },

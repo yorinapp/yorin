@@ -90,6 +90,7 @@ object SourcesPageBuilder {
         is ManagedRef.JsRepo -> ref.url
         is ManagedRef.MediaRepo -> ref.url
         is ManagedRef.PluginRepo -> ref.url
+        is ManagedRef.CloudStreamRepo -> ref.url
         is ManagedRef.NovelRepo -> ref.url
         else -> null
     }

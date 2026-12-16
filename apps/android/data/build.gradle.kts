@@ -17,6 +17,10 @@ android {
                 "yorin.sync.fixtures",
                 rootDir.resolve("../../contracts/fixtures/folder-sync").canonicalPath,
             )
+            // contracts/fixtures/extension-host, the shared extension host's rules
+            val extensionHostFixtures = rootDir.resolve("../../contracts/fixtures/extension-host").canonicalPath
+            it.systemProperty("yorin.extensionHost.fixtures", extensionHostFixtures)
+            it.inputs.dir(extensionHostFixtures).withPropertyName("extensionHostFixtures")
         }
     }
 

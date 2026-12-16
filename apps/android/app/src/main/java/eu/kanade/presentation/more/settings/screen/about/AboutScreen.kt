@@ -43,6 +43,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import logcat.LogPriority
 import mihon.app.di.appGraph
+import mihon.feature.contributors.ContributorsScreen
 import mihon.feature.whatsnew.WhatsNewSheet
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Public
@@ -159,6 +160,13 @@ object AboutScreen : Screen() {
                     TextPreferenceWidget(
                         title = stringResource(MR.strings.whats_new),
                         onPreferenceClick = { showWhatsNew = true },
+                    )
+                }
+
+                item {
+                    TextPreferenceWidget(
+                        title = stringResource(MR.strings.contributors),
+                        onPreferenceClick = { navigator.push(ContributorsScreen) },
                     )
                 }
 

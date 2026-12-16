@@ -1,0 +1,533 @@
+//! The app's side of what the Yorin server offers for extension repositories: the CloudStream Bridge v1
+//! (`GET|POST|DELETE repos`, `POST extensions/install|update`, `DELETE extensions/<internalName>`, `GET addons`) and,
+//! for Aniyomi anime extensions, the server's extension host (`POST mihon/call`: `repo`, `install`, `installed`,
+//! `uninstall`). Both come out as the same [`ServerRepo`] / [`ServerExtension`] rows, so one page lists either.
+//!
+//! Parsing is pure (tests below, on made-up bodies); [`Bridge`] only sends the requests through the app's network
+//! client, whose trusted origin the caller has set for the server.
+
+use std::sync::Arc;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use specta::Type;
+use yorin_net::{user::UserNet, NetError, Request};
+
+pub const FAMILY_CLOUDSTREAM: &str = "cloudstream";
+pub const FAMILY_ANIYOMI: &str = "aniyomi";
+pub const FAMILY_MIHON: &str = "mihon";
+
+/// What can go wrong talking to the server about extensions. Messages are for the user.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum BridgeError {
+    /// The server can't be reached.
+    #[error("{0}")]
+    Network(String),
+    /// The server answered with an error (its own message).
+    #[error("{0}")]
+    Server(String),
+    /// An answer the app can't read.
+    #[error("The Yorin server's answer couldn't be read: {0}")]
+    Unreadable(String),
+}
+
+/// One extension of a repository, as the page shows it.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerExtension {
+    /// CloudStream: the internal name. Aniyomi: the package name.
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub installed: bool,
+    pub has_update: bool,
+    pub language: Option<String>,
+    pub icon_url: Option<String>,
+    pub description: Option<String>,
+    /// What it offers (CloudStream's TV types: Movie, TvSeries, Anime, ...).
+    pub kinds: Vec<String>,
+    /// The extension's site is down (CloudStream's status 0).
+    pub down: bool,
+    /// Why an installed extension didn't load.
+    pub error: Option<String>,
+    pub has_settings: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerRepo {
+    /// `cloudstream`, `aniyomi` or `mihon`.
+    pub family: String,
+    pub url: String,
+    pub name: String,
+    pub description: Option<String>,
+    pub extensions: Vec<ServerExtension>,
+}
+
+/// An add-on the server lists (`GET addons`).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerAddon {
+    pub internal_name: String,
+    pub manifest_url: String,
+}
+
+// MARK: parsing
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawExtension {
+    internal_name: String,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    version: i64,
+    installed_version: Option<i64>,
+    #[serde(default)]
+    tv_types: Vec<String>,
+    language: Option<String>,
+    icon_url: Option<String>,
+    description: Option<String>,
+    #[serde(default)]
+    status: i64,
+    #[serde(default)]
+    has_settings: bool,
+    error: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct RawRepo {
+    url: String,
+    #[serde(default)]
+    name: String,
+    description: Option<String>,
+    #[serde(default)]
+    extensions: Vec<RawExtension>,
+}
+
+impl From<RawExtension> for ServerExtension {
+    fn from(e: RawExtension) -> Self {
+        ServerExtension {
+            has_update: e.installed_version.is_some_and(|v| v < e.version),
+            installed: e.installed_version.is_some(),
+            version: e.version.to_string(),
+            name: if e.name.is_empty() {
+                e.internal_name.clone()
+            } else {
+                e.name
+            },
+            id: e.internal_name,
+            language: e.language.filter(|l| !l.is_empty()),
+            icon_url: e.icon_url.filter(|u| !u.is_empty()),
+            description: e.description.filter(|d| !d.is_empty()),
+            kinds: e.tv_types,
+            down: e.status == 0,
+            error: e.error.filter(|m| !m.is_empty()),
+            has_settings: e.has_settings,
+        }
+    }
+}
+
+impl From<RawRepo> for ServerRepo {
+    fn from(r: RawRepo) -> Self {
+        ServerRepo {
+            family: FAMILY_CLOUDSTREAM.into(),
+            name: if r.name.is_empty() { r.url.clone() } else { r.name },
+            url: r.url,
+            description: r.description.filter(|d| !d.is_empty()),
+            extensions: r.extensions.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+fn unreadable(e: serde_json::Error) -> BridgeError {
+    BridgeError::Unreadable(e.to_string())
+}
+
+/// `GET repos`: the server's CloudStream repositories.
+pub fn parse_repos(body: &[u8]) -> Result<Vec<ServerRepo>, BridgeError> {
+    let list: Vec<RawRepo> = serde_json::from_slice(body).map_err(unreadable)?;
+    Ok(list.into_iter().map(Into::into).collect())
+}
+
+/// `POST repos`: the repository just added.
+pub fn parse_repo(body: &[u8]) -> Result<ServerRepo, BridgeError> {
+    let raw: RawRepo = serde_json::from_slice(body).map_err(unreadable)?;
+    Ok(raw.into())
+}
+
+/// `POST extensions/install|update`: the extension afterwards.
+pub fn parse_extension(body: &[u8]) -> Result<ServerExtension, BridgeError> {
+    let raw: RawExtension = serde_json::from_slice(body).map_err(unreadable)?;
+    Ok(raw.into())
+}
+
+/// The message in a `{"error": "..."}` body (Bridge) or `{"error": {"message": "..."}}` (the extension host).
+pub fn error_message(body: &[u8]) -> Option<String> {
+    let v: Value = serde_json::from_slice(body).ok()?;
+    let e = v.get("error")?;
+    e.as_str()
+        .or_else(|| e.get("message").and_then(Value::as_str))
+        .map(str::to_string)
+}
+
+/// The `result` of an extension host answer, or its error.
+pub fn parse_call(body: &[u8]) -> Result<Value, BridgeError> {
+    let v: Value = serde_json::from_slice(body).map_err(unreadable)?;
+    if let Some(e) = v.get("error") {
+        let msg = e
+            .get("message")
+            .and_then(Value::as_str)
+            .or_else(|| e.as_str())
+            .unwrap_or("The extension host refused the request");
+        return Err(BridgeError::Server(msg.to_string()));
+    }
+    v.get("result")
+        .cloned()
+        .ok_or_else(|| BridgeError::Unreadable("no result".into()))
+}
+
+fn s(v: &Value, k: &str) -> Option<String> {
+    v.get(k)
+        .and_then(Value::as_str)
+        .filter(|x| !x.is_empty())
+        .map(String::from)
+}
+
+/// Mihon's extensions-lib versions the host runs (`ExtensionSupport.SUPPORTED_LIB_VERSIONS`).
+const MIHON_LIB_VERSIONS: [f64; 2] = [1.4, 1.6];
+
+/// An Aniyomi repository: the `repo` answer (`{store, extensions}`) with the host's `installed` list. Only anime
+/// extensions are listed.
+pub fn aniyomi_repo(url: &str, repo: &Value, installed: &Value) -> ServerRepo {
+    host_repo(FAMILY_ANIYOMI, "anime", url, repo, installed)
+}
+
+/// A Mihon repository (any index format the host reads: index_v2 `index.pb`, `repo.json`, `index.min.json`): only
+/// manga extensions are listed, and one built for an extensions library the host doesn't run is marked "Not
+/// supported" (its `error`).
+pub fn mihon_repo(url: &str, repo: &Value, installed: &Value) -> ServerRepo {
+    host_repo(FAMILY_MIHON, "manga", url, repo, installed)
+}
+
+fn host_repo(family: &str, code: &str, url: &str, repo: &Value, installed: &Value) -> ServerRepo {
+    let have: Vec<(&str, i64)> = installed
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|e| {
+                    Some((
+                        e.get("pkgName")?.as_str()?,
+                        e.get("versionCode").and_then(Value::as_i64)?,
+                    ))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let store = repo.get("store").cloned().unwrap_or(Value::Null);
+    let extensions = repo
+        .get("extensions")
+        .and_then(Value::as_array)
+        .map(|list| {
+            list.iter()
+                .filter(|e| e.get("family").and_then(Value::as_str) == Some(code))
+                .filter_map(|e| {
+                    let pkg = s(e, "pkg")?;
+                    let version_code = e.get("versionCode").and_then(Value::as_i64).unwrap_or(0);
+                    let mine = have.iter().find(|(p, _)| *p == pkg).map(|(_, c)| *c);
+                    let lib = e.get("libVersion").and_then(Value::as_f64);
+                    let error = (family == FAMILY_MIHON
+                        && lib.is_some_and(|l| !MIHON_LIB_VERSIONS.iter().any(|v| (v - l).abs() < 1e-6)))
+                    .then(|| {
+                        format!(
+                            "Built for extension library {}; this server runs 1.4 and 1.6",
+                            lib.unwrap_or_default()
+                        )
+                    });
+                    Some(ServerExtension {
+                        name: s(e, "name").unwrap_or_else(|| pkg.clone()),
+                        id: pkg,
+                        version: s(e, "versionName").unwrap_or_else(|| version_code.to_string()),
+                        installed: mine.is_some(),
+                        has_update: mine.is_some_and(|c| c < version_code),
+                        language: s(e, "lang"),
+                        icon_url: s(e, "iconUrl"),
+                        description: None,
+                        kinds: vec![],
+                        down: false,
+                        error,
+                        has_settings: false,
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    ServerRepo {
+        family: family.into(),
+        url: url.to_string(),
+        name: s(&store, "name").unwrap_or_else(|| url.to_string()),
+        description: s(&store, "website"),
+        extensions,
+    }
+}
+
+/// The `install` arguments for the Aniyomi extension `pkg` of a `repo` answer, or None when it isn't listed.
+pub fn aniyomi_install_args(repo: &Value, pkg: &str) -> Option<Value> {
+    let e = repo
+        .get("extensions")?
+        .as_array()?
+        .iter()
+        .find(|e| e.get("pkg").and_then(Value::as_str) == Some(pkg))?;
+    let keys: Vec<String> = s(repo.get("store")?, "signingKey").into_iter().collect();
+    Some(json!({ "apkUrl": s(e, "apkUrl")?, "signingKeys": keys, "pkgName": pkg }))
+}
+
+/// The server's add-on list without the Aniyomi ones, which `GET addons` appends (`internalName` `aniyomi:<pkg>`).
+pub fn aniyomi_addon(internal_name: &str) -> bool {
+    internal_name.starts_with("aniyomi:")
+}
+
+// MARK: requests
+
+/// The server's extension endpoints, at `http://<host>:<port>/<token>`.
+pub struct Bridge {
+    net: Arc<UserNet>,
+    base: String,
+}
+
+fn net_error(e: NetError) -> BridgeError {
+    BridgeError::Network(e.to_string())
+}
+
+fn encode(s: &str) -> String {
+    url::form_urlencoded::byte_serialize(s.as_bytes()).collect()
+}
+
+impl Bridge {
+    pub fn new(net: Arc<UserNet>, base: impl Into<String>) -> Self {
+        Self {
+            net,
+            base: base.into().trim_end_matches('/').to_string(),
+        }
+    }
+
+    async fn send(&self, method: &str, path: &str, body: Option<Value>) -> Result<Vec<u8>, BridgeError> {
+        let mut req = Request::get(format!("{}/{path}", self.base));
+        req.method = method.into();
+        req.timeout = Some(std::time::Duration::from_secs(60));
+        if let Some(b) = body {
+            req = req.header("Content-Type", "application/json");
+            req.body = Some(b.to_string().into_bytes());
+        }
+        let resp = self.net.send(req).await.map_err(net_error)?;
+        if (200..300).contains(&resp.status) {
+            return Ok(resp.body.to_vec());
+        }
+        Err(BridgeError::Server(error_message(&resp.body).unwrap_or_else(
+            || match resp.status {
+                404 => "The Yorin server doesn't have that (or its engine is off).".to_string(),
+                503 => "That part of the Yorin server isn't running.".to_string(),
+                n => format!("The Yorin server answered HTTP {n}."),
+            },
+        )))
+    }
+
+    // CloudStream (Bridge v1)
+
+    pub async fn repos(&self, refresh: bool) -> Result<Vec<ServerRepo>, BridgeError> {
+        let path = if refresh { "repos?refresh=1" } else { "repos" };
+        parse_repos(&self.send("GET", path, None).await?)
+    }
+
+    pub async fn add_repo(&self, url: &str) -> Result<ServerRepo, BridgeError> {
+        parse_repo(&self.send("POST", "repos", Some(json!({ "url": url }))).await?)
+    }
+
+    pub async fn remove_repo(&self, url: &str) -> Result<(), BridgeError> {
+        self.send("DELETE", &format!("repos?url={}", encode(url)), None).await?;
+        Ok(())
+    }
+
+    /// `action` is `install` or `update`.
+    pub async fn extension(&self, action: &str, repo_url: &str, name: &str) -> Result<ServerExtension, BridgeError> {
+        let body = json!({ "repoUrl": repo_url, "internalName": name });
+        parse_extension(&self.send("POST", &format!("extensions/{action}"), Some(body)).await?)
+    }
+
+    pub async fn uninstall(&self, name: &str) -> Result<(), BridgeError> {
+        self.send("DELETE", &format!("extensions/{}", encode(name)), None)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn addons(&self) -> Result<Vec<ServerAddon>, BridgeError> {
+        serde_json::from_slice(&self.send("GET", "addons", None).await?).map_err(unreadable)
+    }
+
+    // Aniyomi (the extension host)
+
+    pub(crate) async fn call(&self, method: &str, args: Value) -> Result<Value, BridgeError> {
+        parse_call(
+            &self
+                .send("POST", "mihon/call", Some(json!({ "method": method, "args": args })))
+                .await?,
+        )
+    }
+
+    pub async fn aniyomi_repo(&self, url: &str) -> Result<ServerRepo, BridgeError> {
+        let repo = self.call("repo", json!({ "url": url })).await?;
+        let installed = self.call("installed", json!({})).await?;
+        Ok(aniyomi_repo(url, &repo, &installed))
+    }
+
+    /// A Mihon repository through the host (`repo` resolves index_v2 and follows redirects).
+    pub async fn mihon_repo(&self, url: &str) -> Result<ServerRepo, BridgeError> {
+        let repo = self.call("repo", json!({ "url": url })).await?;
+        let installed = self.call("installed", json!({})).await?;
+        Ok(mihon_repo(url, &repo, &installed))
+    }
+
+    /// Installs or updates `pkg` from the repository at `url`. Returns the extension's icon address, when it has one.
+    pub async fn host_install(&self, url: &str, pkg: &str) -> Result<Option<String>, BridgeError> {
+        let repo = self.call("repo", json!({ "url": url })).await?;
+        let args = aniyomi_install_args(&repo, pkg)
+            .ok_or_else(|| BridgeError::Server("That extension isn't in the repository any more.".into()))?;
+        let icon = repo
+            .get("extensions")
+            .and_then(Value::as_array)
+            .and_then(|l| l.iter().find(|e| e.get("pkg").and_then(Value::as_str) == Some(pkg)))
+            .and_then(|e| s(e, "iconUrl"));
+        self.call("install", args).await?;
+        Ok(icon)
+    }
+
+    pub async fn aniyomi_install(&self, url: &str, pkg: &str) -> Result<(), BridgeError> {
+        self.host_install(url, pkg).await.map(|_| ())
+    }
+
+    pub async fn host_uninstall(&self, pkg: &str) -> Result<(), BridgeError> {
+        self.call("uninstall", json!({ "pkgName": pkg })).await?;
+        Ok(())
+    }
+
+    pub async fn aniyomi_uninstall(&self, pkg: &str) -> Result<(), BridgeError> {
+        self.host_uninstall(pkg).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const REPOS: &str = r#"[{"url":"https://repo.example.org/repo.json","name":"Example repo","description":"",
+      "extensions":[
+        {"internalName":"ExampleProvider","name":"Example","version":3,"installedVersion":2,"tvTypes":["Movie"],
+         "language":"en","iconUrl":null,"description":"Made up","status":1,"hasSettings":false,"error":null},
+        {"internalName":"Other","name":"","version":1,"installedVersion":null,"tvTypes":[],"status":0},
+        {"internalName":"Done","name":"Done","version":4,"installedVersion":4,"tvTypes":["Anime"],"status":1,
+         "error":"needs Android resources"}]}]"#;
+
+    #[test]
+    fn reads_the_repository_list() {
+        let repos = parse_repos(REPOS.as_bytes()).unwrap();
+        assert_eq!(repos.len(), 1);
+        let r = &repos[0];
+        assert_eq!(
+            (r.family.as_str(), r.name.as_str(), r.description.as_deref()),
+            ("cloudstream", "Example repo", None)
+        );
+        let e = &r.extensions;
+        assert!(e[0].installed && e[0].has_update && !e[0].down);
+        assert_eq!((e[0].version.as_str(), e[0].language.as_deref()), ("3", Some("en")));
+        assert!(!e[1].installed && !e[1].has_update && e[1].down);
+        assert_eq!(e[1].name, "Other");
+        assert!(e[2].installed && !e[2].has_update);
+        assert_eq!(e[2].error.as_deref(), Some("needs Android resources"));
+    }
+
+    #[test]
+    fn an_unreadable_answer_is_an_error() {
+        assert!(matches!(parse_repos(b"<html>"), Err(BridgeError::Unreadable(_))));
+    }
+
+    #[test]
+    fn error_bodies_have_their_message() {
+        assert_eq!(
+            error_message(br#"{"error":"unknown repository"}"#).as_deref(),
+            Some("unknown repository")
+        );
+        assert_eq!(
+            error_message(br#"{"error":{"code":"untrusted","message":"signer is not trusted"}}"#).as_deref(),
+            Some("signer is not trusted")
+        );
+        assert_eq!(error_message(b"nope"), None);
+        assert_eq!(
+            parse_call(br#"{"error":{"code":"x","message":"bad"}}"#),
+            Err(BridgeError::Server("bad".into()))
+        );
+        assert_eq!(parse_call(br#"{"result":[1]}"#).unwrap(), json!([1]));
+    }
+
+    fn aniyomi_body() -> Value {
+        json!({
+          "store": {"name": "Anime store", "signingKey": "ab12", "website": "https://store.example.org"},
+          "extensions": [
+            {"name": "Aniyomi: One", "pkg": "eu.kanade.tachiyomi.animeextension.en.one", "family": "anime",
+             "apkUrl": "https://store.example.org/one.apk", "versionCode": 5, "versionName": "14.5", "lang": "en"},
+            {"name": "Tachiyomi: Manga", "pkg": "eu.kanade.tachiyomi.extension.en.m", "family": "manga",
+             "apkUrl": "https://store.example.org/m.apk", "versionCode": 1, "versionName": "1.4.1", "lang": "en"},
+            {"name": "Aniyomi: Two", "pkg": "eu.kanade.tachiyomi.animeextension.all.two", "family": "anime",
+             "apkUrl": "https://store.example.org/two.apk", "versionCode": 2, "versionName": "14.2", "lang": "all"}]
+        })
+    }
+
+    #[test]
+    fn aniyomi_lists_anime_with_install_state() {
+        let installed = json!([{"pkgName": "eu.kanade.tachiyomi.animeextension.en.one", "versionCode": 4}]);
+        let r = aniyomi_repo("https://store.example.org/index.min.json", &aniyomi_body(), &installed);
+        assert_eq!((r.family.as_str(), r.name.as_str()), ("aniyomi", "Anime store"));
+        assert_eq!(r.extensions.len(), 2);
+        assert!(r.extensions[0].installed && r.extensions[0].has_update);
+        assert_eq!(r.extensions[0].version, "14.5");
+        assert!(!r.extensions[1].installed);
+    }
+
+    #[test]
+    fn aniyomi_installs_trust_the_repositorys_key() {
+        let args = aniyomi_install_args(&aniyomi_body(), "eu.kanade.tachiyomi.animeextension.all.two").unwrap();
+        assert_eq!(args["apkUrl"], "https://store.example.org/two.apk");
+        assert_eq!(args["signingKeys"], json!(["ab12"]));
+        assert_eq!(aniyomi_install_args(&aniyomi_body(), "nope"), None);
+    }
+
+    #[test]
+    fn mihon_lists_manga_and_marks_unsupported_libraries() {
+        let repo = json!({
+          "store": {"name": "Manga store", "signingKey": "ab12"},
+          "extensions": [
+            {"name": "Tachiyomi: One", "pkg": "eu.kanade.tachiyomi.extension.en.one", "family": "manga",
+             "apkUrl": "https://s.example.org/one.apk", "versionCode": 5, "versionName": "1.4.5", "lang": "en",
+             "libVersion": 1.4, "iconUrl": "https://s.example.org/one.png"},
+            {"name": "Tachiyomi: Old", "pkg": "eu.kanade.tachiyomi.extension.en.old", "family": "manga",
+             "apkUrl": "https://s.example.org/old.apk", "versionCode": 1, "versionName": "1.2.1", "lang": "en",
+             "libVersion": 1.2},
+            {"name": "Aniyomi: A", "pkg": "eu.kanade.tachiyomi.animeextension.en.a", "family": "anime",
+             "apkUrl": "https://s.example.org/a.apk", "versionCode": 1, "versionName": "14.1", "lang": "en"}]
+        });
+        let installed = json!([{"pkgName": "eu.kanade.tachiyomi.extension.en.one", "versionCode": 4}]);
+        let r = mihon_repo("https://s.example.org/index.pb", &repo, &installed);
+        assert_eq!((r.family.as_str(), r.name.as_str()), ("mihon", "Manga store"));
+        assert_eq!(r.extensions.len(), 2);
+        assert!(r.extensions[0].installed && r.extensions[0].has_update && r.extensions[0].error.is_none());
+        assert_eq!(
+            r.extensions[0].icon_url.as_deref(),
+            Some("https://s.example.org/one.png")
+        );
+        assert!(r.extensions[1].error.as_deref().unwrap().contains("1.2"));
+    }
+
+    #[test]
+    fn urls_in_a_query_are_encoded() {
+        assert_eq!(encode("https://a.b/c?d=e"), "https%3A%2F%2Fa.b%2Fc%3Fd%3De");
+    }
+}

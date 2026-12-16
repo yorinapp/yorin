@@ -171,6 +171,32 @@ pub fn last_seen(conn: &Connection, media_id: i64) -> Result<Option<i64>> {
     )?)
 }
 
+/// A stored title (in the library or not) with this external id, the first by row id.
+pub fn media_by_external(conn: &Connection, provider: &str, value: &str) -> Result<Option<MediaRow>> {
+    Ok(conn
+        .query_row(
+            &format!(
+                "SELECT {MEDIA_COLS} FROM media WHERE _id IN \
+                 (SELECT media_id FROM media_external_id WHERE provider = ? AND value = ?) ORDER BY _id LIMIT 1"
+            ),
+            params![provider, value],
+            media_row,
+        )
+        .optional()?)
+}
+
+/// When each of these episodes was last watched (epoch ms); episodes never watched are left out.
+pub fn episodes_last_seen(conn: &Connection, episode_ids: &[i64]) -> Result<Vec<(i64, i64)>> {
+    let mut stmt = conn.prepare("SELECT last_seen FROM media_history WHERE episode_id = ?")?;
+    let mut out = vec![];
+    for id in episode_ids {
+        if let Some(t) = stmt.query_row([id], |r| r.get::<_, i64>(0)).optional()? {
+            out.push((*id, t));
+        }
+    }
+    Ok(out)
+}
+
 pub fn media_by_url(conn: &Connection, source_id: i64, url: &str) -> Result<Option<MediaRow>> {
     Ok(conn
         .query_row(
@@ -499,7 +525,18 @@ pub fn record_progress(
     duration_ms: i64,
     seen: bool,
 ) -> Result<()> {
-    let now = now_ms();
+    record_progress_at(conn, episode_id, position_ms, duration_ms, seen, now_ms())
+}
+
+/// [`record_progress`] with the moment it was watched (an import brings the time it had elsewhere).
+pub fn record_progress_at(
+    conn: &Connection,
+    episode_id: i64,
+    position_ms: i64,
+    duration_ms: i64,
+    seen: bool,
+    now: i64,
+) -> Result<()> {
     conn.execute(
         "UPDATE media_episode SET position_ms = ?, duration_ms = CASE WHEN ? > 0 THEN ? ELSE duration_ms END, \
          seen = CASE WHEN ? THEN 1 ELSE seen END WHERE _id = ?",

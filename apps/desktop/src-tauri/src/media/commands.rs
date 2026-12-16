@@ -918,45 +918,49 @@ pub async fn stremio_preview(state: St<'_>, link: String) -> Result<StremioPrevi
 #[specta::specta]
 pub async fn stremio_install(state: St<'_>, link: String) -> Result<StremioAddon, AppError> {
     let (url, m) = fetch_manifest(&state, &link).await?;
-    let secret = addons::is_secret(&url, m.configurable);
-    let key = if secret {
-        let key = addons::placeholder_key(&url);
-        state.secrets.set(&format!("stremio/{key}"), Some(&url));
-        key
-    } else {
-        url.clone()
-    };
-    {
-        let conn = state.conn();
-        let rows = db::addons(&conn)?;
-        // Same manifest id: replace it in place, keeping position and switch (a reconfigured URL).
-        let previous = rows
-            .iter()
-            .find(|r| yorin_stremio::Manifest::parse_str(&r.manifest_json).is_some_and(|x| x.id == m.id));
-        let (position, enabled) = previous
-            .map(|p| (p.position, p.enabled))
-            .unwrap_or((rows.iter().map(|r| r.position + 1).max().unwrap_or(0), true));
-        if let Some(p) = previous {
-            if p.transport_url != key {
-                db::remove_addon(&conn, &p.transport_url)?;
-            }
-        }
-        db::save_addon(
-            &conn,
-            &db::AddonRow {
-                transport_url: key.clone(),
-                manifest_json: m.raw.clone(),
-                position,
-                enabled,
-                added_at: yorin_db::manga::now_ms(),
-            },
-        )?;
-    }
+    let key = install_addon(&state, &url, &m)?;
     stremio_addons(state)
         .await?
         .into_iter()
         .find(|a| a.key == key)
         .ok_or_else(|| AppError::NotFound("add-on".into()))
+}
+
+/// Stores an add-on as a pasted manifest link is: a configured URL goes to the secret store and the database gets
+/// its placeholder; the same manifest id is replaced in place (position and switch kept). Returns the row's key.
+pub(crate) fn install_addon(state: &MediaState, url: &str, m: &yorin_stremio::Manifest) -> Result<String, AppError> {
+    let secret = addons::is_secret(url, m.configurable);
+    let key = if secret {
+        let key = addons::placeholder_key(url);
+        state.secrets.set(&format!("stremio/{key}"), Some(url));
+        key
+    } else {
+        url.to_string()
+    };
+    let conn = state.conn();
+    let rows = db::addons(&conn)?;
+    let previous = rows
+        .iter()
+        .find(|r| yorin_stremio::Manifest::parse_str(&r.manifest_json).is_some_and(|x| x.id == m.id));
+    let (position, enabled) = previous
+        .map(|p| (p.position, p.enabled))
+        .unwrap_or((rows.iter().map(|r| r.position + 1).max().unwrap_or(0), true));
+    if let Some(p) = previous {
+        if p.transport_url != key {
+            db::remove_addon(&conn, &p.transport_url)?;
+        }
+    }
+    db::save_addon(
+        &conn,
+        &db::AddonRow {
+            transport_url: key.clone(),
+            manifest_json: m.raw.clone(),
+            position,
+            enabled,
+            added_at: yorin_db::manga::now_ms(),
+        },
+    )?;
+    Ok(key)
 }
 
 #[tauri::command]

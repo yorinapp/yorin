@@ -119,6 +119,10 @@ final class SourceInstallQueue {
                     }
                 }
             }
+        case let .local(entry, repository):
+            guard let record = app.localExtensions.repository(repository) else { return }
+            try await app.localExtensions.install(entry, from: record)
+            await app.media.refresh()
         case let .media(entry):
             try await app.media.manager.install(entry)
         case let .novel(entry):

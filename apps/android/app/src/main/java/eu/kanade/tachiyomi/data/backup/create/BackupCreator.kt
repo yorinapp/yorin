@@ -9,6 +9,7 @@ import dev.zacsweers.metro.AssistedInject
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.backup.BackupFileValidator
 import eu.kanade.tachiyomi.data.backup.BackupWriter
+import eu.kanade.tachiyomi.data.backup.CloudStreamBackup
 import eu.kanade.tachiyomi.data.backup.MangaRepoBackup
 import eu.kanade.tachiyomi.data.backup.create.creators.AnimeBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.CategoriesBackupCreator
@@ -20,6 +21,7 @@ import eu.kanade.tachiyomi.data.backup.create.creators.QueueBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.SourcesBackupCreator
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
+import eu.kanade.tachiyomi.data.backup.models.BackupCloudStreamRepo
 import eu.kanade.tachiyomi.data.backup.models.BackupExtensionStore
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupMangaRepo
@@ -33,6 +35,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.protobuf.ProtoBuf
 import logcat.LogPriority
 import mihon.feature.jssources.JsExtensionManager
+import mihon.feature.media.cloudstream.CloudStreamCompanion
 import okio.buffer
 import okio.gzip
 import okio.sink
@@ -67,6 +70,7 @@ class BackupCreator(
     private val novelBackupCreator: NovelBackupCreator,
     private val queueBackupCreator: QueueBackupCreator,
     private val jsExtensionManager: JsExtensionManager,
+    private val cloudStreamCompanion: CloudStreamCompanion,
 ) {
     @AssistedFactory
     fun interface Factory {
@@ -135,6 +139,7 @@ class BackupCreator(
                             backupExtensionStores = backupExtensionStores(options),
                             backupSourcePreferences = backupSourcePreferences(options),
                             backupQueue = if (options.libraryEntries) queueBackupCreator() else emptyList(),
+                            backupCloudStreamRepos = backupCloudStreamRepos(options),
                         ).apply {
                             if (options.media) animeBackupCreator.fillMetadata(this, animeSourceIds, options)
                             novelBackupCreator.fillMetadata(this, novelSourceIds, options)
@@ -188,6 +193,11 @@ class BackupCreator(
         if (!options.extensionStores) return emptyList()
 
         return extensionStoresBackupCreator()
+    }
+
+    private suspend fun backupCloudStreamRepos(options: BackupOptions): List<BackupCloudStreamRepo> {
+        if (!options.extensionStores) return emptyList()
+        return CloudStreamBackup.toBackup(cloudStreamCompanion.savedRepositories())
     }
 
     /** Yorin JS repos in `ShioriExtras.mangaRepos`, with the extension repos (Mihon's are in 106). */

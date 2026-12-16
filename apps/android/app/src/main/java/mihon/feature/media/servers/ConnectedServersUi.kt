@@ -18,6 +18,11 @@ import mihon.feature.media.jellyfin.ui.MediaServerScreen
 import mihon.feature.media.jellyfin.ui.SERVER_KIND_SUWAYOMI
 import mihon.feature.media.shares.ui.ShareFolderScreen
 import mihon.feature.suwayomi.ui.SuwayomiServerScreen
+import mihon.feature.yorinserver.YorinServerRecord
+import mihon.feature.yorinserver.ui.YorinServerConnectScreen
+import mihon.feature.yorinserver.ui.YorinServerDemo
+import mihon.feature.yorinserver.ui.YorinServerScreen
+import mihon.feature.yorinserver.ui.YorinServerTvDialog
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Add
 import mihon.icons.materialsymbols.rounded.Dns
@@ -29,6 +34,7 @@ import tachiyomi.presentation.core.components.GroupedRow
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.GroupedSection
 import tachiyomi.presentation.core.theme.IosColors
+import tachiyomi.presentation.core.util.LocalIsTv
 
 /** The connected servers for [scope]; nothing when there are none. */
 @Composable
@@ -47,15 +53,35 @@ fun rememberServerEntries(scope: ServerScope): List<ServerEntry> {
 @Composable
 fun ConnectedServersSection(scope: ServerScope, modifier: Modifier = Modifier) {
     val entries = rememberServerEntries(scope)
+    val context = LocalContext.current
+    val yorin by context.appGraph.yorinServers.servers.collectAsState()
     var adding by rememberSaveable { mutableStateOf(false) }
+    var addingYorin by remember { mutableStateOf(false) }
     val connectRow = scope == ServerScope.MANGA
-    if (entries.isEmpty() && !connectRow) return
-    Box(modifier) { Rows(entries, connectRow, onConnect = { adding = true }) }
+    if (entries.isEmpty() && yorin.isEmpty() && !connectRow) return
+    val tv = LocalIsTv.current || remember { YorinServerDemo.forcesTv(context) }
+    val navigator = LocalNavigator.currentOrThrow
+    Box(modifier) {
+        Rows(
+            entries,
+            yorin,
+            connectRow,
+            onConnect = { adding = true },
+            onConnectYorin = { if (tv) addingYorin = true else navigator.push(YorinServerConnectScreen) },
+        )
+    }
     if (adding) AddServerSheet(onDismissRequest = { adding = false }, startKind = SERVER_KIND_SUWAYOMI)
+    if (addingYorin) YorinServerTvDialog(onClose = { addingYorin = false }, onOpen = navigator::push)
 }
 
 @Composable
-private fun Rows(entries: List<ServerEntry>, connectRow: Boolean, onConnect: () -> Unit) {
+private fun Rows(
+    entries: List<ServerEntry>,
+    yorin: List<YorinServerRecord>,
+    connectRow: Boolean,
+    onConnect: () -> Unit,
+    onConnectYorin: () -> Unit,
+) {
     val navigator = LocalNavigator.currentOrThrow
     GroupedSection(header = stringResource(MR.strings.library_your_servers)) {
         entries.forEachIndexed { index, entry ->
@@ -72,14 +98,38 @@ private fun Rows(entries: List<ServerEntry>, connectRow: Boolean, onConnect: () 
                 onClick = { navigator.push(entry.screen()) },
             )
         }
+        yorin.forEachIndexed { index, server ->
+            if (entries.isNotEmpty() || index > 0) GroupedDivider()
+            GroupedRow(
+                title = server.name,
+                subtitle = server.subtitle,
+                icon = MaterialSymbols.Rounded.Dns,
+                iconColor = IosColors.Teal,
+                onClick = { navigator.push(YorinServerScreen(server.serverId)) },
+            )
+        }
         if (connectRow) {
-            if (entries.isNotEmpty()) GroupedDivider()
+            if (entries.isNotEmpty() || yorin.isNotEmpty()) GroupedDivider()
             GroupedRow(
                 title = stringResource(MR.strings.suwayomi_connect),
-                subtitle = stringResource(MR.strings.suwayomi_connect_hint).takeIf { entries.isEmpty() },
+                subtitle = stringResource(MR.strings.suwayomi_connect_hint).takeIf {
+                    entries.isEmpty() &&
+                        yorin.isEmpty()
+                },
                 icon = MaterialSymbols.Rounded.Add,
                 chevron = false,
                 onClick = onConnect,
+            )
+            GroupedDivider()
+            GroupedRow(
+                title = stringResource(MR.strings.yorin_server_connect),
+                subtitle = stringResource(MR.strings.yorin_server_connect_hint).takeIf {
+                    entries.isEmpty() &&
+                        yorin.isEmpty()
+                },
+                icon = MaterialSymbols.Rounded.Add,
+                chevron = false,
+                onClick = onConnectYorin,
             )
         }
     }

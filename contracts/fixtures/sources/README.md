@@ -6,20 +6,29 @@ MangaKit (`SourcesFixtureTests`), and later the desktop crates and the Kotlin te
 
 ## `detect-cases.json`: `detectLink(url, fetched?) -> kind`
 
-`{ name, url, fetched?, expect }`. `fetched` is what the link answered, as text (JSON or XML); absent means the
-address alone decides. The body wins over the address. `expect` is one of:
+`{ name, url, fetched?, expect, apk? }`. `fetched` is what the link answered, as text (JSON or XML); absent means
+the address alone decides. The body wins over the address. `expect` is one of:
 
 `mangaRepo`, `aidokuList`, `mediaRepo`, `novelRepo`, `nuvioRepo`, `skystreamRepo`, `stremioAddon`,
 `jellyfinServer`, `opdsServer`, `suwayomiServer`, `unsupported` (Aniyomi or Mihon extensions), `unknown`.
 
+`apk` is on every `unsupported` case: `mihon` (manga extensions: Android runs them, desktop and iOS through Yorin
+Server or a Suwayomi server) or `aniyomi` (anime extensions). A link is `aniyomi` only by Aniyomi's own signs: a
+code-hosting repository named after Aniyomi (the second path part contains `aniyomi`), or an anime extension
+package in the body (`animeextension` in a `pkg` or `packageName`). Everything else `unsupported` is `mihon`, in
+particular `index.pb` and a `repo.json` with `index_v2`: since Mihon 0.20.1 that is Mihon's protobuf store index
+(`contracts/fixtures/extension-host/README.md`, "The index_v2 schema"). A reader that has the bytes of a gzipped
+`index.pb` may look inside for anime packages too.
+
 Rules, in order:
 1. `stremio://` is an add-on; `cloudstreamrepo:` is a SkyStream repo; anything that is not an http(s) link with a
    host is `unknown`.
-2. An Aniyomi address (`index.pb`, or a repository named after Aniyomi) is `unsupported`.
+2. An APK repository address (`index.pb`, or a repository named after Aniyomi) is `unsupported`.
 3. With a body: XML with an Atom `feed` and OPDS is `opdsServer`. A JSON array is `unsupported` (`pkg` and `apk`),
    `mediaRepo` (`kind: "media"`), `mangaRepo` (`pkg` and `file`), `skystreamRepo` (`internalName`, `packageName`
    or `apiVersion`), or `novelRepo` (`id`, `url` and `site`). A JSON object is `nuvioRepo` (`scrapers`),
-   `skystreamRepo` (`pluginLists`), `aidokuList` (`sources` with `downloadURL`; an empty `sources` too) or
+   `unsupported` (a Mihon `repo.json`: `index_v2`, or `meta` with `signingKeyFingerprint`; a store index:
+   `signingKey` with `extensionList` or `extensionListUrl`), `skystreamRepo` (`pluginLists`), `aidokuList` (`sources` with `downloadURL`; an empty `sources` too) or
    `mediaRepo` (`sources` with a script address), `stremioAddon` (`id`, `version`, `name` and `resources` or
    `catalogs`), `jellyfinServer` (`ProductName` Jellyfin or Emby, or `ServerName`, `Id` and `Version`),
    `opdsServer` (`publications`, `navigation`, or `metadata` and `links`) or `suwayomiServer` (`name` says

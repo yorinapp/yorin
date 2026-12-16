@@ -270,3 +270,13 @@ pub fn extensions(data: &Value, base: &str) -> Vec<Extension> {
     });
     out
 }
+
+/// `settings.extensionRepos` (a query) or `setSettings.settings.extensionRepos` (the mutation's answer).
+pub fn extension_repos(data: &Value) -> Vec<String> {
+    let list = data
+        .pointer("/settings/extensionRepos")
+        .or_else(|| data.pointer("/setSettings/settings/extensionRepos"));
+    list.and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+        .unwrap_or_default()
+}

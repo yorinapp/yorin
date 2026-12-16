@@ -322,6 +322,17 @@ gradient with the title's initials (or the kind's icon; manga in the theme accen
 movies `#E5B045`) sits under the image, which fades in once decoded and is dropped when it fails, so a 404 or a refused
 hotlink never shows a broken-image icon. Remote images load through `yorin://img?u=…` (Rust fetches and caches them,
 so the CSP needs no remote hosts); bodies that aren't images are refused instead of cached.
+- **Import from Stremio** (Settings › Tracking, `docs/stremio-import.md`): `crates/yorin-stremio/src/import` holds the
+  pure rules (library items, the watched bitfield, merging, the add-on plan), passed against
+  `contracts/fixtures/stremio-import` by `tests/stremio_import.rs`, and the account client behind
+  `StremioAccountApi` (link code polled every 2 s for 10 minutes, `getUser`, `datastoreGet`/`datastoreMeta`,
+  `addonCollectionGet`, `logout`). `src-tauri/src/media/stremio_import.rs` runs the flow as a small state machine the
+  webview only shows (`stremio-import-changed`), writes into the media tables like the tracker import (new titles
+  stay out of every category, Kitsu anime go to the library only, history-only titles get progress only) and adds
+  add-ons through the pasted-link path. The session key is in the OS keychain (`stremio-import/authKey`); the email
+  and what the last import reached are `desktop_media_setting` rows, so none of it is in a backup. Debug builds:
+  `YORIN_STREMIO_FAKE=1` swaps in a fake Stremio (the fixtures' synthetic library); in the browser the mock stops at a
+  step with `?mockStremio=link|preview|progress|result|failed`.
 
 ## Mini player and pop-out
 
@@ -468,6 +479,63 @@ YORIN_ACCOUNT_URL=https://<ref>.supabase.co YORIN_ACCOUNT_KEY=sb_publishable_…
 
 Release builds (`.github/workflows/desktop-release.yml`) take them from the repository variables
 `YORIN_ACCOUNT_URL` / `YORIN_ACCOUNT_KEY` (`gh variable set …`); in `yorinapp/yorin` a release without them fails.
+
+## Yorin server (built in)
+
+Settings › Yorin server (`docs/yorin-server.md`, boards in `docs/design/yorin-server/`) runs Mihon and CloudStream
+extensions on this computer for Yorin here and on other devices. The server is a separate GPL program in its own
+repository (`yorinapp/yorin-server`); this app only downloads it, starts it and talks HTTP to it.
+
+- **Host** (`crates/yorin-server-host`): the release `manifest.json` (`{ version, suwayomiBytes?, assets: [{ os, arch,
+  url, sha256, size }] }`, relative URLs resolve against the manifest), download with progress, SHA-256 check, unpack
+  (zip or tar.gz, no path may leave the folder) into `<app data>/yorin-server/versions/<version>`, and the child
+  process: ready when `GET /yorin.json` answers, status polled every 2 s, restarted with a growing delay (1, 2, 4 … 30 s,
+  five tries) when it dies, SIGTERM then kill on stop (`taskkill /T` on Windows) so the server can stop Suwayomi.
+  A checksum that fails deletes the download and installs nothing; a port that is taken fails at once with the
+  plain "Port 4610 is used by another app" line.
+- **Where it comes from:** `YORIN_SERVER_MANIFEST` (a URL, a `file://` URL or a path; development) or the built-in
+  release URL. Installed once; a newer version in the manifest updates it, an unreachable manifest keeps the installed one.
+- **Settings** (port 4610, "This computer only" binds 127.0.0.1 / "Share on my network" binds 0.0.0.0, the engines) are
+  desktop settings in `<app data>/yorin-server/host.json`. The server's own extension host (`mihon` engine) always runs:
+  Mihon manga and Aniyomi anime extensions go through it. Suwayomi is an optional extra engine (`mihon: true` in
+  `host.json`, off by default, "Suwayomi (optional)" in Settings).
+- **Access key:** made by the server (`server.json` in its data folder, owner-readable), copied into the OS keychain
+  (account `yorin-server/token`), never sent to the webview except inside the pairing QR code (`yorin://server?url=…&token=…`)
+  that "Share on my network" shows; the screen shows a short fingerprint of it. "Reset access key" restarts the server
+  with `--reset-token`.
+- **The app uses its own server** (`src-tauri/src/yorin_server.rs`): Mihon sources through the extension host (below),
+  Suwayomi, when switched on, through `crates/yorin-suwayomi` at
+  `http://127.0.0.1:<port>/<token>/suwayomi` (the base lives in memory only, the stored record keeps a stand-in address
+  and a stable id from the server's own id; it has no server page of its own), and every CloudStream extension from `GET /<token>/addons` as a Stremio
+  add-on (configured URLs in the keychain; add-ons the server stops listing are removed). Its origin is trusted
+  while it runs, so the add-ons go through the client for servers the user runs, not the source guard.
+- **Mihon through the extension host** (`docs/yorin-server.md` Decisions 5; `crates/yorin-server-host/src/mihon.rs`,
+  `src-tauri/src/manga/mihon.rs`): a pasted Mihon link (`index.pb` index_v2, `repo.json` with `index_v2`,
+  `index.min.json`) is added with "Add to Yorin server": the host's `repo` call resolves it (formats, redirects), it is
+  stored in `repos.json` with family `mihon`, and the page `/yorin-server/repo?family=mihon&url=` lists Updates,
+  Installed and Available with Install, Update and Remove (an extension built for a library the host doesn't run,
+  other than 1.4 and 1.6, has the "Not supported" badge and no Install). Installing reads the host's manga sources
+  (`installed`) into a stored list (`desktop_media_setting`, no secrets), so the sources are manga sources like any
+  other: Browse, search with the host's filters (the same JSON the filter sheet draws), details, chapters, the
+  reader, the library, library updates and downloads. Source ids are the extensions' own (as on Android). Covers and
+  pages are fetched by the host's `image` call (the extension's headers and Referer) and reach the webview through
+  `yorin://` (`manga/protocol.rs`), cached like others. With the server off the sources stay (titles keep their
+  source) and calls say it is off. Run it against a real server:
+  `YORIN_REAL_BASE=http://127.0.0.1:<port>/<token> YORIN_REAL_MIHON_REPO=<example index.min.json> cargo test -p yorin-server-host --test real_bridge mihon_example -- --ignored --nocapture`
+  and `cargo test -p yorin-desktop mihon::real -- --ignored` (the app's own dispatch).
+- **CloudStream and Aniyomi repositories** (`crates/yorin-server-host/src/bridge.rs`, `src/lib/yorinserver/repoLink.ts`):
+  the Add dialog classifies a pasted link by the shared rules (`contracts/fixtures/yorin-server/repo-links.json`; Aniyomi
+  by `apkFamily`) and offers "Add to Yorin server" (server on), "Turn on Yorin server" (off) and only without any server
+  the old "can't run them" line. CloudStream repositories are kept by the server (Bridge v1 `repos`); Aniyomi and Mihon ones (the
+  host's `repo` only reads) are kept in `<app data>/yorin-server/repos.json` (`{url, family}`; no family is Aniyomi). The page `/yorin-server/repo?family=&url=`
+  lists the extensions with Install, Update and Remove; the repositories also sit in Sources (Repos, "Yorin server" badge)
+  and Settings › Yorin server has the summary and "Add repository". After install or remove the add-ons are synced at
+  once (`refresh_addons`) and `media-changed` fires. The server's own extension host (`mihon` engine) is always started
+  so Mihon and Aniyomi extensions run (listed after the CloudStream ones in `GET addons`). A real run:
+  `YORIN_REAL_BASE=http://127.0.0.1:<port>/<token> YORIN_REAL_REPO=<example repo.json> cargo test -p yorin-server-host --test real_bridge -- --ignored`.
+- **Browser mock:** `?yorinServer=off|running|shared|failed|downloading` starts the Settings page in that state.
+- **Tests:** `cargo test -p yorin-server-host` (manifest, download and verify, unpack, a fake server script for the
+  process lifecycle), `cargo test -p yorin-suwayomi`, `src/lib/yorinserver/*.test.ts`.
 
 ## Releases
 

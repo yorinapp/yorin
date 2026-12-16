@@ -12,8 +12,8 @@ export type RepoField = 'manga' | 'media' | 'plugins';
 export type RepoLinkKind = 'aniyomi' | 'mihon' | 'unusable';
 
 /**
- * What the address alone shows, before anything is fetched: an Aniyomi repository (an `index.pb` index, or a
- * code-hosting repository named after Aniyomi). Null when the link has to be fetched to tell.
+ * What the address alone shows, before anything is fetched: a code-hosting repository named after Aniyomi, or Mihon's
+ * store index `index.pb` (`index_v2`, since Mihon 0.20.1). Null when the link has to be fetched to tell.
  */
 export function repoLinkKind(link: string): RepoLinkKind | null {
   let path: string;
@@ -22,9 +22,9 @@ export function repoLinkKind(link: string): RepoLinkKind | null {
   } catch {
     return null;
   }
-  if (path.endsWith('/index.pb')) return 'aniyomi';
   const parts = path.split('/').filter(Boolean);
   if (parts[1]?.includes('aniyomi')) return 'aniyomi';
+  if (path.endsWith('/index.pb')) return 'mihon';
   return null;
 }
 
@@ -53,7 +53,7 @@ export function repoLinkMessage(kind: RepoLinkKind, field: RepoField): string {
     case 'aniyomi':
       return "This is an Aniyomi anime extension repository. Yorin can't run Aniyomi extensions. For anime, add Stremio add-ons or plugins in Sources.";
     case 'mihon':
-      return 'This is a Mihon manga extension repository. Mihon extensions are Android apps: on this computer they run through a Suwayomi server. Connect one under Sources.';
+      return 'This is a Mihon manga extension repository. Mihon extensions are Android apps: on this computer they run in the Yorin server (Suwayomi inside it). Turn it on in Settings › Yorin server, then add the link again.';
     case 'unusable':
       return `This link isn't a repository Yorin can use. ${HINTS[field]}`;
   }

@@ -111,6 +111,9 @@ impl ExtensionAction {
 pub struct SuwayomiClient {
     http: Arc<dyn Http>,
     pub base: String,
+    /// The base that goes into the URLs handed out (covers, pages, icons) when it must differ from `base`: Yorin
+    /// server's token is part of `base` and never leaves the core.
+    shown_base: Option<String>,
     user: String,
     password: String,
 }
@@ -119,7 +122,7 @@ impl std::fmt::Debug for SuwayomiClient {
     // Never prints the password.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SuwayomiClient")
-            .field("base", &self.base)
+            .field("base", &self.shown())
             .field("user", &self.user)
             .finish_non_exhaustive()
     }
@@ -135,9 +138,20 @@ impl SuwayomiClient {
         Self {
             http,
             base: base.into(),
+            shown_base: None,
             user: user.into(),
             password: password.into(),
         }
+    }
+
+    /// URLs in answers are made absolute on `shown` instead of the base (see `shown_base`).
+    pub fn with_shown_base(mut self, shown: impl Into<String>) -> Self {
+        self.shown_base = Some(shown.into());
+        self
+    }
+
+    fn shown(&self) -> &str {
+        self.shown_base.as_deref().unwrap_or(&self.base)
     }
 
     /// The auth header for every request, images included (empty without a user name).
@@ -195,13 +209,13 @@ impl SuwayomiClient {
             "query": query.filter(|q| !q.is_empty()),
         });
         let data = self.post(&queries::fetch_source_manga(), variables, TIMEOUT).await?;
-        Ok(models::browse(&data, &self.base))
+        Ok(models::browse(&data, self.shown()))
     }
 
     /// One manga's details (`id` = the manga's `url`).
     pub async fn manga(&self, id: i64) -> Result<Manga, SuwayomiError> {
         let data = self.post(&queries::fetch_manga(), json!({ "id": id }), TIMEOUT).await?;
-        models::manga_details(&data, &self.base).ok_or(SuwayomiError::NotSuwayomi)
+        models::manga_details(&data, self.shown()).ok_or(SuwayomiError::NotSuwayomi)
     }
 
     /// A manga's chapters, newest first.
@@ -221,7 +235,7 @@ impl SuwayomiClient {
                 TIMEOUT,
             )
             .await?;
-        Ok(models::pages(&data, &self.base))
+        Ok(models::pages(&data, self.shown()))
     }
 
     /// The server's extensions; `refresh` re-reads its repositories first.
@@ -232,7 +246,7 @@ impl SuwayomiClient {
         } else {
             self.post(&queries::extensions(), json!({}), TIMEOUT).await?
         };
-        Ok(models::extensions(&data, &self.base))
+        Ok(models::extensions(&data, self.shown()))
     }
 
     /// Installs, updates or removes an extension on the server.
@@ -247,5 +261,25 @@ impl SuwayomiClient {
         self.post(queries::UPDATE_EXTENSION, variables, EXTENSION_TIMEOUT)
             .await?;
         Ok(())
+    }
+
+    /// The extension repositories the server reads.
+    pub async fn extension_repos(&self) -> Result<Vec<String>, SuwayomiError> {
+        let data = self.post(queries::EXTENSION_REPOS, json!({}), TIMEOUT).await?;
+        Ok(models::extension_repos(&data))
+    }
+
+    /// Adds a repository link (kept once), then returns the server's list. The server fetches the repository's
+    /// extension list when asked to (`extensions(true)`).
+    pub async fn add_extension_repo(&self, url: &str) -> Result<Vec<String>, SuwayomiError> {
+        let mut repos = self.extension_repos().await?;
+        let url = url.trim();
+        if !repos.iter().any(|r| r == url) {
+            repos.push(url.to_string());
+        }
+        let data = self
+            .post(queries::SET_EXTENSION_REPOS, json!({ "repos": repos }), TIMEOUT)
+            .await?;
+        Ok(models::extension_repos(&data))
     }
 }

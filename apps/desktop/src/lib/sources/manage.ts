@@ -21,7 +21,8 @@ export type ItemType = 'repo' | 'source' | 'addon' | 'server';
  * and sources; `plugin` is a Nuvio / SkyStream plugin repository; servers are `suwayomi` (manga sources from
  * Android extensions), `jellyfin` (Jellyfin and Emby) or `share` (a WebDAV shared folder).
  */
-export type Domain = 'manga' | 'media' | 'plugin' | 'suwayomi' | 'jellyfin' | 'share' | 'novel' | 'opds';
+export type Domain =
+  'manga' | 'media' | 'plugin' | 'serverRepo' | 'suwayomi' | 'jellyfin' | 'share' | 'novel' | 'opds';
 
 /** One removable row: a repository, an installed source, a Stremio add-on or a server. */
 export interface ManageItem {
@@ -79,6 +80,19 @@ export function pluginRepoItem(r: PluginRepo): ManageItem {
     id: r.url,
     name: r.name,
     repoUrl: r.url,
+  };
+}
+
+/** A repository the Yorin server runs (CloudStream or Aniyomi); `id` is `<family>|<url>`. */
+export function serverRepoItem(family: string, url: string, name: string): ManageItem {
+  const id = `${family}|${url}`;
+  return {
+    key: itemKey('repo', 'serverRepo', id),
+    type: 'repo',
+    domain: 'serverRepo',
+    id,
+    name: name || url,
+    repoUrl: url,
   };
 }
 

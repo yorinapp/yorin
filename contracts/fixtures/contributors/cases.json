@@ -1,0 +1,231 @@
+{
+  "rules": [
+    "Input is the whole contributors.json text (`input`); `expect` is null when it is not valid or lacks version 1.",
+    "Entries without id or name are dropped; an unknown platform becomes other; url and avatar must be http(s) or become null.",
+    "Groups: code then ideas. Each contribution has kind 'code' or 'idea' (missing or unknown means 'idea'); a person with any 'code' contribution is in code with every contribution, everyone else is in ideas. Platform does not matter.",
+    "Within a group, oldest since first; equal since keeps file order.",
+    "credit(feature) is the first entry (file order) with a contribution whose feature equals it, else null."
+  ],
+  "cases": [
+    {
+      "name": "two groups, oldest first",
+      "input": {
+        "version": 1,
+        "contributors": [
+          {
+            "id": "c",
+            "name": "C",
+            "platform": "github",
+            "since": "2026-03-01",
+            "contributions": [
+              {
+                "text": "Fix",
+                "kind": "code"
+              }
+            ]
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "platform": "reddit",
+            "since": "2026-02-01",
+            "contributions": [
+              {
+                "text": "Idea",
+                "kind": "idea",
+                "feature": "f1"
+              }
+            ]
+          },
+          {
+            "id": "a",
+            "name": "A",
+            "platform": "github",
+            "since": "2026-01-01",
+            "contributions": [
+              {
+                "text": "Port",
+                "kind": "code"
+              }
+            ]
+          },
+          {
+            "id": "d",
+            "name": "D",
+            "platform": "discord",
+            "since": "2026-01-15",
+            "contributions": [
+              {
+                "text": "Report",
+                "kind": "idea"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "code": [
+          "a",
+          "c"
+        ],
+        "ideas": [
+          "d",
+          "b"
+        ]
+      },
+      "credit": {
+        "f1": "b",
+        "missing": null
+      }
+    },
+    {
+      "name": "a person with both kinds is under Code; a GitHub person with only ideas is not",
+      "input": {
+        "version": 1,
+        "contributors": [
+          {
+            "id": "r",
+            "name": "R",
+            "platform": "reddit",
+            "since": "2026-05-01",
+            "contributions": [
+              {
+                "text": "Idea",
+                "kind": "idea"
+              },
+              {
+                "text": "PR",
+                "kind": "code"
+              }
+            ]
+          },
+          {
+            "id": "g",
+            "name": "G",
+            "platform": "github",
+            "since": "2026-04-01",
+            "contributions": [
+              {
+                "text": "Idea",
+                "kind": "idea"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "code": [
+          "r"
+        ],
+        "ideas": [
+          "g"
+        ]
+      }
+    },
+    {
+      "name": "missing kind means idea",
+      "input": {
+        "version": 1,
+        "contributors": [
+          {
+            "id": "m",
+            "name": "M",
+            "platform": "github",
+            "since": "2026-01-01",
+            "contributions": [
+              {
+                "text": "Something"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "code": [],
+        "ideas": [
+          "m"
+        ]
+      }
+    },
+    {
+      "name": "bad entries, unknown platform, bad urls",
+      "input": {
+        "version": 1,
+        "contributors": [
+          {
+            "name": "No id",
+            "since": "2026-01-01"
+          },
+          {
+            "id": "x",
+            "since": "2026-01-01"
+          },
+          {
+            "id": "o",
+            "name": "O",
+            "platform": "mastodon",
+            "url": "javascript:alert(1)",
+            "avatar": "ftp://e.org/a.png",
+            "since": "2026-01-01",
+            "contributions": []
+          }
+        ]
+      },
+      "expect": {
+        "code": [],
+        "ideas": [
+          "o"
+        ],
+        "platforms": {
+          "o": "other"
+        },
+        "urls": {
+          "o": null
+        },
+        "avatars": {
+          "o": null
+        }
+      }
+    },
+    {
+      "name": "wrong version",
+      "input": {
+        "version": 2,
+        "contributors": []
+      },
+      "expect": null
+    },
+    {
+      "name": "not an object",
+      "input": [],
+      "expect": null
+    },
+    {
+      "name": "equal since keeps file order",
+      "input": {
+        "version": 1,
+        "contributors": [
+          {
+            "id": "z",
+            "name": "Z",
+            "platform": "reddit",
+            "since": "2026-01-01"
+          },
+          {
+            "id": "y",
+            "name": "Y",
+            "platform": "reddit",
+            "since": "2026-01-01"
+          }
+        ]
+      },
+      "expect": {
+        "code": [],
+        "ideas": [
+          "z",
+          "y"
+        ]
+      }
+    }
+  ]
+}

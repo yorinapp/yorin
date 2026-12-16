@@ -103,7 +103,7 @@ class TransferSender(private val context: Context) {
         val addons = if (choices.addons) {
             graph.transferStremioAddons.start()
             graph.transferStremioAddons.addons.value.orEmpty()
-                .filterNot { it.needsSetup }
+                .filterNot { it.unavailable || it.managed }
                 .sortedBy { it.position }
                 // `animeUse` stays in the format for older apps; every anime add-on is used now.
                 .map { addon -> TransferAddon(addon.url, addon.manifest.raw, addon.enabled, null) }

@@ -18,12 +18,14 @@ mod novels;
 mod player;
 mod power;
 mod prefs;
+mod presence;
 mod setup_sync;
 mod snapshot;
 mod sync;
 mod torrent;
 mod tracking;
 mod tray;
+mod yorin_server;
 
 use tauri_specta::{collect_commands, Builder};
 
@@ -111,6 +113,25 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         media::commands::stremio_addons,
         media::commands::stremio_preview,
         media::commands::stremio_install,
+        media::stremio_import::stremio_import_snapshot,
+        media::stremio_import::stremio_import_begin::<tauri::Wry>,
+        media::stremio_import::stremio_import_retry::<tauri::Wry>,
+        media::stremio_import::stremio_import_close::<tauri::Wry>,
+        media::stremio_import::stremio_import_cancel::<tauri::Wry>,
+        media::stremio_import::stremio_import_disconnect::<tauri::Wry>,
+        media::stremio_import::stremio_import_start::<tauri::Wry>,
+        yorin_server::yorin_server_status,
+        yorin_server::yorin_server_set_enabled::<tauri::Wry>,
+        yorin_server::yorin_server_configure::<tauri::Wry>,
+        yorin_server::yorin_server_retry,
+        yorin_server::yorin_server_reset_token,
+        yorin_server::yorin_server_log,
+        yorin_server::yorin_server_repos,
+        yorin_server::yorin_server_repo,
+        yorin_server::yorin_server_add_repo,
+        yorin_server::yorin_server_remove_repo,
+        yorin_server::yorin_server_extension::<tauri::Wry>,
+        yorin_server::yorin_server_repo_summary,
         media::commands::stremio_remove,
         media::commands::stremio_set_enabled,
         media::commands::stremio_reorder,
@@ -358,6 +379,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         continue_on::continue_on_set_sharing::<tauri::Wry>,
         continue_on::continue_on_set_show::<tauri::Wry>,
         continue_on::continue_on_reader_closed::<tauri::Wry>,
+        presence::discord_status::<tauri::Wry>,
+        presence::discord_reader_closed::<tauri::Wry>,
     ])
 }
 
@@ -465,6 +488,7 @@ pub fn run() {
             init_manga(app)?;
             init_deep_links(app);
             init_background(app)?;
+            presence::start(app.handle());
             notify::init(app);
             media_keys::init(app);
             apply_window_effects(app);
@@ -480,9 +504,19 @@ pub fn run() {
         .build(context)
         .expect("error while building Yorin")
         .run(|app, event| {
+            // Every way out stops the server first: Cmd+Q and the tray's Quit (ExitRequested), the last window
+            // closing, and the normal end (Exit). A SIGTERM/SIGINT to the app is handled in `quit_signals`.
+            if let tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit = event {
+                use tauri::Manager;
+                if let Some(s) = app.try_state::<std::sync::Arc<yorin_server::YorinServerService>>() {
+                    s.shutdown();
+                }
+            }
             // Torrent data never outlives the app (kept data included).
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;
+                // The Discord profile never outlives the app.
+                presence::quit(app);
                 if let Some(t) = app.try_state::<std::sync::Arc<torrent::TorrentService>>() {
                     t.quit();
                 }
@@ -560,6 +594,9 @@ fn init_manga(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     ));
     app.manage(state.clone());
     app.manage(media.clone());
+    app.manage(std::sync::Arc::new(media::stremio_import::StremioImportState::new(
+        media.net.clone(),
+    )));
     app.manage(novels.clone());
     if let Some(registry) = app.try_state::<std::sync::Arc<yorin_novel::browser::Registry>>() {
         novels.attach_browser(app.handle().clone(), registry.inner().clone());
@@ -597,6 +634,9 @@ fn init_background(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     backups::start(app.handle().clone());
     sync::start(app.handle().clone());
     account::start(app.handle());
+    if let Err(e) = yorin_server::start(app.handle()) {
+        eprintln!("yorin server: {e}");
+    }
     if let Some(window) = app.get_webview_window("main") {
         let handle = app.handle().clone();
         window.on_window_event(move |event| {

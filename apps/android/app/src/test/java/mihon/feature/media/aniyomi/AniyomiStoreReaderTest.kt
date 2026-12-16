@@ -59,6 +59,22 @@ class AniyomiStoreReaderTest {
     }
 
     @Test
+    fun `an index_v2 that cannot be read leaves the JSON list`() = runBlocking {
+        val reader = reader(
+            mapOf(
+                "$base/repo.json" to
+                    """{"index_v2": "$base/index.pb", "meta": {"name": "Sample repo", "shortName": "SR",
+                        "website": "https://example.invalid", "signingKeyFingerprint": "abc123"}}""".toByteArray(),
+                "$base/index.pb" to byteArrayOf(0x0A, 0x7F, 0x01),
+            ),
+        )
+        val store = reader.read("$base/index.min.json", legacyIndex.toByteArray())
+
+        store.name shouldBe "Sample repo"
+        store.extensions!!.map { it.name } shouldBe listOf("Sample", "Multi")
+    }
+
+    @Test
     fun `refreshing a stored repo json reads the index beside it`() = runBlocking {
         val reader = reader(
             mapOf(

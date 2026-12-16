@@ -1,0 +1,2435 @@
+{
+  "rules": [
+    "Each installed Aniyomi extension (family anime) is one Stremio add-on; everything it answers comes from the extension host's anime.* calls (contracts/fixtures/extension-host/README.md). A client that runs Aniyomi extensions itself maps them the same way.",
+    "Ids: aniyomi:<pkg>:<sourceId>:<base64url of the url, UTF-8, no padding>; the url is an anime's (metas) or an episode's (videos, streams, subtitles). Decoding needs the extension's own prefix, a source id of digits, and a url that is valid base64url (padding allowed) and not empty; the source must be one of the extension's. Anything else is not an id of that add-on.",
+    "Manifest: id app.yorin.aniyomi.<pkg>; version the versionName's first three dot parts as numbers (each part's leading digits, 0 when none, missing parts 0); types [series]; idPrefixes [aniyomi:<pkg>:]; resources catalog, meta, stream, subtitles. Per source, in order: <sourceId>-popular, <sourceId>-latest (when supportsLatest), <sourceId>-search (extra search, required); each also has extra skip. A catalog is named '<label>: Popular|Latest|Search', the label being the source name, with ' (<LANG>)' when the extension has several sources.",
+    "Catalogs: skip turns into the extension's page: skip 0 (or absent, not a number, negative) is page 1; otherwise page 1's size n is learned (from an earlier answer, or by asking page 1 first) and the page is skip / n + 1, page 1 when n is 0. Search without a query answers no metas and asks nothing. Each anime with a url is a meta {id, type series, name title, poster thumbnailUrl when set, posterShape poster}.",
+    "Meta: anime.details with {url}, then anime.episodes with the details. Season is the details' seasonNumber when above 0 (as an integer), else 1. Each episode with a url is a video {id, title name, season, episode, released ISO-8601 UTC when dateUpload > 0, thumbnail previewUrl, overview summary}; episode is episodeNumber when above 0 (an integer when whole), else the episode's place counted from the end of the list (Aniyomi lists the newest first). background is backgroundUrl, else thumbnailUrl; genres the genre split at commas, trimmed, empties dropped, absent when none is left.",
+    "Streams: anime.videos with {url}, in the extension's order; a video whose url is blank or 'null' is left out. name: '<hoster> <quality>' when there is a hoster its quality does not already contain, else the quality, else the source name; description the source name; subtitles the video's tracks; behaviorHints.bingeGroup aniyomi-<pkg>-<quality>; a video with headers adds notWebReady true and proxyHeaders.request, header names Referer, User-Agent, Origin and Cookie in that spelling (any case in), others as given. Audio tracks have no Stremio form.",
+    "Subtitles: {id aniyomi-sub-<index>, url, lang}, tracks taken once by url (the subtitles resource: over all the episode's videos). lang: a three-letter code as given in lower case; a two-letter code as its ISO 639-2 code (Java's Locale.getISO3Language, so de is deu); a language name (in English, any case, before any '(' or '-') as its code; anything else unchanged.",
+    "Errors: an unknown add-on, catalog, id or resource is 404 {error}; a host error unknownSource is 404, any other 502, both with the first line of its message (at most 300 characters)."
+  ],
+  "pkg": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+  "ids": {
+    "encode": [
+      {
+        "name": "a path",
+        "pkg": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+        "sourceId": "4500000000000000001",
+        "url": "/anime/1",
+        "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzE"
+      },
+      {
+        "name": "a query string and characters base64 turns into - and _",
+        "pkg": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+        "sourceId": "4500000000000000001",
+        "url": "/watch/1-1?x=y&z=~~>",
+        "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L3dhdGNoLzEtMT94PXkmej1-fj4"
+      },
+      {
+        "name": "a full address",
+        "pkg": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+        "sourceId": "4500000000000000002",
+        "url": "https://example.org/anime/ja/show?id=12",
+        "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000002:aHR0cHM6Ly9leGFtcGxlLm9yZy9hbmltZS9qYS9zaG93P2lkPTEy"
+      },
+      {
+        "name": "non-ASCII, as UTF-8",
+        "pkg": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+        "sourceId": "4500000000000000001",
+        "url": "/anime/夜輪",
+        "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lL-WknOi8qg"
+      }
+    ],
+    "decode": [
+      {
+        "name": "a path",
+        "pkg": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+        "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzE",
+        "expect": {
+          "sourceId": "4500000000000000001",
+          "url": "/anime/1"
+        }
+      },
+      {
+        "name": "a query string and characters base64 turns into - and _",
+        "pkg": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+        "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L3dhdGNoLzEtMT94PXkmej1-fj4",
+        "expect": {
+          "sourceId": "4500000000000000001",
+          "url": "/watch/1-1?x=y&z=~~>"
+        }
+      },
+      {
+        "name": "a full address",
+        "pkg": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+        "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000002:aHR0cHM6Ly9leGFtcGxlLm9yZy9hbmltZS9qYS9zaG93P2lkPTEy",
+        "expect": {
+          "sourceId": "4500000000000000002",
+          "url": "https://example.org/anime/ja/show?id=12"
+        }
+      },
+      {
+        "name": "non-ASCII, as UTF-8",
+        "pkg": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+        "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lL-WknOi8qg",
+        "expect": {
+          "sourceId": "4500000000000000001",
+          "url": "/anime/夜輪"
+        }
+      },
+      {
+        "name": "padding is accepted",
+        "pkg": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+        "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzE=",
+        "expect": {
+          "sourceId": "4500000000000000001",
+          "url": "/anime/1"
+        }
+      },
+      {
+        "name": "another extension's id",
+        "pkg": "org.example.other",
+        "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzE",
+        "expect": null
+      },
+      {
+        "name": "a package that only starts the same",
+        "pkg": "eu.kanade.tachiyomi.animeextension.all.exampleanimex",
+        "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzE",
+        "expect": null
+      },
+      {
+        "name": "a source id that is not a number",
+        "pkg": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+        "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:x1:L2FuaW1lLzE",
+        "expect": null
+      },
+      {
+        "name": "no source id",
+        "pkg": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+        "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime::L2FuaW1lLzE",
+        "expect": null
+      },
+      {
+        "name": "no url",
+        "pkg": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+        "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:",
+        "expect": null
+      },
+      {
+        "name": "no url part at all",
+        "pkg": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+        "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001",
+        "expect": null
+      },
+      {
+        "name": "not base64url",
+        "pkg": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+        "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:a*b",
+        "expect": null
+      },
+      {
+        "name": "standard base64's + and / are refused",
+        "pkg": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+        "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L3dhdGNoLzEtMT94PXkmej1+fj4",
+        "expect": null
+      },
+      {
+        "name": "a CloudStream id",
+        "pkg": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+        "id": "cs3:Example:eA",
+        "expect": null
+      }
+    ]
+  },
+  "languages": [
+    {
+      "label": "en",
+      "code": "eng"
+    },
+    {
+      "label": "ja",
+      "code": "jpn"
+    },
+    {
+      "label": "de",
+      "code": "deu"
+    },
+    {
+      "label": "zh",
+      "code": "zho"
+    },
+    {
+      "label": " es ",
+      "code": "spa"
+    },
+    {
+      "label": "eng",
+      "code": "eng"
+    },
+    {
+      "label": "JPN",
+      "code": "jpn"
+    },
+    {
+      "label": "ger",
+      "code": "ger"
+    },
+    {
+      "label": "English",
+      "code": "eng"
+    },
+    {
+      "label": "japanese",
+      "code": "jpn"
+    },
+    {
+      "label": "German",
+      "code": "deu"
+    },
+    {
+      "label": "French",
+      "code": "fra"
+    },
+    {
+      "label": "Arabic",
+      "code": "ara"
+    },
+    {
+      "label": "Spanish (Latin America)",
+      "code": "spa"
+    },
+    {
+      "label": "Portuguese (Brazil)",
+      "code": "por"
+    },
+    {
+      "label": "English - CC",
+      "code": "eng"
+    },
+    {
+      "label": "pt-BR",
+      "code": "pt-BR"
+    },
+    {
+      "label": "Klingonish",
+      "code": "Klingonish"
+    },
+    {
+      "label": "",
+      "code": ""
+    },
+    {
+      "label": "xx",
+      "code": "xx"
+    },
+    {
+      "label": "Unknown (Signs)",
+      "code": "Unknown (Signs)"
+    }
+  ],
+  "skip": [
+    {
+      "name": "no skip is page 1",
+      "skip": 0,
+      "firstPageSize": 10,
+      "page": 1
+    },
+    {
+      "name": "less than a page is page 1",
+      "skip": 9,
+      "firstPageSize": 10,
+      "page": 1
+    },
+    {
+      "name": "a whole page is page 2",
+      "skip": 10,
+      "firstPageSize": 10,
+      "page": 2
+    },
+    {
+      "name": "skip 20 by 10 is page 3",
+      "skip": 20,
+      "firstPageSize": 10,
+      "page": 3
+    },
+    {
+      "name": "skip 25 by 10 is page 3",
+      "skip": 25,
+      "firstPageSize": 10,
+      "page": 3
+    },
+    {
+      "name": "skip 3 by 3 is page 2",
+      "skip": 3,
+      "firstPageSize": 3,
+      "page": 2
+    },
+    {
+      "name": "an empty first page stays on page 1",
+      "skip": 10,
+      "firstPageSize": 0,
+      "page": 1
+    }
+  ],
+  "replies": [
+    {
+      "name": "manifest: one source, popular and search (no latest), version 14.3 as 14.3.0",
+      "installed": [
+        {
+          "pkgName": "org.example.extension.en.examplesource",
+          "name": "Example Source",
+          "versionName": "1.4.12",
+          "family": "manga",
+          "sources": [
+            {
+              "id": "6628183722287643656",
+              "name": "Example Source",
+              "lang": "en",
+              "family": "manga"
+            }
+          ]
+        },
+        {
+          "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "name": "Example Anime",
+          "versionName": "14.3",
+          "versionCode": 3,
+          "libVersion": 14.0,
+          "lang": "en",
+          "family": "anime",
+          "sources": [
+            {
+              "id": "4500000000000000001",
+              "name": "Example Anime",
+              "lang": "en",
+              "supportsLatest": false,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            }
+          ]
+        }
+      ],
+      "path": "eu.kanade.tachiyomi.animeextension.all.exampleanime/manifest.json",
+      "calls": [],
+      "expect": {
+        "status": 200,
+        "body": {
+          "id": "app.yorin.aniyomi.eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "version": "14.3.0",
+          "name": "Example Anime",
+          "description": "Aniyomi extension Example Anime, served by Yorin Server.",
+          "resources": [
+            "catalog",
+            "meta",
+            "stream",
+            "subtitles"
+          ],
+          "types": [
+            "series"
+          ],
+          "idPrefixes": [
+            "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:"
+          ],
+          "catalogs": [
+            {
+              "type": "series",
+              "id": "4500000000000000001-popular",
+              "name": "Example Anime: Popular",
+              "extra": [
+                {
+                  "name": "skip"
+                }
+              ]
+            },
+            {
+              "type": "series",
+              "id": "4500000000000000001-search",
+              "name": "Example Anime: Search",
+              "extra": [
+                {
+                  "name": "search",
+                  "isRequired": true
+                },
+                {
+                  "name": "skip"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "manifest: several sources are labelled with their language; version 16 as 16.0.0",
+      "installed": [
+        {
+          "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "name": "Example Anime",
+          "versionName": "16",
+          "versionCode": 3,
+          "libVersion": 14.0,
+          "lang": "all",
+          "family": "anime",
+          "sources": [
+            {
+              "id": "4500000000000000001",
+              "name": "Example Anime",
+              "lang": "en",
+              "supportsLatest": true,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            },
+            {
+              "id": "4500000000000000002",
+              "name": "Example Anime",
+              "lang": "ja",
+              "supportsLatest": true,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            }
+          ]
+        }
+      ],
+      "path": "eu.kanade.tachiyomi.animeextension.all.exampleanime/manifest.json",
+      "calls": [],
+      "expect": {
+        "status": 200,
+        "body": {
+          "id": "app.yorin.aniyomi.eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "version": "16.0.0",
+          "name": "Example Anime",
+          "description": "Aniyomi extension Example Anime, served by Yorin Server.",
+          "resources": [
+            "catalog",
+            "meta",
+            "stream",
+            "subtitles"
+          ],
+          "types": [
+            "series"
+          ],
+          "idPrefixes": [
+            "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:"
+          ],
+          "catalogs": [
+            {
+              "type": "series",
+              "id": "4500000000000000001-popular",
+              "name": "Example Anime (EN): Popular",
+              "extra": [
+                {
+                  "name": "skip"
+                }
+              ]
+            },
+            {
+              "type": "series",
+              "id": "4500000000000000001-latest",
+              "name": "Example Anime (EN): Latest",
+              "extra": [
+                {
+                  "name": "skip"
+                }
+              ]
+            },
+            {
+              "type": "series",
+              "id": "4500000000000000001-search",
+              "name": "Example Anime (EN): Search",
+              "extra": [
+                {
+                  "name": "search",
+                  "isRequired": true
+                },
+                {
+                  "name": "skip"
+                }
+              ]
+            },
+            {
+              "type": "series",
+              "id": "4500000000000000002-popular",
+              "name": "Example Anime (JA): Popular",
+              "extra": [
+                {
+                  "name": "skip"
+                }
+              ]
+            },
+            {
+              "type": "series",
+              "id": "4500000000000000002-latest",
+              "name": "Example Anime (JA): Latest",
+              "extra": [
+                {
+                  "name": "skip"
+                }
+              ]
+            },
+            {
+              "type": "series",
+              "id": "4500000000000000002-search",
+              "name": "Example Anime (JA): Search",
+              "extra": [
+                {
+                  "name": "search",
+                  "isRequired": true
+                },
+                {
+                  "name": "skip"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a Mihon extension is not an add-on",
+      "installed": [
+        {
+          "pkgName": "org.example.extension.en.examplesource",
+          "name": "Example Source",
+          "versionName": "1.4.12",
+          "family": "manga",
+          "sources": [
+            {
+              "id": "6628183722287643656",
+              "name": "Example Source",
+              "lang": "en",
+              "family": "manga"
+            }
+          ]
+        }
+      ],
+      "path": "org.example.extension.en.examplesource/manifest.json",
+      "calls": [],
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "no Aniyomi extension org.example.extension.en.examplesource"
+        }
+      }
+    },
+    {
+      "name": "catalog: the first page; an anime without url is left out, one without a cover has no poster",
+      "installed": [
+        {
+          "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "name": "Example Anime",
+          "versionName": "14.3",
+          "versionCode": 3,
+          "libVersion": 14.0,
+          "lang": "en",
+          "family": "anime",
+          "sources": [
+            {
+              "id": "4500000000000000001",
+              "name": "Example Anime",
+              "lang": "en",
+              "supportsLatest": false,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            }
+          ]
+        }
+      ],
+      "path": "eu.kanade.tachiyomi.animeextension.all.exampleanime/catalog/series/4500000000000000001-popular.json",
+      "calls": [
+        {
+          "method": "anime.popular",
+          "args": {
+            "source": "4500000000000000001",
+            "page": 1
+          },
+          "result": {
+            "animes": [
+              {
+                "url": "/anime/1",
+                "title": "Example Show 1",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-1.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": null,
+                "title": "Example Show 2",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-2.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "/anime/3",
+                "title": "Example Show 3",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": null,
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              }
+            ],
+            "hasNextPage": true
+          }
+        }
+      ],
+      "expect": {
+        "status": 200,
+        "body": {
+          "metas": [
+            {
+              "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzE",
+              "type": "series",
+              "name": "Example Show 1",
+              "posterShape": "poster",
+              "poster": "https://example.org/img/cover-1.jpg"
+            },
+            {
+              "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzM",
+              "type": "series",
+              "name": "Example Show 3",
+              "posterShape": "poster"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "catalog: skip becomes a page by the first page's size (skip 20, 10 a page: page 3)",
+      "installed": [
+        {
+          "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "name": "Example Anime",
+          "versionName": "14.3",
+          "versionCode": 3,
+          "libVersion": 14.0,
+          "lang": "en",
+          "family": "anime",
+          "sources": [
+            {
+              "id": "4500000000000000001",
+              "name": "Example Anime",
+              "lang": "en",
+              "supportsLatest": false,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            }
+          ]
+        }
+      ],
+      "path": "eu.kanade.tachiyomi.animeextension.all.exampleanime/catalog/series/4500000000000000001-popular/skip=20.json",
+      "calls": [
+        {
+          "method": "anime.popular",
+          "args": {
+            "source": "4500000000000000001",
+            "page": 1
+          },
+          "result": {
+            "animes": [
+              {
+                "url": "/anime/1",
+                "title": "Example Show 1",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-1.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "/anime/2",
+                "title": "Example Show 2",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-2.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "/anime/3",
+                "title": "Example Show 3",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-3.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "/anime/4",
+                "title": "Example Show 4",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-4.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "/anime/5",
+                "title": "Example Show 5",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-5.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "/anime/6",
+                "title": "Example Show 6",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-6.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "/anime/7",
+                "title": "Example Show 7",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-7.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "/anime/8",
+                "title": "Example Show 8",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-8.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "/anime/9",
+                "title": "Example Show 9",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-9.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "/anime/10",
+                "title": "Example Show 10",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-10.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              }
+            ],
+            "hasNextPage": true
+          }
+        },
+        {
+          "method": "anime.popular",
+          "args": {
+            "source": "4500000000000000001",
+            "page": 3
+          },
+          "result": {
+            "animes": [
+              {
+                "url": "/anime/21",
+                "title": "Example Show 21",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-21.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "/anime/22",
+                "title": "Example Show 22",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-22.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "/anime/23",
+                "title": "Example Show 23",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-23.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "/anime/24",
+                "title": "Example Show 24",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-24.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "/anime/25",
+                "title": "Example Show 25",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-25.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "/anime/26",
+                "title": "Example Show 26",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-26.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "/anime/27",
+                "title": "Example Show 27",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-27.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "/anime/28",
+                "title": "Example Show 28",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-28.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "/anime/29",
+                "title": "Example Show 29",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-29.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "/anime/30",
+                "title": "Example Show 30",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-30.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              }
+            ],
+            "hasNextPage": true
+          }
+        }
+      ],
+      "expect": {
+        "status": 200,
+        "body": {
+          "metas": [
+            {
+              "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzIx",
+              "type": "series",
+              "name": "Example Show 21",
+              "posterShape": "poster",
+              "poster": "https://example.org/img/cover-21.jpg"
+            },
+            {
+              "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzIy",
+              "type": "series",
+              "name": "Example Show 22",
+              "posterShape": "poster",
+              "poster": "https://example.org/img/cover-22.jpg"
+            },
+            {
+              "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzIz",
+              "type": "series",
+              "name": "Example Show 23",
+              "posterShape": "poster",
+              "poster": "https://example.org/img/cover-23.jpg"
+            },
+            {
+              "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzI0",
+              "type": "series",
+              "name": "Example Show 24",
+              "posterShape": "poster",
+              "poster": "https://example.org/img/cover-24.jpg"
+            },
+            {
+              "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzI1",
+              "type": "series",
+              "name": "Example Show 25",
+              "posterShape": "poster",
+              "poster": "https://example.org/img/cover-25.jpg"
+            },
+            {
+              "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzI2",
+              "type": "series",
+              "name": "Example Show 26",
+              "posterShape": "poster",
+              "poster": "https://example.org/img/cover-26.jpg"
+            },
+            {
+              "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzI3",
+              "type": "series",
+              "name": "Example Show 27",
+              "posterShape": "poster",
+              "poster": "https://example.org/img/cover-27.jpg"
+            },
+            {
+              "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzI4",
+              "type": "series",
+              "name": "Example Show 28",
+              "posterShape": "poster",
+              "poster": "https://example.org/img/cover-28.jpg"
+            },
+            {
+              "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzI5",
+              "type": "series",
+              "name": "Example Show 29",
+              "posterShape": "poster",
+              "poster": "https://example.org/img/cover-29.jpg"
+            },
+            {
+              "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzMw",
+              "type": "series",
+              "name": "Example Show 30",
+              "posterShape": "poster",
+              "poster": "https://example.org/img/cover-30.jpg"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "catalog: skip may come in the query string (skip 3, 3 a page: page 2)",
+      "installed": [
+        {
+          "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "name": "Example Anime",
+          "versionName": "16",
+          "versionCode": 3,
+          "libVersion": 14.0,
+          "lang": "all",
+          "family": "anime",
+          "sources": [
+            {
+              "id": "4500000000000000001",
+              "name": "Example Anime",
+              "lang": "en",
+              "supportsLatest": true,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            },
+            {
+              "id": "4500000000000000002",
+              "name": "Example Anime",
+              "lang": "ja",
+              "supportsLatest": true,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            }
+          ]
+        }
+      ],
+      "path": "eu.kanade.tachiyomi.animeextension.all.exampleanime/catalog/series/4500000000000000002-latest.json",
+      "query": {
+        "skip": "3"
+      },
+      "calls": [
+        {
+          "method": "anime.latest",
+          "args": {
+            "source": "4500000000000000002",
+            "page": 1
+          },
+          "result": {
+            "animes": [
+              {
+                "url": "/anime/1",
+                "title": "Example Show 1",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-1.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "/anime/2",
+                "title": "Example Show 2",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-2.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "/anime/3",
+                "title": "Example Show 3",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-3.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              }
+            ],
+            "hasNextPage": true
+          }
+        },
+        {
+          "method": "anime.latest",
+          "args": {
+            "source": "4500000000000000002",
+            "page": 2
+          },
+          "result": {
+            "animes": [
+              {
+                "url": "/anime/4",
+                "title": "Example Show 4",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-4.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "/anime/5",
+                "title": "Example Show 5",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-5.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              }
+            ],
+            "hasNextPage": false
+          }
+        }
+      ],
+      "expect": {
+        "status": 200,
+        "body": {
+          "metas": [
+            {
+              "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000002:L2FuaW1lLzQ",
+              "type": "series",
+              "name": "Example Show 4",
+              "posterShape": "poster",
+              "poster": "https://example.org/img/cover-4.jpg"
+            },
+            {
+              "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000002:L2FuaW1lLzU",
+              "type": "series",
+              "name": "Example Show 5",
+              "posterShape": "poster",
+              "poster": "https://example.org/img/cover-5.jpg"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "catalog: a skip that is not a number is 0",
+      "installed": [
+        {
+          "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "name": "Example Anime",
+          "versionName": "14.3",
+          "versionCode": 3,
+          "libVersion": 14.0,
+          "lang": "en",
+          "family": "anime",
+          "sources": [
+            {
+              "id": "4500000000000000001",
+              "name": "Example Anime",
+              "lang": "en",
+              "supportsLatest": false,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            }
+          ]
+        }
+      ],
+      "path": "eu.kanade.tachiyomi.animeextension.all.exampleanime/catalog/series/4500000000000000001-popular/skip=x.json",
+      "calls": [
+        {
+          "method": "anime.popular",
+          "args": {
+            "source": "4500000000000000001",
+            "page": 1
+          },
+          "result": {
+            "animes": [
+              {
+                "url": "/anime/1",
+                "title": "Example Show 1",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-1.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              }
+            ],
+            "hasNextPage": true
+          }
+        }
+      ],
+      "expect": {
+        "status": 200,
+        "body": {
+          "metas": [
+            {
+              "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzE",
+              "type": "series",
+              "name": "Example Show 1",
+              "posterShape": "poster",
+              "poster": "https://example.org/img/cover-1.jpg"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "catalog: an empty first page leaves skip on page 1",
+      "installed": [
+        {
+          "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "name": "Example Anime",
+          "versionName": "14.3",
+          "versionCode": 3,
+          "libVersion": 14.0,
+          "lang": "en",
+          "family": "anime",
+          "sources": [
+            {
+              "id": "4500000000000000001",
+              "name": "Example Anime",
+              "lang": "en",
+              "supportsLatest": false,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            }
+          ]
+        }
+      ],
+      "path": "eu.kanade.tachiyomi.animeextension.all.exampleanime/catalog/series/4500000000000000001-popular/skip=10.json",
+      "calls": [
+        {
+          "method": "anime.popular",
+          "args": {
+            "source": "4500000000000000001",
+            "page": 1
+          },
+          "result": {
+            "animes": [],
+            "hasNextPage": false
+          }
+        },
+        {
+          "method": "anime.popular",
+          "args": {
+            "source": "4500000000000000001",
+            "page": 1
+          },
+          "result": {
+            "animes": [],
+            "hasNextPage": false
+          }
+        }
+      ],
+      "expect": {
+        "status": 200,
+        "body": {
+          "metas": []
+        }
+      }
+    },
+    {
+      "name": "catalog: search sends the query, which may hold '&'",
+      "installed": [
+        {
+          "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "name": "Example Anime",
+          "versionName": "14.3",
+          "versionCode": 3,
+          "libVersion": 14.0,
+          "lang": "en",
+          "family": "anime",
+          "sources": [
+            {
+              "id": "4500000000000000001",
+              "name": "Example Anime",
+              "lang": "en",
+              "supportsLatest": false,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            }
+          ]
+        }
+      ],
+      "path": "eu.kanade.tachiyomi.animeextension.all.exampleanime/catalog/series/4500000000000000001-search/search=one & two.json",
+      "calls": [
+        {
+          "method": "anime.search",
+          "args": {
+            "source": "4500000000000000001",
+            "page": 1,
+            "query": "one & two"
+          },
+          "result": {
+            "animes": [
+              {
+                "url": "/anime/7",
+                "title": "Example Show 7",
+                "artist": null,
+                "author": null,
+                "description": null,
+                "genre": null,
+                "status": 0,
+                "thumbnailUrl": "https://example.org/img/cover-7.jpg",
+                "backgroundUrl": null,
+                "updateStrategy": "ALWAYS_UPDATE",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              }
+            ],
+            "hasNextPage": false
+          }
+        }
+      ],
+      "expect": {
+        "status": 200,
+        "body": {
+          "metas": [
+            {
+              "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzc",
+              "type": "series",
+              "name": "Example Show 7",
+              "posterShape": "poster",
+              "poster": "https://example.org/img/cover-7.jpg"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "catalog: search without a query is empty and asks nothing",
+      "installed": [
+        {
+          "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "name": "Example Anime",
+          "versionName": "14.3",
+          "versionCode": 3,
+          "libVersion": 14.0,
+          "lang": "en",
+          "family": "anime",
+          "sources": [
+            {
+              "id": "4500000000000000001",
+              "name": "Example Anime",
+              "lang": "en",
+              "supportsLatest": false,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            }
+          ]
+        }
+      ],
+      "path": "eu.kanade.tachiyomi.animeextension.all.exampleanime/catalog/series/4500000000000000001-search.json",
+      "calls": [],
+      "expect": {
+        "status": 200,
+        "body": {
+          "metas": []
+        }
+      }
+    },
+    {
+      "name": "catalog: a source the extension does not have",
+      "installed": [
+        {
+          "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "name": "Example Anime",
+          "versionName": "14.3",
+          "versionCode": 3,
+          "libVersion": 14.0,
+          "lang": "en",
+          "family": "anime",
+          "sources": [
+            {
+              "id": "4500000000000000001",
+              "name": "Example Anime",
+              "lang": "en",
+              "supportsLatest": false,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            }
+          ]
+        }
+      ],
+      "path": "eu.kanade.tachiyomi.animeextension.all.exampleanime/catalog/series/4500000000000000002-popular.json",
+      "calls": [],
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "unknown catalog 4500000000000000002-popular"
+        }
+      }
+    },
+    {
+      "name": "catalog: a kind that does not exist",
+      "installed": [
+        {
+          "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "name": "Example Anime",
+          "versionName": "14.3",
+          "versionCode": 3,
+          "libVersion": 14.0,
+          "lang": "en",
+          "family": "anime",
+          "sources": [
+            {
+              "id": "4500000000000000001",
+              "name": "Example Anime",
+              "lang": "en",
+              "supportsLatest": false,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            }
+          ]
+        }
+      ],
+      "path": "eu.kanade.tachiyomi.animeextension.all.exampleanime/catalog/series/4500000000000000001-trending.json",
+      "calls": [],
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "unknown catalog 4500000000000000001-trending"
+        }
+      }
+    },
+    {
+      "name": "meta: details with the episodes as videos",
+      "installed": [
+        {
+          "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "name": "Example Anime",
+          "versionName": "14.3",
+          "versionCode": 3,
+          "libVersion": 14.0,
+          "lang": "en",
+          "family": "anime",
+          "sources": [
+            {
+              "id": "4500000000000000001",
+              "name": "Example Anime",
+              "lang": "en",
+              "supportsLatest": false,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            }
+          ]
+        }
+      ],
+      "path": "eu.kanade.tachiyomi.animeextension.all.exampleanime/meta/series/aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzE.json",
+      "calls": [
+        {
+          "method": "anime.details",
+          "args": {
+            "source": "4500000000000000001",
+            "anime": {
+              "url": "/anime/1"
+            }
+          },
+          "result": {
+            "url": "/anime/1",
+            "title": "Example Show 1",
+            "artist": null,
+            "author": null,
+            "description": "A made-up show.",
+            "genre": "Action, Comedy , ",
+            "status": 1,
+            "thumbnailUrl": "https://example.org/img/cover-1.jpg",
+            "backgroundUrl": "https://example.org/img/back-1.jpg",
+            "updateStrategy": "ALWAYS_UPDATE",
+            "fetchType": "Episodes",
+            "seasonNumber": 2.0,
+            "initialized": true
+          }
+        },
+        {
+          "method": "anime.episodes",
+          "args": {
+            "source": "4500000000000000001",
+            "anime": {
+              "url": "/anime/1",
+              "title": "Example Show 1",
+              "artist": null,
+              "author": null,
+              "description": "A made-up show.",
+              "genre": "Action, Comedy , ",
+              "status": 1,
+              "thumbnailUrl": "https://example.org/img/cover-1.jpg",
+              "backgroundUrl": "https://example.org/img/back-1.jpg",
+              "updateStrategy": "ALWAYS_UPDATE",
+              "fetchType": "Episodes",
+              "seasonNumber": 2.0,
+              "initialized": true
+            }
+          },
+          "result": [
+            {
+              "url": "/watch/1-3",
+              "name": "Episode 3",
+              "dateUpload": 0,
+              "episodeNumber": -1.0,
+              "scanlator": null,
+              "fillermark": false,
+              "summary": null,
+              "previewUrl": null
+            },
+            {
+              "url": "/watch/1-2.5",
+              "name": "Episode 2.5",
+              "dateUpload": 0,
+              "episodeNumber": 2.5,
+              "scanlator": null,
+              "fillermark": false,
+              "summary": "A recap.",
+              "previewUrl": "https://example.org/img/1-2.5.jpg"
+            },
+            {
+              "url": "/watch/1-2",
+              "name": "Episode 2",
+              "dateUpload": 1767312000000,
+              "episodeNumber": 2.0,
+              "scanlator": null,
+              "fillermark": false,
+              "summary": null,
+              "previewUrl": null
+            },
+            {
+              "url": null,
+              "name": "No address",
+              "dateUpload": 0,
+              "episodeNumber": 1.5,
+              "scanlator": null,
+              "fillermark": false,
+              "summary": null,
+              "previewUrl": null
+            },
+            {
+              "url": "/watch/1-1",
+              "name": "Episode 1",
+              "dateUpload": 1767225600000,
+              "episodeNumber": 1.0,
+              "scanlator": null,
+              "fillermark": false,
+              "summary": null,
+              "previewUrl": null
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "status": 200,
+        "body": {
+          "meta": {
+            "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzE",
+            "type": "series",
+            "name": "Example Show 1",
+            "poster": "https://example.org/img/cover-1.jpg",
+            "background": "https://example.org/img/back-1.jpg",
+            "description": "A made-up show.",
+            "genres": [
+              "Action",
+              "Comedy"
+            ],
+            "videos": [
+              {
+                "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L3dhdGNoLzEtMw",
+                "title": "Episode 3",
+                "season": 2,
+                "episode": 5
+              },
+              {
+                "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L3dhdGNoLzEtMi41",
+                "title": "Episode 2.5",
+                "season": 2,
+                "episode": 2.5,
+                "thumbnail": "https://example.org/img/1-2.5.jpg",
+                "overview": "A recap."
+              },
+              {
+                "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L3dhdGNoLzEtMg",
+                "title": "Episode 2",
+                "season": 2,
+                "episode": 2,
+                "released": "2026-01-02T00:00:00Z"
+              },
+              {
+                "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L3dhdGNoLzEtMQ",
+                "title": "Episode 1",
+                "season": 2,
+                "episode": 1,
+                "released": "2026-01-01T00:00:00Z"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "meta: no season is season 1; the cover stands in for the background; no genres, no description",
+      "installed": [
+        {
+          "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "name": "Example Anime",
+          "versionName": "14.3",
+          "versionCode": 3,
+          "libVersion": 14.0,
+          "lang": "en",
+          "family": "anime",
+          "sources": [
+            {
+              "id": "4500000000000000001",
+              "name": "Example Anime",
+              "lang": "en",
+              "supportsLatest": false,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            }
+          ]
+        }
+      ],
+      "path": "eu.kanade.tachiyomi.animeextension.all.exampleanime/meta/series/aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzI.json",
+      "calls": [
+        {
+          "method": "anime.details",
+          "args": {
+            "source": "4500000000000000001",
+            "anime": {
+              "url": "/anime/2"
+            }
+          },
+          "result": {
+            "url": "/anime/2",
+            "title": "Example Show 2",
+            "artist": null,
+            "author": null,
+            "description": null,
+            "genre": " , ",
+            "status": 0,
+            "thumbnailUrl": "https://example.org/img/cover-2.jpg",
+            "backgroundUrl": null,
+            "updateStrategy": "ALWAYS_UPDATE",
+            "fetchType": "Episodes",
+            "seasonNumber": -1.0,
+            "initialized": false
+          }
+        },
+        {
+          "method": "anime.episodes",
+          "args": {
+            "source": "4500000000000000001",
+            "anime": {
+              "url": "/anime/2",
+              "title": "Example Show 2",
+              "artist": null,
+              "author": null,
+              "description": null,
+              "genre": " , ",
+              "status": 0,
+              "thumbnailUrl": "https://example.org/img/cover-2.jpg",
+              "backgroundUrl": null,
+              "updateStrategy": "ALWAYS_UPDATE",
+              "fetchType": "Episodes",
+              "seasonNumber": -1.0,
+              "initialized": false
+            }
+          },
+          "result": [
+            {
+              "url": "/watch/2-1",
+              "name": "Episode 1",
+              "dateUpload": 0,
+              "episodeNumber": 0.0,
+              "scanlator": null,
+              "fillermark": false,
+              "summary": null,
+              "previewUrl": null
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "status": 200,
+        "body": {
+          "meta": {
+            "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzI",
+            "type": "series",
+            "name": "Example Show 2",
+            "poster": "https://example.org/img/cover-2.jpg",
+            "background": "https://example.org/img/cover-2.jpg",
+            "videos": [
+              {
+                "id": "aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L3dhdGNoLzItMQ",
+                "title": "Episode 1",
+                "season": 1,
+                "episode": 1
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "meta: an id of another extension",
+      "installed": [
+        {
+          "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "name": "Example Anime",
+          "versionName": "14.3",
+          "versionCode": 3,
+          "libVersion": 14.0,
+          "lang": "en",
+          "family": "anime",
+          "sources": [
+            {
+              "id": "4500000000000000001",
+              "name": "Example Anime",
+              "lang": "en",
+              "supportsLatest": false,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            }
+          ]
+        }
+      ],
+      "path": "eu.kanade.tachiyomi.animeextension.all.exampleanime/meta/series/aniyomi:org.example.other:4500000000000000001:L2FuaW1lLzE.json",
+      "calls": [],
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "unknown id"
+        }
+      }
+    },
+    {
+      "name": "meta: an id of a source the extension does not have",
+      "installed": [
+        {
+          "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "name": "Example Anime",
+          "versionName": "14.3",
+          "versionCode": 3,
+          "libVersion": 14.0,
+          "lang": "en",
+          "family": "anime",
+          "sources": [
+            {
+              "id": "4500000000000000001",
+              "name": "Example Anime",
+              "lang": "en",
+              "supportsLatest": false,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            }
+          ]
+        }
+      ],
+      "path": "eu.kanade.tachiyomi.animeextension.all.exampleanime/meta/series/aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:1:L2FuaW1lLzE.json",
+      "calls": [],
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "unknown id"
+        }
+      }
+    },
+    {
+      "name": "meta: an id that is not base64url",
+      "installed": [
+        {
+          "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "name": "Example Anime",
+          "versionName": "14.3",
+          "versionCode": 3,
+          "libVersion": 14.0,
+          "lang": "en",
+          "family": "anime",
+          "sources": [
+            {
+              "id": "4500000000000000001",
+              "name": "Example Anime",
+              "lang": "en",
+              "supportsLatest": false,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            }
+          ]
+        }
+      ],
+      "path": "eu.kanade.tachiyomi.animeextension.all.exampleanime/meta/series/aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:a*b.json",
+      "calls": [],
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "unknown id"
+        }
+      }
+    },
+    {
+      "name": "meta: what the extension or site did is a 502 with the first line of its message",
+      "installed": [
+        {
+          "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "name": "Example Anime",
+          "versionName": "14.3",
+          "versionCode": 3,
+          "libVersion": 14.0,
+          "lang": "en",
+          "family": "anime",
+          "sources": [
+            {
+              "id": "4500000000000000001",
+              "name": "Example Anime",
+              "lang": "en",
+              "supportsLatest": false,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            }
+          ]
+        }
+      ],
+      "path": "eu.kanade.tachiyomi.animeextension.all.exampleanime/meta/series/aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzk.json",
+      "calls": [
+        {
+          "method": "anime.details",
+          "args": {
+            "source": "4500000000000000001",
+            "anime": {
+              "url": "/anime/9"
+            }
+          },
+          "error": {
+            "code": "sourceError",
+            "message": "HTTP error 500\n\tat example.Site"
+          }
+        }
+      ],
+      "expect": {
+        "status": 502,
+        "body": {
+          "error": "HTTP error 500"
+        }
+      }
+    },
+    {
+      "name": "meta: an unknown source from the host is a 404",
+      "installed": [
+        {
+          "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "name": "Example Anime",
+          "versionName": "14.3",
+          "versionCode": 3,
+          "libVersion": 14.0,
+          "lang": "en",
+          "family": "anime",
+          "sources": [
+            {
+              "id": "4500000000000000001",
+              "name": "Example Anime",
+              "lang": "en",
+              "supportsLatest": false,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            }
+          ]
+        }
+      ],
+      "path": "eu.kanade.tachiyomi.animeextension.all.exampleanime/meta/series/aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L2FuaW1lLzk.json",
+      "calls": [
+        {
+          "method": "anime.details",
+          "args": {
+            "source": "4500000000000000001",
+            "anime": {
+              "url": "/anime/9"
+            }
+          },
+          "error": {
+            "code": "unknownSource",
+            "message": "no anime source 4500000000000000001"
+          }
+        }
+      ],
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "no anime source 4500000000000000001"
+        }
+      }
+    },
+    {
+      "name": "streams: the videos in the extension's order, headers as proxyHeaders, subtitles with three-letter codes",
+      "installed": [
+        {
+          "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "name": "Example Anime",
+          "versionName": "14.3",
+          "versionCode": 3,
+          "libVersion": 14.0,
+          "lang": "en",
+          "family": "anime",
+          "sources": [
+            {
+              "id": "4500000000000000001",
+              "name": "Example Anime",
+              "lang": "en",
+              "supportsLatest": false,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            }
+          ]
+        }
+      ],
+      "path": "eu.kanade.tachiyomi.animeextension.all.exampleanime/stream/series/aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L3dhdGNoLzEtMQ.json",
+      "calls": [
+        {
+          "method": "anime.videos",
+          "args": {
+            "source": "4500000000000000001",
+            "episode": {
+              "url": "/watch/1-1"
+            }
+          },
+          "result": [
+            {
+              "url": "https://cdn.example.org/1-1/720.m3u8",
+              "quality": "720p",
+              "headers": {
+                "referer": "https://example.org/",
+                "user-agent": "ExampleAgent/1.0",
+                "X-Example-Stream": "1"
+              },
+              "subtitles": [
+                {
+                  "url": "https://cdn.example.org/1-1.en.vtt",
+                  "lang": "English"
+                },
+                {
+                  "url": "https://cdn.example.org/1-1.ja.vtt",
+                  "lang": "ja"
+                }
+              ],
+              "audio": [],
+              "preferred": false
+            },
+            {
+              "url": "https://cdn.example.org/1-1/1080.mp4",
+              "quality": "ExampleHost - 1080p",
+              "headers": {},
+              "subtitles": [
+                {
+                  "url": "https://cdn.example.org/1-1.en.vtt",
+                  "lang": "English"
+                }
+              ],
+              "audio": [],
+              "preferred": false,
+              "hoster": "ExampleHost"
+            },
+            {
+              "url": "https://cdn.example.org/1-1/480.mp4",
+              "quality": "480p",
+              "headers": {
+                "Origin": "https://example.org",
+                "Cookie": "a=b"
+              },
+              "subtitles": [
+                {
+                  "url": "https://cdn.example.org/1-1.es.vtt",
+                  "lang": "Spanish (Latin America)"
+                }
+              ],
+              "audio": [],
+              "preferred": false,
+              "hoster": "OtherHost"
+            },
+            {
+              "url": "null",
+              "quality": "360p",
+              "headers": {},
+              "subtitles": [],
+              "audio": [],
+              "preferred": false
+            },
+            {
+              "url": "",
+              "quality": "240p",
+              "headers": {},
+              "subtitles": [],
+              "audio": [],
+              "preferred": false
+            },
+            {
+              "url": "https://cdn.example.org/1-1/auto.m3u8",
+              "quality": "",
+              "headers": {},
+              "subtitles": [],
+              "audio": [],
+              "preferred": false
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "status": 200,
+        "body": {
+          "streams": [
+            {
+              "name": "720p",
+              "description": "Example Anime",
+              "url": "https://cdn.example.org/1-1/720.m3u8",
+              "subtitles": [
+                {
+                  "id": "aniyomi-sub-0",
+                  "url": "https://cdn.example.org/1-1.en.vtt",
+                  "lang": "eng"
+                },
+                {
+                  "id": "aniyomi-sub-1",
+                  "url": "https://cdn.example.org/1-1.ja.vtt",
+                  "lang": "jpn"
+                }
+              ],
+              "behaviorHints": {
+                "bingeGroup": "aniyomi-eu.kanade.tachiyomi.animeextension.all.exampleanime-720p",
+                "notWebReady": true,
+                "proxyHeaders": {
+                  "request": {
+                    "Referer": "https://example.org/",
+                    "User-Agent": "ExampleAgent/1.0",
+                    "X-Example-Stream": "1"
+                  }
+                }
+              }
+            },
+            {
+              "name": "ExampleHost - 1080p",
+              "description": "Example Anime",
+              "url": "https://cdn.example.org/1-1/1080.mp4",
+              "subtitles": [
+                {
+                  "id": "aniyomi-sub-0",
+                  "url": "https://cdn.example.org/1-1.en.vtt",
+                  "lang": "eng"
+                }
+              ],
+              "behaviorHints": {
+                "bingeGroup": "aniyomi-eu.kanade.tachiyomi.animeextension.all.exampleanime-ExampleHost - 1080p"
+              }
+            },
+            {
+              "name": "OtherHost 480p",
+              "description": "Example Anime",
+              "url": "https://cdn.example.org/1-1/480.mp4",
+              "subtitles": [
+                {
+                  "id": "aniyomi-sub-0",
+                  "url": "https://cdn.example.org/1-1.es.vtt",
+                  "lang": "spa"
+                }
+              ],
+              "behaviorHints": {
+                "bingeGroup": "aniyomi-eu.kanade.tachiyomi.animeextension.all.exampleanime-480p",
+                "notWebReady": true,
+                "proxyHeaders": {
+                  "request": {
+                    "Origin": "https://example.org",
+                    "Cookie": "a=b"
+                  }
+                }
+              }
+            },
+            {
+              "name": "Example Anime",
+              "description": "Example Anime",
+              "url": "https://cdn.example.org/1-1/auto.m3u8",
+              "behaviorHints": {
+                "bingeGroup": "aniyomi-eu.kanade.tachiyomi.animeextension.all.exampleanime-"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "subtitles: every video's tracks, once each by url",
+      "installed": [
+        {
+          "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "name": "Example Anime",
+          "versionName": "14.3",
+          "versionCode": 3,
+          "libVersion": 14.0,
+          "lang": "en",
+          "family": "anime",
+          "sources": [
+            {
+              "id": "4500000000000000001",
+              "name": "Example Anime",
+              "lang": "en",
+              "supportsLatest": false,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            }
+          ]
+        }
+      ],
+      "path": "eu.kanade.tachiyomi.animeextension.all.exampleanime/subtitles/series/aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L3dhdGNoLzEtMQ.json",
+      "calls": [
+        {
+          "method": "anime.videos",
+          "args": {
+            "source": "4500000000000000001",
+            "episode": {
+              "url": "/watch/1-1"
+            }
+          },
+          "result": [
+            {
+              "url": "https://cdn.example.org/1-1/720.m3u8",
+              "quality": "720p",
+              "headers": {
+                "referer": "https://example.org/",
+                "user-agent": "ExampleAgent/1.0",
+                "X-Example-Stream": "1"
+              },
+              "subtitles": [
+                {
+                  "url": "https://cdn.example.org/1-1.en.vtt",
+                  "lang": "English"
+                },
+                {
+                  "url": "https://cdn.example.org/1-1.ja.vtt",
+                  "lang": "ja"
+                }
+              ],
+              "audio": [],
+              "preferred": false
+            },
+            {
+              "url": "https://cdn.example.org/1-1/1080.mp4",
+              "quality": "ExampleHost - 1080p",
+              "headers": {},
+              "subtitles": [
+                {
+                  "url": "https://cdn.example.org/1-1.en.vtt",
+                  "lang": "English"
+                }
+              ],
+              "audio": [],
+              "preferred": false,
+              "hoster": "ExampleHost"
+            },
+            {
+              "url": "https://cdn.example.org/1-1/480.mp4",
+              "quality": "480p",
+              "headers": {
+                "Origin": "https://example.org",
+                "Cookie": "a=b"
+              },
+              "subtitles": [
+                {
+                  "url": "https://cdn.example.org/1-1.es.vtt",
+                  "lang": "Spanish (Latin America)"
+                }
+              ],
+              "audio": [],
+              "preferred": false,
+              "hoster": "OtherHost"
+            },
+            {
+              "url": "null",
+              "quality": "360p",
+              "headers": {},
+              "subtitles": [],
+              "audio": [],
+              "preferred": false
+            },
+            {
+              "url": "",
+              "quality": "240p",
+              "headers": {},
+              "subtitles": [],
+              "audio": [],
+              "preferred": false
+            },
+            {
+              "url": "https://cdn.example.org/1-1/auto.m3u8",
+              "quality": "",
+              "headers": {},
+              "subtitles": [],
+              "audio": [],
+              "preferred": false
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "status": 200,
+        "body": {
+          "subtitles": [
+            {
+              "id": "aniyomi-sub-0",
+              "url": "https://cdn.example.org/1-1.en.vtt",
+              "lang": "eng"
+            },
+            {
+              "id": "aniyomi-sub-1",
+              "url": "https://cdn.example.org/1-1.ja.vtt",
+              "lang": "jpn"
+            },
+            {
+              "id": "aniyomi-sub-2",
+              "url": "https://cdn.example.org/1-1.es.vtt",
+              "lang": "spa"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "streams: an episode with no videos",
+      "installed": [
+        {
+          "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "name": "Example Anime",
+          "versionName": "14.3",
+          "versionCode": 3,
+          "libVersion": 14.0,
+          "lang": "en",
+          "family": "anime",
+          "sources": [
+            {
+              "id": "4500000000000000001",
+              "name": "Example Anime",
+              "lang": "en",
+              "supportsLatest": false,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            }
+          ]
+        }
+      ],
+      "path": "eu.kanade.tachiyomi.animeextension.all.exampleanime/stream/series/aniyomi:eu.kanade.tachiyomi.animeextension.all.exampleanime:4500000000000000001:L3dhdGNoLzEtOQ.json",
+      "calls": [
+        {
+          "method": "anime.videos",
+          "args": {
+            "source": "4500000000000000001",
+            "episode": {
+              "url": "/watch/1-9"
+            }
+          },
+          "result": []
+        }
+      ],
+      "expect": {
+        "status": 200,
+        "body": {
+          "streams": []
+        }
+      }
+    },
+    {
+      "name": "a resource that does not exist",
+      "installed": [
+        {
+          "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+          "name": "Example Anime",
+          "versionName": "14.3",
+          "versionCode": 3,
+          "libVersion": 14.0,
+          "lang": "en",
+          "family": "anime",
+          "sources": [
+            {
+              "id": "4500000000000000001",
+              "name": "Example Anime",
+              "lang": "en",
+              "supportsLatest": false,
+              "pkgName": "eu.kanade.tachiyomi.animeextension.all.exampleanime",
+              "family": "anime",
+              "configurable": true,
+              "baseUrl": "https://example.org/anime",
+              "versionId": 1
+            }
+          ]
+        }
+      ],
+      "path": "eu.kanade.tachiyomi.animeextension.all.exampleanime/addon_catalog/series/x.json",
+      "calls": [],
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "not found"
+        }
+      }
+    }
+  ]
+}

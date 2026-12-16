@@ -1,0 +1,22 @@
+{
+  "rule": "id = first 8 bytes of md5(utf8(lowercase(name) + '/' + lang + '/' + versionId)) as a big-endian Int64, sign bit cleared. lowercase is Java's String.lowercase() (Locale.ROOT, final sigma included); lang is not lowercased; no Unicode normalisation. Ids are strings because they exceed 2^53.",
+  "cases": [
+    { "name": "plain ASCII, versionId 1", "source": "Example Source", "lang": "en", "versionId": 1, "key": "example source/en/1", "id": "6628183722287643656" },
+    { "name": "the name's case does not matter", "source": "EXAMPLE SOURCE", "lang": "en", "versionId": 1, "key": "example source/en/1", "id": "6628183722287643656" },
+    { "name": "the language's case does", "source": "Example Source", "lang": "EN", "versionId": 1, "key": "example source/EN/1", "id": "4234294334958101340" },
+    { "name": "versionId 2 (a source that changed its ids)", "source": "Example Source", "lang": "en", "versionId": 2, "key": "example source/en/2", "id": "4418993120807554677" },
+    { "name": "versionId 10 is written in decimal", "source": "Example Source", "lang": "en", "versionId": 10, "key": "example source/en/10", "id": "8679501664443558104" },
+    { "name": "versionId 0", "source": "Example Source", "lang": "en", "versionId": 0, "key": "example source/en/0", "id": "1922055532687668383" },
+    { "name": "multi-language source", "source": "Example Source", "lang": "all", "versionId": 1, "key": "example source/all/1", "id": "4251459055455136184" },
+    { "name": "regional language code", "source": "Example Source", "lang": "pt-BR", "versionId": 1, "key": "example source/pt-BR/1", "id": "6848305152975272914" },
+    { "name": "same name, other language", "source": "Example Comics", "lang": "es", "versionId": 1, "key": "example comics/es/1", "id": "6669664257669765521" },
+    { "name": "Japanese (UTF-8 bytes)", "source": "例のソース", "lang": "ja", "versionId": 1, "key": "例のソース/ja/1", "id": "3010052236824881474" },
+    { "name": "Cyrillic is lowercased", "source": "Пример", "lang": "ru", "versionId": 1, "key": "пример/ru/1", "id": "2465971998394578153" },
+    { "name": "Greek capital sigma at a word end becomes final sigma", "source": "ΠΗΓΗ ΜΑΝΓΚΑΣ", "lang": "el", "versionId": 1, "key": "πηγη μανγκας/el/1", "id": "7621750014221471778" },
+    { "name": "Latin with diacritics, versionId 3", "source": "Ünïcödé Ëxample", "lang": "de", "versionId": 3, "key": "ünïcödé ëxample/de/3", "id": "3370990451521139244" },
+    { "name": "precomposed é (U+00E9)", "source": "Exémplo", "lang": "pt-BR", "versionId": 1, "key": "exémplo/pt-BR/1", "id": "4977684692974644098" },
+    { "name": "decomposed é (e + U+0301) is not normalised", "source": "Exémplo", "lang": "pt-BR", "versionId": 1, "key": "exémplo/pt-BR/1", "id": "4323530988277928094" },
+    { "name": "empty name", "source": "", "lang": "en", "versionId": 1, "key": "/en/1", "id": "7578162929382099282" },
+    { "name": "an id with fewer digits", "source": "Example Manga", "lang": "en", "versionId": 1, "key": "example manga/en/1", "id": "712815673375441830" }
+  ]
+}

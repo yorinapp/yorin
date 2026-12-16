@@ -11,6 +11,7 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.browse.ExtensionFilterScreen
 import eu.kanade.presentation.util.Screen
 import kotlinx.coroutines.flow.collectLatest
+import mihon.feature.sources.SourcesScreen
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.screens.LoadingScreen
@@ -35,6 +36,7 @@ class ExtensionFilterScreen : Screen() {
             navigateUp = navigator::pop,
             state = successState,
             onClickToggle = viewModel::toggle,
+            onAddRepository = { navigator.replace(SourcesScreen(link = "")) },
         )
 
         LaunchedEffect(Unit) {

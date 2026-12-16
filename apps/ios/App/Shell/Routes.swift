@@ -88,8 +88,11 @@ enum Route: Hashable {
     case mangaSourcesSearch(String)
     case mediaSourcesHub
     case mediaSourcesSection(MediaSourcesSectionPage.Segment)
-    /// A Suwayomi server's page (its sources and extensions).
+    /// A Suwayomi server's page (its sources and extensions); a Yorin server's own Suwayomi opens that server's page.
     case suwayomiServer(id: Int64)
+    /// Sources › Connect a Yorin server, and a connected server's page.
+    case yorinServerConnect
+    case yorinServer(id: Int64)
     /// Every repository, source, add-on and server of a mode, to remove or switch off.
     case manageSources(MediaMode)
     /// The one Extensions page, on a tab: All, Manga, Anime, Movies & TV or Novels.
@@ -157,7 +160,9 @@ private struct RouteDestination: View {
         case let .mangaSourcesSearch(query): SettingsSourcesPage(jump: .manga, query: query)
         case .mediaSourcesHub: SettingsSourcesPage(jump: MediaModeStore.shared.mode == .anime ? .anime : .moviesTV)
         case let .mediaSourcesSection(segment): SettingsSourcesPage(jump: segment == .sources ? .anime : .moviesTV)
-        case let .suwayomiServer(id): SuwayomiServerView(serverID: id)
+        case let .suwayomiServer(id): SuwayomiOrYorinServerView(serverID: id)
+        case .yorinServerConnect: YorinServerConnectView()
+        case let .yorinServer(id): YorinServerPage(serverID: id)
         case let .manageSources(mode): SettingsSourcesPage(jump: ExtensionsTab(mode: mode))
         case let .novel(id): NovelDetailView(novelID: id)
         case let .novelSource(id): NovelSourceBrowseView(sourceID: id)

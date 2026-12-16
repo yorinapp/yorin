@@ -864,6 +864,8 @@ pub fn media_progress<R: Runtime>(
     reason: &str,
     watched: bool,
 ) {
+    // Discord presence has its own gate and needs no Yorin account.
+    crate::presence::media_progress(app, episode_id, position_ms, duration_ms, reason);
     let Some(co) = co(app) else { return };
     if !eligible(app, &co) || !sharing(app) {
         return;
@@ -910,6 +912,7 @@ pub fn media_progress<R: Runtime>(
 
 /// A chapter was opened (`position` = the page it resumes on) or the page changed.
 pub fn reading<R: Runtime>(app: &AppHandle<R>, chapter_id: i64, page: i64, total: i64, read: bool, opened: bool) {
+    crate::presence::reading(app, chapter_id, page, total, opened);
     let Some(co) = co(app) else { return };
     if !eligible(app, &co) || !sharing(app) {
         return;

@@ -42,8 +42,17 @@
         android:name="android.hardware.touchscreen"
         android:required="false" />
 
+    <!-- The CloudStream add-on (docs/cloudstream-companion.md): both apps declare the signature permission, so the
+         install order doesn't matter, and only apps signed with Yorin's key can use its bridge. -->
+    <permission
+        android:name="app.yorin.cloudstream.permission.BRIDGE"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="app.yorin.cloudstream.permission.BRIDGE" />
+
     <!-- Voice search on TV: to see whether a speech recogniser is installed (package visibility, Android 11+). -->
     <queries>
+        <package android:name="app.yorin.cloudstream" />
+        <package android:name="app.yorin.cloudstream.nightly" />
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>

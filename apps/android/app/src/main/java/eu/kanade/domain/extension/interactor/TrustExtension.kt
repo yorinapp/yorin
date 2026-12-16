@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import mihon.data.extension.host.ExtensionSupport
 import mihon.domain.extension.model.ExtensionStore
 import mihon.domain.extension.repository.ExtensionStoreRepository
 import tachiyomi.core.common.preference.getAndSet
@@ -20,9 +21,13 @@ class TrustExtension(
 ) {
 
     fun isTrusted(pkgInfo: PackageInfo, fingerprints: List<String>, stores: List<ExtensionStore>): Boolean {
-        val trustedFingerprints = stores.mapTo(HashSet()) { it.signingKey }
-        val key = "${pkgInfo.packageName}:${PackageInfoCompat.getLongVersionCode(pkgInfo)}:${fingerprints.last()}"
-        return trustedFingerprints.any { fingerprints.contains(it) } || key in preferences.trustedExtensions.get()
+        return ExtensionSupport.isTrusted(
+            pkgName = pkgInfo.packageName,
+            versionCode = PackageInfoCompat.getLongVersionCode(pkgInfo),
+            signatures = fingerprints,
+            storeSigningKeys = stores.map { it.signingKey },
+            trustedExtensions = preferences.trustedExtensions.get(),
+        )
     }
 
     fun trust(pkgName: String, versionCode: Long, signatureHash: String) {

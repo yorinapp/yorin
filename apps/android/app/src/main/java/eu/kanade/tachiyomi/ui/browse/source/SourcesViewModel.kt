@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import logcat.LogPriority
 import mihon.feature.suwayomi.SuwayomiServers
+import mihon.feature.yorinserver.YorinServerConnections
+import mihon.feature.yorinserver.YorinServerRules
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.source.model.Pin
 import tachiyomi.domain.source.model.Source
@@ -41,6 +43,7 @@ class SourcesViewModel(
     private val toggleSource: ToggleSource,
     private val toggleSourcePin: ToggleSourcePin,
     private val suwayomiServers: SuwayomiServers,
+    private val yorinServers: YorinServerConnections,
 ) : ViewModel() {
 
     private val _events = Channel<Event>(Int.MAX_VALUE)
@@ -48,12 +51,18 @@ class SourcesViewModel(
 
     private val dialog = MutableStateFlow<Dialog?>(null)
 
-    private val enabledSources = getEnabledSources.subscribe()
-        .catch {
+    private val enabledSources = combine(
+        getEnabledSources.subscribe().catch {
             logcat(LogPriority.ERROR, it)
             _events.send(Event.FailedFetchingSources)
-        }
-        .map { sources -> toSourceUiModels(sources) { suwayomiServers.source(it)?.serverName } }
+        },
+        yorinServers.statuses,
+    ) { sources, statuses ->
+        toSourceUiModels(sources, paused = { id ->
+            suwayomiServers.yorinServerOf(id)?.let { statuses[it] }
+                ?.let { it.state != null && it.state != YorinServerRules.State.CONNECTED } == true
+        }) { suwayomiServers.source(it)?.serverName }
+    }
 
     val state: StateFlow<State> = combine(
         enabledSources,
@@ -103,7 +112,11 @@ class SourcesViewModel(
          * Last used, pinned, then each Suwayomi server's sources under the server's name ([serverName] of a source
          * id, null for any other source), then the other sources by language, those without one last.
          */
-        fun toSourceUiModels(sources: List<Source>, serverName: (Long) -> String?): List<SourceUiModel> {
+        fun toSourceUiModels(
+            sources: List<Source>,
+            paused: (Long) -> Boolean = { false },
+            serverName: (Long) -> String?,
+        ): List<SourceUiModel> {
             fun rank(key: String) = when {
                 key == LAST_USED_KEY -> 0
                 key == PINNED_KEY -> 1
@@ -121,7 +134,11 @@ class SourcesViewModel(
             }
             return byKey.flatMap { (key, list) ->
                 val header = if (key.startsWith(SERVER_PREFIX)) {
-                    SourceUiModel.Header(language = key, server = key.removePrefix(SERVER_PREFIX))
+                    SourceUiModel.Header(
+                        language = key,
+                        server = key.removePrefix(SERVER_PREFIX),
+                        paused = list.any { paused(it.id) },
+                    )
                 } else {
                     SourceUiModel.Header(key)
                 }

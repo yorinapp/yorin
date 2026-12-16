@@ -37,6 +37,8 @@ data class BrowseEntry(
     val icon: Any? = null,
     /** An add-on's kind (`STREMIO`) or the like, drawn as a tag. */
     val tag: String? = null,
+    /** Served by the CloudStream add-on: drawn with its own badge in place of [tag]. */
+    val cloudStream: Boolean = false,
     val subtitle: String? = null,
     override val pinned: Boolean = false,
     override val lastUsed: Boolean = false,
@@ -158,6 +160,7 @@ fun rememberBrowseEntries(mode: MediaMode): BrowseEntries = when (mode) {
                         target = BrowseTarget.Addon(it.key),
                         icon = it.manifest.logo,
                         tag = "STREMIO",
+                        cloudStream = it.managed,
                         subtitle = if (it.enabled) null else "off",
                     )
                 },

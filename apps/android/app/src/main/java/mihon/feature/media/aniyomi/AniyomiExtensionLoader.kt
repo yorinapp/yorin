@@ -13,6 +13,9 @@ import eu.kanade.tachiyomi.animesource.AnimeSourceFactory
 import eu.kanade.tachiyomi.extension.util.ExtensionLoader
 import logcat.LogPriority
 import mihon.data.dalvik.DelegateLastClassLoaderCompat
+import mihon.data.extension.host.ExtensionFamily
+import mihon.data.extension.host.ExtensionSupport
+import mihon.domain.extension.model.ContentWarning
 import tachiyomi.core.common.util.system.logcat
 
 /** What loading one installed Aniyomi extension package gave. */
@@ -29,12 +32,7 @@ sealed interface AniyomiLoadResult {
 @SuppressLint("PackageManagerGetSignatures")
 internal object AniyomiExtensionLoader {
 
-    private const val EXTENSION_FEATURE = "tachiyomi.animeextension"
-    private const val METADATA_SOURCE_CLASS = "tachiyomi.animeextension.class"
-    private const val METADATA_NSFW = "tachiyomi.animeextension.nsfw"
-    private const val METADATA_NAME = "aniyomix.name"
-    private const val METADATA_EXTENSION_LIB = "aniyomix.extensionLib"
-    private const val METADATA_CONTENT_WARNING = "aniyomix.contentWarning"
+    private val keys = ExtensionFamily.ANIME.keys
 
     @Suppress("DEPRECATION")
     private val PACKAGE_FLAGS = PackageManager.GET_CONFIGURATIONS or
@@ -69,8 +67,8 @@ internal object AniyomiExtensionLoader {
         val appInfo = pkgInfo.applicationInfo
         val metaData = appInfo?.metaData
         val pkgName = pkgInfo.packageName
-        val extName = metaData?.getString(METADATA_NAME)
-            ?: appInfo?.let { pm.getApplicationLabel(it).toString().substringAfter("Aniyomi: ") }
+        val extName = metaData?.getString(keys.name)
+            ?: appInfo?.let { pm.getApplicationLabel(it).toString().substringAfter(keys.labelPrefix) }
             ?: pkgName
         val versionName = pkgInfo.versionName
         val versionCode = PackageInfoCompat.getLongVersionCode(pkgInfo)
@@ -79,35 +77,59 @@ internal object AniyomiExtensionLoader {
             logcat(LogPriority.WARN) { "Anime extension $pkgName not loaded: $reason" }
         }
 
-        if (appInfo == null || metaData == null || versionName.isNullOrEmpty()) return failed("Malformed package")
-
-        val libVersion = AniyomiLibVersion.of(metaData.getInt(METADATA_EXTENSION_LIB), versionName)
-        if (!AniyomiLibVersion.isSupported(libVersion)) {
-            return failed(
-                "Extension lib $libVersion isn't supported (${AniyomiLibVersion.SUPPORTED.joinToString {
-                    it.toInt().toString()
-                }})",
-            )
-        }
-
         val signatures = ExtensionLoader.getSignatures(pkgInfo).orEmpty()
-        if (signatures.isEmpty()) return failed("Not signed")
-        if (!trusted(pkgInfo, signatures)) {
-            return AniyomiLoadResult.Untrusted(
-                AniyomiExtension.Untrusted(extName, pkgName, versionName, versionCode, libVersion!!, signatures.last()),
-            )
+        val verdict = ExtensionSupport.check(
+            metadata = metaData?.let {
+                ExtensionSupport.Metadata(
+                    // Aniyomi reads its lib as an int
+                    extensionLib = it.getInt(keys.extensionLib).toFloat(),
+                    sourceClass = it.getString(keys.sourceClass),
+                    nsfw = it.getInt(keys.nsfw),
+                    contentWarning = if (it.containsKey(keys.contentWarning)) it.getInt(keys.contentWarning) else null,
+                )
+            },
+            versionName = versionName,
+            signatures = signatures,
+            isTrusted = { trusted(pkgInfo, signatures) },
+            allowedContentWarnings = null,
+            family = ExtensionFamily.ANIME,
+        )
+        val libVersion = verdict.libVersion
+        when (verdict.reason) {
+            ExtensionSupport.Reason.Ok -> Unit
+            ExtensionSupport.Reason.Malformed -> {
+                return failed(if (libVersion == null) "Malformed package" else "No source class")
+            }
+            ExtensionSupport.Reason.UnsupportedLibVersion -> {
+                val supported = ExtensionSupport.SUPPORTED_ANIME_LIB_VERSIONS.joinToString { it.toInt().toString() }
+                return failed("Extension lib $libVersion isn't supported ($supported)")
+            }
+            ExtensionSupport.Reason.Unsigned -> return failed("Not signed")
+            ExtensionSupport.Reason.Untrusted -> {
+                val untrusted = AniyomiExtension.Untrusted(
+                    extName,
+                    pkgName,
+                    versionName!!,
+                    versionCode,
+                    libVersion!!,
+                    signatures.last(),
+                )
+                return AniyomiLoadResult.Untrusted(untrusted)
+            }
+            ExtensionSupport.Reason.Filtered -> Unit
+        }
+        if (appInfo == null || metaData == null || versionName == null || libVersion == null) {
+            return failed("Malformed package")
         }
 
-        val isNsfw = metaData.getInt(METADATA_CONTENT_WARNING) > 0 || metaData.getInt(METADATA_NSFW) == 1
+        val isNsfw = verdict.contentWarning != ContentWarning.SAFE
         val classLoader = try {
             DelegateLastClassLoaderCompat(appInfo.sourceDir, null, context.classLoader)
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e) { "Anime extension load error: $extName" }
             return failed(e.message ?: e.toString())
         }
-        val sourceClasses = metaData.getString(METADATA_SOURCE_CLASS)
-        if (sourceClasses.isNullOrBlank()) return failed("No source class")
-
+        val sourceClasses = metaData.getString(keys.sourceClass)!!
         val sources = sourceClasses.split(";")
             .map { it.trim().let { name -> if (name.startsWith(".")) pkgName + name else name } }
             .flatMap {
@@ -131,7 +153,7 @@ internal object AniyomiExtensionLoader {
                 pkgName = pkgName,
                 versionName = versionName,
                 versionCode = versionCode,
-                libVersion = libVersion!!,
+                libVersion = libVersion,
                 lang = if (langs.size == 1) langs.first() else "all",
                 isNsfw = isNsfw,
                 sources = sources,
@@ -141,5 +163,5 @@ internal object AniyomiExtensionLoader {
     }
 
     private fun isAnimeExtension(pkgInfo: PackageInfo): Boolean =
-        pkgInfo.reqFeatures.orEmpty().any { it.name == EXTENSION_FEATURE }
+        ExtensionFamily.ofFeatures(pkgInfo.reqFeatures.orEmpty().mapNotNull { it.name }) == ExtensionFamily.ANIME
 }

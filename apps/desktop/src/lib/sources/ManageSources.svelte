@@ -23,6 +23,9 @@
   import { sources as sourcesStore } from '$lib/manga/stores.svelte';
   import AddServerSheet from '$lib/media/AddServerSheet.svelte';
   import { mediaApi } from '$lib/media';
+  import { yorinServerApi } from '$lib/yorinserver';
+  import { yorinServer } from '$lib/yorinserver/store.svelte';
+  import type { ServerRepo } from '$lib/yorinserver/types';
   import { librarySources } from '$lib/media/library-sources';
   import { serverHealth } from '$lib/media/server-health.svelte';
   import { serverHref, serverLine, serversApi, type MediaServer } from '$lib/media/servers';
@@ -32,6 +35,7 @@
   import {
     suwayomiApi,
     suwayomiHref,
+    isManagedServer,
     suwayomiLine,
     openLink,
     type SuwayomiServer,
@@ -78,6 +82,7 @@
     novelRepoItem,
     novelSourceItem,
     pluginRepoItem,
+    serverRepoItem,
     repoItem,
     runRemoval,
     sameRepo,
@@ -260,8 +265,21 @@
       ]),
     ]);
   }
+  // Repositories the Yorin server runs (CloudStream, Aniyomi): listed with the others, paused when it is off.
+  let serverRepos = $state<ServerRepo[]>([]);
+  const serverOn = $derived(yorinServer.view?.phase === 'running');
+  const serverConfigured = $derived(!!yorinServer.view?.prefs.enabled);
+  const loadServerRepos = async () => {
+    serverRepos = serverOn ? await yorinServerApi.repos().catch(() => []) : [];
+  };
+  $effect(() => {
+    void serverOn;
+    void loadServerRepos();
+  });
+  $effect(() => yorinServer.follow());
   const loadAll = async (refresh = false) => {
     await Promise.all([
+      loadServerRepos(),
       loadManga(refresh),
       loadMedia(refresh),
       loadPlugins(),
@@ -464,11 +482,19 @@
         .join(' · '),
       subtitle: `Suwayomi server · ${suwayomiLine(sv)}`,
       about: [suwayomiLine(sv)],
-      href: sv.signedIn ? suwayomiHref(sv) : null,
+      href: sv.signedIn && !isManagedServer(sv) ? suwayomiHref(sv) : null,
       fix: () => openAddServer(sv),
       update: () => refreshSuwayomi(sv),
       menu: () => [
-        { label: 'Open server page', icon: 'forward', run: () => void goto(suwayomiHref(sv)) },
+        ...(isManagedServer(sv)
+          ? []
+          : [
+              {
+                label: 'Open server page',
+                icon: 'forward',
+                run: () => void goto(suwayomiHref(sv)),
+              } as MenuItem,
+            ]),
         { label: 'Read its sources again', icon: 'refresh', run: () => void refreshSuwayomi(sv) },
         ...(!sv.signedIn
           ? [{ label: 'Add again…', icon: 'user', run: () => openAddServer(sv) } as MenuItem]
@@ -631,7 +657,10 @@
 
   const addonRows = $derived((addons ?? []).map(addonRow));
   const serverRows = $derived([
-    ...(suwayomi ?? []).map(suwayomiRow),
+    // The built-in server's Suwayomi is a row only while the optional engine is on.
+    ...(suwayomi ?? [])
+      .filter((sv) => !isManagedServer(sv) || !!yorinServer.view?.prefs.mihon)
+      .map(suwayomiRow),
     ...(mediaServers ?? []).map((s) => mediaServerRow(s, false)),
     ...(shares ?? []).map((s) => mediaServerRow(s, true)),
   ]);
@@ -866,8 +895,31 @@
             domain: 'novel' as const,
           }))
         : [];
-    return [...m, ...d, ...p, ...n];
+    const s = serverRepos
+      .filter((r) =>
+        r.family === 'aniyomi'
+          ? kind === 'all' || kind === 'anime'
+          : r.family === 'mihon'
+            ? kind === 'all' || kind === 'manga'
+            : kind === 'all' || isWatch,
+      )
+      .map((r) => ({
+        name: r.name,
+        url: r.url,
+        item: serverRepoItem(r.family, r.url, r.name),
+        domain: 'serverRepo' as const,
+        server: r,
+      }));
+    return [...m, ...d, ...p, ...n, ...s];
   });
+  /** Server repos while the Yorin server is off: still there, paused (nothing is listed or installed). */
+  const pausedServer = $derived(
+    serverConfigured && !serverOn && (kind === 'all' || kind === 'manga' || isWatch),
+  );
+  /** Opens a server repository's page (its extensions, Install, Update, Remove). */
+  const openServerRepo = (r: { server?: ServerRepo }) =>
+    r.server &&
+    void goto(`/yorin-server/repo?family=${r.server.family}&url=${encodeURIComponent(r.server.url)}`);
   /** The browser check a novel repository's index is behind, if that is why it failed. */
   const repoCheck = (r: { url: string; domain: string }) =>
     r.domain === 'novel'
@@ -884,6 +936,11 @@
   }
   function repoStats(r: { url: string; domain: string }): string {
     if (repoCheck(r)) return 'Needs a quick check before it can list its plugins';
+    if (r.domain === 'serverRepo') {
+      const mine = serverRepos.find((x) => x.url === r.url)?.extensions ?? [];
+      const inst = mine.filter((e) => e.installed).length;
+      return `${inst} installed · ${mine.length - inst} available`;
+    }
     if (r.domain === 'plugin') {
       const pr = plugins?.find((x) => x.url === r.url);
       return `${pr?.providers.length ?? 0} providers`;
@@ -993,11 +1050,16 @@
       removeRepo: (i) =>
         i.domain === 'manga'
           ? api.removeRepo(i.id)
-          : i.domain === 'plugin'
-            ? mediaApi.removePluginRepo(i.id)
-            : i.domain === 'novel'
-              ? novelsApi.removeRepo(i.id)
-              : mediaApi.removeRepo(i.id),
+          : i.domain === 'serverRepo'
+            ? yorinServerApi.removeRepo(
+                i.id.split('|')[0] as ServerRepo['family'],
+                i.id.slice(i.id.indexOf('|') + 1),
+              )
+            : i.domain === 'plugin'
+              ? mediaApi.removePluginRepo(i.id)
+              : i.domain === 'novel'
+                ? novelsApi.removeRepo(i.id)
+                : mediaApi.removeRepo(i.id),
       removeSource: (i) =>
         i.domain === 'manga'
           ? api.uninstallExtension(i.id)
@@ -1488,7 +1550,8 @@
                               {
                                 label: 'Open its sources',
                                 icon: 'forward',
-                                run: () => openBigRepo(r.url),
+                                run: () =>
+                                  r.domain === 'serverRepo' ? openServerRepo(r) : openBigRepo(r.url),
                               } as MenuItem,
                             ]
                           : []),
@@ -1506,12 +1569,16 @@
                     onclick={(e) => {
                       if ((e.target as HTMLElement).closest('button')) return;
                       if (selecting) toggleSel(r.item);
+                      else if (r.domain === 'serverRepo') openServerRepo(r);
                       else if (r.domain !== 'plugin') openBigRepo(r.url);
                     }}
                   >
                     {@render check(r.item)}
                     <span class="main">
-                      <span class="name">{r.name}</span>
+                      <span class="name">
+                        {r.name}
+                        {#if r.domain === 'serverRepo'}<span class="tagc">Yorin server</span>{/if}
+                      </span>
                       <span class="sub" class:warnText={!!repoCheck(r)} title={r.url}>{repoStats(r)}</span>
                     </span>
                     {#if !selecting && repoCheck(r)}
@@ -1546,10 +1613,23 @@
                     {/if}
                   </div>
                 {:else}
-                  <div class="row sm">
-                    <span class="sub">No repos yet. Paste a repo link in the box above.</span>
-                  </div>
+                  {#if !pausedServer}
+                    <div class="row sm">
+                      <span class="sub">No repos yet. Paste a repo link in the box above.</span>
+                    </div>
+                  {/if}
                 {/each}
+                {#if pausedServer}
+                  <div class="row sm">
+                    <span class="main">
+                      <span class="name">Yorin server repositories</span>
+                      <span class="sub">Paused: the Yorin server is off</span>
+                    </span>
+                    <Button size="sm" onclick={() => void goto('/settings/server')}>
+                      Turn on Yorin server
+                    </Button>
+                  </div>
+                {/if}
               {:else if o.id === 'addons'}
                 {#each addons ?? [] as a (a.key)}
                   <div class="row sm">

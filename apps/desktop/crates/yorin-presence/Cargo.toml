@@ -1,0 +1,16 @@
+[package]
+name = "yorin-presence"
+description = "Discord Rich Presence: the pure `discord_activity` rules every Yorin app shares (contracts/fixtures/logic-cases.json, `discordPresence`)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

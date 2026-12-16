@@ -12,9 +12,11 @@ import eu.kanade.tachiyomi.ui.player.OkHttpMediaHttp
 import kotlinx.coroutines.CoroutineScope
 import mihon.core.metro.AppCoroutineScope
 import mihon.core.metro.IsDebugBuild
+import mihon.feature.media.cloudstream.CloudStreamUrls
 import mihon.feature.media.discover.FileCatalogCache
 import mihon.feature.media.runtime.AndroidKeystoreSecretCipher
 import mihon.feature.sourcehealth.SourceHealthMonitor
+import mihon.feature.yorinserver.YorinServerUrls
 import shiori.domain.media.repository.StremioAddonRepository
 import java.io.File
 
@@ -44,6 +46,8 @@ object StremioBindings {
         client: StremioClient,
         preferences: StremioPreferences,
         health: SourceHealthMonitor,
+        managedUrls: CloudStreamUrls,
+        serverUrls: YorinServerUrls,
         @AppCoroutineScope scope: CoroutineScope,
     ): StremioAddonManager {
         val store = context.getSharedPreferences("stremio_addon_urls", Context.MODE_PRIVATE)
@@ -66,6 +70,8 @@ object StremioBindings {
                 runCatching { context.assets.open(path).use { it.readBytes().decodeToString() } }.getOrNull()
             },
             scope = scope,
+            managedUrls = managedUrls,
+            serverUrls = serverUrls,
         )
     }
 

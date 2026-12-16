@@ -495,6 +495,9 @@ pub fn core_prefs_set<R: Runtime>(
     if old.tray != next.tray {
         crate::tray::set_visible(&app, next.tray);
     }
+    if old.discord != next.discord {
+        crate::presence::settings_changed(&app);
+    }
     if let Some(dl) = app.try_state::<Arc<Downloads>>() {
         dl.wake();
     }

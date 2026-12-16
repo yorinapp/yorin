@@ -61,6 +61,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mihon.app.di.appGraph
+import mihon.feature.media.stremio.importer.ui.stremioImportPreferences
 import mihon.feature.media.tracking.TrackingUpdateMode
 import mihon.feature.media.tracking.tv.ui.tvTrackingPreferences
 import mihon.feature.novels.tracking.hardcoverPreferences
@@ -161,6 +162,7 @@ object SettingsTrackingScreen : SearchableSettings {
             enhancedTrackerInfo += "\n\n$missingSourcesInfo"
         }
 
+        val stremioImport = stremioImportPreferences()
         val tvTracking = tvTrackingPreferences()
         val novelsEnabled by remember { context.appGraph.mediaPreferences.novelsEnabled }.collectAsState()
         val booksTracking = hardcoverPreferences()
@@ -176,6 +178,7 @@ object SettingsTrackingScreen : SearchableSettings {
                 subtitle = stringResource(MR.strings.tracker_import_summary_pref),
                 onClick = { navigator.push(TrackerImportScreen()) },
             ),
+            *stremioImport.toTypedArray(),
             Preference.PreferenceItem.SwitchPreference(
                 preference = trackPreferences.autoUpdateTrack,
                 title = stringResource(MR.strings.pref_auto_update_manga_sync),

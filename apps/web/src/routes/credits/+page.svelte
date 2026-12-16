@@ -1,6 +1,19 @@
 <script lang="ts">
   import Seo from '$lib/components/Seo.svelte';
   import { credits } from '$lib/credits.ts';
+  import contributorsFile from '../../../../../contracts/contributors.json';
+  import {
+    groupContributors,
+    parseContributors,
+    platformName,
+  } from '../../../../desktop/src/lib/contributors/contributors.ts';
+
+  // Built from the same file as the apps, at build time; the apps also refresh it at runtime, this page does not.
+  const groups = groupContributors(parseContributors(contributorsFile) ?? []);
+  const people = [
+    { title: 'Code', list: groups.code },
+    { title: 'Ideas and reports', list: groups.ideas },
+  ].filter((g) => g.list.length);
 </script>
 
 <Seo
@@ -21,6 +34,38 @@
       free.
     </p>
   </header>
+
+  {#if people.length}
+    <section class="group" aria-labelledby="people">
+      <h2 id="people">People</h2>
+      <p class="sub">
+        The people who wrote code for Yorin or gave it an idea. Want to be listed? Send a pull request on
+        GitHub, or an idea on Discord or Reddit.
+      </p>
+      {#each people as g (g.title)}
+        <h3 class="ptitle">{g.title}</h3>
+        <ul class="list people">
+          {#each g.list as p (p.id)}
+            <li class="card item person">
+              <span class="av" aria-hidden="true">
+                <span>{p.name.slice(0, 1).toUpperCase()}</span>
+                {#if p.avatar}<img src={p.avatar} alt="" loading="lazy" referrerpolicy="no-referrer" />{/if}
+              </span>
+              <div class="pbody">
+                {#if p.url}
+                  <a class="title" href={p.url} rel="noopener">{p.name}</a>
+                {:else}
+                  <span class="title">{p.name}</span>
+                {/if}
+                <p class="by">{p.handle} · {platformName(p.platform)}</p>
+                {#each p.contributions as c (c.text)}<p class="note">{c.text}</p>{/each}
+              </div>
+            </li>
+          {/each}
+        </ul>
+      {/each}
+    </section>
+  {/if}
 
   {#each credits as g, i (g.group)}
     <section class="group" aria-labelledby="credits-{i}">
@@ -75,6 +120,47 @@
   .group h2 {
     font-size: var(--text-title3);
     margin-bottom: var(--space-5);
+  }
+  .sub {
+    max-width: 720px;
+    margin-bottom: var(--space-5);
+    color: var(--color-text-2);
+    font-size: 14px;
+  }
+  .ptitle {
+    margin: var(--space-5) 0 var(--space-3);
+    font-size: 15px;
+    color: var(--color-text-2);
+  }
+  .people {
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  }
+  .person {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .person .note {
+    margin-top: 0;
+  }
+  .av {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    color: var(--color-accent-text);
+    background: color-mix(in srgb, var(--color-accent-text) 16%, transparent);
+  }
+  .av img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
   .list {
     list-style: none;

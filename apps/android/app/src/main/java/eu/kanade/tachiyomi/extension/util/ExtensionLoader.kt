@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.app.di.appGraph
 import mihon.data.dalvik.DelegateLastClassLoaderCompat
+import mihon.data.extension.host.ExtensionSupport
 import mihon.domain.extension.model.ContentWarning
 import mihon.domain.extension.model.ExtensionStore
 import tachiyomi.core.common.util.system.logcat
@@ -50,8 +51,6 @@ internal object ExtensionLoader {
     private const val METADATA_NAME = "tachiyomix.name"
     private const val METADATA_EXTENSION_LIB = "tachiyomix.extensionLib"
     private const val METADATA_CONTENT_WARNING = "tachiyomix.contentWarning"
-
-    private val SUPPORTED_LIB_VERSIONS = listOf(1.4, 1.6)
 
     @Suppress("DEPRECATION")
     private val PACKAGE_FLAGS = PackageManager.GET_CONFIGURATIONS or
@@ -314,18 +313,16 @@ internal object ExtensionLoader {
         val versionCode = PackageInfoCompat.getLongVersionCode(pkgInfo)
         val signatures = getSignatures(pkgInfo).orEmpty()
         val store = stores.firstOrNull { it.signingKey in signatures }
-        val contentWarning = when {
-            metaData == null -> ContentWarning.SAFE
-            metaData.containsKey(METADATA_CONTENT_WARNING) -> {
-                when (metaData.getInt(METADATA_CONTENT_WARNING)) {
-                    1 -> ContentWarning.MIXED
-                    2 -> ContentWarning.NSFW
-                    else -> ContentWarning.SAFE
-                }
-            }
-            metaData.getInt(METADATA_NSFW) == 1 -> ContentWarning.NSFW
-            else -> ContentWarning.SAFE
+        val metadata = metaData?.let {
+            ExtensionSupport.Metadata(
+                extensionLib = it.getFloat(METADATA_EXTENSION_LIB),
+                sourceClass = it.getString(METADATA_SOURCE_CLASS),
+                nsfw = it.getInt(METADATA_NSFW),
+                contentWarning = it.takeIf { it.containsKey(METADATA_CONTENT_WARNING) }
+                    ?.getInt(METADATA_CONTENT_WARNING),
+            )
         }
+        val contentWarning = ExtensionSupport.contentWarning(metadata)
 
         fun notLoaded(
             reason: Extension.NotLoaded.Reason,
@@ -343,41 +340,44 @@ internal object ExtensionLoader {
             reason = reason,
         )
 
-        if (appInfo == null || metaData == null) {
-            logcat(LogPriority.WARN) { "Missing application info for extension $extName" }
-            return notLoaded(Extension.NotLoaded.Reason.Malformed)
-        }
-
-        if (versionName.isNullOrEmpty()) {
-            logcat(LogPriority.WARN) { "Missing versionName for extension $extName" }
-            return notLoaded(Extension.NotLoaded.Reason.Malformed)
-        }
-
-        // Validate lib version
-        val libVersion = metaData.getFloat(METADATA_EXTENSION_LIB)
-            .takeUnless { it == 0.0f }
-            ?.toString()
-            ?.toDouble()
-            ?: versionName.substringBeforeLast('.').toDoubleOrNull()
-        if (libVersion == null || libVersion !in SUPPORTED_LIB_VERSIONS) {
-            logcat(LogPriority.WARN) {
-                "Lib version is $libVersion, while only version(s) ${SUPPORTED_LIB_VERSIONS.joinToString()} are supported"
+        val verdict = ExtensionSupport.check(
+            metadata = metadata,
+            versionName = versionName,
+            signatures = signatures,
+            isTrusted = { trustExtension.isTrusted(pkgInfo, signatures, stores) },
+            allowedContentWarnings = enabledContentWarnings.takeIf { applyContentWarningsToInstalled },
+        )
+        val libVersion = verdict.libVersion
+        when (verdict.reason) {
+            ExtensionSupport.Reason.Ok -> Unit
+            ExtensionSupport.Reason.Malformed -> {
+                logcat(LogPriority.WARN) { "Missing application info, versionName or source class for $extName" }
+                return notLoaded(Extension.NotLoaded.Reason.Malformed, libVersion)
             }
-            return notLoaded(Extension.NotLoaded.Reason.UnsupportedLibVersion, libVersion)
+            ExtensionSupport.Reason.UnsupportedLibVersion -> {
+                logcat(LogPriority.WARN) {
+                    "Lib version is $libVersion, while only version(s) " +
+                        "${ExtensionSupport.SUPPORTED_LIB_VERSIONS.joinToString()} are supported"
+                }
+                return notLoaded(Extension.NotLoaded.Reason.UnsupportedLibVersion, libVersion)
+            }
+            ExtensionSupport.Reason.Unsigned -> {
+                logcat(LogPriority.WARN) { "Package $pkgName isn't signed" }
+                return notLoaded(Extension.NotLoaded.Reason.Unsigned, libVersion)
+            }
+            ExtensionSupport.Reason.Untrusted -> {
+                logcat(LogPriority.WARN) { "Extension $pkgName isn't trusted" }
+                return notLoaded(Extension.NotLoaded.Reason.Untrusted(signatures.last()), libVersion)
+            }
+            ExtensionSupport.Reason.Filtered -> {
+                logcat(LogPriority.WARN) { "Extension $pkgName with $contentWarning not allowed" }
+                return notLoaded(Extension.NotLoaded.Reason.Filtered, libVersion)
+            }
         }
-
-        if (signatures.isEmpty()) {
-            logcat(LogPriority.WARN) { "Package $pkgName isn't signed" }
-            return notLoaded(Extension.NotLoaded.Reason.Unsigned, libVersion)
-        } else if (!trustExtension.isTrusted(pkgInfo, signatures, stores)) {
-            logcat(LogPriority.WARN) { "Extension $pkgName isn't trusted" }
-            return notLoaded(Extension.NotLoaded.Reason.Untrusted(signatures.last()), libVersion)
-        }
-
-        if (applyContentWarningsToInstalled && contentWarning !in enabledContentWarnings) {
-            logcat(LogPriority.WARN) { "Extension $pkgName with $contentWarning not allowed" }
-            return notLoaded(Extension.NotLoaded.Reason.Filtered, libVersion)
-        }
+        checkNotNull(appInfo)
+        checkNotNull(metaData)
+        checkNotNull(libVersion)
+        checkNotNull(versionName)
 
         // Everything above is cheap to check again, everything below isn't. Nothing about this apk
         // changed and it still passes, so keep the sources that are already registered for it.
@@ -395,11 +395,7 @@ internal object ExtensionLoader {
             return notLoaded(Extension.NotLoaded.Reason.Failed(e.rootMessage, e.stackTraceToString()), libVersion)
         }
 
-        val sourceClasses = metaData.getString(METADATA_SOURCE_CLASS)
-        if (sourceClasses.isNullOrBlank()) {
-            logcat(LogPriority.WARN) { "Missing source class for extension $extName" }
-            return notLoaded(Extension.NotLoaded.Reason.Malformed, libVersion)
-        }
+        val sourceClasses = checkNotNull(metaData.getString(METADATA_SOURCE_CLASS))
 
         val sources = sourceClasses
             .split(";")

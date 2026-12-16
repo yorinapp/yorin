@@ -1,0 +1,247 @@
+{
+  "rules": [
+    "With a Yorin server connected, a pasted link that is a Mihon or CloudStream repository is added to the server. links: what the text alone says.",
+    "cloudstreamrepo:// (any case): cloudstream; repoUrl is the rest when it starts http:// or https://, else https:// + the rest.",
+    "tachiyomi://add-repo and mihon://extension-store (any case, then end, / or ?): mihon with repoUrl = the url query parameter (percent-decoded, trimmed); without one -> none.",
+    "An http(s) address with no whitespace (trimmed): needsBody with repoUrl = the address; read it, then classify the body. Anything else: none, repoUrl null.",
+    "bodies: what the address answered. A JSON list: any object with pkg and apk -> mihon (index.min.json); else any CloudStream entry -> cloudstream (a plugin list pasted directly); else none.",
+    "A JSON object: meta.signingKeyFingerprint a string -> mihon (legacy repo.json); signingKey a string with extensionList or extensionListUrl -> mihon (store index); pluginLists a list -> the first non-blank string in it, resolved against the address: without pluginList -> needsPluginList with pluginListUrl; with it, a list with any CloudStream entry -> cloudstream, else none (SkyStream stays with Nuvio). Anything else -> none.",
+    "A CloudStream entry is an object with internalName, or whose url (query and fragment dropped, any case) ends .cs3."
+  ],
+  "links": [
+    {
+      "name": "cloudstreamrepo link",
+      "input": "cloudstreamrepo://cs.example.org/repo/repo.json",
+      "expect": {
+        "kind": "cloudstream",
+        "repoUrl": "https://cs.example.org/repo/repo.json"
+      }
+    },
+    {
+      "name": "cloudstreamrepo link, upper-case scheme",
+      "input": "CloudStreamRepo://cs.example.org/repo/repo.json",
+      "expect": {
+        "kind": "cloudstream",
+        "repoUrl": "https://cs.example.org/repo/repo.json"
+      }
+    },
+    {
+      "name": "cloudstreamrepo link wrapping an https URL",
+      "input": "cloudstreamrepo://https://cs.example.org/repo/repo.json",
+      "expect": {
+        "kind": "cloudstream",
+        "repoUrl": "https://cs.example.org/repo/repo.json"
+      }
+    },
+    {
+      "name": "cloudstreamrepo link wrapping an http URL",
+      "input": "cloudstreamrepo://http://10.0.0.7:8000/repo.json",
+      "expect": {
+        "kind": "cloudstream",
+        "repoUrl": "http://10.0.0.7:8000/repo.json"
+      }
+    },
+    {
+      "name": "Tachiyomi add-repo link",
+      "input": "tachiyomi://add-repo?url=https%3A%2F%2Fexample.org%2Frepo%2Findex.min.json",
+      "expect": {
+        "kind": "mihon",
+        "repoUrl": "https://example.org/repo/index.min.json"
+      }
+    },
+    {
+      "name": "Mihon extension-store link",
+      "input": "mihon://extension-store?url=https%3A%2F%2Fexample.org%2Fstore%2Findex.json",
+      "expect": {
+        "kind": "mihon",
+        "repoUrl": "https://example.org/store/index.json"
+      }
+    },
+    {
+      "name": "Mihon link without a url",
+      "input": "mihon://extension-store",
+      "expect": {
+        "kind": "none",
+        "repoUrl": null
+      }
+    },
+    {
+      "name": "Mihon link, other host",
+      "input": "mihon://other?url=https%3A%2F%2Fexample.org%2Fstore%2Findex.json",
+      "expect": {
+        "kind": "none",
+        "repoUrl": null
+      }
+    },
+    {
+      "name": "https link: read it first",
+      "input": "https://example.org/repo/index.min.json",
+      "expect": {
+        "kind": "needsBody",
+        "repoUrl": "https://example.org/repo/index.min.json"
+      }
+    },
+    {
+      "name": "http link with spaces around",
+      "input": "  http://10.0.0.7:8000/repo.json ",
+      "expect": {
+        "kind": "needsBody",
+        "repoUrl": "http://10.0.0.7:8000/repo.json"
+      }
+    },
+    {
+      "name": "Stremio link is not a repository for the server",
+      "input": "stremio://addon.example.org/manifest.json",
+      "expect": {
+        "kind": "none",
+        "repoUrl": null
+      }
+    },
+    {
+      "name": "plain text",
+      "input": "example repository",
+      "expect": {
+        "kind": "none",
+        "repoUrl": null
+      }
+    },
+    {
+      "name": "empty",
+      "input": "",
+      "expect": {
+        "kind": "none",
+        "repoUrl": null
+      }
+    }
+  ],
+  "bodies": [
+    {
+      "name": "Mihon legacy index.min.json",
+      "url": "https://example.org/repo/index.min.json",
+      "body": "[{\"name\":\"Tachiyomi: Example Source\",\"pkg\":\"org.example.extension.en.examplesource\",\"apk\":\"example-en.examplesource-v1.4.12.apk\",\"lang\":\"en\",\"code\":12,\"version\":\"1.4.12\",\"nsfw\":0}]",
+      "pluginList": null,
+      "expect": {
+        "kind": "mihon"
+      }
+    },
+    {
+      "name": "Mihon legacy repo.json",
+      "url": "https://example.org/repo/repo.json",
+      "body": "{\"meta\":{\"name\":\"Example Manga Repo\",\"shortName\":\"EX\",\"website\":\"https://example.org\",\"signingKeyFingerprint\":\"3c711e1218e1cf29eb3817092d166882f157f3442d4466e2cfad2413e69b842c\"}}",
+      "pluginList": null,
+      "expect": {
+        "kind": "mihon"
+      }
+    },
+    {
+      "name": "Mihon store index, list inline",
+      "url": "https://example.org/store/index.json",
+      "body": "{\"name\":\"Example Store\",\"signingKey\":\"8db6119237c948163ef8cb4ff74c43c9da39332852c58252f385c3d2edb75c44\",\"extensionList\":{\"extensions\":[]}}",
+      "pluginList": null,
+      "expect": {
+        "kind": "mihon"
+      }
+    },
+    {
+      "name": "Mihon store index, list elsewhere",
+      "url": "https://example.org/store/index.json",
+      "body": "{\"name\":\"Example Store\",\"signingKey\":\"8db6119237c948163ef8cb4ff74c43c9da39332852c58252f385c3d2edb75c44\",\"extensionListUrl\":\"list.json\"}",
+      "pluginList": null,
+      "expect": {
+        "kind": "mihon"
+      }
+    },
+    {
+      "name": "CloudStream repo.json: read its first plugin list",
+      "url": "https://cs.example.org/repo/repo.json",
+      "body": "{\"name\":\"Example Streams\",\"manifestVersion\":1,\"pluginLists\":[\"plugins.json\"]}",
+      "pluginList": null,
+      "expect": {
+        "kind": "needsPluginList",
+        "pluginListUrl": "https://cs.example.org/repo/plugins.json"
+      }
+    },
+    {
+      "name": "CloudStream repo.json with its plugin list",
+      "url": "https://cs.example.org/repo/repo.json",
+      "body": "{\"name\":\"Example Streams\",\"manifestVersion\":1,\"pluginLists\":[\"plugins.json\"]}",
+      "pluginList": "[{\"name\":\"ExampleProvider\",\"internalName\":\"ExampleProvider\",\"url\":\"https://cs.example.org/repo/ExampleProvider.cs3\",\"version\":4,\"apiVersion\":1,\"tvTypes\":[\"Movie\"]}]",
+      "expect": {
+        "kind": "cloudstream"
+      }
+    },
+    {
+      "name": "repo.json whose list is SkyStream: not for the server",
+      "url": "https://sky.example.org/repo/repo.json",
+      "body": "{\"name\":\"Example Sky\",\"manifestVersion\":1,\"pluginLists\":[\"https://sky.example.org/repo/plugins.json\"]}",
+      "pluginList": "[{\"packageName\":\"org.example.sky\",\"name\":\"Example Sky\",\"version\":1,\"url\":\"https://sky.example.org/repo/org.example.sky.sky\"}]",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "name": "repo.json, absolute plugin list URL, blank entries skipped",
+      "url": "https://cs.example.org/repo/repo.json",
+      "body": "{\"name\":\"Example Streams\",\"pluginLists\":[\"  \",3,\"https://cdn.example.org/cs/plugins.json\"]}",
+      "pluginList": null,
+      "expect": {
+        "kind": "needsPluginList",
+        "pluginListUrl": "https://cdn.example.org/cs/plugins.json"
+      }
+    },
+    {
+      "name": "repo.json with no plugin lists",
+      "url": "https://cs.example.org/repo/repo.json",
+      "body": "{\"name\":\"Example Streams\",\"pluginLists\":[]}",
+      "pluginList": null,
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "name": "plugin list unreadable",
+      "url": "https://cs.example.org/repo/repo.json",
+      "body": "{\"name\":\"Example Streams\",\"manifestVersion\":1,\"pluginLists\":[\"plugins.json\"]}",
+      "pluginList": "not json",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "name": "a CloudStream plugin list pasted directly",
+      "url": "https://cs.example.org/repo/plugins.json",
+      "body": "[{\"name\":\"ExampleProvider\",\"internalName\":\"ExampleProvider\",\"url\":\"https://cs.example.org/repo/ExampleProvider.cs3\",\"version\":4,\"apiVersion\":1,\"tvTypes\":[\"Movie\"]}]",
+      "pluginList": null,
+      "expect": {
+        "kind": "cloudstream"
+      }
+    },
+    {
+      "name": "plugin entry known only by its .cs3 url",
+      "url": "https://cs.example.org/repo/plugins.json",
+      "body": "[{\"name\":\"Example\",\"url\":\"https://cs.example.org/repo/Example.cs3?v=2\"}]",
+      "pluginList": null,
+      "expect": {
+        "kind": "cloudstream"
+      }
+    },
+    {
+      "name": "a Stremio manifest",
+      "url": "https://addon.example.org/manifest.json",
+      "body": "{\"id\":\"org.example.addon\",\"version\":\"1.0.0\",\"name\":\"Example\",\"resources\":[\"stream\"],\"types\":[\"movie\"]}",
+      "pluginList": null,
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "name": "not JSON",
+      "url": "https://example.org/",
+      "body": "<html></html>",
+      "pluginList": null,
+      "expect": {
+        "kind": "none"
+      }
+    }
+  ]
+}

@@ -178,8 +178,38 @@ val copyNovelReader = tasks.register<CopyNovelReaderTask>("copyNovelReader") {
     outputDir.set(layout.buildDirectory.dir("generated/novel-reader"))
 }
 
+/** Copies `contracts/contributors.json` into the app's assets as the offline Contributors list. */
+abstract class CopyContributorsTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val source: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val files: FileSystemOperations
+
+    @TaskAction
+    fun copy() {
+        files.sync {
+            from(source)
+            into(outputDir)
+        }
+    }
+}
+
+val copyContributors = tasks.register<CopyContributorsTask>("copyContributors") {
+    source.set(layout.settingsDirectory.file("../../contracts/contributors.json"))
+    outputDir.set(layout.buildDirectory.dir("generated/contributors"))
+}
+
 tasks.withType<Test>().configureEach {
     dependsOn(copyNovelRuntime)
+    // contracts/contributors.json until contracts/fixtures/contributors lands
+    val contributorsJson = layout.settingsDirectory.file("../../contracts/contributors.json").asFile.canonicalPath
+    systemProperty("yorin.contributors.json", contributorsJson)
+    inputs.file(contributorsJson).withPropertyName("contributorsJson")
     systemProperty(
         "novel.runtime.assets",
         layout.buildDirectory.dir("generated/novel-runtime/novel-runtime").get().asFile.absolutePath,
@@ -188,6 +218,16 @@ tasks.withType<Test>().configureEach {
         "novel.runtime.dist",
         layout.settingsDirectory.dir("../../shared/novel-runtime/dist").asFile.absolutePath,
     )
+    // contracts/fixtures/stremio-import, the Stremio import's rules
+    val stremioImportFixtures = layout.settingsDirectory.dir("../../contracts/fixtures/stremio-import").asFile
+        .canonicalPath
+    systemProperty("yorin.stremioImport.fixtures", stremioImportFixtures)
+    inputs.dir(stremioImportFixtures).withPropertyName("stremioImportFixtures")
+    // contracts/fixtures/yorin-server, the Yorin Server client rules
+    val yorinServerFixtures = layout.settingsDirectory.dir("../../contracts/fixtures/yorin-server").asFile
+        .canonicalPath
+    systemProperty("yorin.yorinServer.fixtures", yorinServerFixtures)
+    inputs.dir(yorinServerFixtures).withPropertyName("yorinServerFixtures")
 }
 
 android {
@@ -200,8 +240,8 @@ android {
             else -> "app.yorin"
         }
 
-        versionCode = if (yorinNightly) nightlyVersionCode else 78
-        versionName = if (yorinNightly) nightlyVersionName else "0.22.20"
+        versionCode = if (yorinNightly) nightlyVersionCode else 83
+        versionName = if (yorinNightly) nightlyVersionName else "0.22.23"
 
         buildConfigField("boolean", "YORIN_NIGHTLY", "$yorinNightly")
         // The link scheme of sign-in redirects and QR sign-in links; the nightly has its own so no chooser shows
@@ -680,6 +720,7 @@ androidComponents {
         variant.sources.jniLibs?.addGeneratedSourceDirectory(buildTorrentCore) { it.outputDir }
         variant.sources.assets?.addGeneratedSourceDirectory(copyNovelRuntime) { it.outputDir }
         variant.sources.assets?.addGeneratedSourceDirectory(copyNovelReader) { it.outputDir }
+        variant.sources.assets?.addGeneratedSourceDirectory(copyContributors) { it.outputDir }
     }
 
     onVariants(selector().withFlavor("default" to "standard")) {

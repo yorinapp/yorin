@@ -167,7 +167,7 @@ object MediaFixtureSummary {
         return obj("key" to setting.key, "type" to type, "value" to value)
     }
 
-    private fun topLevelFields(bytes: ByteArray): List<Int> =
+    fun topLevelFields(bytes: ByteArray): List<Int> =
         topLevelRecords(bytes).map { it.first }.toSortedSet().toList()
 
     /** Fields 1, 2 and 101 exactly as written, in order: what stock Mihon reads. */

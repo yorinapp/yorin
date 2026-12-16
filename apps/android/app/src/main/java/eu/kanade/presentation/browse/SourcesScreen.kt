@@ -100,6 +100,7 @@ fun SourcesScreen(
                                 modifier = Modifier.animateItem(),
                                 language = model.language,
                                 server = model.server,
+                                paused = model.paused,
                             )
                         }
                         is SourceUiModel.Item -> SourceItem(
@@ -126,11 +127,14 @@ fun SourcesScreen(
 private fun SourceHeader(
     language: String,
     server: String?,
+    paused: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     GroupedSectionHeader(
-        title = server?.let { "Suwayomi · $it" } ?: LocaleHelper.getSourceDisplayName(language, context),
+        title = server?.let {
+            "Suwayomi · $it" + if (paused) " · ${stringResource(MR.strings.paused)}" else ""
+        } ?: LocaleHelper.getSourceDisplayName(language, context),
         modifier = modifier,
     )
 }
@@ -248,7 +252,7 @@ sealed interface SourceUiModel {
     data class Item(val source: Source) : SourceUiModel
 
     /** A language section, or a Suwayomi [server]'s sources. */
-    data class Header(val language: String, val server: String? = null) : SourceUiModel
+    data class Header(val language: String, val server: String? = null, val paused: Boolean = false) : SourceUiModel
 }
 
 private inline fun <T> List<T>.indexOfFirst(from: Int, predicate: (T) -> Boolean): Int {

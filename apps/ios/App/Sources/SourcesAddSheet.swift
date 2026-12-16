@@ -18,6 +18,8 @@ struct SourcesAddSheet: View {
         case addon(StremioAddonPreview)
         case server(ServerPreview)
         case message(String)
+        /// A Mihon or Aniyomi link while extensions on this iPhone are off: the switch is needed.
+        case needsExtensions(String)
     }
 
     private struct RepoPreview {
@@ -68,6 +70,10 @@ struct SourcesAddSheet: View {
     @State private var password = ""
     @State private var addingBookServer = false
     @State private var model = SourcesPageModel()
+    /// A connected Yorin server that can take the pasted Mihon or CloudStream repository (`YorinServerHub.offer`).
+    @State private var yorinOffer: YorinServerHub.RepoOffer?
+    @State private var yorinAdded = false
+    @State private var yorinAdding = false
     private var queue = SourceInstallQueue.shared
 
     init(initialLink: String = "", onChanged: @escaping () -> Void = {}) {
@@ -97,12 +103,29 @@ struct SourcesAddSheet: View {
                         addonView(preview)
                     case let .server(preview):
                         serverView(preview)
+                    case let .needsExtensions(text):
+                        Label(text, systemImage: "info.circle")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .padding(20)
+                        Button("Turn on extensions on this iPhone") {
+                            Task {
+                                await app.localExtensions.setEnabled(true)
+                                await detect()
+                            }
+                        }
+                        .buttonStyle(SourcesPrimaryButtonStyle())
+                        .padding(.horizontal, 16)
+                        .accessibilityIdentifier("sources.add.turnOnExtensions")
                     case let .message(text):
                         Label(text, systemImage: "info.circle")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .padding(20)
                         takes
+                    }
+                    if let yorinOffer {
+                        yorinOfferCard(yorinOffer)
                     }
                     if let error {
                         Label(error, systemImage: "exclamationmark.triangle.fill")
@@ -587,6 +610,8 @@ struct SourcesAddSheet: View {
         guard !text.isEmpty else { return }
         error = nil
         pick = SourcePickState()
+        yorinOffer = nil
+        yorinAdded = false
         stage = .detecting
         let lower = text.lowercased()
         let special = lower.hasPrefix("stremio://") || lower.hasPrefix("cloudstreamrepo:")
@@ -619,6 +644,7 @@ struct SourcesAddSheet: View {
         }
         do {
             try await open(kind, text: target?.absoluteString ?? text, address: target)
+            yorinOffer = await app.yorinServer.offer(for: text)
             if !siblingCandidates.isEmpty, let target {
                 await attachSiblings(siblingCandidates, to: target)
             }
@@ -626,6 +652,52 @@ struct SourcesAddSheet: View {
             stage = .input
         } catch {
             stage = .message(error.localizedDescription)
+            yorinOffer = await app.yorinServer.offer(for: text)
+        }
+    }
+
+    /// "Add to Yorin server": the pasted Mihon or CloudStream repository goes to the connected server, which runs
+    /// its extensions (the on-iPhone path, when there is one, is the Add button above).
+    private func yorinOfferCard(_ offer: YorinServerHub.RepoOffer) -> some View {
+        let engine = offer.kind == .mihon ? "Mihon" : "CloudStream"
+        return HStack(spacing: 12) {
+            Image(systemName: "server.rack")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(palette.readableAccent(on: palette.background))
+                .frame(width: 40, height: 40)
+                .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(yorinAdded ? "Added to \(offer.serverName)" : "Add to Yorin server").font(.body.weight(.semibold))
+                Text(yorinAdded ? "Install its \(engine) extensions on the server's page."
+                    : "\(offer.serverName) runs \(engine) extensions for this phone.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 4)
+            if yorinAdding {
+                ProgressView()
+            } else if !yorinAdded {
+                Button("Add") { Task { await addToYorinServer(offer) } }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("sources.add.yorinServer")
+            }
+        }
+        .padding(14)
+        .sourcesCard()
+        .padding(.horizontal, 16)
+        .padding(.top, 16)
+    }
+
+    private func addToYorinServer(_ offer: YorinServerHub.RepoOffer) async {
+        yorinAdding = true
+        defer { yorinAdding = false }
+        do {
+            try await app.yorinServer.add(offer)
+            yorinAdded = true
+            error = nil
+            onChanged()
+        } catch {
+            self.error = error.localizedDescription
         }
     }
 
@@ -650,6 +722,24 @@ struct SourcesAddSheet: View {
         switch kind {
         case .unsupported:
             let check = RepositoryLinkCheck.kind(url: text) ?? .unusable
+            // Mihon and Aniyomi repositories (the shared check: index.min.json, repo.json, index.pb) run on this
+            // iPhone when the beta switch is on (docs/ios-on-device-extensions.md, Layout): they join the Extension
+            // repositories of Manga or Anime, like any other.
+            let hub = app.localExtensions
+            if hub.isInBuild, hub.enabled, let repo = try? await hub.addRepository(text) {
+                let anime = repo.extensions.contains(where: \.isAnime) && !repo.extensions.contains { !$0.isAnime }
+                stage = .message(
+                    "Added \(repo.name) (\(repo.extensions.count) extensions). Install its extensions from "
+                        + "Extension repositories under \(anime ? "Anime" : "Manga") in Settings › Sources."
+                )
+                onChanged()
+                return
+            }
+            if hub.isInBuild, !hub.enabled, check != .unusable {
+                stage = .needsExtensions("This is a Mihon or Aniyomi repository. Its extensions run on this iPhone, "
+                    + "which needs extensions on this iPhone turned on.")
+                return
+            }
             stage = .message(RepositoryLinkCheck.message(check == .unusable ? .mihonManga : check, field: .manga))
         case .unknown:
             stage = .message("Yorin can't tell what this link is. " + Self.works)
@@ -855,7 +945,7 @@ struct SourcesAddSheet: View {
     nonisolated static func fetchText(_ url: URL) async -> String? {
         var request = URLRequest(url: url, timeoutInterval: 12)
         request.setValue("application/json, application/atom+xml, */*", forHTTPHeaderField: "Accept")
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
+        guard let (data, response) = try? await RepositoryRedirects.data(for: request),
               (response as? HTTPURLResponse).map({ (200 ..< 300).contains($0.statusCode) }) ?? true,
               data.count < 8_000_000 else { return nil }
         return String(data: data, encoding: .utf8)
@@ -890,7 +980,7 @@ struct SourcesAddSheet: View {
         var request = URLRequest(url: url, timeoutInterval: 6)
         request.setValue("bytes=0-255", forHTTPHeaderField: "Range")
         request.setValue("application/json, */*", forHTTPHeaderField: "Accept")
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
+        guard let (data, response) = try? await RepositoryRedirects.data(for: request),
               let status = (response as? HTTPURLResponse)?.statusCode, status == 200 || status == 206,
               let first = data.first(where: { !" \n\r\t".utf8.contains($0) }) else { return false }
         return first == UInt8(ascii: "[") || first == UInt8(ascii: "{")

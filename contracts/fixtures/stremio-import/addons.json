@@ -1,0 +1,719 @@
+{
+  "about": "Which add-ons of a Stremio account (addonCollectionGet) Yorin adds. See README.md.",
+  "rules": [
+    "collection is the addonCollectionGet result; installed is what Yorin has, with real URLs (secret ones resolved) and manifest ids. The result keeps the collection's order.",
+    "Checks in this order, the first that applies decides the skip reason. malformed: no transportUrl, a transportUrl that is not http or https, or no manifest.id. protected: flags.protected is true. cinemeta: manifest.id is com.linvo.cinemeta (Yorin has its own). installed: an installed add-on has the same manifest id or the same URL (exact string). duplicate: an earlier add-on of this collection was added with the same manifest id or URL.",
+    "Added: {url: transportUrl, manifestId, name: manifest.name (else transportName), secret}. secret is the rule add-ons pasted by hand use (Android StremioSecrets.isConfigured, iOS StremioSecrets.isSecret): the URL has a query string, or a path segment before manifest.json of 24 or more of A-Z a-z 0-9 _ - % = ., or any path segment at all when manifest.behaviorHints.configurable is true. A secret URL is kept in the secret store, the database gets the placeholder.",
+    "skip entries are {url, manifestId, reason}; url or manifestId is null when missing."
+  ],
+  "cases": [
+    {
+      "name": "an account's collection",
+      "collection": {
+        "addons": [
+          {
+            "transportUrl": "https://cinemeta.example.org/manifest.json",
+            "transportName": "http",
+            "manifest": {
+              "id": "com.linvo.cinemeta",
+              "version": "1.0.0",
+              "name": "Cinemeta",
+              "description": "Synthetic add-on for the fixtures.",
+              "resources": [
+                "stream"
+              ],
+              "types": [
+                "movie",
+                "series"
+              ],
+              "catalogs": []
+            },
+            "flags": {
+              "official": true,
+              "protected": true
+            }
+          },
+          {
+            "transportUrl": "https://local.example.org/manifest.json",
+            "transportName": "http",
+            "manifest": {
+              "id": "org.example.local",
+              "version": "1.0.0",
+              "name": "Example Local Files",
+              "description": "Synthetic add-on for the fixtures.",
+              "resources": [
+                "stream"
+              ],
+              "types": [
+                "movie",
+                "series"
+              ],
+              "catalogs": []
+            },
+            "flags": {
+              "official": true,
+              "protected": true
+            }
+          },
+          {
+            "transportUrl": "https://subs.example.org/manifest.json",
+            "transportName": "http",
+            "manifest": {
+              "id": "org.example.subs",
+              "version": "1.0.0",
+              "name": "Example Subtitles",
+              "description": "Synthetic add-on for the fixtures.",
+              "resources": [
+                "stream"
+              ],
+              "types": [
+                "movie",
+                "series"
+              ],
+              "catalogs": []
+            },
+            "flags": {
+              "official": true,
+              "protected": false
+            }
+          },
+          {
+            "transportUrl": "https://catalog.example.org/manifest.json",
+            "transportName": "http",
+            "manifest": {
+              "id": "org.example.catalog",
+              "version": "1.0.0",
+              "name": "Example Catalog",
+              "description": "Synthetic add-on for the fixtures.",
+              "resources": [
+                "stream"
+              ],
+              "types": [
+                "movie",
+                "series"
+              ],
+              "catalogs": []
+            },
+            "flags": {
+              "official": false,
+              "protected": false
+            }
+          },
+          {
+            "transportUrl": "https://debrid.example.org/eyJrZXkiOiJleGFtcGxlLWtleS0wMDAwMDAwMDAwIn0/manifest.json",
+            "transportName": "http",
+            "manifest": {
+              "id": "org.example.debrid",
+              "version": "1.0.0",
+              "name": "Example Debrid",
+              "description": "Synthetic add-on for the fixtures.",
+              "resources": [
+                "stream"
+              ],
+              "types": [
+                "movie",
+                "series"
+              ],
+              "catalogs": [],
+              "behaviorHints": {
+                "configurable": true
+              }
+            },
+            "flags": {
+              "official": false,
+              "protected": false
+            }
+          },
+          {
+            "transportUrl": "https://query.example.org/manifest.json?key=example",
+            "transportName": "http",
+            "manifest": {
+              "id": "org.example.query",
+              "version": "1.0.0",
+              "name": "Example Query",
+              "description": "Synthetic add-on for the fixtures.",
+              "resources": [
+                "stream"
+              ],
+              "types": [
+                "movie",
+                "series"
+              ],
+              "catalogs": []
+            },
+            "flags": {
+              "official": false,
+              "protected": false
+            }
+          },
+          {
+            "transportUrl": "https://conf.example.org/lang=en/manifest.json",
+            "transportName": "http",
+            "manifest": {
+              "id": "org.example.configurable",
+              "version": "1.0.0",
+              "name": "Example Configurable",
+              "description": "Synthetic add-on for the fixtures.",
+              "resources": [
+                "stream"
+              ],
+              "types": [
+                "movie",
+                "series"
+              ],
+              "catalogs": [],
+              "behaviorHints": {
+                "configurable": true
+              }
+            },
+            "flags": {
+              "official": false,
+              "protected": false
+            }
+          },
+          {
+            "transportUrl": "https://short.example.org/v1/manifest.json",
+            "transportName": "http",
+            "manifest": {
+              "id": "org.example.shortpath",
+              "version": "1.0.0",
+              "name": "Example Short Path",
+              "description": "Synthetic add-on for the fixtures.",
+              "resources": [
+                "stream"
+              ],
+              "types": [
+                "movie",
+                "series"
+              ],
+              "catalogs": [],
+              "behaviorHints": {
+                "configurable": false
+              }
+            },
+            "flags": {
+              "official": false,
+              "protected": false
+            }
+          },
+          {
+            "transportUrl": "https://torrents.example.org/newconfig/manifest.json",
+            "transportName": "http",
+            "manifest": {
+              "id": "org.example.torrents",
+              "version": "1.0.0",
+              "name": "Example Torrents",
+              "description": "Synthetic add-on for the fixtures.",
+              "resources": [
+                "stream"
+              ],
+              "types": [
+                "movie",
+                "series"
+              ],
+              "catalogs": []
+            },
+            "flags": {
+              "official": false,
+              "protected": false
+            }
+          },
+          {
+            "transportUrl": "https://catalog2.example.org/manifest.json",
+            "transportName": "http",
+            "manifest": {
+              "id": "org.example.catalog",
+              "version": "1.0.0",
+              "name": "Example Catalog Again",
+              "description": "Synthetic add-on for the fixtures.",
+              "resources": [
+                "stream"
+              ],
+              "types": [
+                "movie",
+                "series"
+              ],
+              "catalogs": []
+            },
+            "flags": {
+              "official": false,
+              "protected": false
+            }
+          }
+        ],
+        "lastModified": "2026-12-01T09:00:00.000Z"
+      },
+      "installed": [
+        {
+          "url": "https://subs.example.org/manifest.json",
+          "manifestId": "org.example.subs.legacy"
+        },
+        {
+          "url": "https://torrents.example.org/oldconfig/manifest.json",
+          "manifestId": "org.example.torrents"
+        },
+        {
+          "url": "https://v3-cinemeta.example.org/manifest.json",
+          "manifestId": "com.linvo.cinemeta"
+        }
+      ],
+      "expect": {
+        "add": [
+          {
+            "url": "https://catalog.example.org/manifest.json",
+            "manifestId": "org.example.catalog",
+            "name": "Example Catalog",
+            "secret": false
+          },
+          {
+            "url": "https://debrid.example.org/eyJrZXkiOiJleGFtcGxlLWtleS0wMDAwMDAwMDAwIn0/manifest.json",
+            "manifestId": "org.example.debrid",
+            "name": "Example Debrid",
+            "secret": true
+          },
+          {
+            "url": "https://query.example.org/manifest.json?key=example",
+            "manifestId": "org.example.query",
+            "name": "Example Query",
+            "secret": true
+          },
+          {
+            "url": "https://conf.example.org/lang=en/manifest.json",
+            "manifestId": "org.example.configurable",
+            "name": "Example Configurable",
+            "secret": true
+          },
+          {
+            "url": "https://short.example.org/v1/manifest.json",
+            "manifestId": "org.example.shortpath",
+            "name": "Example Short Path",
+            "secret": false
+          }
+        ],
+        "skip": [
+          {
+            "url": "https://cinemeta.example.org/manifest.json",
+            "manifestId": "com.linvo.cinemeta",
+            "reason": "protected"
+          },
+          {
+            "url": "https://local.example.org/manifest.json",
+            "manifestId": "org.example.local",
+            "reason": "protected"
+          },
+          {
+            "url": "https://subs.example.org/manifest.json",
+            "manifestId": "org.example.subs",
+            "reason": "installed"
+          },
+          {
+            "url": "https://torrents.example.org/newconfig/manifest.json",
+            "manifestId": "org.example.torrents",
+            "reason": "installed"
+          },
+          {
+            "url": "https://catalog2.example.org/manifest.json",
+            "manifestId": "org.example.catalog",
+            "reason": "duplicate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Cinemeta is skipped even when not protected and not installed",
+      "collection": {
+        "addons": [
+          {
+            "transportUrl": "https://cinemeta-mirror.example.org/manifest.json",
+            "transportName": "http",
+            "manifest": {
+              "id": "com.linvo.cinemeta",
+              "version": "1.0.0",
+              "name": "Cinemeta",
+              "description": "Synthetic add-on for the fixtures.",
+              "resources": [
+                "stream"
+              ],
+              "types": [
+                "movie",
+                "series"
+              ],
+              "catalogs": []
+            },
+            "flags": {
+              "official": true,
+              "protected": false
+            }
+          }
+        ],
+        "lastModified": "2026-12-01T09:00:00.000Z"
+      },
+      "installed": [],
+      "expect": {
+        "add": [],
+        "skip": [
+          {
+            "url": "https://cinemeta-mirror.example.org/manifest.json",
+            "manifestId": "com.linvo.cinemeta",
+            "reason": "cinemeta"
+          }
+        ]
+      }
+    },
+    {
+      "name": "the same URL twice under different ids: the second is a duplicate",
+      "collection": {
+        "addons": [
+          {
+            "transportUrl": "https://same.example.org/manifest.json",
+            "transportName": "http",
+            "manifest": {
+              "id": "org.example.same.one",
+              "version": "1.0.0",
+              "name": "Example Same One",
+              "description": "Synthetic add-on for the fixtures.",
+              "resources": [
+                "stream"
+              ],
+              "types": [
+                "movie",
+                "series"
+              ],
+              "catalogs": []
+            },
+            "flags": {
+              "official": false,
+              "protected": false
+            }
+          },
+          {
+            "transportUrl": "https://same.example.org/manifest.json",
+            "transportName": "http",
+            "manifest": {
+              "id": "org.example.same.two",
+              "version": "1.0.0",
+              "name": "Example Same Two",
+              "description": "Synthetic add-on for the fixtures.",
+              "resources": [
+                "stream"
+              ],
+              "types": [
+                "movie",
+                "series"
+              ],
+              "catalogs": []
+            },
+            "flags": {
+              "official": false,
+              "protected": false
+            }
+          }
+        ],
+        "lastModified": "2026-12-01T09:00:00.000Z"
+      },
+      "installed": [],
+      "expect": {
+        "add": [
+          {
+            "url": "https://same.example.org/manifest.json",
+            "manifestId": "org.example.same.one",
+            "name": "Example Same One",
+            "secret": false
+          }
+        ],
+        "skip": [
+          {
+            "url": "https://same.example.org/manifest.json",
+            "manifestId": "org.example.same.two",
+            "reason": "duplicate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a token segment needs no configurable flag",
+      "collection": {
+        "addons": [
+          {
+            "transportUrl": "https://tokens.example.org/AbCdEfGhIjKlMnOpQrStUvWxYz012345/manifest.json",
+            "transportName": "http",
+            "manifest": {
+              "id": "org.example.tokens",
+              "version": "1.0.0",
+              "name": "Example Tokens",
+              "description": "Synthetic add-on for the fixtures.",
+              "resources": [
+                "stream"
+              ],
+              "types": [
+                "movie",
+                "series"
+              ],
+              "catalogs": []
+            },
+            "flags": {
+              "official": false,
+              "protected": false
+            }
+          }
+        ],
+        "lastModified": "2026-12-01T09:00:00.000Z"
+      },
+      "installed": [],
+      "expect": {
+        "add": [
+          {
+            "url": "https://tokens.example.org/AbCdEfGhIjKlMnOpQrStUvWxYz012345/manifest.json",
+            "manifestId": "org.example.tokens",
+            "name": "Example Tokens",
+            "secret": true
+          }
+        ],
+        "skip": []
+      }
+    },
+    {
+      "name": "a short segment without the configurable flag is not a secret",
+      "collection": {
+        "addons": [
+          {
+            "transportUrl": "https://plain.example.org/en/manifest.json",
+            "transportName": "http",
+            "manifest": {
+              "id": "org.example.plain",
+              "version": "1.0.0",
+              "name": "Example Plain",
+              "description": "Synthetic add-on for the fixtures.",
+              "resources": [
+                "stream"
+              ],
+              "types": [
+                "movie",
+                "series"
+              ],
+              "catalogs": []
+            },
+            "flags": {
+              "official": false,
+              "protected": false
+            }
+          }
+        ],
+        "lastModified": "2026-12-01T09:00:00.000Z"
+      },
+      "installed": [],
+      "expect": {
+        "add": [
+          {
+            "url": "https://plain.example.org/en/manifest.json",
+            "manifestId": "org.example.plain",
+            "name": "Example Plain",
+            "secret": false
+          }
+        ],
+        "skip": []
+      }
+    },
+    {
+      "name": "malformed entries are skipped, the rest still added",
+      "collection": {
+        "addons": [
+          {
+            "transportName": "http",
+            "manifest": {
+              "id": "org.example.nourl",
+              "version": "1.0.0",
+              "name": "Example No Url",
+              "description": "Synthetic add-on for the fixtures.",
+              "resources": [
+                "stream"
+              ],
+              "types": [
+                "movie",
+                "series"
+              ],
+              "catalogs": []
+            },
+            "flags": {
+              "official": false,
+              "protected": false
+            }
+          },
+          {
+            "transportUrl": "https://noid.example.org/manifest.json",
+            "transportName": "http",
+            "manifest": {
+              "version": "1.0.0",
+              "name": "Example No Id",
+              "description": "Synthetic add-on for the fixtures.",
+              "resources": [
+                "stream"
+              ],
+              "types": [
+                "movie",
+                "series"
+              ],
+              "catalogs": []
+            },
+            "flags": {
+              "official": false,
+              "protected": false
+            }
+          },
+          {
+            "transportUrl": "ftp://ftp.example.org/manifest.json",
+            "transportName": "http",
+            "manifest": {
+              "id": "org.example.ftp",
+              "version": "1.0.0",
+              "name": "Example Ftp",
+              "description": "Synthetic add-on for the fixtures.",
+              "resources": [
+                "stream"
+              ],
+              "types": [
+                "movie",
+                "series"
+              ],
+              "catalogs": []
+            },
+            "flags": {
+              "official": false,
+              "protected": false
+            }
+          },
+          {
+            "transportUrl": "https://good.example.org/manifest.json",
+            "transportName": "http",
+            "manifest": {
+              "id": "org.example.good",
+              "version": "1.0.0",
+              "name": "Example Good",
+              "description": "Synthetic add-on for the fixtures.",
+              "resources": [
+                "stream"
+              ],
+              "types": [
+                "movie",
+                "series"
+              ],
+              "catalogs": []
+            },
+            "flags": {
+              "official": false,
+              "protected": false
+            }
+          }
+        ],
+        "lastModified": "2026-12-01T09:00:00.000Z"
+      },
+      "installed": [],
+      "expect": {
+        "add": [
+          {
+            "url": "https://good.example.org/manifest.json",
+            "manifestId": "org.example.good",
+            "name": "Example Good",
+            "secret": false
+          }
+        ],
+        "skip": [
+          {
+            "url": null,
+            "manifestId": "org.example.nourl",
+            "reason": "malformed"
+          },
+          {
+            "url": "https://noid.example.org/manifest.json",
+            "manifestId": null,
+            "reason": "malformed"
+          },
+          {
+            "url": "ftp://ftp.example.org/manifest.json",
+            "manifestId": "org.example.ftp",
+            "reason": "malformed"
+          }
+        ]
+      }
+    },
+    {
+      "name": "protected comes before installed",
+      "collection": {
+        "addons": [
+          {
+            "transportUrl": "https://subs.example.org/manifest.json",
+            "transportName": "http",
+            "manifest": {
+              "id": "org.example.subs",
+              "version": "1.0.0",
+              "name": "Example Subtitles",
+              "description": "Synthetic add-on for the fixtures.",
+              "resources": [
+                "stream"
+              ],
+              "types": [
+                "movie",
+                "series"
+              ],
+              "catalogs": []
+            },
+            "flags": {
+              "official": false,
+              "protected": true
+            }
+          }
+        ],
+        "lastModified": "2026-12-01T09:00:00.000Z"
+      },
+      "installed": [
+        {
+          "url": "https://subs.example.org/manifest.json",
+          "manifestId": "org.example.subs.legacy"
+        },
+        {
+          "url": "https://torrents.example.org/oldconfig/manifest.json",
+          "manifestId": "org.example.torrents"
+        },
+        {
+          "url": "https://v3-cinemeta.example.org/manifest.json",
+          "manifestId": "com.linvo.cinemeta"
+        }
+      ],
+      "expect": {
+        "add": [],
+        "skip": [
+          {
+            "url": "https://subs.example.org/manifest.json",
+            "manifestId": "org.example.subs",
+            "reason": "protected"
+          }
+        ]
+      }
+    },
+    {
+      "name": "an empty collection",
+      "collection": {
+        "addons": [],
+        "lastModified": "2026-12-01T09:00:00.000Z"
+      },
+      "installed": [
+        {
+          "url": "https://subs.example.org/manifest.json",
+          "manifestId": "org.example.subs.legacy"
+        },
+        {
+          "url": "https://torrents.example.org/oldconfig/manifest.json",
+          "manifestId": "org.example.torrents"
+        },
+        {
+          "url": "https://v3-cinemeta.example.org/manifest.json",
+          "manifestId": "com.linvo.cinemeta"
+        }
+      ],
+      "expect": {
+        "add": [],
+        "skip": []
+      }
+    }
+  ]
+}

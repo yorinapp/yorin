@@ -242,6 +242,20 @@ export const areas: Area[] = [
         on: all,
       },
       {
+        id: 'yorin-server',
+        name: 'Yorin Server',
+        text: 'Use Mihon, Aniyomi and CloudStream extensions through a Yorin Server that you or someone you know runs.',
+        on: { ios: Y, android: Y, desktop: Y },
+        note: 'The desktop app has the server built in.',
+      },
+      {
+        id: 'cloudstream',
+        name: 'CloudStream extensions',
+        text: 'Add CloudStream repositories and install their extensions.',
+        on: { ios: N, android: Y, desktop: Y },
+        note: 'On Android it comes with the Yorin CloudStream add-on; on the desktop it runs through the built-in Yorin Server.',
+      },
+      {
         id: 'local-files',
         name: 'Your own files',
         text: 'Read CBZ files and folders from your device.',
@@ -300,6 +314,12 @@ export const areas: Area[] = [
         on: all,
       },
       { id: 'stremio', name: 'Stremio add-ons', text: 'Use the Stremio add-ons you already have.', on: all },
+      {
+        id: 'stremio-import',
+        name: 'Import from Stremio',
+        text: 'Bring your Stremio library, progress and add-ons into Yorin.',
+        on: all,
+      },
       { id: 'nuvio', name: 'Nuvio plugins', text: 'Add Nuvio plugins as sources.', on: all },
       {
         id: 'jellyfin',
@@ -559,6 +579,18 @@ export const areas: Area[] = [
         id: 'updater',
         name: 'Updates itself',
         text: 'Yorin tells you when a new version is out and installs it.',
+        on: all,
+      },
+      {
+        id: 'discord-presence',
+        name: 'Discord status',
+        text: 'Show what you watch or read on your Discord profile, with cover and time left.',
+        on: { ios: S, android: S, tv: N, desktop: Y },
+      },
+      {
+        id: 'contributors',
+        name: 'Contributors page',
+        text: 'The people who wrote code for Yorin or gave it an idea, thanked by name.',
         on: all,
       },
       {

@@ -261,6 +261,50 @@ impl LibraryUpdatePrefs {
     }
 }
 
+/// Settings › Discord (docs/discord-presence.md): per device, off until the user turns it on.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DiscordPrefs {
+    pub enabled: bool,
+    pub show_titles: bool,
+    pub show_covers: bool,
+    pub anilist_button: bool,
+    pub hide_adult: bool,
+    pub share_video: bool,
+    pub share_manga: bool,
+    pub share_books: bool,
+}
+
+impl Default for DiscordPrefs {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            show_titles: true,
+            show_covers: true,
+            anilist_button: true,
+            hide_adult: true,
+            share_video: true,
+            share_manga: true,
+            share_books: true,
+        }
+    }
+}
+
+impl DiscordPrefs {
+    pub fn rules(&self) -> yorin_presence::Settings {
+        yorin_presence::Settings {
+            enabled: self.enabled,
+            show_titles: self.show_titles,
+            show_covers: self.show_covers,
+            anilist_button: self.anilist_button,
+            hide_adult: self.hide_adult,
+            share_video: self.share_video,
+            share_manga: self.share_manga,
+            share_books: self.share_books,
+        }
+    }
+}
+
 /// Settings › Yorin account (beta): off until the user turns it on.
 #[derive(Debug, Clone, Serialize, Deserialize, Type, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
@@ -305,6 +349,7 @@ pub struct CorePrefs {
     pub tray: bool,
     pub torrent: TorrentPrefs,
     pub account: AccountPrefs,
+    pub discord: DiscordPrefs,
     pub library_update: LibraryUpdatePrefs,
 }
 
@@ -319,6 +364,7 @@ impl Default for CorePrefs {
             tray: true,
             torrent: TorrentPrefs::default(),
             account: AccountPrefs::default(),
+            discord: DiscordPrefs::default(),
             library_update: LibraryUpdatePrefs::default(),
         }
     }

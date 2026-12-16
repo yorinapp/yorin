@@ -71,6 +71,12 @@ import mihon.feature.managesources.ManagedItem
 import mihon.feature.managesources.ManagedRef
 import mihon.feature.managesources.RemovalPlan
 import mihon.feature.managesources.RemoveDialog
+import mihon.feature.media.cloudstream.CloudStreamAddonSync
+import mihon.feature.media.cloudstream.CloudStreamState
+import mihon.feature.media.cloudstream.CompanionInstall
+import mihon.feature.media.cloudstream.ui.CloudStreamBadge
+import mihon.feature.media.cloudstream.ui.CloudStreamBanner
+import mihon.feature.media.cloudstream.ui.CloudStreamRepoScreen
 import mihon.feature.media.stremio.ui.StremioAddonScreen
 import mihon.feature.media.ui.MediaMode
 import mihon.feature.media.ui.label
@@ -125,6 +131,7 @@ class SourcesScreen(
         val account = remember { context.appGraph.yorinAccount }
         val setup by account.setup.collectAsStateWithLifecycle()
         val addons by context.appGraph.stremioAddonManager.addons.collectAsStateWithLifecycle()
+        val cloud by context.appGraph.cloudStreamCompanion.state.collectAsStateWithLifecycle()
         val modes = rememberModesOn()
 
         var search by rememberSaveable { mutableStateOf(query) }
@@ -232,7 +239,11 @@ class SourcesScreen(
                             installs = installs,
                             onRepo = { row ->
                                 val url = SourcesPageBuilder.repoUrl(row.item.ref)
-                                navigator.push(BigRepoScreen(url, row.item.kinds.firstOrNull() ?: SourceKind.ALL))
+                                if (row.item.ref is ManagedRef.CloudStreamRepo && url != null) {
+                                    navigator.push(CloudStreamRepoScreen(url))
+                                } else {
+                                    navigator.push(BigRepoScreen(url, row.item.kinds.firstOrNull() ?: SourceKind.ALL))
+                                }
                             },
                             onOpen = { opened = it.item },
                             onUninstall = { uninstalling = it },
@@ -253,13 +264,17 @@ class SourcesScreen(
                                 available = data.available,
                                 updates = data.updates,
                                 addons = addons.orEmpty().associateBy { it.key },
+                                cloud = cloud,
+                                onInstallCloud = {
+                                    scope.launch { context.appGraph.cloudStreamCompanion.installCompanion() }
+                                },
                                 onRepo = { item ->
-                                    navigator.push(
-                                        BigRepoScreen(
-                                            SourcesPageBuilder.repoUrl(item.ref),
-                                            SourceKind.of(mode),
-                                        ),
-                                    )
+                                    val url = SourcesPageBuilder.repoUrl(item.ref)
+                                    if (item.ref is ManagedRef.CloudStreamRepo && url != null) {
+                                        navigator.push(CloudStreamRepoScreen(url))
+                                    } else {
+                                        navigator.push(BigRepoScreen(url, SourceKind.of(mode)))
+                                    }
                                 },
                                 onItem = { opened = it },
                                 onRemoveServer = { removing = manage.plan(listOf(it)) },
@@ -490,6 +505,8 @@ private fun TypeSection(
     available: List<AvailableSource>,
     updates: List<SourceUpdate>,
     addons: Map<String, mihon.feature.media.stremio.InstalledAddon>,
+    cloud: CloudStreamState,
+    onInstallCloud: () -> Unit,
     onRepo: (ManagedItem) -> Unit,
     onItem: (ManagedItem) -> Unit,
     onRemoveServer: (ManagedItem) -> Unit,
@@ -515,6 +532,7 @@ private fun TypeSection(
             .takeIf { addonRows.isNotEmpty() },
     ).joinToString(" · ").ifEmpty { stringResource(MR.strings.ms_nothing_yet) }
 
+    val pausedAddons = addonRows.count { (addons[(it.ref as ManagedRef.StremioAddon).addonKey])?.paused == true }
     Column(Modifier.padding(top = 20.dp)) {
         Row(
             Modifier.padding(horizontal = 32.dp),
@@ -553,6 +571,15 @@ private fun TypeSection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
         )
+        if (mode == MediaMode.MOVIES_TV && pausedAddons > 0 && !cloud.installed) {
+            CloudStreamBanner(
+                paused = pausedAddons,
+                installing = cloud.companion == CompanionInstall.DOWNLOADING ||
+                    cloud.companion == CompanionInstall.INSTALLING,
+                onInstall = onInstallCloud,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+        }
         Card {
             if (repos.isNotEmpty()) {
                 SubHeader(
@@ -562,18 +589,30 @@ private fun TypeSection(
                 )
                 repos.forEachIndexed { index, repo ->
                     if (index > 0) HorizontalDivider(Modifier.padding(start = 64.dp), 0.5.dp)
-                    RepoRowView(
-                        repo,
-                        SourcesSettingsPlanner.repoProgress(
+                    if (repo.ref is ManagedRef.CloudStreamRepo) {
+                        val known = cloud.repos.firstOrNull { it.url == repo.ref.url }
+                        PlainRow(
                             repo,
-                            SourcesPageBuilder.repoUrl(repo.ref),
-                            mode,
-                            available,
-                            items,
-                            updates,
-                        ),
-                        onClick = { onRepo(repo) },
-                    )
+                            badge = { CloudStreamBadge() },
+                            detail = known?.let {
+                                stringResource(MR.strings.ms_installed_of, it.installedCount, it.extensions.size)
+                            },
+                            onClick = { onRepo(repo) },
+                        )
+                    } else {
+                        RepoRowView(
+                            repo,
+                            SourcesSettingsPlanner.repoProgress(
+                                repo,
+                                SourcesPageBuilder.repoUrl(repo.ref),
+                                mode,
+                                available,
+                                items,
+                                updates,
+                            ),
+                            onClick = { onRepo(repo) },
+                        )
+                    }
                 }
             }
             if (servers.isNotEmpty()) {
@@ -591,20 +630,34 @@ private fun TypeSection(
                     if (index > 0) HorizontalDivider(Modifier.padding(start = 64.dp), 0.5.dp)
                     val addon = addons[(row.ref as ManagedRef.StremioAddon).addonKey]
                     val also = SourcesSettingsPlanner.alsoIn(row, mode)
+                    val fromCloud = addon?.managed == true
                     PlainRow(
                         row,
-                        tag = "STREMIO",
-                        detail = also?.let {
-                            stringResource(
-                                MR.strings.ms_also_in,
-                                MediaMode.entries.first { m ->
-                                    m ==
-                                        it
-                                }.label(),
-                            )
+                        tag = "STREMIO".takeUnless { fromCloud },
+                        badge = if (fromCloud) ({ CloudStreamBadge() }) else null,
+                        detail = if (fromCloud) {
+                            if (addon?.paused == true) {
+                                stringResource(MR.strings.cs_paused)
+                            } else {
+                                cloud.repos.firstOrNull { repo ->
+                                    repo.extensions.any { e ->
+                                        e.installed && CloudStreamAddonSync.key(e.internalName) == addon?.key
+                                    }
+                                }?.name
+                            }
+                        } else {
+                            also?.let {
+                                stringResource(
+                                    MR.strings.ms_also_in,
+                                    MediaMode.entries.first { m ->
+                                        m ==
+                                            it
+                                    }.label(),
+                                )
+                            }
                         },
                         onClick = { onAddon(addon?.key ?: return@PlainRow) },
-                        trailing = addon?.let {
+                        trailing = addon?.takeUnless { it.paused }?.let {
                             { IosSwitch(checked = it.enabled, onCheckedChange = { on -> onToggle(it, on) }) }
                         },
                     )
@@ -643,6 +696,7 @@ private fun PlainRow(
     item: ManagedItem,
     onClick: () -> Unit,
     tag: String? = null,
+    badge: (@Composable () -> Unit)? = null,
     detail: String? = null,
     trailing: (@Composable () -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
@@ -679,7 +733,8 @@ private fun PlainRow(
                             .padding(horizontal = 5.dp, vertical = 1.dp),
                     )
                 }
-                val line = detail ?: item.subtitle.takeIf { tag == null }
+                badge?.invoke()
+                val line = detail ?: item.subtitle.takeIf { tag == null && badge == null }
                 if (line != null) {
                     Text(
                         line,

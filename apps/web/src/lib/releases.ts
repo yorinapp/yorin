@@ -27,7 +27,7 @@ export type Release = {
   notes: string;
   /** The main download: the IPA, the arm64 APK, or the first desktop installer found. */
   asset: ReleaseAsset;
-  /** Android only: the 32-bit `armeabi-v7a` APK most Android TVs need (releases from 0.22.3 on carry it). */
+  /** Android only: the 32-bit `armeabi-v7a` APK for older or 32-bit phones and Android TVs (releases from 0.22.3 on carry it). */
   tvAsset?: ReleaseAsset | null;
 };
 

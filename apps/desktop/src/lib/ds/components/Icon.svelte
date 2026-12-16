@@ -9,6 +9,7 @@
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
   import BookmarkCheck from '@lucide/svelte/icons/bookmark-check';
+  import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import CircleX from '@lucide/svelte/icons/circle-x';
   import EyeOff from '@lucide/svelte/icons/eye-off';
   import FolderPlus from '@lucide/svelte/icons/folder-plus';
@@ -191,6 +192,7 @@
     'arrow-up': ArrowUp,
     'bookmark-check': BookmarkCheck,
     'circle-x': CircleX,
+    'circle-alert': CircleAlert,
     'eye-off': EyeOff,
     'folder-plus': FolderPlus,
     'folder-tree': FolderTree,

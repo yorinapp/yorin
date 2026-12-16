@@ -10,6 +10,8 @@ import dev.zacsweers.metro.SingleIn
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.player.OkHttpMediaHttp
 import mihon.feature.media.runtime.AndroidKeystoreSecretCipher
+import mihon.feature.yorinserver.YorinServerTokens
+import okhttp3.logging.HttpLoggingInterceptor
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 
@@ -23,6 +25,7 @@ object SuwayomiBindings {
         context: Context,
         network: NetworkHelper,
         preferenceStore: PreferenceStore,
+        yorinTokens: YorinServerTokens,
     ): SuwayomiServers {
         // App state: backups never carry the server list (docs/SUWAYOMI.md).
         val list = preferenceStore.getString(Preference.appStateKey("pref_suwayomi_servers"), "[]")
@@ -44,7 +47,12 @@ object SuwayomiBindings {
             override fun remove(serverId: Long) = store.edit { remove(key(serverId)) }
         }
         // The client is built on first use: its platform setup took the main thread's launch time
-        val client = lazy { network.client }
-        return SuwayomiServers(OkHttpMediaHttp(client), client, storage, passwords)
+        // A Yorin server's access key is in every request path: no URL logging
+        val client = lazy {
+            network.client.newBuilder()
+                .apply { networkInterceptors().removeAll { it is HttpLoggingInterceptor } }
+                .build()
+        }
+        return SuwayomiServers(OkHttpMediaHttp(client), client, storage, passwords, yorinTokens::get)
     }
 }

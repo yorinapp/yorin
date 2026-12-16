@@ -153,6 +153,15 @@ async fn cover(state: &MangaState, id: i64) -> Result<Bytes, AppError> {
         store(state, "covers", &thumb, &bytes).await;
         return Ok(bytes);
     }
+    if state.mihon.is_source(source) {
+        // The host fetches it with the extension's headers.
+        let bytes = super::mihon::cover_image(state, source, &thumb).await?;
+        if !looks_like_image(&bytes) {
+            return Err(AppError::NotFound("not an image".into()));
+        }
+        store(state, "covers", &thumb, &bytes).await;
+        return Ok(bytes);
+    }
     let base = state
         .source(source)
         .ok()
@@ -203,6 +212,13 @@ pub async fn source_page(state: &MangaState, source_id: i64, mut page: Page) -> 
         let bytes = super::suwayomi::source_image(state, source_id, &url).await?;
         if !looks_like_image(&bytes) {
             return Err(AppError::NotFound(format!("not an image: {url}")));
+        }
+        return Ok(bytes);
+    }
+    if state.mihon.is_source(source_id) {
+        let bytes = super::mihon::page_image(state, source_id, &page).await?;
+        if !looks_like_image(&bytes) {
+            return Err(AppError::NotFound("not an image".into()));
         }
         return Ok(bytes);
     }
