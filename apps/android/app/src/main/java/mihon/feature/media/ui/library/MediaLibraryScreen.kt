@@ -1,11 +1,13 @@
 package mihon.feature.media.ui.library
 
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -39,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,6 +53,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -66,16 +71,20 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.tabRootScrollBehavior
+import eu.kanade.presentation.library.components.LibrarySectionHeader
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
 import mihon.feature.account.LibraryFriendsRow
 import mihon.feature.account.continueon.ContinueOnSection
+import mihon.feature.library.CategoryLayout
+import mihon.feature.library.CategoryPaging
+import mihon.feature.media.download.DownloadPhase
 import mihon.feature.media.jellyfin.ui.AddServerSheet
 import mihon.feature.media.seasons.SeasonBadge
 import mihon.feature.media.tracking.ui.TrackBadgeDot
+import mihon.feature.media.ui.MediaDisplayMode
 import mihon.feature.media.ui.MediaMode
-import mihon.feature.media.ui.MediaPosterCell
 import mihon.feature.media.ui.MediaStill
 import mihon.feature.media.ui.TvFilter
 import mihon.feature.media.ui.detail.MediaDetailScreen
@@ -127,11 +136,44 @@ fun MediaLibraryScreen(mode: MediaMode) {
     var selection by remember { mutableStateOf(emptySet<Long>()) }
     var categorySheet by remember { mutableStateOf(false) }
     var displaySheet by remember { mutableStateOf(false) }
-    val sort by prefs.librarySort.collectAsState()
-    val descending by prefs.librarySortDescending.collectAsState()
-    val showCounts by prefs.libraryShowCounts.collectAsState()
-    val showContinue by prefs.libraryShowContinue.collectAsState()
-    val groupSeasons by prefs.libraryGroupSeasons.collectAsState()
+    val display = remember(mode) { prefs.libraryDisplay(mode) }
+    val sort by display.sort.collectAsState()
+    val descending by display.descending.collectAsState()
+    val showCounts by display.showNumberOfItems.collectAsState()
+    val showContinue by display.showContinue.collectAsState()
+    val displayMode by display.displayMode.collectAsState()
+    val categoryLayout by display.categoryLayout.collectAsState()
+    val showTabs by display.showTabs.collectAsState()
+    val unwatchedBadge by display.unwatchedBadge.collectAsState()
+    val downloadBadge by display.downloadBadge.collectAsState()
+    val languageBadge by display.languageBadge.collectAsState()
+    val portraitColumns by display.portraitColumns.collectAsState()
+    val landscapeColumns by display.landscapeColumns.collectAsState()
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val columns = if (landscape) landscapeColumns else portraitColumns
+    val downloadItems by graph.mediaDownloads.items.collectAsState()
+    val installedSources by graph.mediaSourceManager.installed.collectAsState()
+    val look = MediaLibraryLook(
+        displayMode = displayMode,
+        unwatchedBadge = unwatchedBadge,
+        downloadBadge = downloadBadge,
+        languageBadge = languageBadge,
+        downloads = remember(downloadItems, downloadBadge) {
+            if (!downloadBadge) {
+                emptyMap()
+            } else {
+                downloadItems.filter { it.phase == DownloadPhase.DONE }.groupingBy { it.info.mediaId }.eachCount()
+            }
+        },
+        languages = remember(installedSources, languageBadge) {
+            if (!languageBadge) {
+                emptyMap()
+            } else {
+                installedSources.orEmpty().mapValues { it.value.entry.lang }
+            }
+        },
+    )
+    var collapsed by remember { mutableStateOf(emptySet<Long>()) }
     val launcher = graph.mediaPlaybackLauncher
     val servers = rememberLibraryServers()
     val serverIds = remember(servers) { servers.map { it.sourceId }.toSet() }
@@ -252,8 +294,13 @@ fun MediaLibraryScreen(mode: MediaMode) {
                 onRefresh = { MediaUpdateJob.startNow(context) },
                 indicatorPadding = PaddingValues(top = padding.calculateTopPadding()),
             ) {
+                var swiped by remember { mutableFloatStateOf(0f) }
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(112.dp),
+                    columns = when {
+                        displayMode == MediaDisplayMode.LIST -> GridCells.Fixed(1)
+                        columns > 0 -> GridCells.Fixed(columns)
+                        else -> GridCells.Adaptive(112.dp)
+                    },
                     contentPadding = PaddingValues(
                         start = 12.dp,
                         end = 12.dp,
@@ -261,7 +308,28 @@ fun MediaLibraryScreen(mode: MediaMode) {
                         bottom = padding.calculateBottomPadding() + 16.dp,
                     ),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (categoryLayout == CategoryLayout.Tabs && !showTabs && tabs.size > 1) {
+                                // Without the tabs, swiping the grid moves between categories like the manga library.
+                                Modifier.pointerInput(tabs.size, selectedTab) {
+                                    detectHorizontalDragGestures(
+                                        onDragStart = { swiped = 0f },
+                                        onDragEnd = {
+                                            val index = tabs.indexOf(current).coerceAtLeast(0)
+                                            if (swiped < -SWIPE_THRESHOLD) {
+                                                tabPreference.set(CategoryPaging.next(index, tabs.size))
+                                            } else if (swiped > SWIPE_THRESHOLD) {
+                                                tabPreference.set(CategoryPaging.previous(index, tabs.size))
+                                            }
+                                        },
+                                    ) { _, delta -> swiped += delta }
+                                }
+                            } else {
+                                Modifier
+                            },
+                        ),
                 ) {
                     if (mode == MediaMode.MOVIES_TV) {
                         item(span = { GridItemSpan(maxLineSpan) }, key = "filter") {
@@ -308,13 +376,51 @@ fun MediaLibraryScreen(mode: MediaMode) {
                         serverTitleItems(shownServer, serverLibrary, savedOnServer) { navigator.push(it) }
                         return@LazyVerticalGrid
                     }
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "tabs") {
-                        CategoryCapsules(
-                            tabs = tabs,
-                            showCounts = showCounts,
-                            selected = tabs.indexOf(current),
-                            onSelect = { tabPreference.set(it) },
+                    val entryItem: @Composable (MediaLibraryEntry) -> Unit = { entry ->
+                        MediaLibraryItem(
+                            entry = entry,
+                            look = look,
+                            selected = entry.media.id in selection,
+                            server = serversById[entry.media.sourceId],
+                            onClick = { if (selection.isEmpty()) open(entry) else toggle(entry) },
+                            onLongClick = { toggle(entry) },
                         )
+                    }
+                    if (categoryLayout == CategoryLayout.Sections) {
+                        tabs.forEach { tab ->
+                            val folded = tab.category.id in collapsed
+                            if (tabs.size > 1) {
+                                item(span = { GridItemSpan(maxLineSpan) }, key = "section-${tab.category.id}") {
+                                    LibrarySectionHeader(
+                                        title = tab.category.name,
+                                        count = tab.entries.size.takeIf { showCounts },
+                                        collapsed = folded,
+                                        onClick = {
+                                            collapsed =
+                                                if (folded) collapsed - tab.category.id else collapsed + tab.category.id
+                                        },
+                                    )
+                                }
+                            }
+                            if (!folded) {
+                                items(tab.entries, key = { "${tab.category.id}-${it.media.id}" }) { entryItem(it) }
+                            }
+                        }
+                        return@LazyVerticalGrid
+                    }
+                    if (showTabs) {
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "tabs") {
+                            CategoryCapsules(
+                                tabs = tabs,
+                                showCounts = showCounts,
+                                selected = tabs.indexOf(current),
+                                onSelect = { tabPreference.set(it) },
+                            )
+                        }
+                    } else if (current != null && tabs.size > 1) {
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "category") {
+                            MediaCategoryTitle(current.category.name, current.entries.size.takeIf { showCounts })
+                        }
                     }
                     val items = current?.entries.orEmpty()
                     if (items.isEmpty()) {
@@ -327,25 +433,7 @@ fun MediaLibraryScreen(mode: MediaMode) {
                             )
                         }
                     }
-                    items(items, key = { "m" + it.media.id }) { entry ->
-                        val badgeDescription =
-                            stringResource(MR.strings.media_new_episodes_badge, entry.newEpisodes)
-                        MediaPosterCell(
-                            title = displayTitle(entry.media.title, entry.media.titleKind),
-                            cover = entry.media.thumbnailUrl,
-                            progress = entry.progress,
-                            badge = entry.newEpisodes,
-                            badgeDescription = badgeDescription,
-                            subtitle = entry.seasonBadge?.let { seasonBadgeText(it) },
-                            onClick = { if (selection.isEmpty()) open(entry) else toggle(entry) },
-                            onLongClick = { toggle(entry) },
-                            overlay = {
-                                serversById[entry.media.sourceId]?.let { SourceBadge(it) }
-                                TrackBadgeDot(entry.trackBadge)
-                                if (entry.media.id in selection) SelectedOverlay()
-                            },
-                        )
-                    }
+                    items(items, key = { "m" + it.media.id }) { entryItem(it) }
                 }
             }
         }
@@ -369,46 +457,15 @@ fun MediaLibraryScreen(mode: MediaMode) {
     if (addingServer) AddServerSheet(onDismissRequest = { addingServer = false })
     if (displaySheet) {
         MediaLibraryDisplaySheet(
-            sort = sort,
-            descending = descending,
-            showCounts = showCounts,
-            showContinue = showContinue,
-            groupSeasons = groupSeasons.takeIf { mode == MediaMode.ANIME },
-            onSort = { prefs.librarySort.set(it) },
-            onDescending = { prefs.librarySortDescending.set(it) },
-            onShowCounts = { prefs.libraryShowCounts.set(it) },
-            onShowContinue = { prefs.libraryShowContinue.set(it) },
-            onGroupSeasons = { prefs.libraryGroupSeasons.set(it) },
+            mode = mode,
+            display = display,
             onEditCategories = { navigator.push(MediaCategoriesScreen()) },
             onDismissRequest = { displaySheet = false },
         )
     }
 }
 
-/** A franchise card's line: "Continue S2 · E5", "Start S2", "S2 · Watched". */
-@Composable
-private fun seasonBadgeText(badge: SeasonBadge): String = when (badge.kind) {
-    SeasonBadge.Kind.CONTINUE -> stringResource(MR.strings.media_season_badge_continue, badge.label, badge.nextEpisode)
-    SeasonBadge.Kind.START -> stringResource(MR.strings.media_season_badge_start, badge.label)
-    SeasonBadge.Kind.WATCHED -> stringResource(MR.strings.media_season_badge_watched, badge.label)
-}
-
-/** A selected poster: a light wash and a check in the corner. */
-@Composable
-private fun BoxScope.SelectedOverlay() {
-    Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)))
-    Icon(
-        MaterialSymbols.RoundedFilled.CheckCircle,
-        null,
-        tint = MaterialTheme.colorScheme.primary,
-        modifier = Modifier
-            .align(Alignment.TopStart)
-            .padding(6.dp)
-            .size(24.dp)
-            .clip(CircleShape)
-            .background(Color.White),
-    )
-}
+private const val SWIPE_THRESHOLD = 120f
 
 /** The selection's actions above the navigation bar: categories, watched, unwatched, remove. */
 @Composable

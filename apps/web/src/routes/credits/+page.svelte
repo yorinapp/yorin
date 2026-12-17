@@ -2,11 +2,7 @@
   import Seo from '$lib/components/Seo.svelte';
   import { credits } from '$lib/credits.ts';
   import contributorsFile from '../../../../../contracts/contributors.json';
-  import {
-    groupContributors,
-    parseContributors,
-    platformName,
-  } from '../../../../desktop/src/lib/contributors/contributors.ts';
+  import { groupContributors, parseContributors, platformName } from '$lib/contributors.ts';
 
   // Built from the same file as the apps, at build time; the apps also refresh it at runtime, this page does not.
   const groups = groupContributors(parseContributors(contributorsFile) ?? []);

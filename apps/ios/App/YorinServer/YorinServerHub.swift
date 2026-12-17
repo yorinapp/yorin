@@ -32,6 +32,11 @@ struct YorinServerRecord: Codable, Hashable, Identifiable, Sendable {
         serverID
     }
 
+    /// Yorin Server's CloudStream engine in this iPhone's own extension runtime (the beta), not another computer.
+    var isOnThisIPhone: Bool {
+        url.hasPrefix(LocalExtensionsHub.cloudStreamURL)
+    }
+
     var parsedState: YorinServerRules.State {
         YorinServerRules.State(rawValue: state) ?? .unreachable
     }
@@ -104,7 +109,28 @@ final class YorinServerHub {
             return YorinServerRules.Urls(baseUrl: server.url, token: token).suwayomiBase
         }
         guard !servers.isEmpty else { return }
-        Task { await refreshAll() }
+        Task {
+            // The on-iPhone engine answers only once the runtime runs it.
+            if servers.contains(where: \.isOnThisIPhone) {
+                _ = await connectOnThisIPhone()
+            }
+            await refreshAll()
+        }
+    }
+
+    /// Starts Yorin Server's CloudStream engine in this iPhone's extension runtime (LocalExtensionsHub), set by the
+    /// app; nil when the beta is off or the runtime can't run it.
+    @ObservationIgnored var startOnThisIPhone: (@MainActor () async -> (url: String, token: String)?)?
+
+    /// The CloudStream engine on this iPhone as a connected server ("This iPhone"): started and paired on first use.
+    func connectOnThisIPhone() async -> YorinServerRecord? {
+        guard let startOnThisIPhone, let started = await startOnThisIPhone() else { return nil }
+        do {
+            return try await connect(baseUrl: started.url, token: started.token, remoteID: nil)
+        } catch {
+            Self.logger.error("CloudStream on this iPhone: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
     }
 
     // MARK: Keychain
@@ -383,9 +409,15 @@ final class YorinServerHub {
     /// Where a pasted repository link could be added: a connected server whose engine can take it.
     func offer(for text: String) async -> RepoOffer? {
         let usable = servers.filter { $0.parsedState == .connected }
-        guard !usable.isEmpty, let found = await classifyRepository(text) else { return nil }
+        guard !usable.isEmpty || startOnThisIPhone != nil,
+              let found = await classifyRepository(text) else { return nil }
         let engine = found.kind == .mihon ? YorinServerRules.suwayomi : YorinServerRules.cloudstream
-        guard let server = usable.first(where: { $0.engines.contains(engine) }) else { return nil }
+        var server = usable.first(where: { $0.engines.contains(engine) })
+        if server == nil, found.kind == .cloudstream {
+            // No server runs CloudStream: this iPhone's extension runtime can (the beta).
+            server = await connectOnThisIPhone()
+        }
+        guard let server else { return nil }
         return RepoOffer(serverID: server.serverID, serverName: server.name, kind: found.kind, url: found.url)
     }
 

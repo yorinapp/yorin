@@ -188,6 +188,14 @@ jobs:
           FLAVOR: ${{ matrix.flavor }}
         run: zsh apps/android/scripts/build-shiori.sh "$FLAVOR"
 
+      # The whole Gradle log of a failed build (build-shiori.sh prints only the error section).
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gradle-log-${{ matrix.flavor || github.job }}
+          path: build-out/android/build-shiori.log
+          retention-days: 7
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.flavor == 'friends'
         with:

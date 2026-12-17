@@ -27,6 +27,7 @@ struct SettingsSourcesPage: View {
     @State private var removingServer: ServerRemovalTarget?
     #if DEBUG
         @State private var debugRepo = false
+        @State private var debugLocalRepo: String?
     #endif
     private let model = SourcesPageModel.shared
     private var queue = SourceInstallQueue.shared
@@ -160,6 +161,17 @@ struct SettingsSourcesPage: View {
         #if DEBUG
             .navigationDestination(isPresented: $debugRepo) {
                 RepositoryPage(url: SourcesDebugSample.repos.first?.url ?? "", tab: .manga)
+            }
+            .navigationDestination(item: $debugLocalRepo) { RepositoryPage(url: $0, tab: .manga) }
+            .task {
+                // `-repo-demo` (with `-local-extensions-demo <link> sources`): opens the first repository added on
+                // this iPhone. `-repo-query <text>` and `-repo-status installed|updates|notInstalled` preset the page.
+                guard ProcessInfo.processInfo.arguments.contains("-repo-demo") else { return }
+                for _ in 0 ..< 240 where app.localExtensions.repositories.isEmpty {
+                    try? await Task.sleep(for: .milliseconds(500))
+                }
+                try? await Task.sleep(for: .milliseconds(1500))
+                debugLocalRepo = app.localExtensions.repositories.first?.url
             }
             .task {
                 guard SourcesDebugSample.open == "repo" else { return }
@@ -347,7 +359,8 @@ struct SettingsSourcesPage: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
                 .padding(.bottom, 10)
-            // Builds without the extension runtime (the public ones, for now) don't offer a switch with nothing behind it.
+            // Builds without the extension runtime (the public ones, for now) don't offer a switch with nothing behind
+            // it.
             if tab == .manga || tab == .anime, app.localExtensions.isInBuild {
                 LocalExtensionsSection()
             }

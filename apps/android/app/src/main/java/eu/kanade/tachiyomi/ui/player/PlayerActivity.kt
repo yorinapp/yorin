@@ -205,6 +205,10 @@ class PlayerActivity : BaseActivity() {
         }
         preferences = appGraph.playerPreferences
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        // A new title in this open player (onNewIntent) rebuilds it, which also counts as opening an episode.
+        val opening = savedInstanceState == null || intent.getBooleanExtra(EXTRA_OPENING, false)
+        intent.removeExtra(EXTRA_OPENING)
+        if (opening && preferences.startFullscreen.get() && !isTelevision()) enterFullscreen()
         applySystemBars(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
 
         val policy = preferences.cellularStreaming.get()
@@ -350,7 +354,7 @@ class PlayerActivity : BaseActivity() {
         // Another title while this one is open (singleTask): save and release this one, then rebuild in place.
         // finish() + startActivity() would hand the intent back to this finishing instance.
         val old = sessionKey
-        setIntent(intent)
+        setIntent(intent.putExtra(EXTRA_OPENING, true))
         if (started) {
             PlaybackService.detach(exo.player)
             viewModelStore.clear()
@@ -373,6 +377,18 @@ class PlayerActivity : BaseActivity() {
 
     private val isLandscape: Boolean
         get() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    /**
+     * "Start in full screen": the state the fullscreen button leads to. Tablets hide the side panel and keep their
+     * rotation; phones turn to landscape unless they already are in it.
+     */
+    private fun enterFullscreen() {
+        if (playerWindow.wide || resources.configuration.smallestScreenWidthDp >= TABLET_MIN_DP) {
+            playerWindow.panelHidden = true
+        } else if (!isLandscape) {
+            toggleFullscreen()
+        }
+    }
 
     /** Tablets hide or show the side panel; phones rotate, even with rotation locked. */
     private fun toggleFullscreen() {
@@ -549,6 +565,8 @@ class PlayerActivity : BaseActivity() {
     companion object {
         private const val ACTION_PIP_CONTROL = "eu.kanade.tachiyomi.ui.player.PIP_CONTROL"
         private const val EXTRA_PIP_CONTROL = "control"
+        private const val EXTRA_OPENING = "opening"
+        private const val TABLET_MIN_DP = 600
         private const val PIP_PLAY_PAUSE = 1
         private const val PIP_NEXT = 2
         private const val PIP_PREVIOUS = 3

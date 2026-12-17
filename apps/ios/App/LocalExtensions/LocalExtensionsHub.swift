@@ -89,6 +89,12 @@ final class LocalExtensionsHub {
         repositories = Self.decode([LocalRepositoryRecord].self, defaults.data(forKey: Keys.repositories)) ?? []
         installed = Self.decode([LocalInstalledRecord].self, defaults.data(forKey: Keys.installed)) ?? []
         unsupported = Self.decode([String: String].self, defaults.data(forKey: Keys.unsupported)) ?? [:]
+        // Extensions the JVM verifier rejected load now (YorinJVM.m skips it for app classes): offer them again.
+        let verified = unsupported.filter { !$0.value.contains("VerifyError") }
+        if verified.count != unsupported.count {
+            unsupported = verified
+            defaults.set(try? JSONEncoder().encode(verified), forKey: Keys.unsupported)
+        }
         jvm.use(runtimeFiles)
         LocalAniyomiBridge.shared.configure(host: TrackedHost(hub: self, jvm: jvm))
         publishAnime()
@@ -318,6 +324,36 @@ final class LocalExtensionsHub {
             runtime = .failed(error.localizedDescription)
         }
     }
+
+    /// Yorin Server's CloudStream engine in this iPhone's runtime (IosServer in the host jars), bound to 127.0.0.1:
+    /// the app connects to it like to any Yorin Server. Nil when the beta is off, the runtime can't start or has no
+    /// CloudStream engine (a runtime older than version 2).
+    func startCloudStream() async -> (url: String, token: String)? {
+        await start()
+        guard case .running = runtime else { return nil }
+        let folder = LocalExtensionJVM.dataDirectory.appendingPathComponent("cloudstream-server", isDirectory: true)
+        let args: [String: Any] = ["dataDir": folder.path, "port": Self.cloudStreamPort, "name": "This iPhone"]
+        do {
+            let answer = try await jvm.call("server.start", json: JSONSerialization.data(withJSONObject: args))
+            guard let object = try JSONSerialization.jsonObject(with: answer) as? [String: Any],
+                  let url = object["url"] as? String, let token = object["token"] as? String
+            else { throw LocalExtensionError(code: "failed", message: "CloudStream gave no address") }
+            cloudStreamError = nil
+            return (url, token)
+        } catch {
+            cloudStreamError = error.localizedDescription
+            Logger(subsystem: "Tachiyomi", category: "local-extensions")
+                .error("CloudStream engine: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
+    }
+
+    /// Why the on-iPhone CloudStream engine last failed to start, if it did.
+    private(set) var cloudStreamError: String?
+
+    /// The fixed port of the on-iPhone CloudStream engine, so its add-on links stay the same between launches.
+    nonisolated static let cloudStreamPort = 46104
+    nonisolated static let cloudStreamURL = "http://127.0.0.1:\(cloudStreamPort)"
 
     /// A source call started the runtime (the first use).
     fileprivate func noteStarted() {

@@ -1,4 +1,4 @@
-/** Contributors (`contracts/contributors.json`, `docs/contributors.md`): parse, group and credit lookup. Pure; the website reuses it. */
+/** Contributors (`contracts/contributors.json`, `docs/contributors.md`): parse, group and credit lookup. Pure; the website has its own copy (`apps/web/src/lib/contributors.ts`), both pinned by `contracts/fixtures/contributors`. */
 
 export type Platform = 'github' | 'reddit' | 'discord' | 'other';
 

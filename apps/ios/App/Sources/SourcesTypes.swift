@@ -120,7 +120,9 @@ struct AvailableItem: Identifiable, Hashable {
         self.installed = installed
         self.hasUpdate = hasUpdate
         unverified = false
-        nsfw = entry.contentWarning != nil
+        // SAFE is a value too; only NSFW and MIXED (some sources are adult) count as 18+.
+        let warning = entry.contentWarning?.uppercased() ?? ""
+        nsfw = warning.hasSuffix("NSFW") || warning.hasSuffix("MIXED")
     }
 
     init(_ entry: MediaRepoEntry, installed: Bool, hasUpdate: Bool) {

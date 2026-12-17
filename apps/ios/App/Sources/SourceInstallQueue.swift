@@ -104,6 +104,16 @@ final class SourceInstallQueue {
     }
 
     private func install(_ item: AvailableItem, app: AppModel) async throws {
+        #if DEBUG
+            // `-repo-fail-install`: every install fails with an HTTP 404, to review the inline error state.
+            if ProcessInfo.processInfo.arguments.contains("-repo-fail-install") {
+                throw NSError(
+                    domain: "Install",
+                    code: 404,
+                    userInfo: [NSLocalizedDescriptionKey: "HTTP 404: the extension file was not found on the server."]
+                )
+            }
+        #endif
         switch item.origin {
         case let .manga(entry):
             switch entry.origin {

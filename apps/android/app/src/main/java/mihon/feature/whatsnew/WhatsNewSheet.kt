@@ -735,6 +735,12 @@ internal val notesByVersion: List<Pair<Int, List<Highlight>>> = listOf(
             MR.strings.whats_new_83_server,
         ),
         Highlight(
+            MaterialSymbols.Rounded.Tune,
+            Color(0xFFFF9500),
+            MR.strings.whats_new_83_library_title,
+            MR.strings.whats_new_83_library,
+        ),
+        Highlight(
             MaterialSymbols.Rounded.Group,
             Color(0xFFFF2D55),
             MR.strings.whats_new_83_contributors_title,

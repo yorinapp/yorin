@@ -69,3 +69,19 @@ Application Support/ExtensionRuntime (excluded from backups):
   folder before it reads options. `openjdk-ios-zero.patch` adds `JAVA_HOME_IOS`, read in that spot on iOS only;
   YorinJVM.m sets it when the runtime isn't the bundled one.
 - `dev-build-settings.sh <target> --download` links the VM without bundling the files, to test the download.
+
+## Release builds
+
+Every public IPA (Yorin, Yorin Friends, Yorin Nightly) links the VM and downloads java.home and the host jars in the
+app (the section above); nothing of `home/` is in the IPA.
+
+- `pack.sh <target> <out.tar.gz>` packs `static` and `include` into a reproducible tarball with a licence notice;
+  `runtime.lock` pins its URL and SHA-256 and `fetch.sh <target>` downloads, verifies and extracts it into
+  `$YORIN_IOS_RUNTIME_DIR/<target>` (release-ios.yml runs it, `apps/ios/scripts/build-ipas.sh` fails without it unless
+  `YORIN_IOS_RUNTIME=off`). `dev-build-settings.sh <target> --release` prints the settings for it.
+- The download is `YORIN_RUNTIME_TARGETS=device package.sh 1 <out> ~/.yorin/ios-runtime-release.key`: the zip,
+  `manifest.json` and the signed `runtime.json`, published with the tarball as assets of the `ios-runtime-1` release of
+  yorinapp/yorin. The release key is made on first use (chmod 600, never in the repo); its public half is
+  `YORIN_RUNTIME_PUBLIC_KEY` in `apps/ios/project.yml`. The development key is never in a release build.
+- Release builds dead-strip: `yorin_jvm_*` in YorinJVM.m are marked `used` + default visibility so Swift's dlsym finds
+  them; the JNI natives survive through `-force_load` and `-export_dynamic`.

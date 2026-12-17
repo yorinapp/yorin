@@ -178,27 +178,44 @@ static jobjectArray JNICALL execute0(JNIEnv *env, jclass cls, jstring jmethod, j
 
 // Start
 
-char *yorin_jvm_start(const char *home, const char *classPath, const char *dataDir, const char *tmpDir,
+// Swift finds these with dlsym on the main executable (LocalExtensionJVM). Release builds dead-strip functions nothing
+// references, which hid the VM from them; `used` keeps them and default visibility exports them.
+#define YORIN_JVM_EXPORT __attribute__((used, visibility("default")))
+
+YORIN_JVM_EXPORT char *yorin_jvm_start(const char *home, const char *classPath, const char *dataDir, const char *tmpDir,
                       const char *userAgent, int64_t heapMegabytes) {
     pthread_mutex_lock(&startLock);
     if (vm) { pthread_mutex_unlock(&startLock); return NULL; }
     // java.home defaults to <executable dir>/lib on iOS (the runtime bundled in Yorin Dev); a downloaded runtime
     // lives in Application Support, and the VM reads it from JAVA_HOME_IOS (tools/ios-runtime/openjdk-ios-zero.patch).
     if (home && *home) setenv("JAVA_HOME_IOS", home, 1); else unsetenv("JAVA_HOME_IOS");
-    char cp[16384], heap[32], tmp[2048], user[2048];
-    snprintf(cp, sizeof cp, "-Djava.class.path=%s", classPath);
+    // The class path names every jar by its full path (about 80 jars with Yorin Server's CloudStream engine): sized
+    // to fit, freed once the VM has copied its options.
+    char *cp = NULL, heap[32], tmp[2048], user[2048];
+    if (asprintf(&cp, "-Djava.class.path=%s", classPath ? classPath : "") < 0) {
+        pthread_mutex_unlock(&startLock);
+        return copy("could not build the class path");
+    }
     snprintf(heap, sizeof heap, "-Xmx%lldm", (long long)(heapMegabytes > 0 ? heapMegabytes : 160));
     snprintf(tmp, sizeof tmp, "-Djava.io.tmpdir=%s", tmpDir);
     snprintf(user, sizeof user, "-Duser.home=%s", dataDir);
     JavaVMOption options[] = {
         {heap}, {"-XX:+UseSerialGC"}, {"-Xss2m"}, {"-Xrs"}, {cp}, {tmp}, {user},
         {"-Dfile.encoding=UTF-8"}, {"-Djava.awt.headless=true"},
+        // Extensions are Android dex converted to JVM classes; ART never runs the JVM verifier on them, and its type
+        // inference rejects some correct converted code ("VerifyError: Bad type on operand stack", e.g. a class whose
+        // constructor R8 removed). The JDK's own classes (boot loader) are still verified; app and extension classes
+        // load as on Android.
+        // YORIN_JVM_VERIFY=1 keeps it on (to compare).
+        {"-XX:+UnlockDiagnosticVMOptions"},
+        {getenv("YORIN_JVM_VERIFY") ? "-XX:+BytecodeVerificationRemote" : "-XX:-BytecodeVerificationRemote"},
     };
     JavaVMInitArgs args = {JNI_VERSION_21, sizeof options / sizeof *options, options, JNI_FALSE};
     JNIEnv *env;
     double t0 = now();
     jint r = JNI_CreateJavaVM(&vm, (void **)&env, &args);
     createMs = now() - t0;
+    free(cp);
     if (r != JNI_OK) {
         vm = NULL;
         pthread_mutex_unlock(&startLock);
@@ -256,7 +273,7 @@ static void *runCall(void *arg) {
     return NULL;
 }
 
-char *yorin_jvm_call(const char *method, const char *json) {
+YORIN_JVM_EXPORT char *yorin_jvm_call(const char *method, const char *json) {
     if (!vm || !callMethod) return copy("{\"error\":{\"code\":\"notStarted\",\"message\":\"the extension host is not running\"}}");
     Call call = {method, json, NULL};
     pthread_attr_t attr;
@@ -290,7 +307,7 @@ static void *runMain(void *arg) {
     return NULL;
 }
 
-int yorin_jvm_run_main(const char *cls, int argc, const char **argv) {
+YORIN_JVM_EXPORT int yorin_jvm_run_main(const char *cls, int argc, const char **argv) {
     if (!vm) return -1;
     Main m = {cls, argc, argv, 0};
     pthread_attr_t attr;
@@ -303,7 +320,7 @@ int yorin_jvm_run_main(const char *cls, int argc, const char **argv) {
     return m.status;
 }
 
-double yorin_jvm_create_ms(void) { return createMs; }
-double yorin_jvm_host_ms(void) { return hostMs; }
+YORIN_JVM_EXPORT double yorin_jvm_create_ms(void) { return createMs; }
+YORIN_JVM_EXPORT double yorin_jvm_host_ms(void) { return hostMs; }
 
 #endif

@@ -37,11 +37,11 @@ export default defineConfig({
   ],
   // `$lib` as before SvelteKit 3 (mirrored in tsconfig `paths`).
   resolve: { alias: { $lib: fileURLToPath(new URL('./src/lib', import.meta.url)) } },
-  // The People section imports contracts/contributors.json and the desktop parser (docs/contributors.md).
+  // The People section imports contracts/contributors.json (docs/contributors.md).
   server: {
     port: 5180,
     strictPort: true,
-    fs: { allow: ['.', '../../contracts', '../desktop/src/lib/contributors'] },
+    fs: { allow: ['.', '../../contracts'] },
   },
   preview: { port: 5181, strictPort: true },
   test: {

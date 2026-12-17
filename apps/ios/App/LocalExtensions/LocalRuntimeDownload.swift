@@ -197,7 +197,7 @@ final class LocalRuntimeDownload {
             }
             data = body
         }
-        return (try LocalRuntimeManifest.verified(envelope: data, publicKey: key), data)
+        return try (LocalRuntimeManifest.verified(envelope: data, publicKey: key), data)
     }
 
     private func fetchArchive(_ url: URL, total: Int64) async throws -> URL {
@@ -227,10 +227,14 @@ final class LocalRuntimeDownload {
         }
     }
 
+    /// The oldest runtime this build runs: 2 has Yorin Server's CloudStream engine. An older one is downloaded again.
+    nonisolated static let minimumVersion = 2
+
     private static func readInstalled() -> Installed? {
         guard let data = try? Data(contentsOf: marker),
               let record = try? JSONDecoder().decode(Installed.self, from: data),
-              FileManager.default.fileExists(atPath: record.directory.appendingPathComponent("home/lib/modules").path)
+              FileManager.default.fileExists(atPath: record.directory.appendingPathComponent("home/lib/modules").path),
+              (Int(record.version) ?? 0) >= minimumVersion
         else { return nil }
         return record
     }
@@ -270,8 +274,13 @@ private final class ArchiveDelegate: NSObject, URLSessionDownloadDelegate, @unch
         }
     }
 
-    func urlSession(_: URLSession, downloadTask: URLSessionDownloadTask, didWriteData _: Int64,
-                    totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+    func urlSession(
+        _: URLSession,
+        downloadTask: URLSessionDownloadTask,
+        didWriteData _: Int64,
+        totalBytesWritten: Int64,
+        totalBytesExpectedToWrite: Int64
+    ) {
         task = downloadTask
         progress(totalBytesWritten, totalBytesExpectedToWrite)
     }

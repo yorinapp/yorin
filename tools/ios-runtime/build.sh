@@ -72,7 +72,10 @@ if [ ! -d jdk ]; then
 fi
 
 cd jdk
-sh configure --with-conf-name=$CONF --openjdk-target=aarch64-macos-ios --disable-warnings-as-errors \
+# Without these, OpenJDK names the build "adhoc.<user name>.<folder>", which would put the builder's user name into
+# every published runtime (the version string sits in libjvm.a and lib/modules).
+VERSION_FLAGS="--with-vendor-name=Yorin --with-version-opt=yorin --with-version-build=1 --with-hotspot-build-time=2026-01-01T00:00:00Z"
+sh configure --with-conf-name=$CONF --openjdk-target=aarch64-macos-ios --disable-warnings-as-errors $VERSION_FLAGS \
   --with-boot-jdk="$BOOT" --with-sysroot="$SYSROOT" \
   --with-libffi-include="$FFI/include" --with-libffi-lib="$FFI/lib" --with-cups-include="$CUPS" \
   --with-debug-level=release --with-native-debug-symbols=none --disable-precompiled-headers \
@@ -86,8 +89,9 @@ make CONF=$CONF JOBS=6 $targets > "$WORK/make-$TARGET.log" 2>&1 || { grep -E "er
 
 # Host jlink from the same commit (only java.base and jdk.jlink; METAL is set because java.desktop is never built).
 HOSTJ=build/host/jdk/bin/java
-if [ ! -x $HOSTJ ]; then
-  sh configure --with-conf-name=host --with-boot-jdk="$BOOT" --disable-warnings-as-errors --with-debug-level=release \
+# Rebuilt when its version doesn't match the target's (jlink refuses a different build), e.g. after VERSION_FLAGS change.
+if [ ! -x $HOSTJ ] || ! $HOSTJ -version 2>&1 | grep -q -- "-yorin"; then
+  sh configure --with-conf-name=host --with-boot-jdk="$BOOT" --disable-warnings-as-errors $VERSION_FLAGS --with-debug-level=release \
     --with-native-debug-symbols=none --with-jvm-variants=server METAL=/usr/bin/true METALLIB=/usr/bin/true \
     > "$WORK/configure-host.log" 2>&1 || { tail -30 "$WORK/configure-host.log"; exit 1; }
   make CONF=host JOBS=6 hotspot java.base jdk.internal.opt jdk.jlink > "$WORK/make-host.log" 2>&1 \

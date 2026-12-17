@@ -97,6 +97,7 @@ final class AppModel {
         )
         mediaTracking.readSyncMode = { [weak tracking] in tracking?.options.readSyncMode ?? .ask }
         suwayomi.onChange = { [weak self] in await self?.refreshSources() }
+        yorinServer.startOnThisIPhone = { [weak self] in await self?.localExtensions.startCloudStream() }
         yorinServer.attach(suwayomi: suwayomi) { [media] in media.stremio }
         localExtensions.onChange = { [weak self] in
             await self?.refreshSources()
@@ -107,6 +108,12 @@ final class AppModel {
         media.localSources = { [weak self] in self?.localExtensions.animeSources() ?? [] }
         #if DEBUG
             localExtensions.onDemo = { [weak self] arguments in await self?.openLocalExtensionDemo(arguments) }
+            if ProcessInfo.processInfo.arguments.contains("-cloudstream-check") {
+                Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(2))
+                    await self?.runCloudStreamCheck(ProcessInfo.processInfo.arguments)
+                }
+            }
         #endif
     }
 

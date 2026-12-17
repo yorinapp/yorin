@@ -157,4 +157,20 @@ class MediaLibraryGroupingTest {
         MediaLibraryGrouping.sorted(entries, MediaLibrarySort.TITLE, false) { english.getValue(it.title) }
             .map { it.media.id } shouldBe listOf(1L, 2L)
     }
+
+    @Test
+    fun `unwatched episodes sort puts the most unwatched first, titles breaking ties`() {
+        fun entry(id: Long, total: Int, seen: Int) =
+            MediaLibraryGrouping.entry(
+                media(id, title = "T$id"),
+                (1..total).map { episode(id * 100 + it, it.toDouble(), seen = it <= seen) },
+                emptyList(),
+                emptyList(),
+            )
+        val entries = listOf(entry(1, 12, 12), entry(2, 12, 2), entry(3, 24, 0), entry(4, 10, 0))
+        MediaLibraryGrouping.sorted(entries, MediaLibrarySort.UNWATCHED_EPISODES, false).map { it.media.id } shouldBe
+            listOf(3L, 2L, 4L, 1L)
+        MediaLibraryGrouping.sorted(entries, MediaLibrarySort.UNWATCHED_EPISODES, true).map { it.media.id } shouldBe
+            listOf(1L, 4L, 2L, 3L)
+    }
 }

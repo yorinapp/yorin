@@ -1,12 +1,14 @@
 package mihon.feature.media.ui.library
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -18,23 +20,34 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.AdaptiveSheet
+import eu.kanade.presentation.components.TabbedDialog
+import eu.kanade.presentation.components.TabbedDialogPaddings
+import mihon.feature.library.CategoryLayout
+import mihon.feature.media.ui.MediaDisplayMode
+import mihon.feature.media.ui.MediaLibraryDisplayPrefs
 import mihon.feature.media.ui.MediaLibrarySort
+import mihon.feature.media.ui.MediaMode
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Add
-import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Edit
 import shiori.domain.media.model.MediaCategory
+import tachiyomi.core.common.preference.toggle
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.GroupedDivider
 import tachiyomi.presentation.core.components.GroupedRow
-import tachiyomi.presentation.core.components.GroupedSwitchRow
+import tachiyomi.presentation.core.components.HeadingItem
+import tachiyomi.presentation.core.components.SettingsChipRow
+import tachiyomi.presentation.core.components.SliderItem
+import tachiyomi.presentation.core.components.SortItem
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.GroupedSection
-import tachiyomi.presentation.core.theme.GroupedSectionFooter
+import tachiyomi.presentation.core.util.collectAsState
 
 /**
  * Set categories on the selected titles: a category every title has is checked, one only some have shows a dash and
@@ -132,96 +145,172 @@ fun MediaCategorySheet(
     }
 }
 
-/** Library display: how categories sort their titles and what the page shows; editing categories lives here too. */
+/**
+ * Library display of Anime or Movies & TV, laid out like the manga library's sheet: Sort and Display tabs, each mode
+ * with its own values. Editing categories lives here too.
+ */
 @Composable
 fun MediaLibraryDisplaySheet(
-    sort: MediaLibrarySort,
-    descending: Boolean,
-    showCounts: Boolean,
-    showContinue: Boolean,
-    /** "Group anime seasons"; null hides it (Movies & TV). */
-    groupSeasons: Boolean?,
-    onSort: (MediaLibrarySort) -> Unit,
-    onDescending: (Boolean) -> Unit,
-    onShowCounts: (Boolean) -> Unit,
-    onShowContinue: (Boolean) -> Unit,
-    onGroupSeasons: (Boolean) -> Unit,
+    mode: MediaMode,
+    display: MediaLibraryDisplayPrefs,
     onEditCategories: () -> Unit,
     onDismissRequest: () -> Unit,
 ) {
-    AdaptiveSheet(onDismissRequest = onDismissRequest) {
+    val tabTitles = listOf(
+        stringResource(MR.strings.action_sort),
+        stringResource(MR.strings.action_display),
+    )
+    TabbedDialog(
+        onDismissRequest = onDismissRequest,
+        tabTitles = tabTitles,
+        pagerState = rememberPagerState(0) { tabTitles.size },
+    ) { page ->
         Column(
-            Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(vertical = 16.dp),
+            modifier = Modifier
+                .padding(vertical = TabbedDialogPaddings.Vertical)
+                .verticalScroll(rememberScrollState()),
         ) {
-            Text(
-                stringResource(MR.strings.action_display),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            )
-            GroupedSection(header = stringResource(MR.strings.action_sort)) {
-                val options = listOf(
-                    MediaLibrarySort.TITLE to MR.strings.media_library_sort_title,
-                    MediaLibrarySort.LAST_WATCHED to MR.strings.media_library_sort_last_watched,
-                    MediaLibrarySort.DATE_ADDED to MR.strings.media_library_sort_date_added,
-                    MediaLibrarySort.NEW_EPISODES to MR.strings.media_library_sort_new_episodes,
-                )
-                options.forEachIndexed { index, (value, label) ->
-                    if (index > 0) GroupedDivider(startInset = 16.dp)
-                    GroupedRow(
-                        title = stringResource(label),
-                        chevron = false,
-                        trailing = {
-                            if (value == sort) {
-                                Icon(MaterialSymbols.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
-                            }
-                        },
-                        onClick = { onSort(value) },
-                    )
-                }
-                GroupedDivider(startInset = 16.dp)
-                GroupedSwitchRow(
-                    title = stringResource(MR.strings.media_library_descending),
-                    checked = descending,
-                    onCheckedChange = onDescending,
-                )
-            }
-            GroupedSection(header = stringResource(MR.strings.media_display_show)) {
-                GroupedSwitchRow(
-                    title = stringResource(MR.strings.media_library_show_continue),
-                    checked = showContinue,
-                    onCheckedChange = onShowContinue,
-                )
-                GroupedDivider(startInset = 16.dp)
-                GroupedSwitchRow(
-                    title = stringResource(MR.strings.media_library_show_counts),
-                    checked = showCounts,
-                    onCheckedChange = onShowCounts,
-                )
-            }
-            if (groupSeasons != null) {
-                GroupedSection {
-                    GroupedSwitchRow(
-                        title = stringResource(MR.strings.media_library_group_seasons),
-                        checked = groupSeasons,
-                        onCheckedChange = onGroupSeasons,
-                    )
-                }
-                GroupedSectionFooter(stringResource(MR.strings.media_library_group_seasons_footer))
-            }
-            GroupedSection {
-                GroupedRow(
-                    title = stringResource(MR.strings.action_edit_categories),
-                    icon = MaterialSymbols.Rounded.Edit,
-                    onClick = {
-                        onDismissRequest()
-                        onEditCategories()
-                    },
-                )
+            when (page) {
+                0 -> SortPage(display)
+                1 -> DisplayPage(mode, display, onEditCategories, onDismissRequest)
             }
         }
     }
+}
+
+private val sortOptions = listOf(
+    MediaLibrarySort.TITLE to MR.strings.media_library_sort_title,
+    MediaLibrarySort.LAST_WATCHED to MR.strings.media_library_sort_last_watched,
+    MediaLibrarySort.DATE_ADDED to MR.strings.media_library_sort_date_added,
+    MediaLibrarySort.NEW_EPISODES to MR.strings.media_library_sort_new_episodes,
+    MediaLibrarySort.UNWATCHED_EPISODES to MR.strings.media_library_sort_unwatched,
+)
+
+@Composable
+private fun SortPage(display: MediaLibraryDisplayPrefs) {
+    val sort by display.sort.collectAsState()
+    val descending by display.descending.collectAsState()
+    HeadingItem(MR.strings.action_sort)
+    sortOptions.forEach { (option, label) ->
+        SortItem(
+            label = stringResource(label),
+            // Titles run A to Z, every other order puts the most first, so that is the arrow shown by default.
+            sortDescending = if (sort == option) {
+                if (option == MediaLibrarySort.TITLE) descending else !descending
+            } else {
+                null
+            },
+            onClick = {
+                if (sort == option) {
+                    display.descending.set(!descending)
+                } else {
+                    display.sort.set(option)
+                }
+            },
+        )
+    }
+    HeadingItem(MR.strings.label_library)
+    CheckboxItem(
+        label = stringResource(MR.strings.media_library_continue_row),
+        subtitle = stringResource(MR.strings.media_library_continue_row_summary),
+        checked = display.showContinue.collectAsState().value,
+        onClick = { display.showContinue.toggle() },
+    )
+    DisplayFooter(stringResource(MR.strings.media_library_sort_footer))
+}
+
+@Composable
+private fun DisplayPage(
+    mode: MediaMode,
+    display: MediaLibraryDisplayPrefs,
+    onEditCategories: () -> Unit,
+    onDismissRequest: () -> Unit,
+) {
+    val displayMode by display.displayMode.collectAsState()
+    SettingsChipRow(MR.strings.action_display_mode) {
+        MediaDisplayMode.entries.forEach { entry ->
+            FilterChip(
+                selected = displayMode == entry,
+                onClick = { display.displayMode.set(entry) },
+                label = { Text(stringResource(entry.title)) },
+            )
+        }
+    }
+    if (displayMode != MediaDisplayMode.LIST) {
+        val configuration = LocalConfiguration.current
+        val columnPreference = remember(display) {
+            if (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                display.landscapeColumns
+            } else {
+                display.portraitColumns
+            }
+        }
+        val columns by columnPreference.collectAsState()
+        SliderItem(
+            value = columns,
+            valueRange = 0..10,
+            label = stringResource(MR.strings.pref_library_columns),
+            valueString = if (columns > 0) columns.toString() else stringResource(MR.strings.label_auto),
+            onChange = columnPreference::set,
+            pillColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        )
+    }
+
+    val layout by display.categoryLayout.collectAsState()
+    HeadingItem(MR.strings.categories)
+    SettingsChipRow(MR.strings.library_category_layout) {
+        listOf(CategoryLayout.Tabs, CategoryLayout.Sections).forEach { entry ->
+            FilterChip(
+                selected = layout == entry,
+                onClick = { display.categoryLayout.set(entry) },
+                label = { Text(stringResource(entry.title)) },
+            )
+        }
+    }
+    CheckboxItem(label = stringResource(MR.strings.action_display_show_tabs), pref = display.showTabs)
+    CheckboxItem(
+        label = stringResource(MR.strings.action_display_show_number_of_items),
+        pref = display.showNumberOfItems,
+    )
+    if (mode == MediaMode.ANIME) {
+        CheckboxItem(
+            label = stringResource(MR.strings.media_library_group_seasons),
+            subtitle = stringResource(MR.strings.media_library_group_seasons_footer),
+            checked = display.groupSeasons.collectAsState().value,
+            onClick = { display.groupSeasons.toggle() },
+        )
+    }
+    TextButton(
+        onClick = {
+            onDismissRequest()
+            onEditCategories()
+        },
+        modifier = Modifier.padding(horizontal = 12.dp),
+    ) { Text(stringResource(MR.strings.action_edit_categories)) }
+
+    HeadingItem(MR.strings.overlay_header)
+    CheckboxItem(label = stringResource(MR.strings.media_library_badge_unwatched), pref = display.unwatchedBadge)
+    CheckboxItem(label = stringResource(MR.strings.media_library_badge_downloaded), pref = display.downloadBadge)
+    CheckboxItem(label = stringResource(MR.strings.action_display_language_badge), pref = display.languageBadge)
+    DisplayFooter(
+        stringResource(
+            if (mode == MediaMode.ANIME) {
+                MR.strings.media_library_display_footer_anime
+            } else {
+                MR.strings.media_library_display_footer_tv
+            },
+        ),
+    )
+}
+
+@Composable
+private fun DisplayFooter(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+    )
 }
 
 /** A one-field dialog. */

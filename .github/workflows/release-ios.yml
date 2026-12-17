@@ -164,6 +164,11 @@ jobs:
           ref=$(sed -nE 's#^FRIENDS_SUPABASE_URL *=.*/([a-z0-9]{20})\.supabase\.co.*#\1#p' apps/ios/Config/Friends.local.xcconfig)
           [[ -n "$ref" ]] || { echo "::error::FRIENDS_SUPABASE_URL is not a <ref>.supabase.co URL: the leak guard can't check the League ref"; exit 1; }
 
+      # The extension runtime's VM libraries every IPA links (OpenJDK Zero; java.home and the host jars are a signed
+      # in-app download): tools/ios-runtime/runtime.lock pins the tarball and its sha256; build-ipas.sh fails without it.
+      - name: Fetch the extension runtime libraries
+        run: tools/ios-runtime/fetch.sh device
+
       # Unsigned (CODE_SIGNING_ALLOWED=NO); fails if Yorin.ipa doesn't pass apps/ios/scripts/leak-guard.sh.
       - name: Build the IPAs
         env:

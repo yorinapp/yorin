@@ -114,8 +114,8 @@ targetTemplates:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_STYLE: Automatic
         # Shared with the Android app's versionCode/versionName; bump with scripts/bump-ios-build.sh.
-        CURRENT_PROJECT_VERSION: 83
-        MARKETING_VERSION: "0.22.23"
+        CURRENT_PROJECT_VERSION: 84
+        MARKETING_VERSION: "0.22.24"
         # The home screen name since build 52: Yorin, or Yorin Friends (SocialApp). Brand.name
         # follows it.
         YORIN_DISPLAY_NAME: Yorin
@@ -134,9 +134,11 @@ targetTemplates:
         YORIN_JVM_DEFINES: ""
         YORIN_JVM_RUNTIME: ""
         # The runtime's signed download (LocalRuntimeDownload.swift): where its runtime.json is, and the base64
-        # Ed25519 public key it must be signed with (tools/ios-runtime/package.sh). Empty: no download.
-        YORIN_RUNTIME_MANIFEST_URL: ""
-        YORIN_RUNTIME_PUBLIC_KEY: ""
+        # Ed25519 public key it must be signed with (tools/ios-runtime/package.sh). Release keys and release
+        # runtime.json (published at the ios-runtime-N release of yorinapp/yorin); the private key is ~/.yorin/
+        # ios-runtime-release.key, never in the repo. tools/ios-dev-device.sh and Simulator tests override both.
+        YORIN_RUNTIME_MANIFEST_URL: https://github.com/yorinapp/yorin/releases/download/ios-runtime-2/runtime.json
+        YORIN_RUNTIME_PUBLIC_KEY: 9hD7x84KA9Jdgf6Y/JKbwvLCmJpB7X1IHsrqssZ7Hdk=
         OTHER_LDFLAGS: $(inherited) $(YORIN_JVM_LDFLAGS)
         HEADER_SEARCH_PATHS: $(inherited) $(YORIN_JVM_HEADERS)
         GCC_PREPROCESSOR_DEFINITIONS: $(inherited) $(YORIN_JVM_DEFINES)
@@ -162,8 +164,13 @@ targetTemplates:
       - name: Bundle the extension runtime (Yorin Dev)
         basedOnDependencyAnalysis: false
         script: |
-          [ -n "$YORIN_JVM_RUNTIME" ] || exit 0
           app="$TARGET_BUILD_DIR/$WRAPPER_NAME"
+          # Not bundling: drop a copy an earlier build left in the product, or the app would run that stale runtime
+          # instead of the downloaded one.
+          if [ -z "$YORIN_JVM_RUNTIME" ]; then
+            rm -rf "${app:?}/lib" "${app:?}/extension-host"
+            exit 0
+          fi
           rsync -a --delete "$YORIN_JVM_RUNTIME/home/" "$app/lib/"
           rsync -a --delete "$YORIN_JVM_RUNTIME/jars/" "$app/extension-host/"
 
@@ -376,8 +383,8 @@ targets:
         CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "3"
         # Shared with the iOS and Android apps (scripts/bump-ios-build.sh keeps the iOS ones in step).
-        CURRENT_PROJECT_VERSION: 83
-        MARKETING_VERSION: "0.22.23"
+        CURRENT_PROJECT_VERSION: 84
+        MARKETING_VERSION: "0.22.24"
         SHIORI_UPDATE_ASSET: Yorin-tvOS.ipa
 
   TachiyomiTests:

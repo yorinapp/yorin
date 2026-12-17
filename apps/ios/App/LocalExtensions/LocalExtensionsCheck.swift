@@ -17,7 +17,8 @@ extension LocalExtensionsHub {
         var lines: [String] = []
         let clock = ContinuousClock()
         func ms(_ d: Duration) -> String {
-            LocalExtensionsSection.seconds(Double(d.components.seconds) * 1000 + Double(d.components.attoseconds) / 1e15)
+            LocalExtensionsSection
+                .seconds(Double(d.components.seconds) * 1000 + Double(d.components.attoseconds) / 1e15)
         }
         lines.append("Memory before: \(Self.footprintMB()) MB")
         let started = clock.now
@@ -39,6 +40,18 @@ extension LocalExtensionsHub {
                 lines.append("Repository \(ms(clock.now - t)): \(repo?.extensions.count ?? 0) extensions")
             }
             guard let repo else { return CheckReport(lines: lines + ["No repository added"]) }
+            // `-local-extensions-pkgs a,b,c` (with `-local-extensions-demo <repo>`): install each from the repository
+            // and
+            // load its popular list, one line per extension (testing many real extensions in one run).
+            if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-local-extensions-pkgs"),
+               index + 1 < ProcessInfo.processInfo.arguments.count {
+                let packages = ProcessInfo.processInfo.arguments[index + 1].split(separator: ",").map(String.init)
+                for pkg in packages {
+                    await lines.append(checkPackage(pkg, in: repo, clock: clock, ms: ms))
+                }
+                lines.append("Memory after: \(Self.footprintMB()) MB")
+                return finish(lines)
+            }
             guard let ext = repo.extensions.first(where: { $0.isSupportedLib }) else {
                 return CheckReport(lines: lines + ["No supported extension in \(repo.name)"])
             }
@@ -88,7 +101,11 @@ extension LocalExtensionsHub {
             return (try? JSONSerialization.jsonObject(with: reply.body) as? [String: Any]) ?? ["status": reply.status]
         }
         var t = clock.now
-        let metas = await get(StremioRoutes.catalog(manifestURL: base, catalog: catalog))["metas"] as? [[String: Any]] ?? []
+        let metas = await get(StremioRoutes.catalog(
+            manifestURL: base,
+            catalog: catalog
+        ))["metas"] as? [[String: Any]] ??
+            []
         lines.append("Anime catalog \(catalog.id) \(ms(clock.now - t)): \(metas.count) titles")
         guard let id = metas.first?["id"] as? String else { return lines }
         t = clock.now
@@ -99,10 +116,38 @@ extension LocalExtensionsHub {
         t = clock.now
         let streams = await get(StremioRoutes.stream(manifestURL: base, type: "series", videoId: episode))["streams"]
             as? [[String: Any]] ?? []
-        let headers = ((streams.first?["behaviorHints"] as? [String: Any])?["proxyHeaders"] as? [String: Any])?["request"]
-            as? [String: String] ?? [:]
-        lines.append("Streams \(ms(clock.now - t)): \(streams.count), headers \(headers.keys.sorted().joined(separator: ", "))")
+        let headers =
+            ((streams.first?["behaviorHints"] as? [String: Any])?["proxyHeaders"] as? [String: Any])?["request"]
+                as? [String: String] ?? [:]
+        lines
+            .append(
+                "Streams \(ms(clock.now - t)): \(streams.count), headers \(headers.keys.sorted().joined(separator: ", "))"
+            )
         return lines
+    }
+
+    private func checkPackage(
+        _ pkg: String,
+        in repo: LocalRepositoryRecord,
+        clock: ContinuousClock,
+        ms: (Duration) -> String
+    ) async -> String {
+        guard let ext = repo.extensions.first(where: { $0.pkg == pkg }) else { return "\(pkg): not in \(repo.name)" }
+        do {
+            var note = ""
+            if installedRecord(ext.pkg) == nil {
+                let t = clock.now
+                try await install(ext, from: repo)
+                note = "installed \(ms(clock.now - t)), "
+            }
+            guard let info = installedRecord(ext.pkg)?.info.sources.first
+            else { return "\(ext.displayName): no source" }
+            let t = clock.now
+            let page = try await LocalExtensionSource(info: info, host: jvm).popular(page: 1)
+            return "\(ext.displayName): \(note)popular \(ms(clock.now - t)), \(page.mangas.count) titles"
+        } catch {
+            return "\(ext.displayName): FAILED \(String(error.localizedDescription.prefix(200)))"
+        }
     }
 
     private func finish(_ lines: [String]) -> CheckReport {

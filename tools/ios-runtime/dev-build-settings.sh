@@ -10,13 +10,22 @@
 #   <target>/home     java.home, bundled as Yorin.app/lib       (out-<target>/home)
 #   <target>/jars     the extension host and its dependencies   (yorin-server: ./gradlew :extension-host:iosClasspath)
 #
+# `dev-build-settings.sh <target> --release` is --download without the development key.
 # `dev-build-settings.sh <target> --download` links the VM but doesn't bundle its files, so the app downloads them
 # (package.sh). Either way the development signing key's public half, when package.sh has made one, is built in.
 set -euo pipefail
 target="${1:?device or simulator}"
 root="${YORIN_IOS_RUNTIME_DIR:-$HOME/Library/Caches/yorin-ios-runtime}"
 dir="$root/$target"
-for part in static include home jars; do
+# --release: what the public IPAs link (build-ipas.sh): the VM only (as --download), and not the development key; the
+# public key is in project.yml. Needs just static and include (tools/ios-runtime/fetch.sh).
+release=0; download=0
+for arg in "${@:2}"; do
+  case "$arg" in --release) release=1; download=1 ;; --download) download=1 ;; esac
+done
+parts="static include"
+[ "$download" = 1 ] || parts="static include home jars"
+for part in $parts; do
   [ -d "$dir/$part" ] || exit 0
 done
 flags=""
@@ -27,8 +36,8 @@ flags="$flags $dir/static/libjli.a $dir/static/libffi.a -lc++ -lz -framework Sec
 echo "YORIN_JVM_LDFLAGS=$flags"
 echo "YORIN_JVM_HEADERS=$dir/include"
 echo "YORIN_JVM_DEFINES=YORIN_JVM=1"
-[ "${2:-}" = "--download" ] || echo "YORIN_JVM_RUNTIME=$dir"
-[ -f "$root/dev-signing.pub" ] && echo "YORIN_RUNTIME_PUBLIC_KEY=$(cat "$root/dev-signing.pub")"
+[ "$download" = 1 ] || echo "YORIN_JVM_RUNTIME=$dir"
+{ [ "$release" = 1 ] || [ ! -f "$root/dev-signing.pub" ]; } || echo "YORIN_RUNTIME_PUBLIC_KEY=$(cat "$root/dev-signing.pub")"
 # The bundle step reads the runtime from outside the project.
 echo "ENABLE_USER_SCRIPT_SANDBOXING=NO"
 # The VM finds its own natives (ZIP_InflateFully, the JNI functions of java.base) with dlsym on the main

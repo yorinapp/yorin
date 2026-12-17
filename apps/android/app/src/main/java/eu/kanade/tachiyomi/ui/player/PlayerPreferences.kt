@@ -79,6 +79,9 @@ class PlayerPreferences(
     /** Seconds per double tap: 5, 10, 15 or 30. */
     val doubleTapSeconds: Preference<Int> = preferenceStore.getInt("pref_player_double_tap_seconds", 10)
 
+    /** Episodes open straight into the full-screen player (not on TV, where it always is). */
+    val startFullscreen: Preference<Boolean> = preferenceStore.getBoolean("pref_player_start_fullscreen", false)
+
     val autoplay: Preference<Boolean> = preferenceStore.getBoolean("pref_player_autoplay", true)
 
     val skipFiller: Preference<Boolean> = preferenceStore.getBoolean("pref_player_skip_filler", false)

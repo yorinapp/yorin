@@ -276,9 +276,9 @@ internal fun LibrarySectionsLayout(
 }
 
 @Composable
-private fun LibrarySectionHeader(
+internal fun LibrarySectionHeader(
     title: String,
-    count: Int,
+    count: Int?,
     collapsed: Boolean,
     onClick: () -> Unit,
 ) {
@@ -299,11 +299,13 @@ private fun LibrarySectionHeader(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
-        Text(
-            text = count.toString(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (count != null) {
+            Text(
+                text = count.toString(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Box(Modifier.weight(1f))
         Icon(
             imageVector = MaterialSymbols.Rounded.KeyboardArrowDown,

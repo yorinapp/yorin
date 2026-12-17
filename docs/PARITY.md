@@ -49,7 +49,7 @@ are planned only in Friends-build work.
 
 | Feature | Contract | iOS | Android | Desktop | Web | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| Extension repos, install | `manga-host` | ✅ `App/Browse/ExtensionsView.swift` | ✅ `…/ui/browse/extension`, `mihon/feature/jssources` | ✅ `repos_list`, `extension_install` | ➖ | |
+| Extension repos, install | `manga-host` | ✅ `App/Browse/ExtensionsView.swift` | ✅ `…/ui/browse/extension`, `mihon/feature/jssources` | ✅ `repos_list`, `extension_install` | ➖ | iOS also runs Mihon extensions on the iPhone (beta, 0.22.24): `App/LocalExtensions`, Settings › Sources › Manga › On this iPhone; CloudStream extensions too, through Yorin Server's engine in the same runtime (paired as "This iPhone"). Desktop runs them through its built-in Yorin Server. |
 | Popular / latest / search / filters | – | ✅ `App/Browse/BrowseSourceView.swift` | ✅ `…/ui/browse/source` | ✅ `src/routes/(app)/sources/[id]` | ➖ | |
 | Global search, search history | – | ✅ `App/Browse/GlobalSearchView.swift` | ✅ `…/ui/search` | ✅ `src/routes/(app)/search` | ➖ | |
 | Suwayomi server sources | `suwayomi` | ✅ `App/Browse/Suwayomi` | ✅ `mihon/feature/suwayomi` | ✅ `crates/yorin-suwayomi` | ➖ | |
@@ -99,6 +99,7 @@ are planned only in Friends-build work.
 | Discover (AniList, TMDB), schedule, onboarding | `anilist-seasons` | ✅ `App/Media/Discover` | ✅ `mihon/feature/media/discover` | ✅ `src/routes/(app)/discover`, `tracking/discover.rs` | ➖ | Desktop asks for its own TMDB key |
 | Show page, seasons, episodes | `anime-match`, `anizip` | ✅ `App/MediaShow`, `App/Media/SeasonPicker.swift` | ✅ `mihon/feature/media/ui/detail` | ✅ `src/lib/media/MediaTitle.svelte` | ➖ | |
 | Media library, continue watching, updates | – | ✅ `App/Media/MediaLibraryView.swift` | ✅ `mihon/feature/media/ui/library` | ✅ `src/lib/media/library.svelte.ts` | ➖ | |
+| Media library Display: layouts, items per row, badges, category layout, per mode | – | ✅ `App/Media/MediaLibraryDisplayPrefs.swift`, `MediaCore/MediaLibraryDisplay.swift` | ✅ `mihon/feature/media/ui/library` | ✅ | ➖ | Design: `docs/design/media-library-display/` |
 | Clear all media history (Anime, Movies & TV) | – | ❌ removes per title only | ✅ Recents › Clear history (watched marks and progress stay) | ➖ | ➖ | No task yet |
 | Remove one title from media history | – | ✅ | ❌ | ➖ | ➖ | No task yet |
 | Media extensions (repos) | `media-host` | ✅ `App/Media/MediaExtensionsView.swift` | ✅ `mihon/feature/media/aniyomi` | ✅ `media_repo_add` | ➖ | |
@@ -147,6 +148,7 @@ Web novels (LNReader plugins), light novels and books (EPUB, PDF, OPDS, Project 
 | Sub / dub switching | – | ✅ `App/Player/PlayerModel+SubDub.swift` | ✅ `SubDubChoice.kt` | ✅ `TracksPanel.svelte` | ➖ | |
 | Skip intro / outro (AniSkip) | `aniskip` | ✅ `App/Player/PlayerSettings.swift` | ✅ `AniSkipClient.kt` | ✅ `media/commands.rs` | ➖ | |
 | Auto next episode, resume position | – | ✅ `App/Player/PlayerModel+Binge.swift` | ✅ | ✅ `src/lib/player/play-memory.ts` | ➖ | |
+| Start in full screen (skip the watch page) | – | ✅ `App/Player/PlayerFullScreenPolicy.swift` | ✅ `ui/player/PlayerPreferences.kt` | ✅ opens full window already | ➖ | Off by default on phones; hidden on TV |
 | Sleep timer | – | ✅ `App/Player/SleepTimer.swift` | ✅ `SleepTimer.kt` | ➖ | ➖ | Not planned on desktop |
 | Picture in picture | – | ✅ `PlayerVideoSurface.swift` | ✅ `PlayerActivity.kt` | ⚠️ pop-out always-on-top window | ➖ | Accepted difference |
 | AirPlay / Chromecast | – | ✅ AirPlay | ➖ | ➖ | ➖ | No Chromecast anywhere; not planned |

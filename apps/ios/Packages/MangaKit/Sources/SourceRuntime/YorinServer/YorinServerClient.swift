@@ -8,16 +8,24 @@ public protocol YorinServerHTTP: Sendable {
 
 public struct URLSessionYorinServerHTTP: YorinServerHTTP {
     private let session: URLSession
+    /// For a server on this device (127.0.0.1: the CloudStream engine in the iPhone's own extension runtime), which
+    /// converts and loads an extension in its interpreter: an install takes tens of seconds there.
+    private let loopback: URLSession
 
-    public init(timeout: TimeInterval = 8) {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = timeout
-        configuration.timeoutIntervalForResource = timeout * 2
-        configuration.waitsForConnectivity = false
-        session = URLSession(configuration: configuration)
+    public init(timeout: TimeInterval = 8, loopbackTimeout: TimeInterval = 180) {
+        func make(_ timeout: TimeInterval) -> URLSession {
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.timeoutIntervalForRequest = timeout
+            configuration.timeoutIntervalForResource = timeout * 2
+            configuration.waitsForConnectivity = false
+            return URLSession(configuration: configuration)
+        }
+        session = make(timeout)
+        loopback = make(loopbackTimeout)
     }
 
     public func send(_ request: URLRequest) async -> YorinServerRules.Answer {
+        let session = request.url?.host == "127.0.0.1" ? loopback : session
         guard let (data, response) = try? await session.data(for: request),
               let http = response as? HTTPURLResponse else { return .unreachable }
         return YorinServerRules.Answer(status: http.statusCode, body: String(decoding: data, as: UTF8.self))

@@ -196,6 +196,11 @@ class MediaPreferences(
 
     val episodeDisplayDefault: Preference<String> = preferenceStore.getString("pref_media_episode_display", "")
 
+    /** The library's display options of [mode]; they start from the app-wide values below, which are no longer written. */
+    fun libraryDisplay(
+        mode: MediaMode,
+    ): MediaLibraryDisplayPrefs = MediaLibraryDisplayPrefs(preferenceStore, mode, this)
+
     val librarySort: Preference<MediaLibrarySort> =
         preferenceStore.getEnum("pref_media_library_sort", MediaLibrarySort.TITLE)
 
@@ -217,4 +222,4 @@ class MediaPreferences(
 }
 
 /** How a media library category orders its titles. */
-enum class MediaLibrarySort { TITLE, LAST_WATCHED, DATE_ADDED, NEW_EPISODES }
+enum class MediaLibrarySort { TITLE, LAST_WATCHED, DATE_ADDED, NEW_EPISODES, UNWATCHED_EPISODES }

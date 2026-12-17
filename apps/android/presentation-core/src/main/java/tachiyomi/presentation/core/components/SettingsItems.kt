@@ -131,9 +131,10 @@ fun CheckboxItem(label: String, pref: Preference<Boolean>) {
 }
 
 @Composable
-fun CheckboxItem(label: String, checked: Boolean, onClick: () -> Unit) {
+fun CheckboxItem(label: String, checked: Boolean, subtitle: String? = null, onClick: () -> Unit) {
     BaseSettingsItem(
         label = label,
+        subtitle = subtitle,
         widget = {
             Checkbox(
                 checked = checked,
@@ -422,6 +423,7 @@ private fun BaseSettingsItem(
     label: String,
     widget: @Composable RowScope.() -> Unit,
     onClick: () -> Unit,
+    subtitle: String? = null,
 ) {
     Row(
         modifier = Modifier
@@ -435,9 +437,18 @@ private fun BaseSettingsItem(
         horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         widget(this)
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        Column {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }

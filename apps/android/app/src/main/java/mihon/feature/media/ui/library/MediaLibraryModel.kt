@@ -33,6 +33,9 @@ data class MediaLibraryEntry(
     /** The library entries a franchise card stands for, itself included; empty when not grouped. */
     val groupedIds: List<Long> = emptyList(),
 ) {
+    /** Episodes not watched yet. */
+    val unwatched: Int get() = (total - seen).coerceAtLeast(0)
+
     val progress: Float get() = if (total == 0) 0f else seen.toFloat() / total
 
     val autoStatus: WatchStatus
@@ -140,7 +143,7 @@ object MediaLibraryGrouping {
     }
 
     /**
-     * Titles A–Z (by the shown [title]), most recently watched, most recently added, or most new episodes first;
+     * Titles A–Z (by the shown [title]), most recently watched, most recently added, most new episodes or most unwatched episodes first;
      * [descending] flips it.
      */
     fun sorted(
@@ -155,6 +158,8 @@ object MediaLibraryGrouping {
             MediaLibrarySort.LAST_WATCHED -> compareByDescending<MediaLibraryEntry> { it.lastWatched }.then(byTitle)
             MediaLibrarySort.DATE_ADDED -> compareByDescending<MediaLibraryEntry> { it.media.dateAdded }.then(byTitle)
             MediaLibrarySort.NEW_EPISODES -> compareByDescending<MediaLibraryEntry> { it.newEpisodes }.then(byTitle)
+            MediaLibrarySort.UNWATCHED_EPISODES ->
+                compareByDescending<MediaLibraryEntry> { it.unwatched }.then(byTitle)
         }
         val ordered = entries.sortedWith(comparator)
         return if (descending) ordered.reversed() else ordered

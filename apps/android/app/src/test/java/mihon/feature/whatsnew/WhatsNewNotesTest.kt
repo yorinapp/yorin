@@ -118,8 +118,8 @@ class WhatsNewNotesTest {
     }
 
     @Test
-    fun `an update from 80 shows CloudStream, Stremio, Yorin Server, Contributors and fixes`() {
+    fun `an update from 80 shows CloudStream, Stremio, Yorin Server, library display, Contributors and fixes`() {
         whatsNewVersions(sinceVersion = 80) shouldBe listOf(83)
-        notesByVersion.first { it.first == 83 }.second.size shouldBe 5
+        notesByVersion.first { it.first == 83 }.second.size shouldBe 6
     }
 }

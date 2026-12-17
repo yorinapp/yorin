@@ -51,8 +51,7 @@ list are gone.
 - Adding goes through the Sources page "+", Add, paste a link (`SourcesAddSheet`). With the switch off, a Mihon or
   Aniyomi link says the switch is needed and offers a button to turn it on, then reads the link.
 - A Mihon repository appears under Manga's Extension repositories, beside the JS repositories; an Aniyomi repository
-  under Anime's. Its page (`LocalRepositoryPage`) lists the extensions of that tab with Install, Update and the "Not
-  supported on iPhone yet" badge, styled like `RepositoryPage`.
+  under Anime's. Its page is the shared `RepositoryPage` (search, status, language and 18+ filters; install errors on the row).
 - Installed Mihon sources join Manga sources (`AppModel.sources`), and their covers and pages are fetched by the host
   with the extension's own headers and interceptors. Aniyomi extensions still reach the Anime tab as Stremio add-ons
   (`LocalAniyomiBridge`) until they become native media sources.

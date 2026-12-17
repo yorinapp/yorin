@@ -20,6 +20,7 @@ import mihon.feature.media.core.SkipMode
 import mihon.feature.sources.browse.HowYouWatch
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.isTelevision
 
 /** Settings › Watching: player defaults, playback flow, audio and subtitles, quality and data. Media only. */
 object SettingsWatchingScreen : SearchableSettings {
@@ -32,7 +33,8 @@ object SettingsWatchingScreen : SearchableSettings {
     override fun getPreferences(): List<Preference> {
         val context = LocalContext.current
         val prefs = remember { context.appGraph.playerPreferences }
-        return listOf(
+        return listOfNotNull(
+            openingGroup(prefs),
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.src_how_you_watch),
                 preferenceItems = listOf(
@@ -45,6 +47,22 @@ object SettingsWatchingScreen : SearchableSettings {
             flowGroup(prefs),
             subtitlesGroup(prefs),
             dataGroup(prefs),
+        )
+    }
+
+    /** Opening an episode; the player is always full screen on a TV, so the switch is not shown there. */
+    @Composable
+    private fun openingGroup(prefs: PlayerPreferences): Preference.PreferenceGroup? {
+        if (LocalContext.current.isTelevision()) return null
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.pref_watching_opening),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = prefs.startFullscreen,
+                    title = stringResource(MR.strings.player_start_fullscreen),
+                    subtitle = stringResource(MR.strings.player_start_fullscreen_summary),
+                ),
+            ),
         )
     }
 

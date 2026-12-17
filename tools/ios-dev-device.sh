@@ -70,8 +70,10 @@ cd "$src/apps/ios"
 if [ ! -d Tachiyomi.xcodeproj ] || [ project.yml -nt Tachiyomi.xcodeproj ]; then xcodegen generate --quiet; fi
 
 # Extensions on this iPhone (beta): the Java VM and its files, when prepared (tools/ios-runtime/dev-build-settings.sh).
+# YORIN_DEV_RUNTIME=release builds it like the public IPAs: VM only, the runtime downloaded from ios-runtime-N and
+# checked with the release key (to try the real download on a phone).
 runtime=()
-while IFS= read -r setting; do runtime+=("$setting"); done < <("$repo/tools/ios-runtime/dev-build-settings.sh" device)
+while IFS= read -r setting; do runtime+=("$setting"); done < <("$repo/tools/ios-runtime/dev-build-settings.sh" device ${YORIN_DEV_RUNTIME:+--$YORIN_DEV_RUNTIME})
 [ ${#runtime[@]} -gt 0 ] && echo "Linking the extension runtime into Yorin Dev." >&2
 
 YORIN_SLOT_DIR="$common" YORIN_SLOT_WHERE=ios-dev-device "$common/yorin-build-slot" xcodebuild build -project Tachiyomi.xcodeproj -scheme Yorin -configuration Debug \

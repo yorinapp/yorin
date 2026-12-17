@@ -39,6 +39,7 @@ struct ReleaseNotes: Identifiable, Equatable {
     /// Newest first.
     static var all: [ReleaseNotes] {
         [
+            iphoneExtensions2026,
             yorinServer2026,
             removeServers2026,
             browseSources2026,
@@ -628,6 +629,46 @@ extension ReleaseNotes {
     /// 0.22.17: customizable title pages, the other title under the name, three lines of description.
     /// 0.22.18: the chapter selection bar gives feedback.
     /// 0.22.20: remove a server from Settings › Sources.
+    private static var iphoneExtensions2026: ReleaseNotes {
+        ReleaseNotes(
+            id: "2026-12-iphone-extensions",
+            version: "0.22.24",
+            title: "Extensions on this iPhone",
+            date: DateComponents(year: 2026, month: 12),
+            highlights: [
+                Highlight(
+                    systemImage: "iphone",
+                    color: .indigo,
+                    title: "Extensions on this iPhone (beta)",
+                    detail: "Mihon manga extensions now run on the iPhone itself, without a server. "
+                        + "Turn on Run extensions on this iPhone in Settings \u{203A} Sources \u{203A} Manga, "
+                        + "then add a Mihon repository there. Some extensions may not work yet."
+                ),
+                Highlight(
+                    systemImage: "checkmark.shield.fill",
+                    color: .green,
+                    title: "Checked before it runs",
+                    detail: "The app downloads the extension runtime once, about 42 MB, "
+                        + "and checks it against Yorin's signature before using it."
+                ),
+                Highlight(
+                    systemImage: "play.rectangle.on.rectangle.fill",
+                    color: .orange,
+                    title: "CloudStream on this iPhone (beta)",
+                    detail: "With extensions on this iPhone turned on, a CloudStream repository you add runs here too, "
+                        + "as This iPhone under Yorin Server. No computer needed."
+                ),
+                Highlight(
+                    systemImage: "arrow.down.circle.fill",
+                    color: .blue,
+                    title: "Downloads keep the page order",
+                    detail: "With some sources, downloaded chapters had their pages mixed up. "
+                        + "Download those chapters again to fix them."
+                ),
+            ]
+        )
+    }
+
     private static var yorinServer2026: ReleaseNotes {
         ReleaseNotes(
             id: "2026-12-yorin-server",
@@ -648,6 +689,13 @@ extension ReleaseNotes {
                     title: "Import from Stremio",
                     detail: "Bring your library, progress and add-ons over with a link code. "
                         + "You see what will be added first."
+                ),
+                Highlight(
+                    systemImage: "square.grid.2x2.fill",
+                    color: .orange,
+                    title: "Your library, your way",
+                    detail: "Anime and Movies & TV get the Display options Manga has: grids, list, items per row "
+                        + "and badges. Start in full screen in Settings \u{203A} Watching opens episodes sideways."
                 ),
                 Highlight(
                     systemImage: "person.2.fill",

@@ -7,7 +7,10 @@
 #
 # Reads $YORIN_IOS_RUNTIME_DIR/<target>/{home,jars} (dev-build-settings.sh lists them). The key file defaults to
 # $YORIN_IOS_RUNTIME_DIR/dev-signing.key, made on first use: a development key, whose public half
-# dev-build-settings.sh passes to Simulator and Yorin Dev builds. A release signs with the release key instead.
+# dev-build-settings.sh passes to Simulator and Yorin Dev builds. A release signs with the release key instead:
+#   YORIN_RUNTIME_TARGETS=device package.sh 1 <out> ~/.yorin/ios-runtime-release.key
+# (made on first use, chmod 600; its public half, ~/.yorin/ios-runtime-release.pub, goes into project.yml).
+# The archives are named yorin-ios-runtime-<target>-<version>.zip; runtime.json names them relative to its own URL.
 # Serve the output folder (or point the app at file://<output>/runtime.json in the Simulator) and set
 # YORIN_RUNTIME_MANIFEST_URL, or the manga.localExtensions.runtimeURL default, to runtime.json.
 set -euo pipefail
@@ -17,12 +20,15 @@ key="${3:-$root/dev-signing.key}"
 here="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$out"; out="$(cd "$out" && pwd)"
 if [ ! -f "$key" ]; then
-  swift "$here/sign-manifest.swift" --new-key "$key" > "$root/dev-signing.pub"
+  mkdir -p "$(dirname "$key")"
+  # The public half goes next to the key (<key without .key>.pub); the dev key's is the one dev-build-settings.sh reads.
+  swift "$here/sign-manifest.swift" --new-key "$key" > "${key%.key}.pub"
+  chmod 600 "$key"
 fi
 entries=""
-for target in device simulator; do
+for target in ${YORIN_RUNTIME_TARGETS:-device simulator}; do
   [ -d "$root/$target/home" ] && [ -d "$root/$target/jars" ] || continue
-  zip="runtime-$version-$target.zip"
+  zip="yorin-ios-runtime-$target-$version.zip"
   rm -f "$out/$zip"
   # Deflated, no extra attributes; the app's unzip (SourceRuntime ZipArchive) reads stored and deflated entries.
   (cd "$root/$target" && zip -q -r -X -9 "$out/$zip" home jars)

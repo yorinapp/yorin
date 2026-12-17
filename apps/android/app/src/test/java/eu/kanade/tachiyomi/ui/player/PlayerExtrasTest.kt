@@ -62,4 +62,10 @@ class PlayerExtrasTest {
     fun `preferred languages keep the settings order`() {
         PlayerPreferences.orderedLanguages(setOf("ja", "en", "zz")) shouldBe listOf("en", "ja", "zz")
     }
+
+    @Test
+    fun `start in full screen is off until the user turns it on`() {
+        PlayerPreferences(InMemoryPreferenceStore()).startFullscreen.get() shouldBe false
+        PlayerPreferences(InMemoryPreferenceStore()).startFullscreen.key() shouldBe "pref_player_start_fullscreen"
+    }
 }

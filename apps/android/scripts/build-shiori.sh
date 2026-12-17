@@ -20,10 +20,19 @@ apks=app/build/outputs/apk/release
 aapt2s=($ANDROID_HOME/build-tools/*/aapt2(Nn))
 aapt2=${aapt2s[-1]:-}
 
+# On a failed build: network errors (status codes, timeouts) and Gradle's whole "What went wrong" section, not
+# only the log's last lines (a stack trace there hid the cause of a plugin that "was not found"). The full log is
+# $log (the release workflow keeps it as an artifact).
+failed() {
+  grep -E "Could not (GET|HEAD|resolve)|status code|timed out|Connection reset|Received fatal alert" $log | sort -u | head -40 || true
+  sed -n '/What went wrong/,/^\* Try:/p' $log | head -80
+  tail -5 $log
+}
+
 # $1 = shiori.social, $2 = asset prefix, $3 = expected applicationId
 build() {
   rm -f $apks/app-*-release.apk(N)
-  ./gradlew -q -Pshiori.social=$1 :app:assembleRelease > $log 2>&1 || { echo "$2 FAILED"; tail -20 $log; exit 1; }
+  ./gradlew -q -Pshiori.social=$1 :app:assembleRelease > $log 2>&1 || { echo "$2 FAILED"; failed; exit 1; }
   for abi in arm64 armeabi-v7a; do
     src=$apks/app-${abi/arm64/arm64-v8a}-release.apk
     cp $src $out_dir/$2-$abi.apk

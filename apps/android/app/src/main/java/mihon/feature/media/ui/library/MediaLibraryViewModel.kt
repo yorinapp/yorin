@@ -20,6 +20,7 @@ import kotlinx.coroutines.sync.withLock
 import mihon.feature.media.seasons.AnimeSeasonGrouping
 import mihon.feature.media.seasons.AnimeSeasonsStore
 import mihon.feature.media.tracking.MediaTrackingManager
+import mihon.feature.media.ui.MediaMode
 import mihon.feature.media.ui.MediaPreferences
 import shiori.domain.media.model.Media
 import shiori.domain.media.model.MediaCategory
@@ -66,7 +67,7 @@ class MediaLibraryViewModel(
                 mediaRepository.getFavoritesAsFlow(),
                 refreshes,
                 tracking.revision,
-                preferences.libraryGroupSeasons.changes(),
+                preferences.libraryDisplay(MediaMode.ANIME).groupSeasons.changes(),
             ) { favorites, _, _, group -> favorites to group }
                 .collect { (favorites, group) -> load(favorites, group) }
         }
