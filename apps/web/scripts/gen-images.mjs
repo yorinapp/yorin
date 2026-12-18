@@ -1,4 +1,4 @@
-// Renders the site's raster images into static/: the Open Graph card (og.png) and the PNG app icons, from the
+// Renders the site's raster images into static/: the Open Graph cards (og.png plus one per route) and the PNG app icons, from the
 // brand pack's Crescent O (scripts/brand) and the self-hosted Outfit font. Run after changing the brand:
 //   pnpm images            (uses Playwright's Chromium; set CHROMIUM_PATH to use a specific binary)
 // The outputs are committed, so a normal build needs no browser.
@@ -35,7 +35,28 @@ const page = (body, w, h) => `<!doctype html><html><head><style>
   svg { display: block; width: 100%; height: 100%; }
 </style></head><body>${body}</body></html>`;
 
-const og = `
+// One card per route that passes `image=` to Seo.svelte; the home page keeps og.png as the default.
+// Keep this list in step with the routes (src/lib/og-images.test.ts checks the files exist at 1200x630).
+const cards = [
+  { file: 'og.png', headline: 'Your nights,<br>in one ring.', sub: 'Manga · Anime · Movies &amp; TV' },
+  {
+    file: 'og-download.png',
+    headline: 'Download<br>Yorin.',
+    sub: 'iPhone · Android · Mac · Windows · Linux',
+  },
+  { file: 'og-changelog.png', headline: "What's new.", sub: 'Release notes for every platform' },
+  { file: 'og-features.png', headline: 'Features.', sub: 'What each Yorin app can do' },
+  { file: 'og-credits.png', headline: 'Credits.', sub: 'The works in our screenshots' },
+  {
+    file: 'og-suwayomi.png',
+    headline: 'Suwayomi<br>setup guide.',
+    sub: 'Your own server, your extensions',
+  },
+  { file: 'og-privacy.png', headline: 'Privacy.', sub: 'No analytics. No tracking. No cookies.' },
+  { file: 'og-legal.png', headline: 'Legal.', sub: 'Yorin hosts no content' },
+];
+
+const ogCard = ({ headline, sub }) => `
 <div style="position:relative;width:1200px;height:630px;background:#0F1030;font-family:Outfit;color:#F6F1E6;overflow:hidden">
   <div style="position:absolute;inset:0;background:
     radial-gradient(55% 70% at 20% 10%, rgb(80 82 220 / .38), transparent 70%),
@@ -51,8 +72,8 @@ const og = `
   <div style="position:absolute;left:820px;top:205px;width:220px;height:220px;filter:drop-shadow(0 30px 60px rgb(0 0 0 / .45))">${iconSmall.replace('width="1024" height="1024"', 'width="220" height="220"')}</div>
   <div style="position:absolute;left:84px;top:150px;width:640px">
     <div style="font-size:26px;letter-spacing:.2em;color:#FFC27A;font-weight:600"><span style="font-family:Zen">夜輪</span>&nbsp;&nbsp;·&nbsp;&nbsp;YOH-RIN</div>
-    <div style="margin-top:26px;font-size:96px;line-height:.98;font-weight:650;letter-spacing:-.04em">Your nights,<br>in one ring.</div>
-    <div style="margin-top:34px;font-size:30px;color:rgb(246 241 230 / .7)">Manga · Anime · Movies &amp; TV</div>
+    <div style="margin-top:26px;font-size:96px;line-height:.98;font-weight:650;letter-spacing:-.04em">${headline}</div>
+    <div style="margin-top:34px;font-size:30px;color:rgb(246 241 230 / .7)">${sub}</div>
     <div style="margin-top:42px;font-size:24px;color:rgb(246 241 230 / .5);font-weight:500">yorin.app</div>
   </div>
 </div>`;
@@ -68,7 +89,9 @@ try {
     await p.screenshot({ path: out(file), omitBackground: transparent });
     console.log('wrote static/' + file);
   };
-  await shot(og, 1200, 630, 'og.png', false);
+  for (const card of cards) {
+    await shot(ogCard(card), 1200, 630, card.file, false);
+  }
   for (const s of [32, 192, 512]) {
     await shot(iconSmall, s, s, s === 32 ? 'favicon-32.png' : `icon-${s}.png`);
   }

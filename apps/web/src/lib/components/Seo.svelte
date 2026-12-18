@@ -7,8 +7,16 @@
     description = site.description,
     path,
     image = '/og.png',
+    imageAlt,
     noindex = false,
-  }: { title?: string; description?: string; path: string; image?: string; noindex?: boolean } = $props();
+  }: {
+    title?: string;
+    description?: string;
+    path: string;
+    image?: string;
+    imageAlt?: string;
+    noindex?: boolean;
+  } = $props();
 
   const fullTitle = $derived(title ? `${title} · ${site.name}` : `${site.name} · ${site.tagline}`);
   const url = $derived(site.origin + path);
@@ -31,7 +39,7 @@
   <meta property="og:image" content={img} />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Yorin: {site.tagline}" />
+  <meta property="og:image:alt" content={imageAlt ?? `Yorin: ${site.tagline}`} />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content={fullTitle} />
   <meta name="twitter:description" content={description} />

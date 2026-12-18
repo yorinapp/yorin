@@ -71,6 +71,8 @@
   title="Download"
   path="/download"
   description="Download Yorin for iPhone (SideStore), Android phones and TVs (APK, Obtainium), Mac, Windows and Linux. Free, no account needed."
+  image="/og-download.png"
+  imageAlt="Yorin download card: Yorin for iPhone, Android, Mac, Windows and Linux"
 />
 
 <div class="container page">

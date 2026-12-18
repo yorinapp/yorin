@@ -29,6 +29,8 @@
   title="Suwayomi setup guide"
   path="/guides/suwayomi"
   description="Run Android manga extensions for Yorin on iPhone, desktop and Android through your own Suwayomi server: hosting options, Docker setup, keeping it private and connecting it."
+  image="/og-suwayomi.png"
+  imageAlt="Yorin Suwayomi setup guide card"
 />
 
 <div class="container page">

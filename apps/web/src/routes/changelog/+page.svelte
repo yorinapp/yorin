@@ -44,6 +44,8 @@
   title="Changelog"
   path="/changelog"
   description="What changed in each Yorin release for iPhone (iOS), Android phones and TVs, and the desktop app for Mac, Windows and Linux."
+  image="/og-changelog.png"
+  imageAlt="Yorin changelog card: release notes for every platform"
 />
 
 <div class="container page">
