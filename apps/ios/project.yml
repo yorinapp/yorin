@@ -114,8 +114,8 @@ targetTemplates:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_STYLE: Automatic
         # Shared with the Android app's versionCode/versionName; bump with scripts/bump-ios-build.sh.
-        CURRENT_PROJECT_VERSION: 90
-        MARKETING_VERSION: "0.22.30"
+        CURRENT_PROJECT_VERSION: 91
+        MARKETING_VERSION: "0.22.31"
         # The home screen name since build 52: Yorin, or Yorin Friends (SocialApp). Brand.name
         # follows it.
         YORIN_DISPLAY_NAME: Yorin
@@ -137,7 +137,7 @@ targetTemplates:
         # Ed25519 public key it must be signed with (tools/ios-runtime/package.sh). Release keys and release
         # runtime.json (published at the ios-runtime-N release of yorinapp/yorin); the private key is ~/.yorin/
         # ios-runtime-release.key, never in the repo. tools/ios-dev-device.sh and Simulator tests override both.
-        YORIN_RUNTIME_MANIFEST_URL: https://github.com/yorinapp/yorin/releases/download/ios-runtime-8/runtime.json
+        YORIN_RUNTIME_MANIFEST_URL: https://github.com/yorinapp/yorin/releases/download/ios-runtime-9/runtime.json
         YORIN_RUNTIME_PUBLIC_KEY: 9hD7x84KA9Jdgf6Y/JKbwvLCmJpB7X1IHsrqssZ7Hdk=
         OTHER_LDFLAGS: $(inherited) $(YORIN_JVM_LDFLAGS)
         HEADER_SEARCH_PATHS: $(inherited) $(YORIN_JVM_HEADERS)
@@ -389,8 +389,8 @@ targets:
         CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "3"
         # Shared with the iOS and Android apps (scripts/bump-ios-build.sh keeps the iOS ones in step).
-        CURRENT_PROJECT_VERSION: 90
-        MARKETING_VERSION: "0.22.30"
+        CURRENT_PROJECT_VERSION: 91
+        MARKETING_VERSION: "0.22.31"
         SHIORI_UPDATE_ASSET: Yorin-tvOS.ipa
 
   TachiyomiTests:

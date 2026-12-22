@@ -39,6 +39,7 @@ struct ReleaseNotes: Identifiable, Equatable {
     /// Newest first.
     static var all: [ReleaseNotes] {
         [
+            lazyExtensions2026,
             fasterInstalls2026,
             engineStable2026,
             cloudStreamInstalls2026,
@@ -1292,6 +1293,34 @@ extension ReleaseNotes {
                     color: .green,
                     title: "Play means Play",
                     detail: "A paused video shows Play, not a loading spinner, and never starts by itself."
+                ),
+            ]
+        )
+    }
+}
+
+extension ReleaseNotes {
+    /// 0.22.31: extensions load only when used, CloudStream extensions in Where to watch for other sources' titles.
+    private static var lazyExtensions2026: ReleaseNotes {
+        ReleaseNotes(
+            id: "2026-12-lazy-extensions",
+            version: "0.22.31",
+            title: "A faster start",
+            date: DateComponents(year: 2026, month: 12),
+            highlights: [
+                Highlight(
+                    systemImage: "bolt.fill",
+                    color: .green,
+                    title: "Faster start",
+                    detail: "Extensions now load only when you use them, so the app starts faster and stays smooth "
+                        + "even with many extensions installed."
+                ),
+                Highlight(
+                    systemImage: "play.rectangle.fill",
+                    color: .blue,
+                    title: "Where to watch finds more",
+                    detail: "CloudStream extensions now also show in Where to watch for films and series opened from "
+                        + "search and other sources."
                 ),
             ]
         )
