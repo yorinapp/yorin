@@ -63,6 +63,7 @@ import kotlinx.coroutines.withContext
 import logcat.AndroidLogcatLogger
 import logcat.LogPriority
 import logcat.LogcatLogger
+import mihon.app.AppBuildConfig
 import mihon.app.LaunchGate
 import mihon.app.di.AppGraph
 import mihon.app.di.injekt.MetroInjektRegistrar
@@ -101,6 +102,27 @@ import kotlin.concurrent.thread
 import mihon.icons.materialsymbols.R as MaterialSymbolsR
 
 class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factory, GraphProvider<AppGraph> {
+
+    init {
+        AppBuildConfig.debug = BuildConfig.DEBUG
+        AppBuildConfig.applicationId = BuildConfig.APPLICATION_ID
+        AppBuildConfig.buildType = BuildConfig.BUILD_TYPE
+        AppBuildConfig.versionCode = BuildConfig.VERSION_CODE
+        AppBuildConfig.versionName = BuildConfig.VERSION_NAME
+        AppBuildConfig.commitSha = BuildConfig.COMMIT_SHA
+        AppBuildConfig.commitCount = BuildConfig.COMMIT_COUNT
+        AppBuildConfig.buildTime = BuildConfig.BUILD_TIME
+        AppBuildConfig.yorinNightly = BuildConfig.YORIN_NIGHTLY
+        AppBuildConfig.friendsSupabaseUrl = BuildConfig.FRIENDS_SUPABASE_URL
+        AppBuildConfig.friendsSupabaseKey = BuildConfig.FRIENDS_SUPABASE_KEY
+        AppBuildConfig.shioriUpdateRepo = BuildConfig.SHIORI_UPDATE_REPO
+        AppBuildConfig.shioriApkAsset = BuildConfig.SHIORI_APK_ASSET
+        AppBuildConfig.traktClientId = BuildConfig.TRAKT_CLIENT_ID
+        AppBuildConfig.tmdbReadToken = BuildConfig.TMDB_READ_TOKEN
+        AppBuildConfig.simklClientId = BuildConfig.SIMKL_CLIENT_ID
+        AppBuildConfig.aboutLibrariesRawRes = R.raw.aboutlibraries
+        AppBuildConfig.launcherNameRes = R.string.launcher_name
+    }
 
     override val graph: AppGraph by lazy {
         createGraphFactory<AppGraph.Factory>().create(context = this, isDebugBuild = isDebugBuildType)

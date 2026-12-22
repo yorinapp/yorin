@@ -26,6 +26,10 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.ZoneOffset
 import androidx.compose.foundation.Canvas as ComposeCanvas
@@ -46,46 +50,58 @@ class CardsPreviewActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch { showPreview() }
+    }
+
+    private suspend fun showPreview() {
         val grades = (intent.getStringExtra("grades") ?: "C,E,L,S").split(',').map { CardGrade.of(it.trim()) }
         val side = intent.getStringExtra("side") ?: "both"
         val legacy = intent.getBooleanExtra("legacy", false)
         val template = intent.getBooleanExtra("template", false)
         val pack = CardPack(applicationContext)
         val renderer = CardRenderer(pack)
-        val fonts = CardBackFonts(pack.supportTypeface)
-        val out = File(getExternalFilesDir(null), "cards-preview").apply { mkdirs() }
+        val (fonts, fronts) = withContext(Dispatchers.IO) {
+            val fonts = CardBackFonts(pack.supportTypeface)
+            val out = File(getExternalFilesDir(null), "cards-preview").apply { mkdirs() }
 
-        val fronts = grades.associateWith { grade ->
-            val art = art(grade, if (legacy) 1024 else 1000, if (legacy) 1536 else 1400)
-            val face = face(grade, serial(grade), template)
-            val suffix = if (template) {
-                "-template"
-            } else if (legacy) {
-                "-legacy"
-            } else {
-                ""
+            val fronts = grades.associateWith { grade ->
+                val art = art(grade, if (legacy) 1024 else 1000, if (legacy) 1536 else 1400)
+                val face = face(grade, serial(grade), template)
+                val suffix = if (template) {
+                    "-template"
+                } else if (legacy) {
+                    "-legacy"
+                } else {
+                    ""
+                }
+                // The export to a file; on screen, as the app (the card number is only on the back)
+                val (artIn, frameIn) = if (template) art to null else null to art
+                renderer.render(face, artIn, frameIn, 1500)?.let {
+                    png(it, File(out, "front-${grade.rank}$suffix.png"))
+                }
+                renderer.render(face, artIn, frameIn, 1080)
             }
-            // The export to a file; on screen, as the app (the card number is only on the back)
-            val (artIn, frameIn) = if (template) art to null else null to art
-            renderer.render(face, artIn, frameIn, 1500)?.let { png(it, File(out, "front-${grade.rank}$suffix.png")) }
-            renderer.render(face, artIn, frameIn, 1080)
-        }
-        grades.forEach {
-            png(
-                CardBackRenderer.render(CardBackFace(it, SERIES[it.ordinal], serial(it)), fonts),
-                File(out, "back-${it.rank}.png"),
-            )
+            grades.forEach {
+                png(
+                    CardBackRenderer.render(CardBackFace(it, SERIES[it.ordinal], serial(it)), fonts),
+                    File(out, "back-${it.rank}.png"),
+                )
+            }
+            fonts to fronts
         }
 
         intent.getStringExtra("viewer")?.let { code ->
             val grade = CardGrade.of(code)
-            val face = face(grade, serial(grade), template = false)
-            val front = renderer.render(face, null, art(grade, 1000, 1400), 1080)
-            val back = CardBackRenderer.render(CardBackFace(grade, SERIES[grade.ordinal], serial(grade)), fonts, 1080)
-            val faces = CardViewerFaces(
-                front = front?.let { CardTexture.bake(it) },
-                back = CardTexture.bake(back),
-            )
+            val faces = withContext(Dispatchers.Default) {
+                val face = face(grade, serial(grade), template = false)
+                val front = renderer.render(face, null, art(grade, 1000, 1400), 1080)
+                val backFace = CardBackFace(grade, SERIES[grade.ordinal], serial(grade))
+                val back = CardBackRenderer.render(backFace, fonts, 1080)
+                CardViewerFaces(
+                    front = front?.let { CardTexture.bake(it) },
+                    back = CardTexture.bake(back),
+                )
+            }
             val yaw = intent.getFloatExtra("yaw", 0f)
             val pitch = intent.getFloatExtra("pitch", 0f)
             setContent {

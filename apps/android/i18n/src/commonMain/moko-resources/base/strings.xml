@@ -459,6 +459,7 @@
     <string name="tapping_inverted_both">Both</string>
     <string name="pref_reader_actions">Actions</string>
     <string name="pref_read_with_long_tap">Show actions on long tap</string>
+    <string name="pref_read_with_hold_ok">Show actions when holding OK</string>
     <string name="pref_create_folder_per_manga">Save pages into separate folders</string>
     <string name="pref_create_folder_per_manga_summary">Creates folders according to entries\' title</string>
     <string name="pref_reader_theme">Background color</string>
@@ -714,6 +715,8 @@
     <string name="licenses">Open source licenses</string>
     <string name="privacy_policy">Privacy policy</string>
     <string name="check_for_updates">Check for updates</string>
+    <string name="pref_check_app_updates">Check for updates on open</string>
+    <string name="pref_check_app_updates_summary">Show a prompt when a new version is out</string>
 
     <!-- ACRA -->
 
@@ -1016,6 +1019,7 @@
     <string name="information_no_entries_found">No entries found in this category</string>
     <string name="getting_started_guide">Getting started guide</string>
     <string name="information_empty_category">You have no categories. Tap the plus button to create one for organizing your library.</string>
+    <string name="information_empty_category_tv">You have no categories. Press OK on Add to create one for organizing your library.</string>
     <string name="information_empty_category_dialog">You don\'t have any categories yet.</string>
     <string name="information_cloudflare_bypass_failure">Failed to bypass Cloudflare</string>
     <string name="information_cloudflare_help">Tap here for help with Cloudflare</string>
@@ -1026,6 +1030,7 @@
     <string name="information_webview_outdated">Please update the WebView app for better compatibility</string>
     <!-- Do not translate "WebView" -->
     <string name="information_webview_crashed">WebView stopped working and the page was closed</string>
+    <string name="webview_tv_hint">Move with the arrows, OK to click, Back to go back</string>
     <string name="chapter_settings_updated">Updated default chapter settings</string>
 
     <!-- Download Notification -->
@@ -1642,6 +1647,7 @@
     <string name="shelf_unread">%d unread</string>
     <string name="binge_queue_title">Up next</string>
     <string name="binge_queue_add">Add to Up next</string>
+    <string name="binge_queue_remove">Remove from Up next</string>
     <string name="binge_queue_empty">Nothing queued. Add series from a series\' page or by long-pressing them in the Library.</string>
     <string name="binge_queue_footer">Drag to reorder. Finishing a series offers the next one.</string>
     <string name="binge_queue_next">Next in queue</string>
@@ -2123,6 +2129,7 @@
     <string name="player_filler">Filler</string>
     <string name="player_watched">Watched</string>
     <string name="player_double_tap_step">Double-tap seek</string>
+    <string name="player_seek_step">Seek step</string>
     <string name="player_seconds">%d s</string>
     <string name="player_autoplay">Autoplay next episode</string>
     <string name="player_play_button">When I press Play</string>
@@ -2189,6 +2196,7 @@
     <string name="player_sleep_end_of_episode">End of episode</string>
     <string name="player_sleep_in">Pausing in %s</string>
     <string name="player_sleep_stopped">Sleep timer: paused</string>
+    <string name="player_back_again_to_exit">Press Back again to exit</string>
     <string name="player_skip_intro_mode">Skip intro</string>
     <string name="player_skip_outro_mode">Skip outro</string>
     <string name="player_skip_recap_mode">Skip recap</string>
@@ -2238,6 +2246,8 @@
     <string name="player_pip_on_leave">Picture in picture when leaving the app</string>
     <string name="player_background_play">Keep playing in the background</string>
     <string name="player_background_play_summary">Sound continues when you leave the app without picture in picture</string>
+    <string name="player_match_frame_rate">Match frame rate</string>
+    <string name="player_match_frame_rate_summary">Switches the TV to a refresh rate that fits the video, so films play without judder. The screen goes black for a few seconds when it switches</string>
     <!-- Anime, Movies & TV -->
     <string name="pref_media_enabled">Anime, Movies &amp; TV</string>
     <string name="pref_media_enabled_summary">Watch anime alongside your manga, with a mode switch in Library, Recents, Browse and Search</string>
@@ -2494,7 +2504,10 @@
     <string name="media_repo_format_aniyomi">Aniyomi extensions</string>
     <string name="media_anime_extensions">Anime extensions</string>
     <string name="aniyomi_install_permission_title">Allow installing extensions</string>
-    <string name="aniyomi_install_permission_text">Anime extensions are small apps, so Android asks you to allow Yorin to install apps once. Turn on \"Allow from this source\", then come back and tap Install again.</string>
+    <string name="aniyomi_install_permission_text">Extensions are small apps, so Android asks you to allow Yorin to install apps once. Turn on \"Allow from this source\", then come back and tap Install again.</string>
+    <string name="aniyomi_install_permission_text_tv">Extensions are small apps, so Android asks you to allow Yorin to install apps once. Turn on Yorin in the settings that open, press Back, then press OK on Install again.</string>
+    <string name="ext_install_permission_missing">Yorin isn\'t allowed to install apps. Allow it in Settings › Apps › Special app access › Install unknown apps.</string>
+    <string name="ext_install_permission_missing_tv">Yorin isn\'t allowed to install apps. Allow it in your TV\'s settings under Security &amp; restrictions › Unknown sources.</string>
     <string name="aniyomi_install_permission_open">Open settings</string>
     <string name="media_repo_remove_title">Remove repository?</string>
     <string name="media_repo_remove_message">Sources you installed from it stay installed but won\'t get updates.</string>
@@ -2997,6 +3010,11 @@
     <string name="transfer_scan">Scan the TV\'s code</string>
     <string name="transfer_scan_hint">On the TV: Settings › Transfer from phone.</string>
     <string name="transfer_scan_invalid">That isn\'t a Yorin TV code.</string>
+    <string name="tv_link_title">Open on your phone</string>
+    <string name="tv_link_message">This TV has no app to open the link. Scan the code with your phone to open it there.</string>
+    <string name="tv_no_file_picker">This TV has no app to pick or save files. To bring over a library, use Settings › Transfer from phone.</string>
+    <string name="tv_tracker_login_title">Log in to %s on your phone</string>
+    <string name="tv_tracker_login_message">%s logs in through a web page. Log in to it in Yorin on your phone, then open Transfer from phone here and send Tracker logins: the login comes over to the TV.</string>
     <string name="transfer_choose">Send to %s</string>
     <string name="transfer_opt_library">Library &amp; progress</string>
     <string name="transfer_opt_trackers">Tracker logins</string>
@@ -3007,6 +3025,9 @@
     <string name="transfer_done_media_sources">%d anime &amp; video sources</string>
     <string name="tvui_browse_sources">Browse sources</string>
     <string name="tvui_title_page">Title page</string>
+    <string name="tvui_continue_reading_remove">Remove from Continue reading</string>
+    <string name="tvui_read_again">Read again</string>
+    <string name="tvui_sort_reverse">Reverse order</string>
     <string name="transfer_done_manga_sources">%d manga sources</string>
     <string name="transfer_done_repos">%d extension repos</string>
     <string name="transfer_done_extensions">%d extensions installed</string>
@@ -3109,6 +3130,10 @@
     <string name="tvui_watch_from">Watch from</string>
     <string name="tvui_rating">★ %1$s</string>
     <string name="tvui_where_to_watch">Where to watch</string>
+    <string name="tvui_manga_menu_hint">Hold OK on a chapter for more options</string>
+    <string name="tvui_manga_next_update">Next update: %1$s</string>
+    <string name="action_mark_previous_as_unread">Mark previous as unread</string>
+    <string name="action_mark_all_as_unread">Mark all as unread</string>
     <!-- Yorin account (feature-account) -->
     <string name="account_title">Yorin account</string>
     <string name="account_summary">Back up and sync your library across devices (beta)</string>
@@ -3473,6 +3498,7 @@
     <string name="smart_category_pick">Choose</string>
     <string name="categories_yours">Your categories</string>
     <string name="categories_yours_footer">Drag to reorder. Tap one to rename it.</string>
+    <string name="categories_yours_footer_tv">Reorder with the arrow buttons. Rename one with its pencil button.</string>
     <string name="hide_covered_default">Hide Default when smart categories cover it</string>
     <string name="show_default_category">Show Default in library</string>
     <string name="library_category_layout">Category layout</string>
@@ -4152,6 +4178,7 @@
     <string name="reader_shortcut_auto_scroll">Auto-scroll on/off</string>
     <string name="reader_shortcut_save_page">Save page</string>
     <string name="reader_shortcut_share_page">Share page</string>
+    <string name="reader_page_actions">More page actions</string>
     <string name="reader_shortcut_chapters">Chapters</string>
     <string name="reader_shortcut_reading_mode">Reading mode</string>
     <string name="reader_shortcut_sleep_timer">Sleep timer</string>

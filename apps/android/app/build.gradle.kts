@@ -20,7 +20,6 @@ plugins {
     alias(libs.plugins.aboutLibraries)
     alias(libs.plugins.androidx.baselineProfile)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.apollo)
 }
 
 val keystorePropertiesFile = layout.settingsDirectory.file("keystore.properties").asFile
@@ -126,32 +125,6 @@ val buildTorrentCore = tasks.register<BuildTorrentCoreTask>("buildTorrentCore") 
     outputDir.set(layout.buildDirectory.dir("torrent-jni"))
 }
 
-/** Copies the shared LNReader host scripts into the app's assets, byte for byte (shared/novel-runtime/README.md). */
-abstract class CopyNovelRuntimeTask : DefaultTask() {
-    @get:InputDirectory
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val distDir: DirectoryProperty
-
-    @get:OutputDirectory
-    abstract val outputDir: DirectoryProperty
-
-    @get:Inject
-    abstract val files: FileSystemOperations
-
-    @TaskAction
-    fun copy() {
-        files.sync {
-            from(distDir)
-            into(outputDir.dir("novel-runtime"))
-        }
-    }
-}
-
-val copyNovelRuntime = tasks.register<CopyNovelRuntimeTask>("copyNovelRuntime") {
-    distDir.set(layout.settingsDirectory.dir("../../shared/novel-runtime/dist"))
-    outputDir.set(layout.buildDirectory.dir("generated/novel-runtime"))
-}
-
 /** Copies the shared novel reader (`shared/novel-reader/dist`) into the app's assets; its fonts are in `assets/novel-fonts`. */
 abstract class CopyNovelReaderTask : DefaultTask() {
     @get:InputDirectory
@@ -202,32 +175,6 @@ abstract class CopyContributorsTask : DefaultTask() {
 val copyContributors = tasks.register<CopyContributorsTask>("copyContributors") {
     source.set(layout.settingsDirectory.file("../../contracts/contributors.json"))
     outputDir.set(layout.buildDirectory.dir("generated/contributors"))
-}
-
-tasks.withType<Test>().configureEach {
-    dependsOn(copyNovelRuntime)
-    // contracts/contributors.json until contracts/fixtures/contributors lands
-    val contributorsJson = layout.settingsDirectory.file("../../contracts/contributors.json").asFile.canonicalPath
-    systemProperty("yorin.contributors.json", contributorsJson)
-    inputs.file(contributorsJson).withPropertyName("contributorsJson")
-    systemProperty(
-        "novel.runtime.assets",
-        layout.buildDirectory.dir("generated/novel-runtime/novel-runtime").get().asFile.absolutePath,
-    )
-    systemProperty(
-        "novel.runtime.dist",
-        layout.settingsDirectory.dir("../../shared/novel-runtime/dist").asFile.absolutePath,
-    )
-    // contracts/fixtures/stremio-import, the Stremio import's rules
-    val stremioImportFixtures = layout.settingsDirectory.dir("../../contracts/fixtures/stremio-import").asFile
-        .canonicalPath
-    systemProperty("yorin.stremioImport.fixtures", stremioImportFixtures)
-    inputs.dir(stremioImportFixtures).withPropertyName("stremioImportFixtures")
-    // contracts/fixtures/yorin-server, the Yorin Server client rules
-    val yorinServerFixtures = layout.settingsDirectory.dir("../../contracts/fixtures/yorin-server").asFile
-        .canonicalPath
-    systemProperty("yorin.yorinServer.fixtures", yorinServerFixtures)
-    inputs.dir(yorinServerFixtures).withPropertyName("yorinServerFixtures")
 }
 
 android {
@@ -459,6 +406,7 @@ dependencies {
     implementation(projects.core.archive)
     implementation(projects.core.common)
     implementation(projects.core.metro)
+    implementation(projects.coreCapabilities)
     implementation(projects.coreMetadata)
     implementation(projects.sourceApi)
     implementation(projects.sourceLocal)
@@ -467,9 +415,13 @@ dependencies {
     implementation(projects.dataNovel)
     implementation(projects.domain)
     implementation(projects.featureAccount)
+    implementation(projects.featureRuntime)
     implementation(projects.featureSync)
-    implementation(projects.presentationCore)
+    implementation(projects.designSystem)
+    implementation(projects.navigation)
     implementation(projects.presentationWidget)
+    implementation(projects.shellMobile)
+    implementation(projects.shellTv)
 
     // Compose
     implementation(libs.androidx.activity.compose)
@@ -480,7 +432,6 @@ dependencies {
     debugImplementation(libs.androidx.compose.uiTooling)
     implementation(libs.androidx.compose.uiToolingPreview)
     implementation(libs.androidx.compose.uiUtil)
-    implementation(libs.androidx.tvMaterial)
     implementation(libs.androidx.navigationEvent)
 
     implementation(libs.androidx.interpolator)
@@ -535,7 +486,6 @@ dependencies {
     // app.cash.quickjs binding extensions use does not; repacked so the two native libraries don't collide.
     // See scripts/repack-quickjs-kt.sh.
     implementation(files("libs/quickjs-kt-android-1.0.18-qjskt.aar"))
-    testImplementation("io.github.dokar3:quickjs-kt-jvm:1.0.18")
     implementation(libs.androidx.webkit)
 
     // Disk
@@ -592,88 +542,9 @@ dependencies {
     implementation(libs.apollo)
     implementation(libs.apollo.adapters)
 
-    // Tests
-    testImplementation(libs.bundles.test)
-    testRuntimeOnly(libs.junit.platform.launcher)
-    // An in-memory media database for the media backup tests
-    testImplementation(libs.sqldelight.sqliteDriver)
-    testImplementation(libs.sqldelight.async)
-
     // For detecting memory leaks; see https://square.github.io/leakcanary/
     // debugImplementation(libs.leakCanary.android)
     implementation(libs.leakCanary.plumber)
-
-    testImplementation(libs.kotlinx.coroutines.test)
-}
-
-apollo {
-    val schemaBasePath = "src/main/graphql/mihon/graphql"
-    service("anilist") {
-        packageName.set("mihon.graphql.anilist")
-        val srcDir = "$schemaBasePath/anilist"
-        srcDir(file(srcDir))
-
-        introspection {
-            endpointUrl.set("https://graphql.anilist.co")
-            schemaFile.set(file("$srcDir/anilist.graphqls"))
-        }
-
-        // ISO 3166-1 alpha-2 country code
-        mapScalarToKotlinString("CountryCode")
-    }
-
-    service("kitsu") {
-        packageName.set("mihon.graphql.kitsu")
-        val srcDir = "$schemaBasePath/kitsu"
-        srcDir(file(srcDir))
-        android.defaultConfig.versionCode
-
-        introspection {
-            // Kitsu doesn't like requests without a UA
-            headers.put(
-                "User-Agent",
-                "Mihon v${android.defaultConfig.versionName} (${android.defaultConfig.applicationId})",
-            )
-            endpointUrl.set("https://kitsu.app/api/graphql")
-            schemaFile.set(file("$srcDir/kitsu.graphqls"))
-        }
-
-        // A date, expressed as an ISO8601 string
-        mapScalarToKotlinString("Date")
-        // An ISO 8601-encoded datetime
-        mapScalar("ISO8601DateTime", "kotlin.time.Instant", "com.apollographql.adapter.core.KotlinInstantAdapter")
-        // A loose key-value map in GraphQL
-        mapScalar(
-            "Map",
-            "kotlin.collections.Map<String, Any?>",
-            "mihon.graphql.kitsu.adapter.KitsuMapAdapter",
-        )
-    }
-
-    service("shikimori") {
-        packageName.set("mihon.graphql.shikimori")
-        val srcDir = "$schemaBasePath/shikimori"
-        srcDir(file(srcDir))
-
-        introspection {
-            endpointUrl.set("https://shikimori.io/api/graphql")
-            schemaFile.set(file("$srcDir/shikimori.graphqls"))
-        }
-
-        // An ISO 8601-encoded date
-        mapScalarToKotlinString("ISO8601Date")
-    }
-
-    service("suwayomi") {
-        packageName.set("mihon.graphql.suwayomi")
-        val srcDir = "$schemaBasePath/suwayomi"
-        srcDir(file(srcDir))
-
-        introspection {
-            endpointUrl.set("http://localhost:4567/api/graphql")
-            schemaFile.set(file("$srcDir/suwayomi.graphqls"))
-        }
-    }
 }
 
 val latestCommitCount = getLatestCommitCount()
@@ -718,7 +589,6 @@ androidComponents {
 
     onVariants { variant ->
         variant.sources.jniLibs?.addGeneratedSourceDirectory(buildTorrentCore) { it.outputDir }
-        variant.sources.assets?.addGeneratedSourceDirectory(copyNovelRuntime) { it.outputDir }
         variant.sources.assets?.addGeneratedSourceDirectory(copyNovelReader) { it.outputDir }
         variant.sources.assets?.addGeneratedSourceDirectory(copyContributors) { it.outputDir }
     }
