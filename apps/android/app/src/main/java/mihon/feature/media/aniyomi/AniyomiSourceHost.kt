@@ -37,7 +37,7 @@ import mihon.feature.media.runtime.MediaOptions
 import mihon.feature.media.runtime.MediaSettingDef
 import mihon.feature.media.runtime.MediaSourceHost
 import mihon.feature.media.runtime.MediaSourceInfo
-import mihon.feature.media.runtime.SourceError
+import mihon.feature.media.runtime.toExtensionError
 import java.net.URLEncoder
 
 /**
@@ -99,7 +99,7 @@ class AniyomiSourceHost(
         }
 
     override suspend fun search(query: String, page: Int, options: MediaOptions): List<MediaItem> =
-        search(query, page, source.getFilterList())
+        call("search") { source.getFilterList() }.let { filters -> search(query, page, filters) }
 
     suspend fun search(query: String, page: Int, filters: AnimeFilterList): List<MediaItem> =
         call("search") { source.getSearchAnime(page, query, filters).items() }
@@ -265,6 +265,8 @@ class AniyomiSourceHost(
                             throw e
                         } catch (_: Exception) {
                             emptyList()
+                        } catch (_: LinkageError) {
+                            emptyList()
                         }
                         videos.map { video ->
                             async {
@@ -297,11 +299,9 @@ class AniyomiSourceHost(
             block()
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
-            throw SourceError(
-                "${source.name} $method failed: ${e.message ?: e::class.simpleName}",
-                e.stackTraceToString(),
-            )
+        } catch (e: Throwable) {
+            // Errors too (NoSuchMethodError from an extension built for a newer API): never let them reach a thread's handler
+            throw e.toExtensionError(source.name, method) ?: e
         }
     }
 

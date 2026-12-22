@@ -21,6 +21,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mihon.domain.manga.model.toDomainManga
+import mihon.domain.source.health.ExtensionNeedsNewerApp
 import mihon.feature.media.ui.search.SearchTimeout
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.domain.manga.interactor.GetManga
@@ -178,6 +179,11 @@ abstract class SearchViewModel(
                     } catch (e: Exception) {
                         if (isActive) {
                             updateItem(source, SearchItemResult.Error(e))
+                        }
+                    } catch (e: LinkageError) {
+                        // An extension built for a newer API than the app offers
+                        if (isActive) {
+                            updateItem(source, SearchItemResult.Error(ExtensionNeedsNewerApp(e)))
                         }
                     }
                 }

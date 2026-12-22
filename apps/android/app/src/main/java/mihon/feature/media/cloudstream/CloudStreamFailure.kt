@@ -10,8 +10,11 @@ enum class CompanionFailure {
     /** The download failed or stalled. */
     NETWORK,
 
-    /** The file isn't signed with Yorin's key. */
+    /** The file is signed with a key other than this Yorin build's (a wrongly signed add-on was published). */
     SIGNATURE,
+
+    /** The downloaded file has no readable signature (damaged or cut short). */
+    UNREADABLE,
 
     /** Android doesn't let Yorin install apps ("Install unknown apps" is off). */
     INSTALL_BLOCKED,
@@ -33,6 +36,7 @@ data class FailureText(val message: StringResource, val action: FailureAction, v
 fun failureText(failure: CompanionFailure): FailureText = when (failure) {
     CompanionFailure.NETWORK -> FailureText(MR.strings.cs_install_failed, FailureAction.NONE, null)
     CompanionFailure.SIGNATURE -> FailureText(MR.strings.cs_install_failed_signature, FailureAction.NONE, null)
+    CompanionFailure.UNREADABLE -> FailureText(MR.strings.cs_install_failed_unreadable, FailureAction.NONE, null)
     CompanionFailure.INSTALL_BLOCKED -> FailureText(
         MR.strings.cs_install_failed_blocked,
         FailureAction.OPEN_INSTALL_SETTINGS,

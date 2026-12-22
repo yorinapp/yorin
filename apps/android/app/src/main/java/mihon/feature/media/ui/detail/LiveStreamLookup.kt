@@ -64,7 +64,7 @@ fun rememberLiveLookup(lanes: suspend () -> List<StreamLane>): LiveLookup {
     return LiveLookup(live, error) { key -> lookup?.retry(key) }
 }
 
-fun laneError(context: Context, e: Exception): String =
+fun laneError(context: Context, e: Throwable): String =
     if (e is StreamLanes.LaneTimeout) {
         context.stringResource(MR.strings.media_lane_timed_out)
     } else {

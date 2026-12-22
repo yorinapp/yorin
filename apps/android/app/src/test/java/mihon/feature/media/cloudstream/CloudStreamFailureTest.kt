@@ -13,6 +13,7 @@ class CloudStreamFailureTest {
         assertEquals(MR.strings.cs_install_failed, failureText(CompanionFailure.NETWORK).message)
         assertEquals(MR.strings.cs_install_failed_signature, failureText(CompanionFailure.SIGNATURE).message)
         assertEquals(FailureAction.NONE, failureText(CompanionFailure.SIGNATURE).action)
+        assertEquals(MR.strings.cs_install_failed_unreadable, failureText(CompanionFailure.UNREADABLE).message)
         assertEquals(MR.strings.cs_install_failed_cancelled, failureText(CompanionFailure.CANCELLED).message)
         failureText(CompanionFailure.INSTALL_BLOCKED).let {
             assertEquals(MR.strings.cs_install_failed_blocked, it.message)

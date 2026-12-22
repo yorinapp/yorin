@@ -59,6 +59,25 @@ class CloudStreamAddonSyncTest {
     }
 
     @Test
+    fun `the published add-ons against the release key, with the real digests`() {
+        val releaseKey = "b6584c67cf96a6b794b9bf52ba297c5b0b6376a2bdd0924157ed5fe067d0e2ab"
+        val nightlyAddonKey = "e54d65e40da3be0f3427be306363b13b121a3bae8eb08455082c5b39a88f46b3"
+        val own = setOf(releaseKey)
+        // v0.1.10 and v0.1.11 carry the release key
+        CompanionSigning.verdict(listOf(releaseKey), own) shouldBe CompanionSigning.Verdict.ACCEPTED
+        // the 2026-12-16 nightly add-on carries another key: refused, and reported as a key mismatch
+        CompanionSigning.verdict(listOf(nightlyAddonKey), own) shouldBe CompanionSigning.Verdict.MISMATCH
+        CompanionSigning.failure(CompanionSigning.Verdict.MISMATCH) shouldBe CompanionFailure.SIGNATURE
+        // a rotation lineage that still lists the release key is accepted
+        CompanionSigning.verdict(listOf(releaseKey, nightlyAddonKey), own) shouldBe CompanionSigning.Verdict.ACCEPTED
+        // nothing readable is a different failure than a wrong key
+        CompanionSigning.verdict(emptyList(), own) shouldBe CompanionSigning.Verdict.UNREADABLE
+        CompanionSigning.failure(CompanionSigning.Verdict.UNREADABLE) shouldBe CompanionFailure.UNREADABLE
+        CompanionSigning.verdict(listOf(releaseKey), emptySet()) shouldBe CompanionSigning.Verdict.NO_OWN_KEYS
+        CompanionSigning.failure(CompanionSigning.Verdict.NO_OWN_KEYS) shouldBe CompanionFailure.OTHER
+    }
+
+    @Test
     fun `extensions installed here but not in a wiped companion are installed again`() {
         fun ext(name: String, installed: Int?) = CloudStreamExtension(name, version = 2, installedVersion = installed)
         val saved = listOf(

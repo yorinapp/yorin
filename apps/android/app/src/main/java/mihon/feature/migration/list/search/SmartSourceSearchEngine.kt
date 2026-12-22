@@ -5,6 +5,7 @@ import eu.kanade.tachiyomi.source.model.SManga
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import mihon.domain.manga.model.toDomainManga
+import mihon.domain.source.health.ExtensionNeedsNewerApp
 import tachiyomi.domain.manga.model.Manga
 
 class SmartSourceSearchEngine(extraSearchParams: String?) : BaseSmartSearchEngine<SManga>(extraSearchParams) {
@@ -25,6 +26,12 @@ class SmartSourceSearchEngine(extraSearchParams: String?) : BaseSmartSearchEngin
 
     // Sources aren't main-safe: their default implementations block on the network
     private fun makeSearchAction(source: Source): SearchAction<SManga> = { query ->
-        withContext(Dispatchers.IO) { source.getSearchManga(1, query, source.getFilterList()).mangas }
+        withContext(Dispatchers.IO) {
+            try {
+                source.getSearchManga(1, query, source.getFilterList()).mangas
+            } catch (e: LinkageError) {
+                throw ExtensionNeedsNewerApp(e)
+            }
+        }
     }
 }

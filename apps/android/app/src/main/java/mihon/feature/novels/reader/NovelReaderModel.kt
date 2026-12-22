@@ -70,6 +70,12 @@ class NovelReaderModel(
         private set
     var loading by mutableStateOf(true)
         private set
+    /**
+     * The page has been given its theme and chapter. Until then the web view stays hidden: the bare page paints its
+     * fallback cream for a frame, a white flash on a dark reader.
+     */
+    var pageShown by mutableStateOf(false)
+        private set
     var failure by mutableStateOf<Throwable?>(null)
         private set
     var finishedBook by mutableStateOf(false)
@@ -327,6 +333,13 @@ class NovelReaderModel(
             chosen != null -> chosen
             startAtEnd || chapter.read || progression != null -> null
             else -> chapter.locator?.let { runCatching { novelJson.parseToJsonElement(it) as? JsonObject }.getOrNull() }
+        }
+        if (!pageShown) {
+            // The first position message shows the page; this is the fallback for a chapter that sends none
+            scope.launch {
+                delay(PAGE_REVEAL_FALLBACK_MS)
+                pageShown = true
+            }
         }
         lastSave = System.currentTimeMillis()
         lastProgression = if (chapter.read) 0.0 else chapter.progress
@@ -1086,6 +1099,7 @@ class NovelReaderModel(
     }
 
     private fun position(message: JsonObject) {
+        pageShown = true
         val locator = message["locator"] as? JsonObject ?: return
         val progress = locator.number("progression") ?: return
         if (locator["chapter"].asLong() != chapter?.id) return
@@ -1385,6 +1399,7 @@ class NovelReaderModel(
     private fun JsonElement?.asLong(): Long? = (this as? JsonPrimitive)?.let { it.longOrNull ?: it.intOrNull?.toLong() }
 
     private companion object {
+        const val PAGE_REVEAL_FALLBACK_MS = 400L
         const val MISSING = mihon.feature.novels.NovelContent.MISSING
         const val SPEECH_WPM = 160.0
         const val VOICE_TRIES = 10

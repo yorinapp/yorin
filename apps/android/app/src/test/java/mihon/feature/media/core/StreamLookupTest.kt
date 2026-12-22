@@ -103,4 +103,15 @@ class StreamLookupTest {
         StreamLookup.run(listOf(lane)) { it.all() }
         calls.get() shouldBe 2
     }
+
+    @Test
+    fun `a lane failing with a linkage error is a failed lane, not a crash`(): Unit = runBlocking {
+        val broken = StreamLane("$prefix:broken", "broken", 2_000) { throw NoSuchMethodError("get\$default") }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val lookup = StreamLookup(listOf(broken, lane("ok", 10)), scope)
+        val done = lookup.state.first { it.complete }
+        done.offer.streams.size shouldBe 1
+        done.lanes.first().second.shouldBeInstanceOf<LaneState.Failed>()
+        scope.cancel()
+    }
 }

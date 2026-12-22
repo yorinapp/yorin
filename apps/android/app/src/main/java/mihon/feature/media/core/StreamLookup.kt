@@ -81,7 +81,7 @@ object StreamLanes {
             throw LaneTimeout()
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             // Failures aren't remembered: Retry (or the next lookup) asks again.
             forget(lane.key, entry)
             throw e
@@ -105,7 +105,7 @@ object StreamLanes {
 class StreamLookup(
     private val lanes: List<StreamLane>,
     private val scope: CoroutineScope,
-    private val describe: (Exception) -> String = { it.message ?: it::class.simpleName.orEmpty() },
+    private val describe: (Throwable) -> String = { it.message ?: it::class.simpleName.orEmpty() },
 ) {
     private val _state = MutableStateFlow(LiveOffer(lanes.map { it to LaneState.Loading }))
     val state: StateFlow<LiveOffer> = _state.asStateFlow()
@@ -132,7 +132,8 @@ class StreamLookup(
                 LaneState.Failed(describe(e), timedOut = true)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // Errors too: an extension built for a newer API throws NoSuchMethodError, which must not reach the main thread
                 logcat(LogPriority.WARN, e) { "${lane.name} failed: ${e.message ?: e::class.simpleName}" }
                 LaneState.Failed(describe(e), timedOut = false)
             }

@@ -56,10 +56,36 @@ object CloudStreamAddonSync {
 
 /** Whether a downloaded companion APK may be installed: signed with one of Yorin's own certificates. */
 object CompanionSigning {
-    /** Both sets are SHA-256 hex digests; an empty set on either side accepts nothing. */
-    fun accepts(apk: Collection<String>?, own: Collection<String>): Boolean {
-        if (apk.isNullOrEmpty() || own.isEmpty()) return false
+    /** What checking an APK's certificates against Yorin's own found. */
+    enum class Verdict {
+        ACCEPTED,
+
+        /** No certificate could be read from the file (corrupt, or an APK without a readable signature block). */
+        UNREADABLE,
+
+        /** Yorin's own certificates couldn't be read, so nothing can be compared. */
+        NO_OWN_KEYS,
+
+        /** The file is signed, but not with Yorin's key. */
+        MISMATCH,
+    }
+
+    /** Both sets are SHA-256 hex digests. */
+    fun verdict(apk: Collection<String>?, own: Collection<String>): Verdict {
+        if (own.isEmpty()) return Verdict.NO_OWN_KEYS
+        if (apk.isNullOrEmpty()) return Verdict.UNREADABLE
         val trusted = own.mapTo(HashSet()) { it.lowercase() }
-        return apk.any { it.lowercase() in trusted }
+        return if (apk.any { it.lowercase() in trusted }) Verdict.ACCEPTED else Verdict.MISMATCH
+    }
+
+    /** An empty set on either side accepts nothing. */
+    fun accepts(apk: Collection<String>?, own: Collection<String>): Boolean =
+        verdict(apk, own) == Verdict.ACCEPTED
+
+    /** The failure for a verdict that isn't [Verdict.ACCEPTED]. */
+    fun failure(verdict: Verdict): CompanionFailure = when (verdict) {
+        Verdict.MISMATCH -> CompanionFailure.SIGNATURE
+        Verdict.UNREADABLE -> CompanionFailure.UNREADABLE
+        Verdict.NO_OWN_KEYS, Verdict.ACCEPTED -> CompanionFailure.OTHER
     }
 }

@@ -46,6 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -102,6 +103,7 @@ class NovelReaderActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val novelId = intent.getLongExtra(EXTRA_NOVEL, -1)
+        paintWindowWithReaderBackground(novelId)
         val chapterId = intent.getLongExtra(EXTRA_CHAPTER, -1)
         if (novelId < 0) {
             finish()
@@ -115,6 +117,14 @@ class NovelReaderActivity : BaseActivity() {
                 startText(novelId, chapterId)
             }
         }
+    }
+
+    /** The window shows the reader's colour from the first frame, before the book is read from the database. */
+    private fun paintWindowWithReaderBackground(novelId: Long) {
+        val dark =
+            resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        val colours = graph.novelPreferences.readerSettings(novelId).colours(dark)
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(colours.background.toInt()))
     }
 
     /** A PDF: pages drawn by `PdfRenderer`, no web reader. */
@@ -298,7 +308,10 @@ private fun NovelReaderScreen(model: NovelReaderModel, webView: WebView, onBack:
 
     Box(Modifier.fillMaxSize().background(background)) {
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
-            AndroidView(factory = { webView }, modifier = Modifier.weight(1f).fillMaxWidth())
+            AndroidView(
+                factory = { webView },
+                modifier = Modifier.weight(1f).fillMaxWidth().alpha(if (model.pageShown) 1f else 0f),
+            )
             if (model.speech != NovelReaderModel.Speech.OFF && !model.chromeVisible) MiniPlayer(model, text)
         }
 

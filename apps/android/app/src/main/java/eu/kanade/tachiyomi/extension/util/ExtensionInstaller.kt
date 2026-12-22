@@ -28,6 +28,7 @@ import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
 import mihon.feature.media.cloudstream.CompanionFailure
 import mihon.feature.media.cloudstream.CompanionFailureException
+import mihon.feature.media.cloudstream.CompanionSigning
 import mihon.feature.media.cloudstream.InstallFailures
 import mihon.feature.media.cloudstream.failureOf
 import okhttp3.OkHttpClient
@@ -112,12 +113,19 @@ class ExtensionInstaller(
 
                 // The store's index names the apk, but nothing ties what's served there to the store's key
                 val packageInfo = ExtensionLoader.getArchivePackageInfo(context, tmpFile)
-                    ?.takeIf { info -> ExtensionLoader.getSignatures(info).orEmpty().any { it in signingKeys } }
-                if (packageInfo == null) {
+                val archiveKeys = packageInfo?.let(ExtensionLoader::getAllSignatures)
+                val verdict = CompanionSigning.verdict(archiveKeys, signingKeys)
+                if (packageInfo == null || verdict != CompanionSigning.Verdict.ACCEPTED) {
                     tmpFile.delete()
+                    // The digests are public certificate hashes: they tell which key a published file carries
+                    logcat(LogPriority.WARN) {
+                        "$pkgName from $storeName: $verdict, file signed by $archiveKeys, accepted $signingKeys"
+                    }
                     throw CompanionFailureException(
-                        CompanionFailure.SIGNATURE,
-                        "Extension isn't signed with the key of $storeName",
+                        CompanionSigning.failure(
+                            if (packageInfo == null) CompanionSigning.Verdict.UNREADABLE else verdict,
+                        ),
+                        "Extension isn't signed with the key of $storeName ($verdict)",
                     )
                 }
 

@@ -1,6 +1,6 @@
 /* Reads only the --nr-* variables set by settings.ts. No colours or sizes are hard-coded here. */
 *, *::before, *::after { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--nr-bg, #FBF8F1); }
+html, body { margin: 0; height: 100%; background: var(--nr-bg, transparent); }
 .nr {
   position: fixed; inset: 0;
   background: var(--nr-bg); color: var(--nr-fg);

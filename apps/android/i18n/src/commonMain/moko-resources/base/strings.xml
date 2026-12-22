@@ -3419,6 +3419,14 @@
     <string name="whats_new_91_categories">In Anime, Movies &amp; TV and Novels, Categories (More and Settings › Library) now shows and edits that mode\'s own categories instead of the manga ones. Novels get their own category editor.</string>
     <string name="whats_new_91_library_title">Library settings fit the mode</string>
     <string name="whats_new_91_library">Settings › Library hides options that only apply to manga.</string>
+    <string name="whats_new_92_crash_title">Anime extension crash fixed</string>
+    <string name="whats_new_92_crash">The app no longer closes when an anime extension built for a newer Aniyomi loads episodes; such extensions work again.</string>
+    <string name="whats_new_92_flash_title">Books: no white flash</string>
+    <string name="whats_new_92_flash">Opening a chapter no longer flashes white first.</string>
+    <string name="whats_new_92_accent_title">Books: theme colour</string>
+    <string name="whats_new_92_accent">Buttons and the current-chapter marker use your theme\'s colour.</string>
+    <string name="whats_new_92_addon_title">Clearer add-on message</string>
+    <string name="whats_new_92_addon">A clearer message when the CloudStream add-on can\'t be installed.</string>
     <string name="whats_new_83_cloudstream_title">CloudStream extensions</string>
     <string name="whats_new_83_cloudstream">Add a CloudStream repository and Yorin offers to install the Yorin CloudStream add-on. Backups keep your CloudStream repositories and extensions.</string>
     <string name="whats_new_83_stremio_title">Import from Stremio</string>
@@ -4420,7 +4428,8 @@
     <string name="cs_downloading_addon">Downloading the add-on…</string>
     <string name="cs_installing_addon">Installing the add-on…</string>
     <string name="cs_install_failed">The add-on couldn\'t be installed. Check your connection and try again.</string>
-    <string name="cs_install_failed_signature">This add-on isn\'t signed by Yorin, so it can\'t be installed. Update Yorin or try again later.</string>
+    <string name="cs_install_failed_signature">The add-on available now was signed with a different key than this version of Yorin, so it can\'t be installed safely. This is on our side: try again later.</string>
+    <string name="cs_install_failed_unreadable">The downloaded add-on couldn\'t be verified. Check your connection and try again.</string>
     <string name="cs_install_failed_blocked">Android is blocking installs from Yorin. Allow \"Install unknown apps\" for Yorin, then try again.</string>
     <string name="cs_install_failed_cancelled">The install was cancelled. Tap Install to try again.</string>
     <string name="cs_install_failed_conflict">A CloudStream add-on signed with a different key is already installed. Remove the old CloudStream add-on first, then try again.</string>

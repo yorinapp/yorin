@@ -285,7 +285,7 @@ class CloudStreamCompanion(
             PackageManager.GET_SIGNATURES
         }
         val info = context.packageManager.getPackageInfo(context.packageName, flags)
-        return ExtensionLoader.getSignatures(info).orEmpty().toSet()
+        return ExtensionLoader.getAllSignatures(info).toSet()
     }
 
     /**
@@ -315,7 +315,7 @@ class CloudStreamCompanion(
             @Suppress("DEPRECATION")
             PackageManager.GET_SIGNATURES
         }
-        ExtensionLoader.getSignatures(context.packageManager.getPackageInfo(packageName, flags)).orEmpty().toSet()
+        ExtensionLoader.getAllSignatures(context.packageManager.getPackageInfo(packageName, flags)).toSet()
     } catch (_: PackageManager.NameNotFoundException) {
         null
     }

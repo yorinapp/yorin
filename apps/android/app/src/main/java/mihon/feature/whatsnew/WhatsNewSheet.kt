@@ -907,6 +907,32 @@ internal val notesByVersion: List<Pair<Int, List<Highlight>>> = listOf(
             MR.strings.whats_new_91_library,
         ),
     ),
+    92 to listOf(
+        Highlight(
+            MaterialSymbols.Rounded.Movie,
+            Color(0xFFFF9500),
+            MR.strings.whats_new_92_crash_title,
+            MR.strings.whats_new_92_crash,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.Storage,
+            Color(0xFF007AFF),
+            MR.strings.whats_new_92_flash_title,
+            MR.strings.whats_new_92_flash,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.Storage,
+            Color(0xFFAF52DE),
+            MR.strings.whats_new_92_accent_title,
+            MR.strings.whats_new_92_accent,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.Download,
+            Color(0xFF34C759),
+            MR.strings.whats_new_92_addon_title,
+            MR.strings.whats_new_92_addon,
+        ),
+    ),
 )
 
 /** The notes to show: every release after [sinceVersion] (so a skipped update isn't missed), else the latest. */

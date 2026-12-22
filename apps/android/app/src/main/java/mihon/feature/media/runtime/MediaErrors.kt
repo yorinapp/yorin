@@ -36,3 +36,18 @@ internal fun mediaInvokeError(error: String): MediaSourceException {
     val details = error.substringAfter('\n', "").ifEmpty { null }
     return SourceError(firstLine, details)
 }
+
+/**
+ * An extension call's failure as a normal [SourceError]. A [LinkageError] (NoSuchMethodError, NoClassDefFoundError,
+ * AbstractMethodError...) means the extension was built against a newer API than this app offers, so it says that
+ * instead of crashing the app. Returns null for a cancellation, which must propagate.
+ */
+fun Throwable.toExtensionError(sourceName: String, method: String): SourceError? {
+    if (this is kotlinx.coroutines.CancellationException) return null
+    val message = if (this is LinkageError) {
+        "$sourceName needs a newer Yorin ($method: ${this::class.simpleName}: ${message.orEmpty().take(120)})"
+    } else {
+        "$sourceName $method failed: ${message ?: this::class.simpleName}"
+    }
+    return SourceError(message, stackTraceToString())
+}

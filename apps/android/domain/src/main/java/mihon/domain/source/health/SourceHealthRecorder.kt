@@ -23,6 +23,11 @@ inline fun <T> SourceHealthRecorder.recording(
 ): T {
     val result = try {
         block()
+    } catch (e: LinkageError) {
+        // An extension built for a newer API than the app offers: an ordinary failure, not a crash
+        val error = ExtensionNeedsNewerApp(e)
+        record(sourceId, operation, error)
+        throw error
     } catch (e: Throwable) {
         record(sourceId, operation, e)
         throw e
@@ -30,3 +35,7 @@ inline fun <T> SourceHealthRecorder.recording(
     record(sourceId, operation)
     return result
 }
+
+/** A source's extension calls API this app doesn't have (NoSuchMethodError and its kin). */
+class ExtensionNeedsNewerApp(cause: LinkageError) :
+    Exception("This extension needs a newer Yorin (${cause::class.simpleName}: ${cause.message.orEmpty().take(120)})", cause)

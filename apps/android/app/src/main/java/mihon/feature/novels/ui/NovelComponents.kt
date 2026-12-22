@@ -28,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -69,7 +68,6 @@ import tachiyomi.presentation.core.components.BadgeGroup
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.EmptyScreenAction
-import tachiyomi.presentation.core.theme.IosColors
 
 @Composable
 fun NovelKind.label(): String = stringResource(
@@ -103,10 +101,9 @@ fun NovelReadingMath.TimeLeft.text(): String? = when (this) {
     }
 }
 
-/** The Novels accent for text: darker on a light background so it keeps 4.5:1. */
+/** The accent for Novels actions and indicators: the app theme's primary, so it follows the chosen palette. */
 @Composable
-fun novelAccentText(): Color =
-    if (MaterialTheme.colorScheme.background.luminance() > 0.5f) IosColors.NovelsOnLight else IosColors.Novels
+fun novelAccentText(): Color = MaterialTheme.colorScheme.primary
 
 private const val SLOW_COVER_MS = 3_000L
 

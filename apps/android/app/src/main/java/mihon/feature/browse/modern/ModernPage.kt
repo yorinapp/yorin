@@ -45,13 +45,13 @@ import tachiyomi.presentation.core.components.RadioItem
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.IosColors
 
-/** Anime pink and Movies & TV purple, as their ShowKind accents; manga follows the theme. */
+/** Anime pink and Movies & TV purple, as their ShowKind accents; manga and novels follow the theme. */
 @Composable
 fun browseAccent(mode: MediaMode): Color = when (mode) {
     MediaMode.MANGA -> MaterialTheme.colorScheme.primary
     MediaMode.ANIME -> IosColors.Pink
     MediaMode.MOVIES_TV -> IosColors.Purple
-    MediaMode.NOVELS -> IosColors.Novels
+    MediaMode.NOVELS -> MaterialTheme.colorScheme.primary
 }
 
 /** The search field that always opens the page, with recent searches as capsules under it. */

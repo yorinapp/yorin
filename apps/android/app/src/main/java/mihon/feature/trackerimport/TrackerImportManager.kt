@@ -219,6 +219,8 @@ class TrackerImportManager(
                     throw e
                 } catch (_: Exception) {
                     emptyList()
+                } catch (_: LinkageError) {
+                    emptyList()
                 }
                 delay(SOURCE_PACE_MS)
                 TrackerImportRules.bestMatch(item.titles, results.map { listOf(it.title) })?.let { results[it] }
