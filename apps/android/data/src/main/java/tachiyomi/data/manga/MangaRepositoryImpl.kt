@@ -13,6 +13,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import logcat.LogPriority
+import shiori.domain.library.LibraryPins
 import tachiyomi.core.common.util.lang.toLong
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.data.Database
@@ -268,6 +269,22 @@ class MangaRepositoryImpl(
                         userNotes = notes,
                     )
                 }
+            }
+        }
+    }
+
+    override suspend fun getPins(): Map<Long, Long> =
+        database.manga_pinQueries.getPins().awaitAsList().associate { it.manga_id to it.pinned_at }
+
+    override fun getPinsAsFlow(): Flow<Map<Long, Long>> =
+        database.manga_pinQueries.getPins().subscribeToList()
+            .map { rows -> rows.associate { it.manga_id to it.pinned_at } }
+
+    override suspend fun setPinned(ids: List<Long>, pinnedAt: Long) {
+        val at = LibraryPins.pinnedAt(pinnedAt)
+        database.transaction {
+            ids.forEach { id ->
+                if (at > 0) database.manga_pinQueries.setPin(at, id) else database.manga_pinQueries.deletePin(id)
             }
         }
     }

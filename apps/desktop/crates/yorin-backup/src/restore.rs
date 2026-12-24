@@ -21,6 +21,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use yorin_db::library_pins::{self, PinKind};
+use yorin_db::media;
 use yorin_db::rusqlite::{params, Connection, OptionalExtension, Transaction};
 
 use crate::model::{Backup, BackupAnime, BackupCategory, BackupChapter, BackupHistory, BackupManga, SettingValue};
@@ -121,14 +123,26 @@ pub(crate) fn restore_categories(
         rows.collect::<Result<_, _>>()?
     };
     let mut ids = HashMap::new();
+    // Media categories carry their library (`section`): a new or shared one takes the backup's, one with a
+    // section keeps it (`contracts/fixtures/library/README.md`).
+    let media = table == "media_category";
     for category in categories {
         if let Some((id, _, _)) = existing.iter().find(|(_, name, _)| same_name(name, &category.name)) {
             ids.insert(category.order, *id);
+            if media {
+                let local = library_pins::category_section(tx, *id)?;
+                let section = library_pins::restored_section(local, false, category.section.as_deref());
+                media::set_category_section(tx, *id, section)?;
+            }
             continue;
         }
         let next_order = existing.iter().map(|(_, _, sort)| *sort).max().unwrap_or(-1) + 1;
         tx.execute(insert, params![category.name, next_order, category.flags])?;
         let id = tx.last_insert_rowid();
+        if media {
+            let section = library_pins::restored_section(None, true, category.section.as_deref());
+            media::set_category_section(tx, id, section)?;
+        }
         existing.push((id, category.name.clone(), next_order));
         ids.insert(category.order, id);
         *created += 1;
@@ -294,6 +308,9 @@ fn restore_manga(
         }
     };
 
+    if favorite {
+        library_pins::restore_pin(tx, PinKind::Manga, manga_id, stored.is_none(), entry.pinned_at)?;
+    }
     let chapter_ids = restore_chapters(tx, &entry.chapters, manga_id, date_added, now, counts)?;
 
     let mut linked: HashSet<i64> = {
@@ -664,6 +681,9 @@ fn restore_media_entry(
         }
     };
 
+    if favorite {
+        library_pins::restore_pin(tx, PinKind::Media, media_id, stored.is_none(), entry.pinned_at)?;
+    }
     // External ids: the last value per provider wins, replacing what is stored.
     let mut external: Vec<(&str, &str)> = Vec::new();
     for x in &entry.external_ids {

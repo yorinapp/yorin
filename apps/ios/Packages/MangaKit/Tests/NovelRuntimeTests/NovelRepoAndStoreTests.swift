@@ -19,10 +19,22 @@ struct NovelRepoAndStoreTests {
         """.utf8)
     }
 
+    @Test func languageNamesBecomeCodes() {
+        #expect(NovelLanguages.code("English") == "en")
+        #expect(NovelLanguages.code("\u{200E}العربية") == "ar")
+        #expect(NovelLanguages.code("日本語") == "ja")
+        #expect(NovelLanguages.code("Português") == "pt")
+        #expect(NovelLanguages.code("中文") == "zh")
+        #expect(NovelLanguages.code("Multi") == "all")
+        #expect(NovelLanguages.code("pt") == "pt")
+        #expect(NovelLanguages.code("Klingonese") == "Klingonese")
+    }
+
     @Test func parsesPluginsJSON() throws {
         let index = try NovelRepoParser.parse(indexJSON, repository: repository)
         #expect(index.entries.map(\.pluginID) == ["novelsexample", "second"])
         let first = index.entries[0]
+        #expect(first.lang == "en")
         #expect(first.id == 3_635_821_895_227_388_696)
         #expect(first.iconURL?.absoluteString == "https://plugins.example/owner/index/icons/example.png")
         #expect(index.entries[1].scriptURL.absoluteString == "https://plugins.example/owner/index/dist/second.js")

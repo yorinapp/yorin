@@ -31,6 +31,7 @@ fun ReaderTopBar(
         modifier = modifier,
         backgroundColor = Color.Transparent,
         title = mangaTitle,
+        startTitle = true,
         subtitle = chapterTitle,
         navigateUp = navigateUp,
         actions = {

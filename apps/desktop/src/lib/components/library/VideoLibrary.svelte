@@ -7,6 +7,7 @@
   import Button from '$lib/ds/components/Button.svelte';
   import Chip from '$lib/ds/components/Chip.svelte';
   import EmptyState from '$lib/ds/components/EmptyState.svelte';
+  import Icon from '$lib/ds/components/Icon.svelte';
   import IconButton from '$lib/ds/components/IconButton.svelte';
   import ProgressBar from '$lib/ds/components/ProgressBar.svelte';
   import Segmented from '$lib/ds/components/Segmented.svelte';
@@ -24,6 +25,9 @@
   import { smartName } from '$lib/manga/smart';
   import Cover from '$lib/manga/Cover.svelte';
   import MangaCard from '$lib/manga/MangaCard.svelte';
+  import { pinTargets } from '$lib/library/pinKey';
+  import { pinLabel, pinnedFirst, pinsSelection } from '$lib/library/pins';
+  import UpdateErrorsMenu from '$lib/updateErrors/UpdateErrorsMenu.svelte';
   import SelectionBar from '$lib/manga/SelectionBar.svelte';
   import { checkItem, openMenu } from '$lib/manga/menu';
   import AddServerSheet from '$lib/media/AddServerSheet.svelte';
@@ -246,11 +250,14 @@
     const t = tabs.find((x) => x.key === key) ?? tabs[0];
     if (!t) return [];
     const v = viewFor(baseView, perCategory, vp.views, key);
-    return sortVideo(
-      bySource.filter((e) => t.match(e) && (v.status === 'all' || entryStatus(e, cats) === v.status)),
-      v.sort,
-      v.reverse,
-      shownTitle,
+    return pinnedFirst(
+      sortVideo(
+        bySource.filter((e) => t.match(e) && (v.status === 'all' || entryStatus(e, cats) === v.status)),
+        v.sort,
+        v.reverse,
+        shownTitle,
+      ),
+      (e) => e.pinnedAt,
     );
   }
   const shown = $derived(itemsOf(category));
@@ -296,6 +303,26 @@
     }
     return true;
   }
+
+  /** Pins the titles (all when any is not pinned yet), or unpins them when all are pinned. */
+  async function pin(ids: number[]) {
+    const titles = entries.filter((e) => ids.includes(e.id));
+    if (!titles.length) return;
+    try {
+      await mediaApi.setPinned(
+        titles.map((e) => e.id),
+        pinsSelection(titles, (e) => e.pinnedAt),
+      );
+      await load(mode);
+    } catch (e) {
+      ui.toast({ title: 'Could not pin', detail: errorText(e), tone: 'danger' });
+    }
+  }
+  $effect(() =>
+    keys.push('library-pin', [
+      { combo: 'Mod+P', run: () => void pin(pinTargets(selected)), label: 'Pin to top / Unpin' },
+    ]),
+  );
 
   $effect(() => {
     if (!selected.length) return;
@@ -356,6 +383,17 @@
     const ids = () => (selectedSet.has(e.id) ? [...selected] : [e.id]);
     return () => [
       { label: 'Open', icon: 'forward', run: () => void goto(mediaHref(e.kind, e.id)) },
+      {
+        label: pinLabel(
+          pinsSelection(
+            entries.filter((x) => ids().includes(x.id)),
+            (x) => x.pinnedAt,
+          ),
+        ),
+        icon: 'pin',
+        shortcut: 'Mod+P',
+        run: () => void pin(ids()),
+      },
       {
         label: selectedSet.has(e.id) && selected.length > 1 ? `Move to… (${selected.length})` : 'Move to…',
         icon: 'folder',
@@ -435,6 +473,7 @@
       />
     {/if}
     <IconButton icon="sort" label="Sort" onclick={sortMenu} />
+    <UpdateErrorsMenu scope={mode} />
     <IconButton icon="wand" label="Customize the library" onclick={() => (customizeOpen = true)} />
     <IconButton
       icon="sliders"
@@ -577,6 +616,7 @@
           href={mediaHref(e.kind, e.id)}
           subtitle={progressText(e)}
           serverBadge={badgeOf(e)}
+          pinned={(e.pinnedAt ?? 0) > 0}
           unread={vp.badges.unwatched ? Math.max(0, e.totalEpisodes - e.seenEpisodes) : 0}
           downloaded={vp.badges.downloaded && downloadedIds.has(e.id)}
           language={vp.badges.language && e.language ? e.language : undefined}
@@ -599,6 +639,7 @@
           class:sel={selectedSet.has(e.id)}
           href={mediaHref(e.kind, e.id)}
           data-grid-item
+          data-entry-id={e.id}
           onclick={(ev) => {
             if (selected.length || ev.metaKey || ev.ctrlKey || ev.shiftKey) {
               ev.preventDefault();
@@ -610,7 +651,11 @@
             <Cover src={e.thumbnailUrl} seed={String(e.id)} title={shownTitle(e)} kind={e.kind} />
           </span>
           <span class="main">
-            <span class="name">{shownTitle(e)}</span>
+            <span class="name">
+              {shownTitle(e)}{#if (e.pinnedAt ?? 0) > 0}<span class="pinned" role="img" aria-label="Pinned">
+                  <Icon name="pin" size={12} stroke={2.4} />
+                </span>{/if}
+            </span>
             <span class="by">
               {e.sourceName}{e.year ? ` · ${e.year}` : ''}{vp.badges.language && e.language
                 ? ` · ${e.language.toUpperCase()}`
@@ -629,6 +674,17 @@
 {/snippet}
 
 <SelectionBar count={selected.length} onclear={() => (selected = [])}>
+  <IconButton
+    icon="pin"
+    label={pinLabel(
+      pinsSelection(
+        entries.filter((e) => selectedSet.has(e.id)),
+        (e) => e.pinnedAt,
+      ),
+    )}
+    shortcut="Mod+P"
+    onclick={() => void pin([...selected])}
+  />
   <IconButton
     icon="folder"
     label="Move to…"
@@ -751,6 +807,12 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .pinned {
+    display: inline-grid;
+    vertical-align: -1px;
+    margin-left: 6px;
+    color: var(--color-text-3);
   }
   .by {
     font-size: 12.5px;

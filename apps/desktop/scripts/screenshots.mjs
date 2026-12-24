@@ -22,14 +22,14 @@ const settings = (scheme, extra = {}) => ({
 const novels = {
   mode: 'novels',
   enabledModes: { manga: true, anime: true, movies: true, novels: true },
-  seenRelease: '2026-12-desktop-0.1.19',
+  seenRelease: '2026-12-desktop-0.1.21',
 };
 
 /** The latest release already seen, so no What's new sheet covers the screen. */
-const current = { seenRelease: '2026-12-desktop-0.1.19' };
+const current = { seenRelease: '2026-12-desktop-0.1.21' };
 
 /** The newest release already seen (library extras screens). */
-const fresh = { seenRelease: '2026-12-desktop-0.1.19' };
+const fresh = { seenRelease: '2026-12-desktop-0.1.21' };
 
 /** Setup sync (docs/setup-sync.md): the browser mock's account, signed in and let in from the waitlist. */
 async function signedIn(p) {
@@ -83,7 +83,7 @@ const screens = [
   [
     'stats',
     '/stats',
-    { mode: 'manga', seenRelease: '2026-12-desktop-0.1.19' },
+    { mode: 'manga', seenRelease: '2026-12-desktop-0.1.21' },
     async (p) => {
       await p.waitForTimeout(600);
     },
@@ -91,7 +91,7 @@ const screens = [
   [
     'home-habits',
     '/',
-    { mode: 'manga', seenRelease: '2026-12-desktop-0.1.19', habits: { goalEnabled: true, dailyGoal: 5 } },
+    { mode: 'manga', seenRelease: '2026-12-desktop-0.1.21', habits: { goalEnabled: true, dailyGoal: 5 } },
     async (p) => {
       await p.waitForTimeout(1500);
     },
@@ -101,20 +101,20 @@ const screens = [
     '/settings/habits',
     {
       mode: 'manga',
-      seenRelease: '2026-12-desktop-0.1.19',
+      seenRelease: '2026-12-desktop-0.1.21',
       habits: { goalEnabled: true, readingLock: true },
     },
   ],
   [
     'stats-year',
     `/stats/year/${new Date().getFullYear()}`,
-    { mode: 'manga', seenRelease: '2026-12-desktop-0.1.19' },
+    { mode: 'manga', seenRelease: '2026-12-desktop-0.1.21' },
   ],
-  ['recaps', '/recaps', { mode: 'manga', seenRelease: '2026-12-desktop-0.1.19' }],
+  ['recaps', '/recaps', { mode: 'manga', seenRelease: '2026-12-desktop-0.1.21' }],
   [
     'recap-detail',
     '/recaps',
-    { mode: 'manga', seenRelease: '2026-12-desktop-0.1.19' },
+    { mode: 'manga', seenRelease: '2026-12-desktop-0.1.21' },
     async (p) => {
       await p.waitForTimeout(600);
       await p.locator('button.row').nth(1).click();
@@ -335,6 +335,7 @@ const screens = [
   // Settings › Yorin server (docs/design/yorin-server): the browser mock starts in the state named in the address.
   ['yorin-server-off', '/settings/server?yorinServer=off', current],
   ['yorin-server-running', '/settings/server?yorinServer=shared', current],
+  ['yorin-server-other-titles', '/settings/server?yorinServer=shared', current],
   ['yorin-server-failed', '/settings/server?yorinServer=failed', current],
   ['yorin-server-downloading', '/settings/server?yorinServer=downloading', current],
   ['account-card-signed-out', '/settings/general', { seenRelease: novels.seenRelease }],
@@ -948,6 +949,146 @@ const screens = [
       await p.waitForTimeout(1600);
       await p.getByRole('button', { name: 'Restore', exact: true }).click();
       await p.waitForTimeout(2600);
+    },
+  ],
+  // Pin to top (right-click menu) and Home's Recently added row.
+  [
+    'library-pin-menu',
+    '/library',
+    { mode: 'manga', ...current },
+    async (p) => {
+      await p.waitForTimeout(600);
+      await p.locator('[data-entry-id]').nth(4).click({ button: 'right' });
+      await p.waitForTimeout(300);
+    },
+  ],
+  [
+    'home-recent',
+    '/',
+    { mode: 'manga', ...current },
+    async (p) => {
+      await p.waitForTimeout(1200);
+      await p.getByRole('heading', { name: 'Recently added' }).scrollIntoViewIfNeeded();
+      await p.evaluate(() => {
+        const h = [...document.querySelectorAll('h2')].find((x) => x.textContent === 'Recently added');
+        h?.scrollIntoView({ block: 'start' });
+        window.scrollBy(0, -40);
+      });
+    },
+  ],
+  // Update errors: the banner on Updates, and its sheet.
+  ['updates-errors-banner', '/updates', { mode: 'manga', ...current }],
+  [
+    'update-errors',
+    '/updates',
+    { mode: 'manga', ...current },
+    async (p) => {
+      await p.getByRole('button', { name: 'View errors' }).click();
+      await p.waitForTimeout(500);
+    },
+  ],
+  // Anime / Movies & TV categories: where each shows, and the Show in menu.
+  [
+    'media-categories-show-in',
+    '/settings/library',
+    { mode: 'anime', ...current },
+    async (p) => {
+      await p
+        .getByRole('button', { name: /Edit categories/ })
+        .nth(1)
+        .click();
+      await p.waitForTimeout(500);
+      await p
+        .getByRole('button', { name: /^Show in/ })
+        .nth(2)
+        .click();
+      await p.waitForTimeout(300);
+    },
+  ],
+  // Translation (docs/translation-engine.md): the browser build mocks the engine; `?mockTranslation=full` adds a key,
+  // a downloaded model, a local Ollama and a filled cache.
+  [
+    'translation-settings',
+    '/settings/translation?mockTranslation=full',
+    { seenRelease: '2026-12-desktop-0.1.21' },
+  ],
+  [
+    'translation-key-sheet',
+    '/settings/translation?mockTranslation=full',
+    { seenRelease: '2026-12-desktop-0.1.21' },
+    async (p) => {
+      await p.getByRole('button', { name: 'My AI keys' }).first().click();
+      await p
+        .getByRole('button', { name: /Google Gemini/ })
+        .first()
+        .click();
+      await p.waitForTimeout(500);
+    },
+  ],
+  [
+    'translation-keys',
+    '/settings/translation?mockTranslation=full',
+    { seenRelease: '2026-12-desktop-0.1.21' },
+    async (p) => {
+      await p.getByRole('button', { name: 'My AI keys' }).first().click();
+      await p.waitForTimeout(400);
+    },
+  ],
+  [
+    'translation-ondevice',
+    '/settings/translation?mockTranslation=full',
+    { seenRelease: '2026-12-desktop-0.1.21' },
+    async (p) => {
+      await p
+        .getByRole('button', { name: /^On device/ })
+        .first()
+        .click();
+      await p.waitForTimeout(400);
+      await p.getByRole('button', { name: 'Use', exact: true }).first().click();
+      await p.getByRole('button', { name: 'Download' }).first().click();
+      await p.waitForTimeout(1500);
+    },
+  ],
+  [
+    'translation-popover',
+    '/watch?episode=2&mockTranslation=full',
+    { mode: 'anime', seenRelease: '2026-12-desktop-0.1.21' },
+    async (p) => {
+      await p.waitForTimeout(4000);
+      await p.keyboard.press('t');
+      await p.waitForTimeout(600);
+    },
+  ],
+  [
+    'translation-partial',
+    '/watch?episode=2&mockTranslation=full',
+    { mode: 'anime', seenRelease: '2026-12-desktop-0.1.21' },
+    async (p) => {
+      await p.waitForTimeout(4000);
+      await p.keyboard.press('t');
+      await p.waitForTimeout(400);
+      await p.getByRole('button', { name: 'Translate', exact: true }).click();
+      await p.waitForTimeout(1200);
+    },
+  ],
+  [
+    'translation-book',
+    '/novel-reader?chapter=13&mockTranslation=full',
+    { ...novels, novels: { theme: 'night', followSystem: false } },
+    async (p) => {
+      await p.waitForTimeout(900);
+      await p.keyboard.press('Meta+t');
+      await p.waitForTimeout(2200);
+    },
+  ],
+  [
+    'translation-manga',
+    '/reader?mock=paged&mockTranslation=full',
+    { mode: 'manga', seenRelease: '2026-12-desktop-0.1.21' },
+    async (p) => {
+      await p.waitForTimeout(1500);
+      await p.keyboard.press('Meta+t');
+      await p.waitForTimeout(700);
     },
   ],
   ['ds', '/dev/ds', {}],

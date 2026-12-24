@@ -4,6 +4,7 @@ import SwiftUI
 /// Settings › Library › Import: the trackers row and the Stremio row, which becomes the signed-in state (email,
 /// Import again, Disconnect). The flow itself is the sheet (`StremioImportSheet`).
 struct ImportSettingsSection: View {
+    @Environment(\.palette) private var palette
     init(confirmingDisconnect: Binding<Bool>) {
         _confirmingDisconnect = confirmingDisconnect
     }
@@ -60,9 +61,9 @@ struct ImportSettingsSection: View {
     private var newBadge: some View {
         Text("NEW")
             .font(.system(size: 10, weight: .bold))
-            .foregroundStyle(Color.novelsAccentText)
+            .foregroundStyle(palette.primary)
             .padding(.horizontal, 6).padding(.vertical, 2)
-            .background(Color.novelsAccentText.opacity(0.16), in: Capsule())
+            .background(palette.primary.opacity(0.16), in: Capsule())
             .accessibilityHidden(true)
     }
 
@@ -78,7 +79,7 @@ struct ImportSettingsSection: View {
             }
         } else {
             Button("Import again") { importer.begin(app: app) }
-                .foregroundStyle(Color.novelsAccentText)
+                .foregroundStyle(palette.primary)
                 .accessibilityIdentifier("stremio-import-again")
         }
         Button("Disconnect", role: .destructive) { confirmingDisconnect = true }
@@ -131,6 +132,7 @@ struct StremioImportPresentation: ViewModifier {
 
 /// The import flow in one sheet: link code, reading, preview, progress, result.
 struct StremioImportSheet: View {
+    @Environment(\.palette) private var palette
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @Bindable private var importer = StremioImporter.shared
@@ -162,7 +164,7 @@ struct StremioImportSheet: View {
                 }
             }
         }
-        .tint(Color.novelsAccentText)
+        .tint(palette.primary)
         .onDisappear {
             if !importer.isImporting, importer.phase != .finished {
                 importer.reset()
@@ -184,7 +186,7 @@ struct StremioImportSheet: View {
     private func importing(done: Int, total: Int) -> some View {
         VStack(spacing: 18) {
             ProgressView(value: Double(done), total: Double(max(total, 1)))
-                .tint(Color.novelsAccentText)
+                .tint(palette.primary)
             Text("Importing \(min(done + 1, total)) of \(total)").font(.headline)
             Text(importer.current).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
             Text("It keeps going while you use the app.").font(.footnote).foregroundStyle(.secondary)
@@ -208,15 +210,16 @@ struct StremioImportSheet: View {
 
 /// The big accent button: the amber accent with dark text on dark themes, the darker amber with white text on light.
 struct StremioPrimaryButtonStyle: ButtonStyle {
+    @Environment(\.palette) private var palette
     @Environment(\.colorScheme) private var scheme
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
-            .foregroundStyle(scheme == .dark ? Color.novelsOnAccent : .white)
+            .foregroundStyle(scheme == .dark ? palette.onPrimary : .white)
             .frame(maxWidth: .infinity, minHeight: 50)
             .background(
-                scheme == .dark ? Color.novelsAccent : Color.novelsAccentText,
+                scheme == .dark ? palette.primary : palette.primary,
                 in: RoundedRectangle(cornerRadius: 14, style: .continuous)
             )
             .opacity(configuration.isPressed ? 0.8 : 1)
@@ -234,6 +237,7 @@ struct StremioCard<Content: View>: View {
 }
 
 struct StremioLinkView: View {
+    @Environment(\.palette) private var palette
     let link: StremioLinkCode
     @Environment(\.openURL) private var openURL
 
@@ -263,10 +267,10 @@ struct StremioLinkView: View {
         VStack(spacing: 14) {
             Image(systemName: "link")
                 .font(.title2.weight(.semibold))
-                .foregroundStyle(Color.novelsAccentText)
+                .foregroundStyle(palette.primary)
                 .frame(width: 54, height: 54)
                 .background(
-                    Color.novelsAccentText.opacity(0.14),
+                    palette.primary.opacity(0.14),
                     in: RoundedRectangle(cornerRadius: 14, style: .continuous)
                 )
                 .accessibilityHidden(true)
@@ -398,6 +402,7 @@ struct StremioPreviewView: View {
 }
 
 struct StremioResultView: View {
+    @Environment(\.palette) private var palette
     @Bindable private var importer = StremioImporter.shared
     @Environment(\.dismiss) private var dismiss
     @State private var showingSkipped = false
@@ -408,7 +413,7 @@ struct StremioResultView: View {
             VStack(spacing: 14) {
                 Image(systemName: "checkmark")
                     .font(.system(size: 30, weight: .bold))
-                    .foregroundStyle(Color.novelsAccentText)
+                    .foregroundStyle(palette.primary)
                     .accessibilityHidden(true)
                 Text("Imported from Stremio").font(.title2.weight(.heavy))
                 Text("Your titles, watched episodes and resume points are in your library.")
@@ -439,9 +444,9 @@ struct StremioResultView: View {
                         Spacer()
                         Button("Show skipped") { showingSkipped = true }
                             .font(.footnote.weight(.bold))
-                            .foregroundStyle(Color.novelsAccentText)
+                            .foregroundStyle(palette.primary)
                             .padding(.horizontal, 12).padding(.vertical, 8)
-                            .background(Color.novelsAccentText.opacity(0.16), in: Capsule())
+                            .background(palette.primary.opacity(0.16), in: Capsule())
                     }
                     .themedCard(padding: 14, cornerRadius: 14)
                 }

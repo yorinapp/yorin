@@ -363,23 +363,28 @@ struct CloudApplier {
         }
         let displayName = row.data["name"]?.string ?? name
         let order = Int(row.data["order"]?.double ?? 0)
+        let categoryID: Int64
         if let match = matches.first {
-            let id: Int64 = match["_id"]
+            categoryID = match["_id"]
             try db.execute(
                 sql: "UPDATE \(table) SET name = ?, sort = ? WHERE _id = ?",
-                arguments: [displayName, order, id]
+                arguments: [displayName, order, categoryID]
             )
-            if let uuid: String = match["sync_uuid"] {
-                try stamp(changes, "category", uuid, "name", time)
-                try stamp(changes, "category", uuid, "order", time)
-            }
         } else {
             try db.execute(sql: Self.insertCategory(table), arguments: [displayName, order])
-            let id = db.lastInsertedRowID
-            if let uuid = try String
-                .fetchOne(db, sql: "SELECT sync_uuid FROM \(table) WHERE _id = ?", arguments: [id]) {
-                try stamp(changes, "category", uuid, "name", time)
-                try stamp(changes, "category", uuid, "order", time)
+            categoryID = db.lastInsertedRowID
+        }
+        let uuid = try String.fetchOne(db, sql: "SELECT sync_uuid FROM \(table) WHERE _id = ?", arguments: [categoryID])
+        if let uuid {
+            try stamp(changes, "category", uuid, "name", time)
+            try stamp(changes, "category", uuid, "order", time)
+        }
+        if kind == CloudKeys.mediaCategoryKind {
+            let local = try LibraryPinStore.section(categoryID: categoryID, db: db)
+            let section = CloudLibraryFields.section(row.data, local: local?.rawValue)
+            try LibraryPinStore.setSection(categoryID: categoryID, section, db: db)
+            if let uuid, row.data[CloudLibraryFields.section] != nil {
+                try stamp(changes, "category", uuid, LibraryPinSchema.sectionField, time)
             }
         }
         try db.execute(
@@ -406,7 +411,11 @@ struct CloudApplier {
         let order = try known?["order"]?.double.map(Int.init)
             ?? (Int.fetchOne(db, sql: "SELECT COALESCE(MAX(sort), -1) + 1 FROM \(table)") ?? 0)
         try db.execute(sql: Self.insertCategory(table), arguments: [displayName, order])
-        return db.lastInsertedRowID
+        let id = db.lastInsertedRowID
+        if kind == CloudKeys.mediaCategoryKind, let known {
+            try LibraryPinStore.setSection(categoryID: id, CloudLibraryFields.section(known, local: nil), db: db)
+        }
+        return id
     }
 
     /// The table and change-tracking table of a category kind; nil for a kind this build doesn't know.
@@ -502,6 +511,16 @@ struct CloudApplier {
             }
             try stamp("sync_changes", "manga", key, "categories", time)
         }
+        try applyPin(
+            row,
+            kind: .manga,
+            id: id,
+            favorite: favorite,
+            changes: "sync_changes",
+            entity: "manga",
+            key: key,
+            time: time
+        )
         try stamp("sync_changes", "manga", key, "favorite", time)
     }
 
@@ -573,6 +592,16 @@ struct CloudApplier {
             }
             try stamp("media_sync_changes", "media", key, "categories", time)
         }
+        try applyPin(
+            row,
+            kind: .media,
+            id: id,
+            favorite: favorite,
+            changes: "media_sync_changes",
+            entity: "media",
+            key: key,
+            time: time
+        )
         try stamp("media_sync_changes", "media", key, "favorite", time)
     }
 

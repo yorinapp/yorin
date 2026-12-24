@@ -71,15 +71,22 @@ languages, the keys, on-device models and the cache. Boards on the Yorin UI canv
 only) and desktop, "Proposed: Translation", before any UI code (YOR-15).
 
 ## Logic (pure, with fixtures in `contracts/fixtures/translation/`)
-- `segment`: subtitle cues to segments and back, keeping tags (`<i>`, `{\an8}`) and line breaks.
-- `batch`: segments to batches by character limit and count, with context lines.
-- `parseLLMReply`: the JSON reply to segments; a missing or extra id fails the batch.
-- `cacheKey`.
-iOS in MangaKit (`TranslationCore`), Android as a plain Kotlin object, desktop as `crates/yorin-translate`.
+The contract and every rule are in `contracts/fixtures/translation/README.md`; each app runs the same JSON cases.
+- `segment`: subtitle cues (SRT, WebVTT, ASS/SSA) and novel blocks to segments and back: tags become `⟦n⟧`
+  placeholders, line breaks and timings stay; whole subtitle files are read and written back in their own format.
+- `batch`: segments to batches by character limit and count, with context lines (presets for Online, LLM, DeepL).
+- LLM: the fixed system prompt, the user message and `parseLLMReply` (a missing, extra or repeated id fails the
+  batch); Google free request and response; provider presets, request shapes and reply extraction.
+- `cacheKey`, the language table, the books "translate ahead" window, manga balloons, reading order and lettering
+  fit, and the backed-up settings.
+
+Where it lives: iOS `MangaKit/Sources/TranslationCore`, Android `core/common` package `yorin.core.translation`
+and desktop `crates/yorin-translate`.
 
 ## Data, backup, sync
 - No library tables. The cache is files under the app cache (not backed up).
-- Settings (mode, languages, provider, model, base URL) go in backups as new preference keys. Keys don't.
+- Settings (mode, languages, provider, model, base URL, per-use options) go in backups as `translation.*` keys in
+  `ShioriExtras` field 5 (`docs/media-backup-format.md`, "Translation settings"). Keys don't.
 - Not synced in this version.
 
 ## Parity

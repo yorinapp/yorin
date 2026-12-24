@@ -16,6 +16,15 @@
         <activity
             android:name="mihon.feature.habits.HabitsPreviewActivity"
             android:exported="true" />
+        <!-- Debug only: the pictures translation on a drawn test page -->
+        <activity
+            android:name="mihon.feature.translation.TranslationDebugActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <activity
+            android:name="mihon.feature.translation.BookDebugActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
     </application>
 
 </manifest>

@@ -164,13 +164,14 @@ extension Color {
 }
 
 extension Color {
-    /// The Novels mode accent (`accent.novels`, #FFC27A, the same on every platform): the chip, the Continue button
-    /// and the progress bars of Novels screens. As a fill it takes `novelsOnAccent` (#1A1208) for text; it is too
-    /// light to be text on a light background.
+    /// The Novels mode's identity colour (`accent.novels`, #FFC27A, the same on every platform): only the mode
+    /// switcher's chip and list, onboarding and What's new. Buttons, toggles, progress and highlights on Novels
+    /// screens take the theme accent (`palette.primary`), as Manga's do.
     static let novelsAccent = Color(hex: 0xFFC27A)
+    /// Text on a `novelsAccent` fill.
     static let novelsOnAccent = Color(hex: 0x1A1208)
-    /// The Novels accent as text or an icon: the darker gold #8A5200 on light backgrounds (the accent is too pale to
-    /// read there), the accent itself on dark ones. Fills keep `novelsAccent`.
+    /// The identity colour as text or an icon: the darker gold #8A5200 on light backgrounds (the accent is too pale
+    /// to read there), the accent itself on dark ones.
     static let novelsAccentText = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark ? UIColor(Color.novelsAccent) : UIColor(Color(hex: 0x8A5200))
     })

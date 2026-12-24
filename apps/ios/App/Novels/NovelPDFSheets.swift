@@ -4,6 +4,7 @@ import SwiftUI
 
 /// The outline of the PDF (when it has one) and a grid of page thumbnails; a tap goes to the page.
 struct NovelPDFContentsSheet: View {
+    @Environment(\.palette) private var palette
     let model: NovelPDFReaderModel
     @State var initial: PDFReaderSheet
     @Environment(\.dismiss) private var dismiss
@@ -33,7 +34,7 @@ struct NovelPDFContentsSheet: View {
                 }
             }
         }
-        .tint(Color.novelsAccent)
+        .tint(palette.primary)
         .presentationDetents([.medium, .large])
     }
 
@@ -59,7 +60,7 @@ struct NovelPDFContentsSheet: View {
                     } label: {
                         HStack(spacing: 10) {
                             Capsule()
-                                .fill(entry.id == current ? Color.novelsAccent : .clear)
+                                .fill(entry.id == current ? palette.primary : .clear)
                                 .frame(width: 3, height: 26)
                                 .accessibilityHidden(true)
                             Text(entry.title)
@@ -103,7 +104,7 @@ struct NovelPDFContentsSheet: View {
                                     .overlay {
                                         RoundedRectangle(cornerRadius: 4)
                                             .strokeBorder(
-                                                index == model.page ? Color.novelsAccent : Color.primary.opacity(0.15),
+                                                index == model.page ? palette.primary : Color.primary.opacity(0.15),
                                                 lineWidth: index == model.page ? 3 : 1
                                             )
                                     }
@@ -156,6 +157,7 @@ private struct PDFThumbnail: View {
 
 /// How the PDF looks: theme and brightness, layout, spread, margins, and the zoom of this book.
 struct NovelPDFSettingsSheet: View {
+    @Environment(\.palette) private var palette
     let model: NovelPDFReaderModel
     @Environment(\.dismiss) private var dismiss
 
@@ -233,7 +235,7 @@ struct NovelPDFSettingsSheet: View {
                 }
             }
         }
-        .tint(Color.novelsAccent)
+        .tint(palette.primary)
         .presentationDetents([.medium, .large])
     }
 
@@ -254,7 +256,7 @@ struct NovelPDFSettingsSheet: View {
                     .overlay(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .strokeBorder(
-                                selected ? Color.novelsAccent : Color.primary.opacity(0.2),
+                                selected ? palette.primary : Color.primary.opacity(0.2),
                                 lineWidth: selected ? 3 : 1
                             )
                     )

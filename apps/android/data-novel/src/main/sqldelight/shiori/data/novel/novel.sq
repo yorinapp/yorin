@@ -123,7 +123,8 @@ SELECT n.*,
     (SELECT COUNT(*) FROM novel_chapter c WHERE c.novel_id = n._id AND c.read = 0 AND c.date_fetch > 0
         AND c.date_fetch > MAX(n.date_added, COALESCE((SELECT MAX(h.last_read) FROM novel_history h
             JOIN novel_chapter x ON x._id = h.chapter_id WHERE x.novel_id = n._id), 0))
-    ) AS new_chapters
+    ) AS new_chapters,
+    COALESCE((SELECT p.pinned_at FROM novel_pin p WHERE p.novel_id = n._id), 0) AS pinned_at
 FROM novel n
 WHERE n.favorite = 1 AND (:allKinds OR n.kind IN :kinds)
 ORDER BY n.title COLLATE NOCASE;

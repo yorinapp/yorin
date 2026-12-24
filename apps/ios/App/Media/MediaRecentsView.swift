@@ -22,6 +22,8 @@ struct MediaRecentsView: View {
     @State private var history: [MediaHistoryItem] = []
     @State private var updates: [MediaUpdateItem] = []
     @State private var upcoming: [MediaAiring] = []
+    @State private var recentlyAdded: [RecentlyAddedEntry] = []
+    @AppStorage(RecentsOptionKeys.showRecentlyAdded) private var showRecentlyAdded = false
     @State private var updatesLoaded = false
     @State private var loaded = false
     @State private var playback: PresentedPlayback?
@@ -42,6 +44,7 @@ struct MediaRecentsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
+                if showRecentlyAdded { RecentlyAddedRow(entries: recentlyAdded) { RecentlyAddedSeeAll.media(mode) } }
                 Picker("Page", selection: $page) {
                     ForEach(Page.allCases) { Text($0.rawValue).tag($0) }
                 }
@@ -110,6 +113,7 @@ struct MediaRecentsView: View {
 
     private func load() async {
         history = await (try? app.database.recentMediaHistory(limit: 100, kinds: mode.kinds)) ?? []
+        recentlyAdded = await RecentlyAddedLoader.media(app: app, mode: mode)
         loaded = true
         if page == .updates {
             await loadUpdates()

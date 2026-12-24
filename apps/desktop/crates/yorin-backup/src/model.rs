@@ -121,7 +121,7 @@ impl Backup {
             w.bytes(top::ANIME, &entry.encode());
         }
         for category in &self.anime_categories {
-            w.bytes(top::ANIME_CATEGORIES, &category.encode(true));
+            w.bytes(top::ANIME_CATEGORIES, &category.encode_with(true, true));
         }
         for source in &self.anime_sources {
             w.message(top::ANIME_SOURCES, |m| {
@@ -193,6 +193,8 @@ pub struct BackupManga {
     pub history: Vec<BackupHistory>,
     pub update_strategy: i64,
     pub excluded_scanlators: Vec<String>,
+    /// Ours (7700): when the manga was pinned to the top of the library (ms); 0 = not pinned, not written.
+    pub pinned_at: i64,
 }
 
 impl BackupManga {
@@ -217,6 +219,7 @@ impl BackupManga {
             history: Vec::new(),
             update_strategy: 0,
             excluded_scanlators: Vec::new(),
+            pinned_at: 0,
         }
     }
 
@@ -247,6 +250,7 @@ impl BackupManga {
                 104 => m.history.push(BackupHistory::decode(v.data(), 1, 2, 3)?),
                 105 => m.update_strategy = v.int64(),
                 108 => m.excluded_scanlators.push(v.string()),
+                7700 => m.pinned_at = v.int64(),
                 _ => {}
             }
             Ok(())
@@ -291,6 +295,10 @@ impl BackupManga {
         w.int(105, self.update_strategy, false);
         for scanlator in &self.excluded_scanlators {
             w.string(108, scanlator, true);
+        }
+        // Not written when unpinned, so an unpinned manga keeps its pre-pin bytes.
+        if self.pinned_at > 0 {
+            w.int(7700, self.pinned_at, true);
         }
         w.data
     }
@@ -367,6 +375,9 @@ pub struct BackupCategory {
     pub order: i64,
     pub flags: i64,
     pub id: i64,
+    /// Ours (7700): the library a media category belongs to, `anime` or `movies`; `None` = shared. Written only for
+    /// media categories (top-level 502), so manga and novel categories never carry it.
+    pub section: Option<String>,
 }
 
 impl BackupCategory {
@@ -386,6 +397,7 @@ impl BackupCategory {
                 2 => c.order = v.int64(),
                 3 => c.id = v.int64(),
                 100 => c.flags = v.int64(),
+                7700 => c.section = Some(v.string()),
                 _ => {}
             }
             Ok(())
@@ -394,6 +406,11 @@ impl BackupCategory {
     }
 
     pub(crate) fn encode(&self, include_id: bool) -> Vec<u8> {
+        self.encode_with(include_id, false)
+    }
+
+    /// `include_section` only for media categories (top-level 502); an unknown section is not written.
+    pub(crate) fn encode_with(&self, include_id: bool, include_section: bool) -> Vec<u8> {
         let mut w = Writer::new();
         w.string(1, &self.name, true);
         w.int(2, self.order, false);
@@ -401,6 +418,11 @@ impl BackupCategory {
             w.int(3, self.id, false);
         }
         w.int(100, self.flags, false);
+        if include_section {
+            if let Some(section) = yorin_db::library_pins::section(self.section.as_deref()) {
+                w.string(7700, section, true);
+            }
+        }
         w.data
     }
 }
@@ -591,6 +613,8 @@ pub struct BackupAnime {
     pub external_ids: Vec<BackupExternalId>,
     pub year: Option<i64>,
     pub stremio_ref: Option<BackupStremioRef>,
+    /// Ours (7704): when the entry was pinned to the top of the library (ms); 0 = not pinned, not written.
+    pub pinned_at: i64,
 }
 
 impl BackupAnime {
@@ -628,6 +652,7 @@ impl BackupAnime {
             external_ids: Vec::new(),
             year: None,
             stremio_ref: None,
+            pinned_at: 0,
         }
     }
 
@@ -667,6 +692,7 @@ impl BackupAnime {
                 7701 => a.external_ids.push(BackupExternalId::decode(v.data())?),
                 7702 => a.year = Some(v.int64()),
                 7703 => a.stremio_ref = Some(BackupStremioRef::decode(v.data())?),
+                7704 => a.pinned_at = v.int64(),
                 _ => {}
             }
             Ok(())
@@ -730,6 +756,9 @@ impl BackupAnime {
         }
         if let Some(stremio) = &self.stremio_ref {
             w.bytes(7703, &stremio.encode());
+        }
+        if self.pinned_at > 0 {
+            w.int(7704, self.pinned_at, true);
         }
         w.data
     }

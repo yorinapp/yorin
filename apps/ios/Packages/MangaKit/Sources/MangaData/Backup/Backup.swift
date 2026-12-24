@@ -177,7 +177,7 @@ enum BackupTopLevel {
     }
 
     static func animeCategory(_ category: BackupCategory) -> Data {
-        field { $0.bytes(Field.animeCategories, category.protobuf(includeID: true)) }
+        field { $0.bytes(Field.animeCategories, category.protobuf(includeID: true, includeSection: true)) }
     }
 
     static func animeSource(_ source: BackupAnimeSource) -> Data {

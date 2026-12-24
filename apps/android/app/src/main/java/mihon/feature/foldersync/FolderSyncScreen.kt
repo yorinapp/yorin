@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,6 +44,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.GroupedDivider
 import tachiyomi.presentation.core.components.GroupedRow
 import tachiyomi.presentation.core.components.GroupedSwitchRow
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
@@ -164,6 +164,7 @@ object FolderSyncScreen : Screen() {
 
         forgetting?.let { device ->
             AlertDialog(
+                isDestructive = true,
                 onDismissRequest = { forgetting = null },
                 title = { Text(stringResource(MR.strings.folder_sync_forget_title, device.name)) },
                 text = { Text(stringResource(MR.strings.folder_sync_forget_message)) },

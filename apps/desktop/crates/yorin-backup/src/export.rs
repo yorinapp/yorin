@@ -73,6 +73,7 @@ pub(crate) fn build(conn: &Connection, options: &ExportOptions, context: &Export
                     order: r.get(2)?,
                     flags: r.get(3)?,
                     id: 0,
+                    section: None,
                 },
             ))
         })?;
@@ -87,7 +88,7 @@ pub(crate) fn build(conn: &Connection, options: &ExportOptions, context: &Export
     {
         let mut stmt = conn.prepare(
             "SELECT _id, source, url, title, artist, author, description, genre, status, thumbnail_url, date_added, \
-             favorite, chapter_flags, filtered_scanlators, viewer, update_strategy \
+             favorite, chapter_flags, filtered_scanlators, viewer, update_strategy, pinned_at \
              FROM mangas WHERE favorite = 1 ORDER BY _id",
         )?;
         let mut rows = stmt.query([])?;
@@ -109,6 +110,7 @@ pub(crate) fn build(conn: &Connection, options: &ExportOptions, context: &Export
                 .collect();
             entry.viewer_flags = Some(r.get(14)?);
             entry.update_strategy = r.get(15)?;
+            entry.pinned_at = yorin_db::library_pins::pinned_at(r.get(16)?);
             add_manga_children(conn, &mut entry, manga_id, &order_by_id, options)?;
             source_ids.push(entry.source);
             backup.manga.push(entry);
@@ -215,13 +217,14 @@ fn add_media(
     context: &ExportContext,
 ) -> Result<(), Error> {
     let categories: Vec<BackupCategory> = {
-        let mut stmt = conn.prepare("SELECT _id, name, sort, flags FROM media_category ORDER BY sort, _id")?;
+        let mut stmt = conn.prepare("SELECT _id, name, sort, flags, section FROM media_category ORDER BY sort, _id")?;
         let rows = stmt.query_map([], |r| {
             Ok(BackupCategory {
                 id: r.get(0)?,
                 name: r.get(1)?,
                 order: r.get(2)?,
                 flags: r.get(3)?,
+                section: yorin_db::library_pins::section(r.get::<_, Option<String>>(4)?.as_deref()).map(str::to_string),
             })
         })?;
         rows.collect::<Result<_, _>>()?
@@ -239,7 +242,7 @@ fn add_media(
         let mut stmt = conn.prepare(
             "SELECT _id, kind, source_id, url, title, description, genre, status, thumbnail_url, background_url, \
              year, favorite, date_added, episode_flags, viewer_flags, update_strategy, parent_id, season_number, \
-             fetch_type FROM media WHERE favorite = 1 ORDER BY _id",
+             fetch_type, pinned_at FROM media WHERE favorite = 1 ORDER BY _id",
         )?;
         let mut rows = stmt.query([])?;
         while let Some(r) = rows.next()? {
@@ -261,6 +264,7 @@ fn add_media(
             entry.parent_id = r.get(16)?;
             entry.season_number = r.get(17)?;
             entry.fetch_type = r.get(18)?;
+            entry.pinned_at = yorin_db::library_pins::pinned_at(r.get(19)?);
             entry.id = Some(media_id);
             entry.stremio_ref = stremio_ref(entry.source, &entry.url);
             add_media_children(conn, &mut entry, media_id, &order_by_id, options)?;

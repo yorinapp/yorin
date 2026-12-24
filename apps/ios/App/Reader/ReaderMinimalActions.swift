@@ -203,3 +203,29 @@ extension ReaderView {
         Task { await model.open(target, app: app) }
     }
 }
+
+extension ReaderView {
+    /// Translate chapter, as the regular bar's: opens the sheet, or once on, the same menu (original or
+    /// translated, retranslate, settings, stop). On is the accent colour; the banner shows working and failed.
+    @ViewBuilder var minimalTranslateButton: some View {
+        let translation = model.translation
+        if translation.enabled {
+            Menu {
+                translateMenuItems
+            } label: {
+                MinimalButtonFace(
+                    systemImage: "character.bubble.fill",
+                    highlighted: translation.showTranslated
+                )
+                .anchorPreference(key: ReaderTipAnchorKey.self, value: .bounds) { $0 }
+            }
+            .accessibilityLabel("Translate")
+            .accessibilityValue(translation.showTranslated ? "Translated" : "Original")
+            .accessibilityIdentifier("reader.translate")
+        } else {
+            MinimalButton(systemImage: "character.bubble", label: "Translate") { translation.openSheet = true }
+                .anchorPreference(key: ReaderTipAnchorKey.self, value: .bounds) { $0 }
+                .accessibilityIdentifier("reader.translate")
+        }
+    }
+}

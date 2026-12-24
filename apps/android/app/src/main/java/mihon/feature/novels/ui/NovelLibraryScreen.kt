@@ -14,11 +14,8 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,7 +33,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import eu.kanade.presentation.browse.components.iosChipColors
 import eu.kanade.presentation.components.AdaptiveSheet
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
@@ -52,6 +48,9 @@ import mihon.feature.novels.NovelLibrarySort
 import mihon.feature.novels.NovelPageState
 import mihon.feature.sources.SourceKind
 import mihon.feature.sources.SourcesScreen
+import mihon.feature.updateerrors.UpdateErrorsScreen
+import mihon.feature.updateerrors.rememberUpdateErrorCount
+import mihon.feature.updateerrors.updateErrorsActionTitle
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Add
 import mihon.icons.materialsymbols.rounded.Autorenew
@@ -59,16 +58,21 @@ import mihon.icons.materialsymbols.rounded.Book
 import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.rounded.Folder
+import mihon.icons.materialsymbols.rounded.Keep
 import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.Sync
 import mihon.icons.materialsymbols.rounded.Tune
+import mihon.icons.materialsymbols.roundedfilled.Keep
+import mihon.icons.materialsymbols.roundedfilled.Warning
 import shiori.domain.novel.model.LibraryNovel
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.FilterPill
 import tachiyomi.presentation.core.components.GroupedDivider
 import tachiyomi.presentation.core.components.GroupedRow
 import tachiyomi.presentation.core.components.GroupedSwitchRow
+import tachiyomi.presentation.core.components.SnackbarHost
 import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
@@ -177,6 +181,11 @@ fun NovelLibraryScreen() {
                                 },
                             ),
                             AppBar.OverflowAction(
+                                title = updateErrorsActionTitle(rememberUpdateErrorCount()),
+                                icon = MaterialSymbols.RoundedFilled.Warning,
+                                onClick = { navigator.push(UpdateErrorsScreen()) },
+                            ),
+                            AppBar.OverflowAction(
                                 title = stringResource(MR.strings.manage_sources),
                                 onClick = { navigator.push(SourcesScreen(SourceKind.NOVELS)) },
                             ),
@@ -248,6 +257,7 @@ fun NovelLibraryScreen() {
                             badgeDescription = badgeText,
                             caption = NovelPageState.storedFormat(item.novel)?.uppercase() ?: item.novel.kind.label(),
                             onLongClick = { menuFor = item },
+                            pinned = item.pinnedAt > 0,
                         )
                     }
                 }
@@ -268,6 +278,17 @@ fun NovelLibraryScreen() {
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 )
                 GroupedSection {
+                    val pinned = item.pinnedAt > 0
+                    GroupedRow(
+                        title = stringResource(if (pinned) MR.strings.action_unpin else MR.strings.action_pin_to_top),
+                        icon = if (pinned) MaterialSymbols.RoundedFilled.Keep else MaterialSymbols.Rounded.Keep,
+                        chevron = false,
+                        onClick = {
+                            viewModel.togglePin(item)
+                            menuFor = null
+                        },
+                    )
+                    GroupedDivider()
                     GroupedRow(
                         title = stringResource(MR.strings.action_remove),
                         icon = MaterialSymbols.Rounded.Delete,
@@ -296,13 +317,10 @@ private fun FilterChips(state: NovelLibraryViewModel.State, viewModel: NovelLibr
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             NovelLibraryFilter.entries.forEach { filter ->
-                FilterChip(
+                FilterPill(
                     selected = filter in state.filters,
                     onClick = { viewModel.toggleFilter(filter) },
                     label = { Text(filter.label()) },
-                    shape = CircleShape,
-                    border = null,
-                    colors = iosChipColors(),
                 )
             }
         }
@@ -313,22 +331,16 @@ private fun FilterChips(state: NovelLibraryViewModel.State, viewModel: NovelLibr
                 ).horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                FilterChip(
+                FilterPill(
                     selected = state.categoryId == null,
                     onClick = { viewModel.selectCategory(null) },
                     label = { Text(stringResource(MR.strings.all)) },
-                    shape = CircleShape,
-                    border = null,
-                    colors = iosChipColors(),
                 )
                 state.categories.forEach { category ->
-                    FilterChip(
+                    FilterPill(
                         selected = state.categoryId == category.id,
                         onClick = { viewModel.selectCategory(category.id) },
                         label = { Text(category.name) },
-                        shape = CircleShape,
-                        border = null,
-                        colors = iosChipColors(),
                     )
                 }
             }

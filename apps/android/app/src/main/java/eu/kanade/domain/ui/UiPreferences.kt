@@ -33,6 +33,9 @@ class UiPreferences(
 
     val themeDarkAmoled: Preference<Boolean> = preferenceStore.getBoolean("pref_theme_dark_amoled_key", false)
 
+    /** The "Recently added" row on top of Recents; off until the Recents menu turns it on. */
+    val showRecentlyAdded: Preference<Boolean> = preferenceStore.getBoolean("show_recently_added", false)
+
     val relativeTime: Preference<Boolean> = preferenceStore.getBoolean("relative_time_v2", true)
 
     val dateFormat: Preference<String> = preferenceStore.getString("app_date_format", "")

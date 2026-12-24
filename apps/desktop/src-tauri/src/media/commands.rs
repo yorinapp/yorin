@@ -124,7 +124,7 @@ fn proxied_cast(cast: Vec<CastMember>) -> Vec<CastMember> {
         .collect()
 }
 
-pub(super) fn img_of(u: Option<&str>) -> Option<String> {
+pub(crate) fn img_of(u: Option<&str>) -> Option<String> {
     img(u)
 }
 
@@ -4877,6 +4877,41 @@ async fn session_subtitle(
     let token = proxy.register_dir(dir);
     Ok(SubtitleOption {
         id: format!("c{n}"),
+        label,
+        lang,
+        url: proxy.file_url(&token, &file, Some("vtt")),
+        format: "vtt".into(),
+        is_default: false,
+    })
+}
+
+/// Writes (or rewrites) a subtitle file `<stem>.<ext>` of the session and lists it like `session_subtitle` does:
+/// translated subtitles use it to put their file in and to refresh it as more cues are ready.
+pub(crate) async fn put_session_subtitle(
+    state: &MediaState,
+    session_id: &str,
+    stem: &str,
+    ext: &str,
+    text: &str,
+    label: String,
+    lang: Option<String>,
+) -> Result<SubtitleOption, AppError> {
+    if !state
+        .sessions
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .contains_key(session_id)
+    {
+        return Err(AppError::NotFound("This playback session ended".into()));
+    }
+    let dir = custom_subtitle_dir(state, session_id);
+    tokio::fs::create_dir_all(&dir).await?;
+    let file = format!("{stem}.{ext}");
+    tokio::fs::write(dir.join(&file), text.as_bytes()).await?;
+    let proxy = state.proxy().await?;
+    let token = proxy.register_dir(dir);
+    Ok(SubtitleOption {
+        id: format!("t-{stem}"),
         label,
         lang,
         url: proxy.file_url(&token, &file, Some("vtt")),

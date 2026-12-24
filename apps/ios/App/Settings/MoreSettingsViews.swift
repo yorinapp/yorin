@@ -119,6 +119,16 @@ struct BrowseSettingsView: View {
     @AppStorage(BrowseSourcesKeys.getMore) private var getMore = true
     @AppStorage(BrowseSourcesKeys.everyTypeAsTabs) private var everyTypeAsTabs = false
 
+    /// The hidden sources of every kind (manga, media, novel) and hidden add-ons, by the key Browse hides them by.
+    private var hiddenSources: [(key: String, name: String)] {
+        var seen = Set<String>()
+        var all: [(key: String, name: String)] = app.sources.map { (String($0.id), $0.displayName) }
+        all += (app.media.sources(for: .anime) + app.media.sources(for: .moviesTV)).map { (String($0.id), $0.name) }
+        all += app.media.stremio.addons.map { ($0.key, $0.name) }
+        all += app.novels.installed.map { (String($0.id), $0.name) }
+        return all.filter { preferences.hiddenSources.contains($0.key) && seen.insert($0.key).inserted }
+    }
+
     var body: some View {
         @Bindable var preferences = preferences
         Form {
@@ -132,15 +142,15 @@ struct BrowseSettingsView: View {
             }
             .themedRows()
             Section("Hidden sources") {
-                let hidden = app.sources.filter { preferences.hiddenSources.contains(String($0.id)) }
+                let hidden = hiddenSources
                 if hidden.isEmpty {
                     Text("None").foregroundStyle(.secondary)
                 }
-                ForEach(hidden, id: \.id) { source in
+                ForEach(hidden, id: \.key) { source in
                     HStack {
-                        Text(source.displayName)
+                        Text(source.name)
                         Spacer()
-                        Button("Show") { preferences.hiddenSources.remove(String(source.id)) }
+                        Button("Show") { preferences.setHidden(false, key: source.key) }
                             .buttonStyle(.borderless)
                     }
                 }

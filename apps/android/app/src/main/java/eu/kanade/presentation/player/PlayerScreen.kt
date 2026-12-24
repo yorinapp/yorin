@@ -72,6 +72,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -86,8 +87,10 @@ import eu.kanade.tachiyomi.ui.player.PlayerPreferences
 import eu.kanade.tachiyomi.ui.player.PlayerViewModel
 import eu.kanade.tachiyomi.ui.player.PlayingFrom
 import eu.kanade.tachiyomi.ui.player.SubtitleStyle
+import eu.kanade.tachiyomi.ui.player.SubtitleTranslationState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import mihon.app.di.appGraph
 import mihon.feature.media.core.StreamKind
 import mihon.feature.media.torrent.TorrentWarningDialog
 import mihon.feature.media.ui.detail.StreamGroups
@@ -167,6 +170,9 @@ fun PlayerScreen(
             openSubtitleCatRelease = viewModel::openSubtitleCatRelease,
             setAllSubtitleLanguages = viewModel::setAllSubtitleLanguages,
             loadSubtitleFile = subtitleFile,
+            translateSubtitle = if (viewModel.canTranslate) viewModel::translateSubtitle else null,
+            cancelTranslation = viewModel::cancelTranslation,
+            retryTranslation = viewModel::retryTranslation,
             playEpisode = viewModel::playEpisode,
             switchSource = viewModel::switchSource,
             setSleepMinutes = viewModel::setSleepMinutes,
@@ -223,7 +229,7 @@ fun PlayerScreen(
                             }
                         }
                     }
-                    SidePanel(visible = sheet != null, onDismiss = { sheet = null }) {
+                    SidePanel(visible = sheet != null, onDismiss = { sheet = null }, page = sheet) {
                         sheet?.let { PlayerSheetContent(it, state, preferences, actions) }
                     }
                 }
@@ -240,7 +246,7 @@ fun PlayerScreen(
                         sheetOpen = sheet != null,
                         onOpenTitle = onOpenTitle,
                     ) { sheet = it }
-                    SidePanel(visible = sheet != null, onDismiss = { sheet = null }) {
+                    SidePanel(visible = sheet != null, onDismiss = { sheet = null }, page = sheet) {
                         sheet?.let { PlayerSheetContent(it, state, preferences, actions) }
                     }
                 }
@@ -292,7 +298,7 @@ private enum class VideoMode { PORTRAIT, FULLSCREEN, WIDE, PIP }
 
 /** iOS `PlayerSidePanel`: dark glass on the right, over the video, with a light scrim that closes it. */
 @Composable
-private fun SidePanel(visible: Boolean, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+private fun SidePanel(visible: Boolean, onDismiss: () -> Unit, page: Any?, content: @Composable () -> Unit) {
     AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
         Box(
             Modifier
@@ -326,7 +332,8 @@ private fun SidePanel(visible: Boolean, onDismiss: () -> Unit, content: @Composa
                 val isTv = LocalIsTv.current
                 val panelFocus = remember { FocusRequester() }
                 if (isTv) {
-                    LaunchedEffect(Unit) {
+                    // Again when the panel switches page (Audio & Subs to Translate): the focused row is gone.
+                    LaunchedEffect(page) {
                         withFrameNanos {}
                         runCatching { panelFocus.requestFocus() }
                     }
@@ -691,6 +698,7 @@ private fun VideoArea(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             PlayerToastView(state.toast, onUndo = viewModel::undoSkip)
+            TranslationBannerHost(state.subtitleTranslation, viewModel)
             PlayerNoticeView(notice, viewModel::noticeAction, viewModel::dismissNotice)
         }
 
@@ -996,4 +1004,21 @@ private fun PlayPauseFlash(tick: Int, playing: Boolean, modifier: Modifier = Mod
             modifier = Modifier.size(52.dp),
         )
     }
+}
+
+@Composable
+private fun TranslationBannerHost(translation: SubtitleTranslationState, viewModel: PlayerViewModel) {
+    if (!translation.running && translation.failure == null) return
+    val service = LocalContext.current.appGraph.translationService
+    val last = viewModel.lastTranslationConfig ?: return
+    TranslationBanner(
+        translation = translation,
+        currentMode = last.mode,
+        readyModes = listOf("online", "device", "key").filter { service.ready(it) },
+        onRetry = { viewModel.retryTranslation() },
+        onTryMode = {
+            viewModel.retryTranslation(service.config(mode = it, source = last.source, target = last.target))
+        },
+        onStop = viewModel::cancelTranslation,
+    )
 }

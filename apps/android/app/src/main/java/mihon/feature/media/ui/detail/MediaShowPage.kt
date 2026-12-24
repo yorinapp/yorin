@@ -175,7 +175,8 @@ fun ShowScaffold(
             }
         }
         AppBar(
-            titleContent = { AppBarTitle(title, modifier = Modifier.alpha(titleAlpha)) },
+            startTitle = true,
+            titleContent = { AppBarTitle(title, modifier = Modifier.alpha(titleAlpha), centered = false) },
             modifier = Modifier.onSizeChanged { barHeightPx = it.height },
             backgroundColor = barColor.copy(alpha = barAlpha),
             navigateUp = onBack,

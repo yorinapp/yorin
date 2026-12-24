@@ -1,4 +1,4 @@
-// swiftlint:disable large_tuple type_body_length function_body_length file_length
+// swiftlint:disable type_body_length function_body_length file_length
 import MangaData
 import NovelCore
 import SwiftUI
@@ -136,7 +136,7 @@ struct NovelDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let novel = model.novel {
-                TitleTopRight(layout: titleLayout.value, showShare: true, accent: Color.novelsAccentText) {
+                TitleTopRight(layout: titleLayout.value, showShare: true) {
                     shareLink(novel) { Image(systemName: "square.and.arrow.up") }
                 } more: {
                     moreMenu(novel)
@@ -425,7 +425,7 @@ struct NovelDetailView: View {
                                         .font(.caption)
                                         .padding(.horizontal, 10)
                                         .padding(.vertical, 5)
-                                        .background(Color.novelsAccent.opacity(0.14), in: Capsule())
+                                        .background(palette.primary.opacity(0.14), in: Capsule())
                                 }
                             }
                         }
@@ -610,7 +610,7 @@ struct NovelDetailView: View {
                 case .share: AnyView(shareCard(novel))
                 case .download where canDownload:
                     AnyView(Menu { downloadButtons } label: {
-                        ActionLabel(title: "Download", filled: false, accent: Self.accent) {
+                        ActionLabel(title: "Download", filled: false) {
                             Image(systemName: "arrow.down.circle").font(.title3)
                         }
                     }
@@ -624,12 +624,6 @@ struct NovelDetailView: View {
     }
 
     /// The novel's own page on its site (the plugin's `resolveUrl(path, true)`), not the source's home page.
-    private static let accent: (fill: Color, onFill: Color, text: Color)? = (
-        Color.novelsAccent,
-        Color.novelsOnAccent,
-        Color.novelsAccentText
-    )
-
     private func openNovelPage(_ novel: NovelRecord) {
         Task {
             if let url = await app.novels.novelPageURL(novel) {
@@ -642,7 +636,7 @@ struct NovelDetailView: View {
         Button {
             openNovelPage(novel)
         } label: {
-            ActionLabel(title: "WebView", filled: false, accent: Self.accent) {
+            ActionLabel(title: "WebView", filled: false) {
                 Image(systemName: "globe").font(.title3)
             }
         }
@@ -653,7 +647,7 @@ struct NovelDetailView: View {
 
     private func shareCard(_ novel: NovelRecord) -> some View {
         shareLink(novel) {
-            ActionLabel(title: "Share", filled: false, accent: Self.accent) {
+            ActionLabel(title: "Share", filled: false) {
                 Image(systemName: "square.and.arrow.up").font(.title3)
             }
         }
@@ -683,8 +677,7 @@ struct NovelDetailView: View {
         } label: {
             ActionLabel(
                 title: trackedBy.isEmpty ? "Tracking" : "Tracked",
-                filled: !trackedBy.isEmpty,
-                accent: Self.accent
+                filled: !trackedBy.isEmpty
             ) {
                 if let tracker = trackedBy.first {
                     TrackerLogo(tracker: tracker, size: 24)
@@ -707,8 +700,8 @@ struct NovelDetailView: View {
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(Color.novelsAccent, in: Capsule())
-                .foregroundStyle(Color.novelsOnAccent)
+                .background(palette.primary, in: Capsule())
+                .foregroundStyle(palette.onPrimary)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("novel-primary-button")
@@ -734,8 +727,8 @@ struct NovelDetailView: View {
                 .lineLimit(1)
                 .padding(.horizontal, wide ? 22 : 0)
                 .frame(maxWidth: wide ? nil : .infinity, minHeight: 54)
-                .background(Color.novelsAccent, in: Capsule())
-                .foregroundStyle(Color.novelsOnAccent)
+                .background(palette.primary, in: Capsule())
+                .foregroundStyle(palette.onPrimary)
         }
         .buttonStyle(.plain)
         .disabled(!primaryEnabled)
@@ -805,7 +798,7 @@ struct NovelDetailView: View {
             }
             Button("New category…", systemImage: "plus") { newCategory = true }
         } label: {
-            ActionLabel(title: libraryLabel(novel), filled: novel.favorite, accent: Self.accent) {
+            ActionLabel(title: libraryLabel(novel), filled: novel.favorite) {
                 Image(systemName: novel.favorite ? "heart.fill" : "heart").font(.title3)
             }
         }
@@ -825,7 +818,7 @@ struct NovelDetailView: View {
                             Text(category.name).foregroundStyle(.primary)
                             Spacer()
                             if let id = category.id, model.categoryIDs.contains(id) {
-                                Image(systemName: "checkmark").foregroundStyle(Color.novelsAccent)
+                                Image(systemName: "checkmark").foregroundStyle(palette.primary)
                             }
                         }
                         .frame(minHeight: 44)
@@ -898,8 +891,12 @@ struct NovelDetailView: View {
     /// The bar actions this book can show: WebView needs a web page, Download its chapter list.
     private func barAvailable(_ novel: NovelRecord) -> Set<TitleAction> {
         var available = Set(TitleAction.available(for: .books))
-        if !canOpenWebPage(novel) { available.remove(.webView) }
-        if !canDownload { available.remove(.download) }
+        if !canOpenWebPage(novel) {
+            available.remove(.webView)
+        }
+        if !canDownload {
+            available.remove(.download)
+        }
         return available
     }
 

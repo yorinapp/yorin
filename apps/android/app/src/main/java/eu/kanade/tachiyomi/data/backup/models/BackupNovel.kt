@@ -35,6 +35,8 @@ class BackupNovel(
     @ProtoNumber(F.NOVEL_EXTERNAL_IDS) var externalIds: List<BackupExternalId> = emptyList(),
     @ProtoNumber(F.NOVEL_VIEWER_FLAGS) var viewerFlags: Int = 0,
     @ProtoNumber(F.NOVEL_ANNOTATIONS) var annotations: List<BackupNovelAnnotation> = emptyList(),
+    /** When the novel was pinned to the top of the library (ms); 0 = not pinned, not written. */
+    @ProtoNumber(F.NOVEL_PINNED_AT) var pinnedAt: Long = 0,
 )
 
 /**

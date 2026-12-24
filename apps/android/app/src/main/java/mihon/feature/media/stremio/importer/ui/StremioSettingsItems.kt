@@ -1,6 +1,5 @@
 package mihon.feature.media.stremio.importer.ui
 
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -19,6 +18,7 @@ import eu.kanade.presentation.more.settings.Preference
 import mihon.app.di.appGraph
 import mihon.feature.media.stremio.importer.StremioImporter
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.LocalIsTv
 import java.text.DateFormat
@@ -54,6 +54,7 @@ fun stremioImportPreferences(): List<Preference.PreferenceItem.TextPreference> {
 
     if (confirming) {
         AlertDialog(
+            isDestructive = true,
             onDismissRequest = { confirming = false },
             title = { Text(stringResource(MR.strings.stremio_disconnect_title)) },
             text = { Text(stringResource(MR.strings.stremio_disconnect_message)) },

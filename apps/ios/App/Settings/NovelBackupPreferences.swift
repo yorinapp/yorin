@@ -10,7 +10,7 @@ enum NovelBackupPreferences {
     @MainActor
     static func options(app: AppModel, defaults: UserDefaults = .standard) -> MediaBackupOptions {
         MediaBackupOptions(
-            settings: NovelReaderSettingsStore.backupSettings(),
+            settings: NovelReaderSettingsStore.backupSettings() + TranslationPreferences.shared.backupSettings(),
             includeNovels: defaults.object(forKey: includeKey) as? Bool ?? true,
             fullChapterLists: defaults.bool(forKey: fullChaptersKey),
             novelSourceNames: Dictionary(

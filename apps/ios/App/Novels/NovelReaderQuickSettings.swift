@@ -21,6 +21,7 @@ enum NovelQuickTab: String, CaseIterable, Identifiable {
 /// The quick settings over the page: mode, text size, theme and auto-scroll in one glass sheet, with the full
 /// settings a tap away. Everything writes `NovelReaderSettings`, so the page follows as it changes.
 struct NovelReaderQuickSettings: View {
+    @Environment(\.palette) private var palette
     @Bindable var model: NovelReaderModel
     @Binding var tab: NovelQuickTab
     let onAll: () -> Void
@@ -54,7 +55,7 @@ struct NovelReaderQuickSettings: View {
                 }
         )
         .foregroundStyle(.white)
-        .tint(Color.novelsAccent)
+        .tint(palette.primary)
         .environment(\.colorScheme, .dark)
         // A panel over the page: it grows with the text size up to a point, then scrolls.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
@@ -178,7 +179,7 @@ struct NovelReaderQuickSettings: View {
             }
             .frame(width: 50, height: 50)
             .overlay {
-                Circle().strokeBorder(selected ? Color.novelsAccent : .white.opacity(0.18), lineWidth: 2)
+                Circle().strokeBorder(selected ? palette.primary : .white.opacity(0.18), lineWidth: 2)
             }
             .overlay {
                 if selected {
@@ -204,9 +205,9 @@ struct NovelReaderQuickSettings: View {
                 } label: {
                     Image(systemName: model.autoRunning ? "pause.fill" : "play.fill")
                         .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(model.autoRunning ? Color.novelsOnAccent : .white)
+                        .foregroundStyle(model.autoRunning ? palette.onPrimary : .white)
                         .frame(width: 44, height: 44)
-                        .background(model.autoRunning ? Color.novelsAccent : .white.opacity(0.14), in: Circle())
+                        .background(model.autoRunning ? palette.primary : .white.opacity(0.14), in: Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(model.autoRunning ? "Pause auto-scroll" : "Start auto-scroll")
@@ -326,6 +327,7 @@ struct NovelReaderQuickSettings: View {
 
 /// A rounded choice of the quick settings: the accent when chosen.
 struct NovelQuickChip: View {
+    @Environment(\.palette) private var palette
     let title: String
     let isOn: Bool
     let action: () -> Void
@@ -338,8 +340,8 @@ struct NovelQuickChip: View {
                 .minimumScaleFactor(0.8)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 36)
-                .foregroundStyle(isOn ? Color.novelsOnAccent : .white)
-                .background(isOn ? Color.novelsAccent : .white.opacity(0.14), in: Capsule())
+                .foregroundStyle(isOn ? palette.onPrimary : .white)
+                .background(isOn ? palette.primary : .white.opacity(0.14), in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)

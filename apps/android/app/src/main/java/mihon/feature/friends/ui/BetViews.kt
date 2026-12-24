@@ -1,7 +1,6 @@
 package mihon.feature.friends.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -14,7 +13,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +33,7 @@ import eu.kanade.presentation.components.AdaptiveSheet
 import mihon.feature.friends.domain.Bets
 import mihon.feature.friends.domain.SettledBet
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.FilterPill
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -155,7 +154,7 @@ fun StakeSheet(card: ChallengeCard, onDismissRequest: () -> Unit, onConfirm: (In
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Bets.STAKES.forEach { value ->
-                    FilterChip(
+                    FilterPill(
                         selected = value == stake,
                         onClick = { stake = value },
                         label = { Text(value.toString()) },

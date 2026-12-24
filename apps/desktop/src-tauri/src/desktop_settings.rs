@@ -655,6 +655,7 @@ pub fn backup_settings<R: Runtime>(app: &AppHandle<R>) -> Vec<yorin_backup::Back
         .map(|(k, v)| yorin_backup::BackupSetting::new(k, yorin_backup::SettingValue::String(v)))
         .collect();
     out.extend(novels_export(&settings));
+    out.extend(crate::translation::backup_settings(app));
     out
 }
 

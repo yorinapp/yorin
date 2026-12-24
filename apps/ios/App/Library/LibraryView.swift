@@ -139,6 +139,7 @@ struct LibraryView: View {
                 }
             }
             .motionAnimation(value: app.updater.progress == nil)
+            .updateErrorsBanner()
             .toolbar { toolbar }
         #if DEBUG
             .libraryTrackingDebugOpen()
@@ -347,6 +348,10 @@ struct LibraryView: View {
 
     @ViewBuilder
     private func contextMenu(_ item: LibraryManga) -> some View {
+        let pinned = item.pinnedAt > 0
+        Button(PinAction.title(allPinned: pinned), systemImage: PinAction.systemImage(allPinned: pinned)) {
+            app.setPinned(.manga, ids: [item.id], pinned: !pinned)
+        }
         Button("Select", systemImage: "checkmark.circle") {
             withAnimation(.snappy) {
                 selecting = true
@@ -478,6 +483,16 @@ struct LibraryView: View {
                     Button("Move", systemImage: "folder") { showingMove = true }
                         .disabled(model.categories.isEmpty || selection.isEmpty)
                     Spacer()
+                    let allPinned = PinAction
+                        .allPinned(model.items.filter { selection.contains($0.id) }.map(\.pinnedAt))
+                    Button(
+                        PinAction.title(allPinned: allPinned),
+                        systemImage: PinAction.systemImage(allPinned: allPinned)
+                    ) {
+                        app.setPinned(.manga, ids: Array(selection), pinned: !allPinned)
+                        endSelection()
+                    }
+                    Spacer()
                     Button("Mark read", systemImage: "eye") { Task { await markSelection(read: true) } }
                     Spacer()
                     Button("Mark unread", systemImage: "eye.slash") { Task { await markSelection(read: false) } }
@@ -572,7 +587,8 @@ extension LibraryView {
             downloadedMark: preferences.downloadBadge && model.context.downloadedIDs.contains(item.id),
             local: item.manga.source == LocalSource.sourceID,
             status: status?.isShownOnCovers == true ? status : nil,
-            stalled: insights.activeStalledDays.map { LibraryLogic.isStalled(item, days: $0, now: .now) } ?? false
+            stalled: insights.activeStalledDays.map { LibraryLogic.isStalled(item, days: $0, now: .now) } ?? false,
+            pinned: item.pinnedAt > 0
         )
     }
 

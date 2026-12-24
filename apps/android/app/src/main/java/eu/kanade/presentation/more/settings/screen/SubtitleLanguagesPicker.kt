@@ -5,9 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,7 +22,9 @@ import eu.kanade.tachiyomi.ui.player.PlayerPreferences
 import mihon.feature.media.core.MediaLanguage
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.IosTextField
 import tachiyomi.presentation.core.components.LabeledCheckbox
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.i18n.stringResource
 
 /** The "Subtitle languages" list: the chosen ones first, then every other language by name, narrowed by a search. */
@@ -67,7 +67,7 @@ fun SubtitleLanguagesPreference(preference: Preference<Set<String>>) {
         title = { Text(stringResource(MR.strings.player_preferred_subtitles)) },
         text = {
             Column {
-                OutlinedTextField(
+                IosTextField(
                     value = query,
                     onValueChange = { query = it },
                     placeholder = { Text(stringResource(MR.strings.action_search)) },

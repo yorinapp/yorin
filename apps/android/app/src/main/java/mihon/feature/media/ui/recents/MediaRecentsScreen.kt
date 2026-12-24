@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +42,8 @@ import eu.kanade.presentation.components.tabRootScrollBehavior
 import eu.kanade.presentation.history.components.HistoryDeleteAllDialog
 import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
+import mihon.feature.library.MediaRecentlyAdded
+import mihon.feature.library.recentlyAddedToggleAction
 import mihon.feature.media.core.AniListAiring
 import mihon.feature.media.ui.MediaMode
 import mihon.feature.media.ui.MediaStill
@@ -60,6 +61,7 @@ import shiori.domain.media.model.Media
 import shiori.domain.media.model.MediaEpisode
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.SegmentedPicker
+import tachiyomi.presentation.core.components.SnackbarHost
 import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
@@ -109,28 +111,30 @@ fun MediaRecentsScreen(mode: MediaMode, updates: Boolean, onSelectSegment: (Int)
                 largeTitle = true,
                 scrollBehavior = scrollBehavior,
                 actions = {
-                    if (!updates && state.items.any { it.media.kind in mode.kinds }) {
-                        AppBarActions(
-                            listOf(
-                                AppBar.Action(
-                                    title = stringResource(MR.strings.pref_clear_history),
-                                    icon = MaterialSymbols.Rounded.DeleteSweep,
-                                    onClick = { clearing = true },
-                                ),
-                            ),
+                    val clear = if (!updates && state.items.any { it.media.kind in mode.kinds }) {
+                        AppBar.Action(
+                            title = stringResource(MR.strings.pref_clear_history),
+                            icon = MaterialSymbols.Rounded.DeleteSweep,
+                            onClick = { clearing = true },
                         )
+                    } else {
+                        null
                     }
+                    AppBarActions(listOfNotNull(clear, recentlyAddedToggleAction()))
                 },
                 bottomContent = {
-                    SegmentedPicker(
-                        options = listOf(
-                            stringResource(MR.strings.history),
-                            stringResource(MR.strings.label_recent_updates),
-                        ),
-                        selectedIndex = if (updates) 1 else 0,
-                        onSelect = onSelectSegment,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
-                    )
+                    Column {
+                        MediaRecentlyAdded(mode)
+                        SegmentedPicker(
+                            options = listOf(
+                                stringResource(MR.strings.history),
+                                stringResource(MR.strings.label_recent_updates),
+                            ),
+                            selectedIndex = if (updates) 1 else 0,
+                            onSelect = onSelectSegment,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
+                        )
+                    }
                 },
             )
         },
@@ -154,13 +158,16 @@ fun MediaRecentsScreen(mode: MediaMode, updates: Boolean, onSelectSegment: (Int)
             indicatorPadding = PaddingValues(top = padding.calculateTopPadding()),
         ) {
             when {
-                updates && groups.isEmpty() && upcoming.isEmpty() -> EmptyScreen(
-                    message = stringResource(MR.strings.media_no_new_episodes),
-                    description = stringResource(MR.strings.media_no_new_episodes_description),
-                    icon = MaterialSymbols.Rounded.NewReleases,
-                    modifier = Modifier.padding(padding),
-                )
+                updates && groups.isEmpty() && upcoming.isEmpty() -> Column(Modifier.padding(padding)) {
+                    EmptyScreen(
+                        message = stringResource(MR.strings.media_no_new_episodes),
+                        description = stringResource(MR.strings.media_no_new_episodes_description),
+                        icon = MaterialSymbols.Rounded.NewReleases,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 updates -> UpdatesList(
+                    mode = mode,
                     groups = groups,
                     upcoming = upcoming,
                     padding = padding,
@@ -176,12 +183,14 @@ fun MediaRecentsScreen(mode: MediaMode, updates: Boolean, onSelectSegment: (Int)
                     onOpen = { media -> navigator.push(MediaDetailScreen(media.sourceId, media.url, media.title)) },
                 )
                 state.loading -> LoadingScreen(Modifier.padding(padding))
-                items.isEmpty() -> EmptyScreen(
-                    message = stringResource(MR.strings.media_history_empty),
-                    description = stringResource(MR.strings.media_history_empty_description),
-                    icon = MaterialSymbols.Rounded.History,
-                    modifier = Modifier.padding(padding),
-                )
+                items.isEmpty() -> Column(Modifier.padding(padding)) {
+                    EmptyScreen(
+                        message = stringResource(MR.strings.media_history_empty),
+                        description = stringResource(MR.strings.media_history_empty_description),
+                        icon = MaterialSymbols.Rounded.History,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
@@ -213,6 +222,7 @@ fun MediaRecentsScreen(mode: MediaMode, updates: Boolean, onSelectSegment: (Int)
 
 @Composable
 private fun UpdatesList(
+    mode: MediaMode,
     groups: List<Pair<UpdateBucket, List<MediaUpdateItem>>>,
     upcoming: List<UpcomingItem>,
     padding: PaddingValues,

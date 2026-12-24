@@ -22,6 +22,7 @@
   import { ago, clock, plural } from '$lib/manga/format';
   import { mangaHref, readerHref, updateJob } from '$lib/manga/stores.svelte';
   import { ui } from '$lib/stores/ui.svelte';
+  import UpdateErrorsBanner from '$lib/updateErrors/UpdateErrorsBanner.svelte';
   import { libraryTitle } from '$lib/tracking/titles';
 
   /** New chapters from your library, grouped by day and (Options) per title, with the library update and its progress. */
@@ -30,7 +31,6 @@
   let more = $state(false);
   let loadingMore = $state(false);
   let error = $state<string | null>(null);
-  let showErrors = $state(false);
 
   async function load() {
     try {
@@ -213,6 +213,8 @@
       </Button>
     {/snippet}
 
+    {#if !running}<UpdateErrorsBanner scope="manga" />{/if}
+
     {#if p && (p.running || p.finishedAt)}
       <div class="job" class:live={p.running}>
         {#if p.running}
@@ -242,19 +244,9 @@
                   : `${ago(p.finishedAt)} ago`}
               </span>
             </span>
-            {#if p.errors.length}
-              <Button
-                size="sm"
-                variant="ghost"
-                trailingIcon="chevron-down"
-                onclick={() => (showErrors = !showErrors)}
-              >
-                {plural(p.errors.length, 'problem')}
-              </Button>
-            {/if}
           </div>
         {/if}
-        {#if p.errors.length && (showErrors || p.running)}
+        {#if p.errors.length && p.running}
           <ul class="errors">
             {#each p.errors as e (e.mangaId)}
               <li>

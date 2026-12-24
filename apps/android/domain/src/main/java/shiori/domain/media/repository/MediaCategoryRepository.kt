@@ -20,4 +20,11 @@ interface MediaCategoryRepository {
 
     /** Writes `order` = position in [ids] for each. */
     suspend fun reorder(ids: List<Long>)
+
+    /** Appends a category in one library ([section] `anime` or `movies`) or shared (null). @return the new id. */
+    suspend fun insert(name: String, flags: Long, section: String?): Long =
+        if (section == null) insert(name, flags) else throw UnsupportedOperationException()
+
+    /** Moves a category to one library, or makes it shared (null; an unknown value counts as null). */
+    suspend fun setSection(id: Long, section: String?): Unit = throw UnsupportedOperationException()
 }

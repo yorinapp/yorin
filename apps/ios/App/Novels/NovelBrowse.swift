@@ -394,6 +394,7 @@ struct NovelFilterSheet: View {
 /// The Browse tab in the Novels mode: the installed plugins, with Manage sources and Import.
 struct NovelBrowseView: View {
     @Environment(AppModel.self) private var app
+    @Environment(AppPreferences.self) private var preferences
     @Environment(\.navigate) private var navigate
     @State private var importing = false
     @State private var importState = NovelImportState()
@@ -405,6 +406,13 @@ struct NovelBrowseView: View {
     #if DEBUG
         @State private var debugBook: CatalogBook?
     #endif
+
+    /// The installed plugins not hidden from Browse, pinned ones first.
+    private var browseSources: [InstalledNovelPlugin] {
+        let shown = app.novels.installed.filter { !preferences.hiddenSources.contains(String($0.id)) }
+        let pinned = shown.filter { preferences.pinnedSources.contains(String($0.id)) }
+        return pinned + shown.filter { !preferences.pinnedSources.contains(String($0.id)) }
+    }
 
     var body: some View {
         List {
@@ -425,7 +433,7 @@ struct NovelBrowseView: View {
                 }
             } else {
                 Section("Sources") {
-                    ForEach(app.novels.installed.filter { NovelSourceState.shared.isShownInBrowse($0.id) }) { plugin in
+                    ForEach(browseSources) { plugin in
                         NovelPluginRow(
                             name: plugin.name,
                             detail: "\(SourceSections.languageName(plugin.lang)) · v\(plugin.version)",
@@ -437,6 +445,7 @@ struct NovelBrowseView: View {
                             settings: { settingsFor = plugin.id },
                             perform: {}
                         )
+                        .contextMenu { SourceBrowseChoices(keys: [String(plugin.id)]) }
                         .task { _ = await app.novels.settingDefinitions(sourceID: plugin.id) }
                     }
                 }
@@ -542,6 +551,7 @@ struct NovelBrowseView: View {
 }
 
 struct BookServerRow: View {
+    @Environment(\.palette) private var palette
     let symbol: String
     let name: String
     let subtitle: String
@@ -549,10 +559,10 @@ struct BookServerRow: View {
     var body: some View {
         HStack(spacing: 12) {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.novelsAccent.opacity(0.2))
+                .fill(palette.primary.opacity(0.2))
                 .frame(width: 36, height: 36)
                 .overlay {
-                    Image(systemName: symbol).foregroundStyle(Color.novelsAccentText)
+                    Image(systemName: symbol).foregroundStyle(palette.primary)
                 }
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.body)

@@ -44,7 +44,9 @@ class StremioClient(
 
     /** The streams and whether the add-on answered before it finished (`"partial": true`). */
     suspend fun streamsAnswer(manifestUrl: String, type: String, videoId: String): Pair<List<StremioStream>, Boolean> {
-        val body = getOrNullOn404(StremioRoutes.stream(manifestUrl, type, videoId)) ?: return emptyList<StremioStream>() to false
+        val body =
+            getOrNullOn404(StremioRoutes.stream(manifestUrl, type, videoId))
+                ?: return emptyList<StremioStream>() to false
         return StremioParser.streams(body) to StremioParser.isPartial(body)
     }
 

@@ -119,11 +119,12 @@ struct ModernTVBrowseView: View {
                             pinned: [],
                             icon: app.yorinServer.iconURL(forAddon: $0.key)
                         ) },
-                        pinned: layout.pinned
+                        pinned: preferences.pinnedSources,
+                        hidden: preferences.hiddenSources
                     ),
                     open: { navigate(.stremioAddon(key: $0.id)) },
                     manage: { showingExtensions = true },
-                    itemMenu: { ModernMediaSources.pinMenu($0, mode: .moviesTV) }
+                    itemMenu: { ModernMediaSources.pinMenu($0, preferences: preferences) }
                 )
             }
         case BrowseSection.allSources:
@@ -131,13 +132,16 @@ struct ModernTVBrowseView: View {
             if !addons.isEmpty {
                 SourcesGridSection(
                     title: "All add-ons",
-                    sources: addons.map { ModernMediaSources.tile(
-                        $0,
-                        pinned: layout.pinned,
-                        icon: app.yorinServer.iconURL(forAddon: $0.key)
-                    ) },
+                    sources: ModernMediaSources.visible(
+                        addons.map { ModernMediaSources.tile(
+                            $0,
+                            pinned: preferences.pinnedSources,
+                            icon: app.yorinServer.iconURL(forAddon: $0.key)
+                        ) },
+                        hidden: preferences.hiddenSources
+                    ),
                     open: { navigate(.stremioAddon(key: $0.id)) },
-                    itemMenu: { ModernMediaSources.pinMenu($0, mode: .moviesTV) }
+                    itemMenu: { ModernMediaSources.pinMenu($0, preferences: preferences) }
                 )
             }
         case TvDiscoverRows.recommended:

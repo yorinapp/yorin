@@ -13,13 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,6 +43,8 @@ import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.components.DropdownMenuItem
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
@@ -70,7 +69,9 @@ import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracksPerManga
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.GroupedRow
+import tachiyomi.presentation.core.components.IosTextField
 import tachiyomi.presentation.core.components.SegmentedPicker
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
@@ -289,6 +290,7 @@ class SmartCategoryEditorScreen(private val id: String? = null) : Screen() {
 
         if (confirmDelete && category != null) {
             AlertDialog(
+                isDestructive = true,
                 onDismissRequest = { confirmDelete = false },
                 title = { Text(stringResource(MR.strings.smart_category_delete)) },
                 text = { Text(stringResource(MR.strings.smart_category_delete_message, category.name)) },
@@ -340,7 +342,7 @@ private fun SmartCategoryEditor(
         }
         item {
             GroupedSection(header = stringResource(MR.strings.name)) {
-                OutlinedTextField(
+                IosTextField(
                     value = category.name,
                     onValueChange = { name -> onChange { it.copy(name = name) } },
                     singleLine = true,
@@ -387,7 +389,7 @@ private fun SmartCategoryEditor(
                     },
                     onClick = { adding = true },
                 )
-                DropdownMenu(expanded = adding, onDismissRequest = { adding = false }) {
+                DropdownMenu(expanded = adding, offset = DpOffset.Zero, onDismissRequest = { adding = false }) {
                     SmartRule.Kind.entries.forEach { kind ->
                         DropdownMenuItem(
                             text = { Text(stringResource(kind.title)) },
@@ -458,7 +460,7 @@ private fun RuleValue(rule: SmartRule, choices: SmartRuleChoices, onChange: (Sma
             }
         SmartRule.Kind.GenreIs, SmartRule.Kind.GenreIsNot -> {
             var picking by remember { mutableStateOf(false) }
-            OutlinedTextField(
+            IosTextField(
                 value = rule.text,
                 onValueChange = { onChange(rule.copy(text = it)) },
                 singleLine = true,
@@ -474,7 +476,11 @@ private fun RuleValue(rule: SmartRule, choices: SmartRuleChoices, onChange: (Sma
                                     stringResource(MR.strings.smart_category_pick),
                                 )
                             }
-                            DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
+                            DropdownMenu(
+                                expanded = picking,
+                                offset = DpOffset.Zero,
+                                onDismissRequest = { picking = false },
+                            ) {
                                 choices.genres.forEach { genre ->
                                     DropdownMenuItem(
                                         text = { Text(genre) },
@@ -529,7 +535,7 @@ private fun ChoiceButton(
             Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             Icon(MaterialSymbols.Rounded.KeyboardArrowDown, null, modifier = Modifier.size(20.dp))
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenu(expanded = expanded, offset = DpOffset.Zero, onDismissRequest = { expanded = false }) {
             options.forEachIndexed { index, option ->
                 DropdownMenuItem(
                     text = { Text(option) },

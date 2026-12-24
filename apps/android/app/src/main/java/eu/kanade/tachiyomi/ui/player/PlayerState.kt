@@ -8,6 +8,7 @@ import mihon.feature.media.core.StreamKind
 import mihon.feature.media.core.SubtitleRef
 import mihon.feature.media.torrent.TorrentStatus
 import mihon.feature.titles.TitleKind
+import yorin.core.translation.TranslationFailure
 
 /** Same names as the iOS `PlayerPhase`. */
 enum class PlayerPhase {
@@ -63,6 +64,22 @@ data class SubtitleOption(
     val label: String,
     val origin: SubtitleOrigin = SubtitleOrigin.SOURCE,
     val embeddedId: String? = null,
+)
+
+/**
+ * A subtitle translation (Translate… in the subtitle menu). [upToMs] is how far the track reaches while [running];
+ * [failure] is set when it stopped before the end, and the banner then offers Retry.
+ */
+@Immutable
+data class SubtitleTranslationState(
+    val running: Boolean = false,
+    val label: String? = null,
+    val upToMs: Long = 0,
+    val complete: Boolean = false,
+    val failure: TranslationFailure.Kind? = null,
+    val failureMessage: String? = null,
+    /** Set when the track can't be translated at all (an embedded track, or one with no cues). */
+    val unsupported: Boolean = false,
 )
 
 /** OpenSubtitles for this episode: only offered when the title has an IMDb id. */
@@ -170,6 +187,7 @@ data class PlayerState(
     val subtitles: List<SubtitleOption> = emptyList(),
     val selectedSubtitle: Int = -1,
     val subtitleDelayMs: Long = 0,
+    val subtitleTranslation: SubtitleTranslationState = SubtitleTranslationState(),
     /** Frame-rate correction from two-tap sync; 1 is none. */
     val subtitleSkew: Double = 1.0,
     val subtitleLoading: Boolean = false,

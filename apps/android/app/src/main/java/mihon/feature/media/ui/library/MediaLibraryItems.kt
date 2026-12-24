@@ -12,9 +12,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.library.components.DownloadsBadge
 import eu.kanade.presentation.library.components.LanguageBadge
+import eu.kanade.presentation.library.components.LibraryCategoryHeader
 import eu.kanade.presentation.library.components.MangaComfortableGridItem
 import eu.kanade.presentation.library.components.MangaCompactGridItem
 import eu.kanade.presentation.library.components.MangaListItem
+import eu.kanade.presentation.library.components.PinnedBadge
 import eu.kanade.presentation.library.components.UnreadBadge
 import mihon.feature.media.seasons.SeasonBadge
 import mihon.feature.media.tracking.ui.TrackBadgeDot
@@ -79,9 +81,10 @@ internal fun MediaLibraryItem(
             onClick = onClick,
             onLongClick = onLongClick,
             badge = {
+                PinnedBadge(entry.pinnedAt > 0)
+                LanguageBadge(isLocal = false, sourceLanguage = language)
                 DownloadsBadge(count = downloaded)
                 UnreadBadge(count = unwatched.toLong())
-                LanguageBadge(isLocal = false, sourceLanguage = language)
             },
         )
         MediaDisplayMode.COMFORTABLE_GRID -> MangaComfortableGridItem(
@@ -91,10 +94,11 @@ internal fun MediaLibraryItem(
             isSelected = selected,
             onClick = onClick,
             onLongClick = onLongClick,
-            coverBadgeStart = { DownloadsBadge(count = downloaded) },
-            coverBadgeEnd = {
-                UnreadBadge(count = unwatched.toLong())
+            coverBadgeStart = {
+                PinnedBadge(entry.pinnedAt > 0)
                 LanguageBadge(isLocal = false, sourceLanguage = language)
+                DownloadsBadge(count = downloaded)
+                UnreadBadge(count = unwatched.toLong())
             },
             coverContent = overlay,
         )
@@ -105,10 +109,11 @@ internal fun MediaLibraryItem(
             isSelected = selected,
             onClick = onClick,
             onLongClick = onLongClick,
-            coverBadgeStart = { DownloadsBadge(count = downloaded) },
-            coverBadgeEnd = {
-                UnreadBadge(count = unwatched.toLong())
+            coverBadgeStart = {
+                PinnedBadge(entry.pinnedAt > 0)
                 LanguageBadge(isLocal = false, sourceLanguage = language)
+                DownloadsBadge(count = downloaded)
+                UnreadBadge(count = unwatched.toLong())
             },
             coverContent = overlay,
         )
@@ -126,18 +131,5 @@ internal fun seasonBadgeText(badge: SeasonBadge): String = when (badge.kind) {
 /** The category's name and size above the grid when the category tabs are hidden; swiping the grid changes category. */
 @Composable
 internal fun MediaCategoryTitle(name: String, count: Int?) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-        if (count != null) {
-            Text(
-                count.toString(),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
+    LibraryCategoryHeader(title = name, count = count, collapsed = false, collapsible = false, onClick = {})
 }

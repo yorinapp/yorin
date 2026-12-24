@@ -2,12 +2,14 @@ package shiori.data.novel
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import shiori.domain.library.LibraryPins
 import shiori.domain.novel.model.NovelChapter
 import shiori.domain.novel.model.NovelKind
 import shiori.domain.novel.model.RestoredNovel
@@ -78,6 +80,11 @@ class NovelRestoreRepositoryImpl(
             )
             stored.id
         }
+
+        // The later of the device's pin and the backup's (`setPin` skips a novel out of the library).
+        val localPin = if (stored == null) null else database.novel_pinQueries.getPin(novelId).awaitAsOneOrNull() ?: 0
+        val pin = LibraryPins.restored(localPin, entry.pinnedAt)
+        if (pin > 0 && pin != localPin) database.novel_pinQueries.setPin(pin, novelId)
 
         // The last value per provider wins, replacing what is stored
         if (entry.externalIds.isNotEmpty()) novelRepository.setExternalIds(novelId, entry.externalIds)

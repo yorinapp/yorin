@@ -1,4 +1,6 @@
+
 import Foundation
+import MangaCore
 import MangaData
 import MediaCore
 
@@ -85,5 +87,32 @@ extension AppDatabase {
                 try await setSeen(episodeIDs: episodes, seen)
             }
         }
+    }
+}
+
+/// Anime and Movies & TV share one category list; each category shows in Anime, in Movies & TV or in both
+/// (`MediaCategorySection`).
+enum MediaCategorySections {
+    /// "Anime", "Movies & TV" or "Both" for a stored section.
+    static func label(_ raw: String?) -> String {
+        switch MediaCategorySection(raw: raw) {
+        case .anime: String(localized: "Anime")
+        case .movies: String(localized: "Movies & TV")
+        case nil: String(localized: "Both")
+        }
+    }
+
+    /// The categories one library lists, in order; nil lists them all.
+    static func shown(_ categories: [MediaCategoryRecord], in section: MediaCategorySection?) -> [MediaCategoryRecord] {
+        guard let section else { return categories }
+        return MediaCategorySection.categories(categories, in: section, section: \.section)
+    }
+
+    /// The whole list's order after the shown categories were reordered: the other library's categories keep their
+    /// places, and the shown ones fill the places the shown ones had, in their new order.
+    static func mergedOrder(all: [Int64], shown: [Int64], reorderedShown: [Int64]) -> [Int64] {
+        let shownSet = Set(shown)
+        var replacements = reorderedShown.makeIterator()
+        return all.map { shownSet.contains($0) ? (replacements.next() ?? $0) : $0 }
     }
 }

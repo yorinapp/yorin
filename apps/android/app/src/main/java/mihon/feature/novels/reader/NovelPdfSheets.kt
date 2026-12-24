@@ -26,10 +26,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -58,6 +56,8 @@ import mihon.feature.novels.PdfSpread
 import mihon.feature.novels.PdfTheme
 import mihon.feature.novels.PdfView
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.FilterPill
+import tachiyomi.presentation.core.components.IosTextField
 import tachiyomi.presentation.core.i18n.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,7 +92,7 @@ private fun <T> Choice(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             options.forEach { option ->
-                FilterChip(
+                FilterPill(
                     selected = option == selected,
                     onClick = { onSelect(option) },
                     label = { Text(label(option)) },
@@ -209,12 +209,12 @@ private fun PdfPagesSheet(model: NovelPdfModel, book: PdfBook) {
     Column {
         if (model.outline.isNotEmpty()) {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
+                FilterPill(
                     selected = contents,
                     onClick = { contents = true },
                     label = { Text(stringResource(MR.strings.novels_pdf_contents)) },
                 )
-                FilterChip(
+                FilterPill(
                     selected = !contents,
                     onClick = { contents = false },
                     label = { Text(stringResource(MR.strings.novels_pdf_thumbnails)) },
@@ -337,7 +337,7 @@ private fun PdfSearchSheet(model: NovelPdfModel) {
     }
     Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
+            IosTextField(
                 value = text,
                 onValueChange = { text = it },
                 singleLine = true,

@@ -1,1 +1,0 @@
-../../../../../../../../ios/Packages/MangaKit/Sources/SourceRuntime/LocalExtensions/LocalRuntimeManifest.swift

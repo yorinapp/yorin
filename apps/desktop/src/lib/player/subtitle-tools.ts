@@ -1,5 +1,17 @@
 import type { SubtitleCatFile, SubtitleCatRelease, SubtitleOption } from '$lib/media/types';
 
+import type { SubtitleTranslation } from '$lib/translation/subtitles.svelte';
+import type { SubtitleCandidate } from '$lib/translation/types';
+
+/** "Translate…" in the subtitle menu: what can be translated now and the running job. */
+export interface SubtitleTranslateTools {
+  readonly job: SubtitleTranslation;
+  /** The session's text subtitles, the one in use first. */
+  candidates(): SubtitleCandidate[];
+  /** Subtitles exist but all of them are inside the video file. */
+  embeddedOnly(): boolean;
+}
+
 /**
  * What the subtitle panel can do beyond the engine's tracks: online searches (OpenSubtitles through the subtitle
  * add-ons, SubtitleCat) and "Load subtitle file…". `Playback` implements it; the dev player has none.
@@ -20,4 +32,5 @@ export interface SubtitleTools {
   loadSubtitleCat(f: SubtitleCatFile): Promise<void>;
   loadSubtitleFile(path?: string): Promise<void>;
   readonly subBusy: string | null;
+  readonly translate?: SubtitleTranslateTools;
 }

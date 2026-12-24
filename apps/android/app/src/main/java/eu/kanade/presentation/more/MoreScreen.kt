@@ -42,6 +42,7 @@ import mihon.icons.materialsymbols.rounded.QueryStats
 import mihon.icons.materialsymbols.rounded.SmartDisplay
 import mihon.icons.materialsymbols.rounded.Storage
 import mihon.icons.materialsymbols.rounded.Sync
+import mihon.icons.materialsymbols.rounded.Translate
 import mihon.icons.materialsymbols.roundedfilled.Extension
 import mihon.icons.materialsymbols.roundedfilled.VolunteerActivism
 import tachiyomi.core.common.Constants
@@ -251,6 +252,13 @@ fun MoreScreen(
                             onClick = { onClickSettings(SettingsScreen.Destination.Watching) },
                         )
                     }
+                    GroupedDivider()
+                    GroupedRow(
+                        title = stringResource(MR.strings.translation_title),
+                        icon = MaterialSymbols.Rounded.Translate,
+                        iconColor = IosColors.Blue,
+                        onClick = { onClickSettings(SettingsScreen.Destination.Translation) },
+                    )
                     GroupedDivider()
                     GroupedRow(
                         title = stringResource(MR.strings.pref_category_downloads),

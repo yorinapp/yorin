@@ -9,15 +9,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import eu.kanade.core.util.fastFilterNot
 import eu.kanade.domain.source.service.SourcePreferences
@@ -39,6 +38,11 @@ import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.getAndSet
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.FilterPill
+import tachiyomi.presentation.core.components.GroupedDivider
+import tachiyomi.presentation.core.components.IosOptionGroup
+import tachiyomi.presentation.core.components.IosSwitch
+import tachiyomi.presentation.core.components.IosTextField
 import tachiyomi.presentation.core.components.material.Button
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
@@ -83,7 +87,7 @@ fun MigrationConfigScreenSheet(
                         .fastFilterNot { it == MigrationFlag.REMOVE_DOWNLOAD }
                         .fastForEach { flag ->
                             val selected = flag in migrationFlags
-                            FilterChip(
+                            FilterPill(
                                 selected = selected,
                                 onClick = {
                                     preferences.migrationFlags.getAndSet { currentFlags ->
@@ -107,22 +111,24 @@ fun MigrationConfigScreenSheet(
                         }
                 }
                 val removeDownloads = MigrationFlag.REMOVE_DOWNLOAD in migrationFlags
-                MigrationSheetSwitchItem(
-                    title = stringResource(MR.strings.migrationConfigScreen_removeDownloadsTitle),
-                    subtitle = null,
-                    checked = removeDownloads,
-                    onClick = {
-                        preferences.migrationFlags.getAndSet {
-                            if (removeDownloads) {
-                                it - MigrationFlag.REMOVE_DOWNLOAD
-                            } else {
-                                it + MigrationFlag.REMOVE_DOWNLOAD
+                IosOptionGroup {
+                    MigrationSheetSwitchItem(
+                        title = stringResource(MR.strings.migrationConfigScreen_removeDownloadsTitle),
+                        subtitle = null,
+                        checked = removeDownloads,
+                        onClick = {
+                            preferences.migrationFlags.getAndSet {
+                                if (removeDownloads) {
+                                    it - MigrationFlag.REMOVE_DOWNLOAD
+                                } else {
+                                    it + MigrationFlag.REMOVE_DOWNLOAD
+                                }
                             }
-                        }
-                    },
-                )
+                        },
+                    )
+                }
                 MigrationSheetDividerItem()
-                OutlinedTextField(
+                IosTextField(
                     value = extraSearchQuery,
                     onValueChange = { extraSearchQuery = it },
                     label = { Text(stringResource(MR.strings.migrationConfigScreen_additionalSearchQueryLabel)) },
@@ -137,31 +143,38 @@ fun MigrationConfigScreenSheet(
                             vertical = MaterialTheme.padding.extraSmall,
                         ),
                 )
-                MigrationSheetSwitchItem(
-                    title = stringResource(MR.strings.migrationConfigScreen_hideUnmatchedTitle),
-                    subtitle = null,
-                    preference = preferences.migrationHideUnmatched,
-                )
-                MigrationSheetSwitchItem(
-                    title = stringResource(MR.strings.migrationConfigScreen_hideWithoutUpdatesTitle),
-                    subtitle = stringResource(MR.strings.migrationConfigScreen_hideWithoutUpdatesSubtitle),
-                    preference = preferences.migrationHideWithoutUpdates,
-                )
+                IosOptionGroup {
+                    MigrationSheetSwitchItem(
+                        title = stringResource(MR.strings.migrationConfigScreen_hideUnmatchedTitle),
+                        subtitle = null,
+                        preference = preferences.migrationHideUnmatched,
+                    )
+                    GroupedDivider(startInset = 16.dp)
+                    MigrationSheetSwitchItem(
+                        title = stringResource(MR.strings.migrationConfigScreen_hideWithoutUpdatesTitle),
+                        subtitle = stringResource(MR.strings.migrationConfigScreen_hideWithoutUpdatesSubtitle),
+                        preference = preferences.migrationHideWithoutUpdates,
+                    )
+                }
                 MigrationSheetDividerItem()
                 MigrationSheetWarningItem(stringResource(MR.strings.migrationConfigScreen_enhancedOptionsWarning))
-                MigrationSheetSwitchItem(
-                    title = stringResource(MR.strings.migrationConfigScreen_deepSearchModeTitle),
-                    subtitle = stringResource(MR.strings.migrationConfigScreen_deepSearchModeSubtitle),
-                    preference = preferences.migrationDeepSearchMode,
-                )
-                MigrationSheetSwitchItem(
-                    title = stringResource(MR.strings.migrationConfigScreen_prioritizeByChaptersTitle),
-                    subtitle = stringResource(MR.strings.migrationConfigScreen_prioritizeByChaptersSubtitle),
-                    preference = preferences.migrationPrioritizeByChapters,
-                )
+                IosOptionGroup {
+                    MigrationSheetSwitchItem(
+                        title = stringResource(MR.strings.migrationConfigScreen_deepSearchModeTitle),
+                        subtitle = stringResource(MR.strings.migrationConfigScreen_deepSearchModeSubtitle),
+                        preference = preferences.migrationDeepSearchMode,
+                    )
+                    GroupedDivider(startInset = 16.dp)
+                    MigrationSheetSwitchItem(
+                        title = stringResource(MR.strings.migrationConfigScreen_prioritizeByChaptersTitle),
+                        subtitle = stringResource(MR.strings.migrationConfigScreen_prioritizeByChaptersSubtitle),
+                        preference = preferences.migrationPrioritizeByChapters,
+                    )
+                }
             }
             HorizontalDivider()
             Button(
+                shape = CircleShape,
                 onClick = {
                     val cleanedExtraSearchQuery = extraSearchQuery.trim().ifBlank { null }
                     onStartMigration(cleanedExtraSearchQuery)
@@ -203,7 +216,7 @@ private fun MigrationSheetSwitchItem(
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
         trailingContent = {
-            Switch(
+            IosSwitch(
                 checked = checked,
                 onCheckedChange = null,
             )

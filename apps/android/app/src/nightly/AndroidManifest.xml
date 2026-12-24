@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nightly and dev builds (app.yorin.debug) can be signed with another key than Yorin's: they must not declare the
+     CloudStream bridge permission, or Android refuses to install them next to Yorin (duplicate permission). The
+     permission still comes from Yorin or the CloudStream add-on. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <permission
+        android:name="app.yorin.cloudstream.permission.BRIDGE"
+        tools:node="remove" />
+</manifest>

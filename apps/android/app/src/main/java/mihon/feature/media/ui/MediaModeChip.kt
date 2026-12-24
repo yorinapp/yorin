@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,6 +39,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.components.DropdownMenuItem
+import eu.kanade.presentation.components.MenuGroupDivider
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
@@ -252,7 +252,7 @@ private fun ModeMenu(
                 onClick = { onPick(item) },
             )
         }
-        HorizontalDivider()
+        MenuGroupDivider()
         DropdownMenuItem(
             leadingIcon = { Icon(MaterialSymbols.Rounded.Tune, null) },
             text = { Text(stringResource(MR.strings.media_manage_modes)) },

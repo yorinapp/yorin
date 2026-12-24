@@ -22,6 +22,7 @@ pub mod engine;
 pub mod error;
 pub mod http;
 pub mod keys;
+pub mod library_fields;
 pub mod merge;
 pub mod now_playing;
 pub mod profile;

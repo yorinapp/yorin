@@ -347,10 +347,13 @@ struct NovelRecentsView: View {
     @State private var updates: [NovelUpdate] = []
     @State private var items: [NovelRecent] = []
     @State private var loaded = false
+    @State private var recentlyAdded: [RecentlyAddedEntry] = []
+    @AppStorage(RecentsOptionKeys.showRecentlyAdded) private var showRecentlyAdded = false
     private var modes = MediaModeStore.shared
 
     var body: some View {
         VStack(spacing: 0) {
+            if showRecentlyAdded { RecentlyAddedRow(entries: recentlyAdded) { RecentlyAddedSeeAll.novels() } }
             Picker("Show", selection: $showUpdates) {
                 Text("History").tag(false)
                 Text("Updates").tag(true)
@@ -367,6 +370,7 @@ struct NovelRecentsView: View {
         .themedBackground()
         .task(id: modes.libraryVersion) {
             updates = await (try? app.database.novelUpdates()) ?? []
+            recentlyAdded = await RecentlyAddedLoader.novels(app: app)
         }
     }
 

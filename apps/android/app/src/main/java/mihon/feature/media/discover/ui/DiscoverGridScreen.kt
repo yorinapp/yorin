@@ -14,10 +14,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -35,9 +32,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import eu.kanade.presentation.browse.components.iosChipColors
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.components.DropdownMenuItem
 import eu.kanade.presentation.util.Screen
 import kotlinx.coroutines.CancellationException
 import mihon.app.di.appGraph
@@ -53,6 +50,7 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import mihon.icons.materialsymbols.rounded.Refresh
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.FilterPill
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
@@ -220,7 +218,7 @@ internal fun <T> FilterMenu(
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        FilterChip(
+        FilterPill(
             selected = active,
             onClick = { open = true },
             label = { Text(label) },
@@ -231,9 +229,6 @@ internal fun <T> FilterMenu(
                     modifier = Modifier.size(FilterChipDefaults.IconSize),
                 )
             },
-            shape = CircleShape,
-            border = null,
-            colors = iosChipColors(),
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             if (anyLabel != null) {

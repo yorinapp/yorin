@@ -53,6 +53,8 @@ class BackupAnime(
     @ProtoNumber(F.ANIME_EXTERNAL_IDS) var externalIds: List<BackupExternalId> = emptyList(),
     @ProtoNumber(F.ANIME_YEAR) var year: Int? = null,
     @ProtoNumber(F.ANIME_STREMIO_REF) var stremioRef: BackupStremioRef? = null,
+    /** When the entry was pinned to the top of the library (ms); 0 = not pinned, not written. */
+    @ProtoNumber(F.ANIME_PINNED_AT) var pinnedAt: Long = 0,
 )
 
 @Serializable

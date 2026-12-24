@@ -160,6 +160,9 @@ struct CloudStreamRepoPage: View {
                 let ordered = CloudStreamRepoLogic.ordered(repo.extensions)
                 let installed = ordered.filter(\.isInstalled)
                 let available = ordered.filter { !$0.isInstalled }
+                if YorinServerOtherTitles.isAvailable(installed) {
+                    otherTitlesSection(installed, record: record)
+                }
                 if !installed.isEmpty {
                     Section {
                         ForEach(installed) { ext in
@@ -256,6 +259,55 @@ struct CloudStreamRepoPage: View {
         }
     }
 
+    /// "Use for other titles": a main switch for every installed extension and one for each. Hidden when the engine
+    /// doesn't report the setting (not running, or an older engine).
+    @ViewBuilder
+    private func otherTitlesSection(_ installed: [YorinServerExtension], record: YorinServerRecord) -> some View {
+        let switchable = YorinServerOtherTitles.switchable(installed)
+        Section {
+            Toggle(isOn: Binding(
+                get: { YorinServerOtherTitles.allOn(switchable) },
+                set: { setOtherTitles(YorinServerOtherTitles.toChange(switchable, to: $0), on: $0, record: record) }
+            )) {
+                Label {
+                    Text("Use for other titles")
+                } icon: {
+                    Image(systemName: "film.stack")
+                        .foregroundStyle(.white)
+                        .frame(width: 30, height: 30)
+                        .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                }
+            }
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("cloudstream.other-titles")
+            ForEach(switchable) { ext in
+                Toggle(ext.name, isOn: Binding(
+                    get: { ext.useForOtherTitles == true },
+                    set: { setOtherTitles([ext], on: $0, record: record) }
+                ))
+                .frame(minHeight: 44)
+            }
+        } footer: {
+            Text(
+                "Also look for streams for films and series from search and other sources. Uses more data and battery."
+            )
+        }
+        .themedRows()
+    }
+
+    private func setOtherTitles(_ list: [YorinServerExtension], on: Bool, record: YorinServerRecord) {
+        guard !list.isEmpty else { return }
+        Task {
+            do {
+                try await app.yorinServer.setUseForOtherTitles(record, internalNames: list.map(\.internalName), on)
+                failure = nil
+            } catch {
+                failure = app.yorinServer.describe(error, server: record).text
+                await load()
+            }
+        }
+    }
+
     private func header(_ repo: YorinServerRepo, record: YorinServerRecord) -> some View {
         HStack(spacing: 6) {
             SourceKindBadge(text: "CLOUDSTREAM")
@@ -289,6 +341,12 @@ struct CloudStreamRepoPage: View {
 
     private func load() async {
         guard let record else { loadedOnce = true; return }
+        #if DEBUG
+            if app.yorinServer.frozen {
+                loadedOnce = true
+                return
+            }
+        #endif
         await app.yorinServer.refresh(record.serverID)
         if let now = app.yorinServer.server(record.serverID), now.parsedState == .connected {
             do {

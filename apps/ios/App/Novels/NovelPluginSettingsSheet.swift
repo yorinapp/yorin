@@ -14,6 +14,7 @@ struct NovelPluginSettingsSheet: View {
     let onChange: () -> Void
 
     @Environment(AppModel.self) private var app
+    @Environment(AppPreferences.self) private var preferences
     @Environment(\.dismiss) private var dismiss
     @Environment(\.navigate) private var navigate
     @State private var definitions: [NovelSettingDefinition] = []
@@ -64,9 +65,17 @@ struct NovelPluginSettingsSheet: View {
                     pluginSection
                 }
                 Section {
+                    Toggle("Pinned", isOn: Binding {
+                        preferences.pinnedSources.contains(String(sourceID))
+                    } set: { on in
+                        if on != preferences.pinnedSources.contains(String(sourceID)) {
+                            preferences.togglePinned(sourceID)
+                        }
+                    })
+                    .frame(minHeight: 44)
                     Toggle("Show in Browse", isOn: Binding {
-                        sourceState.isShownInBrowse(sourceID)
-                    } set: { sourceState.setShownInBrowse($0, sourceID: sourceID) })
+                        !preferences.hiddenSources.contains(String(sourceID))
+                    } set: { preferences.setHidden(!$0, key: String(sourceID)) })
                         .frame(minHeight: 44)
                     Button("Uninstall", role: .destructive) { confirmingUninstall = true }
                         .frame(minHeight: 44)
@@ -155,8 +164,8 @@ struct NovelPluginSettingsSheet: View {
                             .font(.subheadline.weight(.bold))
                             .padding(.horizontal, 18)
                             .frame(minHeight: 44)
-                            .background(Color.novelsAccent, in: Capsule())
-                            .foregroundStyle(Color.novelsOnAccent)
+                            .background(palette.primary, in: Capsule())
+                            .foregroundStyle(palette.onPrimary)
                     }
                     .buttonStyle(.plain)
                     .disabled(app.novels.isBroken(sourceID))

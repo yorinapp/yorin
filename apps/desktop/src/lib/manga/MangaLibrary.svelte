@@ -16,7 +16,12 @@
   import { tooltip } from '$lib/ds/components/tooltip.svelte';
   import Page from '$lib/components/Page.svelte';
   import { keys } from '$lib/keys/scopes.svelte';
+  import { updateErrorItem } from '$lib/updateErrors/menu';
+  import { updateErrors } from '$lib/updateErrors/store.svelte';
+  import UpdateErrorsSheet from '$lib/updateErrors/UpdateErrorsSheet.svelte';
   import CategoryView from '$lib/library/CategoryView.svelte';
+  import { pinLabel, pinnedFirst, pinsSelection } from '$lib/library/pins';
+  import { pinTargets } from '$lib/library/pinKey';
   import CustomizeSheet from '$lib/library/CustomizeSheet.svelte';
   import { quickFilterLabels, shownIds } from '$lib/settings/layout';
   import { toggled, viewFor, visibleCategories as shownCategories, withView } from '$lib/library/layout';
@@ -167,15 +172,21 @@
     const list = st
       ? st.entries.filter((e) => filterEntries([e], v.filters, fctx).length > 0)
       : filterEntries(inCategory(library.entries, id), v.filters, fctx);
-    return sortEntries(list, v.sort, v.ascending, (e) => libraryTitle(e.title, 'manga'));
+    return pinnedFirst(
+      sortEntries(list, v.sort, v.ascending, (e) => libraryTitle(e.title, 'manga')),
+      (e) => e.pinnedAt,
+    );
   }
   const items = $derived.by(() => {
     if (searching) {
       const q = query.trim();
-      return filterEntries(
-        inSearchOrder(library.entries, searchIds ?? [], (e) => englishMatches(e.title, 'manga', q)),
-        view.filters,
-        fctx,
+      return pinnedFirst(
+        filterEntries(
+          inSearchOrder(library.entries, searchIds ?? [], (e) => englishMatches(e.title, 'manga', q)),
+          view.filters,
+          fctx,
+        ),
+        (e) => e.pinnedAt,
       );
     }
     return itemsOf(category);
@@ -242,6 +253,7 @@
     keys.push('library', [
       ...(selected.length ? [{ combo: 'Escape', run: clear, label: 'Clear selection' }] : []),
       { combo: 'Mod+A', run: () => (selected = items.map((e) => e.id)), label: 'Select all' },
+      { combo: 'Mod+P', run: () => void pinKey(), label: 'Pin to top / Unpin' },
       { combo: 'Mod+F', run: () => searchEl?.focus(), inInputs: true, label: 'Search the library' },
       {
         combo: 'Mod+L',
@@ -300,6 +312,23 @@
     }
   }
 
+  /** Pins the titles (all of them when any is not pinned yet), or unpins them when all are pinned. */
+  async function pin(ids: number[]) {
+    const titles = library.entries.filter((e) => ids.includes(e.id));
+    if (!titles.length) return;
+    const on = pinsSelection(titles, (e) => e.pinnedAt);
+    try {
+      await api.setPinned(
+        titles.map((e) => e.id),
+        on,
+      );
+      await library.load();
+    } catch (e) {
+      ui.toast({ title: 'Could not pin', detail: errorText(e), tone: 'danger' });
+    }
+  }
+  const pinKey = () => pin(pinTargets(selected));
+
   async function move(ids: number[], cats: number[]) {
     try {
       await api.setMangaCategories(ids, cats);
@@ -332,6 +361,17 @@
     return [
       { label: 'Open', icon: 'forward', run: () => void goto(mangaHref(e.id)) },
       { label: 'Continue reading', icon: 'manga', run: () => void continueReading(e) },
+      {
+        label: pinLabel(
+          pinsSelection(
+            library.entries.filter((x) => ids.includes(x.id)),
+            (x) => x.pinnedAt,
+          ),
+        ),
+        icon: 'pin',
+        shortcut: 'Mod+P',
+        run: () => void pin(ids),
+      },
       { separator: true },
       {
         label: 'Set categories…',
@@ -378,6 +418,12 @@
   }
 
   /** The update menu's neighbours: what gets updated, the week ahead and the personal lists. */
+  let errorsOpen = $state(false);
+  $effect(() => {
+    updateErrors.init();
+    void updateErrors.load('manga');
+  });
+
   function toolsMenu(ev: MouseEvent) {
     const el = (ev.currentTarget as HTMLElement).getBoundingClientRect();
     menuState.show(
@@ -390,6 +436,7 @@
         },
         { label: 'What gets updated', icon: 'list-checks', run: () => void goto('/library/update-preview') },
         { label: 'Upcoming', icon: 'calendar', run: () => void goto('/library/upcoming') },
+        updateErrorItem(updateErrors.get('manga').items.length, () => (errorsOpen = true)),
         { separator: true },
         { label: 'Surprise me', icon: 'dice', run: () => void goto('/library/surprise') },
         { label: 'Binge queue', icon: 'list-start', run: () => void goto('/library/queue') },
@@ -644,6 +691,7 @@
             class:sel
             href={mangaHref(e.id)}
             data-grid-item
+            data-entry-id={e.id}
             onclick={(ev) => {
               if (selected.length || ev.metaKey || ev.ctrlKey || ev.shiftKey) {
                 ev.preventDefault();
@@ -656,7 +704,15 @@
               <Cover src={e.thumbnailUrl} seed={String(e.id)} title={libraryTitle(e.title, 'manga')} />
             </span>
             <span class="main">
-              <span class="name">{libraryTitle(e.title, 'manga')}</span>
+              <span class="name">
+                {libraryTitle(e.title, 'manga')}{#if (e.pinnedAt ?? 0) > 0}<span
+                    class="pinned"
+                    role="img"
+                    aria-label="Pinned"
+                  >
+                    <Icon name="pin" size={12} stroke={2.4} />
+                  </span>{/if}
+              </span>
               <span class="by">{[e.author, e.sourceName].filter(Boolean).join(' · ')}</span>
             </span>
             <span class="prog">
@@ -692,6 +748,7 @@
             href={mangaHref(e.id)}
             subtitle={subtitle(e)}
             unread={prefs.unreadBadge ? e.unread : 0}
+            pinned={(e.pinnedAt ?? 0) > 0}
             source={prefs.sourceBadge ? e.sourceName : undefined}
             downloaded={prefs.downloadedBadge && downloadedIds.has(e.id)}
             marks={marks(e)}
@@ -711,7 +768,17 @@
   {/if}
 {/snippet}
 
+<UpdateErrorsSheet bind:open={errorsOpen} scope="manga" />
+
 <SelectionBar count={selected.length} onclear={clear}>
+  <Button size="sm" variant="ghost" icon="pin" onclick={() => (void pin([...selected]), clear())}>
+    {pinLabel(
+      pinsSelection(
+        library.entries.filter((e) => selectedSet.has(e.id)),
+        (e) => e.pinnedAt,
+      ),
+    )}
+  </Button>
   <Button
     size="sm"
     variant="ghost"
@@ -992,6 +1059,12 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .pinned {
+    display: inline-grid;
+    vertical-align: -1px;
+    margin-left: 6px;
+    color: var(--color-text-3);
   }
   .by {
     font-size: 12.5px;

@@ -22,6 +22,7 @@ struct TachiyomiApp: App {
         let model = AppModel.live()
         let preferences = AppPreferences()
         preferences.addTrackerRestrictionOnce()
+        BrowseStyleStore.shared.moveMediaPins(to: preferences)
         _model = State(initialValue: model)
         _preferences = State(initialValue: preferences)
         Self.registerBackgroundUpdate(model: model, preferences: preferences)
@@ -128,6 +129,7 @@ struct TachiyomiApp: App {
                     await model.adoptImplicitRepositories(preferences: preferences)
                     #if DEBUG
                         await ReaderDebugSeed.runIfRequested(app: model, preferences: preferences)
+                        await TranslationDebugSeed.runIfRequested(app: model, preferences: preferences)
                         await RecapDebugSeed.runIfRequested(app: model)
                         await LibraryTrackingDebugSeed.runIfRequested(app: model)
                         await LibraryNavDebugSeed.runIfRequested(app: model, preferences: preferences)
@@ -137,6 +139,7 @@ struct TachiyomiApp: App {
                         await YorinServerDebugSeed.runIfRequested(app: model)
                         await SetupDebugSeed.runIfRequested(app: model)
                         await HabitsDebugSeed.runIfRequested(app: model)
+                        await LibraryFeaturesDebugSeed.runIfRequested(app: model)
                     #endif
                     await Onboarding.shared.evaluate(app: model)
                     // Nothing else is needed for the first frame: the rest follows a few seconds later at

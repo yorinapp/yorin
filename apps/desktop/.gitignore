@@ -13,3 +13,4 @@ account.local.json
 
 # LGPL libmpv fetched for macOS release builds (scripts/fetch-libmpv.sh)
 src-tauri/libmpv/
+static/__tr-steps.json

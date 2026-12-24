@@ -1,8 +1,8 @@
 package eu.kanade.presentation.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -16,7 +16,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
@@ -49,22 +49,27 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.drop
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBackIosNew
+import mihon.icons.materialsymbols.rounded.Add
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.MoreHoriz
 import mihon.icons.materialsymbols.rounded.Search
@@ -76,6 +81,7 @@ import tachiyomi.presentation.core.util.clearFocusOnSoftKeyboardHide
 import tachiyomi.presentation.core.util.runOnEnterKeyPressed
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 import tachiyomi.presentation.core.util.showSoftKeyboard
+import kotlin.math.roundToInt
 
 @Composable
 fun AppBar(
@@ -98,6 +104,7 @@ fun AppBar(
     scrollBehavior: TopAppBarScrollBehavior? = null,
     largeTitle: Boolean = false,
     bottomContent: (@Composable () -> Unit)? = null,
+    startTitle: Boolean = false,
 ) {
     val isActionMode by remember(actionModeCounter) {
         derivedStateOf { actionModeCounter > 0 }
@@ -108,9 +115,9 @@ fun AppBar(
         backgroundColor = backgroundColor,
         titleContent = {
             if (isActionMode) {
-                AppBarTitle(actionModeCounter.toString())
+                AppBarTitle(actionModeCounter.toString(), centered = !startTitle)
             } else {
-                AppBarTitle(title, subtitle = subtitle)
+                AppBarTitle(title, subtitle = subtitle, centered = !startTitle)
             }
         },
         navigateUp = navigateUp,
@@ -127,6 +134,7 @@ fun AppBar(
         scrollBehavior = scrollBehavior,
         largeTitle = largeTitle,
         bottomContent = bottomContent,
+        startTitle = startTitle,
     )
 }
 
@@ -149,6 +157,8 @@ fun AppBar(
     scrollBehavior: TopAppBarScrollBehavior? = null,
     largeTitle: Boolean = false,
     bottomContent: (@Composable () -> Unit)? = null,
+    // A series or manga title reads from the start; other inline titles sit in the centre as iOS's do.
+    startTitle: Boolean = false,
 ) {
     val glass = backgroundColor != Color.Transparent
     val leading = LocalAppBarLeading.current
@@ -211,24 +221,68 @@ fun AppBar(
                         } else {
                             style.copy(fontWeight = FontWeight.SemiBold)
                         },
-                        titleContent,
-                    )
+                    ) {
+                        // Collapsed into the bar the title is centred, as iOS's inline title.
+                        if (large) {
+                            titleContent()
+                        } else {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { titleContent() }
+                        }
+                    }
                 },
                 actions = glassActions,
                 expandedHeight = LargeTitleExpandedHeight,
                 colors = colors,
                 scrollBehavior = scrollBehavior,
             )
-        } else {
+        } else if (startTitle) {
             TopAppBar(
                 navigationIcon = navigationIconContent,
-                title = titleContent,
+                title = {
+                    ProvideTextStyle(
+                        LocalTextStyle.current.merge(MaterialTheme.typography.titleMedium),
+                    ) {
+                        // Clear of the glass back button's edge.
+                        Box(Modifier.padding(start = 6.dp)) { titleContent() }
+                    }
+                },
+                actions = glassActions,
+                colors = colors,
+                scrollBehavior = scrollBehavior,
+            )
+        } else {
+            // iOS inline navigation bar: the semibold 17 title sits in the centre of the bar.
+            CenterAlignedTopAppBar(
+                navigationIcon = navigationIconContent,
+                title = {
+                    ProvideTextStyle(
+                        LocalTextStyle.current.merge(MaterialTheme.typography.titleMedium),
+                        titleContent,
+                    )
+                },
                 actions = glassActions,
                 colors = colors,
                 scrollBehavior = scrollBehavior,
             )
         }
-        bottomContent?.invoke()
+        if (bottomContent != null) {
+            // Under a large title the field folds away with the title, as iOS's search field does.
+            val fold = if (largeTitle && !isActionMode) scrollBehavior?.state else null
+            Box(
+                modifier = if (fold == null) {
+                    Modifier
+                } else {
+                    Modifier
+                        .clipToBounds()
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(constraints)
+                            val shown = (placeable.height * (1f - fold.collapsedFraction)).roundToInt()
+                            layout(placeable.width, shown) { placeable.place(0, shown - placeable.height) }
+                        }
+                        .graphicsLayer { alpha = 1f - fold.collapsedFraction }
+                },
+            ) { bottomContent() }
+        }
     }
 }
 
@@ -248,26 +302,45 @@ fun AppBarTitle(
     title: String?,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    centered: Boolean = true,
 ) {
-    Column(modifier = modifier) {
+    val align = if (centered) TextAlign.Center else TextAlign.Start
+    Column(
+        modifier = modifier,
+        horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+    ) {
         title?.let {
             Text(
                 text = it,
+                textAlign = align,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
         subtitle?.let {
+            // A footnote under the title as iOS stacks it. It ends in an ellipsis: a marquee in the centred bar ran
+            // under the bar's buttons and was clipped at both edges.
             Text(
                 text = it,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = align,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.basicMarquee(
-                    repeatDelayMillis = 2_000,
-                ),
             )
         }
+    }
+}
+
+/** The iOS trailing "+" bar button: what a floating action button did on the old Material screens. */
+@Composable
+fun AddBarButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    contentDescription: String = stringResource(MR.strings.action_add),
+) {
+    IconButton(onClick = onClick, modifier = modifier) {
+        Icon(MaterialSymbols.Rounded.Add, contentDescription = contentDescription)
     }
 }
 
@@ -367,10 +440,12 @@ fun SearchToolbar(
     scrollBehavior: TopAppBarScrollBehavior? = null,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     largeTitle: Boolean = false,
+    /** The iOS field under an inline title, in place of the magnifier ([largeTitle] bars always have it). */
+    searchFieldUnderTitle: Boolean = false,
     bottomContent: (@Composable () -> Unit)? = null,
 ) {
-    // iOS keeps the search field under a large title instead of a magnifier in the bar.
-    val searchUnderTitle = largeTitle && searchEnabled
+    // iOS keeps the search field under the title instead of a magnifier in the bar.
+    val searchUnderTitle = (largeTitle || searchFieldUnderTitle) && searchEnabled
     val focusRequester = remember { FocusRequester() }
     val searchFieldState = rememberTextFieldState(searchQuery.orEmpty())
     val currentOnChangeSearchQuery by rememberUpdatedState(onChangeSearchQuery)

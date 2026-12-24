@@ -49,6 +49,9 @@ class BackupManga(
     @ProtoNumber(111) var initialized: Boolean = false,
     @ProtoNumber(112) var memo: ByteArray = JsonObjectEmptyBytes,
     @ProtoNumber(113) var nextUpdate: Long = 0,
+    // Yorin values (7700+): stock Mihon skips them.
+    /** When the manga was pinned to the top of the library (ms); 0 = not pinned, not written. */
+    @ProtoNumber(MediaBackupFields.MANGA_PINNED_AT) var pinnedAt: Long = 0,
 ) {
     fun getMangaImpl(): Manga {
         return Manga.create().copy(

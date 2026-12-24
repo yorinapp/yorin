@@ -12,6 +12,7 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import shiori.domain.library.LibraryPins
 import shiori.domain.media.model.MediaExternalId
 import shiori.domain.media.model.MediaMapping
 import shiori.domain.media.repository.MediaRepository
@@ -150,5 +151,21 @@ class MediaRepositoryImpl(
             url = mapping.url,
             updatedAt = mapping.updatedAt,
         )
+    }
+
+    override suspend fun getPins(): Map<Long, Long> =
+        database.media_pinQueries.getPins().awaitAsList().associate { it.media_id to it.pinned_at }
+
+    override fun getPinsAsFlow(): Flow<Map<Long, Long>> =
+        database.media_pinQueries.getPins().asFlow().mapToList(Dispatchers.IO)
+            .map { rows -> rows.associate { it.media_id to it.pinned_at } }
+
+    override suspend fun setPinned(ids: List<Long>, pinnedAt: Long) {
+        val at = LibraryPins.pinnedAt(pinnedAt)
+        database.transaction {
+            ids.forEach { id ->
+                if (at > 0) database.media_pinQueries.setPin(at, id) else database.media_pinQueries.deletePin(id)
+            }
+        }
     }
 }

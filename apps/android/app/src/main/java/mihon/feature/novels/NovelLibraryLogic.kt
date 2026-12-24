@@ -1,10 +1,11 @@
 package mihon.feature.novels
 
+import shiori.domain.library.LibraryPins
 import shiori.domain.novel.model.LibraryNovel
 import shiori.domain.novel.model.NovelIds
 import shiori.domain.novel.model.NovelKind
 
-/** Filtering and ordering of the Novels library (chips Web novel · Light novel · Book · Downloaded · Unread). */
+/** Filtering and ordering (pinned titles first) of the Novels library (chips Web novel · Light novel · Book · Downloaded · Unread). */
 object NovelLibraryLogic {
 
     /**
@@ -39,7 +40,9 @@ object NovelLibraryLogic {
         }
         // Title reads A to Z by default; the others read newest or most first.
         val naturalDescending = sort != NovelLibrarySort.TITLE
-        return if (descending == naturalDescending) sorted else sorted.reversed()
+        return LibraryPins.pinnedFirst(if (descending == naturalDescending) sorted else sorted.reversed()) {
+            it.pinnedAt
+        }
     }
 
     /** The badge on a cover: "Ch. 48/312" for a chapter list, "62%" for a book; null when nothing was read. */

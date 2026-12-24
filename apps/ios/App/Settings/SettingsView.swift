@@ -5,7 +5,7 @@ import SwiftUI
 /// (`SettingsMainController`) in J2K's order, and help and about at the bottom.
 struct SettingsView: View {
     enum Section: String, CaseIterable, Identifiable, Hashable {
-        case general, appearance, library, reader, habits, downloads, browse, tracking, discord, sync, backup, security,
+        case general, appearance, library, reader, habits, downloads, browse, translation, tracking, discord, sync, backup, security,
              advanced,
              about
 
@@ -22,6 +22,7 @@ struct SettingsView: View {
             case .habits: "Reading habits"
             case .downloads: "Downloads"
             case .browse: "Browse"
+            case .translation: "Translation"
             case .tracking: "Tracking"
             case .discord: "Discord"
             case .sync: "Sync"
@@ -41,6 +42,7 @@ struct SettingsView: View {
             case .habits: "flame.fill"
             case .downloads: "arrow.down.circle.fill"
             case .browse: "safari.fill"
+            case .translation: "character.bubble.fill"
             case .tracking: "arrow.triangle.2.circlepath"
             case .discord: SettingsIcon.assetPrefix + "DiscordMark"
             case .sync: "arrow.triangle.2.circlepath.icloud.fill"
@@ -61,6 +63,7 @@ struct SettingsView: View {
             case .habits: .orange
             case .downloads: .teal
             case .browse: .cyan
+            case .translation: .mint
             case .tracking: .orange
             case .discord: Color(red: 0.345, green: 0.396, blue: 0.949)
             case .sync: .blue
@@ -74,7 +77,7 @@ struct SettingsView: View {
         /// Sections in groups, as the iOS Settings app splits its list.
         static let groups: [[Section]] = [
             [.general, .appearance],
-            [.library, .reader, .habits, .downloads, .browse],
+            [.library, .reader, .habits, .downloads, .browse, .translation],
             [.tracking] + shownWhenAvailable(.discord) + [.sync, .backup],
             [.security, .advanced],
         ]
@@ -127,6 +130,10 @@ struct SettingsView: View {
                     "Browse style", "Traditional", "Modern", "Customize Browse", "Only search pinned sources",
                     "Hidden sources", "Get more below your sources", "Show every type as tabs", "Manage sources",
                     "Extension repositories", "Languages",
+                ]
+            case .translation: [
+                    "Translate into", "Translate with", "Online", "On device", "My AI key", "OpenAI", "Claude", "Gemini",
+                    "DeepL", "Ollama", "Subtitles", "Books", "Manga", "Pictures", "Clear translations",
                 ]
             case .tracking: TrackerID.mangaTrackers.map(\.name) + ["Movies & TV"] + TrackerID.tvTrackers.map(\.name)
                 + ["Books", "Hardcover", "API token", "Novel sites", "Novel Updates", "NovelList"]
@@ -247,6 +254,8 @@ struct SettingsView: View {
         @State private var opensHabits = ProcessInfo.processInfo.arguments.contains(HabitsDebugSeed.settingsArgument)
         /// `-uitest-stremio-demo <state>`: opens Settings › Library with a canned Stremio import state.
         @State private var opensLibrary = ProcessInfo.processInfo.arguments.contains("-uitest-stremio-demo")
+        /// `-uitest-translation-settings`: opens Settings › Translation, for screenshots.
+        @State private var opensTranslation = ProcessInfo.processInfo.arguments.contains("-uitest-translation-settings")
     #endif
 
     var body: some View {
@@ -393,6 +402,7 @@ struct SettingsView: View {
         #if DEBUG
         .navigationDestination(isPresented: $opensHabits) { ReadingHabitsSettingsView() }
         .navigationDestination(isPresented: $opensLibrary) { LibrarySettingsView() }
+        .navigationDestination(isPresented: $opensTranslation) { TranslationSettingsView() }
         #endif
         .navigationDestination(for: Page.self) { page in
             switch page {
@@ -419,6 +429,7 @@ struct SettingsView: View {
             case .habits: ReadingHabitsSettingsView()
             case .downloads: DownloadSettingsView()
             case .browse: BrowseSettingsView()
+            case .translation: TranslationSettingsView()
             case .tracking: TrackingSettingsView()
             case .discord: DiscordSettingsView()
             case .sync: SyncSettingsView()

@@ -56,13 +56,14 @@ rm -f "$json"
 # Committed code only, so another agent's unfinished work can't break the build.
 stage="$work/stage"; rm -rf "$stage"; mkdir -p "$stage"
 git -C "$repo" archive HEAD apps/ios contracts shared | tar -x -C "$stage"
-rsync -a --checksum --delete --exclude Tachiyomi.xcodeproj --exclude /apps/ios/build/ --exclude '.build/' \
+rsync -a --checksum --delete --exclude Tachiyomi.xcodeproj --exclude /apps/ios/build/ --exclude /apps/ios/Vendor/ --exclude '.build/' \
   --exclude 'Config/*.local.xcconfig' --exclude Secrets.xcconfig "$stage/" "$src/"
-# Local, untracked config files (never read here) and the prebuilt TorrentCore framework come from the worktree.
+# Local, untracked config files (never read here) and the prebuilt TorrentCore and Vendor frameworks come from the worktree.
 for f in "$repo"/apps/ios/Config/*.local.xcconfig "$repo/apps/ios/Secrets.xcconfig"; do
   [ -e "$f" ] && ln -sf "$f" "$src/apps/ios/${f#"$repo/apps/ios/"}"
 done
 [ -d "$repo/apps/ios/TorrentCore/build" ] && rsync -a "$repo/apps/ios/TorrentCore/build/" "$src/apps/ios/TorrentCore/build/"
+[ -d "$repo/apps/ios/Vendor" ] && rsync -a "$repo/apps/ios/Vendor/" "$src/apps/ios/Vendor/"
 [ -d "$repo/shared/novel-runtime/dist" ] && rsync -a --checksum "$repo/shared/novel-runtime/dist/" "$src/shared/novel-runtime/dist/"
 rm -rf "$stage"
 

@@ -103,6 +103,7 @@ class NovelRestorer(
             initialized = description != null,
             viewerFlags = viewerFlags.toLong(),
         ),
+        pinnedAt = if (favorite) pinnedAt else 0,
         externalIds = externalIds.associate { it.provider to it.value },
         chapters = chapters.map {
             NovelChapter.create(

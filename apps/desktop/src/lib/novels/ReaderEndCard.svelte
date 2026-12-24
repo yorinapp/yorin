@@ -149,8 +149,8 @@
     width: 56px;
     height: 56px;
     border-radius: 50%;
-    background: var(--mode-novels);
-    color: var(--mode-novels-on);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
   }
   .k {
     margin: 8px 0 0;
@@ -185,7 +185,7 @@
     font: 600 13px var(--font-sans);
   }
   small {
-    color: var(--mode-novels);
+    color: var(--color-accent-text);
     font-weight: 700;
   }
   .b {
@@ -208,11 +208,11 @@
   }
   .b.primary {
     border-color: transparent;
-    background: var(--mode-novels);
-    color: var(--mode-novels-on);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
   }
   .b.primary:hover:not(:disabled) {
-    background: var(--mode-novels-glow);
+    background: color-mix(in srgb, var(--color-primary) 80%, white);
   }
   .acts {
     display: flex;

@@ -31,6 +31,8 @@ class AccountNovelSource(private val database: NovelDatabase) {
         val dateAdded: Long,
         /** `NovelKind.value`. */
         val kind: Long,
+        /** When it was pinned to the top of the library (ms), 0 = not pinned. */
+        val pinnedAt: Long = 0,
     )
 
     data class Chapter(
@@ -49,14 +51,35 @@ class AccountNovelSource(private val database: NovelDatabase) {
     data class Category(val id: Long, val name: String, val order: Long)
 
     /** Novels in the library or with reading progress. */
-    suspend fun titles(): List<Title> = q.accountTitles().awaitAsList().map {
-        Title(it._id, it.source_id, it.url, it.title, it.cover_url, it.favorite, it.date_added, it.kind)
+    suspend fun titles(): List<Title> {
+        val pins = pins()
+        return q.accountTitles().awaitAsList().map {
+            Title(
+                it._id, it.source_id, it.url, it.title, it.cover_url, it.favorite, it.date_added, it.kind,
+                pins[it._id] ?: 0,
+            )
+        }
     }
 
     suspend fun title(sourceId: Long, url: String): Title? =
         q.accountTitle(sourceId, url).awaitAsOneOrNull()?.let {
-            Title(it._id, it.source_id, it.url, it.title, it.cover_url, it.favorite, it.date_added, it.kind)
+            Title(
+                it._id, it.source_id, it.url, it.title, it.cover_url, it.favorite, it.date_added, it.kind,
+                database.novel_pinQueries.getPin(it._id).awaitAsOneOrNull() ?: 0,
+            )
         }
+
+    private suspend fun pins(): Map<Long, Long> =
+        database.novel_pinQueries.getPins().awaitAsList().associate { it.novel_id to it.pinned_at }
+
+    /** Pins a novel in the library at [pinnedAt] (ms), or unpins it (0). */
+    suspend fun setPin(novelId: Long, pinnedAt: Long) {
+        if (pinnedAt > 0) {
+            database.novel_pinQueries.setPin(pinnedAt, novelId)
+        } else {
+            database.novel_pinQueries.deletePin(novelId)
+        }
+    }
 
     suspend fun chapters(novelIds: Collection<Long>): List<Chapter> = novelIds.chunked(500).flatMap { ids ->
         q.accountChapters(ids).awaitAsList().map {
@@ -89,6 +112,7 @@ class AccountNovelSource(private val database: NovelDatabase) {
         q.accountSignalHistory().asFlow(),
         q.accountSignalCategory().asFlow(),
         q.accountSignalNovelCategory().asFlow(),
+        database.novel_pinQueries.signalPins().asFlow(),
     ).map { }
 
     suspend fun <T> transaction(block: suspend AccountNovelSource.() -> T): T =

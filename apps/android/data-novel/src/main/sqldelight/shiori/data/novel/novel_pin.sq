@@ -1,0 +1,39 @@
+-- Pinned library titles (contracts/fixtures/library/README.md): when each was pinned, in ms. Not pinned = no row.
+-- Leaving the library or deleting the novel clears the pin. Added by migration 2.
+
+CREATE TABLE novel_pin(
+    novel_id INTEGER NOT NULL PRIMARY KEY,
+    pinned_at INTEGER NOT NULL
+);
+
+CREATE TRIGGER novel_pin_unfavorite AFTER UPDATE OF favorite ON novel
+WHEN new.favorite = 0
+BEGIN
+    DELETE FROM novel_pin WHERE novel_id = new._id;
+END;
+
+CREATE TRIGGER novel_pin_delete AFTER DELETE ON novel
+BEGIN
+    DELETE FROM novel_pin WHERE novel_id = old._id;
+END;
+
+getPins:
+SELECT P.novel_id, P.pinned_at
+FROM novel_pin P
+JOIN novel N ON N._id = P.novel_id
+WHERE N.favorite = 1;
+
+getPin:
+SELECT pinned_at FROM novel_pin WHERE novel_id = :novelId;
+
+-- Only a novel in the library is pinned.
+setPin:
+INSERT INTO novel_pin(novel_id, pinned_at)
+SELECT _id, :pinnedAt FROM novel WHERE _id = :novelId AND favorite = 1
+ON CONFLICT(novel_id) DO UPDATE SET pinned_at = excluded.pinned_at;
+
+deletePin:
+DELETE FROM novel_pin WHERE novel_id = :novelId;
+
+signalPins:
+SELECT count(*) FROM novel_pin;

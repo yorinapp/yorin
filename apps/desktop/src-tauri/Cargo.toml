@@ -44,6 +44,9 @@ yorin-torrent = { path = "../crates/yorin-torrent" }
 yorin-torbox = { path = "../crates/yorin-torbox" }
 yorin-track = { path = "../crates/yorin-track" }
 yorin-ocr = { path = "../crates/yorin-ocr" }
+yorin-llm = { path = "../crates/yorin-llm" }
+yorin-translate = { path = "../crates/yorin-translate" }
+yorin-translator = { path = "../crates/yorin-translator" }
 yorin-presence = { path = "../crates/yorin-presence" }
 # Discord Rich Presence over the local IPC socket (no login, no secret).
 discord-rich-presence = "1"

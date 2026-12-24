@@ -59,6 +59,7 @@ pub async fn handle(state: Arc<MangaState>, path: String, query: String) -> Resp
         ["icon"] => icon(&state, &query).await,
         ["suwayomi", server] => suwayomi_icon(&state, server.parse().unwrap_or(-1), &query).await,
         ["img"] => image(&state, &query).await,
+        ["tessdata", file] => crate::translation::ocr::serve(&state.data_dir, file).await,
         _ => Err(AppError::NotFound(path.clone())),
     };
     respond(result)

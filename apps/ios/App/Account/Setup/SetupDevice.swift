@@ -42,15 +42,23 @@ final class AppSetupDevice: SetupSyncDevice {
 
     /// The ids of every installed source, as `source:<id>` writes them.
     func installedSourceIDs() async -> Set<String> {
-        guard let app else { return [] }
-        var ids = Set(app.sources.map { String($0.id) })
-        for source in await app.media.manager.installedSources() {
-            ids.insert(String(source.id))
-        }
+        await Set(installedSourceKinds().keys)
+    }
+
+    /// Each installed source's decimal ID with its Setup `source` row kind: `manga`, `media` or `novel`.
+    func installedSourceKinds() async -> [String: String] {
+        guard let app else { return [:] }
+        var kinds: [String: String] = [:]
         for plugin in await app.novels.manager.installed().valid {
-            ids.insert(String(plugin.id))
+            kinds[String(plugin.id)] = "novel"
         }
-        return ids
+        for source in await app.media.manager.installedSources() {
+            kinds[String(source.id)] = "media"
+        }
+        for source in app.sources {
+            kinds[String(source.id)] = "manga"
+        }
+        return kinds
     }
 
     private struct Gather {
@@ -225,26 +233,27 @@ final class AppSetupDevice: SetupSyncDevice {
         }
     }
 
-    /// Pinned and hidden sources, per-source settings and the enabled languages. Written only for what the user
-    /// chose: a new device's default languages must not overwrite the account's.
+    /// Pinned and hidden sources of every kind (manga, media, novel), per-source settings and the enabled languages.
+    /// Written only for what the user chose: a new device's default languages must not overwrite the account's.
     private func collectChoices(_ app: AppModel, _ preferences: AppPreferences, _ gather: inout Gather) async {
         let defaults = UserDefaults.standard
         if defaults.object(forKey: AppPreferences.Keys.enabledLanguages) != nil {
             gather.add(.langs, ["codes": .array(preferences.enabledLanguages.sorted().map(CloudJSON.string))])
         }
-        let installed = await installedSourceIDs()
+        let installed = await installedSourceKinds()
         let known = await app.setup.mirror.entries.keys.compactMap { key -> String? in
             guard case let .key(.source(id)) = SetupKey.parse(key) else { return nil }
             return id
         }
         let settings = Self.sourceSettings()
         let ids = preferences.pinnedSources.union(preferences.hiddenSources).union(settings.keys).union(known)
-        for id in ids where installed.contains(id) {
+        for id in ids {
+            guard let kind = installed[id] else { continue }
             gather.add(.source(id: id), [
                 "pinned": .bool(preferences.pinnedSources.contains(id)),
                 "hidden": .bool(preferences.hiddenSources.contains(id)),
                 "settings": .object(settings[id] ?? [:]),
-                "kind": .string("manga"),
+                "kind": .string(kind),
             ])
         }
     }

@@ -110,6 +110,32 @@ class YorinServerClientTest {
     }
 
     @Test
+    fun `use for other titles is read from the add-ons and set per extension`() = runTest {
+        http.on(
+            "GET",
+            urls.bridgeAddons,
+            body = """[{"internalName":"A","manifestUrl":"x","useForOtherTitles":true},""" +
+                """{"internalName":"B","name":"Bee","manifestUrl":"y","useForOtherTitles":false}]""",
+        )
+        http.on("POST", urls.bridge("extensions/Example%20Provider/settings"), body = "{}")
+        http.on("POST", urls.bridge("extensions/B/settings"), body = "{}")
+
+        client.addonList(urls).map { it.internalName to it.useForOtherTitles } shouldContainExactly
+            listOf("A" to true, "B" to false)
+        client.setUseForOtherTitles(urls, "Example Provider", true)
+        client.setUseForOtherTitles(urls, "B", null)
+
+        http.requests.mapNotNull { it.body } shouldContainExactly
+            listOf("""{"useForOtherTitles":true}""", """{"useForOtherTitles":null}""")
+    }
+
+    @Test
+    fun `an engine without the setting sends no field`() = runTest {
+        http.on("GET", urls.bridgeAddons, body = """[{"internalName":"A","manifestUrl":"x"}]""")
+        client.addonList(urls).single().useForOtherTitles shouldBe null
+    }
+
+    @Test
     fun `an error from the Bridge carries its message`() = runTest {
         http.on("POST", urls.bridgeRepos, status = 400, body = """{"error":"not a CloudStream repository"}""")
         val e = assertThrows<YorinServerException> { client.addRepo(urls, "https://example.org/x") }

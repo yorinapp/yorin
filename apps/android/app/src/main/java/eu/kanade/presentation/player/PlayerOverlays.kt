@@ -24,8 +24,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -315,42 +317,69 @@ fun DeadEndCard(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .widthIn(max = 360.dp)
-            .readerGlass(RoundedCornerShape(22.dp), tint = 0.55f)
-            .padding(22.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(
-            MaterialSymbols.RoundedFilled.Warning,
-            contentDescription = null,
-            tint = Color(0xFFFFD60A),
-            modifier = Modifier.size(34.dp),
-        )
-        Text(
-            stringResource(MR.strings.player_dead_end_title),
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 17.sp,
-            color = Color.White,
-        )
-        Text(
-            text = stringResource(MR.strings.player_dead_end_body, deadEnd.triedCount, deadEnd.message),
-            color = Color.White.copy(alpha = 0.75f),
-            fontSize = 13.sp,
-            textAlign = TextAlign.Center,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CardButton(stringResource(MR.strings.player_try_again), primary = true, onClick = onRetry)
-            if (showSources) {
-                CardButton(
-                    stringResource(MR.strings.player_sources),
-                    primary = false,
-                    onClick = onPickSource,
+    // On the title page the player is a short strip, so the card scrolls in it and drops its icon rather than
+    // squeezing the buttons (the last child) to nothing
+    BoxWithConstraints(modifier) {
+        val compact = maxHeight < 300.dp
+        val reason = DeadEndReason.describe(deadEnd.message)
+        Column(
+            modifier = Modifier
+                .widthIn(max = 360.dp)
+                .readerGlass(RoundedCornerShape(22.dp), tint = 0.55f)
+                .verticalScroll(rememberScrollState())
+                .padding(if (compact) 14.dp else 22.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (!compact) {
+                Icon(
+                    MaterialSymbols.RoundedFilled.Warning,
+                    contentDescription = null,
+                    tint = Color(0xFFFFD60A),
+                    modifier = Modifier.size(34.dp),
                 )
             }
-            CardButton(stringResource(MR.strings.player_close), primary = false, onClick = onBack)
+            Text(
+                stringResource(MR.strings.player_dead_end_title),
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 17.sp,
+                color = Color.White,
+            )
+            Text(
+                text = stringResource(MR.strings.player_dead_end_body, deadEnd.triedCount),
+                color = Color.White.copy(alpha = 0.75f),
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+            )
+            if (reason != null) {
+                Text(
+                    text = stringResource(reason),
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            Text(
+                text = if (reason != null) {
+                    deadEnd.message
+                } else {
+                    stringResource(MR.strings.player_dead_end_last, deadEnd.message)
+                },
+                color = Color.White.copy(alpha = 0.5f),
+                fontSize = 11.sp,
+                textAlign = TextAlign.Center,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                CardButton(stringResource(MR.strings.player_try_again), primary = true, onClick = onRetry)
+                if (showSources) {
+                    CardButton(
+                        stringResource(MR.strings.player_sources),
+                        primary = false,
+                        onClick = onPickSource,
+                    )
+                }
+                CardButton(stringResource(MR.strings.player_close), primary = false, onClick = onBack)
+            }
         }
     }
 }

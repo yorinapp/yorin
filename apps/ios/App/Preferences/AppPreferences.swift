@@ -432,12 +432,43 @@ final class AppPreferences {
     }
 
     func togglePinned(_ sourceID: Int64) {
-        let key = String(sourceID)
+        togglePinned(key: String(sourceID))
+    }
+
+    /// Pins or unpins a source of any kind (manga, media, novel) by its decimal ID, or a Stremio add-on by its key.
+    func togglePinned(key: String) {
         if pinnedSources.contains(key) {
             pinnedSources.remove(key)
         } else {
             pinnedSources.insert(key)
         }
+    }
+
+    /// Hides (or shows again) a source of any kind, or an add-on, in Browse.
+    func setHidden(_ hidden: Bool, key: String) {
+        if hidden {
+            hiddenSources.insert(key)
+        } else {
+            hiddenSources.remove(key)
+        }
+    }
+
+    /// Before 2026-12-22 Modern Browse kept media pins in each mode's layout and Novels kept its hidden sources in
+    /// `novels.hiddenSources`, both on this device only. Moves them into the shared sets once, so every kind pins
+    /// and hides the same way and syncs through the Setup `source` rows.
+    func adoptLegacySourceChoicesOnce(layoutPins: [String]) {
+        guard !defaults.bool(forKey: Keys.sourceChoicesAdopted) else { return }
+        defaults.set(true, forKey: Keys.sourceChoicesAdopted)
+        let pins = Set(layoutPins).subtracting(pinnedSources)
+        if !pins.isEmpty {
+            pinnedSources.formUnion(pins)
+        }
+        let novelHidden = (defaults.array(forKey: Keys.legacyNovelHidden) as? [NSNumber] ?? [])
+            .map { String($0.int64Value) }
+        if !Set(novelHidden).isSubset(of: hiddenSources) {
+            hiddenSources.formUnion(novelHidden)
+        }
+        defaults.removeObject(forKey: Keys.legacyNovelHidden)
     }
 
     /// J2K's preference keys (`PreferenceKeys.kt` and `PreferencesHelper.kt`).
@@ -450,6 +481,8 @@ final class AppPreferences {
 
         static let pinnedSources = "pinned_catalogues"
         static let hiddenSources = "hidden_catalogues"
+        static let sourceChoicesAdopted = "pref_source_choices_adopted"
+        static let legacyNovelHidden = "novels.hiddenSources"
         static let lastUsedSource = "last_catalogue_source"
         static let enabledLanguages = "source_languages"
         static let browseAsList = "pref_display_catalogue_as_list"

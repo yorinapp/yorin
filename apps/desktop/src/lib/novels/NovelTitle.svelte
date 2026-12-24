@@ -975,7 +975,7 @@
                 <ProgressBar
                   value={(left?.percent ?? 0) / 100}
                   height={5}
-                  color="var(--mode-novels)"
+                  color="var(--color-primary)"
                   label="Read {left?.percent ?? 0}%"
                 />
               </div>
@@ -1310,7 +1310,7 @@
   }
   .titlebar {
     margin-top: 4px;
-    --mode-accent: var(--mode-novels);
+    --mode-accent: var(--color-primary);
   }
   .topright {
     position: absolute;
@@ -1323,7 +1323,7 @@
     background: rgb(255 255 255 / 0.16);
     box-shadow: 0 0 0 1px rgb(255 255 255 / 0.3) inset;
     z-index: 2;
-    color: var(--mode-novels);
+    color: var(--color-accent-text);
   }
   .topright.white {
     color: var(--color-text);
@@ -1341,7 +1341,7 @@
     background:
       radial-gradient(
         900px 480px at 18% 0%,
-        color-mix(in srgb, var(--mode-novels) 20%, transparent),
+        color-mix(in srgb, var(--color-primary) 20%, transparent),
         transparent 62%
       ),
       linear-gradient(0deg, var(--hero-base) 0%, transparent 55%),
@@ -1361,7 +1361,7 @@
     border-radius: 6px 14px 14px 6px;
     overflow: hidden;
     box-shadow:
-      inset -6px 0 0 color-mix(in srgb, var(--mode-novels) 45%, #000),
+      inset -6px 0 0 color-mix(in srgb, var(--color-primary) 45%, #000),
       0 30px 60px -20px rgb(0 0 0 / 0.75),
       0 0 0 1px rgb(255 255 255 / 0.1);
   }
@@ -1380,7 +1380,7 @@
     font-weight: 800;
     letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: var(--mode-novels);
+    color: var(--color-accent-text);
   }
   h1 {
     margin: 0;

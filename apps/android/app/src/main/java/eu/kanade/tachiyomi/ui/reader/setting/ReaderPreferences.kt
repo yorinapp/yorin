@@ -80,6 +80,26 @@ class ReaderPreferences(
             }
         }
 
+    /** The Regular bottom bar's buttons in order ([ReaderBarButtons]); local to the device, not in backups. */
+    val barButtons: Preference<String> =
+        preferenceStore.getString(Preference.appStateKey("reader_bar_buttons"), "").also {
+            // Once: whoever explicitly switched the old Rotation or Crop toggles on keeps those buttons.
+            if (!it.isSet()) {
+                it.set(
+                    ReaderBarButtons.serialize(
+                        ReaderBarButtons.initial(
+                            rotationLock = showRotationLock.isSet() && showRotationLock.get(),
+                            cropBorders = showCropButton.isSet() && showCropButton.get(),
+                        ),
+                    ),
+                )
+            }
+        }
+
+    /** Whether the one-time "translate pages here" tip was dismissed. */
+    val barTipSeen: Preference<Boolean> =
+        preferenceStore.getBoolean(Preference.appStateKey("reader_bar_tip_seen"), false)
+
     val pageTransitions: Preference<Boolean> = preferenceStore.getBoolean("pref_enable_transitions_key", true)
 
     val loadAheadOnlyOverWifi: Preference<Boolean> = preferenceStore.getBoolean(

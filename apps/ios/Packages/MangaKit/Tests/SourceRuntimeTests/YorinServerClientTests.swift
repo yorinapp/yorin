@@ -109,7 +109,8 @@ struct YorinServerClientTests {
         let urls = YorinServerRules.Urls(baseUrl: Self.base, token: Self.token)
         let http = Fake([
             "/\(Self.token)/repos": .init(status: 200, body: """
-            [{"url":"https://cs.example.org/repo.json","name":"Example Streams","extensions":[{"internalName":"ExampleProvider","name":"Example","version":12,"installedVersion":12},{"internalName":"Other","version":3,"installedVersion":null}]}]
+            [{"url":"https://cs.example.org/repo.json","name":"Example Streams","extensions":[{"internalName":"ExampleProvider","name":"Example","version":12,"installedVersion":12},
+            {"internalName":"Other","version":3,"installedVersion":null}]}]
             """),
         ])
         let repos = try await YorinServerClient(http: http).repos(urls)
@@ -117,6 +118,47 @@ struct YorinServerClientTests {
         #expect(exts.map(\.isInstalled) == [true, false])
         #expect(exts.first?.installedVersion == "12")
         #expect(exts.last?.version == "3")
+    }
+
+    @Test func otherTitlesSettingIsPostedAndRead() async throws {
+        let urls = YorinServerRules.Urls(baseUrl: Self.base, token: Self.token)
+        let path = "/\(Self.token)/extensions/ExampleProvider/settings"
+        let http = Fake([path: .init(
+            status: 200,
+            body: #"{"internalName":"ExampleProvider","useForOtherTitles":false,"useForOtherTitlesDefault":true}"#
+        )])
+        let settings = try await YorinServerClient(http: http).setUseForOtherTitles(
+            urls,
+            internalName: "ExampleProvider",
+            false
+        )
+        #expect(settings.useForOtherTitles == false && settings.useForOtherTitlesDefault)
+        let request = try #require(http.sent.first)
+        #expect(request.httpMethod == "POST")
+        let body = try #require(request.httpBody.flatMap { String(data: $0, encoding: .utf8) })
+        #expect(body == #"{"useForOtherTitles":false}"#)
+        // An old engine has no such route.
+        let old = Fake(fallback: .init(status: 404, body: ""))
+        await #expect(throws: YorinServerError.failed(404)) {
+            _ = try await YorinServerClient(http: old).setUseForOtherTitles(urls, internalName: "X", true)
+        }
+    }
+
+    @Test func addonsAndRepoEntriesCarryTheSetting() async throws {
+        let urls = YorinServerRules.Urls(baseUrl: Self.base, token: Self.token)
+        let http = Fake([
+            "/\(Self.token)/addons": .init(
+                status: 200,
+                body: #"[{"internalName":"A","name":"A","useForOtherTitles":true},{"internalName":"B","name":"B"}]"#
+            ),
+            "/\(Self.token)/repos": .init(
+                status: 200,
+                body: #"[{"url":"https://cs.example.org/r.json","name":"R","extensions":[{"internalName":"A","version":1,"installedVersion":1,"useForOtherTitles":false}]}]"#
+            ),
+        ])
+        let client = YorinServerClient(http: http)
+        #expect(try await client.addons(urls).map(\.useForOtherTitles) == [true, nil])
+        #expect(try await client.repos(urls).first?.extensions.first?.useForOtherTitles == false)
     }
 
     @Test func addingARepoSendsItsUrlAndReadsTheRefusal() async throws {

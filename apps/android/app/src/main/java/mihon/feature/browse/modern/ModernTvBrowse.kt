@@ -47,21 +47,29 @@ import mihon.feature.media.ui.MediaMode
 import mihon.feature.media.ui.detail.MediaDetailScreen
 import mihon.feature.media.ui.extensions.MediaExtensionsScreen
 import mihon.feature.media.ui.extensions.SourcesSection
+import mihon.feature.sources.SourceChoices
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Add
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import shiori.domain.media.model.MediaSources
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState
 
 /** The Movies & TV sections there are: the fixed ones plus every add-on catalog row at the shelves slot. */
 fun tvAvailable(catalogRows: List<TvCatalogRow>): List<String> =
     BrowseSection.fixed(MediaMode.MOVIES_TV) + catalogRows.map { it.id }
 
 /** The add-ons of the strip and grid: enabled ones, Modern's pins first. */
-fun tvAddons(addons: List<InstalledAddon>?, pinned: List<String>): List<InstalledAddon> = addons.orEmpty()
-    .filter { it.enabled }
-    .sortedWith(compareBy({ pinned.indexOf(it.key).let { i -> if (i < 0) Int.MAX_VALUE else i } }, { it.position }))
+fun tvAddons(addons: List<InstalledAddon>?, pinned: Set<String>, hidden: Set<String>): List<InstalledAddon> =
+    addons.orEmpty()
+        .filter { it.enabled && SourceChoices.addonId(it.key).toString() !in hidden }
+        .sortedWith(
+            compareBy(
+                { if (SourceChoices.addonId(it.key).toString() in pinned) 0 else 1 },
+                { it.position },
+            ),
+        )
 
 /** Modern Browse for Movies & TV: Cinemeta's top rated as the hero, add-on catalogs as shelves, add-ons as sources. */
 @Composable
@@ -90,14 +98,17 @@ fun ModernTvContent(padding: PaddingValues, onCustomize: () -> Unit) {
     var language by rememberSaveable { mutableStateOf<String?>(null) }
     val columns = sourceGridColumns()
     val search = rememberMediaSearch(MediaMode.MOVIES_TV)
-    val shown = tvAddons(addons, layout.pinned)
+    val choices = graph.sourcePreferences
+    val pinned by choices.pinnedSources.collectAsState()
+    val hidden by choices.disabledSources.collectAsState()
+    val shown = tvAddons(addons, pinned, hidden)
     val tiles = shown.map { addon ->
         SourceTileItem(
             id = addon.key,
             name = addon.name,
             lang = null,
             caption = addon.manifest.types.joinToString(" · ") { it.replaceFirstChar(Char::titlecase) },
-            pinned = addon.key in layout.pinned,
+            pinned = SourceChoices.addonId(addon.key).toString() in pinned,
         )
     }
     val logos = shown.associate { it.key to it.manifest.logo }

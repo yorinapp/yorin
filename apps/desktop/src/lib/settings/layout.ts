@@ -13,7 +13,7 @@ export type MangaPanelId = 'quickFilters' | 'upNext';
 /** The Anime and Movies & TV libraries' panels above the grid. */
 export type VideoPanelId = 'upNext' | 'servers' | 'status';
 /** Home's rows under the hero. The hero always sits at the top; quick links live in it while it shows. */
-export type HomeRowId = 'hero' | 'quickLinks' | 'continue' | 'airing' | 'because' | 'trending';
+export type HomeRowId = 'hero' | 'quickLinks' | 'continue' | 'recent' | 'airing' | 'because' | 'trending';
 
 export type LayoutPrefs = {
   quickFilters: LayoutItem<QuickFilterId>[];
@@ -44,6 +44,7 @@ export const homeRowLabels: Record<HomeRowId, string> = {
   hero: 'Trending hero',
   quickLinks: 'Quick links',
   continue: 'Continue',
+  recent: 'Recently added',
   airing: 'Airing today',
   because: 'Because you liked',
   trending: 'Trending',
@@ -61,7 +62,10 @@ export const layoutDefaults: LayoutPrefs = {
   ),
   mangaPanels: items<MangaPanelId>(['quickFilters', 'upNext']),
   videoPanels: items<VideoPanelId>(['upNext', 'servers', 'status']),
-  homeRows: items<HomeRowId>(['hero', 'quickLinks', 'continue', 'airing', 'because', 'trending']),
+  // "Recently added" is opt-in: it sits after Continue but starts off.
+  homeRows: items<HomeRowId>(['hero', 'quickLinks', 'continue', 'airing', 'because', 'trending']).flatMap(
+    (i) => (i.id === 'continue' ? [i, { id: 'recent' as const, on: false }] : [i]),
+  ),
 };
 
 /**
@@ -85,13 +89,25 @@ export function sanitizeItems<T extends string>(raw: unknown, defaults: LayoutIt
   return out;
 }
 
+/** A stored Home layout from before "Recently added" gets it right after Continue, switched off. */
+function withRecentAfterContinue(list: LayoutItem<HomeRowId>[], raw: unknown): LayoutItem<HomeRowId>[] {
+  const stored = Array.isArray(raw) && raw.some((r) => (r as { id?: unknown } | null)?.id === 'recent');
+  if (stored || !Array.isArray(raw)) return list;
+  const recent = list.find((i) => i.id === 'recent');
+  const rest = list.filter((i) => i.id !== 'recent');
+  const at = rest.findIndex((i) => i.id === 'continue');
+  if (!recent || at < 0) return list;
+  rest.splice(at + 1, 0, recent);
+  return rest;
+}
+
 export function sanitizeLayout(raw: unknown): LayoutPrefs {
   const v = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
   return {
     quickFilters: sanitizeItems(v.quickFilters, layoutDefaults.quickFilters),
     mangaPanels: sanitizeItems(v.mangaPanels, layoutDefaults.mangaPanels),
     videoPanels: sanitizeItems(v.videoPanels, layoutDefaults.videoPanels),
-    homeRows: sanitizeItems(v.homeRows, layoutDefaults.homeRows),
+    homeRows: withRecentAfterContinue(sanitizeItems(v.homeRows, layoutDefaults.homeRows), v.homeRows),
   };
 }
 

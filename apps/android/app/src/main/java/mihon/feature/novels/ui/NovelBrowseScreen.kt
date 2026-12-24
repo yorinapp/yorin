@@ -66,7 +66,7 @@ fun NovelBrowseScreen() {
                 title = stringResource(MR.strings.browse),
                 largeTitle = true,
                 scrollBehavior = scrollBehavior,
-                actions = { AppBarActions(browseSourcesOverflow()) },
+                actions = { AppBarActions(browseSourcesOverflow(showAdd = segment == 1)) },
                 bottomContent = { DiscoverSourcesPicker(segment, discoverPreferences.browseSegment::set) },
             )
         },

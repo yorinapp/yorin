@@ -60,6 +60,8 @@ public enum Schema {
         CloudSyncSchema.register(in: &migrator)
         // Not in J2K: novels, light novels and books in their own `novel_*` tables (`NovelSchema`).
         NovelSchema.register(in: &migrator)
+        // Not in J2K: pinned library titles and media category sections (`LibraryPinSchema`).
+        LibraryPinSchema.register(in: &migrator)
         return migrator
     }
 

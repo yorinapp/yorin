@@ -14,8 +14,11 @@ use std::{
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, Manager, Runtime, State};
-use yorin_db::{downloads as ddb, manga::now_ms, media as medb, rusqlite::OptionalExtension};
+use yorin_db::{
+    downloads as ddb, manga::now_ms, media as medb, rusqlite::OptionalExtension, update_errors::UpdateLibrary,
+};
 
+use crate::update_errors::UpdateScope;
 use crate::{
     commands::AppError, manga::MangaState, media::MediaState, notify::Route, prefs::Prefs, tracking::TrackingState,
 };
@@ -87,16 +90,24 @@ async fn check_episodes<R: Runtime>(app: &AppHandle<R>) {
         .unwrap_or_default()
     };
     let mut found: Vec<(String, usize, u32, medb::MediaKind)> = vec![];
+    // Failures are kept for "Update errors", one list per library (anime; shows).
+    let scope_of = |k: medb::MediaKind| {
+        if k == medb::MediaKind::Anime {
+            UpdateScope::Anime
+        } else {
+            UpdateScope::Movies
+        }
+    };
+    crate::update_errors::begin(app, UpdateScope::Anime);
+    crate::update_errors::begin(app, UpdateScope::Movies);
     for e in entries {
         let before = media.conn().query_row(
             "SELECT COUNT(*) FROM media_episode WHERE media_id = ?1",
             [e.id as i64],
             |r| r.get::<_, i64>(0),
         );
-        if crate::media::commands::refresh_media(&media, e.id as i64)
-            .await
-            .is_err()
-        {
+        if let Err(err) = crate::media::commands::refresh_media(&media, e.id as i64).await {
+            crate::update_errors::record(app, scope_of(e.kind), UpdateLibrary::Media, e.id, &err);
             continue;
         }
         let after = media.conn().query_row(
@@ -111,6 +122,8 @@ async fn check_episodes<R: Runtime>(app: &AppHandle<R>) {
         }
         tokio::time::sleep(Duration::from_millis(500)).await;
     }
+    crate::update_errors::finish(app, UpdateScope::Anime);
+    crate::update_errors::finish(app, UpdateScope::Movies);
     if found.is_empty() {
         return;
     }

@@ -21,9 +21,9 @@ extension CloudLocalReader {
         let key = "n.source_id || char(10) || n.url"
         let sql = """
         SELECT * FROM (
-            SELECT n._id, n.source_id, n.url, n.kind, n.title, n.cover_url, n.favorite, n.date_added,
+            SELECT n._id, n.source_id, n.url, n.kind, n.title, n.cover_url, n.favorite, n.date_added, n.pinned_at,
                 (SELECT MAX(s.updated_at) FROM novel_sync_changes s WHERE s.entity = 'novel' AND s.key = \(key)
-                    AND s.field IN ('favorite', 'categories')) AS stamp
+                    AND s.field IN ('favorite', 'categories', 'pinned')) AS stamp
             FROM novel n
             WHERE \((filters + ["1"]).joined(separator: " AND ")) AND (n.favorite = 1
                 OR EXISTS (SELECT 1 FROM novel_sync_changes s WHERE s.entity = 'novel' AND s.key = \(key)
@@ -44,15 +44,17 @@ extension CloudLocalReader {
             let url: String = row["url"]
             let dateAdded: Millis = row["date_added"] ?? 0
             let stamp: Millis? = row["stamp"]
+            let favorite: Bool = row["favorite"]
             var data: [String: CloudJSON] = [
                 "title": .string(row["title"] ?? ""),
                 "cover": .optional(Self.remoteCover(row["cover_url"])),
                 "source_id": .string(String(source)),
                 "url": .string(url),
                 "novel_kind": .string((NovelKind(rawValue: row["kind"] ?? 0) ?? .web).syncName),
-                "favorite": .bool(row["favorite"]),
+                "favorite": .bool(favorite),
                 "categories": .array((categories[id] ?? []).map(CloudJSON.string)),
                 "external_ids": .object(ids[id] ?? [:]),
+                CloudLibraryFields.pinnedAt: CloudLibraryFields.pinnedAtValue(row["pinned_at"] ?? 0, favorite: favorite),
             ]
             if dateAdded > 0 {
                 data["added_at"] = .string(CloudTime.format(dateAdded))
@@ -235,6 +237,16 @@ extension CloudApplier {
             }
             try stamp("novel_sync_changes", "novel", key, "categories", time)
         }
+        try applyPin(
+            row,
+            kind: .novel,
+            id: id,
+            favorite: favorite,
+            changes: "novel_sync_changes",
+            entity: "novel",
+            key: key,
+            time: time
+        )
         try stamp("novel_sync_changes", "novel", key, "favorite", time)
     }
 

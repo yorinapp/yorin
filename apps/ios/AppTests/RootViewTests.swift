@@ -36,8 +36,8 @@ struct RootViewTests {
 
     @Test func settingsSectionsMatchJ2KInOrder() {
         #expect(SettingsView.Section.allCases.map(\.title) == [
-            "General", "Appearance", "Library", "Reader", "Reading habits", "Downloads", "Browse", "Tracking", "Discord",
-            // Not in J2K: folder sync, Spotlight and Handoff.
+            "General", "Appearance", "Library", "Reader", "Reading habits", "Downloads", "Browse", "Translation", "Tracking", "Discord",
+            // Not in J2K: Translation, folder sync, Spotlight and Handoff.
             "Sync", "Backup and restore", "Security", "Advanced", "About",
         ])
     }

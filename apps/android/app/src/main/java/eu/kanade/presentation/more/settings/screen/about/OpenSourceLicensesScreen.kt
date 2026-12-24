@@ -1,9 +1,15 @@
 package eu.kanade.presentation.more.settings.screen.about
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.mikepenz.aboutlibraries.ui.compose.android.produceLibraries
@@ -31,13 +37,20 @@ class OpenSourceLicensesScreen : Screen() {
             },
         ) { contentPadding ->
             val libraries by produceLibraries(R.raw.aboutlibraries)
-            LibrariesContainer(
-                libraries = libraries,
-                modifier = Modifier
-                    .fillMaxSize(),
-                contentPadding = contentPadding,
-                detailMode = LibraryDetailMode.Sheet,
-            )
+            Column(Modifier.fillMaxSize()) {
+                Text(
+                    stringResource(MR.strings.translation_provider_logos_credit),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = contentPadding.calculateTopPadding()).padding(16.dp),
+                )
+                LibrariesContainer(
+                    libraries = libraries,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+                    detailMode = LibraryDetailMode.Sheet,
+                )
+            }
         }
     }
 }

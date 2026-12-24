@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -41,7 +42,6 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.ChevronRight
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.theme.GroupedSectionHeader
 
 /**
  * "More like this" under the description: a header that expands or collapses AniList's recommendations. The
@@ -65,22 +65,31 @@ fun MoreLikeThisSection(
     )
 
     Column {
-        GroupedSectionHeader(
-            title = stringResource(MR.strings.more_like_this),
+        // iOS: a headline in the title colour, not the small uppercase section header.
+        Row(
             modifier = Modifier
+                .fillMaxWidth()
                 .clickable(role = Role.Button, onClick = onToggle)
-                .semantics { stateDescription = stateText },
-            trailing = {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .size(18.dp)
-                        .rotate(rotation),
-                )
-            },
-        )
+                .semantics { stateDescription = stateText }
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stringResource(MR.strings.more_like_this),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.semantics { heading() },
+            )
+            Icon(
+                imageVector = MaterialSymbols.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .size(18.dp)
+                    .rotate(rotation),
+            )
+        }
         AnimatedVisibility(
             visible = expanded,
             enter = expandVertically() + fadeIn(),

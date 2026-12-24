@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,8 +42,10 @@ import mihon.icons.materialsymbols.rounded.Book
 import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Storage
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.FilterPill
 import tachiyomi.presentation.core.components.GroupedDivider
 import tachiyomi.presentation.core.components.GroupedRow
+import tachiyomi.presentation.core.components.SnackbarHost
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.GroupedSection
@@ -91,7 +91,7 @@ class ExtensionsScreen(private val initialTab: ExtensionsTab = ExtensionsTab.ALL
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         ExtensionsTab.entries.forEach { entry ->
-                            FilterChip(
+                            FilterPill(
                                 selected = entry == tab,
                                 onClick = { tabIndex = entry.ordinal },
                                 label = { Text(entry.label()) },

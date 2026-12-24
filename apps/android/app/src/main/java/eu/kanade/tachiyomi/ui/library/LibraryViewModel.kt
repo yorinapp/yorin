@@ -64,6 +64,7 @@ import mihon.feature.ratings.PersonalRatings
 import mihon.feature.titles.TitleAliasState
 import mihon.feature.titles.TitleAliases
 import mihon.feature.titles.TitleKind
+import shiori.domain.library.LibraryPins
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.core.common.util.lang.SubscriberGate
@@ -85,6 +86,7 @@ import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.model.applyFilter
+import tachiyomi.domain.manga.repository.MangaRepository
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracksPerManga
 import tachiyomi.domain.track.model.Track
@@ -118,6 +120,7 @@ class LibraryViewModel(
     private val extrasPreferences: LibraryExtrasPreferences,
     private val titleAliases: TitleAliases,
     private val smartCategories: SmartCategoryPreferences,
+    private val mangaRepository: MangaRepository,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -497,6 +500,7 @@ class LibraryViewModel(
         return mapValues { (key, value) ->
             if (key.sort.type == LibrarySort.Type.Random) {
                 return@mapValues value.shuffled(Random(libraryPreferences.randomSortSeed.get()))
+                    .pinnedFirst(favoritesById)
             }
 
             val manga = value.mapNotNull { favoritesById[it] }
@@ -505,7 +509,7 @@ class LibraryViewModel(
                 .let { if (key.sort.isAscending) it else it.reversed() }
                 .thenComparator(sortAlphabetically)
 
-            manga.sortedWith(comparator).map { it.id }
+            manga.sortedWith(comparator).map { it.id }.pinnedFirst(favoritesById)
         }
     }
 
@@ -547,7 +551,8 @@ class LibraryViewModel(
             getLibraryManga.subscribe(),
             getLibraryItemPreferencesFlow(),
             downloadCache.changes.pausedWhileUnsubscribed(),
-        ) { libraryManga, preferences, _ ->
+            mangaRepository.getPinsAsFlow(),
+        ) { libraryManga, preferences, _, pins ->
             val sources = libraryManga
                 .mapTo(mutableSetOf()) { it.manga.source }
                 .associateWith { sourceManager.getOrStubWithoutWaiting(it) }
@@ -557,6 +562,7 @@ class LibraryViewModel(
                 val downloadCount = downloadCounts.getValue(manga.id)
                 LibraryItem(
                     libraryManga = manga,
+                    pinnedAt = pins[manga.id] ?: 0,
                     downloadCount = downloadCount,
                     unreadCount = manga.unreadCount,
                     isLocal = manga.manga.isLocal(),
@@ -583,6 +589,7 @@ class LibraryViewModel(
                         } else {
                             ""
                         },
+                        pinned = pins.containsKey(manga.id),
                     ),
                 )
             }
@@ -766,6 +773,17 @@ class LibraryViewModel(
             val favoritesById = state.value.libraryData.favoritesById
             return selection.value.mapNotNull { favoritesById[it]?.libraryManga?.manga }
         }
+
+    /** Pins the selected titles, or unpins them when all of them are pinned. */
+    fun togglePinSelection() {
+        val selected = state.value.selection.toList()
+        if (selected.isEmpty()) return
+        val unpin = state.value.selectionPinned
+        viewModelScope.launch {
+            mangaRepository.setPinned(selected, if (unpin) 0 else System.currentTimeMillis())
+        }
+        clearSelection()
+    }
 
     fun clearSelection() {
         lastSelection = null
@@ -952,6 +970,10 @@ class LibraryViewModel(
 
         val selectionMode = selection.isNotEmpty()
 
+        /** Every selected title is pinned, so the action unpins. */
+        val selectionPinned: Boolean
+            get() = selection.isNotEmpty() && selection.all { (libraryData.favoritesById[it]?.pinnedAt ?: 0) > 0 }
+
         val selectedManga by lazy { selection.mapNotNull { libraryData.favoritesById[it]?.libraryManga?.manga } }
 
         fun getItemsForCategoryId(categoryId: Long?): List<LibraryItem> {
@@ -990,3 +1012,7 @@ class LibraryViewModel(
         }
     }
 }
+
+/** [ids] with the pinned titles first, the most recently pinned on top; the rest keep their order. */
+internal fun List<Long>.pinnedFirst(items: Map<Long, LibraryItem>): List<Long> =
+    LibraryPins.pinnedFirst(this) { items[it]?.pinnedAt ?: 0 }

@@ -192,8 +192,8 @@ struct NovelManageSourcesView: View {
                             .font(.subheadline.weight(.bold))
                             .padding(.horizontal, 12)
                             .frame(minHeight: 44)
-                            .foregroundStyle(Color.novelsOnAccent)
-                            .background(Color.novelsAccent, in: Capsule())
+                            .foregroundStyle(palette.onPrimary)
+                            .background(palette.primary, in: Capsule())
                     }
                     .accessibilityLabel("Add a repository")
                     .accessibilityIdentifier("novel-sources-add")
@@ -393,7 +393,7 @@ struct NovelManageSourcesView: View {
             HStack(spacing: 12) {
                 Image(systemName: "arrow.down.circle.fill")
                     .font(.title3)
-                    .foregroundStyle(Color.novelsAccent)
+                    .foregroundStyle(palette.primary)
                     .accessibilityHidden(true)
                 Text(outdated.count == 1 ? "1 source has an update" : "\(outdated.count) sources have updates")
                     .font(.subheadline.weight(.semibold))
@@ -410,10 +410,10 @@ struct NovelManageSourcesView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 6)
-            .background(Color.novelsAccent.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(palette.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(Color.novelsAccent.opacity(0.3), lineWidth: 1)
+                    .strokeBorder(palette.primary.opacity(0.3), lineWidth: 1)
             }
             .padding(.horizontal, 20)
             .padding(.top, 14)
@@ -447,6 +447,7 @@ struct NovelManageSourcesView: View {
                         needsAttention: state.needsCheck(plugin.id) != nil || model.updates[plugin.pluginID] != nil,
                         perform: {}
                     )
+                    .contextMenu { SourceBrowseChoices(keys: [String(plugin.id)]) }
                     if plugin.id != plugins.last?.id || !broken.isEmpty {
                         Divider().padding(.leading, 70)
                     }
@@ -538,7 +539,7 @@ struct NovelManageSourcesView: View {
             if entries.count > shown.count {
                 Button("Show all \(entries.count) available") { showAllAvailable = true }
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.novelsAccentText)
+                    .foregroundStyle(palette.primary)
                     .frame(minHeight: 44)
                     .padding(.horizontal, 20)
             }
@@ -583,7 +584,7 @@ struct NovelManageSourcesView: View {
                 .font(.subheadline.weight(.semibold))
                 .frame(minHeight: 44)
         }
-        .foregroundStyle(Color.novelsAccentText)
+        .foregroundStyle(palette.primary)
         .padding(.horizontal, 20)
         .padding(.top, 4)
     }
@@ -605,7 +606,7 @@ struct NovelManageSourcesView: View {
         return HStack(spacing: 12) {
             Image(systemName: "externaldrive.connected.to.line.under")
                 .font(.body)
-                .foregroundStyle(Color.novelsAccent)
+                .foregroundStyle(palette.primary)
                 .frame(width: 32)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
@@ -641,10 +642,10 @@ struct NovelManageSourcesView: View {
         VStack(spacing: 14) {
             Image(systemName: "puzzlepiece.extension")
                 .font(.system(size: 36))
-                .foregroundStyle(Color.novelsAccent)
+                .foregroundStyle(palette.primary)
                 .frame(width: 84, height: 84)
                 .background(
-                    Color.novelsAccent.opacity(0.12),
+                    palette.primary.opacity(0.12),
                     in: RoundedRectangle(cornerRadius: 24, style: .continuous)
                 )
                 .accessibilityHidden(true)
@@ -664,14 +665,14 @@ struct NovelManageSourcesView: View {
                     .font(.headline.weight(.bold))
                     .padding(.horizontal, 26)
                     .frame(minHeight: 48)
-                    .background(Color.novelsAccent, in: Capsule())
-                    .foregroundStyle(Color.novelsOnAccent)
+                    .background(palette.primary, in: Capsule())
+                    .foregroundStyle(palette.onPrimary)
             }
             .padding(.top, 6)
             .accessibilityIdentifier("novel-sources-add-repo")
             Button("Import a book file instead") { importing = true }
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.novelsAccentText)
+                .foregroundStyle(palette.primary)
                 .frame(minHeight: 44)
         }
         .frame(maxWidth: .infinity)
@@ -682,6 +683,7 @@ struct NovelManageSourcesView: View {
 
 /// The Get / Update / Reinstall capsule, with a spinner while it works.
 struct NovelCapsuleButton: View {
+    @Environment(\.palette) private var palette
     let title: String
     let busy: Bool
     var filled = true
@@ -694,12 +696,12 @@ struct NovelCapsuleButton: View {
             Button(action: action) {
                 Text(title)
                     .font(.footnote.weight(.bold))
-                    .foregroundStyle(filled ? Color.novelsOnAccent : Color.novelsAccentText)
+                    .foregroundStyle(filled ? palette.onPrimary : palette.primary)
                     .padding(.horizontal, 14)
                     .frame(minHeight: 44)
                     .background {
                         Capsule()
-                            .fill(filled ? Color.novelsAccent : Color.primary.opacity(0.1))
+                            .fill(filled ? palette.primary : Color.primary.opacity(0.1))
                             .frame(minHeight: 30, maxHeight: 30)
                     }
                     .contentShape(Rectangle())
@@ -758,6 +760,7 @@ struct NovelSourceIcon: View {
 
 /// WEB NOVELS or BOOK FILES.
 struct NovelKindBadge: View {
+    @Environment(\.palette) private var palette
     let bookFiles: Bool
 
     var body: some View {
@@ -766,9 +769,9 @@ struct NovelKindBadge: View {
             .tracking(0.4)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .foregroundStyle(bookFiles ? Color(hex: 0x9CC1FF) : Color.novelsAccent)
+            .foregroundStyle(bookFiles ? Color(hex: 0x9CC1FF) : palette.primary)
             .background(
-                bookFiles ? Color(hex: 0x78AAFF).opacity(0.16) : Color.novelsAccent.opacity(0.14),
+                bookFiles ? Color(hex: 0x78AAFF).opacity(0.16) : palette.primary.opacity(0.14),
                 in: RoundedRectangle(cornerRadius: 6, style: .continuous)
             )
             .fixedSize()
@@ -864,7 +867,7 @@ struct NovelPluginRow: View {
                 }
                 Text(detail)
                     .font(.caption)
-                    .foregroundStyle(needsAttention ? Color.novelsAccentText : Color.secondary)
+                    .foregroundStyle(needsAttention ? palette.primary : Color.secondary)
                     .lineLimit(2)
             }
             Spacer(minLength: 0)

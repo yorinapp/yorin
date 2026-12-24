@@ -28,9 +28,11 @@ class StremioOriginAndStartupTest {
         val manager = mockk<StremioAddonManager>()
         coEvery { manager.enabled() } returns addons
         val provider = StremioProvider(manager, mockk())
-        provider.lanes("movie/tt1", origin = "https://c").map { it.name } shouldBe listOf("https://c", "https://a", "https://b")
+        provider.lanes("movie/tt1", origin = "https://c").map { it.name } shouldBe
+            listOf("https://c", "https://a", "https://b")
         provider.lanes("movie/tt1").map { it.name } shouldBe listOf("https://a", "https://b", "https://c")
-        provider.lanes("movie/tt1", origin = "https://gone").map { it.name } shouldBe listOf("https://a", "https://b", "https://c")
+        provider.lanes("movie/tt1", origin = "https://gone").map { it.name } shouldBe
+            listOf("https://a", "https://b", "https://c")
     }
 
     @Test
@@ -49,7 +51,11 @@ class StremioOriginAndStartupTest {
         val client = mockk<StremioClient>()
         val calls = AtomicInteger()
         coEvery { client.streamsAnswer(any(), any(), any()) } answers {
-            if (calls.incrementAndGet() < 3) throw ConnectException("Connection refused") else emptyList<StremioStream>() to false
+            if (calls.incrementAndGet() < 3) {
+                throw ConnectException("Connection refused")
+            } else {
+                emptyList<StremioStream>() to false
+            }
         }
         val manager = mockk<StremioAddonManager>()
         coEvery { manager.enabled() } returns listOf(engineAddon())
@@ -59,14 +65,16 @@ class StremioOriginAndStartupTest {
     }
 
     @Test
-    fun `a refused engine add-on fails at once when the companion isn't starting, and other add-ons never retry`(): Unit = runBlocking {
+    fun `a refused engine add-on fails at once when not starting, others never retry`(): Unit = runBlocking {
         val client = mockk<StremioClient>()
         coEvery { client.streamsAnswer(any(), any(), any()) } throws ConnectException("Connection refused")
         val manager = mockk<StremioAddonManager>()
         val stopped = StremioProvider(manager, client, engineStarting = { false }, engineRetryMs = 5)
-        (runCatching { stopped.streamsAnswer(engineAddon(), StremioRef("movie", "x")) }.exceptionOrNull() is ConnectException) shouldBe true
+        val refused = runCatching { stopped.streamsAnswer(engineAddon(), StremioRef("movie", "x")) }.exceptionOrNull()
+        (refused is ConnectException) shouldBe true
         val starting = StremioProvider(manager, client, engineStarting = { true }, engineRetryMs = 5)
-        val plain = runCatching { starting.streamsAnswer(addon("https://a"), StremioRef("movie", "x")) }.exceptionOrNull()
+        val plain = runCatching { starting.streamsAnswer(addon("https://a"), StremioRef("movie", "x")) }
+            .exceptionOrNull()
         (plain is ConnectException) shouldBe true
         coVerify(exactly = 2) { client.streamsAnswer(any(), any(), any()) }
     }

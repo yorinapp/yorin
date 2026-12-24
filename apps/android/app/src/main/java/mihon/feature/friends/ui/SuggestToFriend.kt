@@ -14,7 +14,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +55,7 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.IosTextField
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -194,7 +194,7 @@ fun SuggestToFriendSheet(
                     }
                 }
             }
-            OutlinedTextField(
+            IosTextField(
                 value = note,
                 onValueChange = { note = it.take(SuggestionRules.MAX_NOTE) },
                 label = { Text(stringResource(MR.strings.friends_suggestion_note)) },

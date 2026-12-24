@@ -38,8 +38,8 @@
    * search: only that section's types, the library included. Without `?scope=` it opens on the section you're in;
    * `scope=all` searches everything.
    */
-  type View = 'all' | 'library' | (typeof searchTypes)[number]['id'];
-  const views: View[] = ['all', 'library', 'movie', 'tv', 'anime', 'manga', 'novel'];
+  type View = 'sources' | 'all' | 'library' | (typeof searchTypes)[number]['id'];
+  const views: View[] = ['sources', 'all', 'library', 'movie', 'tv', 'anime', 'manga', 'novel'];
 
   let query = $state(page.url.searchParams.get('q') ?? globalSearch.query);
   const q = $derived(query.trim());
@@ -48,9 +48,9 @@
   const inScope = $derived(scopeTypes(scope));
   const view = $derived.by((): View => {
     const t = page.url.searchParams.get('type') as View | null;
-    if (!t || !views.includes(t)) return 'all';
-    if (t === 'library') return globalSearch.showLibrary ? t : 'all';
-    return t === 'all' || inScope[t] ? t : 'all';
+    if (!t || !views.includes(t)) return 'sources';
+    if (t === 'library') return globalSearch.showLibrary ? t : 'sources';
+    return t === 'sources' || t === 'all' || inScope[t] ? t : 'sources';
   });
   const popularView = $derived(q ? null : parsePopular(page.url.searchParams.get('popular')));
   const popularShown = $derived(popularFor(scope, settings.value.enabledModes));
@@ -99,14 +99,16 @@
   });
 
   const sections = $derived(globalSearch.sections(view === 'all' ? 20 : Infinity));
-  const shown = $derived(view === 'all' ? sections : sections.filter((s) => s.id === view));
+  const shown = $derived(
+    view === 'all' || view === 'sources' ? sections : sections.filter((s) => s.id === view),
+  );
   const counts = $derived(Object.fromEntries(sections.map((s) => [s.id, s.hits.length])));
 
   function hrefFor(v: View, extra: { popular?: PopularKind; scope?: string } = {}) {
     const sc = extra.scope ?? scope;
     const parts = [
       q && `q=${encodeURIComponent(q)}`,
-      v !== 'all' && `type=${v}`,
+      v !== 'sources' && `type=${v}`,
       extra.popular && `popular=${extra.popular}`,
       `scope=${sc}`,
     ].filter(Boolean);
@@ -131,7 +133,13 @@
   );
 
   const filterLabel = (v: View) =>
-    v === 'all' ? 'All' : v === 'library' ? 'In your library' : searchTypes.find((t) => t.id === v)!.label;
+    v === 'sources'
+      ? 'By source'
+      : v === 'all'
+        ? 'By type'
+        : v === 'library'
+          ? 'In your library'
+          : searchTypes.find((t) => t.id === v)!.label;
 </script>
 
 <Page title="Search" width="wide">
@@ -169,7 +177,7 @@
 
   {#if !q && popularView && pager}
     <div class="popular-head">
-      <a class="back" href={hrefFor('all')}>‹ Search</a>
+      <a class="back" href={hrefFor('sources')}>‹ Search</a>
       <h2 class="t-title2">{popularLabel(popularView)}</h2>
     </div>
     <div class="grid" use:gridNav>
@@ -191,7 +199,7 @@
     {#each popularShown as k (k)}
       {@const row = popular.rows[k]}
       {#if row?.items.length}
-        <Shelf title={popularLabel(k)} href={hrefFor('all', { popular: k })} linkLabel="Show all">
+        <Shelf title={popularLabel(k)} href={hrefFor('sources', { popular: k })} linkLabel="Show all">
           {#each row.items as it, i (i)}
             <div class="cell">{@render popularItem(it, false)}</div>
           {/each}
@@ -214,8 +222,8 @@
     {/if}
   {:else}
     <div class="filters" role="tablist" aria-label="Result type">
-      {#each views.filter((v) => v === 'all' || v === 'library' || inScope[v]) as v (v)}
-        {#if v === 'all' || counts[v] || view === v}
+      {#each views.filter((v) => v === 'sources' || v === 'all' || v === 'library' || inScope[v]) as v (v)}
+        {#if v === 'sources' || v === 'all' || counts[v] || view === v}
           <Chip selected={view === v} onclick={() => goto(hrefFor(v), { replaceState: true })}>
             {filterLabel(v)}
             {#if v !== 'all' && counts[v]}<span class="count">{counts[v]}</span>{/if}
@@ -234,7 +242,9 @@
     </div>
 
     <div class="results" onclick={remember} role="presentation">
-      {#if view === 'all'}
+      {#if view === 'sources'}
+        {@render bySource()}
+      {:else if view === 'all'}
         {#each shown as s (s.id)}
           {@const own = s.hits.filter((h) => h.type !== 'book')}
           {@const books = s.hits.filter((h) => h.type === 'book')}
@@ -369,6 +379,122 @@
   {/if}
 {/snippet}
 
+{#snippet bySource()}
+  {@const library = sections.find((s) => s.id === 'library')}
+  {@const mediaRows = globalSearch.mediaRows.filter((r) => r.items.length)}
+  {@const novelRows = orderNovelRows(globalSearch.novelSources)}
+  {#if library?.hits.length}
+    <Shelf
+      title="In your library"
+      subtitle={String(library.hits.length)}
+      href={hrefFor('library')}
+      linkLabel="See all"
+    >
+      {#each library.hits as h (h.key)}<div class="cell"><HitCard hit={h} /></div>{/each}
+    </Shelf>
+  {/if}
+  {#each sourceRows as [i, r] (r.source.id)}
+    {@const ch = challengeOf(r.error)}
+    {#if r.state !== 'done' || r.items.length}
+      <section class="block" aria-label={r.source.name}>
+        <h2 class="t-headline src">
+          <SourceIcon src={r.source.iconUrl} name={r.source.name} size={22} />
+          <span>{r.source.name}</span>
+          <span class="t-3 n">
+            {r.state === 'loading'
+              ? 'searching…'
+              : r.state === 'error'
+                ? ch
+                  ? 'needs a check'
+                  : 'failed'
+                : `Manga${r.items.length >= 24 ? ' · 24+' : ''}`}
+          </span>
+          <a class="all t-2" href="/sources/{r.source.id}?q={encodeURIComponent(q)}">See all</a>
+        </h2>
+        {#if r.state === 'loading'}
+          {@render loading()}
+        {:else if ch}
+          <ChallengeBanner host={ch.host} url={ch.url} onresolved={() => globalSearch.retrySource(i)} />
+        {:else if r.state === 'error'}
+          <p class="t-2 err">
+            {errorText(r.error)}
+            <Button size="sm" variant="secondary" onclick={() => globalSearch.retrySource(i)}>Retry</Button>
+          </p>
+        {:else}
+          <div class="shelf" use:gridNav>
+            {#each r.items as m (m.id)}
+              <MangaCard
+                id={m.id}
+                title={m.title}
+                thumbnailUrl={m.thumbnailUrl}
+                href={mangaHref(m.id)}
+                inLibrary={m.inLibrary}
+              />
+            {/each}
+          </div>
+        {/if}
+      </section>
+    {/if}
+  {/each}
+  {#each mediaRows as r (r.id)}
+    <Shelf title={r.title} subtitle={r.caption ?? String(r.items.length)}>
+      {#each r.items as it, i (i)}<div class="cell">{@render popularItem(it, false)}</div>{/each}
+    </Shelf>
+  {/each}
+  {#each novelRows.results as r (r.sourceId)}
+    <Shelf
+      title={r.name}
+      subtitle="Books"
+      href="/sources/novel/{r.sourceId}?q={encodeURIComponent(q)}"
+      linkLabel="See all"
+    >
+      {#each r.hits as h (h.key)}<div class="cell"><HitCard hit={h} /></div>{/each}
+    </Shelf>
+  {/each}
+  {#if globalSearch.mediaFailed.length || novelRows.checks.length || novelRows.failed.length}
+    <div class="issues">
+      {#each globalSearch.mediaFailed as f (f.name)}
+        <p class="nrow"><strong>{f.name}</strong> <span class="t-2 err">Couldn’t search — {f.error}</span></p>
+      {/each}
+    </div>
+  {/if}
+  {@render novelProblems(novelRows)}
+  {#if globalSearch.searching}
+    {@render loading()}
+  {:else if !library?.hits.length && !sourceRows.some(([, r]) => r.items.length) && !mediaRows.length && !novelRows.results.length}
+    <EmptyState
+      icon="search"
+      title="Nothing found"
+      message="No library title or installed source has “{q}”."
+    />
+  {:else if sourceRows.length + mediaRows.length + novelRows.results.length === 0}
+    <p class="t-2">No sources installed for this section.</p>
+  {/if}
+{/snippet}
+
+{#snippet novelProblems(rows: ReturnType<typeof orderNovelRows>)}
+  {#each rows.checks as r (r.sourceId)}
+    <div class="nrow" role="status">
+      <strong>{r.name}</strong>
+      <span class="t-2">Needs a quick check</span>
+      <span class="sp"></span>
+      <Button size="sm" variant="secondary" onclick={() => void globalSearch.confirmNovelCheck(r.sourceId)}>
+        Confirm in browser
+      </Button>
+    </div>
+  {/each}
+  {#each rows.failed as r (r.sourceId)}
+    <div class="nrow">
+      <strong>{r.name}</strong>
+      <span class="t-2 err">Couldn’t search — {r.error}</span>
+      <span class="sp"></span>
+      <Button size="sm" variant="secondary" onclick={() => void globalSearch.retryNovelSource(r.sourceId)}>
+        Retry
+      </Button>
+    </div>
+  {/each}
+{/snippet}
+
 {#snippet loading()}
   <div class="shelf">
     {#each Array.from({ length: 7 }, (_, k) => k) as k (k)}
@@ -487,7 +613,14 @@
     align-items: center;
     gap: 9px;
   }
-  .src a:hover {
+  .all {
+    margin-left: auto;
+    font-weight: 500;
+    color: var(--mode-accent, var(--color-primary));
+    text-decoration: none;
+  }
+  .src a:hover,
+  .all:hover {
     text-decoration: underline;
   }
   .books {

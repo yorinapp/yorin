@@ -63,6 +63,15 @@ pub enum Error {
     Io(#[from] std::io::Error),
 }
 
+impl From<yorin_db::Error> for Error {
+    fn from(error: yorin_db::Error) -> Self {
+        match error {
+            yorin_db::Error::Sqlite(e) => Error::Database(e),
+            other => Error::Unreadable(other.to_string()),
+        }
+    }
+}
+
 /// Counts for the restore sheet, from decoding only.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
 pub struct BackupPreview {

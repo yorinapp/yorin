@@ -4,6 +4,26 @@ import { layoutDefaults, moved, sanitizeItems, sanitizeLayout, shownIds, toggled
 import portable from './portable.json';
 
 describe('layout settings', () => {
+  it('puts Recently added after Continue in a stored layout that lacks it', () => {
+    const stored = [
+      { id: 'hero', on: true },
+      { id: 'continue', on: true },
+      { id: 'trending', on: true },
+    ];
+    const rows = sanitizeLayout({ homeRows: stored }).homeRows;
+    expect(rows.map((i) => i.id)).toEqual([
+      'hero',
+      'continue',
+      'recent',
+      'trending',
+      'quickLinks',
+      'airing',
+      'because',
+    ]);
+    expect(rows.find((i) => i.id === 'recent')?.on).toBe(false);
+    expect(shownIds(rows)).not.toContain('recent');
+  });
+
   it('defaults to the look from before it was customisable', () => {
     expect(defaults.layout).toEqual(layoutDefaults);
     expect(shownIds(layoutDefaults.quickFilters)).toEqual(['unread', 'started', 'completed', 'bookmarked']);
@@ -36,6 +56,7 @@ describe('layout settings', () => {
       'continue',
       'hero',
       'quickLinks',
+      'recent',
       'airing',
       'because',
     ]);

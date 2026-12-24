@@ -116,13 +116,13 @@
     color: var(--color-text-3);
   }
   .star.on {
-    color: var(--mode-novels, var(--color-accent));
+    color: var(--color-accent-text);
   }
   .star.on :global(svg) {
     fill: currentColor;
   }
   .star.half {
-    color: var(--mode-novels, var(--color-accent));
+    color: var(--color-accent-text);
   }
   .star.half :global(svg) {
     fill: color-mix(in srgb, currentColor 45%, transparent);

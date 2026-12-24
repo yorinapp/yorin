@@ -314,6 +314,7 @@ private val settingScreens = listOf(
     SettingsTorBoxScreen,
     SettingsBrowseScreen,
     SettingsDataScreen,
+    SettingsTranslationScreen,
     SettingsSecurityScreen,
     SettingsAdvancedScreen,
 )

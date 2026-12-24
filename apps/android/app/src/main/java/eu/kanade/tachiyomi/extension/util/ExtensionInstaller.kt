@@ -14,6 +14,7 @@ import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.await
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.isPackageInstalled
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -33,7 +34,9 @@ import mihon.feature.media.cloudstream.InstallFailures
 import mihon.feature.media.cloudstream.failureOf
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.i18n.MR
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
@@ -234,10 +237,18 @@ class ExtensionInstaller(
             @Suppress("DEPRECATION")
             val intent = Intent(Intent.ACTION_UNINSTALL_PACKAGE, "package:$pkgName".toUri())
                 .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
+            try {
+                context.startActivity(intent)
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e) { "Couldn't open the uninstall prompt for $pkgName" }
+                context.toast(context.stringResource(MR.strings.ext_remove_failed, pkgName))
+            }
         } else {
-            ExtensionLoader.uninstallPrivateExtension(context, pkgName)
-            ExtensionInstallReceiver.notifyRemoved(context, pkgName)
+            if (ExtensionLoader.uninstallPrivateExtension(context, pkgName)) {
+                ExtensionInstallReceiver.notifyRemoved(context, pkgName)
+            } else {
+                context.toast(context.stringResource(MR.strings.ext_remove_failed, pkgName))
+            }
         }
     }
 

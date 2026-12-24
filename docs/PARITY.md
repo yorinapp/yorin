@@ -159,6 +159,7 @@ Web novels (LNReader plugins), light novels and books (EPUB, PDF, OPDS, Project 
 | AirPlay / Chromecast | – | ✅ AirPlay | ➖ | ➖ | ➖ | No Chromecast anywhere; not planned |
 | Gestures, audio boost | – | ✅ | ✅ `PlayerGestures.kt` | ➖ | ➖ | |
 | Audio output device, media keys, stats overlay | – | ➖ | ➖ | ✅ `player.rs`, `media_keys.rs` | ➖ | Desktop-only |
+| Translation (subtitles, books, manga) | `translation` | ✅ `App/Translation`, `App/Player/PlayerModel+Translation.swift`, `App/Novels/NovelTranslation.swift`, `App/Translation/Manga` | ✅ `yorin.core.translation` (`core/common`) | ✅ `crates/yorin-translate` | ➖ | Three engines (Online/Google free, On device, My AI key with OpenAI, Anthropic, Gemini, DeepL, Groq, OpenRouter, DeepSeek, Ollama, LM Studio, Other); on device: iOS Apple Translation (iOS 18+) and Apple Intelligence (iOS 26), Android ML Kit, desktop Bergamot; manga OCR: Vision, ML Kit, desktop ONNX; keys never in backups or sync; settings travel as `translation.*` in `ShioriExtras`. Manga lettering: font, colours, size, capitals, blur until translated; Serbian in Latin script. Plan: `docs/translation-engine.md` |
 
 ## Settings and app
 

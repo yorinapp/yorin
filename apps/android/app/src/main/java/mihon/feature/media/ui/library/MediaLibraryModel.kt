@@ -6,6 +6,8 @@ import mihon.feature.media.ui.MediaLibrarySort
 import mihon.feature.media.ui.MediaMode
 import mihon.feature.media.ui.TvFilter
 import mihon.feature.media.ui.recents.MediaUpdates
+import shiori.domain.library.LibraryPins
+import shiori.domain.library.MediaCategorySection
 import shiori.domain.media.model.Media
 import shiori.domain.media.model.MediaCategory
 import shiori.domain.media.model.MediaEpisode
@@ -32,6 +34,8 @@ data class MediaLibraryEntry(
     val seasonBadge: SeasonBadge? = null,
     /** The library entries a franchise card stands for, itself included; empty when not grouped. */
     val groupedIds: List<Long> = emptyList(),
+    /** When it was pinned to the top (ms), 0 = not pinned; a franchise card takes its latest-pinned member's. */
+    val pinnedAt: Long = 0,
 ) {
     /** Episodes not watched yet. */
     val unwatched: Int get() = (total - seen).coerceAtLeast(0)
@@ -47,6 +51,25 @@ data class MediaLibraryEntry(
 }
 
 data class MediaLibraryTab(val category: MediaCategory, val entries: List<MediaLibraryEntry>)
+
+/** Which library a media category belongs to (`MediaCategorySection`): Anime has its own, Movies & TV has its own. */
+object MediaSections {
+
+    /** The library of [mode]; null for the manga and novel libraries, which have no media categories. */
+    fun of(mode: MediaMode): MediaCategorySection? = when (mode) {
+        MediaMode.ANIME -> MediaCategorySection.ANIME
+        MediaMode.MOVIES_TV -> MediaCategorySection.MOVIES
+        else -> null
+    }
+
+    /** The library a title of [kind] sits in. */
+    fun of(kind: MediaKind): MediaCategorySection =
+        if (kind == MediaKind.ANIME) MediaCategorySection.ANIME else MediaCategorySection.MOVIES
+
+    /** The categories [library] shows: its own and the shared ones, in their order. */
+    fun categoriesIn(categories: List<MediaCategory>, library: MediaCategorySection?): List<MediaCategory> =
+        if (library == null) categories else MediaCategorySection.categoriesIn(categories, library) { it.section }
+}
 
 object MediaLibraryGrouping {
 
@@ -125,7 +148,10 @@ object MediaLibraryGrouping {
     ): List<MediaLibraryTab> {
         if (categories.isEmpty()) {
             return listOf(
-                MediaLibraryTab(MediaCategory(ALL_ID, allLabel, 0, 0), sorted(entries, sort, descending, title)),
+                MediaLibraryTab(
+                    MediaCategory(ALL_ID, allLabel, 0, 0),
+                    pinnedFirst(sorted(entries, sort, descending, title)),
+                ),
             )
         }
         val known = categories.map { it.id }.toSet()
@@ -138,7 +164,7 @@ object MediaLibraryGrouping {
             targets.forEach { byCategory.getOrPut(it) { mutableListOf() } += entry }
         }
         return categories.sortedBy { it.order }.map { category ->
-            MediaLibraryTab(category, sorted(byCategory[category.id].orEmpty(), sort, descending, title))
+            MediaLibraryTab(category, pinnedFirst(sorted(byCategory[category.id].orEmpty(), sort, descending, title)))
         }
     }
 
@@ -164,6 +190,10 @@ object MediaLibraryGrouping {
         val ordered = entries.sortedWith(comparator)
         return if (descending) ordered.reversed() else ordered
     }
+
+    /** The pinned titles first, the most recently pinned on top, in every tab whatever the sort. */
+    fun pinnedFirst(entries: List<MediaLibraryEntry>): List<MediaLibraryEntry> =
+        LibraryPins.pinnedFirst(entries) { it.pinnedAt }
 
     /** Parses [MediaPreferences.statusCategories]. */
     fun parseStatusCategories(raw: Set<String>): Map<WatchStatus, Long> = raw.mapNotNull { item ->

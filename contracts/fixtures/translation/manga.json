@@ -1,0 +1,625 @@
+{
+  "version": 1,
+  "floatTolerance": 1e-09,
+  "pages": [
+    {
+      "name": "manga-vertical-two-rows",
+      "mode": "manga",
+      "minConfidence": 0.5,
+      "gapFactor": 1.0,
+      "page": {
+        "width": 1000,
+        "height": 1500,
+        "lines": [
+          {
+            "x": 0.8,
+            "y": 0.05,
+            "w": 0.03,
+            "h": 0.2,
+            "text": "おい、",
+            "confidence": 0.95
+          },
+          {
+            "x": 0.76,
+            "y": 0.05,
+            "w": 0.03,
+            "h": 0.15,
+            "text": "待てよ！",
+            "confidence": 0.95
+          },
+          {
+            "x": 0.2,
+            "y": 0.08,
+            "w": 0.03,
+            "h": 0.18,
+            "text": "なんだ",
+            "confidence": 0.95
+          },
+          {
+            "x": 0.16,
+            "y": 0.08,
+            "w": 0.03,
+            "h": 0.1,
+            "text": "よ",
+            "confidence": 0.95
+          },
+          {
+            "x": 0.5,
+            "y": 0.3,
+            "w": 0.02,
+            "h": 0.02,
+            "text": "ﾞ",
+            "confidence": 0.21
+          },
+          {
+            "x": 0.7,
+            "y": 0.55,
+            "w": 0.03,
+            "h": 0.22,
+            "text": "これは",
+            "confidence": 0.95
+          },
+          {
+            "x": 0.66,
+            "y": 0.55,
+            "w": 0.03,
+            "h": 0.12,
+            "text": "罠だ",
+            "confidence": 0.95
+          },
+          {
+            "x": 0.1,
+            "y": 0.6,
+            "w": 0.03,
+            "h": 0.12,
+            "text": "逃げろ",
+            "confidence": 0.95
+          }
+        ]
+      },
+      "balloons": [
+        {
+          "x": 0.76,
+          "y": 0.05,
+          "w": 0.07000000000000006,
+          "h": 0.2,
+          "lines": [
+            0,
+            1
+          ],
+          "text": "おい、待てよ！",
+          "vertical": true,
+          "id": 1
+        },
+        {
+          "x": 0.16,
+          "y": 0.08,
+          "w": 0.07,
+          "h": 0.18,
+          "lines": [
+            2,
+            3
+          ],
+          "text": "なんだよ",
+          "vertical": true,
+          "id": 2
+        },
+        {
+          "x": 0.66,
+          "y": 0.55,
+          "w": 0.06999999999999995,
+          "h": 0.21999999999999997,
+          "lines": [
+            5,
+            6
+          ],
+          "text": "これは罠だ",
+          "vertical": true,
+          "id": 3
+        },
+        {
+          "x": 0.1,
+          "y": 0.6,
+          "w": 0.03,
+          "h": 0.12,
+          "lines": [
+            7
+          ],
+          "text": "逃げろ",
+          "vertical": true,
+          "id": 4
+        }
+      ]
+    },
+    {
+      "name": "comic-horizontal",
+      "mode": "comic",
+      "minConfidence": 0.5,
+      "gapFactor": 1.0,
+      "page": {
+        "width": 1200,
+        "height": 1800,
+        "lines": [
+          {
+            "x": 0.05,
+            "y": 0.05,
+            "w": 0.3,
+            "h": 0.02,
+            "text": "WHERE DO YOU THINK",
+            "confidence": 0.95
+          },
+          {
+            "x": 0.08,
+            "y": 0.075,
+            "w": 0.24,
+            "h": 0.02,
+            "text": "YOU'RE GOING?",
+            "confidence": 0.95
+          },
+          {
+            "x": 0.6,
+            "y": 0.06,
+            "w": 0.25,
+            "h": 0.02,
+            "text": "OUT. DON'T WAIT",
+            "confidence": 0.95
+          },
+          {
+            "x": 0.62,
+            "y": 0.085,
+            "w": 0.2,
+            "h": 0.02,
+            "text": "UP FOR ME.",
+            "confidence": 0.95
+          },
+          {
+            "x": 0.3,
+            "y": 0.5,
+            "w": 0.4,
+            "h": 0.025,
+            "text": "MEANWHILE...",
+            "confidence": 0.95
+          },
+          {
+            "x": 0.3,
+            "y": 0.9,
+            "w": 0.1,
+            "h": 0.02,
+            "text": "",
+            "confidence": 0.99
+          }
+        ]
+      },
+      "balloons": [
+        {
+          "x": 0.05,
+          "y": 0.05,
+          "w": 0.3,
+          "h": 0.045,
+          "lines": [
+            0,
+            1
+          ],
+          "text": "WHERE DO YOU THINK YOU'RE GOING?",
+          "vertical": false,
+          "id": 1
+        },
+        {
+          "x": 0.6,
+          "y": 0.06,
+          "w": 0.25,
+          "h": 0.04500000000000001,
+          "lines": [
+            2,
+            3
+          ],
+          "text": "OUT. DON'T WAIT UP FOR ME.",
+          "vertical": false,
+          "id": 2
+        },
+        {
+          "x": 0.3,
+          "y": 0.5,
+          "w": 0.39999999999999997,
+          "h": 0.025000000000000022,
+          "lines": [
+            4
+          ],
+          "text": "MEANWHILE...",
+          "vertical": false,
+          "id": 3
+        }
+      ]
+    },
+    {
+      "name": "webtoon-stacked",
+      "mode": "webtoon",
+      "minConfidence": 0.5,
+      "gapFactor": 1.0,
+      "page": {
+        "width": 800,
+        "height": 6000,
+        "lines": [
+          {
+            "x": 0.55,
+            "y": 0.4,
+            "w": 0.35,
+            "h": 0.006,
+            "text": "I didn't expect",
+            "confidence": 0.95
+          },
+          {
+            "x": 0.58,
+            "y": 0.408,
+            "w": 0.3,
+            "h": 0.006,
+            "text": "to see you here.",
+            "confidence": 0.95
+          },
+          {
+            "x": 0.1,
+            "y": 0.1,
+            "w": 0.4,
+            "h": 0.006,
+            "text": "Is that really you?",
+            "confidence": 0.95
+          },
+          {
+            "x": 0.3,
+            "y": 0.75,
+            "w": 0.4,
+            "h": 0.006,
+            "text": "Let's go.",
+            "confidence": 0.6
+          },
+          {
+            "x": 0.3,
+            "y": 0.8,
+            "w": 0.4,
+            "h": 0.006,
+            "text": "blurry text",
+            "confidence": 0.3
+          }
+        ]
+      },
+      "balloons": [
+        {
+          "x": 0.1,
+          "y": 0.1,
+          "w": 0.4,
+          "h": 0.006000000000000005,
+          "lines": [
+            2
+          ],
+          "text": "Is that really you?",
+          "vertical": false,
+          "id": 1
+        },
+        {
+          "x": 0.55,
+          "y": 0.4,
+          "w": 0.35,
+          "h": 0.013999999999999957,
+          "lines": [
+            0,
+            1
+          ],
+          "text": "I didn't expect to see you here.",
+          "vertical": false,
+          "id": 2
+        },
+        {
+          "x": 0.3,
+          "y": 0.75,
+          "w": 0.39999999999999997,
+          "h": 0.006000000000000005,
+          "lines": [
+            3
+          ],
+          "text": "Let's go.",
+          "vertical": false,
+          "id": 3
+        }
+      ]
+    },
+    {
+      "name": "overlapping-lines-merge",
+      "mode": "comic",
+      "minConfidence": 0.5,
+      "gapFactor": 1.0,
+      "page": {
+        "width": 1000,
+        "height": 1000,
+        "lines": [
+          {
+            "x": 0.1,
+            "y": 0.1,
+            "w": 0.3,
+            "h": 0.04,
+            "text": "OVERLAPPING",
+            "confidence": 0.95
+          },
+          {
+            "x": 0.15,
+            "y": 0.13,
+            "w": 0.3,
+            "h": 0.04,
+            "text": "BOXES",
+            "confidence": 0.95
+          },
+          {
+            "x": 0.7,
+            "y": 0.1,
+            "w": 0.2,
+            "h": 0.04,
+            "text": "FAR AWAY",
+            "confidence": 0.95
+          }
+        ]
+      },
+      "balloons": [
+        {
+          "x": 0.1,
+          "y": 0.1,
+          "w": 0.35,
+          "h": 0.07,
+          "lines": [
+            0,
+            1
+          ],
+          "text": "OVERLAPPING BOXES",
+          "vertical": false,
+          "id": 1
+        },
+        {
+          "x": 0.7,
+          "y": 0.1,
+          "w": 0.19999999999999996,
+          "h": 0.04000000000000001,
+          "lines": [
+            2
+          ],
+          "text": "FAR AWAY",
+          "vertical": false,
+          "id": 2
+        }
+      ]
+    },
+    {
+      "name": "manga-horizontal-mixed",
+      "mode": "manga",
+      "minConfidence": 0.5,
+      "gapFactor": 1.0,
+      "page": {
+        "width": 1000,
+        "height": 1400,
+        "lines": [
+          {
+            "x": 0.6,
+            "y": 0.1,
+            "w": 0.3,
+            "h": 0.03,
+            "text": "ちょっと",
+            "confidence": 0.95
+          },
+          {
+            "x": 0.6,
+            "y": 0.135,
+            "w": 0.3,
+            "h": 0.03,
+            "text": "まって",
+            "confidence": 0.95
+          },
+          {
+            "x": 0.1,
+            "y": 0.12,
+            "w": 0.3,
+            "h": 0.03,
+            "text": "Sound FX",
+            "confidence": 0.95
+          },
+          {
+            "x": 0.1,
+            "y": 0.155,
+            "w": 0.3,
+            "h": 0.03,
+            "text": "BOOM",
+            "confidence": 0.95
+          }
+        ]
+      },
+      "balloons": [
+        {
+          "x": 0.6,
+          "y": 0.1,
+          "w": 0.29999999999999993,
+          "h": 0.065,
+          "lines": [
+            0,
+            1
+          ],
+          "text": "ちょっとまって",
+          "vertical": false,
+          "id": 1
+        },
+        {
+          "x": 0.1,
+          "y": 0.12,
+          "w": 0.30000000000000004,
+          "h": 0.065,
+          "lines": [
+            2,
+            3
+          ],
+          "text": "Sound FX BOOM",
+          "vertical": false,
+          "id": 2
+        }
+      ]
+    }
+  ],
+  "fit": [
+    {
+      "width": 200,
+      "height": 120,
+      "text": "Where do you think you're going?",
+      "charWidthRatio": 0.55,
+      "lineHeight": 1.2,
+      "padding": 0.1,
+      "minSize": 8,
+      "maxSize": 40,
+      "result": {
+        "fontSize": 24,
+        "lines": [
+          "Where do you",
+          "think you're",
+          "going?"
+        ],
+        "overflow": false,
+        "rtl": false
+      }
+    },
+    {
+      "width": 300,
+      "height": 300,
+      "text": "Hi!",
+      "charWidthRatio": 0.55,
+      "lineHeight": 1.2,
+      "padding": 0.1,
+      "minSize": 8,
+      "maxSize": 40,
+      "result": {
+        "fontSize": 40,
+        "lines": [
+          "Hi!"
+        ],
+        "overflow": false,
+        "rtl": false
+      }
+    },
+    {
+      "width": 80,
+      "height": 40,
+      "text": "This is far too much text to fit into such a tiny balloon at any readable size at all.",
+      "charWidthRatio": 0.55,
+      "lineHeight": 1.2,
+      "padding": 0.1,
+      "minSize": 8,
+      "maxSize": 40,
+      "result": {
+        "fontSize": 8,
+        "lines": [
+          "This is far",
+          "too much text",
+          "to fit into",
+          "such a tiny",
+          "balloon at any",
+          "readable size",
+          "at all."
+        ],
+        "overflow": true,
+        "rtl": false
+      }
+    },
+    {
+      "width": 120,
+      "height": 300,
+      "text": "Supercalifragilisticexpialidocious word",
+      "charWidthRatio": 0.6,
+      "lineHeight": 1.15,
+      "padding": 0.05,
+      "minSize": 8,
+      "maxSize": 32,
+      "result": {
+        "fontSize": 30,
+        "lines": [
+          "Superc",
+          "alifra",
+          "gilist",
+          "icexpi",
+          "alidoc",
+          "ious",
+          "word"
+        ],
+        "overflow": false,
+        "rtl": false
+      }
+    },
+    {
+      "width": 160,
+      "height": 160,
+      "text": "これは罠だ、逃げろ",
+      "charWidthRatio": 1.0,
+      "lineHeight": 1.2,
+      "padding": 0.1,
+      "minSize": 8,
+      "maxSize": 40,
+      "result": {
+        "fontSize": 35,
+        "lines": [
+          "これは",
+          "罠だ、",
+          "逃げろ"
+        ],
+        "overflow": false,
+        "rtl": false
+      }
+    },
+    {
+      "width": 220,
+      "height": 140,
+      "text": "إلى أين تظن أنك ذاهب؟",
+      "charWidthRatio": 0.5,
+      "lineHeight": 1.4,
+      "padding": 0.1,
+      "minSize": 8,
+      "maxSize": 40,
+      "result": {
+        "fontSize": 32,
+        "lines": [
+          "إلى أين تظن",
+          "أنك ذاهب؟"
+        ],
+        "overflow": false,
+        "rtl": true
+      }
+    },
+    {
+      "width": 200,
+      "height": 200,
+      "text": "First line\nSecond line",
+      "charWidthRatio": 0.55,
+      "lineHeight": 1.2,
+      "padding": 0.1,
+      "minSize": 8,
+      "maxSize": 24,
+      "result": {
+        "fontSize": 24,
+        "lines": [
+          "First line",
+          "Second line"
+        ],
+        "overflow": false,
+        "rtl": false
+      }
+    },
+    {
+      "width": 100,
+      "height": 100,
+      "text": "עברית טקסט",
+      "charWidthRatio": 0.5,
+      "lineHeight": 1.2,
+      "padding": 0.0,
+      "minSize": 10,
+      "maxSize": 10,
+      "result": {
+        "fontSize": 10,
+        "lines": [
+          "עברית טקסט"
+        ],
+        "overflow": false,
+        "rtl": true
+      }
+    }
+  ]
+}

@@ -28,6 +28,8 @@ class AccountMediaSource(private val database: MediaDatabase) {
         val cover: String?,
         val favorite: Boolean,
         val dateAdded: Long,
+        /** When it was pinned to the top of the library (ms), 0 = not pinned. */
+        val pinnedAt: Long = 0,
     )
 
     data class Episode(
@@ -43,16 +45,37 @@ class AccountMediaSource(private val database: MediaDatabase) {
         val lastSeen: Long?,
     )
 
-    data class Category(val id: Long, val name: String, val order: Long)
+    /** [section]: `anime`, `movies`, or null = shared by both libraries. */
+    data class Category(val id: Long, val name: String, val order: Long, val section: String? = null)
 
     /** Titles in the library or with watch progress. */
-    suspend fun titles(): List<Title> = q.accountTitles().awaitAsList().map {
-        Title(it.id, it.kind, it.source_id, it.url, it.title, it.thumbnail_url, it.favorite, it.date_added)
+    suspend fun titles(): List<Title> {
+        val pins = pins()
+        return q.accountTitles().awaitAsList().map {
+            Title(
+                it.id, it.kind, it.source_id, it.url, it.title, it.thumbnail_url, it.favorite, it.date_added,
+                pins[it.id] ?: 0,
+            )
+        }
     }
 
     suspend fun title(sourceId: Long, url: String): Title? = q.accountTitle(sourceId, url).awaitAsOneOrNull()?.let {
-        Title(it.id, it.kind, it.source_id, it.url, it.title, it.thumbnail_url, it.favorite, it.date_added)
+        Title(
+            it.id, it.kind, it.source_id, it.url, it.title, it.thumbnail_url, it.favorite, it.date_added,
+            database.media_pinQueries.getPin(it.id).awaitAsOneOrNull() ?: 0,
+        )
     }
+
+    private suspend fun pins(): Map<Long, Long> =
+        q.accountPins().awaitAsList().associate { it.media_id to it.pinned_at }
+
+    /** Pins a title in the library at [pinnedAt] (ms), or unpins it (0). */
+    suspend fun setPin(mediaId: Long, pinnedAt: Long) {
+        if (pinnedAt > 0) q.accountSetPin(pinnedAt, mediaId) else q.accountDeletePin(mediaId)
+    }
+
+    /** Sets a category's library: `anime`, `movies`, or null = shared. */
+    suspend fun setCategorySection(id: Long, section: String?) = q.accountSetCategorySection(section, id)
 
     suspend fun episodes(mediaIds: Collection<Long>): List<Episode> = mediaIds.chunked(500).flatMap { ids ->
         q.accountEpisodes(ids).awaitAsList().map {
@@ -64,7 +87,7 @@ class AccountMediaSource(private val database: MediaDatabase) {
     }
 
     suspend fun categories(): List<Category> =
-        q.accountCategories().awaitAsList().map { Category(it.id, it.name, it.order) }
+        q.accountCategories().awaitAsList().map { Category(it.id, it.name, it.order, it.section) }
 
     /** Category names by title. */
     suspend fun titleCategories(): Map<Long, List<String>> =
@@ -82,6 +105,7 @@ class AccountMediaSource(private val database: MediaDatabase) {
         q.accountSignalHistory().asFlow(),
         q.accountSignalCategory().asFlow(),
         q.accountSignalMediaCategory().asFlow(),
+        q.accountSignalPin().asFlow(),
     ).map { }
 
     suspend fun <T> transaction(block: suspend AccountMediaSource.() -> T): T =

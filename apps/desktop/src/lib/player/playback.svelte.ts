@@ -1,3 +1,5 @@
+import { SubtitleTranslation } from '$lib/translation/subtitles.svelte';
+import type { SubtitleTranslateTools } from './subtitle-tools';
 import { goto } from '$app/navigation';
 import { untrack } from 'svelte';
 import { api, errorText } from '$lib/api';
@@ -1106,11 +1108,13 @@ class Playback {
     this.countdown = null;
   };
 
-  async addSubtitle(sub: SubtitleOption) {
+  async addSubtitle(sub: SubtitleOption, select = true) {
     if (!this.session) return;
-    if (!this.extraSubs.some((x) => x.id === sub.id)) this.extraSubs = [...this.extraSubs, sub];
+    // A translated track made again (Retry, or the finished file) takes the place of its earlier version.
+    this.extraSubs = [...this.extraSubs.filter((x) => x.id !== sub.id && x.label !== sub.label), sub];
     const pos = this.model.livePosition();
     await this.model.open(this.#engine(), this.#request(this.session, pos));
+    if (!select) return;
     // Select it once the engine lists it.
     for (let i = 0; i < 40; i++) {
       const t = this.model.subtitleTracks.find((x) => x.title === sub.label);
@@ -1120,6 +1124,44 @@ class Playback {
       }
       await new Promise((r) => setTimeout(r, 150));
     }
+  }
+
+  #translation?: SubtitleTranslation;
+  /** "Translate…" in the subtitle menu (Settings › Translation holds the engine). */
+  get translate(): SubtitleTranslateTools {
+    this.#translation ??= new SubtitleTranslation({
+      sessionId: () => this.session?.sessionId,
+      position: () => this.model.livePosition(),
+      apply: async (opt, how) => {
+        const t = this.model.subtitleTracks.find((x) => x.title === opt.label);
+        const wasSelected = !!t?.selected;
+        if (how.replace && !wasSelected) {
+          // Swapped in the list only: the engine loads the finished file the next time it opens.
+          this.extraSubs = [...this.extraSubs.filter((x) => x.label !== opt.label), opt];
+          return;
+        }
+        await this.addSubtitle(opt, how.select || wasSelected);
+      },
+      toast: (t) => ui.toast(t),
+    });
+    const job = this.#translation;
+    return {
+      job,
+      candidates: () => {
+        const selected = this.model.subtitleTracks.find((x) => x.selected && x.external)?.title;
+        return this.addedSubs
+          .filter((s) => !s.label.endsWith('(translated)') && s.url)
+          .map((s) => ({
+            id: s.id,
+            label: s.label,
+            lang: s.lang,
+            url: s.url,
+            name: (s.url.split('?')[0] ?? '').split('/').pop() || `${s.label}.srt`,
+          }))
+          .sort((a, b) => Number(b.label === selected) - Number(a.label === selected));
+      },
+      embeddedOnly: () => this.addedSubs.length === 0 && this.model.subtitleTracks.some((t) => !t.external),
+    };
   }
 
   /** Every subtitle the session added (the stream's own, online, loaded files), for the panel's sections. */

@@ -630,11 +630,18 @@ class CloudStreamCompanion(
      * next reconcile), so it never shows an error for an add-on that isn't there.
      */
     suspend fun uninstall(repoUrl: String, internalName: String) {
+        // Saved as removed first: the reconcile that follows installs again what the saved list has installed
+        // and the add-on lacks, so a stale saved copy would bring the extension straight back
+        markRemovedSaved(repoUrl, internalName)
         if (flow.value.installed && flow.value.connected && !flow.value.updateRequired) {
             act(repoUrl, internalName) { bridge.uninstall(internalName) }
             return
         }
         removedExtensions.add(stepKey(repoUrl, internalName))
+        scope.launch { reconcile() }
+    }
+
+    private suspend fun markRemovedSaved(repoUrl: String, internalName: String) {
         store.withLock {
             withContext(Dispatchers.IO) {
                 val repos = load().map { repo ->
@@ -652,7 +659,6 @@ class CloudStreamCompanion(
                 flow.update { it.copy(repos = repos) }
             }
         }
-        scope.launch { reconcile() }
     }
 
     private suspend fun act(repoUrl: String, internalName: String, call: suspend () -> Unit) {

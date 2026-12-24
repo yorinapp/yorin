@@ -214,16 +214,16 @@
     display: contents;
   }
   .textLayer :global(::selection) {
-    background: color-mix(in srgb, var(--mode-novels) 45%, transparent);
+    background: color-mix(in srgb, var(--color-primary) 45%, transparent);
     color: transparent;
   }
   .textLayer :global(span.hit) {
-    background: color-mix(in srgb, var(--mode-novels) 45%, transparent);
+    background: color-mix(in srgb, var(--color-primary) 45%, transparent);
     border-radius: 2px;
     mix-blend-mode: multiply;
   }
   .textLayer :global(span.cur) {
-    background: color-mix(in srgb, var(--mode-novels) 80%, transparent);
-    outline: 2px solid var(--mode-novels);
+    background: color-mix(in srgb, var(--color-primary) 80%, transparent);
+    outline: 2px solid var(--color-primary);
   }
 </style>

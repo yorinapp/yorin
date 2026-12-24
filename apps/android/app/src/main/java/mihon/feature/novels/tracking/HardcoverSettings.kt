@@ -4,10 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,6 +30,8 @@ import mihon.app.di.appGraph
 import mihon.feature.media.tracking.tv.ui.TvTrackerRow
 import mihon.feature.media.tracking.tv.ui.loginFailed
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.IosTextField
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.i18n.stringResource
 
 private val HardcoverBrand = Color(0xFF1C1C1E)
@@ -83,7 +83,7 @@ private fun HardcoverTokenDialog(onDismiss: () -> Unit) {
                 }) {
                     Text(stringResource(MR.strings.hardcover_get_token))
                 }
-                OutlinedTextField(
+                IosTextField(
                     value = token,
                     onValueChange = { token = it },
                     singleLine = true,

@@ -18,6 +18,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -39,6 +40,10 @@ import mihon.feature.media.runtime.MediaOptions
 import mihon.feature.media.runtime.MediaProvider
 import mihon.feature.media.ui.detail.MediaSync
 import mihon.feature.titles.titleKind
+import mihon.feature.updateerrors.UpdateError
+import mihon.feature.updateerrors.UpdateErrorKind
+import mihon.feature.updateerrors.UpdateErrorNotifier
+import mihon.feature.updateerrors.UpdateErrorReason
 import shiori.domain.media.model.Media
 import shiori.domain.media.model.MediaEpisode
 import shiori.domain.media.model.MediaExternalId
@@ -73,7 +78,29 @@ class MediaUpdateJob(context: Context, params: WorkerParameters) : CoroutineWork
         manager.start()
         val now = System.currentTimeMillis()
         val updates = mutableListOf<Pair<Media, List<MediaEpisode>>>()
-        val perSource = graph.mediaRepository.getFavorites().groupBy { it.sourceId }
+        val errors = graph.updateErrorStore
+        val retryIds = inputData.getLongArray(KEY_MEDIA_IDS)?.toSet()
+        // A retry keeps the other failures of the last update; an update starts the list over.
+        if (retryIds == null) errors.begin(UpdateErrorKind.MEDIA)
+        val failed = mutableListOf<UpdateError>()
+        fun fail(media: Media, sourceName: String, e: Throwable?) {
+            val reason = e?.let(UpdateErrorReason::of) ?: UpdateErrorReason.SOURCE_MISSING
+            synchronized(failed) {
+                failed += UpdateError(
+                    kind = UpdateErrorKind.MEDIA,
+                    id = media.id,
+                    title = media.title,
+                    sourceId = media.sourceId,
+                    sourceName = sourceName,
+                    reason = reason,
+                    message = e?.message.takeIf { reason == UpdateErrorReason.OTHER },
+                    coverUrl = media.thumbnailUrl,
+                )
+            }
+        }
+        val perSource = graph.mediaRepository.getFavorites()
+            .filter { retryIds == null || it.id in retryIds }
+            .groupBy { it.sourceId }
         val parallel = Semaphore(SOURCES_IN_PARALLEL)
         coroutineScope {
             perSource.map { (sourceId, entries) ->
@@ -83,7 +110,7 @@ class MediaUpdateJob(context: Context, params: WorkerParameters) : CoroutineWork
                         // AniList-backed titles (opened from the catalog) get their newly aired episodes too.
                         val provider: MediaProvider = host
                             ?: graph.aniListAnimeProvider.takeIf { sourceId == MediaSources.ANILIST_ID }
-                            ?: return@withPermit
+                            ?: return@withPermit entries.forEach { fail(it, "", null) }
                         // One title at a time per source, like the manga update: sources rate-limit.
                         for (media in entries) {
                             try {
@@ -114,6 +141,7 @@ class MediaUpdateJob(context: Context, params: WorkerParameters) : CoroutineWork
                                 throw e
                             } catch (e: Exception) {
                                 logcat(LogPriority.WARN, e) { "Media update: ${media.title} failed" }
+                                fail(media, provider.name, e)
                             }
                         }
                     }
@@ -121,6 +149,8 @@ class MediaUpdateJob(context: Context, params: WorkerParameters) : CoroutineWork
             }.awaitAll()
         }
         if (updates.isNotEmpty() && notificationsOn()) notify(updates)
+        errors.finish(UpdateErrorKind.MEDIA, failed, System.currentTimeMillis(), retryIds)
+        UpdateErrorNotifier.show(applicationContext, errors.log.value.errors.size)
         return Result.success()
     }
 
@@ -197,6 +227,8 @@ class MediaUpdateJob(context: Context, params: WorkerParameters) : CoroutineWork
         private const val TAG = "MediaUpdate"
         private const val WORK_NAME_AUTO = "MediaUpdate-auto"
         private const val WORK_NAME_MANUAL = "MediaUpdate-manual"
+        private const val WORK_NAME_RETRY = "MediaUpdate-retry"
+        private const val KEY_MEDIA_IDS = "media_ids"
         private const val SOURCES_IN_PARALLEL = 5
         private const val ID_NEW_EPISODES = -302
         private const val GROUP_NEW_EPISODES = "eu.kanade.tachiyomi.NEW_EPISODES"
@@ -249,6 +281,16 @@ class MediaUpdateJob(context: Context, params: WorkerParameters) : CoroutineWork
                 .addTag(WORK_NAME_MANUAL)
                 .build()
             context.workManager.enqueueUniqueWork(WORK_NAME_MANUAL, ExistingWorkPolicy.KEEP, request)
+        }
+
+        /** Updates only the titles [mediaIds] again, after the ones running or waiting. */
+        fun retry(context: Context, mediaIds: LongArray) {
+            val request = OneTimeWorkRequestBuilder<MediaUpdateJob>()
+                .addTag(TAG)
+                .addTag(WORK_NAME_MANUAL)
+                .setInputData(workDataOf(KEY_MEDIA_IDS to mediaIds))
+                .build()
+            context.workManager.enqueueUniqueWork(WORK_NAME_RETRY, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
         }
 
         fun isRunning(context: Context): Flow<Boolean> =

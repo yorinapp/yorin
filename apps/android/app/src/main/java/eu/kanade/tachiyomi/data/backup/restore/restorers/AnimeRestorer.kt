@@ -8,6 +8,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.chunked
+import shiori.domain.library.MediaCategorySection
 import shiori.domain.media.model.Media
 import shiori.domain.media.model.MediaEpisode
 import shiori.domain.media.model.MediaExternalId
@@ -80,10 +81,17 @@ class AnimeRestorer(
     /** @return the library id of each backup category, by its order in the backup. */
     private suspend fun restoreCategories(backupCategories: List<BackupCategory>): Map<Long, Long> {
         // Matched case-insensitively, as the iOS app does
-        val idsByName = categoryRepository.getAll().associate { it.name.lowercase() to it.id }.toMutableMap()
+        val local = categoryRepository.getAll()
+        val idsByName = local.associate { it.name.lowercase() to it.id }.toMutableMap()
+        val sectionsById = local.associate { it.id to it.section }
         return backupCategories.sortedBy { it.order }.associate { category ->
-            val id = idsByName.getOrPut(category.name.lowercase()) {
-                categoryRepository.insert(category.name, category.flags)
+            val known = idsByName[category.name.lowercase()]
+            // A new or shared category takes the backup's library; one already in a library keeps it
+            val section = MediaCategorySection.restored(sectionsById[known], known == null, category.section)?.value
+            val id = known ?: categoryRepository.insert(category.name, category.flags, section)
+                .also { idsByName[category.name.lowercase()] = it }
+            if (known != null && section != MediaCategorySection.from(sectionsById[known])?.value) {
+                categoryRepository.setSection(known, section)
             }
             category.order to id
         }
@@ -117,6 +125,7 @@ class AnimeRestorer(
             seasonNumber = seasonNumber,
             fetchType = fetchType.toLong(),
         ),
+        pinnedAt = if (favorite) pinnedAt else 0,
         externalIds = externalIds.map { MediaExternalId(-1, it.provider, it.value) } +
             listOfNotNull(
                 stremioRef?.let { MediaExternalId(-1, MediaExternalId.STREMIO_PREFIX + it.type, it.id) },

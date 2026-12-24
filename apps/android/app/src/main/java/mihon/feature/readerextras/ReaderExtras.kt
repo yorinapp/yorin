@@ -1,12 +1,8 @@
 package mihon.feature.readerextras
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -15,7 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
@@ -48,7 +43,10 @@ import tachiyomi.domain.chapter.repository.ChapterRepository
 import tachiyomi.domain.history.interactor.GetNextChapters
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.IosPickerRow
+import tachiyomi.presentation.core.components.IosTextField
 import tachiyomi.presentation.core.components.LabeledCheckbox
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.i18n.stringResource
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -294,7 +292,7 @@ private fun PageBookmarkDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(MR.strings.page_bookmark_title, dialog.page + 1)) },
         text = {
-            OutlinedTextField(
+            IosTextField(
                 state = note,
                 label = { Text(stringResource(MR.strings.page_bookmark_note)) },
                 modifier = Modifier.fillMaxWidth(),
@@ -341,16 +339,14 @@ private fun SleepTimerDialog(
                     },
                 )
                 SLEEP_DURATIONS.forEach { option ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(
-                            selected = duration == option,
-                            onClick = {
-                                duration = option
-                                afterChapter = false
-                            },
-                        )
-                        Text(stringResource(MR.strings.sleep_timer_minutes, option.inWholeMinutes))
-                    }
+                    IosPickerRow(
+                        label = stringResource(MR.strings.sleep_timer_minutes, option.inWholeMinutes),
+                        selected = duration == option,
+                        onClick = {
+                            duration = option
+                            afterChapter = false
+                        },
+                    )
                 }
             }
         },

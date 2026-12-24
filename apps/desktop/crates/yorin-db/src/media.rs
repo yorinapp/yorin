@@ -607,6 +607,9 @@ pub struct MediaLibraryEntry {
     pub track_statuses: Vec<u32>,
     /// The audio picked for this title on this computer (`sub` or `dub`), for the library's language badge.
     pub language: Option<String>,
+    /// When the title was pinned to the top of the library (ms); 0 = not pinned. Sort with
+    /// `src/lib/library/pins.ts` `pinnedFirst` after the active sort.
+    pub pinned_at: f64,
 }
 
 fn kinds_clause(kinds: &[MediaKind]) -> String {
@@ -632,7 +635,7 @@ pub fn library(
             AND e.date_fetch > COALESCE((SELECT MAX(h.last_seen) FROM media_history h JOIN media_episode x ON x._id = h.episode_id WHERE x.media_id = m._id), 0)), \
          COALESCE((SELECT MAX(h.last_seen) FROM media_history h JOIN media_episode x ON x._id = h.episode_id WHERE x.media_id = m._id), 0), \
          m.status, (SELECT GROUP_CONCAT(t.status) FROM media_track t WHERE t.media_id = m._id), \
-         (SELECT p.category FROM desktop_media_pref p WHERE p.media_id = m._id) \
+         (SELECT p.category FROM desktop_media_pref p WHERE p.media_id = m._id), m.pinned_at \
          FROM media m WHERE m.favorite = 1 AND {} ORDER BY m.title COLLATE NOCASE",
         kinds_clause(kinds)
     );
@@ -654,12 +657,13 @@ pub fn library(
                 r.get::<_, i64>(11)?,
                 r.get::<_, Option<String>>(12)?,
                 r.get::<_, Option<String>>(13)?,
+                r.get::<_, i64>(14)?,
             ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     rows.into_iter()
         .map(
-            |(id, kind, title, thumb, year, source, added, total, seen, new, last, status, tracks, lang)| {
+            |(id, kind, title, thumb, year, source, added, total, seen, new, last, status, tracks, lang, pinned)| {
                 Ok(MediaLibraryEntry {
                     id: id as u32,
                     kind: MediaKind::from_db(kind),
@@ -681,6 +685,7 @@ pub fn library(
                         .filter_map(|s| s.trim().parse().ok())
                         .collect(),
                     language: lang.filter(|l| l == "sub" || l == "dub"),
+                    pinned_at: crate::library_pins::pinned_at(pinned) as f64,
                 })
             },
         )
@@ -772,28 +777,25 @@ pub struct MediaCategory {
     pub id: u32,
     pub name: String,
     pub sort: i32,
-    /// The library it belongs to on this computer (`anime` or `movies`); `None` shows it in both (made on a phone,
-    /// or before sections existed). Local only (`desktop_media_category_section`), never synced.
+    /// The library it belongs to (`anime` or `movies`); `None` shows it in both. Stored in `media_category.section`,
+    /// backed up and synced (`contracts/fixtures/library/README.md`).
     pub section: Option<String>,
 }
 
 /// A library a media category can belong to.
 pub fn valid_section(section: &str) -> bool {
-    matches!(section, "anime" | "movies")
+    crate::library_pins::section(Some(section)).is_some()
 }
 
 pub fn categories(conn: &Connection) -> Result<Vec<MediaCategory>> {
-    let mut stmt = conn.prepare(
-        "SELECT c._id, c.name, c.sort, s.section FROM media_category c \
-         LEFT JOIN desktop_media_category_section s ON s.category_id = c._id ORDER BY c.sort, c._id",
-    )?;
+    let mut stmt = conn.prepare("SELECT _id, name, sort, section FROM media_category ORDER BY sort, _id")?;
     let rows = stmt
         .query_map([], |r| {
             Ok(MediaCategory {
                 id: r.get::<_, i64>(0)? as u32,
                 name: r.get(1)?,
                 sort: r.get(2)?,
-                section: r.get(3)?,
+                section: crate::library_pins::section(r.get::<_, Option<String>>(3)?.as_deref()).map(str::to_string),
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -804,7 +806,7 @@ pub fn categories(conn: &Connection) -> Result<Vec<MediaCategory>> {
 pub fn categories_in(conn: &Connection, section: &str) -> Result<Vec<MediaCategory>> {
     Ok(categories(conn)?
         .into_iter()
-        .filter(|c| c.section.as_deref().is_none_or(|s| s == section))
+        .filter(|c| crate::library_pins::shows_in(c.section.as_deref(), section))
         .collect())
 }
 
@@ -817,30 +819,28 @@ pub fn create_category_in(conn: &Connection, name: &str, section: Option<&str>) 
     let sort: i32 = conn.query_row("SELECT COALESCE(MAX(sort), -1) + 1 FROM media_category", [], |r| {
         r.get(0)
     })?;
+    let section = crate::library_pins::section(section);
     conn.execute(
-        "INSERT INTO media_category(name, sort) VALUES (?, ?)",
-        params![name, sort],
+        "INSERT INTO media_category(name, sort, section) VALUES (?, ?, ?)",
+        params![name, sort, section],
     )?;
     let id = conn.last_insert_rowid();
-    set_category_section(conn, id, section)?;
     Ok(MediaCategory {
         id: id as u32,
         name: name.to_string(),
         sort,
-        section: section.filter(|s| valid_section(s)).map(str::to_string),
+        section: section.map(str::to_string),
     })
 }
 
 /// Moves a category to one library, or makes it shared by both (`None`; an unknown section counts as `None`).
+/// A change is stamped for sync by the database trigger.
 pub fn set_category_section(conn: &Connection, id: i64, section: Option<&str>) -> Result<()> {
-    match section.filter(|s| valid_section(s)) {
-        Some(s) => conn.execute(
-            "INSERT INTO desktop_media_category_section(category_id, section) VALUES (?, ?) \
-             ON CONFLICT(category_id) DO UPDATE SET section = excluded.section",
-            params![id, s],
-        )?,
-        None => conn.execute("DELETE FROM desktop_media_category_section WHERE category_id = ?", [id])?,
-    };
+    let section = crate::library_pins::section(section);
+    conn.execute(
+        "UPDATE media_category SET section = ?1 WHERE _id = ?2 AND section IS NOT ?1",
+        params![section, id],
+    )?;
     Ok(())
 }
 
@@ -1234,10 +1234,13 @@ mod tests {
         set_category_section(&conn, shared.id as i64, Some("movies")).unwrap();
         set_category_section(&conn, movies.id as i64, None).unwrap();
         assert_eq!(names("anime"), ["Seasonal", "Noir", "Odd"]);
-        // Deleting a category drops its section row with it.
         delete_category(&conn, anime.id as i64).unwrap();
         let rows: i64 = conn
-            .query_row("SELECT COUNT(*) FROM desktop_media_category_section", [], |r| r.get(0))
+            .query_row(
+                "SELECT COUNT(*) FROM media_category WHERE section IS NOT NULL",
+                [],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(rows, 1);
         reorder_categories(&conn, &[odd.id as i64, shared.id as i64, movies.id as i64]).unwrap();

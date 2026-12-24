@@ -39,6 +39,8 @@ final class ReaderModel {
     private(set) var currentChapter: ChapterRecord?
     private(set) var currentPageIndex = 0
     private(set) var currentPageCount = 0
+    /// Translate chapter: OCR, translation and lettering of the pages.
+    @ObservationIgnored let translation = MangaTranslationController()
     private(set) var error: String?
     /// Chapters whose pages are being fetched, for the transition page's spinner.
     private(set) var loadingChapters: Set<Int64> = []
@@ -272,6 +274,7 @@ final class ReaderModel {
             currentPageIndex = page.index
             clock.activity(at: .now, calendar: .current)
             preload(around: page)
+            translation.pageShown(page, in: self)
             await saveProgress(page: page, app: app)
             shareNowPlaying(app: app, immediately: chapterChanged)
         case let .transition(_, next):

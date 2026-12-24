@@ -46,4 +46,10 @@ interface NovelRepository {
     suspend fun setExternalIds(novelId: Long, ids: Map<String, String>)
 
     suspend fun getExternalIds(novelId: Long): Map<String, String>
+
+    /**
+     * Pins [ids] at [pinnedAt] (ms, the sync clock) or unpins them ([pinnedAt] 0). Novels not in the library are
+     * never pinned (`contracts/fixtures/library/README.md`).
+     */
+    suspend fun setPinned(ids: List<Long>, pinnedAt: Long): Unit = throw UnsupportedOperationException()
 }

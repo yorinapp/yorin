@@ -86,6 +86,7 @@ the old layout and added in front of anything at 501–503.
 | **7701** | externalIds | repeated `ExternalId { 1 provider, 2 value }` | sorted by provider |
 | **7702** | year | int | when known |
 | **7703** | stremioRef | `StremioRef { 1 type, 2 id }` | for Stremio items |
+| **7704** | pinnedAt | int64 ms | when the entry is a favorite and pinned; see "Pinned titles and category sections" |
 
 The "never" rule for 3/4/103/504/506 is about the **top level**. Inside `BackupAnime`, field 3 is
 the title and must be written; 4, 504 and 506 are left out because we have no data for them.
@@ -134,7 +135,8 @@ mapper copies those columns unchanged. Our `position_ms` / `duration_ms` therefo
   default), 3 mediaIdInt (read only, never written), 4 trackingUrl, 5 title, 6 lastEpisodeSeen
   (float), 7 totalEpisodes, 8 score (float), 9 status, 10 startedWatchingDate, 11
   finishedWatchingDate, 12 private, 100 mediaId (int64).
-- **Category:** 1 name, 2 order, 3 id, 100 flags.
+- **Category:** 1 name, 2 order, 3 id, 100 flags, **7700** section (string `anime` or `movies`; only on media
+  categories at 502, only when the category belongs to one library; absent = shared by both).
 - **Source:** 1 name, 2 sourceId.
 
 ### Tracker ids (`syncId`, `media_track.tracker_id`)
@@ -216,6 +218,7 @@ builds without Novels skip these fields. They are additions, so `ShioriExtras.fo
 | 17 | externalIds | repeated `ExternalId { 1 provider, 2 value }` | sorted by provider |
 | 18 | viewerFlags | int | when not 0 |
 | 19 | annotations | repeated `BackupNovelAnnotation` | every annotation of the novel, in insert order (2026-12-08) |
+| **7700** | pinnedAt | int64 ms | when the novel is a favorite and pinned; see "Pinned titles and category sections" |
 
 `ExternalId.provider` values for novels: `anilist`, `mal`, `hardcover`, `openlibrary`, `isbn` (strings, as
 `BackupAnime.7701`).
@@ -414,6 +417,26 @@ extensions installed from them. Written when "extension repos" is included in th
 - iOS and desktop have no CloudStream: they read a backup with 7705 without error, skip it and never write it, as
   with 106. Older Yorin versions, stock Mihon, J2K and Aniyomi skip it too.
 
+## Pinned titles and category sections
+
+Added 2026-12-22 (`contracts/fixtures/library/README.md`). All four are additions that older builds, stock Mihon,
+J2K and Aniyomi skip; `ShioriExtras.formatVersion` stays 1.
+
+| Message | Field | Name | Type | Written |
+| --- | --- | --- | --- | --- |
+| `BackupManga` (top-level 1) | **7700** | pinnedAt | int64 ms | only for a favorite with `pinned_at > 0` |
+| `BackupAnime` (501) | **7704** | pinnedAt | int64 ms | same |
+| `BackupNovel` (7701) | **7700** | pinnedAt | int64 ms | same |
+| `BackupCategory` at 502 | **7700** | section | string `anime` / `movies` | only for a media category with a section |
+
+- An unpinned manga keeps its bytes, so a backup without pins is byte-identical to before; a pinned manga's message
+  grows by the one field, which Mihon and J2K skip (they keep fields 1, 2 and 101 exactly as they were otherwise).
+- Manga categories (2) and novel categories (7702) never carry 7700.
+- Restore: `pinnedAt` is the later of the backup's and the device's (a restore never unpins); a media category
+  matched by name keeps its own section unless it is shared, then it takes the backup's; a new one takes the
+  backup's. Any value other than `anime` or `movies` reads as shared. Cases: `contracts/fixtures/library/cases.json`
+  (`restorePinnedAt`, `restoreSection`); golden fixture `library_pins_small.tachibk` (below).
+
 ## Which episodes
 
 By default only episodes with state are written: seen, bookmarked, filler, a position above 0, or a
@@ -448,6 +471,38 @@ in the Android tree). Reading is unchanged: restore still decodes the whole file
 - Manga repos (`ShioriExtras` 7) are a union by normalised URL; see "`ShioriExtras`".
 - Aniyomi backups (current or old layout) restore into the same tables; with no 7700 their entries
   are anime.
+- Pins and media category sections: see "Pinned titles and category sections".
+
+## Translation settings (`ShioriExtras` field 5)
+
+The translation engine's settings (`docs/translation-engine.md`) travel as `translation.*` keys in `ShioriExtras`
+field 5, written and read by all four apps (desktop too, not as `desktop.*`). No new field number; the keys are
+additions, so `formatVersion` stays 1 and older builds skip them. The list, types, defaults and the restore rules
+(`normalizeSetting`: unknown keys skipped, wrong types and invalid values keep the current one, numbers clamp) are in
+`contracts/fixtures/translation/backup-keys.json` and its README, "Backup".
+
+| Key | Type | Values (default) |
+| --- | --- | --- |
+| `translation.mode` | string | `online`, `device`, `key` (`online`) |
+| `translation.source` | string | `auto` or a `languages.json` code (`auto`) |
+| `translation.target` | string | `""` = the app language, or a code (`""`) |
+| `translation.provider` | string | a `providers.json` id with mode `key` (`openai`) |
+| `translation.model` | string | at most 200 characters; `""` = the provider's default (`""`) |
+| `translation.baseUrl` | string | `""` or an http(s) URL (`""`); only providers with an editable base URL use it |
+| `translation.deviceModel` | string | on-device model id; `""` = the system engine (`""`) |
+| `translation.subtitles.selectWhenReady` | bool | (true) |
+| `translation.subtitles.saveWithDownloads` | bool | (true) |
+| `translation.books.show` | string | `translated`, `original`, `both` (`translated`) |
+| `translation.books.ahead` | sint64 | 1…10 paragraphs (3) |
+| `translation.manga.ocr` | string | `fast`, `accurate` (`accurate`) |
+| `translation.manga.minConfidence` | double | 0…1, steps of 0.05 (0.5) |
+| `translation.manga.font` | string | lettering font id, at most 100 characters (`""`) |
+| `translation.manga.textCase` | string | `auto`, `upper`, `normal` (`auto`) |
+| `translation.manga.ahead` | sint64 | 0…5 pages (2) |
+| `translation.manga.showOriginal` | bool | (false) |
+
+Never written: API keys and tokens, the translation cache, downloaded on-device models and language packs, and
+translated subtitle files.
 
 ## Golden fixtures
 
@@ -472,6 +527,11 @@ of `manga_repos_small` followed by 7705 (two repositories, one with two extensio
 `cloudstream_expected.json` pins its protobuf, `mangaOnlySha256` (the same as `manga_repos_small`'s) and the
 repositories; `cloudstream_cases.json` (by hand) holds the restore merge cases, run by Android. iOS and desktop
 decode the fixture, find the same manga and write back fields 1/2/101 only.
+
+`library_pins_small.tachibk` (made by iOS `LibraryPinsBackupTests`, same flag): a pinned and an unpinned manga, a
+pinned anime and an unpinned movie, media categories with sections `anime`, `movies` and none, a pinned novel and a
+novel category. `library_pins_expected.json` pins its protobuf and lists each entry's `pinnedAt` and each category's
+`section`. Every app decodes it, checks those values and writes the same bytes for the new fields.
 
 Android should decode both with stock Mihon's `Backup.serializer()` (manga equal to the iOS
 summary) and with Aniyomi's models (anime, episodes, positions, categories and tracks equal), and

@@ -59,16 +59,16 @@ internal fun LibraryComfortableItem(
             url = manga.thumbnailUrl,
             lastModified = manga.coverLastModified,
         ),
+        // One row in the iOS order: pin, tracker status, language, downloads, unread.
         coverBadgeStart = {
-            DownloadsBadge(count = libraryItem.badges.downloadCount)
-            UnreadBadge(count = libraryItem.badges.unreadCount)
-        },
-        coverBadgeEnd = {
+            PinnedBadge(libraryItem.badges.pinned)
             StatusBadges(libraryItem.badges)
             LanguageBadge(
                 isLocal = libraryItem.badges.isLocal,
                 sourceLanguage = libraryItem.badges.sourceLanguage,
             )
+            DownloadsBadge(count = libraryItem.badges.downloadCount)
+            UnreadBadge(count = libraryItem.badges.unreadCount)
         },
         onLongClick = { onLongClick(libraryItem.libraryManga) },
         onClick = { onClick(libraryItem.libraryManga) },

@@ -433,6 +433,8 @@ let nextEpisodeId = 1;
 const rows = new Map<number, Row>();
 const episodes = new Map<number, Episode[]>();
 const lastSeen = new Map<number, number>();
+/** Pinned titles: pin time (ms) by id. */
+const pins = new Map<number, number>();
 const remembered = new Map<number, string>();
 let categories: MediaCategory[] = [
   { id: 1, name: 'Watching', sort: 0, section: null },
@@ -492,6 +494,10 @@ for (const s of seeds) {
   rows.set(row.id, row);
   seedEpisodes(row);
 }
+
+// Two titles start pinned.
+for (const row of [...rows.values()].filter((r) => r.favorite).slice(0, 2))
+  pins.set(row.id, T0 - 3 * 86_400_000);
 
 // Some history so Continue watching and progress show up.
 function progress(key: string, index: number, fraction: number, ago: number, seenBefore = true) {
@@ -1512,8 +1518,18 @@ export const mockMediaApi: MediaApi = {
     await latency(60);
     const row = rowOf(id);
     row.favorite = favorite;
+    if (!favorite) pins.delete(id);
     row.categoryIds = favorite ? categoryIds : [];
     if (favorite) row.dateAdded = Date.now();
+    changed();
+  },
+  async setPinned(ids, pinned) {
+    await latency(40);
+    const at = Date.now();
+    for (const id of ids) {
+      if (pinned && rows.get(id)?.favorite) pins.set(id, at);
+      else pins.delete(id);
+    }
     changed();
   },
   async setEpisodesSeen(ids, seen) {
@@ -1553,6 +1569,7 @@ export const mockMediaApi: MediaApi = {
           seenEpisodes: list.filter((e) => e.seen).length,
           newEpisodes: r.seed.key === 'pepper' ? 1 : 0,
           dateAdded: r.dateAdded,
+          pinnedAt: pins.get(r.id) ?? 0,
           lastSeenAt: Math.max(0, ...list.map((e) => lastSeen.get(e.id) ?? 0)),
           status: r.seed.status === 'Airing' ? 1 : r.seed.status === 'Finished' ? 2 : 0,
           trackStatuses: r.seed.key === 'caminandes' ? [2] : [],

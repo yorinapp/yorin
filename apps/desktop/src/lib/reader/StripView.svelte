@@ -4,6 +4,8 @@
   import { reducedMotion } from '$lib/ds/components/motion';
   import { prefetch } from './prefetch';
   import TransitionCard from './TransitionCard.svelte';
+  import PageOverlay from '$lib/translation/manga/PageOverlay.svelte';
+  import type { MangaTranslation } from '$lib/translation/manga/pages.svelte';
   import type { ReaderItem } from './types';
   import { StripLayout, anchorScroll, isNotchedWheel, lerpFactor } from './virtual';
 
@@ -29,7 +31,10 @@
     onopen,
     onexit,
     ontap,
+    translate,
   }: {
+    /** The chapter's page translation: its overlay is drawn over each page. */
+    translate?: MangaTranslation;
     items: ReaderItem[];
     widthPct: number;
     gap: number;
@@ -379,6 +384,7 @@
             use:enhance={{ enabled: enhancePages, filter }}
             onload={(e) => onload(m.i, key, e)}
           />
+          {#if translate && loaded[key]}<PageOverlay mt={translate} src={m.item.page.src} />{/if}
         {:else}
           {@const t = m.item}
           <TransitionCard

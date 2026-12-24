@@ -36,6 +36,7 @@ struct MediaDetailView: View {
 /// movie gold). Anime and TV: the art behind a manga-style header with one fact per line; movies (and anime films):
 /// a letterboxed hero with the poster over its foot, the tagline, rating pills and one big Play. Then the action row
 /// (Library · Tracking · Trailer · WebView), the description, genres and the tabs. The ••• menu holds the rest.
+// swiftlint:disable:next type_body_length
 struct MediaDetailPage: View {
     @Environment(AppModel.self) private var app
     @Environment(AppPreferences.self) private var preferences
@@ -300,7 +301,10 @@ struct MediaDetailPage: View {
             }
         }
         .sheet(item: Binding { categorizing.map(CategorizingItems.init) } set: { categorizing = $0?.items }) { held in
-            MediaCategoriesSheet(items: held.items) { checks in
+            MediaCategoriesSheet(
+                items: held.items,
+                section: MediaMode.categorySection(for: model.mediaKind)
+            ) { checks in
                 applyCategories(checks, to: held.items)
             }
             .presentationDetents([.medium, .large])
@@ -436,12 +440,18 @@ struct MediaDetailPage: View {
     /// The bar actions this title can show: no trailer, web page or episodes leaves those buttons out.
     private var barAvailable: Set<TitleAction> {
         var available = Set(TitleAction.available(for: titleKind))
-        if kind.isAnime || model.trailerURL == nil { available.remove(.trailer) }
-        if model.webURL == nil { available.remove(.webView) }
+        if kind.isAnime || model.trailerURL == nil {
+            available.remove(.trailer)
+        }
+        if model.webURL == nil {
+            available.remove(.webView)
+        }
         if model.media == nil || model.episodes.isEmpty {
             available.subtract([.download, .selectChapters])
         }
-        if kind.usesMovieLayout { available.remove(.selectChapters) }
+        if kind.usesMovieLayout {
+            available.remove(.selectChapters)
+        }
         return available
     }
 

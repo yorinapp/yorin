@@ -69,8 +69,23 @@ const ext = (
   ...over,
 });
 
+/** More installed CloudStream extensions for the browser's running server (screens with several rows). */
+const demoExtensions = [
+  ext('ExampleShows', 'Example Shows', '9', {
+    installed: true,
+    kinds: ['TvSeries'],
+    useForOtherTitles: true,
+  }),
+  ext('ExampleAnime', 'Example Anime', '21', {
+    installed: true,
+    kinds: ['Anime'],
+    language: 'en',
+    useForOtherTitles: false,
+  }),
+];
+
 /** Made-up repositories (example.org): the page's states in the browser. */
-export function sampleRepos(): ServerRepo[] {
+export function sampleRepos(demo = false): ServerRepo[] {
   return [
     {
       family: 'cloudstream',
@@ -82,7 +97,9 @@ export function sampleRepos(): ServerRepo[] {
           installed: true,
           hasUpdate: true,
           kinds: ['Movie', 'TvSeries'],
+          useForOtherTitles: true,
         }),
+        ...(demo ? demoExtensions : []),
         ext('OtherProvider', 'Other Provider', '1', { kinds: ['Anime'] }),
         ext('GoneProvider', 'Gone Provider', '2', { down: true }),
       ],
@@ -263,7 +280,7 @@ export function createMockYorinServerApi(scenario: string): YorinServerApi {
     later(500, () => set({ downloaded: 150 * MB }));
   }
 
-  let repos = scenario === 'off' ? [] : sampleRepos();
+  let repos = scenario === 'off' ? [] : sampleRepos(scenario === 'shared');
   const find = (family: string, url: string) => {
     const r = repos.find((x) => x.family === family && x.url === url);
     if (!r) throw new Error('The server does not have that repository any more.');
@@ -293,6 +310,11 @@ export function createMockYorinServerApi(scenario: string): YorinServerApi {
       if (!e) throw new Error('That extension is not in the repository any more.');
       e.installed = action !== 'remove';
       e.hasUpdate = false;
+    },
+    async setOtherTitles(names, on) {
+      for (const r of repos)
+        for (const e of r.extensions)
+          if (r.family === 'cloudstream' && e.installed && names.includes(e.id)) e.useForOtherTitles = on;
     },
     async repoSummary() {
       return {

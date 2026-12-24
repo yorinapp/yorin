@@ -37,15 +37,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
@@ -87,6 +84,7 @@ import eu.kanade.presentation.components.AdaptiveSheet
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.components.DropdownMenuItem
 import eu.kanade.presentation.manga.components.ExpandableMangaDescription
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.data.track.novel.asMediaTrack
@@ -152,6 +150,8 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.GroupedDivider
 import tachiyomi.presentation.core.components.GroupedRow
 import tachiyomi.presentation.core.components.IosSearchField
+import tachiyomi.presentation.core.components.IosTextField
+import tachiyomi.presentation.core.components.SnackbarHost
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.pluralStringResource
@@ -884,6 +884,7 @@ private fun DownloadMenu(
     )
     DropdownMenuItem(
         text = { Text(stringResource(MR.strings.novels_delete_downloads)) },
+        isDestructive = true,
         enabled = state.chapters.any { it.downloaded },
         onClick = {
             close()
@@ -1470,7 +1471,7 @@ private fun CategorySheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedTextField(
+                IosTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(stringResource(MR.strings.novels_new_category)) },

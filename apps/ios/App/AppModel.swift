@@ -20,6 +20,8 @@ final class AppModel {
     let downloads = DownloadManager()
     /// Library updates (J2K's LibraryUpdateJob).
     let updater = LibraryUpdater()
+    /// The failures of the last library update, for the "Update errors" screen.
+    let updateErrors: UpdateErrors
     /// Tracker logins and entries (J2K's TrackManager).
     let tracking: TrackingManager
     /// Anime entries on AniList, MyAnimeList and Kitsu, on `tracking`'s logins.
@@ -81,8 +83,10 @@ final class AppModel {
         extensions: ExtensionManager,
         aidoku: AixSourceManager? = nil,
         health: SourceHealthMonitor = .shared,
-        mediaDirectory: URL? = nil
+        mediaDirectory: URL? = nil,
+        updateErrors: UpdateErrors = UpdateErrors()
     ) {
+        self.updateErrors = updateErrors
         self.database = database
         self.extensions = extensions
         self.health = health
@@ -173,7 +177,10 @@ final class AppModel {
                 .appendingPathComponent(UUID().uuidString)),
             // Not the app's saved outcomes: previews and tests record into their own.
             health: SourceHealthMonitor(defaults: nil),
-            mediaDirectory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            mediaDirectory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString),
+            updateErrors: UpdateErrors(store: UpdateFailureStore(
+                url: FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).json")
+            ))
         )
     }
 

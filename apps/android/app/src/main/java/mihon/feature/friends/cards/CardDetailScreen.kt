@@ -25,14 +25,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -71,6 +68,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.components.DropdownMenuItem
 import eu.kanade.presentation.components.MenuIcon
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.util.system.toShareIntent
@@ -88,6 +86,8 @@ import mihon.icons.materialsymbols.rounded.Share
 import mihon.icons.materialsymbols.roundedfilled.Favorite
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.SnackbarHost
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
@@ -232,6 +232,7 @@ class CardDetailScreen(private val cardId: String, private val ids: List<String>
 
         confirmDelete?.let { card ->
             AlertDialog(
+                isDestructive = true,
                 onDismissRequest = { confirmDelete = null },
                 title = { Text(stringResource(MR.strings.cards_delete_title)) },
                 text = { Text(stringResource(MR.strings.cards_delete_summary)) },

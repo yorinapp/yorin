@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.recents
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -16,6 +17,7 @@ import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.ui.history.HistoryTab
 import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import kotlinx.coroutines.flow.MutableStateFlow
+import mihon.feature.library.MangaRecentlyAdded
 import mihon.feature.media.ui.MediaMode
 import mihon.feature.media.ui.MediaTabHost
 import mihon.feature.media.ui.recents.MediaRecentsScreen
@@ -77,15 +79,18 @@ data object RecentsTab : Tab {
         val header = RecentsHeader(
             title = stringResource(MR.strings.label_recents),
             picker = {
-                SegmentedPicker(
-                    options = listOf(
-                        stringResource(MR.strings.label_recent_manga),
-                        stringResource(MR.strings.label_recent_updates),
-                    ),
-                    selectedIndex = current.ordinal,
-                    onSelect = { segment.value = Segment.entries[it] },
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
-                )
+                Column {
+                    MangaRecentlyAdded()
+                    SegmentedPicker(
+                        options = listOf(
+                            stringResource(MR.strings.label_recent_manga),
+                            stringResource(MR.strings.label_recent_updates),
+                        ),
+                        selectedIndex = current.ordinal,
+                        onSelect = { segment.value = Segment.entries[it] },
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
+                    )
+                }
             },
         )
         CompositionLocalProvider(LocalRecentsHeader provides header) {

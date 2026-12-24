@@ -173,4 +173,31 @@ class MediaLibraryGroupingTest {
         MediaLibraryGrouping.sorted(entries, MediaLibrarySort.UNWATCHED_EPISODES, true).map { it.media.id } shouldBe
             listOf(1L, 4L, 2L, 3L)
     }
+
+    @Test
+    fun `pinned entries lead every tab whatever the sort, the latest pin first`() {
+        fun entry(id: Long, pinnedAt: Long = 0) =
+            MediaLibraryGrouping.entry(media(id, "T$id"), emptyList(), emptyList(), emptyList())
+                .copy(pinnedAt = pinnedAt)
+        val entries = listOf(entry(1), entry(2, pinnedAt = 50), entry(3), entry(4, pinnedAt = 90))
+        val tab = MediaLibraryGrouping.tabs(entries, emptyList(), emptyMap(), "All").single()
+        tab.entries.map { it.media.id } shouldBe listOf(4L, 2L, 1L, 3L)
+        val descending = MediaLibraryGrouping.tabs(entries, emptyList(), emptyMap(), "All", descending = true).single()
+        descending.entries.map { it.media.id } shouldBe listOf(4L, 2L, 3L, 1L)
+    }
+
+    @Test
+    fun `a title in a category of the other library falls back to its status category`() {
+        val all = listOf(
+            MediaCategory(10, "Watching", 0, 0),
+            MediaCategory(20, "Seasonal", 1, 0, "anime"),
+            MediaCategory(30, "Classics", 2, 0, "movies"),
+        )
+        val anime = MediaSections.categoriesIn(all, MediaSections.of(MediaMode.ANIME))
+        val entry = MediaLibraryGrouping.entry(media(1), emptyList(), emptyList(), listOf(30))
+        val tabs = MediaLibraryGrouping.tabs(listOf(entry), anime, mapOf(WatchStatus.PLAN_TO_WATCH to 10L), "All")
+        tabs.map { it.category.id } shouldBe listOf(10L, 20L)
+        tabs.first().entries.map { it.media.id } shouldBe listOf(1L)
+        tabs.last().entries shouldBe emptyList()
+    }
 }

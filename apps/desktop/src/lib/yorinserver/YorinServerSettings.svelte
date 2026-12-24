@@ -7,6 +7,7 @@
   import { ui } from '$lib/stores/ui.svelte';
   import { aboutSize, downloadTotal, engineStatusLabel, parsePort, portHint, statusLine } from './format';
   import { yorinServerApi } from './index';
+  import OtherTitles from './OtherTitles.svelte';
   import ServerRepositories from './ServerRepositories.svelte';
   import { yorinServer } from './store.svelte';
   import type { Access, EngineId } from './types';
@@ -259,6 +260,10 @@
           {/each}
         </ul>
       </section>
+
+      {#if !failed && p.cloudstream}
+        <OtherTitles running={v.phase === 'running'} />
+      {/if}
 
       {#if !failed}
         <ServerRepositories running={v.phase === 'running'} />

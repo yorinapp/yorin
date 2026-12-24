@@ -200,6 +200,7 @@ enum NovelLocalCover {
 
 /// A thin reading-progress bar.
 struct NovelProgressBar: View {
+    @Environment(\.palette) private var palette
     let value: Double
     var height: CGFloat = 4
     /// The track's colour; the reader passes its theme's text colour, so the line shows on Night and Sepia too.
@@ -209,7 +210,7 @@ struct NovelProgressBar: View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
                 Capsule().fill(track)
-                Capsule().fill(Color.novelsAccent)
+                Capsule().fill(palette.primary)
                     .frame(width: max(0, min(1, value)) * proxy.size.width)
             }
         }
@@ -316,6 +317,7 @@ enum NovelGrid {
 
 /// A chip that filters a list.
 struct NovelChip: View {
+    @Environment(\.palette) private var palette
     let title: String
     let isOn: Bool
     let action: () -> Void
@@ -327,10 +329,10 @@ struct NovelChip: View {
                 .padding(.horizontal, 12)
                 .frame(minHeight: 44)
                 .background(
-                    isOn ? Color.novelsAccent : Color.primary.opacity(0.08),
+                    isOn ? palette.primary : Color.primary.opacity(0.08),
                     in: Capsule()
                 )
-                .foregroundStyle(isOn ? Color.novelsOnAccent : Color.primary)
+                .foregroundStyle(isOn ? palette.onPrimary : Color.primary)
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)

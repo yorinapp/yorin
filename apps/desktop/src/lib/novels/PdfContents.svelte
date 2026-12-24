@@ -229,7 +229,7 @@
     background: color-mix(in srgb, var(--ink) 8%, transparent);
   }
   .out button[aria-current='true'] {
-    background: color-mix(in srgb, var(--mode-novels) 22%, transparent);
+    background: color-mix(in srgb, var(--color-primary) 22%, transparent);
     font-weight: 650;
   }
   .t {
@@ -258,6 +258,6 @@
     color: inherit;
   }
   .thumb[aria-current='true'] {
-    background: color-mix(in srgb, var(--mode-novels) 22%, transparent);
+    background: color-mix(in srgb, var(--color-primary) 22%, transparent);
   }
 </style>

@@ -37,6 +37,8 @@ final class NovelReaderModel { // swiftlint:disable:this type_body_length
     private(set) var book: EpubBook?
     /// Annotations, search, the whole-book scrubber and the sheet (`NovelReaderModel+Book.swift`).
     let extras = NovelReaderExtras()
+    /// Translate chapter: the original, translated or side by side text in the page.
+    let translation = NovelTranslationController()
     /// The chrome stays up while the reader interacts with it; each touch restarts the hide timer.
     var chromeTick = 0
     /// Continuous scroll (Reading mode "Continuous"): the next chapters are appended below the open one. This device's
@@ -86,6 +88,7 @@ final class NovelReaderModel { // swiftlint:disable:this type_body_length
             self?.keepAwakeChanged()
         }
         bridge.onMessage = { [weak self] message in self?.handle(message) }
+        translation.bridge = bridge
     }
 
     @ObservationIgnored private let startChapterID: Int64
@@ -289,6 +292,7 @@ final class NovelReaderModel { // swiftlint:disable:this type_body_length
         pending.progression = nil
         sendAnnotations()
         openedChapter()
+        translation.chapterOpened()
     }
 
     func open(index newIndex: Int, atEnd: Bool = false, locator: [String: Any]? = nil, progression: Double? = nil) {
@@ -432,6 +436,7 @@ final class NovelReaderModel { // swiftlint:disable:this type_body_length
               (locator["chapter"] as? NSNumber)?.int64Value == chapter?.id
         else { return }
         progression = min(1, max(0, progress))
+        if let block = (locator["block"] as? NSNumber)?.intValue { translation.positionChanged(block: block) }
         page = (message["page"] as? NSNumber)?.intValue ?? 0
         pages = (message["pages"] as? NSNumber)?.intValue ?? 0
         minutesLeft = (message["minutesLeft"] as? NSNumber)?.intValue

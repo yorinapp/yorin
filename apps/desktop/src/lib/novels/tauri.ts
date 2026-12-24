@@ -71,6 +71,7 @@ export const tauriNovelsApi: NovelsApi = {
   markPreviousRead: (chapterId) => done(commands.novelChaptersMarkPreviousRead(chapterId)),
 
   library: (kinds) => cast(commands.novelLibrary(kinds && kinds.length ? kinds : null)),
+  setPinned: async (ids, pinned) => void (await commands.librarySetPinned('novel', ids, pinned)),
   setFavorite: (id, favorite, categoryIds) => done(commands.novelSetFavorite(id, favorite, categoryIds)),
   setKind: (id, kind) => done(commands.novelSetKind(id, kind)),
   removeFromLibrary: (ids) => done(commands.novelLibraryRemove(ids)),

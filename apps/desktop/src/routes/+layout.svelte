@@ -132,6 +132,12 @@
     return () => void off.then((f) => f());
   });
 
+  // On-device translation: the core hands jobs to the Bergamot worker of the main window (a pop-out never answers).
+  $effect(() => {
+    if (!isTauri || isPopout) return;
+    void import('$lib/translation/device/bergamot').then((m) => m.startDeviceBridge());
+  });
+
   // English titles (docs/english-titles.md): the cache every title label reads, refreshed while the switch is on.
   $effect(() =>
     startTitleAliases(

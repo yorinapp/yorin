@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +46,7 @@ import mihon.feature.media.ui.label
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.IosSearchField
 import tachiyomi.presentation.core.components.SegmentedPicker
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
@@ -263,6 +263,7 @@ class BigRepoScreen(private val repoUrl: String?, private val kind: SourceKind) 
 
         if (removing && repoItem != null) {
             AlertDialog(
+                isDestructive = true,
                 onDismissRequest = { removing = false },
                 title = { Text(stringResource(MR.strings.repo_remove_title, name)) },
                 text = { Text(stringResource(MR.strings.repo_remove_message)) },

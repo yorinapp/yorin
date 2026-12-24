@@ -4,6 +4,7 @@ import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.animateDecay
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.exponentialDecay
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -12,18 +13,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -33,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
@@ -47,13 +46,17 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.category.visualName
 import eu.kanade.tachiyomi.ui.library.LibraryItem
 import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.automirroredrounded.Sort
+import mihon.icons.materialsymbols.rounded.ArrowDownward
+import mihon.icons.materialsymbols.rounded.ArrowUpward
 import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryManga
+import tachiyomi.domain.library.model.LibrarySort
+import tachiyomi.domain.library.model.sort
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.theme.readableAccent
 import kotlin.math.roundToInt
 
 /** How far the header of [CollapsingHeader] has scrolled away: 0 shows all of it. */
@@ -151,58 +154,22 @@ internal fun CollapsingHeader(
     }
 }
 
-/** The Title only layout's pinned header: the category and its series count, and the sort button. */
+/** The Title only layout's pinned header: the category, its series count and the sort pill. */
 @Composable
 internal fun LibraryTitleHeader(
     category: Category,
     count: Int,
     onClickSort: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // Title and count take the free width, so the sort pill always sits at the right edge
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = category.visualName,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Surface(
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            ) {
-                Text(
-                    text = count.toString(),
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
-                )
-            }
-        }
-        FilledTonalButton(
-            onClick = onClickSort,
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-        ) {
-            Icon(
-                MaterialSymbols.AutoMirroredRounded.Sort,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(MR.strings.action_sort), style = MaterialTheme.typography.labelLarge)
-        }
-    }
+    LibraryCategoryHeader(
+        title = category.visualName,
+        count = count,
+        collapsed = false,
+        collapsible = false,
+        sort = category.sort,
+        onClick = {},
+        onClickSort = onClickSort,
+    )
 }
 
 /** The Sections layout: every category one after another, each folding up from its header. */
@@ -216,6 +183,7 @@ internal fun LibrarySectionsLayout(
     searchQuery: String?,
     collapsed: Set<Long>,
     onToggleSection: (Category) -> Unit,
+    onClickSort: (Category) -> Unit,
     onGlobalSearchClicked: () -> Unit,
     getItemsForCategory: (Category) -> List<LibraryItem>,
     onClickManga: (Category, LibraryManga) -> Unit,
@@ -246,6 +214,8 @@ internal fun LibrarySectionsLayout(
                     count = items.size,
                     collapsed = isCollapsed,
                     onClick = { onToggleSection(category) },
+                    sort = category.sort,
+                    onClickSort = { onClickSort(category) },
                 )
             }
             if (isCollapsed) return@forEach
@@ -275,43 +245,132 @@ internal fun LibrarySectionsLayout(
     }
 }
 
+/** The label of the sort the sort pill and the sort sheet show. */
+@Composable
+internal fun LibrarySort.Type.label(): String = stringResource(
+    when (this) {
+        LibrarySort.Type.Alphabetical -> MR.strings.action_sort_alpha
+        LibrarySort.Type.LastRead -> MR.strings.action_sort_last_read
+        LibrarySort.Type.LastUpdate -> MR.strings.action_sort_last_manga_update
+        LibrarySort.Type.UnreadCount -> MR.strings.action_sort_unread_count
+        LibrarySort.Type.TotalChapters -> MR.strings.action_sort_total
+        LibrarySort.Type.LatestChapter -> MR.strings.action_sort_latest_chapter
+        LibrarySort.Type.ChapterFetchDate -> MR.strings.action_sort_chapter_fetch_date
+        LibrarySort.Type.DateAdded -> MR.strings.action_sort_date_added
+        LibrarySort.Type.TrackerMean -> MR.strings.action_sort_tracker_score
+        LibrarySort.Type.MyScore -> MR.strings.action_sort_my_score
+        LibrarySort.Type.Random -> MR.strings.action_sort_random
+    },
+)
+
+/**
+ * A category's header as on iOS: the fold chevron, the bold name, the count in an accent capsule and, when [sort] is
+ * given, a pill with the sort that opens the sort sheet.
+ */
+@Composable
+internal fun LibraryCategoryHeader(
+    title: String,
+    count: Int?,
+    collapsed: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    collapsible: Boolean = true,
+    sort: LibrarySort? = null,
+    onClickSort: (() -> Unit)? = null,
+) {
+    val rotation by animateFloatAsState(if (collapsed) -90f else 0f, label = "sectionChevron")
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 8.dp, end = 4.dp, top = 14.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .clip(MaterialTheme.shapes.small)
+                .clickable(enabled = collapsible, onClick = onClick),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (collapsible) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = colors.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp).rotate(rotation),
+                )
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (count != null) {
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.readableAccent(colors.background),
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(colors.primary.copy(alpha = 0.18f))
+                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                )
+            }
+        }
+        if (sort != null && onClickSort != null) {
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(colors.surfaceContainerHigh)
+                    .clickable(onClick = onClickSort)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = sort.type.label(),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.readableAccent(colors.surfaceContainerHigh),
+                    maxLines = 1,
+                )
+                Icon(
+                    imageVector = if (sort.isAscending) {
+                        MaterialSymbols.Rounded.ArrowUpward
+                    } else {
+                        MaterialSymbols.Rounded.ArrowDownward
+                    },
+                    contentDescription = null,
+                    tint = colors.readableAccent(colors.surfaceContainerHigh),
+                    modifier = Modifier.size(12.dp),
+                )
+            }
+        }
+    }
+}
+
 @Composable
 internal fun LibrarySectionHeader(
     title: String,
     count: Int?,
     collapsed: Boolean,
     onClick: () -> Unit,
+    sort: LibrarySort? = null,
+    onClickSort: (() -> Unit)? = null,
 ) {
-    val rotation by animateFloatAsState(if (collapsed) -90f else 0f, label = "sectionChevron")
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        if (count != null) {
-            Text(
-                text = count.toString(),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Box(Modifier.weight(1f))
-        Icon(
-            imageVector = MaterialSymbols.Rounded.KeyboardArrowDown,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.rotate(rotation),
-        )
-    }
+    LibraryCategoryHeader(
+        title = title,
+        count = count,
+        collapsed = collapsed,
+        onClick = onClick,
+        sort = sort,
+        onClickSort = onClickSort,
+    )
 }

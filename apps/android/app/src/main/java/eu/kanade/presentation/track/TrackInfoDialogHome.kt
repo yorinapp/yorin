@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,6 +48,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.components.DropdownMenuItem
 import eu.kanade.presentation.components.MenuIcon
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.track.components.TrackLogoIcon
@@ -66,7 +66,12 @@ import mihon.icons.materialsymbols.rounded.MoreVert
 import mihon.icons.materialsymbols.roundedfilled.Visibility
 import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.GroupedRow
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.theme.GroupedSection
+import tachiyomi.presentation.core.theme.IosDefaults
+import tachiyomi.presentation.core.theme.card
+import tachiyomi.presentation.core.theme.separator
 import java.time.format.DateTimeFormatter
 
 @Composable
@@ -215,7 +220,6 @@ private fun TrackInfoItem(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
-            VerticalDivider()
             TrackInfoItemMenu(
                 onOpenInBrowser = onOpenInBrowser,
                 onRemoved = onRemoved,
@@ -225,86 +229,68 @@ private fun TrackInfoItem(
             )
         }
 
-        Box(
-            modifier = Modifier
-                .padding(top = 12.dp)
-                .clip(MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                .padding(8.dp)
-                .clip(RoundedCornerShape(6.dp)),
-        ) {
-            Column {
-                Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-                    TrackDetailsItem(
-                        modifier = Modifier.weight(1f),
-                        text = status?.let { stringResource(it) } ?: "",
-                        onClick = onStatusClick,
+        // The values are one inset-grouped card of rows, each opening its picker, as on iOS.
+        Column(modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(IosDefaults.SectionRadius))) {
+            Column(modifier = Modifier.background(MaterialTheme.colorScheme.card)) {
+                TrackValueRow(
+                    label = stringResource(MR.strings.track_status),
+                    value = status?.let { stringResource(it) },
+                    onClick = onStatusClick,
+                )
+                TrackSeparator()
+                TrackValueRow(
+                    label = stringResource(MR.strings.chapters),
+                    value = chapters,
+                    onClick = onChaptersClick,
+                )
+                if (onScoreClick != null) {
+                    TrackSeparator()
+                    TrackValueRow(
+                        label = stringResource(MR.strings.score),
+                        value = score,
+                        onClick = onScoreClick,
                     )
-                    VerticalDivider()
-                    TrackDetailsItem(
-                        modifier = Modifier.weight(1f),
-                        text = chapters,
-                        onClick = onChaptersClick,
-                    )
-                    if (onScoreClick != null) {
-                        VerticalDivider()
-                        TrackDetailsItem(
-                            modifier = Modifier.weight(1f),
-                            text = score,
-                            placeholder = stringResource(MR.strings.score),
-                            onClick = onScoreClick,
-                        )
-                    }
                 }
-
                 if (onStartDateClick != null && onEndDateClick != null) {
-                    HorizontalDivider()
-                    Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-                        TrackDetailsItem(
-                            modifier = Modifier.weight(1F),
-                            text = startDate,
-                            placeholder = stringResource(MR.strings.track_started_reading_date),
-                            onClick = onStartDateClick,
-                        )
-                        VerticalDivider()
-                        TrackDetailsItem(
-                            modifier = Modifier.weight(1F),
-                            text = endDate,
-                            placeholder = stringResource(MR.strings.track_finished_reading_date),
-                            onClick = onEndDateClick,
-                        )
-                    }
+                    TrackSeparator()
+                    TrackValueRow(
+                        label = stringResource(MR.strings.track_started_reading_date),
+                        value = startDate,
+                        onClick = onStartDateClick,
+                    )
+                    TrackSeparator()
+                    TrackValueRow(
+                        label = stringResource(MR.strings.track_finished_reading_date),
+                        value = endDate,
+                        onClick = onEndDateClick,
+                    )
                 }
             }
         }
     }
 }
 
-private const val UNSET_TEXT_ALPHA = 0.5F
-
 @Composable
-private fun TrackDetailsItem(
-    text: String?,
+private fun TrackSeparator() {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = 16.dp),
+        thickness = 0.5.dp,
+        color = MaterialTheme.colorScheme.separator,
+    )
+}
+
+/** A label with its value on the right and a chevron; an unset value shows a dash. */
+@Composable
+private fun TrackValueRow(
+    label: String,
+    value: String?,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    placeholder: String = "",
 ) {
-    Box(
-        modifier = modifier
-            .clickable(onClick = onClick)
-            .fillMaxHeight()
-            .padding(12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text ?: placeholder,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (text == null) UNSET_TEXT_ALPHA else 1f),
-        )
-    }
+    GroupedRow(
+        title = label,
+        value = value ?: "\u2014",
+        onClick = onClick,
+    )
 }
 
 @Composable
@@ -312,18 +298,14 @@ private fun TrackInfoItemEmpty(
     tracker: Tracker,
     onNewSearch: () -> Unit,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TrackLogoIcon(tracker)
-        TextButton(
+    GroupedSection {
+        GroupedRow(
+            title = stringResource(MR.strings.add_tracking),
+            leading = { TrackLogoIcon(tracker) },
+            chevron = false,
+            titleColor = MaterialTheme.colorScheme.primary,
             onClick = onNewSearch,
-            modifier = Modifier
-                .padding(start = 16.dp)
-                .weight(1f),
-        ) {
-            Text(text = stringResource(MR.strings.add_tracking))
-        }
+        )
     }
 }
 
@@ -393,6 +375,7 @@ private fun TrackInfoItemMenu(
             }
             DropdownMenuItem(
                 text = { Text(stringResource(MR.strings.action_remove)) },
+                isDestructive = true,
                 leadingIcon = { MenuIcon(MaterialSymbols.Rounded.Delete) },
                 onClick = {
                     onRemoved()

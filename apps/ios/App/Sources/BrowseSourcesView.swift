@@ -78,7 +78,8 @@ struct BrowseSourcesView: View {
                 )
             }
         case .novels:
-            app.novels.installed.filter { NovelSourceState.shared.isShownInBrowse($0.id) }.map {
+            // Hidden ones are left out by `sections`, from the shared hidden set.
+            app.novels.installed.map {
                 SourceItem(
                     id: $0.id, name: $0.name, lang: $0.lang, supportsLatest: false,
                     iconURL: $0.iconURL.flatMap(URL.init(string:))
@@ -902,9 +903,7 @@ private struct BrowseSourceRow: View {
             }
         }
         .contextMenu {
-            Button(pinned ? "Unpin" : "Pin", systemImage: pinned ? "pin.slash" : "pin") {
-                preferences.togglePinned(source.id)
-            }
+            SourceBrowseChoices(keys: [String(source.id)])
             if let manage {
                 Button("Details and remove…", systemImage: "info.circle", action: manage)
             }

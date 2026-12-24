@@ -2,7 +2,6 @@ package eu.kanade.presentation.more.settings.screen
 
 import android.text.format.Formatter
 import android.widget.Toast
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,6 +25,7 @@ import mihon.feature.media.download.MediaDownloadPreferences
 import mihon.feature.media.download.ui.MediaDownloadsScreen
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.i18n.stringResource
 
 /** Settings › Anime, Movies & TV › Downloads and storage (see docs/media-offline.md). */
@@ -51,6 +51,7 @@ object SettingsMediaDownloadsScreen : SearchableSettings {
         var confirmRemoveAll by remember { mutableStateOf(false) }
         if (confirmRemoveAll) {
             AlertDialog(
+                isDestructive = true,
                 onDismissRequest = { confirmRemoveAll = false },
                 text = { Text(stringResource(MR.strings.media_downloads_remove_all_confirm)) },
                 confirmButton = {

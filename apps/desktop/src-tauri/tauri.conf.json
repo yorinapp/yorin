@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Yorin",
-  "version": "0.1.21",
+  "version": "0.1.22",
   "identifier": "app.yorin.desktop",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -31,9 +31,9 @@
         "default-src": "'self'",
         "img-src": "'self' yorin: http://yorin.localhost yorin-book: http://yorin-book.localhost data: blob:",
         "media-src": "'self' yorin: blob: http://127.0.0.1:*",
-        "connect-src": "https://raw.githubusercontent.com ipc: http://ipc.localhost http://127.0.0.1:* yorin-book: http://yorin-book.localhost",
+        "connect-src": "https://raw.githubusercontent.com ipc: http://ipc.localhost http://127.0.0.1:* yorin: http://yorin.localhost yorin-book: http://yorin-book.localhost",
         "worker-src": "'self' blob:",
-        "script-src": "'self'",
+        "script-src": "'self' 'wasm-unsafe-eval'",
         "style-src": "'self' 'unsafe-inline'",
         "font-src": "'self' data:",
         "frame-src": "yorin-book: http://yorin-book.localhost"

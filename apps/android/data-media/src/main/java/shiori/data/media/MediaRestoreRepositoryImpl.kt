@@ -7,6 +7,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import shiori.domain.library.LibraryPins
 import shiori.domain.media.model.RestoredMedia
 import shiori.domain.media.model.RestoredMediaHistory
 import shiori.domain.media.repository.MediaCategoryRepository
@@ -61,6 +62,11 @@ class MediaRestoreRepositoryImpl(
         entry.externalIds
             .filter { it.provider !in knownProviders }
             .forEach { mediaRepository.upsertExternalId(it.copy(mediaId = mediaId)) }
+
+        // The later of the device's pin and the backup's (`setPin` skips a title out of the library).
+        val localPin = if (dbMedia == null) null else database.media_pinQueries.getPin(mediaId).awaitAsOneOrNull() ?: 0
+        val pin = LibraryPins.restored(localPin, entry.pinnedAt)
+        if (pin > 0 && pin != localPin) database.media_pinQueries.setPin(pin, mediaId)
 
         if (entry.categoryIds.isNotEmpty()) {
             val current = categoryRepository.getByMediaIds(listOf(mediaId))[mediaId].orEmpty().map { it.id }

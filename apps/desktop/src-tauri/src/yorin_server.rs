@@ -567,6 +567,23 @@ impl YorinServerService {
         Ok(())
     }
 
+    /// "Use for other titles" for these CloudStream extensions (Settings › Yorin server): on or off. The add-ons are
+    /// synced after, since an extension that answers regular titles lists a stream resource in its manifest.
+    pub async fn set_other_titles<R: Runtime>(
+        self: &Arc<Self>,
+        app: &AppHandle<R>,
+        names: &[String],
+        on: bool,
+    ) -> Result<Vec<bridge::ExtensionSettings>, AppError> {
+        let b = self.bridge()?;
+        let mut out = vec![];
+        for name in names {
+            out.push(b.set_extension_settings(name, Some(on)).await.map_err(app_error)?);
+        }
+        self.refresh_addons(app).await;
+        Ok(out)
+    }
+
     /// Reads the host's manga sources after a Mihon extension was installed or removed, so Browse has them at once.
     async fn sync_mihon<R: Runtime>(&self, app: &AppHandle<R>, icon: Option<(&str, &str)>) -> Result<(), AppError> {
         if let Some(manga) = app.try_state::<Arc<MangaState>>() {
@@ -1078,6 +1095,18 @@ pub async fn yorin_server_extension<R: Runtime>(
     id: String,
 ) -> Result<(), AppError> {
     svc.extension(&app, &action, &family, &repo_url, &id).await
+}
+
+/// Turns "Use for other titles" on or off for installed CloudStream extensions (one, or all with the main switch).
+#[tauri::command]
+#[specta::specta]
+pub async fn yorin_server_set_other_titles<R: Runtime>(
+    app: AppHandle<R>,
+    svc: Svc<'_>,
+    names: Vec<String>,
+    on: bool,
+) -> Result<Vec<bridge::ExtensionSettings>, AppError> {
+    svc.set_other_titles(&app, &names, on).await
 }
 
 #[tauri::command]

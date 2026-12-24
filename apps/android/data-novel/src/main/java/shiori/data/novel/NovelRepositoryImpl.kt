@@ -12,6 +12,7 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import shiori.domain.library.LibraryPins
 import shiori.domain.novel.model.LibraryNovel
 import shiori.domain.novel.model.Novel
 import shiori.domain.novel.model.NovelDetails
@@ -99,6 +100,15 @@ class NovelRepositoryImpl(
                 value
         }
 
+    override suspend fun setPinned(ids: List<Long>, pinnedAt: Long) {
+        val at = LibraryPins.pinnedAt(pinnedAt)
+        database.transaction {
+            ids.forEach { id ->
+                if (at > 0) database.novel_pinQueries.setPin(at, id) else database.novel_pinQueries.deletePin(id)
+            }
+        }
+    }
+
     private fun libraryQuery(kinds: Set<NovelKind>?) = database.novelQueries.getLibrary(
         allKinds = kinds == null,
         kinds = kinds.orEmpty().map { it.value },
@@ -179,6 +189,7 @@ class NovelRepositoryImpl(
             categoryIds = category_ids?.split(',')?.mapNotNull { it.toLongOrNull() }.orEmpty(),
             newChapters = new_chapters,
             progress = if (total > 0) minOf(1.0, (read_count + partial) / total) else 0.0,
+            pinnedAt = pinned_at,
         )
     }
 }

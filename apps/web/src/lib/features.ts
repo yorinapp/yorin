@@ -74,6 +74,24 @@ export const areas: Area[] = [
         on: all,
       },
       {
+        id: 'pin-to-top',
+        name: 'Pin to top',
+        text: 'Pin titles in your library so they stay first in every tab and sort.',
+        on: all,
+      },
+      {
+        id: 'recently-added',
+        name: 'Recently added',
+        text: 'An optional row of what you added lately at the top of Recents.',
+        on: all,
+      },
+      {
+        id: 'update-errors',
+        name: 'Update errors',
+        text: 'See which titles the last library update could not refresh, and retry them.',
+        on: all,
+      },
+      {
         id: 'library-display',
         name: 'Library layouts',
         text: 'Grids, list, items per row and badges, set apart for manga, anime and movies.',
@@ -448,6 +466,13 @@ export const areas: Area[] = [
         name: 'Subtitles',
         text: 'Built-in tracks, your own files or online search, styled the way you like.',
         on: all,
+      },
+      {
+        id: 'translation',
+        name: 'Translation',
+        text: 'Translate manga and comics right into the balloons and captions, plus subtitles for anime, movies and TV, and books. Pick Online (free), On device (works offline) or your own AI key, then set the font, colours, size and capitals, or blur a page until it is translated. Serbian comes in Latin script.',
+        on: { ios: Y, android: Y, tv: N, desktop: Y },
+        note: 'Your own keys (OpenAI, Claude, Gemini, DeepL, OpenRouter, DeepSeek, Groq, Ollama, LM Studio or any OpenAI-compatible service) stay on your device and are never backed up or synced.',
       },
       { id: 'sub-dub', name: 'Sub or dub', text: 'Switch audio and subtitles in one tap.', on: all },
       {

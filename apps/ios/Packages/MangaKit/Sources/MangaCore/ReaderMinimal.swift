@@ -194,3 +194,25 @@ public enum ReaderMinimalSlider {
         return Double(min(max(index, 0), count - 1)) / Double(count - 1)
     }
 }
+
+/// The buttons of the Regular style's bottom bar that can be chosen and ordered (the gear
+/// that opens Settings always stays last). Setting `reader_bar_buttons`, a local preference.
+public enum ReaderBarButton: String, CaseIterable, Sendable {
+    case readingMode
+    case translate
+    case autoScroll
+    case quickSettings
+
+    /// What a reader who never chose gets: every button, Translate included.
+    public static let standard: [ReaderBarButton] = [.readingMode, .translate, .autoScroll, .quickSettings]
+
+    /// The list from stored ids: unknown ids and repeats dropped. An empty list is a choice
+    /// (only Settings shows).
+    public static func list(rawValues: [String]) -> [ReaderBarButton] {
+        var seen = Set<ReaderBarButton>()
+        return rawValues.compactMap { value in
+            guard let button = ReaderBarButton(rawValue: value), seen.insert(button).inserted else { return nil }
+            return button
+        }
+    }
+}

@@ -1045,7 +1045,7 @@
     opacity: 0.5;
   }
   .theme.on {
-    border-color: var(--mode-novels);
+    border-color: var(--color-primary);
   }
   .aa {
     font:

@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,7 +30,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import eu.kanade.presentation.browse.components.iosChipColors
 import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
 import mihon.feature.media.discover.Loadable
@@ -56,6 +53,7 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Tune
 import shiori.domain.media.model.MediaSources
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.FilterPill
 import tachiyomi.presentation.core.i18n.stringResource
 
 /** Browse › Discover in Movies & TV. */
@@ -255,13 +253,10 @@ private fun GenreCapsules(genres: List<String>, onPick: (String) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(genres) { genre ->
-            FilterChip(
+            FilterPill(
                 selected = false,
                 onClick = { onPick(genre) },
                 label = { Text(genre) },
-                shape = CircleShape,
-                border = null,
-                colors = iosChipColors(),
             )
         }
     }

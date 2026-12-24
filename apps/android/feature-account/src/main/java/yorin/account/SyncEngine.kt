@@ -219,7 +219,8 @@ class SyncEngine(
                         if (table == SyncTable.LIBRARY && l.data.bool("favorite") == true) added += row
                     }
                     l != null && c != null -> {
-                        if (!Rows.differs(table, key, l.data, c.row)) {
+                        val newerHere = stamp > 0 && stamp > c.row.updatedAt
+                        if (!Rows.differs(table, key, l.data, c.row, newerHere)) {
                             if (!c.applied) markApplied += table to key
                             continue
                         }
@@ -271,6 +272,7 @@ class SyncEngine(
                                     owner,
                                     c.row.data.string("name") ?: Keys.categoryName(key),
                                     c.row.data["order"]?.let { c.row.data.long("order") },
+                                    section = LibraryFields.sectionChange(c.row.data).takeIf { owner == Owner.MEDIA },
                                 )
                                 applied += c
                             }
@@ -330,7 +332,10 @@ internal object Rows {
     fun fingerprint(table: SyncTable, key: String, data: JsonObject): String = when (table) {
         SyncTable.LIBRARY -> {
             val favorite = data.bool("favorite") == true
-            "f=$favorite|c=${if (favorite) categoryNames(data).orEmpty().sorted().joinToString(",") else ""}"
+            // The pin only when set, so rows fingerprinted before pins keep their stamps
+            val pin = if (favorite) LibraryFields.pinnedAt(data, 0, true) else 0
+            "f=$favorite|c=${if (favorite) categoryNames(data).orEmpty().sorted().joinToString(",") else ""}" +
+                (if (pin > 0) "|pin=$pin" else "")
         }
         SyncTable.PROGRESS -> if (Keys.isNovel(key)) {
             "r=${data.bool("read") == true}|l=${data.string("locator").orEmpty()}|g=${progress(data)}" +
@@ -340,7 +345,8 @@ internal object Rows {
         } else {
             "w=${data.bool("watched") == true}|p=${data.long("position_ms")}$HISTORY${historyTime(key, data)}"
         }
-        SyncTable.CATEGORIES -> "n=${data.string("name")}|o=${data.long("order")}"
+        SyncTable.CATEGORIES -> "n=${data.string("name")}|o=${data.long("order")}" +
+            LibraryFields.section(data.string(LibraryFields.SECTION)).let { if (it != null) "|s=$it" else "" }
         SyncTable.SETUP -> SetupSync.fingerprint(key.substringBefore(':'), data)
     }
 
@@ -357,14 +363,29 @@ internal object Rows {
         SyncTable.CATEGORIES, SyncTable.SETUP -> false
     }
 
-    /** Whether this device's row says something else than the cloud row (only the fields this app applies count). */
-    fun differs(table: SyncTable, key: String, local: JsonObject, cloud: SyncRow): Boolean {
+    /**
+     * Whether this device's row says something else than the cloud row (only the fields this app applies count).
+     * [newerHere]: this device changed the row after the cloud row was written; a pin or section the cloud row
+     * lacks (an older app wrote it) counts only then.
+     */
+    fun differs(
+        table: SyncTable,
+        key: String,
+        local: JsonObject,
+        cloud: SyncRow,
+        newerHere: Boolean = false,
+    ): Boolean {
         val c = if (cloud.deleted) JsonObject(emptyMap()) else cloud.data
         return when (table) {
             SyncTable.LIBRARY -> {
                 val favorite = local.bool("favorite") == true
                 if (favorite != (c.bool("favorite") == true)) return true
-                favorite && categoryNames(c).let { it != null && it != categoryNames(local).orEmpty() }
+                val pin = LibraryFields.pinnedAt(local, 0, true)
+                val pinDiffers = when (val theirs = LibraryFields.pinnedAt(c, true)) {
+                    null -> pin > 0 && newerHere
+                    else -> pin != theirs
+                }
+                favorite && (pinDiffers || categoryNames(c).let { it != null && it != categoryNames(local).orEmpty() })
             }
             SyncTable.PROGRESS -> {
                 // A history time here that the cloud lacks or has otherwise counts: Recents follow it.
@@ -382,8 +403,16 @@ internal object Rows {
                 }
             }
             SyncTable.SETUP -> false
-            SyncTable.CATEGORIES ->
-                cloud.deleted || local.string("name") != c.string("name") || local.long("order") != c.long("order")
+            SyncTable.CATEGORIES -> {
+                val sectionDiffers = when {
+                    !local.containsKey(LibraryFields.SECTION) -> false
+                    c.containsKey(LibraryFields.SECTION) ->
+                        LibraryFields.sectionChange(local) != LibraryFields.sectionChange(c)
+                    else -> LibraryFields.sectionChange(local).orEmpty().isNotEmpty() && newerHere
+                }
+                cloud.deleted || local.string("name") != c.string("name") || local.long("order") != c.long("order") ||
+                    sectionDiffers
+            }
         }
     }
 
@@ -475,6 +504,7 @@ internal object Rows {
             },
             externalIds = d.obj("external_ids")?.mapNotNull { (k, v) -> v.text()?.let { k to it } }?.toMap().orEmpty(),
             novelKind = d.string("novel_kind")?.takeIf { item.owner == Keys.Owner.NOVEL },
+            pinnedAt = LibraryFields.pinnedAt(d, favorite),
         )
     }
 
@@ -519,6 +549,7 @@ internal object Rows {
             id,
             cloud.data.string("name") ?: Keys.categoryName(cloud.key),
             cloud.data["order"]?.let { cloud.data.long("order") },
+            section = LibraryFields.sectionChange(cloud.data).takeIf { owner == Owner.MEDIA },
         )
     }
 }

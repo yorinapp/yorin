@@ -6,6 +6,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import shiori.domain.library.MediaCategorySection
 import shiori.domain.media.model.MediaCategory
 import shiori.domain.media.repository.MediaCategoryRepository
 
@@ -21,18 +22,31 @@ class MediaCategoryRepositoryImpl(
     }
 
     override suspend fun getByMediaIds(mediaIds: List<Long>): Map<Long, List<MediaCategory>> {
-        return database.media_categoryQueries.getCategoriesByMediaIds(mediaIds) { mediaId, id, name, order, flags ->
-            mediaId to MediaCategory(id, name, order, flags)
+        return database.media_categoryQueries.getCategoriesByMediaIds(mediaIds) {
+                mediaId,
+                id,
+                name,
+                order,
+                flags,
+                section,
+            ->
+            mediaId to MediaCategory(id, name, order, flags, MediaCategorySection.from(section)?.value)
         }
             .awaitAsList()
             .groupBy({ it.first }, { it.second })
     }
 
-    override suspend fun insert(name: String, flags: Long): Long {
+    override suspend fun insert(name: String, flags: Long): Long = insert(name, flags, null)
+
+    override suspend fun insert(name: String, flags: Long, section: String?): Long {
         return database.transactionWithResult {
-            database.media_categoryQueries.insert(name, flags)
+            database.media_categoryQueries.insert(name, flags, MediaCategorySection.from(section)?.value)
             database.media_categoryQueries.selectLastInsertedRowId().awaitAsOne()
         }
+    }
+
+    override suspend fun setSection(id: Long, section: String?) {
+        database.media_categoryQueries.updateSection(MediaCategorySection.from(section)?.value, id)
     }
 
     override suspend fun setMediaCategories(mediaId: Long, categoryIds: List<Long>) {

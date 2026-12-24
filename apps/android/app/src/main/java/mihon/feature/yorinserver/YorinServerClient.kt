@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -145,11 +146,25 @@ class YorinServerClient(private val http: MediaHttp) {
         call { http.delete(urls.bridge("extensions/" + encode(internalName)), ACCEPT) }
     }
 
-    /** The `internalName`s of the installed extensions that loaded. */
-    suspend fun addons(urls: YorinServerRules.Urls): List<String> = json.decodeFromString(
+    /** The installed extensions that loaded, each with its "use for other titles" setting when the engine has one. */
+    suspend fun addonList(urls: YorinServerRules.Urls): List<CloudStreamAddon> = json.decodeFromString(
         ListSerializer(CloudStreamAddon.serializer()),
         call { http.get(urls.bridgeAddons, ACCEPT) },
-    ).map { it.internalName }.distinct()
+    )
+
+    /** The `internalName`s of the installed extensions that loaded. */
+    suspend fun addons(urls: YorinServerRules.Urls): List<String> = addonList(urls).map { it.internalName }.distinct()
+
+    /** Sets whether an extension answers streams of regular titles; null goes back to the engine's default. */
+    suspend fun setUseForOtherTitles(urls: YorinServerRules.Urls, internalName: String, value: Boolean?) {
+        call {
+            http.postJson(
+                urls.bridge("extensions/" + encode(internalName) + "/settings"),
+                buildJsonObject { put("useForOtherTitles", value?.let(::JsonPrimitive) ?: JsonNull) }.toString(),
+                ACCEPT,
+            )
+        }
+    }
 
     /** One call of the Mihon host (`mihon/call`); its `result`, or [YorinServerException] with the host's error. */
     suspend fun mihon(

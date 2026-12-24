@@ -1,2 +1,0 @@
-Part of Yorin. The iOS host runs Aidoku sources through MangaKit's AixRuntime (apps/ios/Packages/MangaKit), which
-implements the aidoku-rs ABI on WasmKit (Apache License, Version 2.0).

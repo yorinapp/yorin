@@ -12,8 +12,12 @@
   import Skeleton from '$lib/ds/components/Skeleton.svelte';
   import type { MenuItem } from '$lib/ds/components/contextmenu.svelte';
   import { downloads } from '$lib/downloads/store.svelte';
+  import { keys } from '$lib/keys/scopes.svelte';
   import CategoryView from '$lib/library/CategoryView.svelte';
+  import { pinTargets } from '$lib/library/pinKey';
+  import { pinLabel, pinnedFirst, pinsSelection } from '$lib/library/pins';
   import { libraryJump } from '$lib/library/jump.svelte';
+  import UpdateErrorsMenu from '$lib/updateErrors/UpdateErrorsMenu.svelte';
   import MangaCard from '$lib/manga/MangaCard.svelte';
   import { checkItem, openMenu } from '$lib/manga/menu';
   import { settings } from '$lib/settings/settings.svelte';
@@ -72,13 +76,19 @@
   const searching = $derived(query.trim().length > 0);
   const view = $derived({ chips, category });
   const items = $derived(
-    sortNovels(filterNovels(novelStore.entries, view, downloaded, query), sort, ascending),
+    pinnedFirst(
+      sortNovels(filterNovels(novelStore.entries, view, downloaded, query), sort, ascending),
+      (e) => e.pinnedAt,
+    ),
   );
   const itemsIn = (key: string) =>
-    sortNovels(
-      filterNovels(novelStore.entries, { chips, category: key }, downloaded, query),
-      sort,
-      ascending,
+    pinnedFirst(
+      sortNovels(
+        filterNovels(novelStore.entries, { chips, category: key }, downloaded, query),
+        sort,
+        ascending,
+      ),
+      (e) => e.pinnedAt,
     );
   const hasUncategorised = $derived(novelStore.entries.some((e) => !e.categoryIds.length));
   const tabs = $derived([
@@ -174,8 +184,34 @@
     }
   }
 
+  /** Pins the titles (all when any is not pinned yet), or unpins them when all are pinned. */
+  async function pin(ids: number[]) {
+    const titles = novelStore.entries.filter((e) => ids.includes(e.id));
+    if (!titles.length) return;
+    try {
+      await novelsApi.setPinned(
+        titles.map((e) => e.id),
+        pinsSelection(titles, (e) => e.pinnedAt),
+      );
+      void novelStore.load();
+    } catch (err) {
+      ui.toast({ title: "Couldn't pin it", detail: errorText(err), tone: 'danger' });
+    }
+  }
+  $effect(() =>
+    keys.push('library', [
+      { combo: 'Mod+P', run: () => void pin(pinTargets([])), label: 'Pin to top / Unpin' },
+    ]),
+  );
+
   const menuFor = (e: NovelLibraryEntry): MenuItem[] => [
     { label: 'Open', icon: 'info', run: () => openNovel(e.id) },
+    {
+      label: pinLabel(pinsSelection([e], (x) => x.pinnedAt)),
+      icon: 'pin',
+      shortcut: 'Mod+P',
+      run: () => void pin([e.id]),
+    },
     { label: continueLabel(e), icon: 'novels', run: () => void continueReading(e) },
     { separator: true },
     {
@@ -200,6 +236,7 @@
     <IconButton icon="puzzle" label="Manage sources" onclick={() => goto('/sources?kind=novels')} />
     <IconButton icon="upload" label="Import an EPUB or PDF" onclick={() => void importEpubs()} />
     <IconButton icon="sort" label="Sort" onclick={sortMenu} />
+    <UpdateErrorsMenu scope="novels" />
   {/snippet}
 
   {#if novelStore.loaded && novelStore.entries.length}
@@ -286,6 +323,7 @@
           href={novelHref(e.id)}
           subtitle={libraryBadge(e)}
           unread={e.newChapters}
+          pinned={(e.pinnedAt ?? 0) > 0}
           progress={e.progress}
           downloaded={downloaded.has(e.id)}
           playLabel={continueLabel(e)}

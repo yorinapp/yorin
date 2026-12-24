@@ -141,6 +141,34 @@ struct BrowseLayoutTests {
         #expect(BrowseLayoutLogic.togglePin("a", in: ["a", "x"]) == ["x"])
     }
 
+    @Test func mediaPinsAndNovelHiddenMoveIntoTheSharedSetsOnce() {
+        let defaults = defaults()
+        defaults.set([NSNumber(value: Int64(-7)), NSNumber(value: Int64(9))], forKey: "novels.hiddenSources")
+        let store = BrowseStyleStore(defaults: defaults)
+        store.update(.anime) { $0.pinned = ["11", "22"] }
+        store.update(.moviesTV) { $0.pinned = ["addon-key"] }
+        let preferences = AppPreferences(defaults: defaults)
+        preferences.pinnedSources = ["1"]
+        store.moveMediaPins(to: preferences)
+        #expect(preferences.pinnedSources == ["1", "11", "22", "addon-key"])
+        #expect(preferences.hiddenSources == ["-7", "9"])
+        #expect(store.layout(for: .anime).pinned.isEmpty)
+        #expect(store.layout(for: .moviesTV).pinned.isEmpty)
+        #expect(defaults.object(forKey: "novels.hiddenSources") == nil)
+        // Once only: a later unpin stays.
+        preferences.togglePinned(key: "11")
+        store.moveMediaPins(to: preferences)
+        #expect(!preferences.pinnedSources.contains("11"))
+    }
+
+    @Test func mediaTilesPutPinnedFirstAndLeaveHiddenOut() {
+        let tiles = ["a", "b", "c", "d"].map { SourceTileItem(id: $0, name: $0) }
+        let quick = ModernMediaSources.quick(tiles, pinned: ["c", "a"], hidden: ["b"])
+        #expect(quick.map(\.id) == ["a", "c", "d"])
+        #expect(quick.map(\.pinned) == [true, true, false])
+        #expect(ModernMediaSources.visible(tiles, hidden: ["d"]).map(\.id) == ["a", "b", "c"])
+    }
+
     @Test func sourceShelfIDs() {
         #expect(BrowseSection.sourceShelf(-42) == "source:-42")
         #expect(BrowseSection.sourceID(of: "source:-42") == -42)

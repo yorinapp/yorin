@@ -7,10 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TriStateCheckbox
@@ -39,12 +36,16 @@ import shiori.domain.media.model.MediaCategory
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.CheckboxItem
+import tachiyomi.presentation.core.components.FilterPill
 import tachiyomi.presentation.core.components.GroupedDivider
 import tachiyomi.presentation.core.components.GroupedRow
 import tachiyomi.presentation.core.components.HeadingItem
+import tachiyomi.presentation.core.components.IosOptionGroup
+import tachiyomi.presentation.core.components.IosTextField
 import tachiyomi.presentation.core.components.SettingsChipRow
 import tachiyomi.presentation.core.components.SliderItem
 import tachiyomi.presentation.core.components.SortItem
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.GroupedSection
 import tachiyomi.presentation.core.util.collectAsState
@@ -191,31 +192,35 @@ private fun SortPage(display: MediaLibraryDisplayPrefs) {
     val sort by display.sort.collectAsState()
     val descending by display.descending.collectAsState()
     HeadingItem(MR.strings.action_sort)
-    sortOptions.forEach { (option, label) ->
-        SortItem(
-            label = stringResource(label),
-            // Titles run A to Z, every other order puts the most first, so that is the arrow shown by default.
-            sortDescending = if (sort == option) {
-                if (option == MediaLibrarySort.TITLE) descending else !descending
-            } else {
-                null
-            },
-            onClick = {
-                if (sort == option) {
-                    display.descending.set(!descending)
+    IosOptionGroup {
+        sortOptions.forEach { (option, label) ->
+            SortItem(
+                label = stringResource(label),
+                // Titles run A to Z, every other order puts the most first, so that is the arrow shown by default.
+                sortDescending = if (sort == option) {
+                    if (option == MediaLibrarySort.TITLE) descending else !descending
                 } else {
-                    display.sort.set(option)
-                }
-            },
-        )
+                    null
+                },
+                onClick = {
+                    if (sort == option) {
+                        display.descending.set(!descending)
+                    } else {
+                        display.sort.set(option)
+                    }
+                },
+            )
+        }
     }
     HeadingItem(MR.strings.label_library)
-    CheckboxItem(
-        label = stringResource(MR.strings.media_library_continue_row),
-        subtitle = stringResource(MR.strings.media_library_continue_row_summary),
-        checked = display.showContinue.collectAsState().value,
-        onClick = { display.showContinue.toggle() },
-    )
+    IosOptionGroup {
+        CheckboxItem(
+            label = stringResource(MR.strings.media_library_continue_row),
+            subtitle = stringResource(MR.strings.media_library_continue_row_summary),
+            checked = display.showContinue.collectAsState().value,
+            onClick = { display.showContinue.toggle() },
+        )
+    }
     DisplayFooter(stringResource(MR.strings.media_library_sort_footer))
 }
 
@@ -229,7 +234,7 @@ private fun DisplayPage(
     val displayMode by display.displayMode.collectAsState()
     SettingsChipRow(MR.strings.action_display_mode) {
         MediaDisplayMode.entries.forEach { entry ->
-            FilterChip(
+            FilterPill(
                 selected = displayMode == entry,
                 onClick = { display.displayMode.set(entry) },
                 label = { Text(stringResource(entry.title)) },
@@ -260,25 +265,27 @@ private fun DisplayPage(
     HeadingItem(MR.strings.categories)
     SettingsChipRow(MR.strings.library_category_layout) {
         listOf(CategoryLayout.Tabs, CategoryLayout.Sections).forEach { entry ->
-            FilterChip(
+            FilterPill(
                 selected = layout == entry,
                 onClick = { display.categoryLayout.set(entry) },
                 label = { Text(stringResource(entry.title)) },
             )
         }
     }
-    CheckboxItem(label = stringResource(MR.strings.action_display_show_tabs), pref = display.showTabs)
-    CheckboxItem(
-        label = stringResource(MR.strings.action_display_show_number_of_items),
-        pref = display.showNumberOfItems,
-    )
-    if (mode == MediaMode.ANIME) {
+    IosOptionGroup {
+        CheckboxItem(label = stringResource(MR.strings.action_display_show_tabs), pref = display.showTabs)
         CheckboxItem(
-            label = stringResource(MR.strings.media_library_group_seasons),
-            subtitle = stringResource(MR.strings.media_library_group_seasons_footer),
-            checked = display.groupSeasons.collectAsState().value,
-            onClick = { display.groupSeasons.toggle() },
+            label = stringResource(MR.strings.action_display_show_number_of_items),
+            pref = display.showNumberOfItems,
         )
+        if (mode == MediaMode.ANIME) {
+            CheckboxItem(
+                label = stringResource(MR.strings.media_library_group_seasons),
+                subtitle = stringResource(MR.strings.media_library_group_seasons_footer),
+                checked = display.groupSeasons.collectAsState().value,
+                onClick = { display.groupSeasons.toggle() },
+            )
+        }
     }
     TextButton(
         onClick = {
@@ -289,9 +296,11 @@ private fun DisplayPage(
     ) { Text(stringResource(MR.strings.action_edit_categories)) }
 
     HeadingItem(MR.strings.overlay_header)
-    CheckboxItem(label = stringResource(MR.strings.media_library_badge_unwatched), pref = display.unwatchedBadge)
-    CheckboxItem(label = stringResource(MR.strings.media_library_badge_downloaded), pref = display.downloadBadge)
-    CheckboxItem(label = stringResource(MR.strings.action_display_language_badge), pref = display.languageBadge)
+    IosOptionGroup {
+        CheckboxItem(label = stringResource(MR.strings.media_library_badge_unwatched), pref = display.unwatchedBadge)
+        CheckboxItem(label = stringResource(MR.strings.media_library_badge_downloaded), pref = display.downloadBadge)
+        CheckboxItem(label = stringResource(MR.strings.action_display_language_badge), pref = display.languageBadge)
+    }
     DisplayFooter(
         stringResource(
             if (mode == MediaMode.ANIME) {
@@ -327,7 +336,7 @@ fun TextInputDialog(
         onDismissRequest = onDismissRequest,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
+            IosTextField(
                 value = text,
                 onValueChange = { text = it },
                 singleLine = true,

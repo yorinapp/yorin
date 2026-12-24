@@ -70,6 +70,7 @@ enum NovelSettingsSection: String, CaseIterable, Identifiable {
 /// The settings sheet (`Aa`): a live preview line on top, then Text, Page, Colours, Content, Reading and Profiles,
 /// each with sliders that show their value, steppers for sizes and "Reset this section".
 struct NovelReaderSettingsSheet: View {
+    @Environment(\.palette) private var palette
     @Binding var settings: NovelReaderSettings
     @Binding var perTitle: Bool
     @Binding var profiles: [NovelReaderProfile]
@@ -172,10 +173,10 @@ struct NovelReaderSettingsSheet: View {
                             .padding(.horizontal, 14)
                             .frame(minHeight: 44)
                             .background(
-                                section == item ? Color.novelsAccent : Color.secondary.opacity(0.15),
+                                section == item ? palette.primary : Color.secondary.opacity(0.15),
                                 in: Capsule()
                             )
-                            .foregroundStyle(section == item ? Color.novelsOnAccent : Color.primary)
+                            .foregroundStyle(section == item ? palette.onPrimary : Color.primary)
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(section == item ? [.isSelected] : [])
@@ -205,7 +206,7 @@ struct NovelReaderSettingsSheet: View {
         VStack(alignment: .leading, spacing: 2) {
             valueLabel(title, String(format: format, value.wrappedValue))
             Slider(value: value, in: range, step: step)
-                .tint(Color.novelsAccent)
+                .tint(palette.primary)
                 .accessibilityLabel(Text(title))
                 .accessibilityValue(String(format: format, value.wrappedValue))
         }
@@ -379,7 +380,7 @@ extension NovelReaderSettingsSheet {
                             .lineLimit(1)
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .background(
-                                cells[index] == "menu" ? Color.novelsAccent.opacity(0.3) : Color.secondary
+                                cells[index] == "menu" ? palette.primary.opacity(0.3) : Color.secondary
                                     .opacity(0.14),
                                 in: RoundedRectangle(cornerRadius: 8, style: .continuous)
                             )

@@ -10,6 +10,8 @@ data class RestoredMedia(
     val categoryIds: List<Long>,
     val history: List<RestoredMediaHistory>,
     val tracks: List<MediaTrack>,
+    /** The backup's pin (ms), 0 = none; merged with the device's by `LibraryPins.restored`. */
+    val pinnedAt: Long = 0,
 )
 
 data class RestoredMediaHistory(

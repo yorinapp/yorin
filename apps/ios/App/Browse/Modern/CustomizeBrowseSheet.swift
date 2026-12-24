@@ -387,20 +387,18 @@ struct CustomizeBrowseForm: View {
         if !sources.isEmpty {
             Section {
                 ForEach(sources, id: \.id) { source in
-                    let pinned = layout.pinned.contains(source.id)
+                    let pinned = preferences.pinnedSources.contains(source.id)
                     HStack(spacing: 12) {
                         SourceIcon(name: source.name, url: source.iconURL, size: 30)
                         Text(source.name).lineLimit(1)
                         Spacer(minLength: 8)
-                        pinButton(pinned: pinned, name: source.name) {
-                            store.update(mode) { $0.pinned = BrowseLayoutLogic.togglePin(source.id, in: $0.pinned) }
-                        }
+                        pinButton(pinned: pinned, name: source.name) { preferences.togglePinned(key: source.id) }
                     }
                 }
             } header: {
                 Text(mode == .moviesTV ? "Pinned add-ons" : "Pinned sources")
             } footer: {
-                Text("Pinned ones come first in the strip at the top.")
+                Text("Pinned ones come first in the strip at the top. Pins are shared with Traditional.")
             }
             .themedRows()
             .disabled(store.style == .traditional)

@@ -14,6 +14,7 @@ use rusqlite::{Connection, OptionalExtension};
 
 pub mod custom_info;
 pub mod downloads;
+pub mod library_pins;
 pub mod manga;
 pub mod media;
 pub mod novel_annotations;
@@ -21,6 +22,7 @@ pub mod novels;
 pub mod nuvio;
 pub mod titles;
 pub mod track;
+pub mod update_errors;
 
 pub use rusqlite;
 
@@ -58,6 +60,7 @@ pub const MIGRATIONS: &[Migration] = &[
     migration!("v110-novels", "014_v110-novels.sql"),
     migration!("v111-novel-cloud-tombstones", "015_v111-novel-cloud-tombstones.sql"),
     migration!("v112-novel-annotations", "016_v112-novel-annotations.sql"),
+    migration!("v113-library-pins", "017_v113-library-pins.sql"),
     migration!("v900-desktop-manga", "desktop/900_v900-desktop-manga.sql"),
     migration!("v901-desktop-media", "desktop/901_v901-desktop-media.sql"),
     migration!("v902-desktop-tracking", "desktop/902_v902-desktop-tracking.sql"),
@@ -83,6 +86,14 @@ pub const MIGRATIONS: &[Migration] = &[
         "desktop/911_v911-desktop-chapters-listed.sql"
     ),
     migration!("v912-desktop-repo-kind", "desktop/912_v912-desktop-repo-kind.sql"),
+    migration!(
+        "v913-desktop-media-category-section-column",
+        "desktop/913_v913-desktop-media-category-section-column.sql"
+    ),
+    migration!(
+        "v914-desktop-update-errors",
+        "desktop/914_v914-desktop-update-errors.sql"
+    ),
 ];
 
 /// Desktop-only migrations live in the `v900+` namespace so iOS migrations never collide.

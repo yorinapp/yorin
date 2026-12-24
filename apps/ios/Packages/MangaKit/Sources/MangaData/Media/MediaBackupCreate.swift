@@ -62,7 +62,7 @@ extension AppDatabase {
             uniquingKeysWith: { first, _ in first }
         )
         backup.animeCategories = categories.map {
-            BackupCategory(name: $0.name, order: $0.order, flags: $0.flags, id: $0.id ?? 0)
+            BackupCategory(name: $0.name, order: $0.order, flags: $0.flags, id: $0.id ?? 0, section: $0.section)
         }
         let library = try MediaRecord.filter(MediaRecord.CodingKeys.favorite == true)
             .order(MediaRecord.CodingKeys.id)
@@ -128,7 +128,13 @@ extension AppDatabase {
         }
         for category in categories {
             try emit(BackupTopLevel.animeCategory(
-                BackupCategory(name: category.name, order: category.order, flags: category.flags, id: category.id ?? 0)
+                BackupCategory(
+                    name: category.name,
+                    order: category.order,
+                    flags: category.flags,
+                    id: category.id ?? 0,
+                    section: category.section
+                )
             ))
         }
         for sourceID in sourceIDs.sorted() {
@@ -193,6 +199,9 @@ extension AppDatabase {
         entry.kind = media.kind.rawValue
         entry.year = media.year
         entry.stremioRef = media.stremioRef
+        if media.favorite {
+            entry.pinnedAt = try LibraryPinStore.pinnedAt(.media, id: mediaID, db: db)
+        }
         entry.externalIDs = try MediaExternalIDRecord
             .filter(MediaExternalIDRecord.CodingKeys.mediaID == mediaID)
             .order(MediaExternalIDRecord.CodingKeys.provider)

@@ -8,7 +8,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import eu.kanade.presentation.category.components.CategoryFloatingActionButton
+import eu.kanade.presentation.components.AddBarButton
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.more.settings.screen.browse.ExtensionStoreScreenState
 import mihon.domain.extension.model.ExtensionStore
@@ -41,6 +41,7 @@ fun ExtensionStoresScreen(
                 title = stringResource(MR.strings.extensionStores),
                 scrollBehavior = scrollBehavior,
                 actions = {
+                    AddBarButton(onClick = onClickCreate)
                     IconButton(onClick = onClickRefresh) {
                         Icon(
                             imageVector = MaterialSymbols.Rounded.Refresh,
@@ -48,12 +49,6 @@ fun ExtensionStoresScreen(
                         )
                     }
                 },
-            )
-        },
-        floatingActionButton = {
-            CategoryFloatingActionButton(
-                lazyListState = lazyListState,
-                onCreate = onClickCreate,
             )
         },
     ) { paddingValues ->

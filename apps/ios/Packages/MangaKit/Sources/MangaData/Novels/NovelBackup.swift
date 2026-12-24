@@ -143,6 +143,9 @@ extension AppDatabase {
         entry.dateAdded = novel.dateAdded
         entry.favorite = novel.favorite
         entry.viewerFlags = novel.viewerFlags
+        if novel.favorite {
+            entry.pinnedAt = try LibraryPinStore.pinnedAt(.novel, id: novelID, db: db)
+        }
         entry.externalIDs = try NovelExternalIDRecord
             .filter(NovelExternalIDRecord.CodingKeys.novelID == novelID)
             .order(NovelExternalIDRecord.CodingKeys.provider)
@@ -303,6 +306,9 @@ extension AppDatabase {
         try novel.save(db)
         guard let novelID = novel.id else { throw DatabaseError(message: "novel row without id") }
         result.novelsRestored += 1
+        if novel.favorite {
+            try LibraryPinStore.restore(.novel, id: novelID, isNew: stored == nil, backup: entry.pinnedAt, db: db)
+        }
         for external in entry.externalIDs {
             try NovelExternalIDRecord(novelID: novelID, provider: external.provider, value: external.value).save(db)
         }

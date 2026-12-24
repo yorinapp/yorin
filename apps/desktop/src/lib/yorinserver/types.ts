@@ -78,6 +78,11 @@ export interface ServerExtension {
   /** Why an installed extension didn't load. */
   error: string | null;
   hasSettings: boolean;
+  /**
+   * CloudStream: it also looks for streams of films and series from search and other sources. Absent or null when the
+   * server doesn't say (an older engine), which hides the switches.
+   */
+  useForOtherTitles?: boolean | null;
 }
 
 export interface ServerRepo {
@@ -108,6 +113,8 @@ export interface YorinServerApi {
   removeRepo(family: ServerFamily, url: string): Promise<void>;
   /** Install, update or remove; the add-ons are synced before it answers. */
   extension(action: ExtensionAction, family: ServerFamily, repoUrl: string, id: string): Promise<void>;
+  /** "Use for other titles" on or off for installed CloudStream extensions (one, or all for the main switch). */
+  setOtherTitles(names: string[], on: boolean): Promise<void>;
   repoSummary(): Promise<RepoSummary>;
   onChange(fn: (v: ServerView) => void): Promise<() => void>;
 }

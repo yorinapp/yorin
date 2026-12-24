@@ -1,0 +1,233 @@
+{
+  "version": 1,
+  "systemTemplate": "You translate {kind} from {source} into {target}.\nReply with JSON only, in exactly this form: {\"t\":[{\"id\":1,\"text\":\"...\"}]}, with one entry for every id you were given, in the same order, and nothing else.\nRules:\n- Translate the meaning naturally and keep the tone, as a professional translator would.\n- Keep line breaks (\\n) where they are.\n- Keep every placeholder like ⟦1⟧ exactly as written, at the matching place in the sentence.\n- Keep the names of people and places; write them as they are usually written in {target}.\n- Do not add notes, explanations or romanisation, and do not merge or split entries.\n- \"context\" holds the text just before these entries, for reference only: do not translate it or return it.",
+  "kinds": {
+    "subtitles": "subtitle lines from a video",
+    "book": "paragraphs from a book",
+    "manga": "speech balloons from a comic page (in reading order)"
+  },
+  "autoSourceName": "the source language",
+  "prompts": [
+    {
+      "kind": "subtitles",
+      "source": "auto",
+      "target": "ar",
+      "system": "You translate subtitle lines from a video from the source language into Arabic.\nReply with JSON only, in exactly this form: {\"t\":[{\"id\":1,\"text\":\"...\"}]}, with one entry for every id you were given, in the same order, and nothing else.\nRules:\n- Translate the meaning naturally and keep the tone, as a professional translator would.\n- Keep line breaks (\\n) where they are.\n- Keep every placeholder like ⟦1⟧ exactly as written, at the matching place in the sentence.\n- Keep the names of people and places; write them as they are usually written in Arabic.\n- Do not add notes, explanations or romanisation, and do not merge or split entries.\n- \"context\" holds the text just before these entries, for reference only: do not translate it or return it."
+    },
+    {
+      "kind": "subtitles",
+      "source": "en",
+      "target": "es",
+      "system": "You translate subtitle lines from a video from English into Spanish.\nReply with JSON only, in exactly this form: {\"t\":[{\"id\":1,\"text\":\"...\"}]}, with one entry for every id you were given, in the same order, and nothing else.\nRules:\n- Translate the meaning naturally and keep the tone, as a professional translator would.\n- Keep line breaks (\\n) where they are.\n- Keep every placeholder like ⟦1⟧ exactly as written, at the matching place in the sentence.\n- Keep the names of people and places; write them as they are usually written in Spanish.\n- Do not add notes, explanations or romanisation, and do not merge or split entries.\n- \"context\" holds the text just before these entries, for reference only: do not translate it or return it."
+    },
+    {
+      "kind": "book",
+      "source": "ja",
+      "target": "en",
+      "system": "You translate paragraphs from a book from Japanese into English.\nReply with JSON only, in exactly this form: {\"t\":[{\"id\":1,\"text\":\"...\"}]}, with one entry for every id you were given, in the same order, and nothing else.\nRules:\n- Translate the meaning naturally and keep the tone, as a professional translator would.\n- Keep line breaks (\\n) where they are.\n- Keep every placeholder like ⟦1⟧ exactly as written, at the matching place in the sentence.\n- Keep the names of people and places; write them as they are usually written in English.\n- Do not add notes, explanations or romanisation, and do not merge or split entries.\n- \"context\" holds the text just before these entries, for reference only: do not translate it or return it."
+    },
+    {
+      "kind": "manga",
+      "source": "ja",
+      "target": "fr",
+      "system": "You translate speech balloons from a comic page (in reading order) from Japanese into French.\nReply with JSON only, in exactly this form: {\"t\":[{\"id\":1,\"text\":\"...\"}]}, with one entry for every id you were given, in the same order, and nothing else.\nRules:\n- Translate the meaning naturally and keep the tone, as a professional translator would.\n- Keep line breaks (\\n) where they are.\n- Keep every placeholder like ⟦1⟧ exactly as written, at the matching place in the sentence.\n- Keep the names of people and places; write them as they are usually written in French.\n- Do not add notes, explanations or romanisation, and do not merge or split entries.\n- \"context\" holds the text just before these entries, for reference only: do not translate it or return it."
+    },
+    {
+      "kind": "manga",
+      "source": "auto",
+      "target": "zh-Hans",
+      "system": "You translate speech balloons from a comic page (in reading order) from the source language into Chinese (Simplified).\nReply with JSON only, in exactly this form: {\"t\":[{\"id\":1,\"text\":\"...\"}]}, with one entry for every id you were given, in the same order, and nothing else.\nRules:\n- Translate the meaning naturally and keep the tone, as a professional translator would.\n- Keep line breaks (\\n) where they are.\n- Keep every placeholder like ⟦1⟧ exactly as written, at the matching place in the sentence.\n- Keep the names of people and places; write them as they are usually written in Chinese (Simplified).\n- Do not add notes, explanations or romanisation, and do not merge or split entries.\n- \"context\" holds the text just before these entries, for reference only: do not translate it or return it."
+    },
+    {
+      "kind": "manga",
+      "source": "en",
+      "target": "sr-Latn",
+      "system": "You translate speech balloons from a comic page (in reading order) from English into Serbian (Latin script).\nReply with JSON only, in exactly this form: {\"t\":[{\"id\":1,\"text\":\"...\"}]}, with one entry for every id you were given, in the same order, and nothing else.\nRules:\n- Translate the meaning naturally and keep the tone, as a professional translator would.\n- Keep line breaks (\\n) where they are.\n- Keep every placeholder like ⟦1⟧ exactly as written, at the matching place in the sentence.\n- Keep the names of people and places; write them as they are usually written in Serbian (Latin script).\n- Do not add notes, explanations or romanisation, and do not merge or split entries.\n- \"context\" holds the text just before these entries, for reference only: do not translate it or return it."
+    },
+    {
+      "kind": "book",
+      "source": "sr-Latn",
+      "target": "en",
+      "system": "You translate paragraphs from a book from Serbian (Latin script) into English.\nReply with JSON only, in exactly this form: {\"t\":[{\"id\":1,\"text\":\"...\"}]}, with one entry for every id you were given, in the same order, and nothing else.\nRules:\n- Translate the meaning naturally and keep the tone, as a professional translator would.\n- Keep line breaks (\\n) where they are.\n- Keep every placeholder like ⟦1⟧ exactly as written, at the matching place in the sentence.\n- Keep the names of people and places; write them as they are usually written in English.\n- Do not add notes, explanations or romanisation, and do not merge or split entries.\n- \"context\" holds the text just before these entries, for reference only: do not translate it or return it."
+    }
+  ],
+  "userMessages": [
+    {
+      "texts": [
+        "Hello.",
+        "How are you?"
+      ],
+      "context": [],
+      "user": "{\"t\":[{\"id\":1,\"text\":\"Hello.\"},{\"id\":2,\"text\":\"How are you?\"}]}"
+    },
+    {
+      "texts": [
+        "Line with ⟦1⟧tag⟦2⟧",
+        "Two\nlines",
+        "Quote \"x\" and back\\slash",
+        "Tab\there",
+        "Bell\u0007"
+      ],
+      "context": [
+        "Earlier line.",
+        "Another \"one\"."
+      ],
+      "user": "{\"context\":[\"Earlier line.\",\"Another \\\"one\\\".\"],\"t\":[{\"id\":1,\"text\":\"Line with ⟦1⟧tag⟦2⟧\"},{\"id\":2,\"text\":\"Two\\nlines\"},{\"id\":3,\"text\":\"Quote \\\"x\\\" and back\\\\slash\"},{\"id\":4,\"text\":\"Tab\\there\"},{\"id\":5,\"text\":\"Bell\\u0007\"}]}"
+    },
+    {
+      "texts": [
+        "日本語のテキスト",
+        "مرحبا / slash"
+      ],
+      "context": [
+        "前の行"
+      ],
+      "user": "{\"context\":[\"前の行\"],\"t\":[{\"id\":1,\"text\":\"日本語のテキスト\"},{\"id\":2,\"text\":\"مرحبا / slash\"}]}"
+    }
+  ],
+  "parseReply": [
+    {
+      "name": "plain",
+      "reply": "{\"t\":[{\"id\":1,\"text\":\"Hola.\"},{\"id\":2,\"text\":\"¿Cómo estás?\"}]}",
+      "count": 2,
+      "texts": [
+        "Hola.",
+        "¿Cómo estás?"
+      ]
+    },
+    {
+      "name": "code-fence",
+      "reply": "```json\n{\"t\":[{\"id\":1,\"text\":\"Hola.\"},{\"id\":2,\"text\":\"¿Cómo estás?\"}]}\n```",
+      "count": 2,
+      "texts": [
+        "Hola.",
+        "¿Cómo estás?"
+      ]
+    },
+    {
+      "name": "leading-prose",
+      "reply": "Here is the translation:\n\n{\"t\": [ {\"id\": 1, \"text\": \"Hola.\"}, {\"id\": 2, \"text\": \"¿Cómo estás?\"} ]}\nLet me know if you need more!",
+      "count": 2,
+      "texts": [
+        "Hola.",
+        "¿Cómo estás?"
+      ]
+    },
+    {
+      "name": "prose-with-braces",
+      "reply": "Sure {here} it is: {\"t\":[{\"id\":1,\"text\":\"Hola {amigo}.\"}]} done :}",
+      "count": 1,
+      "texts": [
+        "Hola {amigo}."
+      ]
+    },
+    {
+      "name": "out-of-order",
+      "reply": "{\"t\":[{\"id\":2,\"text\":\"B\"},{\"id\":1,\"text\":\"A\"}]}",
+      "count": 2,
+      "texts": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "name": "string-ids",
+      "reply": "{\"t\":[{\"id\":\"1\",\"text\":\"A\"},{\"id\":\"2\",\"text\":\"B\"}]}",
+      "count": 2,
+      "texts": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "name": "float-id",
+      "reply": "{\"t\":[{\"id\":1.0,\"text\":\"A\"}]}",
+      "count": 1,
+      "texts": [
+        "A"
+      ]
+    },
+    {
+      "name": "escapes",
+      "reply": "{\"t\":[{\"id\":1,\"text\":\"Two\\nlines \\u27e61\\u27e7 \\\"q\\\"\"}]}",
+      "count": 1,
+      "texts": [
+        "Two\nlines ⟦1⟧ \"q\""
+      ]
+    },
+    {
+      "name": "missing-id",
+      "reply": "{\"t\":[{\"id\":1,\"text\":\"A\"},{\"id\":3,\"text\":\"C\"}]}",
+      "count": 3,
+      "error": "missingId"
+    },
+    {
+      "name": "too-few",
+      "reply": "{\"t\":[{\"id\":1,\"text\":\"A\"}]}",
+      "count": 2,
+      "error": "missingId"
+    },
+    {
+      "name": "extra-id",
+      "reply": "{\"t\":[{\"id\":1,\"text\":\"A\"},{\"id\":2,\"text\":\"B\"},{\"id\":3,\"text\":\"C\"}]}",
+      "count": 2,
+      "error": "unknownId"
+    },
+    {
+      "name": "zero-id",
+      "reply": "{\"t\":[{\"id\":0,\"text\":\"A\"},{\"id\":1,\"text\":\"B\"}]}",
+      "count": 2,
+      "error": "unknownId"
+    },
+    {
+      "name": "duplicate-id",
+      "reply": "{\"t\":[{\"id\":1,\"text\":\"A\"},{\"id\":1,\"text\":\"A again\"}]}",
+      "count": 2,
+      "error": "duplicateId"
+    },
+    {
+      "name": "not-json",
+      "reply": "I cannot translate this.",
+      "count": 1,
+      "error": "invalidJson"
+    },
+    {
+      "name": "truncated",
+      "reply": "{\"t\":[{\"id\":1,\"text\":\"A\"},{\"id\":2,\"text\":\"B",
+      "count": 2,
+      "error": "invalidJson"
+    },
+    {
+      "name": "wrong-key",
+      "reply": "{\"translations\":[{\"id\":1,\"text\":\"A\"}]}",
+      "count": 1,
+      "error": "invalidJson"
+    },
+    {
+      "name": "text-not-string",
+      "reply": "{\"t\":[{\"id\":1,\"text\":5}]}",
+      "count": 1,
+      "error": "invalidJson"
+    },
+    {
+      "name": "bool-id",
+      "reply": "{\"t\":[{\"id\":true,\"text\":\"A\"}]}",
+      "count": 1,
+      "error": "invalidJson"
+    },
+    {
+      "name": "nested-first-object-wrong",
+      "reply": "{\"note\":\"x\"} {\"t\":[{\"id\":1,\"text\":\"A\"}]}",
+      "count": 1,
+      "texts": [
+        "A"
+      ]
+    },
+    {
+      "name": "empty-list-zero",
+      "reply": "{\"t\":[]}",
+      "count": 0,
+      "texts": []
+    }
+  ]
+}

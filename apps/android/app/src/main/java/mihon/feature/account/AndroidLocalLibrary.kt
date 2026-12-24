@@ -11,6 +11,7 @@ import shiori.domain.media.model.MediaKind
 import shiori.domain.novel.model.NovelKind
 import tachiyomi.data.account.AccountMangaSource
 import yorin.account.Keys
+import yorin.account.LibraryFields
 import yorin.account.LocalChange
 import yorin.account.LocalLibrary
 import yorin.account.LocalRow
@@ -75,6 +76,7 @@ class AndroidLocalLibrary(
                     },
                     externalIds = trackers[t.id].orEmpty(),
                     addedAt = t.favoriteAt?.toEpochMilliseconds() ?: 0,
+                    pinnedAt = t.pinnedAt,
                 ),
                 hint = t.favoriteAt?.toEpochMilliseconds() ?: 0,
                 target = Target.Manga(t.id),
@@ -137,6 +139,7 @@ class AndroidLocalLibrary(
                     },
                     externalIds = ids[t.id].orEmpty(),
                     addedAt = t.dateAdded,
+                    pinnedAt = t.pinnedAt,
                 ),
                 hint = if (t.favorite) t.dateAdded else 0,
                 target = Target.Media(t.id),
@@ -217,6 +220,7 @@ class AndroidLocalLibrary(
                     externalIds = ids[t.id].orEmpty(),
                     addedAt = t.dateAdded,
                     novelKind = NovelKind.from(t.kind).syncName,
+                    pinnedAt = t.pinnedAt,
                 ),
                 hint = if (t.favorite) t.dateAdded else 0,
                 target = Target.Novel(t.id),
@@ -256,7 +260,7 @@ class AndroidLocalLibrary(
             categoryRow("manga", it.name, it.order, Target.MangaCategory(it.id))
         }
         val mediaCategories = media.categories().map {
-            categoryRow("media", it.name, it.order, Target.MediaCategory(it.id))
+            categoryRow("media", it.name, it.order, Target.MediaCategory(it.id), section = it.section ?: "")
         }
         val novelCategories = novels.categories().map {
             categoryRow("novel", it.name, it.order, Target.NovelCategory(it.id))
@@ -264,7 +268,14 @@ class AndroidLocalLibrary(
         return mangaCategories + mediaCategories + novelCategories
     }
 
-    private fun categoryRow(kind: String, name: String, order: Long, target: Target) = LocalRow(
+    /** [section]: media categories only (`anime`, `movies`, `""` shared); null leaves the field out. */
+    private fun categoryRow(
+        kind: String,
+        name: String,
+        order: Long,
+        target: Target,
+        section: String? = null,
+    ) = LocalRow(
         table = SyncTable.CATEGORIES,
         key = Keys.category(kind, name),
         kind = null,
@@ -272,6 +283,7 @@ class AndroidLocalLibrary(
             put("name", name)
             put("order", order)
             put("kind", kind)
+            section?.let { put(LibraryFields.SECTION, LibraryFields.sectionValue(it)) }
         },
         hint = 0,
         target = target,
@@ -332,6 +344,7 @@ class AndroidLocalLibrary(
                 }
                 fill(id, change.title, change.cover)
                 change.categories?.let { names -> setCategories(id, names.map { categoryId(it) }) }
+                change.pinnedAt?.let { setPin(id, it) }
             }
             is LocalChange.Chapter -> {
                 setChapter(change.id, change.read, change.lastPage?.toInt())
@@ -346,8 +359,12 @@ class AndroidLocalLibrary(
             is LocalChange.CreateCategory -> {
                 val id = categoryId(change.name)
                 change.order?.let { updateCategory(id, change.name, it) }
+                change.section?.let { setCategorySection(id, LibraryFields.section(it)) }
             }
-            is LocalChange.UpdateCategory -> updateCategory(change.id, change.name, change.order)
+            is LocalChange.UpdateCategory -> {
+                updateCategory(change.id, change.name, change.order)
+                change.section?.let { setCategorySection(change.id, LibraryFields.section(it)) }
+            }
             is LocalChange.DeleteCategory -> deleteCategory(change.id)
             is LocalChange.Library -> {
                 val existing = title(change.sourceId, change.url)
@@ -369,6 +386,7 @@ class AndroidLocalLibrary(
                     if (value.isNotEmpty()) addExternalId(id, provider, value)
                 }
                 change.categories?.let { names -> setCategories(id, names.map { categoryId(it) }) }
+                change.pinnedAt?.let { setPin(id, it) }
             }
             is LocalChange.Episodes -> {
                 change.ids.forEach { setEpisode(it, change.watched, change.positionMs, change.durationMs) }
@@ -409,6 +427,7 @@ class AndroidLocalLibrary(
                     if (value.isNotEmpty()) addExternalId(id, provider, value)
                 }
                 change.categories?.let { names -> setCategories(id, names.map { categoryId(it) }) }
+                change.pinnedAt?.let { setPin(id, it) }
             }
             is LocalChange.NovelChapter -> {
                 setChapter(change.id, change.read, change.locator, change.progress)
@@ -448,6 +467,8 @@ class AndroidLocalLibrary(
             addedAt: Long,
             /** Novels only: `web`, `light` or `book`. */
             novelKind: String? = null,
+            /** When it was pinned (ms), 0 = not pinned; always written, 0 for a title out of the library. */
+            pinnedAt: Long = 0,
         ): JsonObject = buildJsonObject {
             put("title", title)
             put("cover", cover)
@@ -459,6 +480,7 @@ class AndroidLocalLibrary(
             put("external_ids", JsonObject(externalIds.mapValues { JsonPrimitive(it.value) }))
             put("added_at", addedAt)
             novelKind?.let { put("novel_kind", it) }
+            put(LibraryFields.PINNED_AT, LibraryFields.pinnedAtValue(pinnedAt, favorite))
         }
     }
 }

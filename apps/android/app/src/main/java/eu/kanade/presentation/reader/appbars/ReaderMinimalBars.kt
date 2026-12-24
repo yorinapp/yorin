@@ -26,8 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -61,9 +59,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.components.DropdownMenuItem
 import eu.kanade.presentation.components.GlassTheme
 import eu.kanade.tachiyomi.ui.reader.setting.MinimalAction
 import eu.kanade.tachiyomi.ui.reader.setting.MinimalButtonsSide
@@ -117,6 +118,7 @@ data class MinimalExtraButton(
     val highlighted: Boolean,
     val enabled: Boolean,
     val onClick: () -> Unit,
+    val tip: (@Composable () -> Unit)? = null,
 )
 
 /**
@@ -184,13 +186,16 @@ fun ReaderMinimalBars(
                             onClick = onClickSettings,
                         )
                         extraButtons.forEach { extra ->
-                            MinimalButton(
-                                icon = extra.icon,
-                                description = extra.description,
-                                onClick = extra.onClick,
-                                highlighted = extra.highlighted,
-                                enabled = extra.enabled,
-                            )
+                            Box {
+                                MinimalButton(
+                                    icon = extra.icon,
+                                    description = extra.description,
+                                    onClick = extra.onClick,
+                                    highlighted = extra.highlighted,
+                                    enabled = extra.enabled,
+                                )
+                                extra.tip?.invoke()
+                            }
                         }
                     }
                 }
@@ -420,7 +425,7 @@ private fun ShortcutsButton(
                     )
                 },
         )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenu(expanded = expanded, offset = DpOffset.Zero, onDismissRequest = { expanded = false }) {
             menuItems.forEach { shortcut ->
                 DropdownMenuItem(
                     text = { Text(shortcut.label()) },

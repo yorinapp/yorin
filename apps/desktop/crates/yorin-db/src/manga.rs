@@ -261,6 +261,9 @@ pub struct LibraryEntry {
     /// Each tracker entry's tracker and its own status number (smart categories map them like iOS
     /// `TrackStatusBadge.from`).
     pub tracks: Vec<LibraryTrack>,
+    /// When the title was pinned to the top of the library (ms); 0 = not pinned. Sort with
+    /// `src/lib/library/pins.ts` `pinnedFirst` after the active sort.
+    pub pinned_at: f64,
 }
 
 /// One tracker entry of a library title: `manga_sync.sync_id` and `status`.
@@ -310,8 +313,8 @@ fn entries(conn: &Connection, filter: &str, args: &[rusqlite::types::Value]) -> 
          (SELECT MAX(c.date_fetch) FROM chapters c WHERE c.manga_id = m._id), \
          COALESCE(m.date_added, 0), COALESCE(m.last_update, 0), \
          (SELECT GROUP_CONCAT(mc.category_id) FROM mangas_categories mc WHERE mc.manga_id = m._id), m.genre, \
-         (SELECT GROUP_CONCAT(t.sync_id || ':' || t.status) FROM manga_sync t WHERE t.manga_id = m._id), m.url \
-         FROM mangas m LEFT JOIN sources s ON s._id = m.source WHERE {filter} ORDER BY m.title COLLATE NOCASE"
+         (SELECT GROUP_CONCAT(t.sync_id || ':' || t.status) FROM manga_sync t WHERE t.manga_id = m._id), m.url, \
+         m.pinned_at FROM mangas m LEFT JOIN sources s ON s._id = m.source WHERE {filter} ORDER BY m.title COLLATE NOCASE"
     ))?;
     let rows = stmt.query_map(rusqlite::params_from_iter(args), |r| {
         let cats: Option<String> = r.get(15)?;
@@ -357,6 +360,7 @@ fn entries(conn: &Connection, filter: &str, args: &[rusqlite::types::Value]) -> 
                     })
                 })
                 .collect(),
+            pinned_at: crate::library_pins::pinned_at(r.get(19)?) as f64,
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)

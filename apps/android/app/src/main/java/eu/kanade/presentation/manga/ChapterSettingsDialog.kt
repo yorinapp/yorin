@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.manga.model.downloadedFilter
+import eu.kanade.presentation.components.DropdownMenuItem
 import eu.kanade.presentation.components.MenuIcon
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
@@ -35,10 +34,12 @@ import mihon.icons.materialsymbols.rounded.Refresh
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.IosOptionGroup
 import tachiyomi.presentation.core.components.LabeledCheckbox
 import tachiyomi.presentation.core.components.RadioItem
 import tachiyomi.presentation.core.components.SortItem
 import tachiyomi.presentation.core.components.TriStateItem
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.active
 
@@ -139,21 +140,23 @@ private fun ColumnScope.FilterPage(
     scanlatorFilterActive: Boolean,
     onScanlatorFilterClicked: (() -> Unit),
 ) {
-    TriStateItem(
-        label = stringResource(MR.strings.label_downloaded),
-        state = downloadFilter,
-        onClick = onDownloadFilterChanged,
-    )
-    TriStateItem(
-        label = stringResource(MR.strings.action_filter_unread),
-        state = unreadFilter,
-        onClick = onUnreadFilterChanged,
-    )
-    TriStateItem(
-        label = stringResource(MR.strings.action_filter_bookmarked),
-        state = bookmarkedFilter,
-        onClick = onBookmarkedFilterChanged,
-    )
+    IosOptionGroup {
+        TriStateItem(
+            label = stringResource(MR.strings.label_downloaded),
+            state = downloadFilter,
+            onClick = onDownloadFilterChanged,
+        )
+        TriStateItem(
+            label = stringResource(MR.strings.action_filter_unread),
+            state = unreadFilter,
+            onClick = onUnreadFilterChanged,
+        )
+        TriStateItem(
+            label = stringResource(MR.strings.action_filter_bookmarked),
+            state = bookmarkedFilter,
+            onClick = onBookmarkedFilterChanged,
+        )
+    }
     ScanlatorFilterItem(
         active = scanlatorFilterActive,
         onClick = onScanlatorFilterClicked,
@@ -195,17 +198,19 @@ private fun ColumnScope.SortPage(
     sortDescending: Boolean,
     onItemSelected: (Long) -> Unit,
 ) {
-    listOf(
-        MR.strings.sort_by_source to Manga.CHAPTER_SORTING_SOURCE,
-        MR.strings.sort_by_number to Manga.CHAPTER_SORTING_NUMBER,
-        MR.strings.sort_by_upload_date to Manga.CHAPTER_SORTING_UPLOAD_DATE,
-        MR.strings.action_sort_alpha to Manga.CHAPTER_SORTING_ALPHABET,
-    ).map { (titleRes, mode) ->
-        SortItem(
-            label = stringResource(titleRes),
-            sortDescending = sortDescending.takeIf { sortingMode == mode },
-            onClick = { onItemSelected(mode) },
-        )
+    IosOptionGroup {
+        listOf(
+            MR.strings.sort_by_source to Manga.CHAPTER_SORTING_SOURCE,
+            MR.strings.sort_by_number to Manga.CHAPTER_SORTING_NUMBER,
+            MR.strings.sort_by_upload_date to Manga.CHAPTER_SORTING_UPLOAD_DATE,
+            MR.strings.action_sort_alpha to Manga.CHAPTER_SORTING_ALPHABET,
+        ).map { (titleRes, mode) ->
+            SortItem(
+                label = stringResource(titleRes),
+                sortDescending = sortDescending.takeIf { sortingMode == mode },
+                onClick = { onItemSelected(mode) },
+            )
+        }
     }
 }
 
@@ -214,15 +219,17 @@ private fun ColumnScope.DisplayPage(
     displayMode: Long,
     onItemSelected: (Long) -> Unit,
 ) {
-    listOf(
-        MR.strings.show_title to Manga.CHAPTER_DISPLAY_NAME,
-        MR.strings.show_chapter_number to Manga.CHAPTER_DISPLAY_NUMBER,
-    ).map { (titleRes, mode) ->
-        RadioItem(
-            label = stringResource(titleRes),
-            selected = displayMode == mode,
-            onClick = { onItemSelected(mode) },
-        )
+    IosOptionGroup {
+        listOf(
+            MR.strings.show_title to Manga.CHAPTER_DISPLAY_NAME,
+            MR.strings.show_chapter_number to Manga.CHAPTER_DISPLAY_NUMBER,
+        ).map { (titleRes, mode) ->
+            RadioItem(
+                label = stringResource(titleRes),
+                selected = displayMode == mode,
+                onClick = { onItemSelected(mode) },
+            )
+        }
     }
 }
 

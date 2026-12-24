@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -73,6 +72,7 @@ import mihon.feature.media.stremio.ui.tvRowTitles
 import mihon.feature.media.stremio.ui.typeLabel
 import mihon.feature.media.ui.MediaMode
 import mihon.feature.media.ui.MediaModes
+import mihon.feature.sources.SourceChoices
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.DragHandle
 import mihon.icons.materialsymbols.rounded.Keep
@@ -82,6 +82,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.IosSwitch
 import tachiyomi.presentation.core.components.SegmentedPicker
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.GroupedSection
@@ -185,6 +186,7 @@ fun CustomizeBrowseContent(
     contentPadding: PaddingValues = PaddingValues(),
 ) {
     val preferences = LocalContext.current.appGraph.browseStylePreferences
+    val sourcePreferences = LocalContext.current.appGraph.sourcePreferences
     val style by remember { preferences.styleChanges() }.collectAsStateWithLifecycle(preferences.style())
     val layout by remember(mode) {
         preferences.layoutChanges(mode)
@@ -365,8 +367,13 @@ fun CustomizeBrowseContent(
                                     if (mode == MediaMode.MANGA) {
                                         mangaViewModel?.togglePin(source.id.toLong())
                                     } else {
-                                        preferences.update(mode) {
-                                            it.copy(pinned = BrowseLayoutLogic.togglePin(source.id, it.pinned))
+                                        val id = if (mode == MediaMode.MOVIES_TV) {
+                                            SourceChoices.addonId(source.id)
+                                        } else {
+                                            source.id.toLong()
+                                        }
+                                        sourcePreferences.pinnedSources.let {
+                                            it.set(SourceChoices.togglePinned(it.get(), id))
                                         }
                                     }
                                 },
@@ -722,6 +729,7 @@ private fun mangaCustomizeModel(): CustomizeModel {
 @Composable
 private fun animeCustomizeModel(layout: BrowseLayout): CustomizeModel {
     val manager = LocalContext.current.appGraph.mediaSourceManager
+    val pinned by LocalContext.current.appGraph.sourcePreferences.pinnedSources.collectAsState()
     LaunchedEffect(manager) { manager.start() }
     val installed by manager.installed.collectAsStateWithLifecycle()
     val sources = CatalogMatcher.animeOnly(installed.orEmpty().values)
@@ -737,7 +745,7 @@ private fun animeCustomizeModel(layout: BrowseLayout): CustomizeModel {
         shown = ordered.filter { BrowseLayoutLogic.isVisible(it, layout) { true } }.toSet(),
         titles = titles,
         sources = sources.map {
-            SourceTileItem(it.id.toString(), it.entry.name, it.entry.lang, pinned = it.id.toString() in layout.pinned)
+            SourceTileItem(it.id.toString(), it.entry.name, it.entry.lang, pinned = it.id.toString() in pinned)
         },
     )
 }
@@ -745,6 +753,9 @@ private fun animeCustomizeModel(layout: BrowseLayout): CustomizeModel {
 @Composable
 private fun tvCustomizeModel(layout: BrowseLayout): CustomizeModel {
     val manager = LocalContext.current.appGraph.stremioAddonManager
+    val choices = LocalContext.current.appGraph.sourcePreferences
+    val pinned by choices.pinnedSources.collectAsState()
+    val hidden by choices.disabledSources.collectAsState()
     LaunchedEffect(manager) { manager.start() }
     val addons by manager.addons.collectAsStateWithLifecycle()
     val rows = remember(addons) { TvDiscoverRows.catalogRows(addons.orEmpty(), LocalDate.now().year) }
@@ -764,8 +775,8 @@ private fun tvCustomizeModel(layout: BrowseLayout): CustomizeModel {
         sections = ordered,
         shown = ordered.filter { BrowseLayoutLogic.isVisible(it, layout) { true } }.toSet(),
         titles = titles,
-        sources = tvAddons(addons, layout.pinned).map {
-            SourceTileItem(it.key, it.name, null, pinned = it.key in layout.pinned)
+        sources = tvAddons(addons, pinned, hidden).map {
+            SourceTileItem(it.key, it.name, null, pinned = SourceChoices.addonId(it.key).toString() in pinned)
         },
     )
 }

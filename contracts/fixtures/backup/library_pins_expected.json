@@ -1,0 +1,80 @@
+{
+  "library_pins_small" : {
+    "manga" : [
+      {
+        "pinnedAt" : 1700000300000,
+        "title" : "Synthetic Manga",
+        "url" : "\/m\/1"
+      },
+      {
+        "pinnedAt" : 0,
+        "title" : "Second Manga",
+        "url" : "\/m\/2"
+      }
+    ],
+    "mangaCategories" : [
+      {
+        "name" : "Reading",
+        "section" : null
+      }
+    ],
+    "mangaOnlySha256" : "eddc8977a5a73c8c8480d6d356ccb0b4db8678a471fc3fa9e20b207552851ab5",
+    "media" : [
+      {
+        "kind" : 0,
+        "pinnedAt" : 1700000400000,
+        "title" : "Pinned Anime",
+        "url" : "\/a\/1"
+      },
+      {
+        "kind" : 2,
+        "pinnedAt" : 0,
+        "title" : "Plain Movie",
+        "url" : "\/v\/1"
+      }
+    ],
+    "mediaCategories" : [
+      {
+        "name" : "Seasonal",
+        "order" : 0,
+        "section" : "anime"
+      },
+      {
+        "name" : "Films",
+        "order" : 1,
+        "section" : "movies"
+      },
+      {
+        "name" : "Favourites",
+        "order" : 2,
+        "section" : null
+      }
+    ],
+    "novelCategories" : [
+      {
+        "name" : "Reading now",
+        "section" : null
+      }
+    ],
+    "novels" : [
+      {
+        "pinnedAt" : 1700000500000,
+        "title" : "Pinned Novel",
+        "url" : "\/n\/1"
+      }
+    ],
+    "protobufSha256" : "a94512558a763b2f095bc7163f51251874ca1b89eadedf079c459ad66ea8b873",
+    "topLevelFields" : [
+      1,
+      2,
+      101,
+      500,
+      501,
+      502,
+      503,
+      7701,
+      7702,
+      7703
+    ]
+  }
+}

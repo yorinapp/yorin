@@ -1,5 +1,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
+  import BrowseSources from '$lib/sources/BrowseSources.svelte';
+  import { forBrowse } from '$lib/sources/prefs.svelte';
   import { errorText } from '$lib/api';
   import Page from '$lib/components/Page.svelte';
   import Shelf from '$lib/components/Shelf.svelte';
@@ -66,9 +68,10 @@
       .then((p) => alive && (gutenberg = { items: p.items.slice(0, 18), state: 'done' }))
       .catch(() => alive && (gutenberg = { items: [], state: 'error' }));
     void (async () => {
+      // Hidden sources left out, pinned ones first (Sources › Pin, Hide from Browse).
       const installed = await novelsApi
         .sources()
-        .then((s) => s.installed)
+        .then((s) => forBrowse(s.installed, (x) => x.sourceId))
         .catch(() => []);
       if (!alive) return;
       rows = installed.map((source) => ({ source, cards: [], state: 'loading' as const }));
@@ -142,6 +145,8 @@
 </script>
 
 <Page title="Discover" eyebrow="Books" subtitle="Light novels, books and what your sources list">
+  <BrowseSources mode="novels" />
+
   {#if nothing}
     <EmptyState
       icon="discover"

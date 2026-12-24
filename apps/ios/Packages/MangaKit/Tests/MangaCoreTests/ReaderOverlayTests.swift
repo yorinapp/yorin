@@ -160,3 +160,15 @@ struct ReaderMinimalTests {
         #expect(ReaderMinimalSlider.fraction(of: 5, count: 11) == 0.5)
     }
 }
+
+struct ReaderBarButtonTests {
+    @Test func standardHasTranslate() {
+        #expect(ReaderBarButton.standard.contains(.translate))
+        #expect(ReaderBarButton.list(rawValues: ReaderBarButton.standard.map(\.rawValue)) == ReaderBarButton.standard)
+    }
+
+    @Test func listKeepsOrderAndDropsJunk() {
+        #expect(ReaderBarButton.list(rawValues: ["autoScroll", "nope", "translate", "autoScroll"]) == [.autoScroll, .translate])
+        #expect(ReaderBarButton.list(rawValues: []).isEmpty)
+    }
+}

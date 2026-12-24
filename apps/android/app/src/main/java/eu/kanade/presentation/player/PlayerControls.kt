@@ -99,7 +99,7 @@ import mihon.icons.materialsymbols.roundedfilled.SkipPrevious
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
-enum class PlayerSheet { SPEED, AUDIO_SUBS, SUBTITLE_STYLE, QUALITY, SOURCES, EPISODES, MORE }
+enum class PlayerSheet { SPEED, AUDIO_SUBS, SUBTITLE_STYLE, TRANSLATE, QUALITY, SOURCES, EPISODES, MORE }
 
 /** The iOS player's control fill: white at 14% on whatever is behind. */
 val ControlFill = Color.White.copy(alpha = 0.14f)

@@ -16,10 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
@@ -42,12 +39,15 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.components.DropdownMenuItem
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import kotlinx.serialization.json.JsonArray
@@ -61,6 +61,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.GroupedDivider
 import tachiyomi.presentation.core.components.GroupedRow
 import tachiyomi.presentation.core.components.GroupedSwitchRow
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.GroupedSection
@@ -212,6 +213,7 @@ class NovelPluginSettingsScreen(private val sourceId: Long) : Screen() {
         }
         if (confirmRemove) {
             AlertDialog(
+                isDestructive = true,
                 onDismissRequest = { confirmRemove = false },
                 title = { Text(stringResource(MR.strings.novels_uninstall_title, state.name)) },
                 text = { Text(stringResource(MR.strings.novels_uninstall_text)) },
@@ -252,7 +254,7 @@ private fun SettingRow(
                     chevron = true,
                     onClick = { open = true },
                 )
-                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                DropdownMenu(expanded = open, offset = DpOffset.Zero, onDismissRequest = { open = false }) {
                     definition.options.forEach { option ->
                         DropdownMenuItem(
                             text = { Text(option.label) },

@@ -972,7 +972,7 @@
   .fill {
     display: block;
     height: 100%;
-    background: var(--mode-novels);
+    background: var(--color-primary);
   }
   .pct {
     position: absolute;
@@ -1160,7 +1160,7 @@
   input[type='range'] {
     flex: 1;
     width: 100%;
-    accent-color: var(--mode-novels);
+    accent-color: var(--color-primary);
   }
   .seg {
     display: inline-flex;
@@ -1205,7 +1205,7 @@
     transition: transform var(--dur-fast);
   }
   .tg[aria-checked='true'] {
-    background: var(--mode-novels);
+    background: var(--color-primary);
   }
   .tg[aria-checked='true']::after {
     transform: translateX(16px);
@@ -1224,7 +1224,7 @@
     font: 600 12px var(--font-sans);
   }
   .sw[aria-checked='true'] {
-    outline: 2px solid var(--mode-novels);
+    outline: 2px solid var(--color-primary);
     outline-offset: 1px;
   }
 </style>

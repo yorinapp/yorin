@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<paths>
-    <!-- The APK handed to Android's install screen (the Legacy installer). -->
-    <cache-path name="yorin_extension_apks" path="yorin_extensions/system/" />
-</paths>

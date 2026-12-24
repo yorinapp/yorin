@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -36,10 +34,11 @@ import mihon.icons.materialsymbols.rounded.DoneAll
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.Keep
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.FilterPill
 import tachiyomi.presentation.core.components.IosSearchField
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.theme.readableAccent
+import tachiyomi.presentation.core.theme.separator
 
 @Composable
 fun GlobalSearchToolbar(
@@ -96,7 +95,9 @@ fun GlobalSearchToolbar(
                     progress = { progress / total.toFloat() },
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .height(2.dp),
+                    drawStopIndicator = {},
                 )
             }
         }
@@ -110,10 +111,7 @@ fun GlobalSearchToolbar(
         ) {
             // TODO: make this UX better; it only applies when triggering a new search
             if (!hideSourceFilter) {
-                FilterChip(
-                    colors = iosChipColors(),
-                    border = null,
-                    shape = CircleShape,
+                FilterPill(
                     selected = sourceFilter == SourceFilter.PinnedOnly,
                     onClick = { onChangeSearchFilter(SourceFilter.PinnedOnly) },
                     leadingIcon = {
@@ -128,10 +126,7 @@ fun GlobalSearchToolbar(
                         Text(text = stringResource(MR.strings.pinned_sources))
                     },
                 )
-                FilterChip(
-                    colors = iosChipColors(),
-                    border = null,
-                    shape = CircleShape,
+                FilterPill(
                     selected = sourceFilter == SourceFilter.All,
                     onClick = { onChangeSearchFilter(SourceFilter.All) },
                     leadingIcon = {
@@ -150,13 +145,7 @@ fun GlobalSearchToolbar(
                 VerticalDivider(modifier = Modifier.height(FilterChipDefaults.Height))
             }
 
-            FilterChip(
-
-                colors = iosChipColors(),
-
-                border = null,
-
-                shape = CircleShape,
+            FilterPill(
                 selected = onlyShowHasResults,
                 onClick = { onToggleResults() },
                 leadingIcon = {
@@ -173,17 +162,6 @@ fun GlobalSearchToolbar(
             )
         }
 
-        HorizontalDivider()
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.separator)
     }
 }
-
-/** iOS filter capsules: accent fill when selected, a faint accent tint otherwise. */
-@Composable
-internal fun iosChipColors() = FilterChipDefaults.filterChipColors(
-    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-    labelColor = MaterialTheme.colorScheme.readableAccent(),
-    iconColor = MaterialTheme.colorScheme.readableAccent(),
-    selectedContainerColor = MaterialTheme.colorScheme.primary,
-    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-)

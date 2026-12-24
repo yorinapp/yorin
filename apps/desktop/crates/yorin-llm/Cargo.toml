@@ -1,0 +1,31 @@
+[package]
+name = "yorin-llm"
+description = "On-device AI models for translation: the catalogue (contracts/fixtures/translation/device-models.json), the resumable verified download, and llama.cpp (GGUF) inference for the chat the translation engine sends."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+default = ["llama"]
+# The llama.cpp runtime. Off for the pure logic's tests (building llama.cpp takes minutes).
+llama = ["dep:llama-cpp-2"]
+
+[dependencies]
+# Pinned: the crate builds the official ggml-org/llama.cpp sources it vendors (see LLAMA_CPP_TAG in src/lib.rs).
+llama-cpp-2 = { version = "=0.1.161", optional = true, default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+thiserror.workspace = true
+tokio = { version = "1", features = ["fs", "io-util", "rt", "sync", "time"] }
+yorin-translate = { path = "../yorin-translate" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+llama-cpp-2 = { version = "=0.1.161", optional = true, default-features = false, features = ["metal"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt", "sync", "time", "fs", "io-util"] }
+
+[lints]
+workspace = true

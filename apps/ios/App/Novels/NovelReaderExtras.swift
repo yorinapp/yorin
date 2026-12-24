@@ -53,6 +53,8 @@ final class NovelReaderExtras {
     var bookPages: Int?
     var words: [Int64: Int] = [:]
     var sheet: NovelReaderSheetTab?
+    /// The Translate chapter sheet.
+    var translateOpen = false
     /// A short line over the page ("Bookmark added").
     var toast: String?
 

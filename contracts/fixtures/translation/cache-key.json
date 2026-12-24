@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "joiner": "\u001f",
+  "cases": [
+    {
+      "text": "Hello world",
+      "source": "en",
+      "target": "es",
+      "engine": "google",
+      "model": "",
+      "key": "11d66a8cf350a8aaff0971d027d27f12aa5c36603bdb25d40d4599ae0c8f66ce"
+    },
+    {
+      "text": "  Hello world\r\n",
+      "source": "en",
+      "target": "es",
+      "engine": "google",
+      "model": "",
+      "key": "11d66a8cf350a8aaff0971d027d27f12aa5c36603bdb25d40d4599ae0c8f66ce"
+    },
+    {
+      "text": "Hello world",
+      "source": "auto",
+      "target": "es",
+      "engine": "google",
+      "model": "",
+      "key": "e023f33f6b4dba8140dd2101c1c4776fb0d39f5f3009c5468df9cbd62be2d9c4"
+    },
+    {
+      "text": "Hello world",
+      "source": "en",
+      "target": "es",
+      "engine": "openai",
+      "model": "gpt-4.1-mini",
+      "key": "13d73477feb1c285e63de10b37a8af958d77321d8a103531f36939c111767573"
+    },
+    {
+      "text": "Line one\r\nline two",
+      "source": "en",
+      "target": "ar",
+      "engine": "anthropic",
+      "model": "claude-haiku-4-5",
+      "key": "7e6b8cb203c3e4590940ccb391d350c1f80cf90882dfff6bdbdd280e5b979802"
+    },
+    {
+      "text": "Line one\nline two",
+      "source": "en",
+      "target": "ar",
+      "engine": "anthropic",
+      "model": "claude-haiku-4-5",
+      "key": "7e6b8cb203c3e4590940ccb391d350c1f80cf90882dfff6bdbdd280e5b979802"
+    },
+    {
+      "text": "⟦1⟧日本語⟦2⟧",
+      "source": "ja",
+      "target": "en",
+      "engine": "gemini",
+      "model": "gemini-2.5-flash",
+      "key": "6af6ab9b1fd65075e4df724c8d19f3a9c123e83c65c6f4826430296416d4d002"
+    },
+    {
+      "text": "😀 emoji",
+      "source": "auto",
+      "target": "fr",
+      "engine": "deepl",
+      "model": "",
+      "key": "5be36a32a7066384b3371b9ebf3dd6e8aa29ed310b1b8d261561b4bf35cd19c7"
+    },
+    {
+      "text": "",
+      "source": "auto",
+      "target": "fr",
+      "engine": "deepl",
+      "model": "",
+      "key": "280b4bde27d3ac6035e58027adcadc75f1e51281a376955a3b74ad232c35e0fe"
+    },
+    {
+      "text": " nbsp　",
+      "source": "en",
+      "target": "de",
+      "engine": "apple",
+      "model": "",
+      "key": "ca7c6931170b39ae13bbdd38b1a74dded463d8afd0bf2ca767ecd78531b6c985"
+    },
+    {
+      "text": "Hello world",
+      "source": "en",
+      "target": "sr",
+      "engine": "google",
+      "model": "",
+      "key": "ab60d2993d6a0bb4cbdb4b91b652bb4a2ebb7e3c48774f1a691bf8bff5dd414d"
+    },
+    {
+      "text": "Hello world",
+      "source": "en",
+      "target": "sr-Latn",
+      "engine": "google",
+      "model": "",
+      "key": "86ba67d933d8e3e05a4c8f129d8a5e3d74303edd3b6bb73d48059a1123278206"
+    }
+  ]
+}

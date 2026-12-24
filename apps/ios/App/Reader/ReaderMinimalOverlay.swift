@@ -12,7 +12,8 @@ extension ReaderView {
         let columnsFlipped = side == .right
         let buttonsLeft = settings.minimalButtonsSide == .left
         let stacked = settings.minimalButtonsSide.sharesEdge(with: side)
-        let buttonCount = settings.minimalButtons.count
+        // The gear, Translate and the chosen buttons.
+        let buttonCount = settings.minimalButtons.count + (settings.barButtons.contains(.translate) ? 2 : 1)
         let stackedHeight = stacked ? ReaderMinimalLayout.buttonsHeight(buttonCount: buttonCount) : 0
         return GeometryReader { geometry in
             let minimalSliderColumn = MinimalFractionalColumn(
@@ -72,6 +73,7 @@ extension ReaderView {
         .foregroundStyle(.white)
         .tint(palette.primary)
         .environment(\.colorScheme, .dark)
+        .overlayPreferenceValue(ReaderTipAnchorKey.self) { barTipOverlay($0) }
         .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 8)))
     }
 
@@ -128,6 +130,9 @@ extension ReaderView {
             MinimalButton(systemImage: "gearshape", label: "Reader settings") {
                 settingsTab = .reading
                 showingSettings = true
+            }
+            if ReaderSettings.shared.barButtons.contains(.translate) {
+                minimalTranslateButton
             }
             ForEach(ReaderSettings.shared.minimalButtons, id: \.self) { button in
                 if let look = minimalButtonLook(button) {
@@ -384,23 +389,33 @@ struct MinimalButton: View {
     var highlighted = false
     let action: () -> Void
 
-    @Environment(\.palette) private var palette
-
     var body: some View {
         Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(highlighted ? palette.primary : .white)
-                .frame(width: 44, height: 44)
-                .background {
-                    ReaderGlass(shape: Circle(), tint: 0.3).shadow(color: .black.opacity(0.25), radius: 7, y: 3)
-                }
-                .contentShape(.hoverEffect, Circle())
-                .hoverEffect(.highlight)
+            MinimalButtonFace(systemImage: systemImage, highlighted: highlighted)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityShowsLargeContentViewer { Label(label, systemImage: systemImage) }
+    }
+}
+
+/// The glass circle of a Minimal button, also a menu's label.
+struct MinimalButtonFace: View {
+    let systemImage: String
+    var highlighted = false
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: 18, weight: .medium))
+            .foregroundStyle(highlighted ? palette.primary : .white)
+            .frame(width: 44, height: 44)
+            .background {
+                ReaderGlass(shape: Circle(), tint: 0.3).shadow(color: .black.opacity(0.25), radius: 7, y: 3)
+            }
+            .contentShape(.hoverEffect, Circle())
+            .hoverEffect(.highlight)
     }
 }
 

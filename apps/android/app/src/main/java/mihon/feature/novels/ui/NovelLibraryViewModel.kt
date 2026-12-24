@@ -152,6 +152,13 @@ class NovelLibraryViewModel(
     /** A random novel of the shown library (its category and filters), or null when it is empty. */
     fun randomEntry(): Long? = _state.value.items.randomOrNull()?.id
 
+    /** Pins [item] to the top of the library, or unpins it. */
+    fun togglePin(item: LibraryNovel) {
+        viewModelScope.launch {
+            novels.setPinned(listOf(item.id), if (item.pinnedAt > 0) 0 else System.currentTimeMillis())
+        }
+    }
+
     fun remove(novelId: Long) {
         viewModelScope.launch { novels.setFavorite(novelId, false) }
     }

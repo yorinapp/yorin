@@ -4,7 +4,7 @@ options:
   bundleIdPrefix: app.yorin
   # Writes Config/Discord.local.xcconfig: links the Discord Social SDK when it is on this machine, else compiles
   # Discord presence out (docs/discord-presence.md). The SDK is proprietary and never committed.
-  preGenCommand: scripts/discord-sdk.sh
+  preGenCommand: scripts/discord-sdk.sh && scripts/llama-cpp.sh
   deploymentTarget:
     iOS: "17.0"
     tvOS: "17.0"
@@ -53,6 +53,10 @@ targetTemplates:
       - path: Resources/NovelFonts
         type: folder
         buildPhase: resources
+      # Comic Neue (SIL OFL 1.1), the default lettering font of translated manga pages; registered when first used.
+      - path: Resources/ComicNeue
+        type: folder
+        buildPhase: resources
       # The Contributors list (contracts/contributors.json), the offline copy the page refreshes from the public repo.
       - path: ../../contracts/contributors.json
         buildPhase: resources
@@ -77,6 +81,11 @@ targetTemplates:
         product: NovelCore
       - package: MangaKit
         product: NovelRuntime
+      # Translation (subtitles, books, manga): the pure logic and the engines that talk to a network.
+      - package: MangaKit
+        product: TranslationCore
+      - package: MangaKit
+        product: TranslationRuntime
       # Optional Yorin accounts and cloud sync, in both builds (not social code: App/Account, not App/Friends).
       - package: MangaKit
         product: YorinAccount
@@ -88,6 +97,10 @@ targetTemplates:
       # Build it before generating the project: scripts/build-torrent-core.sh (README, "Torrent streaming").
       - framework: TorrentCore/build/YorinTorrent.xcframework
         embed: false
+      # llama.cpp (release b13568), the runtime of the on-device AI translation models: built from the official source by
+      # scripts/llama-cpp.sh (a preGenCommand) into the git-ignored Vendor/.
+      - framework: Vendor/llama.xcframework
+        embed: true
     settings:
       base:
         # Merged with the generated Info.plist; holds the App Transport Security exception.
@@ -114,8 +127,8 @@ targetTemplates:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_STYLE: Automatic
         # Shared with the Android app's versionCode/versionName; bump with scripts/bump-ios-build.sh.
-        CURRENT_PROJECT_VERSION: 91
-        MARKETING_VERSION: "0.22.31"
+        CURRENT_PROJECT_VERSION: 93
+        MARKETING_VERSION: "0.23.0"
         # The home screen name since build 52: Yorin, or Yorin Friends (SocialApp). Brand.name
         # follows it.
         YORIN_DISPLAY_NAME: Yorin
@@ -389,8 +402,8 @@ targets:
         CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "3"
         # Shared with the iOS and Android apps (scripts/bump-ios-build.sh keeps the iOS ones in step).
-        CURRENT_PROJECT_VERSION: 91
-        MARKETING_VERSION: "0.22.31"
+        CURRENT_PROJECT_VERSION: 93
+        MARKETING_VERSION: "0.23.0"
         SHIORI_UPDATE_ASSET: Yorin-tvOS.ipa
 
   TachiyomiTests:

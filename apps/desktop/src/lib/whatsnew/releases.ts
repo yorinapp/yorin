@@ -21,6 +21,35 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    id: '2026-12-desktop-0.1.22',
+    version: '0.1.22',
+    title: 'Translation',
+    date: 'December 2026',
+    highlights: [
+      {
+        icon: 'language',
+        color: 'blue',
+        title: 'Translation',
+        detail:
+          'Translate subtitles in the player, chapters in the book reader, and manga and comic pages, lettered right into the balloons. Choose Online, On device (downloadable AI models, with a delete button) or your own AI key. Serbian (Latin) is a target.',
+      },
+      {
+        icon: 'pin',
+        color: 'orange',
+        title: 'Pin to top',
+        detail:
+          'Pin titles in your library, add an optional Recently added row on Home, see Update errors with Retry, and Pin or Hide sources from Browse.',
+      },
+      {
+        icon: 'user',
+        color: 'green',
+        title: 'Stay signed in on Windows',
+        detail:
+          'Yorin keeps your account, long saved logins, add-on links and keys after you close the app. Sign in once more after updating.',
+      },
+    ],
+  },
+  {
     id: '2026-12-desktop-0.1.21',
     version: '0.1.21',
     title: 'More time to find links',

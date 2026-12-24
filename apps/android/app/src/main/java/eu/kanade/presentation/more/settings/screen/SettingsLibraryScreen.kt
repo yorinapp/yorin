@@ -96,7 +96,11 @@ object SettingsLibraryScreen : SearchableSettings {
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.action_edit_categories),
                     subtitle = if (mode.usesMangaCategories()) {
-                        pluralStringResource(MR.plurals.num_categories, count = userCategoriesCount, userCategoriesCount)
+                        pluralStringResource(
+                            MR.plurals.num_categories,
+                            count = userCategoriesCount,
+                            userCategoriesCount,
+                        )
                     } else {
                         null
                     },

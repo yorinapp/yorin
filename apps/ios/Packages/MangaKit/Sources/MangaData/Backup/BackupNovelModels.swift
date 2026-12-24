@@ -28,6 +28,8 @@ public struct BackupNovel: Equatable, Sendable {
     public var externalIDs: [BackupExternalID] = []
     public var viewerFlags = 0
     public var annotations: [BackupNovelAnnotation] = []
+    /// When the novel was pinned to the top of the library (ms); 0 = not pinned.
+    public var pinnedAt: Int64 = 0
 
     public init(source: Int64, url: String) {
         self.source = source
@@ -63,6 +65,7 @@ public struct BackupNovel: Equatable, Sendable {
             case Field.externalIDs: try externalIDs.append(BackupExternalID(protobuf: value.data))
             case Field.viewerFlags: viewerFlags = value.int
             case Field.annotations: try annotations.append(BackupNovelAnnotation(protobuf: value.data))
+            case Field.pinnedAt: pinnedAt = value.int64
             default: break
             }
         }
@@ -103,6 +106,9 @@ public struct BackupNovel: Equatable, Sendable {
         writer.int(Field.viewerFlags, viewerFlags)
         for annotation in annotations {
             writer.bytes(Field.annotations, annotation.protobuf())
+        }
+        if pinnedAt > 0 {
+            writer.int(Field.pinnedAt, pinnedAt, always: true)
         }
         return writer.data
     }

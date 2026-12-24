@@ -157,6 +157,8 @@ struct MediaPosterCell: View {
     /// Downloaded episodes of the title; 0 draws no badge.
     var downloaded = 0
     var language: String?
+    /// Pinned to the top of the library.
+    var pinned = false
 
     @Environment(\.palette) private var palette
     private static let radius: CGFloat = 8
@@ -175,7 +177,8 @@ struct MediaPosterCell: View {
                     showUnread: .count,
                     downloaded: downloaded,
                     inLibrary: inLibrary,
-                    language: language
+                    language: language,
+                    pinned: pinned
                 )
             }
             .overlay(alignment: .bottomLeading) {
@@ -239,6 +242,7 @@ struct MediaPosterCell: View {
             title,
             newEpisodes > 0 ? "\(newEpisodes) new episode\(newEpisodes == 1 ? "" : "s")" : nil,
             progress > 0 ? "\(Int((progress * 100).rounded())) percent watched" : nil,
+            pinned ? "Pinned" : nil,
             inLibrary ? "In library" : nil,
             downloaded > 0 ? "\(downloaded) downloaded" : nil,
             language.map { "Language \($0)" },

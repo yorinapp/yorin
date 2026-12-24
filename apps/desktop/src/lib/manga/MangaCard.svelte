@@ -25,6 +25,7 @@
     language,
     marks = [],
     inLibrary = false,
+    pinned = false,
     compact = false,
     selected = false,
     selecting = false,
@@ -54,6 +55,8 @@
     /** Small status marks beside it (library insights: stalled, tracker status). */
     marks?: { icon: string; label: string; tone?: string }[];
     inLibrary?: boolean;
+    /** Pinned to the top of the library: a pin badge, first in the badge row. */
+    pinned?: boolean;
     compact?: boolean;
     selected?: boolean;
     /** In selection mode a plain click toggles instead of opening. */
@@ -103,6 +106,7 @@
     class="card"
     {href}
     data-grid-item
+    data-entry-id={id}
     aria-current={selected ? 'true' : undefined}
     onclick={click}
     use:contextMenu={menu ?? []}
@@ -111,6 +115,9 @@
       <Cover src={thumbnailUrl} seed={String(id)} {title} {kind} onfail={oncoverfail} />
       {#if hover}<span class="shade" aria-hidden="true"></span>{/if}
       <div class="badges">
+        {#if pinned}<span class="b pin" role="img" title="Pinned" aria-label="Pinned">
+            <Icon name="pin" size={11} stroke={2.6} />
+          </span>{/if}
         {#if unread > 0}<span class="b unread tabular" aria-label="{unread} new">{unread}</span>{/if}
         {#if inLibrary}<span class="b lib" title="In your library">
             <Icon name="check" size={11} stroke={3} />
@@ -353,6 +360,12 @@
     background: var(--mode-accent, var(--color-primary));
     color: var(--mode-on, #fff);
     box-shadow: 0 4px 14px -4px var(--mode-accent, var(--color-primary));
+  }
+  .pin {
+    width: 20px;
+    padding: 0;
+    background: rgb(11 10 28 / 0.7);
+    color: #fff;
   }
   .lib {
     padding: 0;

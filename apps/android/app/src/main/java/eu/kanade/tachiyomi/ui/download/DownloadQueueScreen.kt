@@ -4,13 +4,10 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.animateFloatingActionButton
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -35,6 +32,7 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.components.DropdownMenuItem
 import eu.kanade.presentation.components.MenuIcon
 import eu.kanade.presentation.components.NestedMenuItem
 import eu.kanade.presentation.download.DownloadQueueList
@@ -66,12 +64,9 @@ object DownloadQueueScreen : Screen() {
         }
 
         val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
-        var fabExpanded by remember { mutableStateOf(true) }
         val nestedScrollConnection = remember {
-            // All this lines just for fab state :/
             object : NestedScrollConnection {
                 override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                    fabExpanded = available.y >= 0
                     return scrollBehavior.nestedScrollConnection.onPreScroll(available, source)
                 }
 
@@ -89,6 +84,7 @@ object DownloadQueueScreen : Screen() {
             }
         }
 
+        val isRunning by viewModel.isDownloaderRunning.collectAsStateWithLifecycle()
         Scaffold(
             topBar = {
                 AppBar(
@@ -182,6 +178,19 @@ object DownloadQueueScreen : Screen() {
                             AppBarActions(
                                 listOf(
                                     AppBar.Action(
+                                        title = stringResource(
+                                            if (isRunning) MR.strings.action_pause else MR.strings.action_resume,
+                                        ),
+                                        icon = if (isRunning) {
+                                            MaterialSymbols.RoundedFilled.Pause
+                                        } else {
+                                            MaterialSymbols.RoundedFilled.PlayArrow
+                                        },
+                                        onClick = {
+                                            if (isRunning) viewModel.pauseDownloads() else viewModel.startDownloads()
+                                        },
+                                    ),
+                                    AppBar.Action(
                                         title = stringResource(MR.strings.action_sort),
                                         icon = MaterialSymbols.AutoMirroredRounded.Sort,
                                         onClick = { sortExpanded = true },
@@ -196,39 +205,6 @@ object DownloadQueueScreen : Screen() {
                         }
                     },
                     scrollBehavior = scrollBehavior,
-                )
-            },
-            floatingActionButton = {
-                val isRunning by viewModel.isDownloaderRunning.collectAsStateWithLifecycle()
-                SmallExtendedFloatingActionButton(
-                    text = {
-                        val id = if (isRunning) {
-                            MR.strings.action_pause
-                        } else {
-                            MR.strings.action_resume
-                        }
-                        Text(text = stringResource(id))
-                    },
-                    icon = {
-                        val icon = if (isRunning) {
-                            MaterialSymbols.RoundedFilled.Pause
-                        } else {
-                            MaterialSymbols.RoundedFilled.PlayArrow
-                        }
-                        Icon(imageVector = icon, contentDescription = null)
-                    },
-                    onClick = {
-                        if (isRunning) {
-                            viewModel.pauseDownloads()
-                        } else {
-                            viewModel.startDownloads()
-                        }
-                    },
-                    expanded = fabExpanded,
-                    modifier = Modifier.animateFloatingActionButton(
-                        visible = downloadList.isNotEmpty(),
-                        alignment = Alignment.BottomEnd,
-                    ),
                 )
             },
         ) { contentPadding ->

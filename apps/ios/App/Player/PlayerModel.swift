@@ -19,7 +19,8 @@ enum PlayerPhase: Equatable {
 
 /// The panels the player opens over the video.
 enum PlayerSheet: String, Identifiable {
-    case speed, quality, sources, audioSubtitles, episodes, settings, subtitleStyle, onlineSubtitles, sleepTimer
+    case speed, quality, sources, audioSubtitles, episodes, settings, subtitleStyle, onlineSubtitles, sleepTimer,
+         translateSubtitles
 
     var id: String {
         rawValue
@@ -36,6 +37,7 @@ enum PlayerSheet: String, Identifiable {
         case .subtitleStyle: "Subtitle style"
         case .onlineSubtitles: "Online subtitles"
         case .sleepTimer: "Sleep timer"
+        case .translateSubtitles: "Translate subtitles"
         }
     }
 }
@@ -135,6 +137,8 @@ final class PlayerModel {
     var onlineState: OnlineSubtitlesState = .idle
     /// Files loaded with "Load subtitle file…" for this episode, kept while the player is open.
     var customSubtitles: [SubtitleRef] = []
+    /// The subtitle translation of this episode (progress, "Translated up to…"), if one was started.
+    var subtitleTranslation: SubtitleTranslationRun?
     /// SubtitleCat: the releases found for this episode, the languages of the ones opened, the tracks loaded.
     var catState: OnlineSubtitlesState = .idle
     var catReleases: [SubtitleCat.Release] = []
@@ -391,6 +395,7 @@ final class PlayerModel {
 
     /// Writes progress, stops the engine and tells the presenter.
     func close() {
+        cancelSubtitleTranslation()
         guard !closed else { return }
         closed = true
         persistProgress(force: true)

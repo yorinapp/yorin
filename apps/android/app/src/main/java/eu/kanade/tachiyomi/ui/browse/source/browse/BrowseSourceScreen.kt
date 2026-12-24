@@ -8,12 +8,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,6 +57,8 @@ import mihon.presentation.core.util.collectAsLazyPagingItems
 import tachiyomi.core.common.Constants
 import tachiyomi.domain.source.model.StubSource
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.FilterPill
+import tachiyomi.presentation.core.components.SnackbarHost
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
@@ -151,7 +151,7 @@ data class BrowseSourceScreen(
                             .padding(horizontal = MaterialTheme.padding.small),
                         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
                     ) {
-                        FilterChip(
+                        FilterPill(
                             selected = state.listing == Listing.Popular,
                             onClick = {
                                 viewModel.resetFilters()
@@ -170,7 +170,7 @@ data class BrowseSourceScreen(
                             },
                         )
                         if (source.supportsLatest) {
-                            FilterChip(
+                            FilterPill(
                                 selected = state.listing == Listing.Latest,
                                 onClick = {
                                     viewModel.resetFilters()
@@ -190,7 +190,7 @@ data class BrowseSourceScreen(
                             )
                         }
                         if (state.filters.isNotEmpty()) {
-                            FilterChip(
+                            FilterPill(
                                 selected = state.listing is Listing.Search,
                                 onClick = viewModel::openFilterSheet,
                                 leadingIcon = {

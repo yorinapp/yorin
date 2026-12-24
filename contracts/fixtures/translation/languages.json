@@ -1,0 +1,479 @@
+{
+  "version": 1,
+  "auto": {
+    "code": "auto",
+    "name": "Detect",
+    "promptName": "the source language",
+    "google": "auto",
+    "deeplSource": null
+  },
+  "languages": [
+    {
+      "code": "ar",
+      "name": "Arabic",
+      "google": "ar",
+      "deeplSource": "AR",
+      "deeplTarget": "AR",
+      "rtl": true
+    },
+    {
+      "code": "bg",
+      "name": "Bulgarian",
+      "google": "bg",
+      "deeplSource": "BG",
+      "deeplTarget": "BG",
+      "rtl": false
+    },
+    {
+      "code": "bn",
+      "name": "Bengali",
+      "google": "bn",
+      "deeplSource": null,
+      "deeplTarget": null,
+      "rtl": false
+    },
+    {
+      "code": "ca",
+      "name": "Catalan",
+      "google": "ca",
+      "deeplSource": null,
+      "deeplTarget": null,
+      "rtl": false
+    },
+    {
+      "code": "cs",
+      "name": "Czech",
+      "google": "cs",
+      "deeplSource": "CS",
+      "deeplTarget": "CS",
+      "rtl": false
+    },
+    {
+      "code": "da",
+      "name": "Danish",
+      "google": "da",
+      "deeplSource": "DA",
+      "deeplTarget": "DA",
+      "rtl": false
+    },
+    {
+      "code": "de",
+      "name": "German",
+      "google": "de",
+      "deeplSource": "DE",
+      "deeplTarget": "DE",
+      "rtl": false
+    },
+    {
+      "code": "el",
+      "name": "Greek",
+      "google": "el",
+      "deeplSource": "EL",
+      "deeplTarget": "EL",
+      "rtl": false
+    },
+    {
+      "code": "en",
+      "name": "English",
+      "google": "en",
+      "deeplSource": "EN",
+      "deeplTarget": "EN-US",
+      "rtl": false
+    },
+    {
+      "code": "es",
+      "name": "Spanish",
+      "google": "es",
+      "deeplSource": "ES",
+      "deeplTarget": "ES",
+      "rtl": false
+    },
+    {
+      "code": "et",
+      "name": "Estonian",
+      "google": "et",
+      "deeplSource": "ET",
+      "deeplTarget": "ET",
+      "rtl": false
+    },
+    {
+      "code": "fa",
+      "name": "Persian",
+      "google": "fa",
+      "deeplSource": null,
+      "deeplTarget": null,
+      "rtl": true
+    },
+    {
+      "code": "fi",
+      "name": "Finnish",
+      "google": "fi",
+      "deeplSource": "FI",
+      "deeplTarget": "FI",
+      "rtl": false
+    },
+    {
+      "code": "fil",
+      "name": "Filipino",
+      "google": "tl",
+      "deeplSource": null,
+      "deeplTarget": null,
+      "rtl": false
+    },
+    {
+      "code": "fr",
+      "name": "French",
+      "google": "fr",
+      "deeplSource": "FR",
+      "deeplTarget": "FR",
+      "rtl": false
+    },
+    {
+      "code": "he",
+      "name": "Hebrew",
+      "google": "iw",
+      "deeplSource": null,
+      "deeplTarget": null,
+      "rtl": true
+    },
+    {
+      "code": "hi",
+      "name": "Hindi",
+      "google": "hi",
+      "deeplSource": null,
+      "deeplTarget": null,
+      "rtl": false
+    },
+    {
+      "code": "hr",
+      "name": "Croatian",
+      "google": "hr",
+      "deeplSource": null,
+      "deeplTarget": null,
+      "rtl": false
+    },
+    {
+      "code": "hu",
+      "name": "Hungarian",
+      "google": "hu",
+      "deeplSource": "HU",
+      "deeplTarget": "HU",
+      "rtl": false
+    },
+    {
+      "code": "id",
+      "name": "Indonesian",
+      "google": "id",
+      "deeplSource": "ID",
+      "deeplTarget": "ID",
+      "rtl": false
+    },
+    {
+      "code": "it",
+      "name": "Italian",
+      "google": "it",
+      "deeplSource": "IT",
+      "deeplTarget": "IT",
+      "rtl": false
+    },
+    {
+      "code": "ja",
+      "name": "Japanese",
+      "google": "ja",
+      "deeplSource": "JA",
+      "deeplTarget": "JA",
+      "rtl": false
+    },
+    {
+      "code": "ko",
+      "name": "Korean",
+      "google": "ko",
+      "deeplSource": "KO",
+      "deeplTarget": "KO",
+      "rtl": false
+    },
+    {
+      "code": "lt",
+      "name": "Lithuanian",
+      "google": "lt",
+      "deeplSource": "LT",
+      "deeplTarget": "LT",
+      "rtl": false
+    },
+    {
+      "code": "lv",
+      "name": "Latvian",
+      "google": "lv",
+      "deeplSource": "LV",
+      "deeplTarget": "LV",
+      "rtl": false
+    },
+    {
+      "code": "ms",
+      "name": "Malay",
+      "google": "ms",
+      "deeplSource": null,
+      "deeplTarget": null,
+      "rtl": false
+    },
+    {
+      "code": "nb",
+      "name": "Norwegian Bokmål",
+      "google": "no",
+      "deeplSource": "NB",
+      "deeplTarget": "NB",
+      "rtl": false
+    },
+    {
+      "code": "nl",
+      "name": "Dutch",
+      "google": "nl",
+      "deeplSource": "NL",
+      "deeplTarget": "NL",
+      "rtl": false
+    },
+    {
+      "code": "pl",
+      "name": "Polish",
+      "google": "pl",
+      "deeplSource": "PL",
+      "deeplTarget": "PL",
+      "rtl": false
+    },
+    {
+      "code": "pt",
+      "name": "Portuguese",
+      "google": "pt",
+      "deeplSource": "PT",
+      "deeplTarget": "PT-BR",
+      "rtl": false
+    },
+    {
+      "code": "pt-PT",
+      "name": "Portuguese (Portugal)",
+      "google": "pt-PT",
+      "deeplSource": "PT",
+      "deeplTarget": "PT-PT",
+      "rtl": false
+    },
+    {
+      "code": "ro",
+      "name": "Romanian",
+      "google": "ro",
+      "deeplSource": "RO",
+      "deeplTarget": "RO",
+      "rtl": false
+    },
+    {
+      "code": "ru",
+      "name": "Russian",
+      "google": "ru",
+      "deeplSource": "RU",
+      "deeplTarget": "RU",
+      "rtl": false
+    },
+    {
+      "code": "sk",
+      "name": "Slovak",
+      "google": "sk",
+      "deeplSource": "SK",
+      "deeplTarget": "SK",
+      "rtl": false
+    },
+    {
+      "code": "sl",
+      "name": "Slovenian",
+      "google": "sl",
+      "deeplSource": "SL",
+      "deeplTarget": "SL",
+      "rtl": false
+    },
+    {
+      "code": "sr",
+      "name": "Serbian",
+      "google": "sr",
+      "deeplSource": null,
+      "deeplTarget": null,
+      "rtl": false
+    },
+    {
+      "code": "sr-Latn",
+      "name": "Serbian (Latin)",
+      "promptName": "Serbian (Latin script)",
+      "google": "sr",
+      "deeplSource": null,
+      "deeplTarget": null,
+      "rtl": false,
+      "script": "Latn"
+    },
+    {
+      "code": "sv",
+      "name": "Swedish",
+      "google": "sv",
+      "deeplSource": "SV",
+      "deeplTarget": "SV",
+      "rtl": false
+    },
+    {
+      "code": "th",
+      "name": "Thai",
+      "google": "th",
+      "deeplSource": null,
+      "deeplTarget": null,
+      "rtl": false
+    },
+    {
+      "code": "tr",
+      "name": "Turkish",
+      "google": "tr",
+      "deeplSource": "TR",
+      "deeplTarget": "TR",
+      "rtl": false
+    },
+    {
+      "code": "uk",
+      "name": "Ukrainian",
+      "google": "uk",
+      "deeplSource": "UK",
+      "deeplTarget": "UK",
+      "rtl": false
+    },
+    {
+      "code": "ur",
+      "name": "Urdu",
+      "google": "ur",
+      "deeplSource": null,
+      "deeplTarget": null,
+      "rtl": true
+    },
+    {
+      "code": "vi",
+      "name": "Vietnamese",
+      "google": "vi",
+      "deeplSource": null,
+      "deeplTarget": null,
+      "rtl": false
+    },
+    {
+      "code": "zh-Hans",
+      "name": "Chinese (Simplified)",
+      "google": "zh-CN",
+      "deeplSource": "ZH",
+      "deeplTarget": "ZH-HANS",
+      "rtl": false
+    },
+    {
+      "code": "zh-Hant",
+      "name": "Chinese (Traditional)",
+      "google": "zh-TW",
+      "deeplSource": "ZH",
+      "deeplTarget": "ZH-HANT",
+      "rtl": false
+    }
+  ],
+  "appLanguage": {
+    "_": "appTarget(locale): see README, \"Languages\".",
+    "cases": [
+      {
+        "locale": "ar",
+        "target": "ar"
+      },
+      {
+        "locale": "pt-BR",
+        "target": "pt"
+      },
+      {
+        "locale": "pt-PT",
+        "target": "pt-PT"
+      },
+      {
+        "locale": "zh-Hans-CN",
+        "target": "zh-Hans"
+      },
+      {
+        "locale": "zh-Hant-TW",
+        "target": "zh-Hant"
+      },
+      {
+        "locale": "zh-TW",
+        "target": "zh-Hant"
+      },
+      {
+        "locale": "zh-CN",
+        "target": "zh-Hans"
+      },
+      {
+        "locale": "zh",
+        "target": "zh-Hans"
+      },
+      {
+        "locale": "en-GB",
+        "target": "en"
+      },
+      {
+        "locale": "nb-NO",
+        "target": "nb"
+      },
+      {
+        "locale": "no",
+        "target": "nb"
+      },
+      {
+        "locale": "iw",
+        "target": "he"
+      },
+      {
+        "locale": "tl",
+        "target": "fil"
+      },
+      {
+        "locale": "kl",
+        "target": "en"
+      },
+      {
+        "locale": "",
+        "target": "en"
+      },
+      {
+        "locale": "in",
+        "target": "id"
+      },
+      {
+        "locale": "pt_BR",
+        "target": "pt"
+      },
+      {
+        "locale": "zh-HK",
+        "target": "zh-Hant"
+      },
+      {
+        "locale": "ZH-hant",
+        "target": "zh-Hant"
+      },
+      {
+        "locale": "sr-Latn-RS",
+        "target": "sr-Latn"
+      },
+      {
+        "locale": "sr_Latn",
+        "target": "sr-Latn"
+      },
+      {
+        "locale": "sr-RS",
+        "target": "sr"
+      },
+      {
+        "locale": "sr-Cyrl-RS",
+        "target": "sr"
+      },
+      {
+        "locale": "sr-latn",
+        "target": "sr-Latn"
+      },
+      {
+        "locale": "SR-LATN-ME",
+        "target": "sr-Latn"
+      }
+    ]
+  }
+}

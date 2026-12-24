@@ -8,6 +8,7 @@ struct NovelPDFReaderView: View {
     @Environment(AppModel.self) private var app
     @Environment(AppPreferences.self) private var preferences
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.palette) private var palette
     @State private var model: NovelPDFReaderModel
 
     init(novelID: Int64, chapterID: Int64) {
@@ -83,6 +84,7 @@ struct NovelPDFReaderView: View {
         .readerChrome()
         .task { await model.start(app: app, incognito: preferences.incognitoMode) }
         .onDisappear { model.stop() }
+        .onChange(of: palette.primary, initial: true) { model.finder.highlight = UIColor(palette.primary) }
         .task(id: model.chromeVisible ? model.chromeTick : -1) {
             // The bars give way to the page again a few seconds after the last touch.
             guard model.chromeVisible, !Self.keepsChrome else { return }

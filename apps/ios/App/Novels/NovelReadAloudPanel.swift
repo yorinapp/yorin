@@ -26,6 +26,7 @@ struct NovelReadAloudTopPill: View {
 /// The read-aloud panel: the voice, how far the chapter is, speed, the previous and next sentence, play or pause and
 /// the sleep timer. The page behind it follows the spoken sentence (the reader highlights it).
 struct NovelReadAloudPanel: View {
+    @Environment(\.palette) private var palette
     @Bindable var model: NovelReaderModel
 
     private var speaker: NovelSpeaker {
@@ -44,7 +45,7 @@ struct NovelReadAloudPanel: View {
                 Label {
                     Text(voiceName.isEmpty ? "Reading aloud" : "Reading aloud \u{B7} \(voiceName)").lineLimit(1)
                 } icon: {
-                    Image(systemName: "speaker.wave.2").foregroundStyle(Color.novelsAccent)
+                    Image(systemName: "speaker.wave.2").foregroundStyle(palette.primary)
                 }
                 .labelStyle(.titleAndIcon)
                 Spacer(minLength: 8)
@@ -53,7 +54,7 @@ struct NovelReadAloudPanel: View {
             .font(.caption)
             .foregroundStyle(.white.opacity(0.72))
             ProgressView(value: min(1, max(0, model.progression)))
-                .tint(Color.novelsAccent)
+                .tint(palette.primary)
                 .accessibilityLabel("Progress in the chapter")
                 .accessibilityValue("\(Int(model.progression * 100)) percent")
             if let sentence = speaker.current?.text {
@@ -77,9 +78,9 @@ struct NovelReadAloudPanel: View {
                     Button { speaker.togglePause() } label: {
                         Image(systemName: speaker.state == .playing ? "pause.fill" : "play.fill")
                             .font(.system(size: 22, weight: .semibold))
-                            .foregroundStyle(Color.novelsOnAccent)
+                            .foregroundStyle(palette.onPrimary)
                             .frame(width: 56, height: 56)
-                            .background(Color.novelsAccent, in: Circle())
+                            .background(palette.primary, in: Circle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(speaker.state == .playing ? "Pause reading aloud" : "Resume reading aloud")
@@ -101,7 +102,7 @@ struct NovelReadAloudPanel: View {
         .readerBar()
         .padding(.horizontal, 10)
         .foregroundStyle(.white)
-        .tint(Color.novelsAccent)
+        .tint(palette.primary)
         .environment(\.colorScheme, .dark)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .accessibilityElement(children: .contain)
@@ -169,7 +170,7 @@ struct NovelReadAloudPanel: View {
         } label: {
             Image(systemName: model.sleepTimer.option == nil ? "moon" : "moon.fill")
                 .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(model.sleepTimer.option == nil ? Color.white : Color.novelsAccent)
+                .foregroundStyle(model.sleepTimer.option == nil ? Color.white : palette.primary)
                 .frame(width: 40, height: 40)
                 .background(.white.opacity(0.14), in: Circle())
         }

@@ -23,8 +23,6 @@ import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.data.track.TrackerManager
-import eu.kanade.tachiyomi.util.storage.getUriCompat
-import eu.kanade.tachiyomi.util.system.createFileInCacheDir
 import eu.kanade.tachiyomi.util.system.isConnectedToWifi
 import eu.kanade.tachiyomi.util.system.isRunning
 import eu.kanade.tachiyomi.util.system.setForegroundSafely
@@ -50,6 +48,11 @@ import mihon.domain.source.health.SourceOperation
 import mihon.domain.source.interactor.UpdateMangaFromRemote
 import mihon.feature.sourcehealth.SourceHealthMonitor
 import mihon.feature.sourcehealth.SourceHealthPreferences
+import mihon.feature.updateerrors.UpdateError
+import mihon.feature.updateerrors.UpdateErrorKind
+import mihon.feature.updateerrors.UpdateErrorNotifier
+import mihon.feature.updateerrors.UpdateErrorReason
+import mihon.feature.updateerrors.UpdateErrorStore
 import mihon.feature.updatepreview.LibraryUpdateDecision
 import mihon.feature.updatepreview.SkipReason
 import mihon.feature.updatepreview.UpdateRules
@@ -59,7 +62,6 @@ import tachiyomi.core.common.preference.getAndSet
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.chapter.model.Chapter
-import tachiyomi.domain.chapter.model.NoChaptersException
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.DEVICE_CHARGING
@@ -70,11 +72,8 @@ import tachiyomi.domain.manga.interactor.FetchInterval
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
-import tachiyomi.domain.source.model.SourceNotInstalledException
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracksPerManga
-import tachiyomi.i18n.MR
-import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.atomics.AtomicBoolean
@@ -116,6 +115,8 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
 
     @Inject private lateinit var getTracksPerManga: GetTracksPerManga
 
+    @Inject private lateinit var updateErrors: UpdateErrorStore
+
     private var mangaToUpdate: List<LibraryManga> = mutableListOf()
 
     override suspend fun doWork(): Result {
@@ -140,12 +141,15 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
         libraryPreferences.lastUpdatedTimestamp.set(Clock.System.now().toEpochMilliseconds())
 
         val categoryId = inputData.getLong(KEY_CATEGORY, -1L)
-        addMangaToQueue(categoryId)
+        val retryIds = inputData.getLongArray(KEY_MANGA_IDS)?.toSet()
+        // A retry keeps the other failures of the last update; an update starts the list over.
+        if (retryIds == null) updateErrors.begin(UpdateErrorKind.MANGA)
+        addMangaToQueue(categoryId, retryIds)
 
         return withContext(Dispatchers.IO) {
             try {
                 val healthBefore = sourceHealthMonitor.snapshot()
-                updateChapterList()
+                updateChapterList(retryIds)
                 if (sourceHealthPreferences.dailyCheck.get()) sourceHealthMonitor.alertChanges(healthBefore)
                 Result.success()
             } catch (e: Exception) {
@@ -178,9 +182,15 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
      * Adds list of manga to be updated.
      *
      * @param categoryId the ID of the category to update, or -1 if no category specified.
+     * @param retryIds update only these titles, whatever the update rules say.
      */
-    private suspend fun addMangaToQueue(categoryId: Long) {
+    private suspend fun addMangaToQueue(categoryId: Long, retryIds: Set<Long>?) {
         val libraryManga = getLibraryManga.await()
+
+        if (retryIds != null) {
+            mangaToUpdate = libraryManga.filter { it.id in retryIds }.sortedBy { it.manga.title }
+            return
+        }
 
         val listToUpdate = if (categoryId != -1L) {
             libraryManga.filter { categoryId in it.categories }
@@ -242,12 +252,12 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
      *
      * @return an observable delivering the progress of each update.
      */
-    private suspend fun updateChapterList() {
+    private suspend fun updateChapterList(retryIds: Set<Long>?) {
         val semaphore = Semaphore(5)
         val progressCount = AtomicInt(0)
         val currentlyUpdatingManga = CopyOnWriteArrayList<Manga>()
         val newUpdates = CopyOnWriteArrayList<Pair<Manga, Array<Chapter>>>()
-        val failedUpdates = CopyOnWriteArrayList<Pair<Manga, String?>>()
+        val failedUpdates = CopyOnWriteArrayList<UpdateError>()
         val hasDownloads = AtomicBoolean(false)
         val timeZone = TimeZone.currentSystemDefault()
         val fetchWindow = fetchInterval.getWindow(Clock.System.now().toLocalDateTime(timeZone).date, timeZone)
@@ -293,17 +303,20 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
                                             newUpdates.add(manga to newChapters.toTypedArray())
                                         }
                                     } catch (e: Throwable) {
-                                        val errorMessage = when (e) {
-                                            is NoChaptersException -> context.stringResource(
-                                                MR.strings.no_chapters_error,
-                                            )
-                                            // failedUpdates will already have the source, don't need to copy it into the message
-                                            is SourceNotInstalledException -> context.stringResource(
-                                                MR.strings.loader_not_implemented_error,
-                                            )
-                                            else -> e.message
-                                        }
-                                        failedUpdates.add(manga to errorMessage)
+                                        if (e is CancellationException) throw e
+                                        val reason = UpdateErrorReason.of(e)
+                                        failedUpdates.add(
+                                            UpdateError(
+                                                kind = UpdateErrorKind.MANGA,
+                                                id = manga.id,
+                                                title = manga.title,
+                                                sourceId = manga.source,
+                                                sourceName = sourceManager.getOrStub(manga.source).name,
+                                                reason = reason,
+                                                message = e.message.takeIf { reason == UpdateErrorReason.OTHER },
+                                                coverUrl = manga.thumbnailUrl,
+                                            ),
+                                        )
                                     }
                                 }
                             }
@@ -322,12 +335,9 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
             }
         }
 
+        updateErrors.finish(UpdateErrorKind.MANGA, failedUpdates.toList(), System.currentTimeMillis(), retryIds)
         if (failedUpdates.isNotEmpty()) {
-            val errorFile = writeErrorFile(failedUpdates)
-            notifier.showUpdateErrorNotification(
-                failedUpdates.size,
-                errorFile.getUriCompat(context),
-            )
+            UpdateErrorNotifier.show(context, updateErrors.log.value.errors.size)
         }
     }
 
@@ -387,42 +397,11 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
         )
     }
 
-    /**
-     * Writes basic file of update errors to cache dir.
-     */
-    private suspend fun writeErrorFile(errors: List<Pair<Manga, String?>>): File {
-        try {
-            if (errors.isNotEmpty()) {
-                val file = context.createFileInCacheDir("mihon_update_errors.txt")
-                file.bufferedWriter().use { out ->
-                    out.write(context.stringResource(MR.strings.library_errors_help, ERROR_LOG_HELP_URL) + "\n\n")
-                    // Error file format:
-                    // ! Error
-                    //   # Source
-                    //     - Manga
-                    errors.groupBy({ it.second }, { it.first }).forEach { (error, mangas) ->
-                        out.write("\n! ${error}\n")
-                        mangas.groupBy { it.source }.forEach { (srcId, mangas) ->
-                            val source = sourceManager.getOrStub(srcId)
-                            out.write("  # $source\n")
-                            mangas.forEach { manga ->
-                                out.write("    - ${manga.title}\n")
-                            }
-                        }
-                    }
-                }
-                return file
-            }
-        } catch (_: Exception) {}
-        return File("")
-    }
-
     companion object {
         private const val TAG = "LibraryUpdate"
         private const val WORK_NAME_AUTO = "LibraryUpdate-auto"
         private const val WORK_NAME_MANUAL = "LibraryUpdate-manual"
-
-        private const val ERROR_LOG_HELP_URL = "https://yorin.app/#faq"
+        private const val WORK_NAME_RETRY = "LibraryUpdate-retry"
 
         private const val MANGA_PER_SOURCE_QUEUE_WARNING_THRESHOLD = 60
 
@@ -430,6 +409,9 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
          * Key for category to update.
          */
         private const val KEY_CATEGORY = "category"
+
+        /** Titles to update on their own, from the "Update errors" screen. */
+        private const val KEY_MANGA_IDS = "manga_ids"
 
         fun setupTask(
             context: Context,
@@ -503,6 +485,16 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
             workManager.enqueueUniqueWork(WORK_NAME_MANUAL, ExistingWorkPolicy.KEEP, request)
 
             return true
+        }
+
+        /** Updates only the titles [mangaIds] again, after the ones running or waiting. */
+        fun retry(workManager: WorkManager, mangaIds: LongArray) {
+            val request = OneTimeWorkRequestBuilder<LibraryUpdateWorker>()
+                .addTag(TAG)
+                .addTag(WORK_NAME_MANUAL)
+                .setInputData(workDataOf(KEY_MANGA_IDS to mangaIds))
+                .build()
+            workManager.enqueueUniqueWork(WORK_NAME_RETRY, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
         }
 
         suspend fun stop(context: Context) {

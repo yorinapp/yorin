@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,6 +47,7 @@ import mihon.feature.media.ui.detail.MediaDetailScreen
 import mihon.feature.media.ui.mediaErrorMessage
 import mihon.feature.sources.RemoveServerRow
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.FilterPill
 import tachiyomi.presentation.core.components.IosSearchField
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
@@ -149,13 +149,13 @@ class MediaServerScreen(private val sourceId: Long) : Screen() {
                             .padding(horizontal = 16.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        FilterChip(
+                        FilterPill(
                             selected = library == null,
                             onClick = { library = null },
                             label = { Text(stringResource(MR.strings.jellyfin_home)) },
                         )
                         libraries.forEach { lib ->
-                            FilterChip(
+                            FilterPill(
                                 selected = library == lib.id,
                                 onClick = { library = lib.id },
                                 label = { Text(lib.name) },

@@ -575,6 +575,7 @@ class ReaderViewModel(
         }
 
         eventChannel.trySend(Event.PageChanged)
+        onPageChanged?.invoke(page)
     }
 
     private fun downloadNextChapters() {
@@ -959,6 +960,13 @@ class ReaderViewModel(
         mutableState.update { it.copy(menuVisible = visible) }
     }
 
+    fun openTranslateDialog() {
+        mutableState.update { it.copy(dialog = Dialog.Translate) }
+    }
+
+    /** Told about every page the reader lands on, for translating the pages ahead. */
+    var onPageChanged: ((ReaderPage) -> Unit)? = null
+
     fun openReadingModeSelectDialog() {
         mutableState.update { it.copy(dialog = Dialog.ReadingModeSelect) }
     }
@@ -1157,6 +1165,7 @@ class ReaderViewModel(
         data class Settings(val page: Int = 0) : Dialog
         data object ReadingModeSelect : Dialog
         data object OrientationModeSelect : Dialog
+        data object Translate : Dialog
         data class PageActions(val page: ReaderPage) : Dialog
     }
 

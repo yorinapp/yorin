@@ -50,6 +50,7 @@ export const tauriApi: MangaApi = {
   renameCategory: async (id, name) => void (await commands.categoryRename(id, name)),
   deleteCategory: async (id) => void (await commands.categoryDelete(id)),
   reorderCategories: async (ids) => void (await commands.categoriesReorder(ids)),
+  setPinned: async (ids, pinned) => void (await commands.librarySetPinned('manga', ids, pinned)),
   setMangaCategories: async (mangaIds, categoryIds) =>
     void (await commands.mangaSetCategories(mangaIds, categoryIds)),
   removeFromLibrary: async (mangaIds) => void (await commands.libraryRemove(mangaIds)),

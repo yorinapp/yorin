@@ -153,6 +153,12 @@ final class NovelReaderBridge {
         }
     #endif
 
+    /// Runs a script in the page and returns its result (translation reads and writes blocks this way).
+    func eval(_ script: String) async throws -> Any? {
+        guard let webView else { return nil }
+        return try await webView.evaluateJavaScript(script)
+    }
+
     func send(_ message: [String: Any]) {
         guard let webView, JSONSerialization.isValidJSONObject(message),
               let data = try? JSONSerialization.data(withJSONObject: message),

@@ -45,7 +45,8 @@ final class LibraryUpdater {
     }
 
     private(set) var progress: Progress?
-    private(set) var failures: [String] = []
+    /// The titles this run could not refresh (the "Update errors" screen keeps the last run's).
+    private(set) var failures: [UpdateFailure] = []
     private var task: Task<Void, Never>?
     /// Per-source work runs in its own tasks, so cancelling is a flag they check.
     private var cancelled = false
@@ -95,6 +96,8 @@ final class LibraryUpdater {
     ) async {
         failures = []
         cancelled = false
+        let kinds: Set<UpdateFailureKind> = [.manga, .novel]
+        app.updateErrors.starting(kinds)
         // Manga turned off in Settings › Modes: its library is not updated.
         let library = MediaModeStore.shared.modeFlags.isOn(.manga) ? await (try? app.database.library()) ?? [] : []
         let rules = await settings.rules(
@@ -143,6 +146,7 @@ final class LibraryUpdater {
         }
         preferences.lastLibraryUpdate = Date().timeIntervalSince1970
         progress = nil
+        app.updateErrors.finished(kinds, failures: failures)
         UpdateNotifier.remember(results)
         await UpdateNotifier.post(results)
         if app.health.checksEnabled {
@@ -159,7 +163,18 @@ final class LibraryUpdater {
     ) async -> [UpdatedSeries] {
         var results: [UpdatedSeries] = []
         guard let source = app.catalog(id: sourceID) else {
-            failures += items.map { "\($0.manga.title): extension not installed" }
+            let name = await app.sourceName(id: sourceID)
+            failures += items.map {
+                UpdateFailure(
+                    kind: .manga,
+                    titleID: $0.id,
+                    title: $0.manga.title,
+                    coverURL: $0.manga.coverURL,
+                    sourceID: sourceID,
+                    sourceName: name,
+                    reason: .sourceMissing
+                )
+            }
             progress?.done += items.count
             return []
         }
@@ -196,7 +211,15 @@ final class LibraryUpdater {
                     }
                 }
             } catch {
-                failures.append("\(item.manga.title): \(error.localizedDescription)")
+                await failures.append(UpdateFailure(
+                    kind: .manga,
+                    titleID: item.id,
+                    title: item.manga.title,
+                    coverURL: item.manga.coverURL,
+                    sourceID: sourceID,
+                    sourceName: app.sourceName(id: sourceID),
+                    error: error
+                ))
             }
             UpdateCheckTimes.shared.record(item.id)
             progress?.done += 1
@@ -216,11 +239,24 @@ final class LibraryUpdater {
             do {
                 try await NovelRefresher.refresh(novel, app: app)
             } catch {
-                failures.append("\(novel.title): \(error.localizedDescription)")
+                failures.append(Self.novelFailure(novel, error: error, app: app))
             }
             progress?.done += 1
         }
         MediaModeStore.shared.libraryChanged()
+    }
+
+    /// A plugin novel's failed refresh, as the "Update errors" screen lists it.
+    static func novelFailure(_ novel: NovelRecord, error: Error, app: AppModel) -> UpdateFailure {
+        UpdateFailure(
+            kind: .novel,
+            titleID: novel.id ?? 0,
+            title: novel.title,
+            coverURL: novel.coverURL,
+            sourceID: novel.sourceID,
+            sourceName: app.novels.sourceName(id: novel.sourceID),
+            error: error
+        )
     }
 
     // MARK: Notifications

@@ -1,0 +1,777 @@
+{
+  "version": 1,
+  "placeholder": {
+    "open": "⟦",
+    "close": "⟧"
+  },
+  "breaks": {
+    "srt": "\n",
+    "vtt": "\n",
+    "ass": "\\N",
+    "html": "<br>",
+    "plain": "\n"
+  },
+  "protect": [
+    {
+      "format": "srt",
+      "raw": "Hello <i>world</i>!",
+      "segment": {
+        "text": "Hello ⟦1⟧world⟦2⟧!",
+        "prefix": "",
+        "suffix": "",
+        "tags": [
+          "<i>",
+          "</i>"
+        ]
+      },
+      "roundTrip": "Hello <i>world</i>!"
+    },
+    {
+      "format": "srt",
+      "raw": "<i>Whole line in italics</i>",
+      "segment": {
+        "text": "Whole line in italics",
+        "prefix": "<i>",
+        "suffix": "</i>",
+        "tags": []
+      },
+      "roundTrip": "<i>Whole line in italics</i>"
+    },
+    {
+      "format": "srt",
+      "raw": "<font color=\"#ffff00\">Yellow</font> line\nsecond &amp; line",
+      "segment": {
+        "text": "Yellow⟦1⟧ line\nsecond &amp; line",
+        "prefix": "<font color=\"#ffff00\">",
+        "suffix": "",
+        "tags": [
+          "</font>"
+        ]
+      },
+      "roundTrip": "<font color=\"#ffff00\">Yellow</font> line\nsecond &amp; line"
+    },
+    {
+      "format": "srt",
+      "raw": "{\\an8}Top sign",
+      "segment": {
+        "text": "Top sign",
+        "prefix": "{\\an8}",
+        "suffix": "",
+        "tags": []
+      },
+      "roundTrip": "{\\an8}Top sign"
+    },
+    {
+      "format": "srt",
+      "raw": "{\\an8}<i>Top</i> and <b>bold</b>\nsecond",
+      "segment": {
+        "text": "Top⟦1⟧ and ⟦2⟧bold⟦3⟧\nsecond",
+        "prefix": "{\\an8}<i>",
+        "suffix": "",
+        "tags": [
+          "</i>",
+          "<b>",
+          "</b>"
+        ]
+      },
+      "roundTrip": "{\\an8}<i>Top</i> and <b>bold</b>\nsecond"
+    },
+    {
+      "format": "srt",
+      "raw": "- Are you coming?\n- <i>Not now.</i>",
+      "segment": {
+        "text": "- Are you coming?\n- ⟦1⟧Not now.",
+        "prefix": "",
+        "suffix": "</i>",
+        "tags": [
+          "<i>"
+        ]
+      },
+      "roundTrip": "- Are you coming?\n- <i>Not now.</i>"
+    },
+    {
+      "format": "srt",
+      "raw": "<b><i>Nested</i></b> start and <b><i>nested</i></b> middle words",
+      "segment": {
+        "text": "Nested⟦1⟧ start and ⟦2⟧nested⟦3⟧ middle words",
+        "prefix": "<b><i>",
+        "suffix": "",
+        "tags": [
+          "</i></b>",
+          "<b><i>",
+          "</i></b>"
+        ]
+      },
+      "roundTrip": "<b><i>Nested</i></b> start and <b><i>nested</i></b> middle words"
+    },
+    {
+      "format": "srt",
+      "raw": "I <3 you, 2 < 3 and a > b",
+      "segment": {
+        "text": "I <3 you, 2 < 3 and a > b",
+        "prefix": "",
+        "suffix": "",
+        "tags": []
+      },
+      "roundTrip": "I <3 you, 2 < 3 and a > b"
+    },
+    {
+      "format": "srt",
+      "raw": "  Leading and trailing spaces  ",
+      "segment": {
+        "text": "Leading and trailing spaces",
+        "prefix": "  ",
+        "suffix": "  ",
+        "tags": []
+      },
+      "roundTrip": "  Leading and trailing spaces  "
+    },
+    {
+      "format": "srt",
+      "raw": "<i></i>",
+      "segment": {
+        "text": "",
+        "prefix": "<i></i>",
+        "suffix": "",
+        "tags": []
+      },
+      "roundTrip": "<i></i>"
+    },
+    {
+      "format": "srt",
+      "raw": "",
+      "segment": {
+        "text": "",
+        "prefix": "",
+        "suffix": "",
+        "tags": []
+      },
+      "roundTrip": ""
+    },
+    {
+      "format": "srt",
+      "raw": "♪ La la la ♪",
+      "segment": {
+        "text": "♪ La la la ♪",
+        "prefix": "",
+        "suffix": "",
+        "tags": []
+      },
+      "roundTrip": "♪ La la la ♪"
+    },
+    {
+      "format": "vtt",
+      "raw": "<v Roger>Previously on <b>Show</b>",
+      "segment": {
+        "text": "Previously on ⟦1⟧Show",
+        "prefix": "<v Roger>",
+        "suffix": "</b>",
+        "tags": [
+          "<b>"
+        ]
+      },
+      "roundTrip": "<v Roger>Previously on <b>Show</b>"
+    },
+    {
+      "format": "vtt",
+      "raw": "<c.yellow>Coloured</c> karaoke <00:00:04.000>now",
+      "segment": {
+        "text": "Coloured⟦1⟧ karaoke ⟦2⟧now",
+        "prefix": "<c.yellow>",
+        "suffix": "",
+        "tags": [
+          "</c>",
+          "<00:00:04.000>"
+        ]
+      },
+      "roundTrip": "<c.yellow>Coloured</c> karaoke <00:00:04.000>now"
+    },
+    {
+      "format": "vtt",
+      "raw": "<i>Bottom</i> &nbsp;",
+      "segment": {
+        "text": "Bottom⟦1⟧ &nbsp;",
+        "prefix": "<i>",
+        "suffix": "",
+        "tags": [
+          "</i>"
+        ]
+      },
+      "roundTrip": "<i>Bottom</i> &nbsp;"
+    },
+    {
+      "format": "ass",
+      "raw": "Hello, world!\\NSecond line",
+      "segment": {
+        "text": "Hello, world!\nSecond line",
+        "prefix": "",
+        "suffix": "",
+        "tags": []
+      },
+      "roundTrip": "Hello, world!\\NSecond line"
+    },
+    {
+      "format": "ass",
+      "raw": "{\\an8\\fs40}Top {\\i1}sign{\\i0}",
+      "segment": {
+        "text": "Top ⟦1⟧sign",
+        "prefix": "{\\an8\\fs40}",
+        "suffix": "{\\i0}",
+        "tags": [
+          "{\\i1}"
+        ]
+      },
+      "roundTrip": "{\\an8\\fs40}Top {\\i1}sign{\\i0}"
+    },
+    {
+      "format": "ass",
+      "raw": "{\\pos(10,10)}Soft\\nbreak",
+      "segment": {
+        "text": "Soft⟦1⟧break",
+        "prefix": "{\\pos(10,10)}",
+        "suffix": "",
+        "tags": [
+          "\\n"
+        ]
+      },
+      "roundTrip": "{\\pos(10,10)}Soft\\nbreak"
+    },
+    {
+      "format": "ass",
+      "raw": "{\\p1}m 0 0 l 100 0 100 100{\\p0}",
+      "segment": {
+        "text": "",
+        "prefix": "{\\p1}m 0 0 l 100 0 100 100{\\p0}",
+        "suffix": "",
+        "tags": []
+      },
+      "roundTrip": "{\\p1}m 0 0 l 100 0 100 100{\\p0}"
+    },
+    {
+      "format": "ass",
+      "raw": "  Spaces",
+      "segment": {
+        "text": "Spaces",
+        "prefix": "  ",
+        "suffix": "",
+        "tags": []
+      },
+      "roundTrip": "  Spaces"
+    },
+    {
+      "format": "ass",
+      "raw": "Non\\hbreaking {\\b1}bold{\\b0} and {\\c&H00FFFF&}colour{\\c} end.",
+      "segment": {
+        "text": "Non⟦1⟧breaking ⟦2⟧bold⟦3⟧ and ⟦4⟧colour⟦5⟧ end.",
+        "prefix": "",
+        "suffix": "",
+        "tags": [
+          "\\h",
+          "{\\b1}",
+          "{\\b0}",
+          "{\\c&H00FFFF&}",
+          "{\\c}"
+        ]
+      },
+      "roundTrip": "Non\\hbreaking {\\b1}bold{\\b0} and {\\c&H00FFFF&}colour{\\c} end."
+    },
+    {
+      "format": "ass",
+      "raw": "{\\i1}Whole line{\\i0}",
+      "segment": {
+        "text": "Whole line",
+        "prefix": "{\\i1}",
+        "suffix": "{\\i0}",
+        "tags": []
+      },
+      "roundTrip": "{\\i1}Whole line{\\i0}"
+    },
+    {
+      "format": "ass",
+      "raw": "{comment only}",
+      "segment": {
+        "text": "",
+        "prefix": "{comment only}",
+        "suffix": "",
+        "tags": []
+      },
+      "roundTrip": "{comment only}"
+    },
+    {
+      "format": "html",
+      "raw": "Plain paragraph.",
+      "segment": {
+        "text": "Plain paragraph.",
+        "prefix": "",
+        "suffix": "",
+        "tags": []
+      },
+      "roundTrip": "Plain paragraph."
+    },
+    {
+      "format": "html",
+      "raw": "<em>Emphasis</em> at the start and <strong>strong</strong> inside.",
+      "segment": {
+        "text": "Emphasis⟦1⟧ at the start and ⟦2⟧strong⟦3⟧ inside.",
+        "prefix": "<em>",
+        "suffix": "",
+        "tags": [
+          "</em>",
+          "<strong>",
+          "</strong>"
+        ]
+      },
+      "roundTrip": "<em>Emphasis</em> at the start and <strong>strong</strong> inside."
+    },
+    {
+      "format": "html",
+      "raw": "Line one<br>line two",
+      "segment": {
+        "text": "Line one\nline two",
+        "prefix": "",
+        "suffix": "",
+        "tags": []
+      },
+      "roundTrip": "Line one<br>line two"
+    },
+    {
+      "format": "html",
+      "raw": "Fish &amp; chips &lt;cheap&gt;&nbsp;today",
+      "segment": {
+        "text": "Fish & chips <cheap> today",
+        "prefix": "",
+        "suffix": "",
+        "tags": []
+      },
+      "roundTrip": "Fish &amp; chips &lt;cheap&gt;&nbsp;today"
+    },
+    {
+      "format": "html",
+      "raw": "<ruby>漢<rt>かん</rt></ruby><ruby>字<rp>(</rp><rt>じ</rt><rp>)</rp></ruby>を読む",
+      "segment": {
+        "text": "漢字を読む",
+        "prefix": "",
+        "suffix": "",
+        "tags": []
+      },
+      "roundTrip": "漢字を読む"
+    },
+    {
+      "format": "html",
+      "raw": "See <a href=\"#ch2\">chapter two</a> or <span class=\"ext\" data-href=\"https://example.org\">the site</span>.",
+      "segment": {
+        "text": "See ⟦1⟧chapter two⟦2⟧ or ⟦3⟧the site⟦4⟧.",
+        "prefix": "",
+        "suffix": "",
+        "tags": [
+          "<a href=\"#ch2\">",
+          "</a>",
+          "<span class=\"ext\" data-href=\"https://example.org\">",
+          "</span>"
+        ]
+      },
+      "roundTrip": "See <a href=\"#ch2\">chapter two</a> or <span class=\"ext\" data-href=\"https://example.org\">the site</span>."
+    },
+    {
+      "format": "html",
+      "raw": "<em>Whole block emphasised.</em>",
+      "segment": {
+        "text": "Whole block emphasised.",
+        "prefix": "<em>",
+        "suffix": "</em>",
+        "tags": []
+      },
+      "roundTrip": "<em>Whole block emphasised.</em>"
+    },
+    {
+      "format": "plain",
+      "raw": "Balloon text\nover two lines",
+      "segment": {
+        "text": "Balloon text\nover two lines",
+        "prefix": "",
+        "suffix": "",
+        "tags": []
+      },
+      "roundTrip": "Balloon text\nover two lines"
+    }
+  ],
+  "restore": [
+    {
+      "format": "srt",
+      "segment": {
+        "text": "Hello ⟦1⟧world⟦2⟧!",
+        "prefix": "",
+        "suffix": "",
+        "tags": [
+          "<i>",
+          "</i>"
+        ]
+      },
+      "translated": "Hola ⟦1⟧mundo⟦2⟧!",
+      "raw": "Hola <i>mundo</i>!"
+    },
+    {
+      "format": "srt",
+      "segment": {
+        "text": "Hello ⟦1⟧world⟦2⟧!",
+        "prefix": "",
+        "suffix": "",
+        "tags": [
+          "<i>",
+          "</i>"
+        ]
+      },
+      "translated": "Hola ⟦ 1 ⟧mundo⟦2⟧!",
+      "raw": "Hola <i>mundo</i>!"
+    },
+    {
+      "format": "srt",
+      "segment": {
+        "text": "Hello ⟦1⟧world⟦2⟧!",
+        "prefix": "",
+        "suffix": "",
+        "tags": [
+          "<i>",
+          "</i>"
+        ]
+      },
+      "translated": "Hola mundo⟦2⟧!",
+      "raw": "Hola mundo!"
+    },
+    {
+      "format": "srt",
+      "segment": {
+        "text": "Hello ⟦1⟧world⟦2⟧!",
+        "prefix": "",
+        "suffix": "",
+        "tags": [
+          "<i>",
+          "</i>"
+        ]
+      },
+      "translated": "Hola ⟦1⟧mundo⟦2⟧⟦2⟧⟦9⟧!",
+      "raw": "Hola <i>mundo</i>!"
+    },
+    {
+      "format": "srt",
+      "segment": {
+        "text": "Whole line in italics",
+        "prefix": "<i>",
+        "suffix": "</i>",
+        "tags": []
+      },
+      "translated": "Toute la ligne en italique",
+      "raw": "<i>Toute la ligne en italique</i>"
+    },
+    {
+      "format": "srt",
+      "segment": {
+        "text": "Top⟦1⟧ and ⟦2⟧bold⟦3⟧\nsecond",
+        "prefix": "{\\an8}<i>",
+        "suffix": "",
+        "tags": [
+          "</i>",
+          "<b>",
+          "</b>"
+        ]
+      },
+      "translated": "Arriba⟦1⟧ y ⟦2⟧negrita⟦3⟧\nsegunda",
+      "raw": "{\\an8}<i>Arriba</i> y <b>negrita</b>\nsegunda"
+    },
+    {
+      "format": "srt",
+      "segment": {
+        "text": "- Are you coming?\n- ⟦1⟧Not now.",
+        "prefix": "",
+        "suffix": "</i>",
+        "tags": [
+          "<i>"
+        ]
+      },
+      "translated": "- Kommst du?\r\n\r\n- Jetzt nicht.",
+      "raw": "- Kommst du?\n- Jetzt nicht.</i>"
+    },
+    {
+      "format": "srt",
+      "segment": {
+        "text": "Hello ⟦1⟧world⟦2⟧!",
+        "prefix": "",
+        "suffix": "",
+        "tags": [
+          "<i>",
+          "</i>"
+        ]
+      },
+      "translated": "   ",
+      "raw": "Hello <i>world</i>!"
+    },
+    {
+      "format": "srt",
+      "segment": {
+        "text": "",
+        "prefix": "<i></i>",
+        "suffix": "",
+        "tags": []
+      },
+      "translated": "anything",
+      "raw": "<i></i>"
+    },
+    {
+      "format": "srt",
+      "segment": {
+        "text": "Leading and trailing spaces",
+        "prefix": "  ",
+        "suffix": "  ",
+        "tags": []
+      },
+      "translated": "  Espacios  ",
+      "raw": "  Espacios  "
+    },
+    {
+      "format": "ass",
+      "segment": {
+        "text": "Hello, world!\nSecond line",
+        "prefix": "",
+        "suffix": "",
+        "tags": []
+      },
+      "translated": "مرحبا بالعالم!\nالسطر الثاني",
+      "raw": "مرحبا بالعالم!\\Nالسطر الثاني"
+    },
+    {
+      "format": "ass",
+      "segment": {
+        "text": "Top ⟦1⟧sign",
+        "prefix": "{\\an8\\fs40}",
+        "suffix": "{\\i0}",
+        "tags": [
+          "{\\i1}"
+        ]
+      },
+      "translated": "لافتة ⟦1⟧علوية⟦2⟧",
+      "raw": "{\\an8\\fs40}لافتة {\\i1}علوية{\\i0}"
+    },
+    {
+      "format": "ass",
+      "segment": {
+        "text": "",
+        "prefix": "{\\p1}m 0 0 l 100 0 100 100{\\p0}",
+        "suffix": "",
+        "tags": []
+      },
+      "translated": "ignored",
+      "raw": "{\\p1}m 0 0 l 100 0 100 100{\\p0}"
+    },
+    {
+      "format": "ass",
+      "segment": {
+        "text": "Non⟦1⟧breaking ⟦2⟧bold⟦3⟧ and ⟦4⟧colour⟦5⟧ end.",
+        "prefix": "",
+        "suffix": "",
+        "tags": [
+          "\\h",
+          "{\\b1}",
+          "{\\b0}",
+          "{\\c&H00FFFF&}",
+          "{\\c}"
+        ]
+      },
+      "translated": "Non⟦1⟧sécable ⟦2⟧gras⟦3⟧ et ⟦4⟧couleur⟦5⟧ fin.",
+      "raw": "Non\\hsécable {\\b1}gras{\\b0} et {\\c&H00FFFF&}couleur{\\c} fin."
+    },
+    {
+      "format": "vtt",
+      "segment": {
+        "text": "Previously on ⟦1⟧Show",
+        "prefix": "<v Roger>",
+        "suffix": "</b>",
+        "tags": [
+          "<b>"
+        ]
+      },
+      "translated": "Anteriormente en ⟦1⟧Show",
+      "raw": "<v Roger>Anteriormente en <b>Show</b>"
+    },
+    {
+      "format": "html",
+      "segment": {
+        "text": "Emphasis⟦1⟧ at the start and ⟦2⟧strong⟦3⟧ inside.",
+        "prefix": "<em>",
+        "suffix": "",
+        "tags": [
+          "</em>",
+          "<strong>",
+          "</strong>"
+        ]
+      },
+      "translated": "Énfasis⟦1⟧ al principio y ⟦2⟧fuerte⟦3⟧ dentro.",
+      "raw": "<em>Énfasis</em> al principio y <strong>fuerte</strong> dentro."
+    },
+    {
+      "format": "html",
+      "segment": {
+        "text": "See ⟦1⟧chapter two⟦2⟧ or ⟦3⟧the site⟦4⟧.",
+        "prefix": "",
+        "suffix": "",
+        "tags": [
+          "<a href=\"#ch2\">",
+          "</a>",
+          "<span class=\"ext\" data-href=\"https://example.org\">",
+          "</span>"
+        ]
+      },
+      "translated": "Mira ⟦3⟧el sitio⟦4⟧ o ⟦1⟧el capítulo dos⟦2⟧.",
+      "raw": "Mira <span class=\"ext\" data-href=\"https://example.org\">el sitio</span> o <a href=\"#ch2\">el capítulo dos</a>."
+    },
+    {
+      "format": "html",
+      "segment": {
+        "text": "Line one\nline two",
+        "prefix": "",
+        "suffix": "",
+        "tags": []
+      },
+      "translated": "Zeile eins\nZeile zwei",
+      "raw": "Zeile eins<br>Zeile zwei"
+    },
+    {
+      "format": "html",
+      "segment": {
+        "text": "Fish & chips <cheap> today",
+        "prefix": "",
+        "suffix": "",
+        "tags": []
+      },
+      "translated": "Fish & Chips <billig> heute",
+      "raw": "Fish &amp; Chips &lt;billig&gt;&nbsp;heute"
+    },
+    {
+      "format": "html",
+      "segment": {
+        "text": "漢字を読む",
+        "prefix": "",
+        "suffix": "",
+        "tags": []
+      },
+      "translated": "Reading kanji",
+      "raw": "Reading kanji"
+    },
+    {
+      "format": "plain",
+      "segment": {
+        "text": "Balloon text\nover two lines",
+        "prefix": "",
+        "suffix": "",
+        "tags": []
+      },
+      "translated": "Texto del globo\n\nen dos líneas",
+      "raw": "Texto del globo\nen dos líneas"
+    }
+  ],
+  "files": [
+    {
+      "name": "srt-basic",
+      "format": "srt",
+      "input": "﻿1\r\n00:00:01,000 --> 00:00:03,500\r\nHello <i>world</i>!\r\n\r\n2\r\n00:00:04,000 --> 00:00:06,000\r\n<font color=\"#ffff00\">Yellow</font> line\r\nsecond &amp; line\r\n\r\n\r\n3\r\n00:00:07,250 --> 00:00:09,000 X1:100 X2:200 Y1:10 Y2:20\r\n{\\an8}Top sign\r\n\r\n4\r\n00:00:10,5 --> 00:00:11,000\r\n\r\n5\r\n00:01:00.000 --> 00:01:02,000\r\n<B>Bold</B> <u>under</u>\r\n",
+      "cues": [
+        "Hello <i>world</i>!",
+        "<font color=\"#ffff00\">Yellow</font> line\nsecond &amp; line",
+        "{\\an8}Top sign",
+        "",
+        "<B>Bold</B> <u>under</u>"
+      ],
+      "segments": [
+        "Hello ⟦1⟧world⟦2⟧!",
+        "Yellow⟦1⟧ line\nsecond &amp; line",
+        "Top sign",
+        "",
+        "Bold⟦1⟧ ⟦2⟧under"
+      ],
+      "identityOutput": "1\n00:00:01,000 --> 00:00:03,500\nHello <i>world</i>!\n\n2\n00:00:04,000 --> 00:00:06,000\n<font color=\"#ffff00\">Yellow</font> line\nsecond &amp; line\n\n3\n00:00:07,250 --> 00:00:09,000 X1:100 X2:200 Y1:10 Y2:20\n{\\an8}Top sign\n\n4\n00:00:10,5 --> 00:00:11,000\n\n5\n00:01:00.000 --> 00:01:02,000\n<B>Bold</B> <u>under</u>\n",
+      "translations": {
+        "0": "Hola ⟦1⟧mundo⟦2⟧!",
+        "1": "Amarillo⟦1⟧ línea\nsegunda &amp; línea",
+        "2": "Señal arriba",
+        "4": "Negrita⟦1⟧ ⟦2⟧debajo"
+      },
+      "output": "1\n00:00:01,000 --> 00:00:03,500\nHola <i>mundo</i>!\n\n2\n00:00:04,000 --> 00:00:06,000\n<font color=\"#ffff00\">Amarillo</font> línea\nsegunda &amp; línea\n\n3\n00:00:07,250 --> 00:00:09,000 X1:100 X2:200 Y1:10 Y2:20\n{\\an8}Señal arriba\n\n4\n00:00:10,5 --> 00:00:11,000\n\n5\n00:01:00.000 --> 00:01:02,000\n<B>Negrita</B> <u>debajo</u>\n"
+    },
+    {
+      "name": "vtt-basic",
+      "format": "vtt",
+      "input": "WEBVTT\nKind: captions\nLanguage: en\n\nSTYLE\n::cue { color: white }\n\nNOTE a comment\n\n1\n00:00:01.000 --> 00:00:02.500 line:0\n<v Roger>Previously on <b>Show</b>\n\n00:00:03.000 --> 00:00:05.000\n<c.yellow>Coloured</c> karaoke <00:00:04.000>now\n\nintro\n00:00:05.500 --> 00:00:07.000 align:start\nUpper\ntwo lines",
+      "cues": [
+        "<v Roger>Previously on <b>Show</b>",
+        "<c.yellow>Coloured</c> karaoke <00:00:04.000>now",
+        "Upper\ntwo lines"
+      ],
+      "segments": [
+        "Previously on ⟦1⟧Show",
+        "Coloured⟦1⟧ karaoke ⟦2⟧now",
+        "Upper\ntwo lines"
+      ],
+      "identityOutput": "WEBVTT\nKind: captions\nLanguage: en\n\nSTYLE\n::cue { color: white }\n\nNOTE a comment\n\n1\n00:00:01.000 --> 00:00:02.500 line:0\n<v Roger>Previously on <b>Show</b>\n\n00:00:03.000 --> 00:00:05.000\n<c.yellow>Coloured</c> karaoke <00:00:04.000>now\n\nintro\n00:00:05.500 --> 00:00:07.000 align:start\nUpper\ntwo lines\n",
+      "translations": {
+        "0": "Anteriormente en ⟦1⟧Show",
+        "1": "Coloreado⟦1⟧ karaoke ⟦2⟧ahora",
+        "2": "Arriba\ndos líneas"
+      },
+      "output": "WEBVTT\nKind: captions\nLanguage: en\n\nSTYLE\n::cue { color: white }\n\nNOTE a comment\n\n1\n00:00:01.000 --> 00:00:02.500 line:0\n<v Roger>Anteriormente en <b>Show</b>\n\n00:00:03.000 --> 00:00:05.000\n<c.yellow>Coloreado</c> karaoke <00:00:04.000>ahora\n\nintro\n00:00:05.500 --> 00:00:07.000 align:start\nArriba\ndos líneas\n"
+    },
+    {
+      "name": "ass-basic",
+      "format": "ass",
+      "input": "[Script Info]\n; comment\nTitle: Sample\nScriptType: v4.00+\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, Alignment\nStyle: Default,Arial,20,&H00FFFFFF,2\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:03.50,Default,,0,0,0,,Hello, world!\\NSecond line\nComment: 0,0:00:02.00,0:00:03.00,Default,,0,0,0,,ignored\nDialogue: 0,0:00:04.00,0:00:05.00,Sign,,0,0,0,,{\\an8\\fs40}Top {\\i1}sign{\\i0}\nDialogue: 0,0:00:08.00,0:00:09.00,Default,,0,0,0,,{\\p1}m 0 0 l 100 0 100 100{\\p0}\nDialogue: 0,0:01:10.05,0:01:11.5,Default,,0,0,0,,  Spaces\n",
+      "cues": [
+        "Hello, world!\\NSecond line",
+        "{\\an8\\fs40}Top {\\i1}sign{\\i0}",
+        "{\\p1}m 0 0 l 100 0 100 100{\\p0}",
+        "  Spaces"
+      ],
+      "segments": [
+        "Hello, world!\nSecond line",
+        "Top ⟦1⟧sign",
+        "",
+        "Spaces"
+      ],
+      "identityOutput": "[Script Info]\n; comment\nTitle: Sample\nScriptType: v4.00+\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, Alignment\nStyle: Default,Arial,20,&H00FFFFFF,2\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:03.50,Default,,0,0,0,,Hello, world!\\NSecond line\nComment: 0,0:00:02.00,0:00:03.00,Default,,0,0,0,,ignored\nDialogue: 0,0:00:04.00,0:00:05.00,Sign,,0,0,0,,{\\an8\\fs40}Top {\\i1}sign{\\i0}\nDialogue: 0,0:00:08.00,0:00:09.00,Default,,0,0,0,,{\\p1}m 0 0 l 100 0 100 100{\\p0}\nDialogue: 0,0:01:10.05,0:01:11.5,Default,,0,0,0,,  Spaces\n",
+      "translations": {
+        "0": "Bonjour, le monde !\nDeuxième ligne",
+        "1": "Panneau ⟦1⟧haut"
+      },
+      "output": "[Script Info]\n; comment\nTitle: Sample\nScriptType: v4.00+\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, Alignment\nStyle: Default,Arial,20,&H00FFFFFF,2\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:03.50,Default,,0,0,0,,Bonjour, le monde !\\NDeuxième ligne\nComment: 0,0:00:02.00,0:00:03.00,Default,,0,0,0,,ignored\nDialogue: 0,0:00:04.00,0:00:05.00,Sign,,0,0,0,,{\\an8\\fs40}Panneau {\\i1}haut{\\i0}\nDialogue: 0,0:00:08.00,0:00:09.00,Default,,0,0,0,,{\\p1}m 0 0 l 100 0 100 100{\\p0}\nDialogue: 0,0:01:10.05,0:01:11.5,Default,,0,0,0,,  Spaces\n"
+    },
+    {
+      "name": "ssa-basic",
+      "format": "ass",
+      "input": "[Script Info]\nScriptType: v4.00\n\n[Events]\nFormat: Marked, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: Marked=0,0:00:01.00,0:00:02.00,Default,,0000,0000,0000,,{\\a6}SSA top, with comma\n",
+      "cues": [
+        "{\\a6}SSA top, with comma"
+      ],
+      "segments": [
+        "SSA top, with comma"
+      ],
+      "identityOutput": "[Script Info]\nScriptType: v4.00\n\n[Events]\nFormat: Marked, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: Marked=0,0:00:01.00,0:00:02.00,Default,,0000,0000,0000,,{\\a6}SSA top, with comma\n",
+      "translations": {
+        "0": "Panneau du haut, avec virgule"
+      },
+      "output": "[Script Info]\nScriptType: v4.00\n\n[Events]\nFormat: Marked, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: Marked=0,0:00:01.00,0:00:02.00,Default,,0000,0000,0000,,{\\a6}Panneau du haut, avec virgule\n"
+    },
+    {
+      "name": "ass-short-format",
+      "format": "ass",
+      "input": "[Events]\r\nFormat: Start, End, Text\r\nDialogue: 0:00:01.00,0:00:02.00,First, with comma\r\n",
+      "cues": [
+        "First, with comma"
+      ],
+      "segments": [
+        "First, with comma"
+      ],
+      "identityOutput": "[Events]\nFormat: Start, End, Text\nDialogue: 0:00:01.00,0:00:02.00,First, with comma\n",
+      "translations": {
+        "0": "Primero, con coma"
+      },
+      "output": "[Events]\nFormat: Start, End, Text\nDialogue: 0:00:01.00,0:00:02.00,Primero, con coma\n"
+    }
+  ]
+}

@@ -188,6 +188,7 @@ struct PlayerControls: View {
                     Button("Sleep timer", systemImage: "moon.zzz") { model.open(.sleepTimer) }
                     Button("Subtitle style", systemImage: "textformat") { model.open(.subtitleStyle) }
                     Button("Online subtitles", systemImage: "magnifyingglass") { model.open(.onlineSubtitles) }
+                    Button("Translate subtitles", systemImage: "character.bubble") { model.open(.translateSubtitles) }
                     Button("Player settings", systemImage: "gearshape") { model.open(.settings) }
                 } label: {
                     PlayerIconFace(systemImage: "ellipsis", plain: true)

@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.components.DropdownMenuItem
 import eu.kanade.presentation.components.MenuIcon
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.source.model.Page
@@ -67,9 +68,13 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import sh.calvin.reorderable.rememberScroller
 import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.components.ListGroupHeader
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.theme.GroupedSectionHeader
+import tachiyomi.presentation.core.theme.IosDefaults
+import tachiyomi.presentation.core.theme.card
+import tachiyomi.presentation.core.theme.groupedRowShape
+import tachiyomi.presentation.core.theme.separator
 
 @Composable
 fun DownloadQueueList(
@@ -166,10 +171,10 @@ fun DownloadQueueList(
                 }
             }
             if (!isSectionDragging) {
-                items(
+                itemsIndexed(
                     items = section.downloads,
-                    key = { it.key },
-                ) { download ->
+                    key = { _, download -> download.key },
+                ) { position, download ->
                     ReorderableItem(
                         state = reorderableState,
                         key = download.key,
@@ -178,6 +183,8 @@ fun DownloadQueueList(
                         DownloadQueueItem(
                             download = download,
                             isDragging = isDragging,
+                            position = position,
+                            count = section.downloads.size,
                             modifier = if (isDragging || download.key == lastDraggedKey) {
                                 Modifier.keepInSection(
                                     lazyListState = lazyListState,
@@ -295,8 +302,8 @@ private fun ReorderableCollectionItemScope.DownloadQueueHeader(
             modifier = Modifier.padding(end = MaterialTheme.padding.small),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ListGroupHeader(
-                text = "${section.name} (${section.downloads.size})",
+            GroupedSectionHeader(
+                title = "${section.name} (${section.downloads.size})",
                 modifier = Modifier.weight(1f),
             )
             DragHandle(onDragStarted = onDragStarted, onDragStopped = onDragStopped)
@@ -308,6 +315,8 @@ private fun ReorderableCollectionItemScope.DownloadQueueHeader(
 private fun ReorderableCollectionItemScope.DownloadQueueItem(
     download: Download,
     isDragging: Boolean,
+    position: Int,
+    count: Int,
     canMoveToTop: Boolean,
     canMoveToBottom: Boolean,
     onDragStarted: () -> Unit,
@@ -321,11 +330,20 @@ private fun ReorderableCollectionItemScope.DownloadQueueItem(
     val progress by remember(download) { download.pagesProgressFlow() }.collectAsState(null)
     val animatedProgress by animateFloatAsState(progress?.fraction ?: 0f, label = "progress")
 
+    // One iOS inset-grouped card per source: rounded at its first and last row, a hairline between rows.
     Surface(
-        modifier = modifier,
-        color = listItemContainerColor(isDragging),
+        modifier = modifier.padding(horizontal = IosDefaults.SectionInset),
+        shape = groupedRowShape(position, count),
+        color = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.card,
         shadowElevation = listItemElevation(isDragging),
     ) {
+        if (position > 0 && !isDragging) {
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 16.dp),
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.separator,
+            )
+        }
         Row(
             modifier = Modifier.padding(
                 start = MaterialTheme.padding.small,

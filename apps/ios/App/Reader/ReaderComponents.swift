@@ -310,33 +310,105 @@ struct ReaderControlIcon: View {
     }
 }
 
-/// An icon with a caption under it, for the bottom bar's mode and settings buttons.
+/// How much of the bottom row's captions fit: capsules with a caption beside the icon, a small
+/// caption under each icon, or icons only (a last resort).
+enum ReaderBarTier { case labels, captions, icons }
+
+/// An icon with its caption, for the bottom bar's buttons. The caption is always one line and
+/// never hyphenated; VoiceOver and the large content viewer name every tier.
 struct ReaderControlLabel: View {
     let systemImage: String
     let title: String
+    var caption: String?
+    var highlighted = false
+    var tier = ReaderBarTier.labels
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.palette) private var palette
 
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: systemImage).font(.system(size: 16, weight: .semibold))
-            // The bar has no room for the caption at accessibility sizes; the large content
-            // viewer and VoiceOver still name it.
-            if !dynamicTypeSize.isAccessibilitySize {
-                Text(title).font(.subheadline.weight(.medium))
+        Group {
+            if tier == .icons || dynamicTypeSize.isAccessibilitySize {
+                ReaderControlIcon(systemImage: systemImage, highlighted: highlighted)
+            } else if tier == .captions {
+                VStack(spacing: 3) {
+                    Image(systemName: systemImage)
+                        .font(.system(size: 18, weight: .semibold))
+                        .frame(width: 44, height: 28)
+                        .background(.white.opacity(0.14), in: Capsule())
+                    Text(caption ?? title).font(.caption2.weight(.medium)).lineLimit(1).fixedSize()
+                }
+                .foregroundStyle(highlighted ? palette.primary : .white)
+                .contentShape(.hoverEffect, Rectangle())
+                .hoverEffect(.highlight)
+            } else {
+                HStack(spacing: 8) {
+                    Image(systemName: systemImage).font(.system(size: 16, weight: .semibold))
+                    Text(title).font(.subheadline.weight(.medium)).lineLimit(1).fixedSize()
+                }
+                .foregroundStyle(highlighted ? palette.primary : .white)
+                .padding(.horizontal, 14)
+                .frame(height: 40)
+                .background(.white.opacity(0.14), in: Capsule())
+                .contentShape(.hoverEffect, Capsule())
+                .hoverEffect(.highlight)
             }
         }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
-        .background(.white.opacity(0.14), in: Capsule())
-        .contentShape(.hoverEffect, Capsule())
-        .hoverEffect(.highlight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityShowsLargeContentViewer {
             Label(title, systemImage: systemImage)
         }
+    }
+}
+
+/// The Translate button's bounds, so the one-time tip can point at it.
+struct ReaderTipAnchorKey: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
+    }
+}
+
+/// The one-time callout under or over the Translate button, in the reader's glass.
+struct ReaderBarTip: View {
+    let anchor: CGRect
+    let size: CGSize
+    let customise: () -> Void
+    let dismiss: () -> Void
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let width = min(300, size.width - 32)
+        let left = min(max(anchor.midX - width / 2, 16), size.width - width - 16)
+        let above = anchor.minY > 220
+        VStack(alignment: .leading, spacing: 10) {
+            Text("New: translate pages here. You can remove it or change these buttons in Reader settings \u{203A} Interface.")
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button("Customise", action: customise).buttonStyle(.bordered)
+                Spacer()
+                Button("Got it", action: dismiss).buttonStyle(.borderedProminent)
+            }
+            .controlSize(.small)
+        }
+        .foregroundStyle(.white)
+        .padding(14)
+        .frame(width: width, alignment: .leading)
+        .background { ReaderGlass(shape: RoundedRectangle(cornerRadius: 18, style: .continuous), tint: 0.6) }
+        .overlay(alignment: above ? .bottomLeading : .topLeading) {
+            Image(systemName: above ? "arrowtriangle.down.fill" : "arrowtriangle.up.fill")
+                .font(.system(size: 14)).foregroundStyle(Color(white: 0.12))
+                .offset(x: min(max(anchor.midX - left - 7, 18), width - 32), y: above ? 12 : -12)
+        }
+        .padding(.leading, left)
+        .padding(above ? .bottom : .top, above ? size.height - anchor.minY + 12 : anchor.maxY + 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: above ? .bottomLeading : .topLeading)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("reader.barTip")
     }
 }
 

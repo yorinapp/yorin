@@ -14,7 +14,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
+import eu.kanade.presentation.components.AppBarTitle
 import eu.kanade.presentation.components.SearchToolbar
+import mihon.feature.updateerrors.updateErrorsActionTitle
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Add
 import mihon.icons.materialsymbols.rounded.Autorenew
@@ -25,10 +27,10 @@ import mihon.icons.materialsymbols.rounded.RocketLaunch
 import mihon.icons.materialsymbols.rounded.SelectAll
 import mihon.icons.materialsymbols.rounded.Sync
 import mihon.icons.materialsymbols.rounded.Tune
+import mihon.icons.materialsymbols.roundedfilled.Warning
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.Pill
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.theme.active
 
 @Composable
 fun LibraryToolbar(
@@ -45,6 +47,8 @@ fun LibraryToolbar(
     onClickOpenRandomManga: () -> Unit,
     onClickSurpriseMe: () -> Unit,
     onClickTrackLibrary: () -> Unit,
+    updateErrors: Int,
+    onClickUpdateErrors: () -> Unit,
     searchQuery: String?,
     onSearchQueryChange: (String?) -> Unit,
     scrollBehavior: TopAppBarScrollBehavior?,
@@ -68,6 +72,8 @@ fun LibraryToolbar(
         onClickOpenRandomManga = onClickOpenRandomManga,
         onClickSurpriseMe = onClickSurpriseMe,
         onClickTrackLibrary = onClickTrackLibrary,
+        updateErrors = updateErrors,
+        onClickUpdateErrors = onClickUpdateErrors,
         scrollBehavior = scrollBehavior,
         leagueAction = leagueAction,
     )
@@ -85,6 +91,8 @@ private fun LibraryRegularToolbar(
     onClickOpenRandomManga: () -> Unit,
     onClickSurpriseMe: () -> Unit,
     onClickTrackLibrary: () -> Unit,
+    updateErrors: Int,
+    onClickUpdateErrors: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior?,
     leagueAction: @Composable () -> Unit,
 ) {
@@ -112,13 +120,13 @@ private fun LibraryRegularToolbar(
         placeholderText = stringResource(MR.strings.search_library_hint),
         actions = {
             leagueAction()
-            val filterTint = if (hasFilters) MaterialTheme.colorScheme.active else null
             AppBarActions(
                 listOf(
                     AppBar.Action(
                         title = stringResource(MR.strings.action_filter),
                         icon = MaterialSymbols.Rounded.Tune,
-                        iconTint = filterTint,
+                        // The accent like the other bar buttons; a dot says a filter is on.
+                        badge = hasFilters,
                         onClick = onClickFilter,
                     ),
                     AppBar.OverflowAction(
@@ -130,6 +138,11 @@ private fun LibraryRegularToolbar(
                         title = stringResource(MR.strings.action_update_category),
                         icon = MaterialSymbols.Rounded.Sync,
                         onClick = onClickRefresh,
+                    ),
+                    AppBar.OverflowAction(
+                        title = updateErrorsActionTitle(updateErrors),
+                        icon = MaterialSymbols.RoundedFilled.Warning,
+                        onClick = onClickUpdateErrors,
                     ),
                     AppBar.OverflowAction(
                         title = stringResource(MR.strings.action_open_random_manga),
@@ -163,7 +176,10 @@ private fun LibrarySelectionToolbar(
     onClickAddToQueue: () -> Unit,
 ) {
     AppBar(
-        titleContent = { Text(text = "$selectedCount") },
+        startTitle = true,
+        titleContent = {
+            AppBarTitle(stringResource(MR.strings.media_selection_count, selectedCount), centered = false)
+        },
         actions = {
             AppBarActions(
                 listOf(

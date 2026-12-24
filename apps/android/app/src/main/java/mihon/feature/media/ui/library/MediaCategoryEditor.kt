@@ -1,5 +1,6 @@
 package mihon.feature.media.ui.library
 
+import shiori.domain.library.MediaCategorySection
 import shiori.domain.media.model.MediaCategory
 import shiori.domain.media.repository.MediaCategoryRepository
 
@@ -8,12 +9,16 @@ class MediaCategoryEditor(private val repository: MediaCategoryRepository) {
 
     enum class Result { OK, BLANK, EXISTS }
 
-    suspend fun create(name: String): Result {
+    /** Creates a category in [section]'s library, or one shared by both libraries when it is null. */
+    suspend fun create(name: String, section: MediaCategorySection? = null): Result {
         val trimmed = name.trim()
         val check = validate(trimmed, repository.getAll(), except = null)
-        if (check == Result.OK) repository.insert(trimmed, 0)
+        if (check == Result.OK) repository.insert(trimmed, 0, section?.value)
         return check
     }
+
+    /** Moves a category to one library, or shows it in both (null). */
+    suspend fun setSection(id: Long, section: MediaCategorySection?) = repository.setSection(id, section?.value)
 
     suspend fun rename(id: Long, name: String): Result {
         val trimmed = name.trim()

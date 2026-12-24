@@ -36,6 +36,8 @@ import kotlinx.serialization.protobuf.ProtoBuf
 import logcat.LogPriority
 import mihon.feature.jssources.JsExtensionManager
 import mihon.feature.media.cloudstream.CloudStreamCompanion
+import mihon.feature.translation.TranslationPreferences
+import mihon.feature.translation.TranslationSettingsBackup
 import okio.buffer
 import okio.gzip
 import okio.sink
@@ -71,6 +73,7 @@ class BackupCreator(
     private val queueBackupCreator: QueueBackupCreator,
     private val jsExtensionManager: JsExtensionManager,
     private val cloudStreamCompanion: CloudStreamCompanion,
+    private val translationPreferences: TranslationPreferences,
 ) {
     @AssistedFactory
     fun interface Factory {
@@ -144,6 +147,7 @@ class BackupCreator(
                             if (options.media) animeBackupCreator.fillMetadata(this, animeSourceIds, options)
                             novelBackupCreator.fillMetadata(this, novelSourceIds, options)
                             addMangaRepos(this, options)
+                            addTranslationSettings(this, options)
                         },
                     )
                     if (writer.isEmpty) {
@@ -212,6 +216,17 @@ class BackupCreator(
             appId = AnimeBackupCreator.APP_ID,
         )
         metadata.shioriExtras = extras.copy(mangaRepos = repos)
+    }
+
+    /** `translation.*` settings in `ShioriExtras.settings`; API keys never. */
+    private fun addTranslationSettings(metadata: Backup, options: BackupOptions) {
+        if (!options.appSettings) return
+        val settings = TranslationSettingsBackup(translationPreferences).toSettings()
+        val extras = metadata.shioriExtras ?: ShioriExtras(
+            formatVersion = MediaBackupFields.EXTRAS_CURRENT_FORMAT_VERSION,
+            appId = AnimeBackupCreator.APP_ID,
+        )
+        metadata.shioriExtras = extras.copy(settings = extras.settings + settings)
     }
 
     private suspend fun backupSourcePreferences(options: BackupOptions): List<BackupSourcePreferences> {

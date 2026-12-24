@@ -2,19 +2,17 @@ import Foundation
 import Observation
 import WebKit
 
-/// What the Novels screens remember about a source on this device: whether its site last asked for a check, and
-/// whether it is hidden from Browse. Kept in UserDefaults, per source ID.
+/// What the Novels screens remember about a source on this device: whether its site last asked for a check. Kept in
+/// UserDefaults, per source ID. (Pinned and hidden novel sources are `AppPreferences`' shared sets.)
 @MainActor
 @Observable
 final class NovelSourceState {
     static let shared = NovelSourceState()
 
     private static let checkKey = "novels.sourceChecks"
-    private static let hiddenKey = "novels.hiddenSources"
 
     /// Source ID to the address of the check page the site last sent.
     private(set) var checks: [Int64: URL]
-    private(set) var hidden: Set<Int64>
 
     private init() {
         let stored = UserDefaults.standard.dictionary(forKey: Self.checkKey) as? [String: String] ?? [:]
@@ -22,7 +20,6 @@ final class NovelSourceState {
             guard let id = Int64(key), let url = URL(string: value) else { return nil }
             return (id, url)
         })
-        hidden = Set((UserDefaults.standard.array(forKey: Self.hiddenKey) as? [NSNumber] ?? []).map(\.int64Value))
     }
 
     func needsCheck(_ sourceID: Int64) -> URL? {
@@ -37,19 +34,6 @@ final class NovelSourceState {
             Dictionary(uniqueKeysWithValues: checks.map { (String($0.key), $0.value.absoluteString) }),
             forKey: Self.checkKey
         )
-    }
-
-    func isShownInBrowse(_ sourceID: Int64) -> Bool {
-        !hidden.contains(sourceID)
-    }
-
-    func setShownInBrowse(_ shown: Bool, sourceID: Int64) {
-        if shown {
-            hidden.remove(sourceID)
-        } else {
-            hidden.insert(sourceID)
-        }
-        UserDefaults.standard.set(hidden.map { NSNumber(value: $0) }, forKey: Self.hiddenKey)
     }
 
     /// Removes the cookies the site (and its subdomains) set in the web views.

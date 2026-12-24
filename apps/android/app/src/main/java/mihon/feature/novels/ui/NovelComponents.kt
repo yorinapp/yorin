@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import coil3.compose.AsyncImage
+import eu.kanade.presentation.library.components.PinnedBadge
 import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import kotlinx.coroutines.delay
@@ -184,6 +185,7 @@ fun NovelPosterCell(
     onLongClick: (() -> Unit)? = null,
     selected: Boolean = false,
     catalog: CatalogCover = CatalogCover.Off,
+    pinned: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
     val shape = RoundedCornerShape(8.dp)
@@ -214,6 +216,9 @@ fun NovelPosterCell(
                 ),
         ) {
             NovelCover(cover, title, Modifier.fillMaxSize(), catalog)
+            if (pinned) {
+                BadgeGroup(modifier = Modifier.padding(5.dp).align(Alignment.TopStart)) { PinnedBadge(true) }
+            }
             if (badge != null) {
                 BadgeGroup(
                     modifier = Modifier

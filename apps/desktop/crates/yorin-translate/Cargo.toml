@@ -1,0 +1,14 @@
+[package]
+name = "yorin-translate"
+description = "Yorin's translation engine, pure part: segments and placeholders, subtitle files, batches, the LLM prompt and reply, Google free and provider requests, cache keys, book and manga layout (contracts/fixtures/translation)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+sha2 = "0.10"
+
+[lints]
+workspace = true

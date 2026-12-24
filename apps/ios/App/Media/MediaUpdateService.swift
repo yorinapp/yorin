@@ -1,4 +1,5 @@
 import Foundation
+import MangaCore
 import MangaData
 import MediaRuntime
 import Observation
@@ -69,7 +70,8 @@ final class MediaUpdateService {
     static let lastRunKey = "media_update_last_run"
 
     private(set) var isRunning = false
-    private(set) var failures: [String] = []
+    /// The titles the last run could not refresh, for the "Update errors" screen.
+    private(set) var failures: [UpdateFailure] = []
     @ObservationIgnored let defaults: UserDefaults
     @ObservationIgnored private var running: Task<[UpdatedMedia], Never>?
 
@@ -100,12 +102,19 @@ final class MediaUpdateService {
             return await running.value
         }
         let fetch = fetcher ?? Self.liveFetcher(app: app)
+        let kinds: Set<UpdateFailureKind> = [.media]
+        app.updateErrors.starting(kinds)
         let task = Task { await self.run(database: app.database, fetch: fetch) }
         running = task
         isRunning = true
         let results = await task.value
         running = nil
         isRunning = false
+        app.updateErrors.finished(kinds, failures: failures.map { failure in
+            var named = failure
+            named.sourceName = app.media.sourceName(id: failure.sourceID)
+            return named
+        })
         defaults.set(Date().timeIntervalSince1970, forKey: Self.lastRunKey)
         if !results.isEmpty {
             MediaModeStore.shared.libraryChanged()
@@ -159,36 +168,62 @@ final class MediaUpdateService {
         for media in titles {
             guard !Task.isCancelled, let id = media.id else { continue }
             do {
-                guard let fetched = try await fetch(media), !fetched.1.isEmpty else { continue }
-                let (detail, list) = fetched
-                let now = Millis.now
-                let target = MediaTarget(
-                    sourceID: media.sourceID,
-                    url: media.url,
+                if let updated = try await refresh(media, id: id, database: database, fetch: fetch) {
+                    results.append(updated)
+                }
+            } catch {
+                failures.append(UpdateFailure(
+                    kind: .media,
+                    titleID: id,
                     title: media.title,
                     coverURL: media.thumbnailURL,
-                    kind: media.kind
-                )
-                let stored = try await MediaUpdateStore.store(
-                    detail,
-                    episodes: list,
-                    target: target,
-                    database: database,
-                    now: now
-                )
-                guard stored.added > 0 else { continue }
-                let episodes = try await database.episodes(mediaID: id)
-                results.append(UpdatedMedia(
-                    mediaID: id,
-                    title: stored.media.title,
-                    coverURL: stored.media.thumbnailURL,
-                    episodes: MediaUpdateDiff.added(episodes, fetchedAt: now),
-                    kind: stored.media.kind
+                    sourceID: media.sourceID,
+                    sourceName: "",
+                    error: error
                 ))
-            } catch {
-                failures.append("\(media.title): \(error.localizedDescription)")
             }
         }
         return results
+    }
+
+    /// One title's refresh: its episodes stored, and what is new (nil when the source has nothing or nothing changed).
+    private func refresh(
+        _ media: MediaRecord,
+        id: Int64,
+        database: AppDatabase,
+        fetch: Fetcher
+    ) async throws -> UpdatedMedia? {
+        guard let fetched = try await fetch(media), !fetched.1.isEmpty else { return nil }
+        let (detail, list) = fetched
+        let now = Millis.now
+        let target = MediaTarget(
+            sourceID: media.sourceID,
+            url: media.url,
+            title: media.title,
+            coverURL: media.thumbnailURL,
+            kind: media.kind
+        )
+        let stored = try await MediaUpdateStore.store(
+            detail,
+            episodes: list,
+            target: target,
+            database: database,
+            now: now
+        )
+        guard stored.added > 0 else { return nil }
+        let episodes = try await database.episodes(mediaID: id)
+        return UpdatedMedia(
+            mediaID: id,
+            title: stored.media.title,
+            coverURL: stored.media.thumbnailURL,
+            episodes: MediaUpdateDiff.added(episodes, fetchedAt: now),
+            kind: stored.media.kind
+        )
+    }
+
+    /// The "Update errors" screen's Retry: one title, with the live source; throws what went wrong.
+    func refreshOne(_ media: MediaRecord, app: AppModel) async throws {
+        guard let id = media.id else { return }
+        _ = try await refresh(media, id: id, database: app.database, fetch: Self.liveFetcher(app: app))
     }
 }

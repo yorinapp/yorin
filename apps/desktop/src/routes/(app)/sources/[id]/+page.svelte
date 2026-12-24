@@ -28,9 +28,17 @@
   type Mode = 'popular' | 'latest' | 'search';
   const sourceId = $derived(page.params.id ?? '');
   let source = $state<SourceInfo | null>(null);
-  let mode = $state<Mode>(page.url.searchParams.get('list') === 'latest' ? 'latest' : 'popular');
-  let query = $state('');
-  let committed = $state('');
+  let mode = $state<Mode>(
+    page.url.searchParams.get('q')
+      ? 'search'
+      : page.url.searchParams.get('list') === 'latest'
+        ? 'latest'
+        : 'popular',
+  );
+  // `?q=` comes from a global search's "See all" for this source.
+  const initialQuery = page.url.searchParams.get('q') ?? '';
+  let query = $state(initialQuery);
+  let committed = $state(initialQuery);
   let defaults = $state<FilterList>([]);
   let filters = $state<FilterList>([]);
   let filterOpen = $state(false);

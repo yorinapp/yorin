@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { aboutSize, downloadTotal, engineStatusLabel, parsePort, statusLine } from './format';
+import {
+  aboutSize,
+  downloadTotal,
+  engineStatusLabel,
+  otherTitlesAllOn,
+  otherTitlesExtensions,
+  parsePort,
+  statusLine,
+} from './format';
+import { sampleRepos } from './mock';
 import { createMockYorinServerApi } from './mock';
 
 const MB = 1_048_576;
@@ -41,5 +50,23 @@ describe('status words', () => {
     );
     expect(statusLine(await createMockYorinServerApi('failed').status())).toBe('Stopped');
     expect(running.engines.map(engineStatusLabel)).toEqual(['Off', 'Running']);
+  });
+});
+
+describe('use for other titles', () => {
+  it('lists the installed CloudStream extensions that report the setting', () => {
+    const list = otherTitlesExtensions(sampleRepos(true));
+    expect(list.map((e) => e.id)).toEqual(['ExampleProvider', 'ExampleShows', 'ExampleAnime']);
+    expect(otherTitlesAllOn(list)).toBe(false);
+    expect(otherTitlesAllOn(list.filter((e) => e.useForOtherTitles))).toBe(true);
+    expect(otherTitlesAllOn([])).toBe(false);
+  });
+
+  it('is hidden for an engine that does not report it', () => {
+    const repos = sampleRepos(true).map((r) => ({
+      ...r,
+      extensions: r.extensions.map((e) => ({ ...e, useForOtherTitles: undefined })),
+    }));
+    expect(otherTitlesExtensions(repos)).toEqual([]);
   });
 });

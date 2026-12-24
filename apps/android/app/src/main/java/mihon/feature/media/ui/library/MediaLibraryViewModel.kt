@@ -22,6 +22,7 @@ import mihon.feature.media.seasons.AnimeSeasonsStore
 import mihon.feature.media.tracking.MediaTrackingManager
 import mihon.feature.media.ui.MediaMode
 import mihon.feature.media.ui.MediaPreferences
+import shiori.domain.library.MediaCategorySection
 import shiori.domain.media.model.Media
 import shiori.domain.media.model.MediaCategory
 import shiori.domain.media.model.MediaKind
@@ -68,15 +69,16 @@ class MediaLibraryViewModel(
                 refreshes,
                 tracking.revision,
                 preferences.libraryDisplay(MediaMode.ANIME).groupSeasons.changes(),
-            ) { favorites, _, _, group -> favorites to group }
-                .collect { (favorites, group) -> load(favorites, group) }
+                mediaRepository.getPinsAsFlow(),
+            ) { favorites, _, _, group, pins -> Triple(favorites, group, pins) }
+                .collect { (favorites, group, pins) -> load(favorites, group, pins) }
         }
     }
 
     /** Re-reads progress, which the player writes without touching the favourites query. */
     fun refresh() = refreshes.update { it + 1 }
 
-    private suspend fun load(favorites: List<Media>, groupSeasons: Boolean) {
+    private suspend fun load(favorites: List<Media>, groupSeasons: Boolean, pins: Map<Long, Long>) {
         val ids = favorites.map { it.id }
         val episodes = episodeRepository.getByMediaIds(ids)
         val history = episodeRepository.getHistoryByMediaIds(ids)
@@ -89,7 +91,7 @@ class MediaLibraryViewModel(
                 episodes = episodes[media.id].orEmpty(),
                 history = history[media.id].orEmpty(),
                 categoryIds = assigned[media.id].orEmpty().map { it.id },
-            ).copy(trackBadge = badges[media.id])
+            ).copy(trackBadge = badges[media.id], pinnedAt = pins[media.id] ?: 0)
         }
         _state.value = State(
             loading = false,
@@ -145,11 +147,22 @@ class MediaLibraryViewModel(
         }
     }
 
-    fun addCategory(name: String) {
+    /** A new category in [section]'s library. */
+    fun addCategory(name: String, section: MediaCategorySection?) {
         viewModelScope.launch {
-            editor.create(name)
+            editor.create(name, section)
             refresh()
         }
+    }
+
+    /** Pins [mediaIds] (every season of a franchise card), or unpins them when all of them are pinned. */
+    fun togglePin(mediaIds: Collection<Long>) {
+        val byId = _state.value.ungrouped.associateBy { it.media.id }
+        val entries = _state.value.entries.filter { it.media.id in mediaIds }
+        val ids = entries.flatMap { it.groupedIds.ifEmpty { listOf(it.media.id) } }.filter { it in byId }
+        if (ids.isEmpty()) return
+        val unpin = entries.all { it.pinnedAt > 0 }
+        viewModelScope.launch { mediaRepository.setPinned(ids, if (unpin) 0 else System.currentTimeMillis()) }
     }
 
     fun removeFromLibrary(mediaIds: Collection<Long>) {

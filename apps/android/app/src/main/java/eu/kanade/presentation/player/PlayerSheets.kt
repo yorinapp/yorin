@@ -80,12 +80,14 @@ import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Folder
 import mihon.icons.materialsymbols.rounded.GraphicEq
 import mihon.icons.materialsymbols.rounded.Search
+import mihon.icons.materialsymbols.rounded.Translate
 import mihon.icons.materialsymbols.roundedfilled.CheckCircle
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.LocalIsTv
 import tachiyomi.presentation.core.util.collectAsState
+import yorin.core.translation.TranslationConfig
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -109,6 +111,10 @@ class PlayerSheetActions(
     val setAllSubtitleLanguages: (Boolean) -> Unit = {},
     /** Opens the system file picker for a subtitle file. */
     val loadSubtitleFile: () -> Unit = {},
+    /** Translates subtitle track `index` with the config; null when this player has no translation. */
+    val translateSubtitle: ((Int, TranslationConfig) -> Unit)? = null,
+    val cancelTranslation: () -> Unit = {},
+    val retryTranslation: (TranslationConfig?) -> Unit = {},
     val playEpisode: (PlayerEpisode) -> Unit,
     val switchSource: (String) -> Unit = {},
     val setSleepMinutes: (Int) -> Unit,
@@ -173,6 +179,7 @@ fun PlayerSheetContent(
                 PlayerSheet.SOURCES -> sourceItems(state, picker, actions, tv)
                 PlayerSheet.AUDIO_SUBS -> audioSubItems(state, actions)
                 PlayerSheet.SUBTITLE_STYLE -> item { SubtitleStyleEditor(preferences, Modifier.padding(top = 8.dp)) }
+                PlayerSheet.TRANSLATE -> item { TranslateSheet(state, actions) }
                 PlayerSheet.EPISODES -> episodePanelItems(
                     episodePanel,
                     state.episodes,
@@ -194,6 +201,7 @@ private fun sheetTitle(sheet: PlayerSheet): String = stringResource(
         PlayerSheet.SPEED -> MR.strings.player_speed
         PlayerSheet.AUDIO_SUBS -> MR.strings.player_audio_subs
         PlayerSheet.SUBTITLE_STYLE -> MR.strings.player_subtitle_style
+        PlayerSheet.TRANSLATE -> MR.strings.translation_translate_subtitles
         PlayerSheet.QUALITY -> MR.strings.player_quality
         PlayerSheet.SOURCES -> MR.strings.player_sources
         PlayerSheet.EPISODES -> MR.strings.player_episodes
@@ -223,7 +231,7 @@ private fun LazyListScope.note(text: @Composable () -> String) = item {
 
 /** iOS `PlayerChoiceRow`: a rounded row, brighter and checked when it is the current choice. */
 @Composable
-private fun CheckRow(
+internal fun CheckRow(
     title: String,
     selected: Boolean,
     subtitle: String? = null,
@@ -784,6 +792,16 @@ private fun LazyListScope.subtitleItems(state: PlayerState, actions: PlayerSheet
             subtitle = stringResource(MR.strings.player_load_subtitle_file_hint),
             onClick = actions.loadSubtitleFile,
         )
+    }
+
+    if (actions.translateSubtitle != null) {
+        item {
+            PanelButton(
+                stringResource(MR.strings.translation_translate_dots),
+                MaterialSymbols.Rounded.Translate,
+                onClick = { actions.open(PlayerSheet.TRANSLATE) },
+            )
+        }
     }
 
     if (state.selectedSubtitle >= 0) {

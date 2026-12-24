@@ -80,6 +80,7 @@ export const tauriMediaApi: MediaApi = {
   refresh: (id) => commands.mediaRefresh(id),
   episodes: (id) => cast(commands.mediaEpisodes(id)),
   similar: (id) => cast(commands.mediaSimilar(id)),
+  setPinned: async (ids, pinned) => void (await commands.librarySetPinned('media', ids, pinned)),
   setFavorite: (id, favorite, categoryIds) => done(commands.mediaSetFavorite(id, favorite, categoryIds)),
   setEpisodesSeen: (ids, seen) => done(commands.mediaSetSeen(ids, seen)),
   markPreviousSeen: (episodeId) => done(commands.mediaMarkPreviousSeen(episodeId)),

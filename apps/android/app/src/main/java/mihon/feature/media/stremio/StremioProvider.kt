@@ -99,8 +99,9 @@ class StremioProvider(
         requests.map { (addon, ref) ->
             async {
                 try {
-                    val streams = withTimeoutOrNull(laneTimeoutMs(addon)) { client.streams(addon.url, ref.type, ref.id) }
-                        ?: throw IOException("${addon.name} took too long")
+                    val streams =
+                        withTimeoutOrNull(laneTimeoutMs(addon)) { client.streams(addon.url, ref.type, ref.id) }
+                            ?: throw IOException("${addon.name} took too long")
                     addons.record(addon, null)
                     StremioStreams.offer(addon.name, streams)
                 } catch (e: CancellationException) {

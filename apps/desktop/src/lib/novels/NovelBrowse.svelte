@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import { covers } from './covers.svelte';
   import { passCheck } from './challenge';
   import { untrack } from 'svelte';
@@ -30,8 +31,10 @@
   let source = $state<NovelSource | null>(null);
   let defs = $state<Record<string, NovelFilterDef>>({});
   let tab = $state<Tab>('popular');
-  let query = $state('');
-  let submitted = $state('');
+  // `?q=` comes from a global search's "See all" for this source.
+  const initial = page.url.searchParams.get('q') ?? '';
+  let query = $state(initial);
+  let submitted = $state(initial);
   let filters = $state<NovelFilterValues>({});
   let filterOpen = $state(false);
   let settingsOpen = $state(false);

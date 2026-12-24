@@ -10,6 +10,7 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.JsonObject
+import shiori.domain.library.LibraryPins
 import tachiyomi.data.Database
 import tachiyomi.domain.backup.model.RestoredHistory
 import tachiyomi.domain.backup.model.RestoredManga
@@ -51,6 +52,11 @@ class RestoreRepositoryImpl(
         } else {
             updateManga(mergeManga(entry.manga, dbManga))
         }
+
+        // The later of the device's pin and the backup's (`setPin` skips a manga out of the library).
+        val localPin = if (dbManga == null) null else database.manga_pinQueries.getPin(manga.id).awaitAsOneOrNull() ?: 0
+        val pin = LibraryPins.restored(localPin, entry.pinnedAt)
+        if (pin > 0 && pin != localPin) database.manga_pinQueries.setPin(pin, manga.id)
 
         if (entry.categoryIds.isNotEmpty()) {
             mangaRepository.setMangaCategories(manga.id, entry.categoryIds)

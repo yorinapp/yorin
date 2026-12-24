@@ -82,6 +82,7 @@ pub(crate) fn add_novels(
                 name: r.get(1)?,
                 order: r.get(2)?,
                 flags: r.get(3)?,
+                section: None,
             })
         })?;
         rows.collect::<Result<_, _>>()?
@@ -98,7 +99,7 @@ pub(crate) fn add_novels(
     {
         let mut stmt = conn.prepare(
             "SELECT _id, source_id, url, title, author, artist, description, genre, status, cover_url, kind, \
-             date_added, favorite, viewer_flags FROM novel WHERE favorite = 1 ORDER BY _id",
+             date_added, favorite, viewer_flags, pinned_at FROM novel WHERE favorite = 1 ORDER BY _id",
         )?;
         let mut rows = stmt.query([])?;
         while let Some(r) = rows.next()? {
@@ -115,6 +116,7 @@ pub(crate) fn add_novels(
             entry.date_added = r.get(11)?;
             entry.favorite = r.get(12)?;
             entry.viewer_flags = r.get(13)?;
+            entry.pinned_at = yorin_db::library_pins::pinned_at(r.get(14)?);
             add_children(conn, &mut entry, novel_id, &order_by_id, options)?;
             entries.push(entry);
         }

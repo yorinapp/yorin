@@ -411,7 +411,13 @@ class MediaPlaybackLauncher(
             }
             if (imdb != null) mediaRepository.upsertExternalId(MediaExternalId(media.id, "imdb", imdb))
             val ids = if (imdb == null && saved == null) null else EngineTitleIds.Ids(imdb ?: saved?.imdb, saved?.tmdb)
-            if (ids == null) logcat(LogPriority.WARN) { "No IMDb or TMDB id for ${media.title} (${media.year}): other providers skipped" }
+            if (ids ==
+                null
+            ) {
+                logcat(LogPriority.WARN) {
+                    "No IMDb or TMDB id for ${media.title} (${media.year}): other providers skipped"
+                }
+            }
             ids
         }
     }

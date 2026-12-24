@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "_": "serbianLatin(text) and scriptOutput(text, target): see README, \"Serbian (Latin)\".",
+  "cases": [
+    {
+      "text": "",
+      "latin": ""
+    },
+    {
+      "text": "Здраво, свете!",
+      "latin": "Zdravo, svete!"
+    },
+    {
+      "text": "Љубав",
+      "latin": "Ljubav"
+    },
+    {
+      "text": "ЉУБАВ",
+      "latin": "LJUBAV"
+    },
+    {
+      "text": "љубав",
+      "latin": "ljubav"
+    },
+    {
+      "text": "ПРИЈАТЕЉ",
+      "latin": "PRIJATELJ"
+    },
+    {
+      "text": "Пријатељ",
+      "latin": "Prijatelj"
+    },
+    {
+      "text": "Њујорк",
+      "latin": "Njujork"
+    },
+    {
+      "text": "ЊЕГОШ",
+      "latin": "NJEGOŠ"
+    },
+    {
+      "text": "Џеп",
+      "latin": "Džep"
+    },
+    {
+      "text": "ЏЕП",
+      "latin": "DŽEP"
+    },
+    {
+      "text": "ЉУБАВ, Љубав, љубав",
+      "latin": "LJUBAV, Ljubav, ljubav"
+    },
+    {
+      "text": "Љ",
+      "latin": "Lj"
+    },
+    {
+      "text": "Џ.",
+      "latin": "Dž."
+    },
+    {
+      "text": "ЏЏ",
+      "latin": "DŽDŽ"
+    },
+    {
+      "text": "Љ1",
+      "latin": "Lj1"
+    },
+    {
+      "text": "аЉ",
+      "latin": "aLj"
+    },
+    {
+      "text": "ЉA",
+      "latin": "LJA"
+    },
+    {
+      "text": "Ђорђе Ћирић",
+      "latin": "Đorđe Ćirić"
+    },
+    {
+      "text": "Жена, чаша, шума",
+      "latin": "Žena, čaša, šuma"
+    },
+    {
+      "text": "абвгдђежзијклљмнњопрстћуфхцчџш",
+      "latin": "abvgdđežzijklljmnnjoprstćufhcčdžš"
+    },
+    {
+      "text": "АБВГДЂЕЖЗИЈКЛЉМНЊОПРСТЋУФХЦЧЏШ",
+      "latin": "ABVGDĐEŽZIJKLLJMNNJOPRSTĆUFHCČDŽŠ"
+    },
+    {
+      "text": "Zdravo, Ljubo! Čaša ⟦1⟧",
+      "latin": "Zdravo, Ljubo! Čaša ⟦1⟧"
+    },
+    {
+      "text": "Съешь",
+      "latin": "Sъešь"
+    },
+    {
+      "text": "⟦1⟧Џак⟦2⟧",
+      "latin": "⟦1⟧Džak⟦2⟧"
+    },
+    {
+      "text": "Ноћ\nДан",
+      "latin": "Noć\nDan"
+    },
+    {
+      "text": "😀 Шта?",
+      "latin": "😀 Šta?"
+    },
+    {
+      "text": "„Где си?” — упита Ђура.",
+      "latin": "„Gde si?” — upita Đura."
+    }
+  ],
+  "scriptOutput": [
+    {
+      "target": "sr-Latn",
+      "text": "Здраво, Љубо!",
+      "result": "Zdravo, Ljubo!"
+    },
+    {
+      "target": "sr-Latn",
+      "text": "Zdravo, Ljubo!",
+      "result": "Zdravo, Ljubo!"
+    },
+    {
+      "target": "sr",
+      "text": "Здраво, Љубо!",
+      "result": "Здраво, Љубо!"
+    },
+    {
+      "target": "ru",
+      "text": "Привет",
+      "result": "Привет"
+    },
+    {
+      "target": "en",
+      "text": "Hello",
+      "result": "Hello"
+    }
+  ]
+}

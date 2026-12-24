@@ -42,10 +42,13 @@ public struct URLSessionYorinServerHTTP: YorinServerHTTP {
 public struct YorinServerAddon: Sendable, Equatable {
     public let internalName: String
     public let name: String
+    /// Whether it also answers streams for titles from search and other sources; nil when the engine is too old to say.
+    public let useForOtherTitles: Bool?
 
-    public init(internalName: String, name: String) {
+    public init(internalName: String, name: String, useForOtherTitles: Bool? = nil) {
         self.internalName = internalName
         self.name = name
+        self.useForOtherTitles = useForOtherTitles
     }
 }
 
@@ -77,6 +80,9 @@ public struct YorinServerExtension: Sendable, Equatable, Identifiable, Codable {
     public let iconURL: String?
     public let language: String?
     public let types: [String]
+    /// Installed only: whether it also looks for streams of titles from search and other sources. nil when the
+    /// engine doesn't report it (an older engine, or not installed): the setting is then not offered.
+    public var useForOtherTitles: Bool?
 
     public var id: String {
         internalName
@@ -88,8 +94,9 @@ public struct YorinServerExtension: Sendable, Equatable, Identifiable, Codable {
 
     public init(
         internalName: String, name: String, version: String?, installedVersion: String?, error: String?,
-        iconURL: String? = nil, language: String? = nil, types: [String] = []
+        iconURL: String? = nil, language: String? = nil, types: [String] = [], useForOtherTitles: Bool? = nil
     ) {
+        self.useForOtherTitles = useForOtherTitles
         self.iconURL = iconURL
         self.language = language
         self.types = types
@@ -202,7 +209,10 @@ public struct YorinServerClient: Sendable {
             guard let o = item as? [String: Any], let name = o["internalName"] as? String, !name.isEmpty else {
                 return nil
             }
-            return YorinServerAddon(internalName: name, name: (o["name"] as? String) ?? name)
+            return YorinServerAddon(
+                internalName: name, name: (o["name"] as? String) ?? name,
+                useForOtherTitles: o["useForOtherTitles"] as? Bool
+            )
         }
     }
 
@@ -247,6 +257,22 @@ public struct YorinServerClient: Sendable {
         _ = try await json("\(urls.bridgeRepos)?url=\(encoded)", delete: true)
     }
 
+    /// Sets "Use for other titles" for an installed extension (`POST extensions/<internalName>/settings`; nil goes back
+    /// to the engine's default). Answers what the engine now has; an engine without the setting answers an error.
+    @discardableResult
+    public func setUseForOtherTitles(
+        _ urls: YorinServerRules.Urls, internalName: String, _ value: Bool?
+    ) async throws -> YorinServerOtherTitles.Settings {
+        let field: Any = value.map { $0 as Any } ?? NSNull()
+        let body = String(
+            decoding: (try? JSONSerialization.data(withJSONObject: ["useForOtherTitles": field])) ?? Data(),
+            as: UTF8.self
+        )
+        let answer = try await json("\(urls.extensionUrl(internalName))/settings", post: body)
+        guard let settings = YorinServerOtherTitles.settings(answer) else { throw YorinServerError.failed(200) }
+        return settings
+    }
+
     /// Removes an installed extension (`DELETE extensions/<internalName>`).
     public func uninstall(_ urls: YorinServerRules.Urls, internalName: String) async throws {
         _ = try await json(urls.extensionUrl(internalName), delete: true)
@@ -270,7 +296,8 @@ public struct YorinServerClient: Sendable {
                 installedVersion: versionText(e["installedVersion"]), error: e["error"] as? String,
                 iconURL: (e["iconUrl"] as? String) ?? (e["icon"] as? String),
                 language: e["language"] as? String,
-                types: (e["tvTypes"] as? [String]) ?? (e["types"] as? [String]) ?? []
+                types: (e["tvTypes"] as? [String]) ?? (e["types"] as? [String]) ?? [],
+                useForOtherTitles: e["useForOtherTitles"] as? Bool
             )
         }
         return YorinServerRepo(url: url, name: (o["name"] as? String) ?? url, extensions: extensions)

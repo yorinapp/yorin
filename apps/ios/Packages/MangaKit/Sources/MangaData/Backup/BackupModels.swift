@@ -1,4 +1,5 @@
 import Foundation
+import MangaCore
 
 // The decoders are field-number tables: one switch case per protobuf field reads clearest.
 // swiftlint:disable cyclomatic_complexity
@@ -27,6 +28,8 @@ public struct BackupManga: Equatable, Sendable {
     public var history: [BackupHistory] = []
     public var updateStrategy = 0
     public var excludedScanlators: [String] = []
+    /// Yorin's (field 7700): when the manga was pinned to the top of the library (ms); 0 = not pinned.
+    public var pinnedAt: Int64 = 0
 
     public init(source: Int64, url: String) {
         self.source = source
@@ -71,6 +74,7 @@ public struct BackupManga: Equatable, Sendable {
                 ))
             case 105: updateStrategy = value.int
             case 108: excludedScanlators.append(value.string)
+            case BackupFieldPlan.Manga.pinnedAt: pinnedAt = value.int64
             default: break
             }
         }
@@ -113,6 +117,10 @@ public struct BackupManga: Equatable, Sendable {
         writer.int(105, updateStrategy)
         for scanlator in excludedScanlators {
             writer.string(108, scanlator, always: true)
+        }
+        // Not written when unpinned, so an unpinned manga keeps its pre-pin bytes.
+        if pinnedAt > 0 {
+            writer.int(BackupFieldPlan.Manga.pinnedAt, pinnedAt, always: true)
         }
         return writer.data
     }
@@ -184,11 +192,16 @@ public struct BackupCategory: Equatable, Sendable {
     /// categories, so manga categories keep their bytes.
     public var id: Int64 = 0
 
-    public init(name: String, order: Int, flags: Int = 0, id: Int64 = 0) {
+    /// Yorin's (field 7700): the library a media category belongs to, `anime` or `movies`; nil = shared. Written
+    /// only with `includeID` (media categories), so manga and novel categories never carry it.
+    public var section: String?
+
+    public init(name: String, order: Int, flags: Int = 0, id: Int64 = 0, section: String? = nil) {
         self.name = name
         self.order = order
         self.flags = flags
         self.id = id
+        self.section = section
     }
 
     init(protobuf data: Data) throws {
@@ -200,12 +213,13 @@ public struct BackupCategory: Equatable, Sendable {
             case 2: order = value.int
             case 3: id = value.int64
             case 100: flags = value.int
+            case BackupFieldPlan.Category.section: section = value.string
             default: break
             }
         }
     }
 
-    func protobuf(includeID: Bool = false) -> Data {
+    func protobuf(includeID: Bool = false, includeSection: Bool = false) -> Data {
         var writer = Protobuf.Writer()
         writer.string(1, name, always: true)
         writer.int(2, order)
@@ -213,6 +227,9 @@ public struct BackupCategory: Equatable, Sendable {
             writer.int(3, id)
         }
         writer.int(100, flags)
+        if includeSection, let section = MediaCategorySection(raw: section) {
+            writer.string(BackupFieldPlan.Category.section, section.rawValue, always: true)
+        }
         return writer.data
     }
 }

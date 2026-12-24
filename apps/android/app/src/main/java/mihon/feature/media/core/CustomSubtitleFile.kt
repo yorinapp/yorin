@@ -25,6 +25,12 @@ object CustomSubtitleFile {
         return SubtitleParser.parse(content).takeIf { it.cues.isNotEmpty() }
     }
 
+    /** The file's text (decoded like the player does), or null when it holds no cues. */
+    fun text(bytes: ByteArray): String? {
+        val content = if (isZip(bytes)) unzip(bytes) ?: return null else bytes
+        return SubtitleEncoding.decode(content).takeIf { SubtitleParser.parse(it).cues.isNotEmpty() }
+    }
+
     /** "Custom · Movie.en.srt". */
     fun label(fileName: String): String = "Custom · $fileName"
 

@@ -19,8 +19,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -72,23 +70,24 @@ import mihon.feature.sources.AvailableSource
 import mihon.feature.sources.AvailableSourceRow
 import mihon.feature.sources.BigRepoScreen
 import mihon.feature.sources.GroupedItem
+import mihon.feature.sources.SourceChoices
 import mihon.feature.sources.SourceKind
+import mihon.feature.sources.SourceMenu
 import mihon.feature.sources.SourcesAddHost
 import mihon.feature.sources.SourcesPageBuilder
 import mihon.feature.sources.SourcesViewModel
 import mihon.feature.sources.UninstallDialog
-import mihon.feature.sources.UninstallMenu
 import mihon.feature.sources.focusRing
 import mihon.feature.sources.kinds
 import mihon.feature.sources.uninstallableFor
 import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.rounded.Add
 import mihon.icons.materialsymbols.rounded.ChevronRight
 import mihon.icons.materialsymbols.rounded.Keep
 import mihon.icons.materialsymbols.rounded.Tune
 import mihon.icons.materialsymbols.roundedfilled.Keep
 import tachiyomi.domain.source.model.Pin
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.FilterPill
 import tachiyomi.presentation.core.components.GroupedRow
 import tachiyomi.presentation.core.components.GroupedSwitchRow
 import tachiyomi.presentation.core.components.IosSearchField
@@ -150,6 +149,17 @@ fun BrowseSourcesBody(mode: MediaMode, padding: PaddingValues) {
     var query by rememberSaveable { mutableStateOf("") }
     var viewing by rememberSaveable { mutableStateOf(false) }
     var uninstalling by remember { mutableStateOf<ManagedItem?>(null) }
+    val sourcePrefs = remember { context.appGraph.sourcePreferences }
+    val choose: (BrowseEntry, Choice) -> Unit = { entry, choice ->
+        entry.choiceId?.let { id ->
+            when (choice) {
+                Choice.PIN ->
+                    sourcePrefs.pinnedSources.set(SourceChoices.togglePinned(sourcePrefs.pinnedSources.get(), id))
+                Choice.HIDE ->
+                    sourcePrefs.disabledSources.set(SourceChoices.toggleHidden(sourcePrefs.disabledSources.get(), id))
+            }
+        }
+    }
 
     val plan = remember(entries.sources, query, options) { BrowseSourcesPlanner.plan(entries.sources, query, options) }
     val addons = remember(entries.addons, query) {
@@ -176,7 +186,7 @@ fun BrowseSourcesBody(mode: MediaMode, padding: PaddingValues) {
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     top = padding.calculateTopPadding(),
-                    bottom = padding.calculateBottomPadding() + 96.dp,
+                    bottom = padding.calculateBottomPadding() + 16.dp,
                 ),
             ) {
                 if (tabs && modes.size > 1) {
@@ -187,7 +197,7 @@ fun BrowseSourcesBody(mode: MediaMode, padding: PaddingValues) {
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             modes.forEach { option ->
-                                FilterChip(
+                                FilterPill(
                                     selected = option == current,
                                     onClick = { preferences.chipMode.set(option.name) },
                                     label = { Text(option.label()) },
@@ -246,12 +256,17 @@ fun BrowseSourcesBody(mode: MediaMode, padding: PaddingValues) {
                         },
                         uninstallOf = { entry -> entry.uninstallableIn(managed.items) },
                         onUninstall = { uninstalling = it },
+                        onChoice = choose,
                     )
                     if (addons.isNotEmpty()) {
                         item(key = "addons-header") { GroupedSectionHeader(stringResource(MR.strings.bs_addons)) }
                         itemsOf(addons, "a", { it.key }) { index, entry ->
                             GroupedItem(index, addons.size) {
-                                EntryRow(entry, onClick = { openEntry(navigator::push, entry, false) })
+                                EntryRow(
+                                    entry,
+                                    onClick = { openEntry(navigator::push, entry, false) },
+                                    onChoice = { choice -> choose(entry, choice) },
+                                )
                             }
                         }
                     }
@@ -317,16 +332,6 @@ fun BrowseSourcesBody(mode: MediaMode, padding: PaddingValues) {
                 }
             }
         }
-        ExtendedFloatingActionButton(
-            onClick = { vm.open("") },
-            icon = { Icon(MaterialSymbols.Rounded.Add, contentDescription = null) },
-            text = { Text(stringResource(MR.strings.bs_add)) },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(
-                end = 16.dp,
-                bottom =
-                padding.calculateBottomPadding() + 16.dp,
-            ),
-        )
     }
 
     SourcesAddHost(vm, adding, languages, onServerDone = vm::dismissAdd)
@@ -367,6 +372,9 @@ fun BrowseSourcesBody(mode: MediaMode, padding: PaddingValues) {
 
 private enum class Section { LAST_USED, PINNED }
 
+/** What the long-press menu of a non-manga source changes. */
+private enum class Choice { PIN, HIDE }
+
 private fun openEntry(push: (cafe.adriel.voyager.core.screen.Screen) -> Unit, entry: BrowseEntry, latest: Boolean) {
     when (val target = entry.target) {
         is BrowseTarget.Manga -> push(
@@ -397,6 +405,7 @@ private fun LazyListScope.sourceSections(
     onLong: (BrowseEntry) -> Unit,
     uninstallOf: (BrowseEntry) -> ManagedItem?,
     onUninstall: (ManagedItem) -> Unit,
+    onChoice: (BrowseEntry, Choice) -> Unit,
 ) {
     fun LazyListScope.rows(
         rows: List<BrowseEntry>,
@@ -409,6 +418,7 @@ private fun LazyListScope.sourceSections(
                 onLatest = { open(entry, true) },
                 onPin = { onPin(entry) },
                 onLong = { onLong(entry) }.takeIf { entry.target is BrowseTarget.Manga },
+                onChoice = { choice: Choice -> onChoice(entry, choice) }.takeIf { entry.target !is BrowseTarget.Manga },
                 onUninstall = uninstallOf(entry)?.let { item -> { onUninstall(item) } },
             )
         }
@@ -483,7 +493,9 @@ private fun EntryRow(
     onLatest: (() -> Unit)? = null,
     onPin: (() -> Unit)? = null,
     onLong: (() -> Unit)? = null,
-    /** A source that is not a manga one: its long-press menu offers Uninstall. */
+    /** A source that is not a manga one: its long-press menu offers Pin and Hide from Browse. */
+    onChoice: ((Choice) -> Unit)? = null,
+    /** Also Uninstall in that menu. */
     onUninstall: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -496,7 +508,7 @@ private fun EntryRow(
             .then(
                 if (onLong != null) {
                     Modifier.combinedClickable(onClick = onClick, onLongClick = onLong)
-                } else if (onUninstall != null) {
+                } else if (onChoice != null) {
                     Modifier.combinedClickable(
                         onClick = onClick,
                         onLongClick = {
@@ -513,7 +525,16 @@ private fun EntryRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         EntryIcon(entry)
-        if (onUninstall != null) UninstallMenu(menu, onDismiss = { menu = false }, onUninstall = onUninstall)
+        if (onChoice != null) {
+            SourceMenu(
+                expanded = menu,
+                onDismiss = { menu = false },
+                pinned = entry.pinned,
+                onPin = { onChoice(Choice.PIN) },
+                onHide = { onChoice(Choice.HIDE) },
+                onUninstall = onUninstall,
+            )
+        }
         Column(Modifier.weight(1f)) {
             Text(entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
             val line = entry.subtitle.takeIf { entry.tag != null }

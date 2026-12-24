@@ -23,9 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -59,8 +57,10 @@ import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.FilterPill
 import tachiyomi.presentation.core.components.GroupedDivider
 import tachiyomi.presentation.core.components.GroupedRow
+import tachiyomi.presentation.core.components.IosTextField
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.GroupedSection
@@ -183,7 +183,7 @@ object FriendsScreen : Screen() {
                             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            OutlinedTextField(
+                            IosTextField(
                                 value = code,
                                 onValueChange = { code = it.uppercase().take(12) },
                                 singleLine = true,
@@ -254,7 +254,7 @@ object FriendsScreen : Screen() {
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             items(shownChips, key = { it.name }) { type ->
-                                FilterChip(
+                                FilterPill(
                                     selected = type == shownFilter,
                                     onClick = { filter = type },
                                     label = { Text("${type.label()} ${counts.getValue(type)}") },

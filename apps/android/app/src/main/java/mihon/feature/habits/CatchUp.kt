@@ -1,6 +1,7 @@
 package mihon.feature.habits
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -84,8 +87,16 @@ fun CatchUpBanner(mangaId: Long, chapters: List<Chapter>, onResume: () -> Unit, 
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
+            // A raised card, as on iOS: a soft shadow and a hairline border so it doesn't blend into the chapter list.
+            .shadow(
+                4.dp,
+                RoundedCornerShape(16.dp),
+                ambientColor = Color.Black.copy(alpha = 0.12f),
+                spotColor = Color.Black.copy(alpha = 0.12f),
+            )
             .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.card)
+            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
             .padding(start = 16.dp, end = 8.dp, top = 12.dp),
     ) {
         Text(

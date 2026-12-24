@@ -1,5 +1,6 @@
 package shiori.data.media
 
+import shiori.domain.library.MediaCategorySection
 import shiori.domain.media.model.MediaCategory
 import shiori.domain.media.model.MediaEpisode
 import shiori.domain.media.model.MediaHistory
@@ -64,6 +65,7 @@ internal fun Media_category.toDomain() = MediaCategory(
     name = name,
     order = order,
     flags = flags,
+    section = MediaCategorySection.from(section)?.value,
 )
 
 internal fun Media_track.toDomain() = MediaTrack(

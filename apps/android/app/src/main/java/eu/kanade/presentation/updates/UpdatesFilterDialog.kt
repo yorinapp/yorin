@@ -32,6 +32,7 @@ import tachiyomi.domain.updates.model.UpdatesGrouping
 import tachiyomi.domain.updates.service.UpdatesPreferences
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.CheckboxItem
+import tachiyomi.presentation.core.components.IosOptionGroup
 import tachiyomi.presentation.core.components.RadioItem
 import tachiyomi.presentation.core.components.SettingsItemsPaddings
 import tachiyomi.presentation.core.components.TriStateItem
@@ -69,33 +70,35 @@ fun UpdatesFilterDialog(
 private fun ColumnScope.FilterSheet(
     viewModel: UpdatesSettingsViewModel,
 ) {
-    val filterDownloaded by viewModel.updatesPreferences.filterDownloaded.collectAsState()
-    TriStateItem(
-        label = stringResource(MR.strings.label_downloaded),
-        state = filterDownloaded,
-        onClick = { viewModel.toggleFilter(UpdatesPreferences::filterDownloaded) },
-    )
+    IosOptionGroup {
+        val filterDownloaded by viewModel.updatesPreferences.filterDownloaded.collectAsState()
+        TriStateItem(
+            label = stringResource(MR.strings.label_downloaded),
+            state = filterDownloaded,
+            onClick = { viewModel.toggleFilter(UpdatesPreferences::filterDownloaded) },
+        )
 
-    val filterUnread by viewModel.updatesPreferences.filterUnread.collectAsState()
-    TriStateItem(
-        label = stringResource(MR.strings.action_filter_unread),
-        state = filterUnread,
-        onClick = { viewModel.toggleFilter(UpdatesPreferences::filterUnread) },
-    )
+        val filterUnread by viewModel.updatesPreferences.filterUnread.collectAsState()
+        TriStateItem(
+            label = stringResource(MR.strings.action_filter_unread),
+            state = filterUnread,
+            onClick = { viewModel.toggleFilter(UpdatesPreferences::filterUnread) },
+        )
 
-    val filterStarted by viewModel.updatesPreferences.filterStarted.collectAsState()
-    TriStateItem(
-        label = stringResource(MR.strings.label_started),
-        state = filterStarted,
-        onClick = { viewModel.toggleFilter(UpdatesPreferences::filterStarted) },
-    )
+        val filterStarted by viewModel.updatesPreferences.filterStarted.collectAsState()
+        TriStateItem(
+            label = stringResource(MR.strings.label_started),
+            state = filterStarted,
+            onClick = { viewModel.toggleFilter(UpdatesPreferences::filterStarted) },
+        )
 
-    val filterBookmarked by viewModel.updatesPreferences.filterBookmarked.collectAsState()
-    TriStateItem(
-        label = stringResource(MR.strings.action_filter_bookmarked),
-        state = filterBookmarked,
-        onClick = { viewModel.toggleFilter(UpdatesPreferences::filterBookmarked) },
-    )
+        val filterBookmarked by viewModel.updatesPreferences.filterBookmarked.collectAsState()
+        TriStateItem(
+            label = stringResource(MR.strings.action_filter_bookmarked),
+            state = filterBookmarked,
+            onClick = { viewModel.toggleFilter(UpdatesPreferences::filterBookmarked) },
+        )
+    }
 
     HorizontalDivider(modifier = Modifier.padding(MaterialTheme.padding.small))
 

@@ -14,8 +14,8 @@ import java.io.File
 class MediaDatabaseMigrationTest {
 
     @Test
-    fun `schema is at version 3`() {
-        MediaDatabase.Schema.version shouldBe 3L
+    fun `schema is at version 4`() {
+        MediaDatabase.Schema.version shouldBe 4L
     }
 
     @Test
@@ -38,6 +38,7 @@ class MediaDatabaseMigrationTest {
             "media_sync_changes",
             "media_sync_flags",
             "media_sync_position_devices",
+            "media_pin",
         )
     }
 

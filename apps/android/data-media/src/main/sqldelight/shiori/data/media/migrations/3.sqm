@@ -1,0 +1,20 @@
+-- Pinned library titles and media category sections (contracts/fixtures/library/README.md): `media_pin` (see
+-- media_pin.sq) and `media_category.section` (`anime`, `movies`, NULL = shared by both libraries).
+
+CREATE TABLE media_pin(
+    media_id INTEGER NOT NULL PRIMARY KEY,
+    pinned_at INTEGER NOT NULL
+);
+
+CREATE TRIGGER media_pin_unfavorite AFTER UPDATE OF favorite ON media
+WHEN new.favorite = 0
+BEGIN
+    DELETE FROM media_pin WHERE media_id = new.id;
+END;
+
+CREATE TRIGGER media_pin_delete AFTER DELETE ON media
+BEGIN
+    DELETE FROM media_pin WHERE media_id = old.id;
+END;
+
+ALTER TABLE media_category ADD COLUMN section TEXT;

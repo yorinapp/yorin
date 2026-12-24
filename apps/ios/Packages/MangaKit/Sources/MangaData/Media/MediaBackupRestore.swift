@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import MangaCore
 
 /// Restores the media part of a backup (ours or Aniyomi's, current or old layout).
 ///
@@ -53,10 +54,17 @@ extension AppDatabase {
             if let match = existing.first(where: { $0.name.caseInsensitiveCompare(category.name) == .orderedSame }),
                let id = match.id {
                 ids[category.order] = id
+                let section = MediaCategorySection.restored(local: match.section, isNew: false, backup: category.section)
+                try LibraryPinStore.setSection(categoryID: id, section, db: db)
                 continue
             }
             let nextOrder = (existing.map(\.order).max() ?? -1) + 1
-            var record = MediaCategoryRecord(name: category.name, order: nextOrder, flags: category.flags)
+            var record = MediaCategoryRecord(
+                name: category.name,
+                order: nextOrder,
+                flags: category.flags,
+                section: MediaCategorySection.restored(local: nil, isNew: true, backup: category.section)?.rawValue
+            )
             try record.insert(db)
             existing.append(record)
             ids[category.order] = record.id
@@ -73,9 +81,13 @@ extension AppDatabase {
         result: inout RestoreResult
     ) throws -> Int64 {
         var media = try mergedMedia(entry, db: db)
+        let isNew = media.id == nil
         try media.save(db)
         guard let mediaID = media.id else { throw DatabaseError(message: "media row without id") }
         result.mediaRestored += 1
+        if media.favorite {
+            try LibraryPinStore.restore(.media, id: mediaID, isNew: isNew, backup: entry.pinnedAt, db: db)
+        }
         try setExternalIDs(
             mediaID: mediaID,
             Dictionary(entry.externalIDs.map { ($0.provider, $0.value) }, uniquingKeysWith: { _, last in last }),

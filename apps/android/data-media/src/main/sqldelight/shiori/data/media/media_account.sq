@@ -21,7 +21,7 @@ WHERE ep.media_id IN :mediaIds
 ORDER BY ep.media_id, ep.source_order, ep.id;
 
 accountCategories:
-SELECT id, name, `order`
+SELECT id, name, `order`, section
 FROM media_category
 ORDER BY `order`;
 
@@ -110,3 +110,21 @@ SELECT count(*) FROM media_category;
 
 accountSignalMediaCategory:
 SELECT count(*) FROM media_categories;
+
+accountSignalPin:
+SELECT count(*) FROM media_pin;
+
+-- Pins of the titles sync reads (in the library), by id.
+accountPins:
+SELECT media_id, pinned_at FROM media_pin;
+
+accountSetPin:
+INSERT INTO media_pin(media_id, pinned_at)
+SELECT id, :pinnedAt FROM media WHERE id = :mediaId AND favorite = 1
+ON CONFLICT(media_id) DO UPDATE SET pinned_at = excluded.pinned_at;
+
+accountDeletePin:
+DELETE FROM media_pin WHERE media_id = :mediaId;
+
+accountSetCategorySection:
+UPDATE media_category SET section = :section WHERE id = :id AND section IS NOT :section;

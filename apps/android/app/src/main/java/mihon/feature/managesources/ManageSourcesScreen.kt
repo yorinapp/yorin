@@ -20,15 +20,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -55,6 +52,8 @@ import coil3.compose.AsyncImage
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.browse.components.ExtensionIcon
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.components.DropdownMenuItem
 import eu.kanade.presentation.more.settings.screen.browse.ExtensionStoresScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.extension.model.Extension
@@ -89,6 +88,8 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.GroupedDivider
 import tachiyomi.presentation.core.components.IosSearchField
 import tachiyomi.presentation.core.components.SegmentedPicker
+import tachiyomi.presentation.core.components.SnackbarHost
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
@@ -301,7 +302,7 @@ private fun SectionAction(tab: ManageTab, section: ManageSection, onOpen: (Voyag
             TextButton(
                 onClick = { if (choices.size == 1) onOpen(choices.single().second()) else choosing = true },
             ) { Text(stringResource(MR.strings.action_add)) }
-            DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+            DropdownMenu(expanded = choosing, offset = DpOffset.Zero, onDismissRequest = { choosing = false }) {
                 choices.forEach { (label, screen) ->
                     DropdownMenuItem(
                         text = { Text(stringResource(label)) },
@@ -439,7 +440,7 @@ private fun ItemRow(
                 }
             }
         }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        DropdownMenu(expanded = menu, offset = DpOffset.Zero, onDismissRequest = { menu = false }) {
             if (settings != null) {
                 DropdownMenuItem(
                     text = { Text(stringResource(MR.strings.action_settings)) },
@@ -467,6 +468,7 @@ private fun ItemRow(
             )
             DropdownMenuItem(
                 text = { Text(stringResource(MR.strings.action_remove), color = IosColors.Red) },
+                isDestructive = true,
                 onClick = {
                     menu = false
                     onRemove()
@@ -549,6 +551,7 @@ internal fun RemoveDialog(
     val all = plan.repos + plan.items
     val uses = plan.libraryUse(cascade, titlesBySource)
     AlertDialog(
+        isDestructive = true,
         onDismissRequest = onDismiss,
         title = {
             Text(

@@ -3,7 +3,10 @@ package eu.kanade.presentation.library.components
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.ui.library.LibraryItem
@@ -14,12 +17,29 @@ import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.Folder
 import mihon.icons.materialsymbols.rounded.HourglassEmpty
 import mihon.icons.materialsymbols.roundedfilled.Bookmark
+import mihon.icons.materialsymbols.roundedfilled.Keep
 import mihon.icons.materialsymbols.roundedfilled.Pause
+import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.Badge
+import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.IosColors
 
 /** The iOS app's dark glass badge for downloads and local / language marks. */
 private val NeutralBadgeColor = Color.Black.copy(alpha = 0.62f)
+
+/** The pin on a title held at the top of its library; first in the badge row. */
+@Composable
+internal fun PinnedBadge(pinned: Boolean) {
+    if (pinned) {
+        val description = stringResource(MR.strings.pinned)
+        Badge(
+            imageVector = MaterialSymbols.RoundedFilled.Keep,
+            color = NeutralBadgeColor,
+            iconColor = Color.White,
+            modifier = Modifier.semantics { contentDescription = description },
+        )
+    }
+}
 
 @Composable
 internal fun DownloadsBadge(count: Int) {

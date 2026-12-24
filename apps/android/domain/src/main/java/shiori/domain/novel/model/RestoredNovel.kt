@@ -10,6 +10,8 @@ data class RestoredNovel(
     val tracks: List<NovelTrack>,
     /** Raw from the backup (ids -1); the restore skips unknown kinds and colours. */
     val annotations: List<NovelAnnotation> = emptyList(),
+    /** The backup's pin (ms), 0 = none; merged with the device's by `LibraryPins.restored`. */
+    val pinnedAt: Long = 0,
 )
 
 data class RestoredNovelHistory(val chapterUrl: String, val lastRead: Long, val readDurationMs: Long)

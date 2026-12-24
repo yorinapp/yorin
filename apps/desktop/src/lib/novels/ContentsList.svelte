@@ -202,10 +202,10 @@
   }
   .row:hover,
   .row:focus-within {
-    background: color-mix(in srgb, var(--mode-novels) 9%, transparent);
+    background: color-mix(in srgb, var(--color-primary) 9%, transparent);
   }
   .row.current {
-    background: color-mix(in srgb, var(--mode-novels) 13%, transparent);
+    background: color-mix(in srgb, var(--color-primary) 13%, transparent);
   }
   .row.current::before {
     content: '';
@@ -215,7 +215,7 @@
     bottom: 7px;
     width: 3px;
     border-radius: 3px;
-    background: var(--mode-novels);
+    background: var(--color-primary);
   }
   .row.heading {
     margin-top: 6px;
@@ -245,7 +245,7 @@
   .chev:focus-visible,
   .main:focus-visible,
   .showall:focus-visible {
-    outline: 2px solid var(--color-focus, var(--mode-novels));
+    outline: 2px solid var(--color-focus, var(--color-primary));
     outline-offset: -2px;
   }
   .main {
@@ -277,7 +277,7 @@
     width: 9px;
     height: 9px;
     border-radius: 50%;
-    background: var(--mode-novels);
+    background: var(--color-primary);
   }
   .num {
     min-width: 28px;

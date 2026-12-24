@@ -26,6 +26,7 @@ struct NovelBarButton: View {
 
 /// The glass bar at the top: back, the book and chapter, search, bookmark, chapters and more.
 struct NovelReaderTopBar: View {
+    @Environment(\.palette) private var palette
     let model: NovelReaderModel
     let webURL: URL?
     let onBack: () -> Void
@@ -54,7 +55,7 @@ struct NovelReaderTopBar: View {
             NovelBarButton(
                 symbol: model.extras.bookmarked ? "bookmark.fill" : "bookmark",
                 label: model.extras.bookmarked ? "Remove bookmark" : "Add bookmark",
-                tint: model.extras.bookmarked ? Color.novelsAccent : .white
+                tint: model.extras.bookmarked ? palette.primary : .white
             ) { model.toggleBookmark() }
             NovelBarButton(symbol: "list.bullet", label: "Contents") { model.extras.sheet = .contents }
             Menu {
@@ -62,6 +63,16 @@ struct NovelReaderTopBar: View {
                     Button("Open in web view", systemImage: "globe", action: onWebView)
                 }
                 Button("Bookmarks and highlights", systemImage: "highlighter") { model.extras.sheet = .highlights }
+                if model.translation.isActive {
+                    Picker("Show", selection: Binding { model.translation.show } set: { model.translation.setShow($0) }) {
+                        Text("Original").tag("original")
+                        Text("Translated").tag("translated")
+                        Text("Side by side").tag("both")
+                    }
+                    Button("Stop translating", systemImage: "character.bubble") { model.translation.stop() }
+                } else {
+                    Button("Translate chapter…", systemImage: "character.bubble") { model.extras.translateOpen = true }
+                }
                 Button("Book details", systemImage: "info.circle", action: onDetails)
             } label: {
                 Image(systemName: "ellipsis")
@@ -75,13 +86,14 @@ struct NovelReaderTopBar: View {
         .readerBar()
         .padding(.horizontal, 10)
         .foregroundStyle(.white)
-        .tint(Color.novelsAccent)
+        .tint(palette.primary)
         .environment(\.colorScheme, .dark)
     }
 }
 
 /// The glass card at the bottom: previous and next chapter around the progress slider, then the icon bar.
 struct NovelReaderBottomBar: View {
+    @Environment(\.palette) private var palette
     @Bindable var model: NovelReaderModel
     let onQuick: (NovelQuickTab) -> Void
     let onSettings: () -> Void
@@ -105,7 +117,7 @@ struct NovelReaderBottomBar: View {
             }
         })
         .foregroundStyle(.white)
-        .tint(Color.novelsAccent)
+        .tint(palette.primary)
         .environment(\.colorScheme, .dark)
     }
 
@@ -235,9 +247,9 @@ struct NovelReaderBottomBar: View {
         } label: {
             Image(systemName: model.autoRunning ? "pause.fill" : "play.fill")
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(model.autoRunning ? Color.novelsOnAccent : .white)
+                .foregroundStyle(model.autoRunning ? palette.onPrimary : .white)
                 .frame(width: 40, height: 40)
-                .background(model.autoRunning ? Color.novelsAccent : .white.opacity(0.14), in: Capsule())
+                .background(model.autoRunning ? palette.primary : .white.opacity(0.14), in: Capsule())
                 .contentShape(Capsule())
         } primaryAction: {
             model.toggleAuto()

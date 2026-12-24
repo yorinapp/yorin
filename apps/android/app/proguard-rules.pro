@@ -124,3 +124,15 @@
     @android.webkit.JavascriptInterface <methods>;
 }
 -keep class mihon.feature.novels.reader.NovelHostBridge { *; }
+
+# Google ML Kit (on-device translation, language ID, text recognition). Its components are found through manifest
+# meta-data and created by reflection; R8 full mode removed their constructors, so RemoteModelManager.getInstance()
+# crashed the reader in minified builds.
+-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }
+-keep class com.google.mlkit.** { *; }
+-keep class com.google.android.gms.internal.mlkit_** { *; }
+-dontwarn com.google.mlkit.**
+
+# llama.cpp on-device translation: libyorin_llama.so binds these by name (JNI), so R8 must not rename or strip them.
+-keep class mihon.llama.LlamaNative { *; }
+-keepclasseswithmembernames class * { native <methods>; }

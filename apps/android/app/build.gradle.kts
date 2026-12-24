@@ -240,8 +240,8 @@ android {
             else -> "app.yorin"
         }
 
-        versionCode = if (yorinNightly) nightlyVersionCode else 92
-        versionName = if (yorinNightly) nightlyVersionName else "0.22.32"
+        versionCode = if (yorinNightly) nightlyVersionCode else 93
+        versionName = if (yorinNightly) nightlyVersionName else "0.23.0"
 
         buildConfigField("boolean", "YORIN_NIGHTLY", "$yorinNightly")
         // The link scheme of sign-in redirects and QR sign-in links; the nightly has its own so no chooser shows
@@ -453,6 +453,7 @@ dependencies {
     baselineProfile(projects.baselineProfile)
 
     implementation(projects.i18n)
+    implementation(projects.llama)
     implementation(projects.icons.customMaterialSymbols)
     implementation(projects.icons.materialSymbols)
     implementation(projects.icons.simpleIcons)
@@ -552,6 +553,15 @@ dependencies {
 
     // Image loading
     implementation(libs.bundles.coil)
+
+    // On-device translation and language detection (Settings › Translation), text recognition for manga pages
+    implementation("com.google.mlkit:translate:17.0.3")
+    implementation("com.google.mlkit:language-id:17.0.6")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.mlkit:text-recognition-japanese:16.0.1")
+    implementation("com.google.mlkit:text-recognition-korean:16.0.1")
+    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
+    implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
     implementation(libs.subsamplingScaleImageView) {
         exclude(module = "image-decoder")
     }

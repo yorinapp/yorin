@@ -400,6 +400,7 @@
         e.sources.length > 1 ? `${e.sources.length} sources in this extension` : '',
       ].filter(Boolean),
       href: srcs.length === 1 ? `/sources/${srcs[0]!.id}` : null,
+      choiceKeys: srcs.map((x) => x.id),
       fix: () => installManga(e),
       update: () => installManga(e),
       shareUrl: e.repoUrl,
@@ -464,6 +465,7 @@
         titlesLine(item.key).replace('in library', 'in your library'),
       ].filter(Boolean),
       href: null,
+      choiceKeys: [e.sourceId],
       fix: () => installMedia(e),
       update: () => installMedia(e),
       shareUrl: e.repoUrl,
@@ -496,6 +498,7 @@
       ].filter(Boolean),
       // An add-on that lists catalogs opens as a source (its own browse page).
       href: browsable(a) ? addonHref(a.key) : null,
+      choiceKeys: [a.key],
       fix: () => openAdd(''),
       menu: () => [],
       toggle: { on: a.enabled, disabled: a.needsSetup, set: (v) => void toggleAddon(a, v) },
@@ -571,6 +574,7 @@
       subtitle: `${s.kindName} · ${line}`,
       about: [line],
       href: s.signedIn ? (share ? shareHref(s) : serverHref(s)) : null,
+      choiceKeys: [s.sourceId],
       fix: () => {
         if (!s.signedIn) return openAddServer(s);
         const ls = librarySources(mediaServers ?? [], shares ?? []).find((x) => x.sourceId === s.sourceId);
@@ -610,6 +614,7 @@
           s.site,
         ].filter(Boolean),
         href: `/sources/novel/${s.sourceId}`,
+        choiceKeys: [s.sourceId],
         fix: reinstall,
         update: reinstall,
         shareUrl: p?.repository,
@@ -683,6 +688,7 @@
         subtitle: `OPDS book server · ${opdsLine(s)}`,
         about: [s.url],
         href: `/novel-server/${s.sourceId}`,
+        choiceKeys: [s.sourceId],
         settings: () => ((editServer = s), (editServerOpen = true)),
         menu: () => [
           { label: 'Edit server…', icon: 'pencil', run: () => ((editServer = s), (editServerOpen = true)) },
@@ -719,6 +725,7 @@
               subtitle: 'Manga · comics on this computer',
               about: ['.cbz, .zip and folders on this computer.'],
               href: `/sources/${local.id}`,
+              choiceKeys: [local.id],
               menu: () => [],
             } satisfies SourceRow,
           ]
@@ -729,7 +736,14 @@
       ...serverRows,
       ...novelRows(),
       ...bookRows(),
-    ].map((r) => ({ ...r, busy: r.busy ?? false })),
+    ].map((r) => ({
+      ...r,
+      busy: r.busy ?? false,
+      // Still listed here, where it is managed and shown again; Browse leaves it out.
+      meta: sourcePrefs.allHidden(r.choiceKeys ?? [])
+        ? ['Hidden from Browse', r.meta].filter(Boolean).join(' · ')
+        : r.meta,
+    })),
   );
   const tabRows = $derived(allRows.filter((r) => kind === 'all' || r.tabs.includes(kind)));
   const shownRows = $derived(
@@ -762,17 +776,23 @@
     listRows.filter((r) => !r.item || (r.item.type !== 'source' && r.item.type !== 'addon')),
   );
   let flipped = $state<Record<string, boolean>>({});
-  /** Pinned sources, then the last one you used (iOS Browse › Sources), as rows of this page. */
+  /** Pinned sources, then the last one you used (iOS Browse › Sources), as rows of this page; never hidden ones. */
   const pinnedRows = $derived(
     sourcePrefs.showPinned && !q
-      ? sourcePrefs.pinned.map((h) => allRows.find((r) => r.href === h)).filter((r): r is SourceRow => !!r)
+      ? [
+          ...new Set(
+            sourcePrefs.pinned
+              .map((k) => allRows.find((r) => r.href === k || (r.choiceKeys ?? []).includes(k)))
+              .filter((r): r is SourceRow => !!r && !rowHidden(r)),
+          ),
+        ]
       : [],
   );
-  const lastUsedRow = $derived(
-    sourcePrefs.showLast && !q && sourcePrefs.lastUsed && !sourcePrefs.isPinned(sourcePrefs.lastUsed)
-      ? allRows.find((r) => r.href === sourcePrefs.lastUsed)
-      : undefined,
-  );
+  const lastUsedRow = $derived.by(() => {
+    if (!sourcePrefs.showLast || q || !sourcePrefs.lastUsed) return undefined;
+    const r = allRows.find((x) => x.href === sourcePrefs.lastUsed);
+    return r && !pinnedRows.includes(r) && !rowHidden(r) ? r : undefined;
+  });
 
   const installedItems = $derived<ManageItem[]>([
     ...(mangaExts ?? []).filter((e) => e.installed).map(mangaSourceItem),
@@ -1341,17 +1361,31 @@
   }
   const rowMenu = (r: SourceRow): MenuItem[] => [
     { label: 'Details', icon: 'info', run: () => openSheet(r) },
-    ...(r.href
-      ? [
-          {
-            label: sourcePrefs.isPinned(r.href) ? 'Unpin' : 'Pin',
-            icon: sourcePrefs.isPinned(r.href) ? 'pin-off' : 'pin',
-            run: () => sourcePrefs.toggle(r.href!),
-          } as MenuItem,
-        ]
-      : []),
+    ...choiceMenu(r),
     ...(r.item ? itemMenu(r.item, r.menu()) : r.menu()),
   ];
+  /** Pin / Unpin and Hide from Browse / Show in Browse, for every kind (shared with iOS and Android, synced). */
+  function choiceMenu(r: SourceRow): MenuItem[] {
+    const keys = r.choiceKeys ?? [];
+    if (!keys.length) return [];
+    const pinned = rowPinned(r);
+    const hidden = rowHidden(r);
+    return [
+      {
+        label: pinned ? 'Unpin' : 'Pin',
+        icon: pinned ? 'pin-off' : 'pin',
+        run: () => sourcePrefs.setPinned(keys, !pinned, r.href ? [r.href] : []),
+      },
+      {
+        label: hidden ? 'Show in Browse' : 'Hide from Browse',
+        icon: hidden ? 'eye' : 'eye-off',
+        run: () => sourcePrefs.setHidden(keys, !hidden),
+      },
+    ];
+  }
+  const rowPinned = (r: SourceRow) =>
+    sourcePrefs.allPinned(r.choiceKeys ?? []) || sourcePrefs.isPinned(r.href);
+  const rowHidden = (r: SourceRow) => sourcePrefs.allHidden(r.choiceKeys ?? []);
   function rowClick(e: MouseEvent, r: SourceRow) {
     if ((e.target as HTMLElement).closest('button, a, input, select, [role="switch"], label')) return;
     if (r.item && (selecting || e.metaKey || e.ctrlKey)) toggleSel(r.item);

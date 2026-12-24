@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,7 +41,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.components.DropdownMenuItem
 import kotlinx.coroutines.delay
 import mihon.app.di.appGraph
 import mihon.feature.media.ui.MediaStill
@@ -208,9 +209,10 @@ private fun ContinueCard(
             ) {
                 Icon(MaterialSymbols.Rounded.Close, removeLabel, tint = Color.White, modifier = Modifier.size(16.dp))
             }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenu(expanded = menu, offset = DpOffset.Zero, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(
                     text = { Text(removeLabel) },
+                    isDestructive = true,
                     leadingIcon = { Icon(MaterialSymbols.Rounded.Close, null) },
                     onClick = {
                         menu = false

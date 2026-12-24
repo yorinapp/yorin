@@ -1,9 +1,9 @@
 package eu.kanade.presentation.history
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,6 +27,7 @@ import eu.kanade.tachiyomi.ui.history.HistoryViewModel
 import eu.kanade.tachiyomi.ui.recents.LocalRecentsHeader
 import kotlinx.datetime.LocalDate
 import mihon.app.di.appGraph
+import mihon.feature.library.recentlyAddedToggleAction
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.DeleteSweep
 import mihon.icons.materialsymbols.rounded.Schedule
@@ -34,6 +35,7 @@ import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
 import tachiyomi.presentation.core.components.ListGroupHeader
+import tachiyomi.presentation.core.components.SnackbarHost
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
@@ -72,6 +74,7 @@ fun HistoryScreen(
                                     onDialogChange(HistoryViewModel.Dialog.DeleteAll)
                                 },
                             ),
+                            recentlyAddedToggleAction(),
                         ),
                     )
                 },
@@ -89,13 +92,15 @@ fun HistoryScreen(
                 } else {
                     MR.strings.information_no_recent_manga
                 }
-                EmptyScreen(
-                    stringRes = msg,
-                    modifier = Modifier.padding(contentPadding),
-                    icon = MaterialSymbols.Rounded.Schedule,
-                    description = stringResource(MR.strings.empty_recents_description)
-                        .takeIf { state.searchQuery.isNullOrEmpty() },
-                )
+                Column(Modifier.padding(contentPadding)) {
+                    EmptyScreen(
+                        stringRes = msg,
+                        modifier = Modifier.weight(1f),
+                        icon = MaterialSymbols.Rounded.Schedule,
+                        description = stringResource(MR.strings.empty_recents_description)
+                            .takeIf { state.searchQuery.isNullOrEmpty() },
+                    )
+                }
             } else {
                 HistoryScreenContent(
                     history = it,

@@ -1,5 +1,0 @@
-#include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"
-#include "Generated.xcconfig"
-#include "YorinRuntime.xcconfig"
-#include "YorinDiscord.xcconfig"
-#include "YorinIdentity.xcconfig"

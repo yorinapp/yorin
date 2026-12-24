@@ -15,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -69,6 +68,7 @@ import mihon.feature.friends.domain.chapterNumber
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.IosTextField
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -299,7 +299,7 @@ private fun CommentsSheet(row: FeedRow, read: ReadKey, viewModel: FeedSocialView
                     }
                 }
             }
-            OutlinedTextField(
+            IosTextField(
                 value = text,
                 onValueChange = { text = it.take(Reactions.MAX_COMMENT) },
                 label = { Text(stringResource(MR.strings.friends_comment_hint)) },

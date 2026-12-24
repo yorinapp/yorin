@@ -26,7 +26,8 @@ export function mangaAvailable(
   return exts.map((e) => {
     const repoName = nameOf(repos, e.repoUrl);
     return {
-      id: `manga:${e.pkg}`,
+      // A package can be offered by several repos (mirrors): the repo is part of the row's identity.
+      id: `manga:${e.repoUrl}|${e.pkg}`,
       name: e.name,
       lang: e.lang,
       installed: e.installed,

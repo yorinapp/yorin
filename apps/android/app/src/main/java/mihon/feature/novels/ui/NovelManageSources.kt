@@ -15,16 +15,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -69,7 +66,10 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.GroupedDivider
 import tachiyomi.presentation.core.components.GroupedRow
 import tachiyomi.presentation.core.components.IosSearchField
+import tachiyomi.presentation.core.components.IosTextField
 import tachiyomi.presentation.core.components.SegmentedPicker
+import tachiyomi.presentation.core.components.SnackbarHost
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
@@ -384,6 +384,7 @@ fun NovelManageSources(embedded: Boolean = false) {
     }
     removing?.let { plugin ->
         AlertDialog(
+            isDestructive = true,
             onDismissRequest = { removing = null },
             title = { Text(stringResource(MR.strings.novels_uninstall_title, plugin.name)) },
             text = { Text(stringResource(MR.strings.novels_uninstall_text)) },
@@ -519,7 +520,7 @@ private fun AddRepositoryDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) 
         title = { Text(stringResource(MR.strings.novels_add_repo)) },
         text = {
             Column {
-                OutlinedTextField(
+                IosTextField(
                     value = url,
                     onValueChange = { url = it },
                     label = { Text(stringResource(MR.strings.novels_repo_url)) },

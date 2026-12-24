@@ -30,12 +30,14 @@ import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
+import mihon.feature.media.cloudstream.CloudStreamAddon
 import mihon.feature.yorinserver.MihonAvailable
 import mihon.feature.yorinserver.MihonInstalled
 import mihon.feature.yorinserver.YorinServerRules
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.GroupedDivider
 import tachiyomi.presentation.core.components.GroupedRow
+import tachiyomi.presentation.core.components.GroupedSwitchRow
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
@@ -73,9 +75,30 @@ class YorinExtensionsScreen(
         var error by remember { mutableStateOf<String?>(null) }
         var working by remember { mutableStateOf<String?>(null) }
         var reload by remember { mutableStateOf(0) }
+        var otherTitles by remember { mutableStateOf<List<CloudStreamAddon>>(emptyList()) }
+
+        val context = LocalContext.current
+        val demo = remember {
+            YorinServerDemo.cloudStreamAddons(context, serverId).takeIf { engine == YorinServerRules.CLOUDSTREAM }
+        }
 
         LaunchedEffect(serverId, reload) {
+            if (demo != null) {
+                otherTitles = otherTitles.ifEmpty { demo }
+                items = demo.map { ExtensionItem(it.internalName, it.name, "EN · 1.0", true, false, {}, {}) }
+                return@LaunchedEffect
+            }
             val urls = connections.urls(serverId) ?: return@LaunchedEffect
+            if (engine == YorinServerRules.CLOUDSTREAM) {
+                // An engine without the setting sends no field: the section stays hidden.
+                otherTitles = try {
+                    connections.client.addonList(urls).filter { it.useForOtherTitles != null }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    emptyList()
+                }
+            }
             try {
                 error = null
                 items = if (engine == YorinServerRules.CLOUDSTREAM) {
@@ -108,6 +131,23 @@ class YorinExtensionsScreen(
             }
         }
 
+        /** Turns [names] on or off at once: the switches follow at once, and the engine's answer settles them. */
+        fun setOtherTitles(names: Set<String>, value: Boolean) {
+            otherTitles = otherTitles.map { if (it.internalName in names) it.copy(useForOtherTitles = value) else it }
+            if (demo != null) return
+            scope.launch {
+                try {
+                    val urls = connections.urls(serverId) ?: return@launch
+                    names.forEach { connections.client.setUseForOtherTitles(urls, it, value) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    error = e.message ?: e.javaClass.simpleName
+                    reload++
+                }
+            }
+        }
+
         Scaffold(
             topBar = {
                 AppBar(title = stringResource(MR.strings.yorin_server_extensions), navigateUp = navigator::pop)
@@ -135,6 +175,11 @@ class YorinExtensionsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
                             )
+                        }
+                    }
+                    if (otherTitles.isNotEmpty()) {
+                        item(key = "other-titles") {
+                            OtherTitlesSection(otherTitles, ::setOtherTitles)
                         }
                     }
                     items(list, key = { it.id }) { item ->
@@ -169,6 +214,31 @@ class YorinExtensionsScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+
+    @Composable
+    private fun OtherTitlesSection(addons: List<CloudStreamAddon>, onChange: (Set<String>, Boolean) -> Unit) {
+        val names = addons.map { it.internalName }.toSet()
+        GroupedSection(
+            modifier = Modifier.padding(top = 8.dp),
+            footer = stringResource(MR.strings.yorin_server_other_titles_footer),
+        ) {
+            GroupedSwitchRow(
+                title = stringResource(MR.strings.yorin_server_other_titles),
+                checked = addons.all { it.useForOtherTitles == true },
+                onCheckedChange = { onChange(names, it) },
+            )
+        }
+        GroupedSection(Modifier.padding(top = 8.dp)) {
+            addons.forEachIndexed { index, addon ->
+                if (index > 0) GroupedDivider()
+                GroupedSwitchRow(
+                    title = addon.name,
+                    checked = addon.useForOtherTitles == true,
+                    onCheckedChange = { onChange(setOf(addon.internalName), it) },
+                )
             }
         }
     }

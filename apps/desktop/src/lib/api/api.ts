@@ -84,6 +84,8 @@ export interface MangaApi {
   deleteCategory(id: number): Promise<void>;
   reorderCategories(ids: number[]): Promise<void>;
   setMangaCategories(mangaIds: number[], categoryIds: number[]): Promise<void>;
+  /** Pins titles to the top of the library, or unpins them. */
+  setPinned(ids: number[], pinned: boolean): Promise<void>;
   removeFromLibrary(mangaIds: number[]): Promise<void>;
 
   // Source migration

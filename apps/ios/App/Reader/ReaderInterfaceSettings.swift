@@ -43,6 +43,7 @@ struct ReaderInterfaceSettingsSections: View {
             Text("The page number is a small pill at the bottom while the controls are hidden.")
         }
         .themedRows()
+        BarButtonsSection()
         Section {
             Picker("Slider position", selection: $settings.minimalSliderSide) {
                 Text("Left").tag(ReaderMinimalSliderSide.left)
@@ -100,6 +101,78 @@ struct ReaderInterfaceSettingsSections: View {
             set: { settings.shortcuts[gesture] = $0 }
         )) {
             ForEach(ReaderShortcutAction.pickerOrder, id: \.self) { Text($0.title).tag($0) }
+        }
+    }
+}
+
+/// The Regular bottom bar's buttons: which show and their order (Settings always stays).
+private struct BarButtonsSection: View {
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let settings = ReaderSettings.shared
+        let chosen = settings.barButtons
+        Section {
+            ForEach(Array(chosen.enumerated()), id: \.element) { index, button in
+                HStack(spacing: 14) {
+                    Label(button.title, systemImage: button.systemImage).foregroundStyle(palette.primary)
+                    Spacer()
+                    Button { move(index, by: -1) } label: { Image(systemName: "chevron.up") }
+                        .disabled(index == 0)
+                        .accessibilityLabel("Move up")
+                    Button { move(index, by: 1) } label: { Image(systemName: "chevron.down") }
+                        .disabled(index == chosen.count - 1)
+                        .accessibilityLabel("Move down")
+                    Button { ReaderSettings.shared.barButtons.remove(at: index) } label: {
+                        Image(systemName: "minus.circle.fill").foregroundStyle(.red)
+                    }
+                    .accessibilityLabel("Remove")
+                }
+                .buttonStyle(.borderless)
+            }
+            Label("Settings", systemImage: "gearshape.fill").foregroundStyle(.secondary)
+            ForEach(ReaderBarButton.allCases.filter { !chosen.contains($0) }, id: \.self) { button in
+                Button { ReaderSettings.shared.barButtons.append(button) } label: {
+                    Label(button.title, systemImage: button.systemImage)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Adds this button")
+            }
+        } header: {
+            Text("Bottom bar buttons")
+        } footer: {
+            Text(
+                "The buttons of the Regular style's bottom bar, in order. Translate also shows under the gear in Minimal."
+            )
+        }
+        .themedRows()
+    }
+
+    private func move(_ index: Int, by offset: Int) {
+        var list = ReaderSettings.shared.barButtons
+        let target = index + offset
+        guard list.indices.contains(index), list.indices.contains(target) else { return }
+        list.swapAt(index, target)
+        ReaderSettings.shared.barButtons = list
+    }
+}
+
+extension ReaderBarButton {
+    var title: String {
+        switch self {
+        case .readingMode: "Reading mode"
+        case .translate: "Translate"
+        case .autoScroll: "Auto-scroll"
+        case .quickSettings: "Page settings"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .readingMode: "arrow.left.square"
+        case .translate: "character.bubble"
+        case .autoScroll: "play.fill"
+        case .quickSettings: "slider.horizontal.3"
         }
     }
 }

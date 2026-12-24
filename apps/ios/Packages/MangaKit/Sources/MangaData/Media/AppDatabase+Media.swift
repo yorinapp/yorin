@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import MangaCore
 
 /// A media library entry with the counts the library shows.
 public struct LibraryMedia: Hashable, Sendable, FetchableRecord, Identifiable {
@@ -16,6 +17,8 @@ public struct LibraryMedia: Hashable, Sendable, FetchableRecord, Identifiable {
     /// Unseen episodes fetched after both the last watch and the day it was added: the "new"
     /// badge. A first sync stores `date_fetch` = 0, so it never counts.
     public var newEpisodes: Int
+    /// When it was pinned to the top, in ms; 0 = not pinned (`LibraryPins`).
+    public var pinnedAt: Int64
 
     public var id: Int64 {
         media.id ?? 0
@@ -23,6 +26,7 @@ public struct LibraryMedia: Hashable, Sendable, FetchableRecord, Identifiable {
 
     public init(row: Row) throws {
         media = try MediaRecord(row: row)
+        pinnedAt = LibraryPins.pinnedAt(row["pinned_at"] ?? 0)
         unseen = row["unseen"] ?? 0
         seen = row["seen_count"] ?? 0
         totalEpisodes = row["total"] ?? 0

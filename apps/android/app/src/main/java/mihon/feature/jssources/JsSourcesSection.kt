@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.GroupedDivider
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.GroupedSection
 
@@ -113,6 +113,7 @@ fun JsSourcesSection(
 
     confirmUninstall?.let { row ->
         AlertDialog(
+            isDestructive = true,
             onDismissRequest = { confirmUninstall = null },
             title = { Text(stringResource(MR.strings.ext_confirm_remove)) },
             text = { Text(row.info.name) },

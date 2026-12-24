@@ -13,6 +13,9 @@
   import { isMac, isTauri } from '$lib/platform';
   import { settings } from '$lib/settings/settings.svelte';
   import { ui } from '$lib/stores/ui.svelte';
+  import BookTranslateBar from '$lib/translation/BookTranslateBar.svelte';
+  import { BookTranslation } from '$lib/translation/books.svelte';
+  import { translation } from '$lib/translation/store.svelte';
   import { annotationStore, type Annotation } from './annotations';
   import type { NovelChapter, NovelChapterOpen, NovelContentsNode } from './api';
   import { BookSearch, type ChapterHits, type Hit } from './bookSearch';
@@ -67,6 +70,32 @@
   let offFrame: (() => void) | undefined;
 
   let open = $state<NovelChapterOpen | null>(null);
+
+  // ── Translate chapter (docs/translation-engine.md) ───────────────────────────────────────────
+  let lastOpen: Record<string, unknown> | null = null;
+  const bookTr = new BookTranslation({
+    show: (html) => {
+      if (!frame || !lastOpen || !open) return;
+      const here = lastPos?.locator;
+      frame.send({ ...lastOpen, html: html ?? open.html, locator: here ?? lastOpen.locator });
+    },
+    toast: (t) => ui.toast(t),
+  });
+  async function translateChapter() {
+    if (!open || pdf) return;
+    if (bookTr.active) return void bookTr.off();
+    await translation.load();
+    if (!translation.ready) {
+      ui.toast({ title: 'Choose how to translate first', detail: 'Settings › Translation' });
+      void goto('/settings/translation');
+      return;
+    }
+    void bookTr.start({
+      chapterKey: open.chapterKey,
+      html: open.html,
+      progression: () => lastPos?.locator.progression ?? 0,
+    });
+  }
   /** The chapter when the book is a PDF: pdf.js draws it in `PdfView` instead of the frame. */
   let pdf = $state<NovelChapterOpen | null>(null);
   let pdfView = $state<PdfView>();
@@ -313,7 +342,7 @@
       page = 0;
       pages = 0;
       minutesLeft = 0;
-      frame.send({
+      const openMsg = {
         type: 'open',
         html: o.html,
         baseUrl: o.baseUrl ?? undefined,
@@ -336,7 +365,20 @@
           ...currentSettings(),
           fontFaces: await fontFacesFor(prefs.font, prefs.customFontName),
         },
-      });
+      };
+      lastOpen = openMsg;
+      frame.send(openMsg);
+      if (bookTr.active) {
+        bookTr.reset();
+        void bookTr.start(
+          {
+            chapterKey: o.chapterKey,
+            html: o.html,
+            progression: () => opts.progression ?? lastPos?.locator.progression ?? 0,
+          },
+          bookTr.view,
+        );
+      } else bookTr.reset();
       if (opts.atEnd) frame.send({ type: 'goto', progression: 1 });
       else if (opts.progression !== undefined) frame.send({ type: 'goto', progression: opts.progression });
       frame.send({ type: 'tts', action: 'voices' });
@@ -714,6 +756,12 @@
         shortcut: 'F',
         run: () => void toggleFullscreen(),
       },
+      {
+        label: bookTr.active ? 'Stop translating' : 'Translate chapter…',
+        icon: 'language',
+        shortcut: isMac ? '⌘T' : 'Ctrl+T',
+        run: () => void translateChapter(),
+      },
       { separator: true },
       { label: 'Book details', icon: 'info', run: details },
       { label: 'Keyboard shortcuts', icon: 'keyboard', shortcut: '?', run: () => (keysOpen = true) },
@@ -916,6 +964,7 @@
       { combo: '[', run: () => void step(-1), label: 'Previous chapter' },
       { combo: 'T', run: () => (pdf ? pdfView?.toggleContents() : showSheet('contents')), label: 'Contents' },
       { combo: 'B', run: toggleBookmark, label: 'Bookmark this page' },
+      { combo: 'Mod+T', run: () => void translateChapter(), label: 'Translate chapter' },
       {
         combo: 'Mod+F',
         run: () => (pdf ? pdfView?.toggleSearch() : toggleSearch()),
@@ -968,6 +1017,8 @@
   onDestroy(() => {
     if (tts !== 'stopped') frame?.send({ type: 'tts', action: 'stop' });
     void flush();
+    bookTr.stop();
+    void bookTr.cancel();
     offFrame?.();
     frame?.destroy();
     if (fullscreen && isTauri) void toggleFullscreen();
@@ -1231,6 +1282,9 @@
       onclose={() => (sheet = false)}
     />
   {/if}
+  {#if !pdf}
+    <BookTranslateBar job={bookTr} />
+  {/if}
   {#if searchOpen && !pdf}
     <ReaderSearch
       bind:query
@@ -1407,7 +1461,7 @@
   .fill {
     display: block;
     height: 100%;
-    background: var(--mode-novels);
+    background: var(--color-primary);
   }
   .foot {
     position: absolute;
@@ -1587,7 +1641,7 @@
     gap: 2px;
   }
   .ib.mark.on {
-    color: var(--mode-novels);
+    color: var(--color-accent-text);
   }
   .nav {
     display: flex;

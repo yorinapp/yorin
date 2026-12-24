@@ -1,0 +1,724 @@
+{
+  "version": 1,
+  "deeplFreeBaseUrl": "https://api-free.deepl.com",
+  "providers": [
+    {
+      "id": "google",
+      "name": "Google (free)",
+      "mode": "online",
+      "family": "google-free",
+      "baseUrl": "https://translate.googleapis.com",
+      "baseUrlEditable": false,
+      "key": "none",
+      "defaultModel": "",
+      "modelsPath": null,
+      "jsonMode": false,
+      "freeTier": true,
+      "keyUrl": null,
+      "batch": "online"
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI (ChatGPT)",
+      "mode": "key",
+      "family": "openai-chat",
+      "baseUrl": "https://api.openai.com/v1",
+      "baseUrlEditable": false,
+      "key": "required",
+      "defaultModel": "gpt-4.1-mini",
+      "modelsPath": "/models",
+      "jsonMode": true,
+      "freeTier": false,
+      "keyUrl": "https://platform.openai.com/api-keys",
+      "batch": "llm"
+    },
+    {
+      "id": "anthropic",
+      "name": "Anthropic (Claude)",
+      "mode": "key",
+      "family": "anthropic-messages",
+      "baseUrl": "https://api.anthropic.com/v1",
+      "baseUrlEditable": false,
+      "key": "required",
+      "defaultModel": "claude-haiku-4-5",
+      "modelsPath": "/models",
+      "jsonMode": false,
+      "freeTier": false,
+      "keyUrl": "https://console.anthropic.com/settings/keys",
+      "batch": "llm"
+    },
+    {
+      "id": "gemini",
+      "name": "Google Gemini",
+      "mode": "key",
+      "family": "gemini",
+      "baseUrl": "https://generativelanguage.googleapis.com/v1beta",
+      "baseUrlEditable": false,
+      "key": "required",
+      "defaultModel": "gemini-2.5-flash",
+      "modelsPath": "/models",
+      "jsonMode": true,
+      "freeTier": true,
+      "keyUrl": "https://aistudio.google.com/apikey",
+      "batch": "llm"
+    },
+    {
+      "id": "deepl",
+      "name": "DeepL",
+      "mode": "key",
+      "family": "deepl",
+      "baseUrl": "https://api.deepl.com",
+      "baseUrlEditable": false,
+      "key": "required",
+      "defaultModel": "",
+      "modelsPath": null,
+      "jsonMode": false,
+      "freeTier": true,
+      "keyUrl": "https://www.deepl.com/your-account/keys",
+      "batch": "deepl"
+    },
+    {
+      "id": "groq",
+      "name": "Groq",
+      "mode": "key",
+      "family": "openai-chat",
+      "baseUrl": "https://api.groq.com/openai/v1",
+      "baseUrlEditable": false,
+      "key": "required",
+      "defaultModel": "llama-3.3-70b-versatile",
+      "modelsPath": "/models",
+      "jsonMode": true,
+      "freeTier": true,
+      "keyUrl": "https://console.groq.com/keys",
+      "batch": "llm"
+    },
+    {
+      "id": "openrouter",
+      "name": "OpenRouter",
+      "mode": "key",
+      "family": "openai-chat",
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "baseUrlEditable": false,
+      "key": "required",
+      "defaultModel": "google/gemini-2.5-flash",
+      "modelsPath": "/models",
+      "jsonMode": false,
+      "freeTier": true,
+      "keyUrl": "https://openrouter.ai/keys",
+      "batch": "llm"
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "mode": "key",
+      "family": "openai-chat",
+      "baseUrl": "https://api.deepseek.com/v1",
+      "baseUrlEditable": false,
+      "key": "required",
+      "defaultModel": "deepseek-chat",
+      "modelsPath": "/models",
+      "jsonMode": true,
+      "freeTier": false,
+      "keyUrl": "https://platform.deepseek.com/api_keys",
+      "batch": "llm"
+    },
+    {
+      "id": "ollama",
+      "name": "Ollama",
+      "mode": "key",
+      "family": "openai-chat",
+      "baseUrl": "http://localhost:11434/v1",
+      "baseUrlEditable": true,
+      "key": "none",
+      "defaultModel": "",
+      "modelsPath": "/models",
+      "jsonMode": false,
+      "freeTier": true,
+      "keyUrl": null,
+      "batch": "llm"
+    },
+    {
+      "id": "lmstudio",
+      "name": "LM Studio",
+      "mode": "key",
+      "family": "openai-chat",
+      "baseUrl": "http://localhost:1234/v1",
+      "baseUrlEditable": true,
+      "key": "none",
+      "defaultModel": "",
+      "modelsPath": "/models",
+      "jsonMode": false,
+      "freeTier": true,
+      "keyUrl": null,
+      "batch": "llm"
+    },
+    {
+      "id": "custom",
+      "name": "Other (OpenAI-compatible)",
+      "mode": "key",
+      "family": "openai-chat",
+      "baseUrl": "",
+      "baseUrlEditable": true,
+      "key": "optional",
+      "defaultModel": "",
+      "modelsPath": "/models",
+      "jsonMode": false,
+      "freeTier": false,
+      "keyUrl": null,
+      "batch": "llm"
+    }
+  ],
+  "requests": [
+    {
+      "provider": "openai",
+      "baseUrl": "",
+      "model": "",
+      "key": "KEY",
+      "system": "SYSTEM",
+      "user": "{\"t\":[{\"id\":1,\"text\":\"Hi\"}]}",
+      "request": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer KEY"
+        },
+        "body": {
+          "model": "gpt-4.1-mini",
+          "messages": [
+            {
+              "role": "system",
+              "content": "SYSTEM"
+            },
+            {
+              "role": "user",
+              "content": "{\"t\":[{\"id\":1,\"text\":\"Hi\"}]}"
+            }
+          ],
+          "response_format": {
+            "type": "json_object"
+          }
+        }
+      }
+    },
+    {
+      "provider": "openai",
+      "baseUrl": "https://ignored.example",
+      "model": "gpt-4.1",
+      "key": "KEY",
+      "system": "SYSTEM",
+      "user": "{\"t\":[{\"id\":1,\"text\":\"Hi\"}]}",
+      "request": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer KEY"
+        },
+        "body": {
+          "model": "gpt-4.1",
+          "messages": [
+            {
+              "role": "system",
+              "content": "SYSTEM"
+            },
+            {
+              "role": "user",
+              "content": "{\"t\":[{\"id\":1,\"text\":\"Hi\"}]}"
+            }
+          ],
+          "response_format": {
+            "type": "json_object"
+          }
+        }
+      }
+    },
+    {
+      "provider": "anthropic",
+      "baseUrl": "",
+      "model": "",
+      "key": "KEY",
+      "system": "SYSTEM",
+      "user": "{\"t\":[{\"id\":1,\"text\":\"Hi\"}]}",
+      "request": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "headers": {
+          "Content-Type": "application/json",
+          "anthropic-version": "2023-06-01",
+          "x-api-key": "KEY"
+        },
+        "body": {
+          "model": "claude-haiku-4-5",
+          "max_tokens": 8192,
+          "temperature": 0,
+          "system": "SYSTEM",
+          "messages": [
+            {
+              "role": "user",
+              "content": "{\"t\":[{\"id\":1,\"text\":\"Hi\"}]}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "provider": "gemini",
+      "baseUrl": "",
+      "model": "",
+      "key": "KEY",
+      "system": "SYSTEM",
+      "user": "{\"t\":[{\"id\":1,\"text\":\"Hi\"}]}",
+      "request": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "headers": {
+          "Content-Type": "application/json",
+          "x-goog-api-key": "KEY"
+        },
+        "body": {
+          "systemInstruction": {
+            "parts": [
+              {
+                "text": "SYSTEM"
+              }
+            ]
+          },
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "{\"t\":[{\"id\":1,\"text\":\"Hi\"}]}"
+                }
+              ]
+            }
+          ],
+          "generationConfig": {
+            "temperature": 0,
+            "responseMimeType": "application/json"
+          }
+        }
+      }
+    },
+    {
+      "provider": "groq",
+      "baseUrl": "",
+      "model": "",
+      "key": "KEY",
+      "system": "SYSTEM",
+      "user": "{\"t\":[{\"id\":1,\"text\":\"Hi\"}]}",
+      "request": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer KEY"
+        },
+        "body": {
+          "model": "llama-3.3-70b-versatile",
+          "messages": [
+            {
+              "role": "system",
+              "content": "SYSTEM"
+            },
+            {
+              "role": "user",
+              "content": "{\"t\":[{\"id\":1,\"text\":\"Hi\"}]}"
+            }
+          ],
+          "response_format": {
+            "type": "json_object"
+          }
+        }
+      }
+    },
+    {
+      "provider": "openrouter",
+      "baseUrl": "",
+      "model": "",
+      "key": "KEY",
+      "system": "SYSTEM",
+      "user": "{\"t\":[{\"id\":1,\"text\":\"Hi\"}]}",
+      "request": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer KEY"
+        },
+        "body": {
+          "model": "google/gemini-2.5-flash",
+          "messages": [
+            {
+              "role": "system",
+              "content": "SYSTEM"
+            },
+            {
+              "role": "user",
+              "content": "{\"t\":[{\"id\":1,\"text\":\"Hi\"}]}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "provider": "deepseek",
+      "baseUrl": "",
+      "model": "",
+      "key": "KEY",
+      "system": "SYSTEM",
+      "user": "{\"t\":[{\"id\":1,\"text\":\"Hi\"}]}",
+      "request": {
+        "method": "POST",
+        "url": "https://api.deepseek.com/v1/chat/completions",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer KEY"
+        },
+        "body": {
+          "model": "deepseek-chat",
+          "messages": [
+            {
+              "role": "system",
+              "content": "SYSTEM"
+            },
+            {
+              "role": "user",
+              "content": "{\"t\":[{\"id\":1,\"text\":\"Hi\"}]}"
+            }
+          ],
+          "response_format": {
+            "type": "json_object"
+          }
+        }
+      }
+    },
+    {
+      "provider": "ollama",
+      "baseUrl": "",
+      "model": "qwen2.5:7b",
+      "key": "",
+      "system": "SYSTEM",
+      "user": "{\"t\":[{\"id\":1,\"text\":\"Hi\"}]}",
+      "request": {
+        "method": "POST",
+        "url": "http://localhost:11434/v1/chat/completions",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "model": "qwen2.5:7b",
+          "messages": [
+            {
+              "role": "system",
+              "content": "SYSTEM"
+            },
+            {
+              "role": "user",
+              "content": "{\"t\":[{\"id\":1,\"text\":\"Hi\"}]}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "provider": "lmstudio",
+      "baseUrl": "http://192.168.1.20:1234/v1/",
+      "model": "local-model",
+      "key": "",
+      "system": "SYSTEM",
+      "user": "{\"t\":[{\"id\":1,\"text\":\"Hi\"}]}",
+      "request": {
+        "method": "POST",
+        "url": "http://192.168.1.20:1234/v1/chat/completions",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "model": "local-model",
+          "messages": [
+            {
+              "role": "system",
+              "content": "SYSTEM"
+            },
+            {
+              "role": "user",
+              "content": "{\"t\":[{\"id\":1,\"text\":\"Hi\"}]}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "provider": "custom",
+      "baseUrl": "https://llm.example.com/v1///",
+      "model": "my-model",
+      "key": "KEY",
+      "system": "SYSTEM",
+      "user": "{\"t\":[{\"id\":1,\"text\":\"Hi\"}]}",
+      "request": {
+        "method": "POST",
+        "url": "https://llm.example.com/v1/chat/completions",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer KEY"
+        },
+        "body": {
+          "model": "my-model",
+          "messages": [
+            {
+              "role": "system",
+              "content": "SYSTEM"
+            },
+            {
+              "role": "user",
+              "content": "{\"t\":[{\"id\":1,\"text\":\"Hi\"}]}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "provider": "custom",
+      "baseUrl": "https://llm.example.com/v1",
+      "model": "my-model",
+      "key": "",
+      "system": "SYSTEM",
+      "user": "{\"t\":[{\"id\":1,\"text\":\"Hi\"}]}",
+      "request": {
+        "method": "POST",
+        "url": "https://llm.example.com/v1/chat/completions",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "model": "my-model",
+          "messages": [
+            {
+              "role": "system",
+              "content": "SYSTEM"
+            },
+            {
+              "role": "user",
+              "content": "{\"t\":[{\"id\":1,\"text\":\"Hi\"}]}"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "deeplRequests": [
+    {
+      "key": "KEY",
+      "texts": [
+        "Hello",
+        "World"
+      ],
+      "source": "auto",
+      "target": "de",
+      "request": {
+        "method": "POST",
+        "url": "https://api.deepl.com/v2/translate",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "DeepL-Auth-Key KEY"
+        },
+        "body": {
+          "text": [
+            "Hello",
+            "World"
+          ],
+          "target_lang": "DE"
+        }
+      }
+    },
+    {
+      "key": "KEY:fx",
+      "texts": [
+        "Hello"
+      ],
+      "source": "en",
+      "target": "pt",
+      "request": {
+        "method": "POST",
+        "url": "https://api-free.deepl.com/v2/translate",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "DeepL-Auth-Key KEY:fx"
+        },
+        "body": {
+          "text": [
+            "Hello"
+          ],
+          "target_lang": "PT-BR",
+          "source_lang": "EN"
+        }
+      }
+    },
+    {
+      "key": "KEY",
+      "texts": [
+        "こんにちは"
+      ],
+      "source": "ja",
+      "target": "en",
+      "request": {
+        "method": "POST",
+        "url": "https://api.deepl.com/v2/translate",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "DeepL-Auth-Key KEY"
+        },
+        "body": {
+          "text": [
+            "こんにちは"
+          ],
+          "target_lang": "EN-US",
+          "source_lang": "JA"
+        }
+      }
+    },
+    {
+      "key": "KEY",
+      "texts": [
+        "你好"
+      ],
+      "source": "zh-Hant",
+      "target": "zh-Hant",
+      "request": {
+        "method": "POST",
+        "url": "https://api.deepl.com/v2/translate",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "DeepL-Auth-Key KEY"
+        },
+        "body": {
+          "text": [
+            "你好"
+          ],
+          "target_lang": "ZH-HANT",
+          "source_lang": "ZH"
+        }
+      }
+    }
+  ],
+  "extract": [
+    {
+      "family": "openai-chat",
+      "response": {
+        "id": "x",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\"t\":[{\"id\":1,\"text\":\"Hola\"}]}"
+            },
+            "finish_reason": "stop"
+          }
+        ]
+      },
+      "result": "{\"t\":[{\"id\":1,\"text\":\"Hola\"}]}"
+    },
+    {
+      "family": "anthropic-messages",
+      "response": {
+        "id": "x",
+        "type": "message",
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"t\":[{\"id\":1,"
+          },
+          {
+            "type": "text",
+            "text": "\"text\":\"Hola\"}]}"
+          }
+        ],
+        "stop_reason": "end_turn"
+      },
+      "result": "{\"t\":[{\"id\":1,\"text\":\"Hola\"}]}"
+    },
+    {
+      "family": "gemini",
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "{\"t\":[{\"id\":1,"
+                },
+                {
+                  "text": "\"text\":\"Hola\"}]}"
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ]
+      },
+      "result": "{\"t\":[{\"id\":1,\"text\":\"Hola\"}]}"
+    },
+    {
+      "family": "openai-chat",
+      "response": {
+        "error": {
+          "message": "Invalid API key",
+          "type": "invalid_request_error"
+        }
+      },
+      "result": null
+    },
+    {
+      "family": "anthropic-messages",
+      "response": {
+        "type": "error",
+        "error": {
+          "type": "authentication_error",
+          "message": "invalid x-api-key"
+        }
+      },
+      "result": null
+    },
+    {
+      "family": "gemini",
+      "response": {
+        "candidates": [
+          {
+            "finishReason": "SAFETY"
+          }
+        ]
+      },
+      "result": null
+    },
+    {
+      "family": "deepl",
+      "response": {
+        "translations": [
+          {
+            "detected_source_language": "EN",
+            "text": "Hallo"
+          },
+          {
+            "detected_source_language": "EN",
+            "text": "Welt"
+          }
+        ]
+      },
+      "result": [
+        "Hallo",
+        "Welt"
+      ]
+    },
+    {
+      "family": "deepl",
+      "response": {
+        "message": "Quota exceeded"
+      },
+      "result": null
+    }
+  ]
+}

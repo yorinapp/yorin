@@ -5,6 +5,7 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import FileUp from '@lucide/svelte/icons/file-up';
   import Globe from '@lucide/svelte/icons/globe';
+  import Languages from '@lucide/svelte/icons/languages';
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
   import Minus from '@lucide/svelte/icons/minus';
   import Plus from '@lucide/svelte/icons/plus';
@@ -50,7 +51,15 @@
     open = $bindable(false),
     extra,
     tools,
-  }: { model: PlayerModel; open?: boolean; extra?: Snippet; tools?: SubtitleTools } = $props();
+    ontranslate,
+  }: {
+    model: PlayerModel;
+    open?: boolean;
+    extra?: Snippet;
+    tools?: SubtitleTools;
+    /** "Translate…" under Subtitles (opens the translate popover). */
+    ontranslate?: () => void;
+  } = $props();
 
   let styling = $state(false);
   let allLanguages = $state(false);
@@ -229,6 +238,8 @@
         <h3>Subtitles</h3>
         {#if tools?.subBusy}
           <span class="busy"><LoaderCircle size={13} class="spin" /> Loading {tools.subBusy}…</span>
+        {:else if ontranslate}
+          <button class="translate" onclick={ontranslate}><Languages size={13} /> Translate…</button>
         {/if}
       </div>
       <button class="row" class:on={noSubtitle} onclick={() => model.setSubtitle(null)}>
@@ -452,6 +463,22 @@
     display: flex;
     align-items: baseline;
     justify-content: space-between;
+  }
+  .translate {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-right: 8px;
+    padding: 5px 10px;
+    border: 0;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.1);
+    color: #fff;
+    font: 600 12px/1 var(--font-sans);
+    cursor: pointer;
+  }
+  .translate:hover {
+    background: rgb(255 255 255 / 0.18);
   }
   .busy {
     display: flex;

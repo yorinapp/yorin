@@ -10,6 +10,8 @@ final class RecentsModel {
     private(set) var history = RecentsPaging.Stream<HistoryEntry>()
     private(set) var updates = RecentsPaging.Stream<UpdateEntry>()
     private(set) var added: [MangaRecord] = []
+    /// The "Recently added" row: library manga added in the last 30 days.
+    private(set) var recentlyAdded: [RecentlyAddedEntry] = []
     private(set) var chapters: [Int64: [ChapterRecord]] = [:]
     private(set) var trackedIDs: Set<Int64> = []
     private(set) var sourceNames: [Int64: String] = [:]
@@ -34,7 +36,9 @@ final class RecentsModel {
         let aliases = TitleAliases.shared
         if !aliases.english.isEmpty {
             for title in input.history.map(\.manga.title) + input.updates.map(\.manga.title) + added.map(\.title) {
-                if let english = aliases.englishTitle(title, kind: .manga) { input.englishTitles[title] = english }
+                if let english = aliases.englishTitle(title, kind: .manga) {
+                    input.englishTitles[title] = english
+                }
             }
         }
         return input
@@ -68,6 +72,7 @@ final class RecentsModel {
         let newHistory = await (try? database.historyUngrouped(limit: historyLimit, query: search)) ?? []
         let newUpdates = await (try? database.recentUpdates(limit: updatesLimit, query: search)) ?? []
         let newAdded = await (try? database.recentlyAdded(limit: 20, query: search)) ?? []
+        let newRecentlyAdded = await RecentlyAddedLoader.manga(app: app)
         let mangaIDs = Set(newHistory.compactMap(\.manga.id))
         let newChapters = await (try? database.chapters(mangaIDs: Array(mangaIDs))) ?? [:]
         let tracked = await (try? database.trackedMangaIDs()) ?? []
@@ -83,6 +88,7 @@ final class RecentsModel {
         history.replace(with: newHistory, limit: historyLimit)
         updates.replace(with: newUpdates, limit: updatesLimit)
         added = newAdded
+        recentlyAdded = newRecentlyAdded
         chapters = newChapters
         trackedIDs = tracked
         await rememberSources(newHistory.map(\.manga) + newUpdates.map(\.manga), app: app)

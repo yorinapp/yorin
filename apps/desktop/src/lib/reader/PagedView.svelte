@@ -6,6 +6,8 @@
   import { clickStep, type Step } from './navigation';
   import { isWarm } from './prefetch';
   import TransitionCard from './TransitionCard.svelte';
+  import PageOverlay from '$lib/translation/manga/PageOverlay.svelte';
+  import type { MangaTranslation } from '$lib/translation/manga/pages.svelte';
   import type { Direction, FitMode, ReaderItem, Size } from './types';
   import {
     canPan,
@@ -42,7 +44,10 @@
     ontap,
     onopen,
     onexit,
+    translate,
   }: {
+    /** The chapter's page translation: its overlay is drawn over each page. */
+    translate?: MangaTranslation;
     /** Left to right on screen. */
     shown: ReaderItem[];
     spreadKey: string;
@@ -348,6 +353,7 @@
                   onerror={() => (failed[src] = true)}
                 />
               {/key}
+              {#if translate && loaded[src]}<PageOverlay mt={translate} {src} />{/if}
               {#if !loaded[src]}<span class="spinner" aria-label="Loading"></span>{/if}
             {/if}
           </div>

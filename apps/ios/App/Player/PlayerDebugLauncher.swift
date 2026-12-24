@@ -163,6 +163,12 @@
                         try? await Task.sleep(for: .milliseconds(300))
                         MediaTabSwitch.shared.requestedRoute = .discordSettings
                     }
+                    if ProcessInfo.processInfo.arguments.contains("-uitest-settings-translation") {
+                        try? await Task.sleep(for: .milliseconds(1200))
+                        MediaTabSwitch.request(.settings)
+                        try? await Task.sleep(for: .milliseconds(300))
+                        MediaTabSwitch.shared.requestedRoute = .translationSettings
+                    }
                     if ProcessInfo.processInfo.arguments.contains("-uitest-about") {
                         try? await Task.sleep(for: .milliseconds(1200))
                         MediaTabSwitch.request(.settings)

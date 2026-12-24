@@ -1,3 +1,4 @@
+import MangaCore
 import MangaData
 import MediaCore
 import Observation
@@ -25,6 +26,8 @@ final class MediaLibraryModel {
                 }
                 categories = try await database.mediaCategories()
             }
+            // Anime and Movies & TV each show their own categories and the shared ones.
+            categories = MediaCategorySections.shown(categories, in: mode.categorySection)
             var library = try await database.mediaLibrary(kinds: mode.kinds).map(MediaLibraryItem.init)
             if mode == .anime, AnimeSeasonGrouping.isOn {
                 let anilistIDs = try await database.externalIDs(provider: MediaExternalProvider.anilist)
@@ -167,6 +170,7 @@ struct MediaLibraryView: View {
             .padding(.vertical, 12)
         }
         .themedBackground()
+        .updateErrorsBanner()
         .refreshable {
             await MediaUpdateService.shared.refresh(app: app, preferences: preferences, trigger: .manual)
             await reload()
@@ -203,7 +207,7 @@ struct MediaLibraryView: View {
                     categorizing = nil
                 }
             }) {
-                MediaCategoriesSheet(items: categorizing ?? []) { checks in
+                MediaCategoriesSheet(items: categorizing ?? [], section: mode.categorySection) { checks in
                     applyCategories(checks, to: categorizing ?? [])
                 }
                 .presentationDetents([.medium, .large])
@@ -296,7 +300,10 @@ struct MediaLibraryView: View {
             item.title = aliases.display(item.title, kind: TitleAliases.kind(item.kind))
             return item
         }
-        return display.sort.sorted(items, reversed: display.reversed) { $0.sortFields }
+        return LibraryPins.pinnedFirst(
+            display.sort.sorted(items, reversed: display.reversed) { $0.sortFields },
+            pinnedAt: \.pinnedAt
+        )
     }
 
     /// Categories with titles, for Sections.
@@ -387,6 +394,11 @@ struct MediaLibraryView: View {
 
     private var selectionBar: some View {
         HStack(spacing: 0) {
+            let allPinned = PinAction.allPinned(selectedItems.map(\.pinnedAt))
+            barButton(allPinned ? "Unpin" : "Pin", systemImage: PinAction.systemImage(allPinned: allPinned)) {
+                app.setPinned(.media, ids: selectedItems.flatMap(\.pinIDs), pinned: !allPinned)
+                endSelection()
+            }
             barButton("Categories", systemImage: "folder") { categorizing = selectedItems }
             barButton("Watched", systemImage: "checkmark.circle") { markSeen(true) }
             barButton("Unwatched", systemImage: "circle") { markSeen(false) }
@@ -511,7 +523,8 @@ private extension MediaLibraryView {
                         unread: display.unwatchedBadge ? item.newEpisodes : 0,
                         showUnread: .count,
                         downloaded: downloaded(item, in: counts),
-                        language: language(item)
+                        language: language(item),
+                        pinned: item.pinnedAt > 0
                     ),
                     trackBadge: model.badges[item.id],
                     serverBadge: LibraryServers.badge(sourceID: item.sourceID, servers: servers),
@@ -541,7 +554,8 @@ private extension MediaLibraryView {
                     layout: display.layout,
                     showsNewBadge: display.unwatchedBadge,
                     downloaded: downloaded(item, in: counts),
-                    language: language(item)
+                    language: language(item),
+                    pinned: item.pinnedAt > 0
                 )
                 .onTapGesture { tap(item) }
                 .onLongPressGesture { longPress(item) }

@@ -244,6 +244,8 @@ export interface MediaLibraryEntry {
   /** Episodes fetched since the last visit. */
   newEpisodes: number;
   dateAdded: number;
+  /** When the title was pinned to the top (ms on the sync clock); 0 or absent = not pinned. */
+  pinnedAt?: number | null;
   lastSeenAt: number;
   /** The source's airing status: 1 airing, 2 ended, 4 finished, 0 unknown. */
   status: number;

@@ -182,6 +182,13 @@ class AniyomiExtensionManager(
         scope.launch(Dispatchers.IO) { reload(extension.pkgName) }
     }
 
+    /** Trusts the untrusted extension installed as [pkgName] (as its Trust button does); false when there is none. */
+    fun trust(pkgName: String): Boolean {
+        val extension = untrustedMap.value[pkgName] ?: return false
+        trust(extension)
+        return true
+    }
+
     private suspend fun trustedKeys(): Set<String> =
         repos.getAll().filter { it.kind == MediaRepoFormat.ANIYOMI.kind }.mapNotNullTo(HashSet()) { it.signingKey }
 

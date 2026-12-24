@@ -370,6 +370,7 @@ final class NovelBookFilesModel {
 }
 
 struct NovelBookFilesSheet: View {
+    @Environment(\.palette) private var palette
     @State private var model: NovelBookFilesModel
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -461,8 +462,8 @@ struct NovelBookFilesSheet: View {
                     .font(.caption.weight(.bold))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background(Color.novelsAccent, in: Capsule())
-                    .foregroundStyle(Color.novelsOnAccent)
+                    .background(palette.primary, in: Capsule())
+                    .foregroundStyle(palette.onPrimary)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(file.displayName).font(.body).lineLimit(2)
                     if let size = file.size {
@@ -492,7 +493,7 @@ struct NovelBookFilesSheet: View {
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(Color.novelsAccentText)
+            .foregroundStyle(palette.primary)
             .disabled(model.busy)
             .accessibilityLabel(transfer == nil ? "Download \(file.displayName)" : "Try \(file.displayName) again")
         case .working, .downloading:
@@ -506,8 +507,8 @@ struct NovelBookFilesSheet: View {
                 navigate(.novel(id: novelID))
             }
             .buttonStyle(.borderedProminent)
-            .tint(Color.novelsAccent)
-            .foregroundStyle(Color.novelsOnAccent)
+            .tint(palette.primary)
+            .foregroundStyle(palette.onPrimary)
         }
     }
 
@@ -521,7 +522,7 @@ struct NovelBookFilesSheet: View {
             }
         case let .downloading(value):
             if let fraction = value.fraction {
-                ProgressView(value: fraction).tint(Color.novelsAccent)
+                ProgressView(value: fraction).tint(palette.primary)
             } else {
                 HStack {
                     ProgressView().controlSize(.small)

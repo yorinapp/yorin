@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.player
 import android.app.Activity
 import android.os.Bundle
 import kotlinx.coroutines.delay
+import mihon.app.di.appGraph
 import mihon.feature.media.core.MediaStream
 import mihon.feature.media.core.SkipSegment
 import mihon.feature.media.core.SkipType
@@ -14,6 +15,9 @@ import mihon.feature.media.core.SubtitleRef
  * Debug only: opens the player on a bundled 30 s synthetic clip (`assets/player-debug`) with a VTT track, skip
  * segments, a sub/dub pair, a dead first server (to show failover) and three episodes. Progress is kept in memory.
  *
+ * `--ez es true` adds a side-loaded Spanish SRT (`es.srt`) to translate; `--es ai lmstudio` also makes that provider
+ * the one My AI key uses, so a mock server on localhost:1234 (adb reverse) can stand in for it.
+ *
  * adb shell am start -n app.yorin.friends.debug/eu.kanade.tachiyomi.ui.player.PlayerDebugActivity
  */
 class PlayerDebugActivity : Activity() {
@@ -21,7 +25,11 @@ class PlayerDebugActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val clip = "asset:///player-debug/tiny.mp4"
-        val subtitles = listOf(SubtitleRef("asset:///player-debug/tiny.vtt", "English", "en"))
+        val subtitles = buildList {
+            add(SubtitleRef("asset:///player-debug/tiny.vtt", "English", "en"))
+            if (intent.getBooleanExtra("es", false)) add(SubtitleRef("asset:///player-debug/es.srt", "Español", "es"))
+        }
+        intent.getStringExtra("ai")?.let { appGraph.translationPreferences.provider.set(it) }
         val skips = listOf(SkipSegment(SkipType.OP, 3_000, 9_000), SkipSegment(SkipType.ED, 22_000, 28_000))
         val positions = mutableMapOf<String, Long>()
         val episodes = (1..3).map {

@@ -372,7 +372,10 @@ final class LibraryModel {
         )
         // Categories switched off under "Show in library" (all of them showing if every one is off).
         let all = stored + smart
-        let shownIDs = Set(LibraryCategoryPaging.visible(all.map(\.id), hidden: hidingCategories ? store.hiddenCategoryIDs : []))
+        let shownIDs = Set(LibraryCategoryPaging.visible(
+            all.map(\.id),
+            hidden: hidingCategories ? store.hiddenCategoryIDs : []
+        ))
         let sorted = LibraryLogic.sorted(
             all.filter { shownIDs.contains($0.id) },
             fallback: preferences.librarySortMode,
@@ -380,7 +383,11 @@ final class LibraryModel {
             scores: PersonalStore.shared.scores(for: visible),
             titles: displayTitles(visible)
         )
-        return query.isEmpty ? sorted : LibraryLogic.ranked(sorted, query: query, context: context)
+        return LibraryLogic.pinnedFirst(query.isEmpty ? sorted : LibraryLogic.ranked(
+            sorted,
+            query: query,
+            context: context
+        ))
     }
 
     /// What smart category rules are checked against.
@@ -395,17 +402,23 @@ final class LibraryModel {
         var titles: [Int64: String] = [:]
         for item in items {
             let shown = aliases.display(item.manga.title)
-            if shown != item.manga.title { titles[item.id] = shown }
+            if shown != item.manga.title {
+                titles[item.id] = shown
+            }
         }
         return titles
     }
 
     /// The context with the stalled rule as of now.
-    func currentContext(settings: LibraryInsightsSettings = .shared, aliases: TitleAliases = .shared) -> LibraryLogic.Context {
+    func currentContext(settings: LibraryInsightsSettings = .shared, aliases: TitleAliases = .shared) -> LibraryLogic
+        .Context {
         var context = context
         if !aliases.english.isEmpty {
             for item in items {
-                if let english = aliases.englishTitle(item.manga.title, kind: .manga) { context.englishTitles[item.id] = english }
+                if let english = aliases
+                    .englishTitle(item.manga.title, kind: .manga) {
+                    context.englishTitles[item.id] = english
+                }
             }
         }
         context.stalledDays = settings.activeStalledDays

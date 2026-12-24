@@ -1,3 +1,17 @@
+Translation, Pin to top and a Windows sign-in that stays.
+
+- **New · Translation:** translate subtitles in the player, chapters in the book reader, and manga and comic pages, lettered right into the balloons. Choose Online, On device (downloadable AI models, from fast to best quality, with a delete button) or My AI key (OpenAI, Claude, Gemini, DeepL or compatible). Serbian (Latin) is a target language.
+- **New · Pin to top:** pin titles in your library; they stay first in every tab and sort.
+- **New · Recently added:** an optional row on Home.
+- **New · Update errors:** see which titles the last library update could not refresh, and Retry.
+- **New · Pin and Hide sources:** from Browse, for every kind of source.
+- **New · Sources in Browse:** Discover lists your installed sources for each section, pinned first; open one to browse it on its own.
+- **Improved · Search by source:** search shows your library first, then one row per installed source with See all, like on the phone.
+- **Improved · Categories:** Anime and Movies & TV have their own categories.
+- **Improved · Books:** screens take your theme's colour.
+- **Fixed · Windows:** you stay signed in after closing the app, and long saved logins, add-on links and keys are kept. Sign in once more after updating.
+- **Fixed · Source lists:** a list that shares sources with another list you added now shows all of its sources.
+
 More time for CloudStream links, and streams from your other sources, with Yorin Server 0.1.10.
 
 - **Improved · More time to find links:** CloudStream sources get up to a minute to find links, so all-in-one extensions that check many sites no longer time out. Links found so far show after about 25 seconds, and the full list is ready the next time you open the picker.

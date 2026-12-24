@@ -19,9 +19,11 @@ struct MediaSchemaTests {
         #expect(media.isSubset(of: tables))
     }
 
-    /// The manga tables are exactly what the migrations before media made.
+    /// The manga tables are exactly what the migrations before media made. (`v113-library-pins`, after the media,
+    /// novel and cloud migrations, adds `mangas.pinned_at` on purpose; it is checked in `LibraryPinsBackupTests`.)
     @Test func mangaTablesAreUntouched() async throws {
-        let full = try AppDatabase.inMemory()
+        let full = try DatabaseQueue()
+        try Schema.migrator().migrate(full, upTo: "v112-novel-annotations")
         let queue = try DatabaseQueue()
         // The last migration registered before media (the title_alias cache after it is left out).
         try Schema.migrator().migrate(queue, upTo: "habits-reading-log")
@@ -30,7 +32,7 @@ struct MediaSchemaTests {
             + "AND tbl_name NOT LIKE 'novel%' AND name NOT LIKE 'novel%' "
             + "AND name != 'grdb_migrations' ORDER BY name"
         let before = try await queue.read { try String.fetchAll($0, sql: query) }
-        let after = try await full.writer.read { try String.fetchAll($0, sql: query) }
+        let after = try await full.read { try String.fetchAll($0, sql: query) }
         #expect(!before.isEmpty)
         #expect(before == after)
     }

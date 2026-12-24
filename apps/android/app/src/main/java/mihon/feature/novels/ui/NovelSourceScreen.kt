@@ -18,8 +18,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -65,7 +63,9 @@ import tachiyomi.presentation.core.components.GroupedDivider
 import tachiyomi.presentation.core.components.GroupedRow
 import tachiyomi.presentation.core.components.GroupedSwitchRow
 import tachiyomi.presentation.core.components.IosSearchField
+import tachiyomi.presentation.core.components.IosTextField
 import tachiyomi.presentation.core.components.SegmentedPicker
+import tachiyomi.presentation.core.components.SnackbarHost
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
@@ -268,7 +268,7 @@ private fun NovelFilterSheet(
                             onCheckedChange = { set(JsonPrimitive(it)) },
                         )
                     }
-                    NovelFilterDefinition.Kind.TEXT -> OutlinedTextField(
+                    NovelFilterDefinition.Kind.TEXT -> IosTextField(
                         value = (value as? JsonPrimitive)?.contentOrNull.orEmpty(),
                         onValueChange = { set(JsonPrimitive(it)) },
                         label = { Text(definition.label) },

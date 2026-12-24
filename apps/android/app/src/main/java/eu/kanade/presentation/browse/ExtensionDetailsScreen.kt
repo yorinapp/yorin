@@ -13,15 +13,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
@@ -47,8 +42,6 @@ import eu.kanade.presentation.browse.components.label
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.WarningBanner
-import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
-import eu.kanade.presentation.more.settings.widget.TrailingWidgetBuffer
 import eu.kanade.tachiyomi.extension.model.Extension
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.ui.browse.extension.details.ExtensionDetailsViewModel
@@ -61,10 +54,18 @@ import mihon.icons.materialsymbols.rounded.Eyeglasses2
 import mihon.icons.materialsymbols.rounded.RemoveDone
 import mihon.icons.materialsymbols.rounded.Settings
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.GroupedDivider
+import tachiyomi.presentation.core.components.GroupedRow
+import tachiyomi.presentation.core.components.GroupedSwitchRow
+import tachiyomi.presentation.core.components.IosSwitch
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.theme.GroupedSection
+import tachiyomi.presentation.core.theme.GroupedSeparator
+import tachiyomi.presentation.core.theme.groupedRow
 
 @Composable
 fun ExtensionDetailsScreen(
@@ -173,13 +174,15 @@ private fun ExtensionDetails(
             )
         }
 
-        items(
+        itemsIndexed(
             items = sources,
-            key = { it.source.id },
-        ) { source ->
+            key = { _, source -> source.source.id },
+        ) { index, source ->
             SourceSwitchPreference(
                 modifier = Modifier.animateItem(),
                 source = source,
+                index = index,
+                count = sources.size,
                 onClickSourcePreferences = onClickSourcePreferences,
                 onClickSource = onClickSource,
             )
@@ -293,11 +296,9 @@ private fun DetailsHeader(
 
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    horizontal = MaterialTheme.padding.medium,
-                    vertical = MaterialTheme.padding.small,
-                ),
+                .padding(vertical = MaterialTheme.padding.small)
+                .groupedRow(0, 1)
+                .padding(vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -328,48 +329,26 @@ private fun DetailsHeader(
             }
         }
 
-        Row(
-            modifier = Modifier
-                .padding(horizontal = MaterialTheme.padding.medium)
-                .padding(top = MaterialTheme.padding.small),
-            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.medium),
-        ) {
-            OutlinedButton(
-                modifier = Modifier.weight(1f),
-                onClick = onClickUninstall,
-            ) {
-                Text(stringResource(MR.strings.ext_uninstall))
-            }
-
+        GroupedSection(modifier = Modifier.padding(top = MaterialTheme.padding.small)) {
+            GroupedSwitchRow(
+                title = stringResource(MR.strings.pref_incognito_mode),
+                subtitle = stringResource(MR.strings.pref_incognito_mode_extension_summary),
+                icon = MaterialSymbols.Rounded.Eyeglasses2,
+                checked = extIncognitoMode,
+                onCheckedChange = onExtIncognitoChange,
+            )
             if (onClickAppInfo != null) {
-                Button(
-                    modifier = Modifier.weight(1f),
-                    onClick = onClickAppInfo,
-                ) {
-                    Text(stringResource(MR.strings.ext_app_info))
-                }
+                GroupedDivider()
+                GroupedRow(title = stringResource(MR.strings.ext_app_info), onClick = onClickAppInfo)
             }
+            GroupedDivider(startInset = 16.dp)
+            GroupedRow(
+                title = stringResource(MR.strings.ext_uninstall),
+                titleColor = MaterialTheme.colorScheme.error,
+                chevron = false,
+                onClick = onClickUninstall,
+            )
         }
-
-        TextPreferenceWidget(
-            modifier = Modifier.padding(horizontal = MaterialTheme.padding.small),
-            title = stringResource(MR.strings.pref_incognito_mode),
-            subtitle = stringResource(MR.strings.pref_incognito_mode_extension_summary),
-            icon = MaterialSymbols.Rounded.Eyeglasses2,
-            widget = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Switch(
-                        checked = extIncognitoMode,
-                        onCheckedChange = onExtIncognitoChange,
-                        modifier = Modifier.padding(start = TrailingWidgetBuffer),
-                    )
-                }
-            },
-        )
-
-        HorizontalDivider()
     }
 }
 
@@ -422,42 +401,43 @@ private fun InfoDivider() {
 @Composable
 private fun SourceSwitchPreference(
     source: ExtensionSourceItem,
+    index: Int,
+    count: Int,
     onClickSourcePreferences: (sourceId: Long) -> Unit,
     onClickSource: (sourceId: Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
 
-    TextPreferenceWidget(
-        modifier = modifier,
-        title = if (source.labelAsName) {
-            source.source.toString()
-        } else {
-            LocaleHelper.getSourceDisplayName(source.source.lang, context)
-        },
-        widget = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+    // The sources are one inset-grouped card, a row each so the long lists stay lazy.
+    Column(modifier = modifier.groupedRow(index, count)) {
+        if (index > 0) GroupedSeparator(startInset = 16.dp)
+        GroupedRow(
+            title = if (source.labelAsName) {
+                source.source.toString()
+            } else {
+                LocaleHelper.getSourceDisplayName(source.source.lang, context)
+            },
+            chevron = false,
+            onClick = { onClickSource(source.source.id) },
+            trailing = {
                 if (source.source is ConfigurableSource) {
                     IconButton(onClick = { onClickSourcePreferences(source.source.id) }) {
                         Icon(
                             imageVector = MaterialSymbols.Rounded.Settings,
                             contentDescription = stringResource(MR.strings.label_settings),
-                            tint = MaterialTheme.colorScheme.onSurface,
+                            tint = MaterialTheme.colorScheme.primary,
                         )
                     }
                 }
-
-                Switch(
+                IosSwitch(
                     checked = source.enabled,
                     onCheckedChange = null,
-                    modifier = Modifier.padding(start = TrailingWidgetBuffer),
+                    modifier = Modifier.padding(start = 8.dp),
                 )
-            }
-        },
-        onPreferenceClick = { onClickSource(source.source.id) },
-    )
+            },
+        )
+    }
 }
 
 @Composable

@@ -27,11 +27,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -79,7 +77,9 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.GroupedDivider
 import tachiyomi.presentation.core.components.GroupedRow
 import tachiyomi.presentation.core.components.GroupedSwitchRow
+import tachiyomi.presentation.core.components.IosTextField
 import tachiyomi.presentation.core.components.SegmentedPicker
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.GroupedSection
 
@@ -901,7 +901,7 @@ private fun ProfileSection(model: NovelReaderModel) {
             onDismissRequest = { naming = false },
             title = { Text(stringResource(MR.strings.novels_rs_profile_save)) },
             text = {
-                OutlinedTextField(
+                IosTextField(
                     value = name,
                     onValueChange = { name = it.take(NovelReaderSettings.MAX_PROFILE_NAME) },
                     label = { Text(stringResource(MR.strings.novels_rs_profile_name)) },
@@ -1172,7 +1172,7 @@ private fun ColourDialog(title: String, hex: String, onPick: (String) -> Unit, o
                         )
                     }
                 }
-                OutlinedTextField(
+                IosTextField(
                     value = text,
                     onValueChange = { input ->
                         text = input.take(7)

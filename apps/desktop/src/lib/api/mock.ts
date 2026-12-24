@@ -507,6 +507,8 @@ const byKey = new Map<string, number>();
 let nextMangaId = 1;
 let nextChapterId = 1;
 const history = new Map<number, number>();
+/** Pinned titles: pin time (ms) by id. */
+const pins = new Map<number, number>();
 const pageBookmarks = new Map<number, number[]>();
 
 let categories: Category[] = [
@@ -660,7 +662,9 @@ BASE.forEach(([title, author], i) => {
     categoryIds,
   });
   if (inLibrary) {
-    rec.d.dateAdded = T0 - (12 + Math.floor(r() * 400)) * DAY;
+    // The newest few joined this week or month, so Home's Recently added has something to show.
+    const recent = [0.1, 2, 5, 9, 14, 21][39 - i];
+    rec.d.dateAdded = recent !== undefined ? T0 - recent * DAY : T0 - (12 + Math.floor(r() * 400)) * DAY;
     buildChapters(rec);
     // History: the last chapter or two read, recent for what you're reading.
     const reading = categoryIds.includes(1);
@@ -779,6 +783,7 @@ function entryOf(rec: Rec): LibraryEntry {
     lastRead,
     latestFetch: chs.reduce((m, c) => Math.max(m, c.dateFetch), 0),
     dateAdded: rec.d.dateAdded ?? 0,
+    pinnedAt: rec.d.inLibrary ? (pins.get(rec.d.id) ?? 0) : 0,
     lastUpdate: rec.d.lastUpdate ?? 0,
     categoryIds: [...rec.d.categoryIds],
     genres: [...rec.d.genres],
@@ -798,6 +803,10 @@ function chapterById(id: number): { rec: Rec; ch: Chapter } | null {
   }
   return null;
 }
+
+// Two titles start pinned, as someone who pinned what they read most would have.
+for (const rec of [...recs.values()].filter((r) => r.d.inLibrary).slice(0, 2))
+  pins.set(rec.d.id, T0 - 2 * DAY);
 
 const changed = new Set<() => void>();
 const updateListeners = new Set<(p: LibraryUpdateProgress) => void>();
@@ -1116,9 +1125,19 @@ export const mockApi: MangaApi = {
     await latency(40, 60);
     const rec = recs.get(mangaId) ?? fail({ kind: 'NotFound', message: 'Unknown title.' });
     rec.d.inLibrary = favorite;
+    if (!favorite) pins.delete(mangaId);
     rec.d.categoryIds = favorite ? [...categoryIds] : [];
     rec.d.dateAdded = favorite ? Date.now() : null;
     if (favorite) chaptersOf(rec);
+    emitChanged();
+  },
+  async setPinned(ids, pinned) {
+    await latency(30, 60);
+    const at = Date.now();
+    for (const id of ids) {
+      if (pinned && recs.get(id)?.d.inLibrary) pins.set(id, at);
+      else pins.delete(id);
+    }
     emitChanged();
   },
   async setChaptersRead(chapterIds, read) {

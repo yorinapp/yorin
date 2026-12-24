@@ -186,6 +186,7 @@ enum NovelContentsRows {
 /// A row of Contents on the title page and in the reader's sheet: read state, title, minutes or date, the current
 /// chapter marked with an accent bar. A heading folds and unfolds.
 struct NovelContentsRowView: View {
+    @Environment(\.palette) private var palette
     let row: NovelContentsRow
     var isCurrent = false
     var onFold: () -> Void = {}
@@ -195,7 +196,7 @@ struct NovelContentsRowView: View {
     var body: some View {
         HStack(spacing: 10) {
             Capsule()
-                .fill(isCurrent ? Color.novelsAccent : .clear)
+                .fill(isCurrent ? palette.primary : .clear)
                 .frame(width: 3, height: 26)
                 .accessibilityHidden(true)
             if row.foldable {
@@ -245,7 +246,7 @@ struct NovelContentsRowView: View {
                 .foregroundStyle(Color.novelsMuted)
                 .frame(width: 28)
         case .current:
-            Circle().fill(Color.novelsAccent).frame(width: 9, height: 9).frame(width: 28)
+            Circle().fill(palette.primary).frame(width: 9, height: 9).frame(width: 28)
         case .unread:
             Color.clear.frame(width: 28, height: 1)
         }
@@ -262,7 +263,7 @@ struct NovelContentsRowView: View {
             if row.readState == .current, let percent = NovelReadingMath.percentLabel(row.progress) {
                 Text(percent)
                     .font(.footnote.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(Color.novelsAccentText)
+                    .foregroundStyle(palette.primary)
             }
             if let text = row.trailing, !typeSize.isAccessibilitySize {
                 Text(text).font(.footnote.monospacedDigit()).foregroundStyle(Color.novelsMuted)

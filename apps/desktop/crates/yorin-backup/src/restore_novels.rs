@@ -168,6 +168,15 @@ fn restore_novel(
         }
     };
 
+    if favorite {
+        yorin_db::library_pins::restore_pin(
+            tx,
+            yorin_db::library_pins::PinKind::Novel,
+            novel_id,
+            stored.is_none(),
+            entry.pinned_at,
+        )?;
+    }
     // External ids: the last value per provider wins, replacing what is stored.
     for x in &entry.external_ids {
         tx.prepare_cached("INSERT OR REPLACE INTO novel_external_id (novel_id, provider, value) VALUES (?1, ?2, ?3)")?

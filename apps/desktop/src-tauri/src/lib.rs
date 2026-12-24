@@ -10,6 +10,7 @@ mod desktop_settings;
 mod dev;
 mod downloads;
 mod jobs;
+mod library_pins;
 mod live_text;
 mod manga;
 mod media;
@@ -26,7 +27,9 @@ mod snapshot;
 mod sync;
 mod torrent;
 mod tracking;
+mod translation;
 mod tray;
+mod update_errors;
 mod yorin_server;
 
 use tauri_specta::{collect_commands, Builder};
@@ -51,6 +54,12 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         player::player_expand::<tauri::Wry>,
         snapshot::dev_snapshot::<tauri::Wry>,
         snapshot::dev_log,
+        library_pins::library_set_pinned::<tauri::Wry>,
+        update_errors::update_errors_list,
+        update_errors::update_errors_begin::<tauri::Wry>,
+        update_errors::update_errors_finish::<tauri::Wry>,
+        update_errors::media_update_title::<tauri::Wry>,
+        update_errors::update_errors_retry::<tauri::Wry>,
         manga::commands::repos_list,
         manga::commands::repo_add,
         manga::commands::repo_remove,
@@ -114,6 +123,37 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         live_text::live_text_status,
         live_text::live_text_download,
         live_text::live_text_read,
+        translation::translation_settings_get,
+        translation::translation_settings_set,
+        translation::translation_languages,
+        translation::translation_app_target,
+        translation::translation_providers,
+        translation::translation_key_status,
+        translation::translation_key_set,
+        translation::translation_models,
+        translation::translation_detect_local,
+        translation::translation_translate,
+        translation::translation_test,
+        translation::translation_cache_info,
+        translation::translation_cache_clear,
+        translation::translation_device_reply,
+        translation::book::translation_book_start,
+        translation::book::translation_book_cancel,
+        translation::manga::translation_manga_page,
+        translation::ocr::translation_ocr_sets,
+        translation::ocr::translation_ocr_download,
+        translation::ocr::translation_ocr_delete,
+        translation::device::translation_device_pairs,
+        translation::device::translation_device_download,
+        translation::device::translation_device_delete,
+        translation::device::translation_device_file,
+        translation::llm::translation_ai_models,
+        translation::llm::translation_ai_download,
+        translation::llm::translation_ai_cancel,
+        translation::llm::translation_ai_delete,
+        translation::subtitles::translation_dev_session,
+        translation::subtitles::translation_subtitle_start,
+        translation::subtitles::translation_subtitle_cancel,
         send_to_tv::tv_invite,
         send_to_tv::tv_send,
         manga::commands::backup_preview,
@@ -163,6 +203,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         yorin_server::yorin_server_add_repo,
         yorin_server::yorin_server_remove_repo,
         yorin_server::yorin_server_extension::<tauri::Wry>,
+        yorin_server::yorin_server_set_other_titles::<tauri::Wry>,
         yorin_server::yorin_server_repo_summary,
         media::commands::stremio_remove,
         media::commands::stremio_set_enabled,
@@ -395,6 +436,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         setup_sync::setup_retry::<tauri::Wry>,
         setup_sync::setup_skip::<tauri::Wry>,
         setup_sync::setup_languages::<tauri::Wry>,
+        setup_sync::setup_source_choices::<tauri::Wry>,
         account::account_redeem_invite::<tauri::Wry>,
         account::account_friends,
         account::account_friend_request,
@@ -520,6 +562,12 @@ pub fn run() {
             match_launch_background(app);
             builder.mount_events(app);
             init_manga(app)?;
+            {
+                use tauri::Manager;
+                app.manage(translation::TranslationState::new(app.handle())?);
+                app.manage(std::sync::Arc::new(translation::subtitles::SubtitleJobs::default()));
+                app.manage(std::sync::Arc::new(translation::book::BookJobs::default()));
+            }
             init_deep_links(app);
             init_background(app)?;
             presence::start(app.handle());

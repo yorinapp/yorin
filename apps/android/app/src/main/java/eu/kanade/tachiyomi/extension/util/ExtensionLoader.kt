@@ -94,8 +94,10 @@ internal object ExtensionLoader {
         }
     }
 
-    fun uninstallPrivateExtension(context: Context, pkgName: String) {
-        File(getPrivateExtensionDir(context), "$pkgName.$PRIVATE_EXTENSION_EXTENSION").delete()
+    /** Whether the file is gone afterwards (an extension that was already removed counts). */
+    fun uninstallPrivateExtension(context: Context, pkgName: String): Boolean {
+        val file = File(getPrivateExtensionDir(context), "$pkgName.$PRIVATE_EXTENSION_EXTENSION")
+        return file.delete() || !file.exists()
     }
 
     fun getArchivePackageInfo(context: Context, file: File): PackageInfo? {

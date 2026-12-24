@@ -58,6 +58,8 @@ fun GlassTheme(content: @Composable () -> Unit) {
             surface = Glass.Surface,
             surfaceTint = Color.Transparent,
             surfaceContainer = Glass.Surface,
+            // Menus draw on this one; left light it put white text on a white menu in the light theme.
+            surfaceContainerHigh = Glass.Surface,
             onSurface = Color.White,
             onSurfaceVariant = Glass.Secondary,
             onBackground = Color.White,

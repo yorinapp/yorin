@@ -244,6 +244,9 @@ pub struct NovelLibraryEntry {
     pub url: String,
     /// The stored file's format; none for a web novel.
     pub file_format: Option<String>,
+    /// When the novel was pinned to the top of the library (ms); 0 = not pinned. Sort with
+    /// `src/lib/library/pins.ts` `pinnedFirst` after the active sort.
+    pub pinned_at: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -1097,6 +1100,7 @@ pub async fn novel_library(state: St<'_>, kinds: Option<Vec<NovelKind>>) -> Resu
             file_missing: NovelsState::file_missing(&e.novel),
             url: service::page_url(&e.novel),
             file_format: service::file_format(&e.novel),
+            pinned_at: e.pinned_at as f64,
             title: e.novel.title,
             author: e.novel.author,
         })

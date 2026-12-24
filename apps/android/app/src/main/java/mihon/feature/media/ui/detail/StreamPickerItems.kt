@@ -7,9 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -27,6 +24,8 @@ import mihon.feature.media.core.StreamKind
 import mihon.feature.media.ui.detail.StreamPicker.Quality
 import mihon.feature.media.ui.detail.StreamPicker.Type
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.FilterPill
+import tachiyomi.presentation.core.components.IosTextField
 import tachiyomi.presentation.core.i18n.stringResource
 
 /** The picker's filters, expanded groups and group searches; kept while the list grows. */
@@ -83,15 +82,10 @@ fun StreamFilterChips(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(chips, key = { it.key }) { chip ->
-            FilterChip(
+            FilterPill(
                 selected = chip.selected,
                 onClick = chip.toggle,
                 label = { Text(chip.label) },
-                colors = if (labelColor == Color.Unspecified) {
-                    FilterChipDefaults.filterChipColors()
-                } else {
-                    FilterChipDefaults.filterChipColors(labelColor = labelColor)
-                },
             )
         }
     }
@@ -119,7 +113,7 @@ private fun typeLabel(type: Type) = stringResource(
 /** A group's search field (groups of more than [StreamPicker.SEARCH_FROM] streams, when expanded). */
 @Composable
 fun StreamGroupSearch(name: String, query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier) {
-    OutlinedTextField(
+    IosTextField(
         value = query,
         onValueChange = onQuery,
         singleLine = true,

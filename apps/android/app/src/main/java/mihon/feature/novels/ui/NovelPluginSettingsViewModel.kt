@@ -9,6 +9,7 @@ import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
+import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.network.NetworkHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,7 +20,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import mihon.feature.novels.NovelPluginSettings
-import mihon.feature.novels.NovelPreferences
 import mihon.feature.novels.NovelSettingDefinition
 import mihon.feature.novels.details.NovelCatalogCovers
 import mihon.feature.novels.runtime.NovelBrowser
@@ -28,6 +28,7 @@ import mihon.feature.novels.runtime.NovelPluginStorage
 import mihon.feature.novels.runtime.NovelPluginStore
 import mihon.feature.novels.runtime.NovelRepoEntry
 import mihon.feature.novels.runtime.NovelSourceManager
+import mihon.feature.sources.SourceChoices
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** One plugin's declared settings and their saved values. Every change is written at once, in the plugin's storage. */
@@ -38,7 +39,7 @@ class NovelPluginSettingsViewModel(
     private val browser: NovelBrowser,
     private val covers: NovelCatalogCovers,
     private val network: NetworkHelper,
-    private val preferences: NovelPreferences,
+    private val sourcePreferences: SourcePreferences,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -74,7 +75,7 @@ class NovelPluginSettingsViewModel(
     private val _state = MutableStateFlow(
         State(
             catalogFirst = covers.isCatalogFirst(sourceId),
-            shownInBrowse = sourceId.toString() !in preferences.hiddenSources.get(),
+            shownInBrowse = sourceId.toString() !in sourcePreferences.disabledSources.get(),
         ),
     )
     val state: StateFlow<State> = _state.asStateFlow()
@@ -122,9 +123,9 @@ class NovelPluginSettingsViewModel(
     }
 
     fun setShownInBrowse(shown: Boolean) {
-        val id = sourceId.toString()
-        val hidden = preferences.hiddenSources.get()
-        preferences.hiddenSources.set(if (shown) hidden - id else hidden + id)
+        sourcePreferences.disabledSources.set(
+            SourceChoices.hidden(sourcePreferences.disabledSources.get(), listOf(sourceId), hide = !shown),
+        )
         _state.update { it.copy(shownInBrowse = shown) }
     }
 

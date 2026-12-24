@@ -76,6 +76,7 @@ import mihon.icons.materialsymbols.rounded.ScreenRotation
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.rounded.SkipNext
 import mihon.icons.materialsymbols.rounded.SkipPrevious
+import mihon.icons.materialsymbols.rounded.Translate
 import mihon.icons.materialsymbols.rounded.ViewAgenda
 import mihon.icons.materialsymbols.rounded.VolumeUp
 import mihon.icons.materialsymbols.roundedfilled.Pause
@@ -98,6 +99,7 @@ internal class NovelBarActions(
     val onBookDetails: () -> Unit,
     val onOpenInWebView: (() -> Unit)?,
     val onToggleRotation: () -> Unit,
+    val onTranslate: () -> Unit,
 )
 
 /** The bars sit on text, so unlike the manga reader's glass they are solid: the page must not read through. */
@@ -312,6 +314,13 @@ private fun NovelIconBar(
                 stringResource(
                     if (model.autoRunning) MR.strings.novels_rs_auto_stop else MR.strings.novels_rs_auto_start,
                 ),
+            )
+        }
+        IconButton(onClick = actions.onTranslate) {
+            Icon(
+                MaterialSymbols.Rounded.Translate,
+                stringResource(MR.strings.translation_book_translate),
+                tint = if (model.translation.state.active) NovelAccent else Color.White,
             )
         }
         IconButton(onClick = actions.onToggleRotation) {

@@ -5,14 +5,17 @@
   import IconButton from '$lib/ds/components/IconButton.svelte';
   import Sheet from '$lib/ds/components/Sheet.svelte';
   import { movedSmart } from '$lib/manga/smart';
+  import { contextMenu, type MenuItem } from '$lib/ds/components/contextmenu.svelte';
+  import { checkItem, openMenu } from '$lib/manga/menu';
   import { ui } from '$lib/stores/ui.svelte';
   import { mediaApi } from './index';
-  import { mergedOrder, sectionCategories, type MediaSection } from './library-view';
+  import { mergedOrder, sectionCategories, sectionLabels, type MediaSection } from './library-view';
   import type { MediaCategory } from './types';
 
   /**
    * One video library's categories (Anime, or Movies & TV): add, rename, reorder (arrows or drag), delete. New ones
-   * belong to this library only; shared ones (made on a phone) show in both and can be kept here only.
+   * belong to this library only. Each row says where it shows (Anime, Movies & TV or both), and "Show in" changes
+   * it (synced, so the phones follow); a category moved to the other library leaves this list.
    */
   let {
     open = $bindable(false),
@@ -27,7 +30,6 @@
     onchange?: () => void;
   } = $props();
 
-  const otherName = $derived(section === 'anime' ? 'Movies & TV' : 'Anime');
   let all = $state<MediaCategory[]>([]);
   const order = $derived(sectionCategories(all, section));
   let editing = $state<number | null>(null);
@@ -74,6 +76,22 @@
     dragId = null;
   }
 
+  /** "Show in: Anime / Movies & TV / Both" for one category (the menu of its Show in button). */
+  function showInItems(c: MediaCategory): MenuItem[] {
+    const to = (next: MediaSection | null) => {
+      if ((c.section ?? null) === next) return;
+      const gone = next !== null && next !== section;
+      void run(() => mediaApi.setCategorySection(c.id, next), 'Could not change where it shows').then(() => {
+        if (gone) ui.toast({ title: `Moved to ${sectionLabels[next]}`, detail: c.name, tone: 'success' });
+      });
+    };
+    return [
+      checkItem(`Show in ${sectionLabels.anime}`, c.section === 'anime', () => to('anime')),
+      checkItem(`Show in ${sectionLabels.movies}`, c.section === 'movies', () => to('movies')),
+      checkItem('Show in both', c.section == null, () => to(null)),
+    ];
+  }
+
   function rename(c: MediaCategory) {
     const n = draftName.trim();
     editing = null;
@@ -94,6 +112,7 @@
         <li
           class="row"
           class:dragging={dragId === c.id}
+          use:contextMenu={() => showInItems(c)}
           draggable={editing !== c.id}
           ondragstart={(e) => {
             dragId = c.id;
@@ -134,14 +153,9 @@
             >
               {c.name}
               <span class="n tabular">{counts[c.id] ?? 0}</span>
-              {#if c.section == null}
-                <span
-                  class="shared"
-                  title="Made on another device or before libraries had their own categories"
-                >
-                  Also in {otherName}
-                </span>
-              {/if}
+              <span class="shared">
+                {c.section == null ? 'Both' : sectionLabels[c.section as MediaSection]}
+              </span>
             </button>
           {/if}
           {#if confirmDelete === c.id}
@@ -157,14 +171,12 @@
             </Button>
             <Button size="sm" variant="ghost" onclick={() => (confirmDelete = null)}>Keep</Button>
           {:else}
-            {#if c.section == null}
-              <IconButton
-                icon="lock"
-                label="Keep in this library only"
-                size="sm"
-                onclick={() => void run(() => mediaApi.setCategorySection(c.id, section), 'Could not move')}
-              />
-            {/if}
+            <IconButton
+              icon="eye"
+              label="Show in: {c.section == null ? 'Both' : sectionLabels[c.section as MediaSection]}"
+              size="sm"
+              onclick={(e: MouseEvent) => openMenu(e, showInItems(c))}
+            />
             <IconButton
               icon="arrow-up"
               label="Move up"
@@ -269,6 +281,8 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    margin-left: auto;
+    padding-left: 8px;
   }
   .name-input {
     flex: 1;

@@ -120,6 +120,7 @@ class NovelBackupCreator(
                     updatedAt = it.updatedAt,
                 )
             },
+            pinnedAt = if (novel.favorite) item.pinnedAt else 0,
         ).apply {
             if (options.categories) categories = item.categoryIds.mapNotNull { orderById[it] }
             if (options.tracking) {

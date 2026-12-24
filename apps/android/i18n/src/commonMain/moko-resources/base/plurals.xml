@@ -125,6 +125,16 @@
         <item quantity="other">%1$d entries were skipped</item>
     </plurals>
 
+    <plurals name="recently_added_days_ago">
+        <item quantity="one">Added %1$d day ago</item>
+        <item quantity="other">Added %1$d days ago</item>
+    </plurals>
+
+    <plurals name="update_errors_count">
+        <item quantity="one">%1$d title couldn\'t update</item>
+        <item quantity="other">%1$d titles couldn\'t update</item>
+    </plurals>
+
     <plurals name="notification_update_error">
         <item quantity="one">%1$d update failed</item>
         <item quantity="other">%1$d updates failed</item>

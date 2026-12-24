@@ -1,0 +1,35 @@
+[package]
+name = "yorin-translator"
+description = "Yorin's translation engine, the part that talks: Online (Google free), My AI key (OpenAI, Anthropic, Gemini, DeepL, Ollama, ...) and on-device, over the pure rules in yorin-translate. Batching, retries, parallel requests and the disk cache."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+futures = "0.3"
+# Google's free endpoint answers 429 "Sorry..." to rustls' handshake (checked 2026-12-23, also with aws-lc) and 200 to
+# the system's TLS, so that one host goes through reqwest 0.12 on native-tls (a different major version, so the
+# app's other clients keep rustls: features of one version are shared by every crate that uses it).
+reqwest_native = { package = "reqwest", version = "0.12", default-features = false, features = ["native-tls-alpn", "http2", "gzip"] }
+reqwest = { version = "0.13", default-features = false, features = [
+  "rustls-no-provider",
+  "http2",
+  "gzip",
+  "brotli",
+  "deflate",
+  "zstd",
+] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { version = "1", features = ["time", "sync", "rt"] }
+yorin-html = { path = "../yorin-html" }
+yorin-net = { path = "../yorin-net" }
+yorin-translate = { path = "../yorin-translate" }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "io-util", "net", "time"] }
+
+[lints]
+workspace = true

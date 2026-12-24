@@ -23,18 +23,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -76,7 +72,11 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.FilterPill
+import tachiyomi.presentation.core.components.IosTextField
 import tachiyomi.presentation.core.components.SegmentedPicker
+import tachiyomi.presentation.core.components.SnackbarHost
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -330,7 +330,7 @@ private fun Header(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
         ) {
             state.trackers.forEach { tracker ->
-                FilterChip(
+                FilterPill(
                     selected = tracker.id == state.selectedTrackerId,
                     onClick = { onSelectTracker(tracker.id) },
                     label = { Text(tracker.name) },
@@ -614,7 +614,7 @@ private fun OtherResultsSheet(
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
+            IosTextField(
                 state = query,
                 label = { Text(stringResource(MR.strings.track_library_search_hint, tracker.name)) },
                 lineLimits = TextFieldLineLimits.SingleLine,

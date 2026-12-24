@@ -12,9 +12,12 @@ import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -22,6 +25,7 @@ import eu.kanade.tachiyomi.util.system.notificationBuilder
 import eu.kanade.tachiyomi.util.system.notify
 import eu.kanade.tachiyomi.util.system.workManager
 import mihon.app.di.appGraph
+import mihon.feature.updateerrors.UpdateErrorNotifier
 import shiori.domain.novel.model.Novel
 import tachiyomi.core.common.Constants
 import tachiyomi.core.common.i18n.pluralStringResource
@@ -42,8 +46,9 @@ class NovelUpdateJob(context: Context, params: WorkerParameters) : CoroutineWork
     override suspend fun doWork(): Result {
         val graph = applicationContext.appGraph
         if (!graph.mediaPreferences.novelsEnabled.get()) return Result.success()
-        val fresh = graph.novelSync.refreshLibraryByNovel()
+        val fresh = graph.novelSync.refreshLibraryByNovel(inputData.getLongArray(KEY_NOVEL_IDS)?.toSet())
         if (fresh.isNotEmpty() && notificationsOn()) notify(fresh)
+        UpdateErrorNotifier.show(applicationContext, graph.updateErrorStore.log.value.errors.size)
         return Result.success()
     }
 
@@ -109,6 +114,8 @@ class NovelUpdateJob(context: Context, params: WorkerParameters) : CoroutineWork
     companion object {
         private const val TAG = "NovelUpdate"
         private const val WORK_NAME_AUTO = "NovelUpdate-auto"
+        private const val WORK_NAME_RETRY = "NovelUpdate-retry"
+        private const val KEY_NOVEL_IDS = "novel_ids"
         private const val ID_NEW_CHAPTERS = -303
         private const val GROUP_NEW_CHAPTERS = "eu.kanade.tachiyomi.NEW_NOVEL_CHAPTERS"
 
@@ -151,6 +158,15 @@ class NovelUpdateJob(context: Context, params: WorkerParameters) : CoroutineWork
                 .setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.MINUTES)
                 .build()
             context.workManager.enqueueUniquePeriodicWork(WORK_NAME_AUTO, ExistingPeriodicWorkPolicy.UPDATE, request)
+        }
+
+        /** Updates only the novels [novelIds] again, after the ones running or waiting. */
+        fun retry(context: Context, novelIds: LongArray) {
+            val request = OneTimeWorkRequestBuilder<NovelUpdateJob>()
+                .addTag(TAG)
+                .setInputData(workDataOf(KEY_NOVEL_IDS to novelIds))
+                .build()
+            context.workManager.enqueueUniqueWork(WORK_NAME_RETRY, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
         }
     }
 }

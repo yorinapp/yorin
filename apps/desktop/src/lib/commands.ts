@@ -33,6 +33,7 @@ export const settingsPages = [
   { id: 'reader', label: 'Reader', icon: 'manga', color: 'orange' },
   { id: 'habits', label: 'Reading habits', icon: 'flame', color: 'orange' },
   { id: 'player', label: 'Anime, Movies & TV', icon: 'play', color: 'pink' },
+  { id: 'translation', label: 'Translation', icon: 'language', color: 'blue' },
   { id: 'server', label: 'Yorin server', icon: 'server', color: 'orange' },
   { id: 'tracking', label: 'Tracking', icon: 'refresh', color: 'teal' },
   { id: 'discord', label: 'Discord', icon: 'users', color: 'indigo' },

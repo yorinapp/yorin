@@ -1,0 +1,40 @@
+-- Pinned library titles (contracts/fixtures/library/README.md): when each was pinned, in ms. Not pinned = no row.
+-- A table of its own, so Mihon's manga table and views stay as they are. Leaving the library or deleting the
+-- manga clears the pin. Added by migration 21.
+
+CREATE TABLE manga_pin(
+    manga_id INTEGER NOT NULL PRIMARY KEY,
+    pinned_at INTEGER NOT NULL
+);
+
+CREATE TRIGGER manga_pin_unfavorite AFTER UPDATE OF user_favorite_at ON manga
+WHEN new.user_favorite_at IS NULL
+BEGIN
+    DELETE FROM manga_pin WHERE manga_id = new.id;
+END;
+
+CREATE TRIGGER manga_pin_delete AFTER DELETE ON manga
+BEGIN
+    DELETE FROM manga_pin WHERE manga_id = old.id;
+END;
+
+getPins:
+SELECT P.manga_id, P.pinned_at
+FROM manga_pin P
+JOIN manga M ON M.id = P.manga_id
+WHERE M.user_favorite_at IS NOT NULL;
+
+getPin:
+SELECT pinned_at FROM manga_pin WHERE manga_id = :mangaId;
+
+-- Only a manga in the library is pinned.
+setPin:
+INSERT INTO manga_pin(manga_id, pinned_at)
+SELECT id, :pinnedAt FROM manga WHERE id = :mangaId AND user_favorite_at IS NOT NULL
+ON CONFLICT(manga_id) DO UPDATE SET pinned_at = excluded.pinned_at;
+
+deletePin:
+DELETE FROM manga_pin WHERE manga_id = :mangaId;
+
+signalPins:
+SELECT count(*) FROM manga_pin;

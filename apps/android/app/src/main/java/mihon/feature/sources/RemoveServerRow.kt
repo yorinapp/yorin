@@ -1,7 +1,6 @@
 package mihon.feature.sources
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -13,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.GroupedRow
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.GroupedSection
 import tachiyomi.presentation.core.theme.IosColors
@@ -37,6 +37,7 @@ fun RemoveServerRow(
     }
     if (asking) {
         AlertDialog(
+            isDestructive = true,
             onDismissRequest = { asking = false },
             title = { Text(stringResource(MR.strings.jellyfin_remove_title, name)) },
             text = { Text(message) },

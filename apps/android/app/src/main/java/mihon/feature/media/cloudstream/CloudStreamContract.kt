@@ -72,7 +72,13 @@ data class CloudStreamRepo(
 
 /** One installed extension that loaded, served as a Stremio add-on. */
 @Serializable
-data class CloudStreamAddon(val internalName: String, val name: String = internalName, val manifestUrl: String)
+data class CloudStreamAddon(
+    val internalName: String,
+    val name: String = internalName,
+    val manifestUrl: String,
+    /** Whether it answers streams of regular titles (IMDb ids); absent from an engine that predates the setting. */
+    val useForOtherTitles: Boolean? = null,
+)
 
 @Serializable
 data class CloudStreamStatus(val apiVersion: Int = 1, val versionName: String = "")

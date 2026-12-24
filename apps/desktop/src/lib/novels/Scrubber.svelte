@@ -89,7 +89,7 @@
     inset: 0 auto 0 0;
     width: var(--pct);
     border-radius: 2px;
-    background: var(--mode-novels);
+    background: var(--color-primary);
   }
   .tick {
     position: absolute;
@@ -125,7 +125,7 @@
     height: 14px;
     margin-top: -5px;
     border-radius: 50%;
-    background: var(--mode-novels);
+    background: var(--color-primary);
     box-shadow:
       0 1px 4px rgb(0 0 0 / 0.3),
       0 0 0 2px color-mix(in srgb, var(--bg) 70%, transparent);
@@ -139,7 +139,7 @@
     height: 14px;
     border: none;
     border-radius: 50%;
-    background: var(--mode-novels);
+    background: var(--color-primary);
   }
   input:focus-visible {
     outline: none;

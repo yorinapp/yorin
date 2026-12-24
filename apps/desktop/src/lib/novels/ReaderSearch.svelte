@@ -238,8 +238,8 @@
   .here {
     padding: 1px 6px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--mode-novels) 22%, transparent);
-    color: var(--mode-novels-text);
+    background: color-mix(in srgb, var(--color-primary) 22%, transparent);
+    color: var(--color-accent-text);
     font-size: 11px;
   }
   .hit {
@@ -259,7 +259,7 @@
   mark {
     padding: 0 1px;
     border-radius: 3px;
-    background: color-mix(in srgb, var(--mode-novels) 55%, transparent);
+    background: color-mix(in srgb, var(--color-primary) 55%, transparent);
     color: inherit;
     font-weight: 700;
   }

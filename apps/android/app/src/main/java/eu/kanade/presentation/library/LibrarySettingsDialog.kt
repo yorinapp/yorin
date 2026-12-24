@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,7 +39,9 @@ import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.BaseSortItem
 import tachiyomi.presentation.core.components.CheckboxItem
+import tachiyomi.presentation.core.components.FilterPill
 import tachiyomi.presentation.core.components.HeadingItem
+import tachiyomi.presentation.core.components.IosOptionGroup
 import tachiyomi.presentation.core.components.SettingsChipRow
 import tachiyomi.presentation.core.components.SliderItem
 import tachiyomi.presentation.core.components.SortItem
@@ -95,53 +96,55 @@ private fun ColumnScope.FilterPage(
     val downloadedOnly by viewModel.preferences.downloadedOnly.collectAsState()
     val autoUpdateMangaRestrictions by viewModel.libraryPreferences.autoUpdateMangaRestrictions.collectAsState()
 
-    TriStateItem(
-        label = stringResource(MR.strings.label_downloaded),
-        state = if (downloadedOnly) {
-            TriState.ENABLED_IS
-        } else {
-            filterDownloaded
-        },
-        enabled = !downloadedOnly,
-        onClick = { viewModel.toggleFilter(LibraryPreferences::filterDownloaded) },
-    )
-    val filterUnread by viewModel.libraryPreferences.filterUnread.collectAsState()
-    TriStateItem(
-        label = stringResource(MR.strings.action_filter_unread),
-        state = filterUnread,
-        onClick = { viewModel.toggleFilter(LibraryPreferences::filterUnread) },
-    )
-    val filterStarted by viewModel.libraryPreferences.filterStarted.collectAsState()
-    TriStateItem(
-        label = stringResource(MR.strings.label_started),
-        state = filterStarted,
-        onClick = { viewModel.toggleFilter(LibraryPreferences::filterStarted) },
-    )
-    val filterBookmarked by viewModel.libraryPreferences.filterBookmarked.collectAsState()
-    TriStateItem(
-        label = stringResource(MR.strings.action_filter_bookmarked),
-        state = filterBookmarked,
-        onClick = { viewModel.toggleFilter(LibraryPreferences::filterBookmarked) },
-    )
-    val filterCompleted by viewModel.libraryPreferences.filterCompleted.collectAsState()
-    TriStateItem(
-        label = stringResource(MR.strings.completed),
-        state = filterCompleted,
-        onClick = { viewModel.toggleFilter(LibraryPreferences::filterCompleted) },
-    )
-    val filterStalled by viewModel.extrasPreferences.filterStalled.collectAsState()
-    TriStateItem(
-        label = stringResource(MR.strings.library_filter_stalled),
-        state = filterStalled,
-        onClick = { viewModel.extrasPreferences.filterStalled.getAndSet { it.next() } },
-    )
-    if (LibraryPreferences.MANGA_OUTSIDE_RELEASE_PERIOD in autoUpdateMangaRestrictions) {
-        val filterIntervalCustom by viewModel.libraryPreferences.filterIntervalCustom.collectAsState()
+    IosOptionGroup {
         TriStateItem(
-            label = stringResource(MR.strings.action_filter_interval_custom),
-            state = filterIntervalCustom,
-            onClick = { viewModel.toggleFilter(LibraryPreferences::filterIntervalCustom) },
+            label = stringResource(MR.strings.label_downloaded),
+            state = if (downloadedOnly) {
+                TriState.ENABLED_IS
+            } else {
+                filterDownloaded
+            },
+            enabled = !downloadedOnly,
+            onClick = { viewModel.toggleFilter(LibraryPreferences::filterDownloaded) },
         )
+        val filterUnread by viewModel.libraryPreferences.filterUnread.collectAsState()
+        TriStateItem(
+            label = stringResource(MR.strings.action_filter_unread),
+            state = filterUnread,
+            onClick = { viewModel.toggleFilter(LibraryPreferences::filterUnread) },
+        )
+        val filterStarted by viewModel.libraryPreferences.filterStarted.collectAsState()
+        TriStateItem(
+            label = stringResource(MR.strings.label_started),
+            state = filterStarted,
+            onClick = { viewModel.toggleFilter(LibraryPreferences::filterStarted) },
+        )
+        val filterBookmarked by viewModel.libraryPreferences.filterBookmarked.collectAsState()
+        TriStateItem(
+            label = stringResource(MR.strings.action_filter_bookmarked),
+            state = filterBookmarked,
+            onClick = { viewModel.toggleFilter(LibraryPreferences::filterBookmarked) },
+        )
+        val filterCompleted by viewModel.libraryPreferences.filterCompleted.collectAsState()
+        TriStateItem(
+            label = stringResource(MR.strings.completed),
+            state = filterCompleted,
+            onClick = { viewModel.toggleFilter(LibraryPreferences::filterCompleted) },
+        )
+        val filterStalled by viewModel.extrasPreferences.filterStalled.collectAsState()
+        TriStateItem(
+            label = stringResource(MR.strings.library_filter_stalled),
+            state = filterStalled,
+            onClick = { viewModel.extrasPreferences.filterStalled.getAndSet { it.next() } },
+        )
+        if (LibraryPreferences.MANGA_OUTSIDE_RELEASE_PERIOD in autoUpdateMangaRestrictions) {
+            val filterIntervalCustom by viewModel.libraryPreferences.filterIntervalCustom.collectAsState()
+            TriStateItem(
+                label = stringResource(MR.strings.action_filter_interval_custom),
+                state = filterIntervalCustom,
+                onClick = { viewModel.toggleFilter(LibraryPreferences::filterIntervalCustom) },
+            )
+        }
     }
 
     val trackers by viewModel.trackersFlow.collectAsState()
@@ -150,23 +153,28 @@ private fun ColumnScope.FilterPage(
             // No trackers
         }
         1 -> {
-            val service = trackers[0]
-            val filterTracker by viewModel.libraryPreferences.filterTracking(service.id.toInt()).collectAsState()
-            TriStateItem(
-                label = stringResource(MR.strings.action_filter_tracked),
-                state = filterTracker,
-                onClick = { viewModel.toggleTracker(service.id.toInt()) },
-            )
-        }
-        else -> {
-            HeadingItem(MR.strings.action_filter_tracked)
-            trackers.map { service ->
+            IosOptionGroup {
+                val service = trackers[0]
                 val filterTracker by viewModel.libraryPreferences.filterTracking(service.id.toInt()).collectAsState()
                 TriStateItem(
-                    label = service.name,
+                    label = stringResource(MR.strings.action_filter_tracked),
                     state = filterTracker,
                     onClick = { viewModel.toggleTracker(service.id.toInt()) },
                 )
+            }
+        }
+        else -> {
+            HeadingItem(MR.strings.action_filter_tracked)
+            IosOptionGroup {
+                trackers.map { service ->
+                    val filterTracker by viewModel.libraryPreferences.filterTracking(service.id.toInt())
+                        .collectAsState()
+                    TriStateItem(
+                        label = service.name,
+                        state = filterTracker,
+                        onClick = { viewModel.toggleTracker(service.id.toInt()) },
+                    )
+                }
             }
         }
     }
@@ -202,38 +210,40 @@ private fun ColumnScope.SortPage(
         )
     }
 
-    options.map { (titleRes, mode) ->
-        if (mode == LibrarySort.Type.Random) {
-            BaseSortItem(
+    IosOptionGroup {
+        options.map { (titleRes, mode) ->
+            if (mode == LibrarySort.Type.Random) {
+                BaseSortItem(
+                    label = stringResource(titleRes),
+                    icon = MaterialSymbols.Rounded.Refresh
+                        .takeIf { sortingMode == LibrarySort.Type.Random },
+                    onClick = {
+                        viewModel.setSort(category, mode, LibrarySort.Direction.Ascending)
+                    },
+                )
+                return@map
+            }
+            SortItem(
                 label = stringResource(titleRes),
-                icon = MaterialSymbols.Rounded.Refresh
-                    .takeIf { sortingMode == LibrarySort.Type.Random },
+                sortDescending = sortDescending.takeIf { sortingMode == mode },
                 onClick = {
-                    viewModel.setSort(category, mode, LibrarySort.Direction.Ascending)
+                    val isTogglingDirection = sortingMode == mode
+                    val direction = when {
+                        isTogglingDirection -> if (sortDescending) {
+                            LibrarySort.Direction.Ascending
+                        } else {
+                            LibrarySort.Direction.Descending
+                        }
+                        else -> if (sortDescending) {
+                            LibrarySort.Direction.Descending
+                        } else {
+                            LibrarySort.Direction.Ascending
+                        }
+                    }
+                    viewModel.setSort(category, mode, direction)
                 },
             )
-            return@map
         }
-        SortItem(
-            label = stringResource(titleRes),
-            sortDescending = sortDescending.takeIf { sortingMode == mode },
-            onClick = {
-                val isTogglingDirection = sortingMode == mode
-                val direction = when {
-                    isTogglingDirection -> if (sortDescending) {
-                        LibrarySort.Direction.Ascending
-                    } else {
-                        LibrarySort.Direction.Descending
-                    }
-                    else -> if (sortDescending) {
-                        LibrarySort.Direction.Descending
-                    } else {
-                        LibrarySort.Direction.Ascending
-                    }
-                }
-                viewModel.setSort(category, mode, direction)
-            },
-        )
     }
 }
 
@@ -252,7 +262,7 @@ private fun ColumnScope.DisplayPage(
     val displayMode by viewModel.libraryPreferences.displayMode.collectAsState()
     SettingsChipRow(MR.strings.action_display_mode) {
         displayModes.map { (titleRes, mode) ->
-            FilterChip(
+            FilterPill(
                 selected = displayMode == mode,
                 onClick = { viewModel.setDisplayMode(mode) },
                 label = { Text(stringResource(titleRes)) },
@@ -291,21 +301,23 @@ private fun ColumnScope.DisplayPage(
     HeadingItem(MR.strings.categories)
     SettingsChipRow(MR.strings.library_category_layout) {
         CategoryLayout.entries.map { layout ->
-            FilterChip(
+            FilterPill(
                 selected = categoryLayout == layout,
                 onClick = { viewModel.extrasPreferences.categoryLayout.set(layout) },
                 label = { Text(stringResource(layout.title)) },
             )
         }
     }
-    CheckboxItem(
-        label = stringResource(MR.strings.action_display_show_tabs),
-        pref = viewModel.libraryPreferences.categoryTabs,
-    )
-    CheckboxItem(
-        label = stringResource(MR.strings.action_display_show_number_of_items),
-        pref = viewModel.libraryPreferences.categoryNumberOfItems,
-    )
+    IosOptionGroup {
+        CheckboxItem(
+            label = stringResource(MR.strings.action_display_show_tabs),
+            pref = viewModel.libraryPreferences.categoryTabs,
+        )
+        CheckboxItem(
+            label = stringResource(MR.strings.action_display_show_number_of_items),
+            pref = viewModel.libraryPreferences.categoryNumberOfItems,
+        )
+    }
     val navigator = LocalNavigator.current
     if (navigator != null) {
         TextButton(
@@ -318,42 +330,46 @@ private fun ColumnScope.DisplayPage(
     }
 
     HeadingItem(MR.strings.overlay_header)
-    CheckboxItem(
-        label = stringResource(MR.strings.action_display_download_badge),
-        pref = viewModel.libraryPreferences.downloadBadge,
-    )
-    CheckboxItem(
-        label = stringResource(MR.strings.action_display_unread_badge),
-        pref = viewModel.libraryPreferences.unreadBadge,
-    )
-    CheckboxItem(
-        label = stringResource(MR.strings.action_display_local_badge),
-        pref = viewModel.libraryPreferences.localBadge,
-    )
-    CheckboxItem(
-        label = stringResource(MR.strings.action_display_language_badge),
-        pref = viewModel.libraryPreferences.languageBadge,
-    )
-    CheckboxItem(
-        label = stringResource(MR.strings.action_display_show_continue_reading_button),
-        pref = viewModel.libraryPreferences.showContinueReadingButton,
-    )
+    IosOptionGroup {
+        CheckboxItem(
+            label = stringResource(MR.strings.action_display_download_badge),
+            pref = viewModel.libraryPreferences.downloadBadge,
+        )
+        CheckboxItem(
+            label = stringResource(MR.strings.action_display_unread_badge),
+            pref = viewModel.libraryPreferences.unreadBadge,
+        )
+        CheckboxItem(
+            label = stringResource(MR.strings.action_display_local_badge),
+            pref = viewModel.libraryPreferences.localBadge,
+        )
+        CheckboxItem(
+            label = stringResource(MR.strings.action_display_language_badge),
+            pref = viewModel.libraryPreferences.languageBadge,
+        )
+        CheckboxItem(
+            label = stringResource(MR.strings.action_display_show_continue_reading_button),
+            pref = viewModel.libraryPreferences.showContinueReadingButton,
+        )
+    }
 
     SmartShelvesSettings(viewModel.shelfPreferences)
     LibraryExtrasSettings(viewModel.extrasPreferences, onDismissRequest)
 
     if (!friendsConfigured) return
     HeadingItem(MR.strings.friends_league)
-    CheckboxItem(
-        label = stringResource(MR.strings.friends_pref_library_banner),
-        pref = viewModel.friendsPreferences.showLibraryBanner,
-    )
-    CheckboxItem(
-        label = stringResource(MR.strings.friends_pref_cards_button),
-        pref = viewModel.friendsPreferences.showCardsButton,
-    )
-    CheckboxItem(
-        label = stringResource(MR.strings.friends_pref_library_cards),
-        pref = viewModel.friendsPreferences.showLibraryCards,
-    )
+    IosOptionGroup {
+        CheckboxItem(
+            label = stringResource(MR.strings.friends_pref_library_banner),
+            pref = viewModel.friendsPreferences.showLibraryBanner,
+        )
+        CheckboxItem(
+            label = stringResource(MR.strings.friends_pref_cards_button),
+            pref = viewModel.friendsPreferences.showCardsButton,
+        )
+        CheckboxItem(
+            label = stringResource(MR.strings.friends_pref_library_cards),
+            pref = viewModel.friendsPreferences.showLibraryCards,
+        )
+    }
 }

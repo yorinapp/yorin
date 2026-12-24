@@ -35,6 +35,11 @@ export interface SourceRow {
   busy?: boolean;
   /** Add-ons only: switch, and the add-on itself. */
   toggle?: { on: boolean; disabled: boolean; set: (v: boolean) => void };
+  /**
+   * What Browse pins and hides the row by: its decimal source IDs (an extension can have several; synced in setup
+   * rows), or an add-on's key. None for a row Browse doesn't list.
+   */
+  choiceKeys?: string[];
 }
 
 /** The sidebar-style monogram colours of the boards come from the name, never from a stored colour. */

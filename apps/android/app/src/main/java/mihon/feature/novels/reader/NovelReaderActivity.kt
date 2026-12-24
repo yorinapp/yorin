@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -88,6 +87,7 @@ import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import shiori.domain.novel.model.NovelIds
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.EmptyScreenAction
@@ -151,6 +151,7 @@ class NovelReaderActivity : BaseActivity() {
             lifecycleScope,
             context = this,
             send = { webView?.sendToReader(it) },
+            evaluate = { script, result -> webView?.evaluateJavascript(script, result) ?: result(null) },
         )
         model = reader
         reader.initialSheetTab = intent.getIntExtra(EXTRA_TAB, -1).takeIf { it >= 0 }
@@ -267,6 +268,7 @@ private fun NovelReaderScreen(model: NovelReaderModel, webView: WebView, onBack:
     val background = Color(colours.background)
     val text = Color(colours.text)
     var sheet by remember { mutableStateOf(false) }
+    var translateSheet by remember { mutableStateOf(false) }
     var quickTab by remember { mutableStateOf<Int?>(null) }
     var rotationLocked by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -357,6 +359,7 @@ private fun NovelReaderScreen(model: NovelReaderModel, webView: WebView, onBack:
                 } else {
                     null
                 },
+                onTranslate = { translateSheet = true },
                 onToggleRotation = {
                     rotationLocked = !rotationLocked
                     activity?.requestedOrientation = if (rotationLocked) {
@@ -367,6 +370,10 @@ private fun NovelReaderScreen(model: NovelReaderModel, webView: WebView, onBack:
                 },
             ),
         )
+        NovelTranslationBanner(
+            model,
+            Modifier.align(Alignment.TopCenter).systemBarsPadding().background(background.copy(alpha = 0.92f)),
+        )
         if (model.searchOpen) NovelSearchPanel(model, background, text)
         if (model.finishedBook && !model.searchOpen) {
             NovelEndCard(model, background, text, onBack = onBack, onDismiss = model::dismissEnd)
@@ -374,6 +381,7 @@ private fun NovelReaderScreen(model: NovelReaderModel, webView: WebView, onBack:
     }
 
     if (sheet) NovelReaderSettingsSheet(model = model, onDismiss = { sheet = false })
+    if (translateSheet) NovelTranslateSheet(model, onDismiss = { translateSheet = false })
     quickTab?.let { tab ->
         NovelQuickSettings(
             model = model,

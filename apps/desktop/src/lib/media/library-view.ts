@@ -8,6 +8,7 @@ import {
   type SmartContext,
   type SmartRule,
 } from '$lib/manga/smart';
+import { categoriesIn } from '$lib/library/pins';
 import type { MediaCategory, MediaLibraryEntry } from './types';
 
 /**
@@ -22,22 +23,28 @@ import type { MediaCategory, MediaLibraryEntry } from './types';
  */
 export type MediaSection = 'anime' | 'movies';
 
+/** The libraries' names, as the category editor says where a category shows. */
+export const sectionLabels: Record<MediaSection, string> = { anime: 'Anime', movies: 'Movies & TV' };
+
 export const statusNames = ['Watching', 'Plan to watch', 'Completed', 'On hold', 'Dropped'] as const;
 export type MediaStatusName = (typeof statusNames)[number];
 const statusSet = new Set<string>(statusNames.map((s) => s.toLowerCase()));
 export const isStatusCategory = (c: Pick<MediaCategory, 'name'>) =>
   statusSet.has(c.name.trim().toLowerCase());
 
-/** The categories one library shows as tabs: its own and the shared ones, without the status categories. */
+/**
+ * The categories one library shows as tabs: its own and the shared ones (the synced `section`, `categoriesIn`),
+ * without the status categories.
+ */
 export function sectionCategories(cats: MediaCategory[], section: MediaSection): MediaCategory[] {
-  return cats
-    .filter((c) => (c.section == null || c.section === section) && !isStatusCategory(c))
+  return categoriesIn(cats, section)
+    .filter((c) => !isStatusCategory(c))
     .sort((a, b) => a.sort - b.sort || a.id - b.id);
 }
 
 /** Every category a title in this library can be put in (the picker): its own, shared ones and the statuses. */
 export const pickableCategories = (cats: MediaCategory[], section: MediaSection) =>
-  cats.filter((c) => c.section == null || c.section === section).sort((a, b) => a.sort - b.sort);
+  categoriesIn(cats, section).sort((a, b) => a.sort - b.sort);
 
 /**
  * The whole category order after one library reordered its own: the ids of `subset` take the places they held in

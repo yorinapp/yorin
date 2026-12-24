@@ -24,7 +24,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -73,6 +72,7 @@ import mihon.icons.materialsymbols.rounded.Add
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.IosSwitch
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.LoadingScreen
@@ -164,6 +164,7 @@ fun NuvioPluginsContent(startAdding: Boolean = false) {
     if (adding) AddPluginRepoSheet(onDismissRequest = { adding = false })
     removing?.let { repo ->
         AlertDialog(
+            isDestructive = true,
             onDismissRequest = { removing = null },
             title = { Text(stringResource(MR.strings.nuvio_remove_title, repo.manifest.name)) },
             text = { Text(stringResource(MR.strings.nuvio_remove_message)) },

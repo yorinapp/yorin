@@ -599,7 +599,7 @@ struct ManageSourcesView: View {
             ))
             .labelsHidden()
             .tint(palette.primary)
-        } else if case .mangaPackage = item.kind, !item.sourceIDs.isEmpty {
+        } else if item.section == .sources, !item.isBroken, !item.sourceIDs.isEmpty {
             Toggle("Shown in Browse", isOn: Binding(
                 get: { !item.sourceIDs.allSatisfy { preferences.hiddenSources.contains(String($0)) } },
                 set: { shown in
@@ -625,6 +625,9 @@ struct ManageSourcesView: View {
         if let url = item.repositoryURL {
             Button("Copy URL", systemImage: "doc.on.doc") { UIPasteboard.general.string = url }
         }
+        if !item.isBroken {
+            SourceBrowseChoices(keys: browseKeys(item))
+        }
         if mode == .manga, let sourceID = migrationSource(item) {
             Button("Migrate library titles", systemImage: "arrow.left.arrow.right") {
                 navigate(.sourceMigration(id: sourceID))
@@ -632,6 +635,15 @@ struct ManageSourcesView: View {
         }
         Button(item.isRepository ? "Remove repository" : "Remove", systemImage: "trash", role: .destructive) {
             pending = [item]
+        }
+    }
+
+    /// What Browse pins and hides the item by: its source IDs, or a Stremio add-on's key. Repositories have none.
+    private func browseKeys(_ item: ManagedSourceItem) -> [String] {
+        switch item.kind {
+        case let .stremioAddon(key): [key]
+        case .mangaRepository, .mediaRepository, .pluginRepository: []
+        default: item.sourceIDs.map(String.init)
         }
     }
 
@@ -801,6 +813,32 @@ private struct ManageTitle: ViewModifier {
             content
         } else {
             content.navigationTitle("Manage sources").navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
+/// Pin / Unpin and Hide from Browse / Show in Browse for one source of any kind (manga, media, novel) or add-on, by
+/// the keys Browse uses: decimal source IDs (an extension can have several) or an add-on's key. Pins and hidden
+/// sources are `AppPreferences`' shared sets, synced through the Setup `source` rows.
+struct SourceBrowseChoices: View {
+    let keys: [String]
+
+    @Environment(AppPreferences.self) private var preferences
+
+    var body: some View {
+        if !keys.isEmpty {
+            let pinned = keys.allSatisfy { preferences.pinnedSources.contains($0) }
+            let hidden = keys.allSatisfy { preferences.hiddenSources.contains($0) }
+            Button(pinned ? "Unpin" : "Pin", systemImage: pinned ? "pin.slash" : "pin") {
+                for key in keys where preferences.pinnedSources.contains(key) == pinned {
+                    preferences.togglePinned(key: key)
+                }
+            }
+            Button(hidden ? "Show in Browse" : "Hide from Browse", systemImage: hidden ? "eye" : "eye.slash") {
+                for key in keys {
+                    preferences.setHidden(!hidden, key: key)
+                }
+            }
         }
     }
 }

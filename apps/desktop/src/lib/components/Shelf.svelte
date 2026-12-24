@@ -8,6 +8,7 @@
     subtitle,
     href,
     linkLabel = 'See all',
+    onall,
     children,
     gap = 18,
   }: {
@@ -15,6 +16,8 @@
     subtitle?: string;
     href?: string;
     linkLabel?: string;
+    /** Runs when the link is clicked, before the page opens (a shelf that sets how the next page looks). */
+    onall?: () => void;
     children: Snippet;
     gap?: number;
   } = $props();
@@ -56,7 +59,7 @@
       {#if subtitle}<span class="t-footnote t-2">{subtitle}</span>{/if}
     </div>
     <div class="nav">
-      {#if href}<a class="all" {href}>{linkLabel}</a>{/if}
+      {#if href}<a class="all" {href} onclick={onall}>{linkLabel}</a>{/if}
       <IconButton
         icon="back"
         label="Scroll back"

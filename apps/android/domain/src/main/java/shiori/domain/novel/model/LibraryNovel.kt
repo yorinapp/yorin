@@ -16,6 +16,8 @@ data class LibraryNovel(
     val newChapters: Long,
     /** 0..1 over the chapter list: read chapters plus the progress of the one in progress. */
     val progress: Double,
+    /** When it was pinned to the top of the library (ms), 0 = not pinned; sort with `LibraryPins.pinnedFirst`. */
+    val pinnedAt: Long = 0,
 ) {
     val id: Long get() = novel.id
 }

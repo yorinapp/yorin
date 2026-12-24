@@ -36,7 +36,7 @@ class NovelPreferences(private val store: PreferenceStore) {
     val catalogFirstSources: Preference<Set<String>> =
         store.getStringSet(Preference.privateKey("novels_cover_catalog_first"), emptySet())
 
-    /** Ids of the plugin sources taken off Browse ("Show in Browse" off); they stay installed. */
+    /** The old own set of hidden plugins; `NovelHiddenSourcesMigration` moves it into `SourcePreferences.disabledSources`. */
     val hiddenSources: Preference<Set<String>> = store.getStringSet("pref_novels_hidden_sources", emptySet())
 
     /** How every PDF is shown (`PdfView.parseView`). */

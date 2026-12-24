@@ -34,6 +34,8 @@ use crate::{
 
 /// The language list changed (Settings › Account applied it): the webview shows it.
 pub const EVENT_LANGUAGES: &str = "setup-languages";
+/// The pinned or hidden sources changed (the account's were applied): the webview shows them.
+pub const EVENT_SOURCE_CHOICES: &str = "setup-source-choices";
 /// A sync set something up: `{changed, total, needYou, failed}`, for the toast.
 pub const EVENT_NOTICE: &str = "setup-notice";
 
@@ -117,6 +119,7 @@ impl<Rt: Runtime> Desktop<Rt> {
         out.extend(self.collect_addons()?);
         out.extend(self.collect_servers());
         out.extend(self.collect_langs());
+        out.extend(self.collect_sources());
         Ok(out)
     }
 
@@ -153,19 +156,54 @@ impl<Rt: Runtime> Desktop<Rt> {
                 }),
             ));
         }
-        out.extend(self.collect_source_settings(&state));
         Ok(out)
     }
 
-    /// `source:<id>`: the settings of installed manga sources (never secret ones). Desktop has no pinned or hidden
-    /// sources; those fields stay the account's.
-    fn collect_source_settings(&self, state: &MangaState) -> Vec<SetupLocal> {
+    /// `source:<id>` for every installed source (manga, media, novel) with something to say: the settings of manga
+    /// sources (never secret ones), and `pinned` and `hidden` for the sources whose choice this computer made or
+    /// took from the account (the rest leave those fields to the account). The kind is the one this computer runs.
+    fn collect_sources(&self) -> Vec<SetupLocal> {
+        let state = self.manga();
+        let mut kinds: std::collections::BTreeMap<String, &str> = Default::default();
+        for p in self.novels().manager.installed() {
+            kinds.insert(p.id().to_string(), "novel");
+        }
+        for i in self.media().sources.installed().iter() {
+            kinds.insert(i.id().to_string(), "media");
+        }
+        for (id, _) in state.source_names() {
+            kinds.insert(id.to_string(), "manga");
+        }
+        let mut settings = self.collect_source_settings(&state);
+        let account = self.app.state::<Arc<Prefs>>().get().account;
+        let chosen: BTreeSet<&String> = account.chosen_sources.iter().collect();
+        let mut out = vec![];
+        for (id, kind) in kinds {
+            let mut data = Map::new();
+            if let Some(s) = settings.remove(&id) {
+                data.insert("settings".into(), Value::Object(s));
+            }
+            if chosen.contains(&id) {
+                data.insert("pinned".into(), Value::Bool(account.pinned_sources.contains(&id)));
+                data.insert("hidden".into(), Value::Bool(account.hidden_sources.contains(&id)));
+            }
+            if data.is_empty() {
+                continue;
+            }
+            data.insert("kind".into(), Value::String(kind.into()));
+            out.push(row(format!("source:{id}"), Value::Object(data)));
+        }
+        out
+    }
+
+    /// The settings of installed manga sources by decimal ID (never secret ones; none for a source without any).
+    fn collect_source_settings(&self, state: &MangaState) -> std::collections::BTreeMap<String, Map<String, Value>> {
         let prefs: Vec<(i64, String, String)> = {
             let conn = state.conn();
             let Ok(mut stmt) =
                 conn.prepare("SELECT source_id, key, value_json FROM desktop_source_pref ORDER BY source_id, key")
             else {
-                return vec![];
+                return Default::default();
             };
             let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)));
             match rows {
@@ -187,7 +225,7 @@ impl<Rt: Runtime> Desktop<Rt> {
         by_source
             .into_iter()
             .filter(|(_, s)| !s.is_empty())
-            .map(|(id, settings)| row(format!("source:{id}"), json!({ "settings": settings, "kind": "manga" })))
+            .map(|(id, settings)| (id.to_string(), settings))
             .collect()
     }
 
@@ -712,6 +750,7 @@ impl<Rt: Runtime> Desktop<Rt> {
 
     fn apply_source(&self, source_id: &str, d: &Value) -> R2<()> {
         let id: i64 = source_id.parse().map_err(err)?;
+        self.apply_source_choices(source_id, d)?;
         let Some(settings) = d.get("settings").and_then(Value::as_object) else {
             return Ok(());
         };
@@ -729,6 +768,37 @@ impl<Rt: Runtime> Desktop<Rt> {
                 mdb::pref_set(&conn, id, k, Some(&v.to_string())).map_err(err)?;
             }
         }
+        Ok(())
+    }
+
+    /// The row's `pinned` and `hidden`, when it has them: this computer takes them and from then on writes them.
+    fn apply_source_choices(&self, source_id: &str, d: &Value) -> R2<()> {
+        let pinned = d.get("pinned").and_then(Value::as_bool);
+        let hidden = d.get("hidden").and_then(Value::as_bool);
+        if pinned.is_none() && hidden.is_none() {
+            return Ok(());
+        }
+        let prefs = self.app.state::<Arc<Prefs>>();
+        let before = prefs.get().account;
+        let mut next = SourceChoices::of(&before);
+        if let Some(on) = pinned {
+            set_member(&mut next.pinned, source_id, on);
+        }
+        if let Some(on) = hidden {
+            set_member(&mut next.hidden, source_id, on);
+        }
+        let known = before.chosen_sources.iter().any(|c| c == source_id);
+        if next == SourceChoices::of(&before) && known {
+            return Ok(());
+        }
+        prefs
+            .update(|p| {
+                p.account.pinned_sources = next.pinned.clone();
+                p.account.hidden_sources = next.hidden.clone();
+                set_member(&mut p.account.chosen_sources, source_id, true);
+            })
+            .map_err(app_err)?;
+        let _ = self.app.emit(EVENT_SOURCE_CHOICES, next);
         Ok(())
     }
 
@@ -950,6 +1020,74 @@ pub async fn setup_languages<Rt: Runtime>(
     Ok(prefs.get().account.source_languages)
 }
 
+/// Browse's pinned and hidden sources, as decimal source IDs (pins in pin order).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceChoices {
+    pub pinned: Vec<String>,
+    pub hidden: Vec<String>,
+}
+
+impl SourceChoices {
+    fn of(account: &crate::prefs::AccountPrefs) -> Self {
+        Self {
+            pinned: account.pinned_sources.clone(),
+            hidden: account.hidden_sources.clone(),
+        }
+    }
+}
+
+fn set_member(list: &mut Vec<String>, id: &str, on: bool) {
+    let has = list.iter().any(|x| x == id);
+    if on && !has {
+        list.push(id.to_string());
+    } else if !on && has {
+        list.retain(|x| x != id);
+    }
+}
+
+/// Sources that were pinned or hidden in either list: the ones this computer chose for (and keeps writing).
+fn chosen_after(before: &SourceChoices, after: &SourceChoices, chosen: &[String]) -> Vec<String> {
+    let mut out = chosen.to_vec();
+    for id in before
+        .pinned
+        .iter()
+        .chain(&before.hidden)
+        .chain(&after.pinned)
+        .chain(&after.hidden)
+    {
+        set_member(&mut out, id, true);
+    }
+    out
+}
+
+/// The webview's pinned and hidden sources (decimal source IDs, every kind): what the account carries in the
+/// `source` rows. With `choices`, this computer's change is kept and synced; without, the current ones are returned.
+#[tauri::command]
+#[specta::specta]
+pub async fn setup_source_choices<Rt: Runtime>(
+    app: AppHandle<Rt>,
+    choices: Option<SourceChoices>,
+) -> Result<SourceChoices, AppError> {
+    let prefs = app.state::<Arc<Prefs>>();
+    if let Some(next) = choices {
+        let account = prefs.get().account;
+        let before = SourceChoices::of(&account);
+        if before != next {
+            let chosen = chosen_after(&before, &next, &account.chosen_sources);
+            prefs.update(|p| {
+                p.account.pinned_sources = next.pinned.clone();
+                p.account.hidden_sources = next.hidden.clone();
+                p.account.chosen_sources = chosen.clone();
+            })?;
+            if prefs.get().account.sync_setup {
+                account::nudge(&app);
+            }
+        }
+    }
+    Ok(SourceChoices::of(&prefs.get().account))
+}
+
 /// What the toast says after a sync that set something up.
 #[derive(Debug, Clone, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -968,5 +1106,28 @@ pub fn notice(r: &SetupResult) -> SetupNotice {
         ready: r.ready.len() as u32,
         need_you: r.needs_you.len() as u32,
         failed: r.failed.len() as u32,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_source_pinned_or_hidden_here_stays_chosen_after_an_unpin() {
+        let before = SourceChoices {
+            pinned: vec!["1".into()],
+            hidden: vec![],
+        };
+        let after = SourceChoices {
+            pinned: vec![],
+            hidden: vec!["2".into()],
+        };
+        assert_eq!(chosen_after(&before, &after, &["9".into()]), vec!["9", "1", "2"]);
+        let mut list = vec!["1".to_string()];
+        set_member(&mut list, "1", true);
+        set_member(&mut list, "3", true);
+        set_member(&mut list, "1", false);
+        assert_eq!(list, vec!["3"]);
     }
 }

@@ -4,7 +4,9 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
+import shiori.domain.library.MediaCategorySection
 import shiori.domain.media.model.MediaCategory
+import shiori.domain.media.model.MediaKind
 import shiori.domain.media.repository.MediaCategoryRepository
 
 class MediaCategoryEditorTest {
@@ -23,6 +25,22 @@ class MediaCategoryEditorTest {
             val id = nextId++
             categories += MediaCategory(id, name, (categories.maxOfOrNull { it.order } ?: -1) + 1, flags)
             return id
+        }
+        override suspend fun insert(name: String, flags: Long, section: String?): Long {
+            val id = insert(name, flags)
+            setSection(id, section)
+            return id
+        }
+        override suspend fun setSection(id: Long, section: String?) {
+            categories.replaceAll {
+                if (it.id ==
+                    id
+                ) {
+                    it.copy(section = MediaCategorySection.from(section)?.value)
+                } else {
+                    it
+                }
+            }
         }
         override suspend fun setMediaCategories(mediaId: Long, categoryIds: List<Long>) {
             writes++
@@ -88,5 +106,37 @@ class MediaCategoryEditorTest {
         repo.assigned[2]!!.toSet() shouldBe setOf(b, c)
         editor.apply(listOf(1, 2), checked = setOf(c), unchecked = emptySet())
         repo.writes shouldBe 2
+    }
+
+    @Test
+    fun `a category made in a library belongs to it, and the section can change`() = runTest {
+        editor.create("Seasonal", MediaCategorySection.ANIME)
+        editor.create("Favourites")
+        editor.create("Classics", MediaCategorySection.MOVIES)
+        repo.getAll().map { it.name to it.section } shouldContainExactly
+            listOf("Seasonal" to "anime", "Favourites" to null, "Classics" to "movies")
+
+        val seasonal = repo.getAll().first().id
+        editor.setSection(seasonal, null)
+        repo.getAll().first().section shouldBe null
+        editor.setSection(seasonal, MediaCategorySection.MOVIES)
+        repo.getAll().first().section shouldBe "movies"
+    }
+
+    @Test
+    fun `each library shows its own categories and the shared ones, in order`() {
+        val all = listOf(
+            MediaCategory(1, "Shared", 0, 0),
+            MediaCategory(2, "Seasonal", 1, 0, "anime"),
+            MediaCategory(3, "Classics", 2, 0, "movies"),
+            MediaCategory(4, "Odd", 3, 0, "other"),
+        )
+        MediaSections.categoriesIn(all, MediaSections.of(MediaKind.ANIME)).map { it.name } shouldContainExactly
+            listOf("Shared", "Seasonal", "Odd")
+        MediaSections.categoriesIn(all, MediaCategorySection.MOVIES).map { it.name } shouldContainExactly
+            listOf("Shared", "Classics", "Odd")
+        MediaSections.categoriesIn(all, null).map { it.id } shouldContainExactly listOf(1L, 2L, 3L, 4L)
+        MediaSections.of(MediaKind.TV) shouldBe MediaCategorySection.MOVIES
+        MediaSections.of(MediaKind.MOVIE) shouldBe MediaCategorySection.MOVIES
     }
 }

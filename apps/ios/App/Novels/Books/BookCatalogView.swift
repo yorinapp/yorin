@@ -46,6 +46,7 @@ struct BookCoverImage: View {
 /// A catalog page: its navigation links and books, search, paging, and every state (loading, empty, sign-in
 /// refused, offline, failed). The first page of a server or of Project Gutenberg is the root and holds the search.
 struct BookCatalogView: View {
+    @Environment(\.palette) private var palette
     let context: BookCatalogContext
     let isRoot: Bool
     @State private var model: BookCatalogModel
@@ -191,7 +192,7 @@ struct BookCatalogView: View {
                     }
                     if let href = section.href, let title = section.title {
                         NavigationLink(value: BookFeedPage(url: href, title: title)) {
-                            Text("More").foregroundStyle(Color.novelsAccentText).frame(minHeight: 44)
+                            Text("More").foregroundStyle(palette.primary).frame(minHeight: 44)
                         }
                     }
                 } header: {

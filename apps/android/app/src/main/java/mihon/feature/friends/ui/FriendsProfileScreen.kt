@@ -16,14 +16,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,6 +66,10 @@ import mihon.feature.friends.data.FriendsRepository
 import mihon.feature.friends.domain.LeaguePeriod
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.FilterPill
+import tachiyomi.presentation.core.components.IosTextField
+import tachiyomi.presentation.core.components.SnackbarHost
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
@@ -172,7 +172,7 @@ class FriendsProfileScreen : Screen() {
 
                     ArenaSection(stringResource(MR.strings.friends_edit_profile), "✏️") {
                         OutlinedButton(onClick = pick) { Text(stringResource(MR.strings.friends_pick_avatar)) }
-                        OutlinedTextField(
+                        IosTextField(
                             value = name,
                             onValueChange = { name = it.take(MAX_NAME) },
                             label = { Text(stringResource(MR.strings.friends_display_name)) },
@@ -192,13 +192,13 @@ class FriendsProfileScreen : Screen() {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
+                            FilterPill(
                                 selected = title == null,
                                 onClick = { title = null },
                                 label = { Text(stringResource(MR.strings.friends_title_none)) },
                             )
                             (state.earnedTitles + listOfNotNull(profile.title)).distinct().forEach { text ->
-                                FilterChip(selected = title == text, onClick = { title = text }, label = { Text(text) })
+                                FilterPill(selected = title == text, onClick = { title = text }, label = { Text(text) })
                             }
                         }
                         Button(

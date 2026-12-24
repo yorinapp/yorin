@@ -95,6 +95,8 @@ export interface MediaApi {
   /** More like this (TV, movies): Cinemeta/add-on catalogs by genre for now. */
   similar(id: number): Promise<MediaCard[]>;
   setFavorite(id: number, favorite: boolean, categoryIds: number[]): Promise<void>;
+  /** Pins titles to the top of the library, or unpins them. */
+  setPinned(ids: number[], pinned: boolean): Promise<void>;
   setEpisodesSeen(episodeIds: number[], seen: boolean): Promise<void>;
   markPreviousSeen(episodeId: number): Promise<void>;
 

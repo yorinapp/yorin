@@ -76,3 +76,11 @@ The Linux AppImage and `.deb` bundle no libmpv or FFmpeg: there is no native vid
 through hls.js in the system WebKitGTK webview. The `.deb` depends on the distribution's WebKitGTK 4.1 packages
 (LGPL-2.1+, not shipped by us); the AppImage carries the WebKitGTK and GTK libraries `linuxdeploy` collects from the
 Ubuntu 22.04 build machine (LGPL-2.1+ / LGPL-2.0+, unmodified, replaceable by extracting the AppImage).
+
+## On-device AI models and provider logos
+
+Translation with an on-device AI model runs llama.cpp (MIT, ggml-org/llama.cpp, vendored and pinned by the
+`llama-cpp-sys-2` 0.1.161 crate and built from source). The model files (Gemma 3: Gemma Terms of Use; Qwen 3: Apache-2.0)
+are not shipped: the user downloads them on request, and their licences are listed in
+`contracts/fixtures/translation/device-models.json`. The provider logos in Settings > Translation are from Simple Icons
+16.41.0 (CC0-1.0); trademarks belong to their owners.

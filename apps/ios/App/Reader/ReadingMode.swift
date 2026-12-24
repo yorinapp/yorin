@@ -27,6 +27,11 @@ enum ReadingMode: Int, CaseIterable, Identifiable {
         }
     }
 
+    /// The caption under the icon in the bottom bar's narrow tier: one short line.
+    var shortTitle: String {
+        self == .continuousVertical ? "Continuous" : title
+    }
+
     var systemImage: String {
         switch self {
         case .default: "book"

@@ -23,7 +23,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,6 +70,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.GroupedDivider
 import tachiyomi.presentation.core.components.GroupedRow
 import tachiyomi.presentation.core.components.SegmentedPicker
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.GroupedSection
 import tachiyomi.presentation.core.theme.GroupedSectionFooter
@@ -128,6 +128,7 @@ fun MediaServersContent(startAdding: Boolean = false) {
     if (adding) AddServerSheet(onDismissRequest = { adding = false })
     removing?.let { server ->
         AlertDialog(
+            isDestructive = true,
             onDismissRequest = { removing = null },
             title = { Text(stringResource(MR.strings.jellyfin_remove_title, server.name)) },
             text = { Text(stringResource(MR.strings.jellyfin_remove_message)) },

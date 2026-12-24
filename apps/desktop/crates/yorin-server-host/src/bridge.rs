@@ -51,6 +51,9 @@ pub struct ServerExtension {
     /// Why an installed extension didn't load.
     pub error: Option<String>,
     pub has_settings: bool,
+    /// CloudStream: the extension also looks for streams of regular titles (IMDb ids) from search and other
+    /// sources. `None` when the server doesn't say (an older engine, or not a CloudStream extension).
+    pub use_for_other_titles: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
@@ -62,6 +65,22 @@ pub struct ServerRepo {
     pub name: String,
     pub description: Option<String>,
     pub extensions: Vec<ServerExtension>,
+}
+
+/// An installed CloudStream extension's settings (`GET|POST extensions/<name>/settings`).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ExtensionSettings {
+    pub internal_name: String,
+    /// Whether it looks for streams of regular titles too.
+    pub use_for_other_titles: bool,
+    /// What it is when never set (on for extensions that list films or series and can search).
+    pub use_for_other_titles_default: bool,
+}
+
+/// `GET|POST extensions/<name>/settings`.
+pub fn parse_settings(body: &[u8]) -> Result<ExtensionSettings, BridgeError> {
+    serde_json::from_slice(body).map_err(unreadable)
 }
 
 /// An add-on the server lists (`GET addons`).
@@ -93,6 +112,7 @@ struct RawExtension {
     #[serde(default)]
     has_settings: bool,
     error: Option<String>,
+    use_for_other_titles: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -124,6 +144,7 @@ impl From<RawExtension> for ServerExtension {
             down: e.status == 0,
             error: e.error.filter(|m| !m.is_empty()),
             has_settings: e.has_settings,
+            use_for_other_titles: e.use_for_other_titles,
         }
     }
 }
@@ -257,6 +278,7 @@ fn host_repo(family: &str, code: &str, url: &str, repo: &Value, installed: &Valu
                         down: false,
                         error,
                         has_settings: false,
+                        use_for_other_titles: None,
                     })
                 })
                 .collect()
@@ -360,6 +382,28 @@ impl Bridge {
         Ok(())
     }
 
+    pub async fn extension_settings(&self, name: &str) -> Result<ExtensionSettings, BridgeError> {
+        parse_settings(
+            &self
+                .send("GET", &format!("extensions/{}/settings", encode(name)), None)
+                .await?,
+        )
+    }
+
+    /// `Some(on)` sets "Use for other titles"; `None` goes back to the extension's default.
+    pub async fn set_extension_settings(
+        &self,
+        name: &str,
+        use_for_other_titles: Option<bool>,
+    ) -> Result<ExtensionSettings, BridgeError> {
+        let body = json!({ "useForOtherTitles": use_for_other_titles });
+        parse_settings(
+            &self
+                .send("POST", &format!("extensions/{}/settings", encode(name)), Some(body))
+                .await?,
+        )
+    }
+
     pub async fn addons(&self) -> Result<Vec<ServerAddon>, BridgeError> {
         serde_json::from_slice(&self.send("GET", "addons", None).await?).map_err(unreadable)
     }
@@ -443,6 +487,34 @@ mod tests {
         assert_eq!(e[1].name, "Other");
         assert!(e[2].installed && !e[2].has_update);
         assert_eq!(e[2].error.as_deref(), Some("needs Android resources"));
+    }
+
+    #[test]
+    fn reads_use_for_other_titles_when_the_engine_says() {
+        let body = r#"[{"url":"https://repo.example.org/repo.json","name":"R","extensions":[
+          {"internalName":"A","version":1,"installedVersion":1,"useForOtherTitles":true},
+          {"internalName":"B","version":1,"installedVersion":1,"useForOtherTitles":false},
+          {"internalName":"C","version":1,"installedVersion":1}]}]"#;
+        let e = &parse_repos(body.as_bytes()).unwrap()[0].extensions;
+        assert_eq!(
+            e.iter().map(|x| x.use_for_other_titles).collect::<Vec<_>>(),
+            [Some(true), Some(false), None]
+        );
+    }
+
+    #[test]
+    fn reads_an_extension_settings_answer() {
+        let s = parse_settings(br#"{"internalName":"A","useForOtherTitles":false,"useForOtherTitlesDefault":true}"#)
+            .unwrap();
+        assert_eq!(
+            s,
+            ExtensionSettings {
+                internal_name: "A".into(),
+                use_for_other_titles: false,
+                use_for_other_titles_default: true
+            }
+        );
+        assert!(parse_settings(b"nope").is_err());
     }
 
     #[test]

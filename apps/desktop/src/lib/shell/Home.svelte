@@ -8,6 +8,7 @@
   import { contextMenu, type MenuItem } from '$lib/ds/components/contextmenu.svelte';
   import { reducedMotion } from '$lib/ds/components/motion';
   import Shelf from '$lib/components/Shelf.svelte';
+  import RecentlyAdded from '$lib/library/RecentlyAdded.svelte';
   import HabitHome from '$lib/stats/HabitHome.svelte';
   import ContinueOn from '$lib/continueOn/ContinueOn.svelte';
   import { continueOn } from '$lib/continueOn/store.svelte';
@@ -406,6 +407,8 @@
           </div>
         </section>
       {/if}
+    {:else if row === 'recent'}
+      <RecentlyAdded {mode} />
     {:else if row === 'airing'}
       {#if mode === 'anime' && airing.length}
         <Shelf title="Airing today" href="/discover" linkLabel="Full schedule">

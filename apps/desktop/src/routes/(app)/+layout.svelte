@@ -212,15 +212,18 @@
       },
     ]),
   );
+  // Books screens take the theme accent, as Manga's do; `--mode-novels` stays the mode's identity colour (the
+  // mode switcher, onboarding, What's new).
+  const books = $derived(settings.value.mode === 'novels');
 </script>
 
 <div
   class="shell hole-host"
   class:collapsed
-  style:--mode-accent="var(--mode-{settings.value.mode})"
-  style:--mode-glow="var(--mode-{settings.value.mode}-glow)"
-  style:--mode-text="var(--mode-{settings.value.mode}-text)"
-  style:--mode-on="var(--mode-{settings.value.mode}-on)"
+  style:--mode-accent={books ? 'var(--color-primary)' : `var(--mode-${settings.value.mode})`}
+  style:--mode-glow={books ? 'var(--color-primary)' : `var(--mode-${settings.value.mode}-glow)`}
+  style:--mode-text={books ? 'var(--color-accent-text)' : `var(--mode-${settings.value.mode}-text)`}
+  style:--mode-on={books ? 'var(--color-on-primary)' : `var(--mode-${settings.value.mode}-on)`}
 >
   <Sidebar {collapsed} />
   <main bind:this={scroller} onscroll={() => (scrolled = (scroller?.scrollTop ?? 0) > 4)}>

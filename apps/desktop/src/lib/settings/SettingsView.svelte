@@ -15,6 +15,7 @@
   import SendToTV from '$lib/tv/SendToTV.svelte';
   import TorBoxSettings from '$lib/media/TorBoxSettings.svelte';
   import TorrentSettings from '$lib/media/TorrentSettings.svelte';
+  import TranslationSettings from '$lib/translation/TranslationSettings.svelte';
   import YorinServerSettings from '$lib/yorinserver/YorinServerSettings.svelte';
   import { goto } from '$app/navigation';
   import { platform } from '$lib/platform';
@@ -77,7 +78,7 @@
 
   const groups: SettingsPageId[][] = [
     ['general', 'appearance'],
-    ['library', 'reader', 'habits', 'player', 'server', 'tracking', 'discord'],
+    ['library', 'reader', 'habits', 'player', 'translation', 'server', 'tracking', 'discord'],
     ['downloads', 'notifications', 'sync'],
     ['keyboard', 'advanced', 'about'],
   ];
@@ -536,6 +537,8 @@
       <TitlePageEditor bind:open={titlePagesOpen} />
     {:else if section === 'habits'}
       <HabitSettings />
+    {:else if section === 'translation'}
+      <TranslationSettings />
     {:else if section === 'server'}
       <YorinServerSettings />
     {:else if section === 'tracking'}
@@ -684,7 +687,7 @@
       <Contributors />
       <Group
         header="Legal"
-        footer="Yorin bundles Outfit and Zen Kaku Gothic New (SIL OFL 1.1) and Lucide icons (ISC). The full list is in THIRD_PARTY.md."
+        footer="Yorin bundles Outfit and Zen Kaku Gothic New (SIL OFL 1.1) and Lucide icons (ISC). Provider logos are from Simple Icons (CC0); trademarks belong to their owners. The full list is in THIRD_PARTY.md."
       >
         <ListRow
           title="Acknowledgements"
@@ -694,7 +697,8 @@
           onclick={() =>
             ui.toast({
               title: 'Acknowledgements',
-              detail: 'Fonts: OFL 1.1 · Icons: ISC · Tauri, Svelte: MIT/Apache-2.0',
+              detail:
+                'Fonts: OFL 1.1 · Icons: ISC · Provider logos: Simple Icons, CC0 · Tauri, Svelte: MIT/Apache-2.0',
             })}
         />
         <ListRow

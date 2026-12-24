@@ -4,6 +4,7 @@ import SwiftUI
 /// The "Details" block under the head of a title page: rating stars and rows from the catalog, then where they come
 /// from. States: loading skeleton, no match / unlinked ("Find details"), offline or error (a quiet line and Retry).
 struct NovelDetailsBlock: View {
+    @Environment(\.palette) private var palette
     let model: NovelCatalogDetailsModel
     let onFind: () -> Void
     let onRetry: () -> Void
@@ -96,7 +97,7 @@ struct NovelDetailsBlock: View {
             ForEach(0 ..< 5, id: \.self) { index in
                 Image(systemName: index < stars.full ? "star.fill"
                     : (index == stars.full && stars.half ? "star.leadinghalf.filled" : "star"))
-                    .foregroundStyle(Color.novelsAccent)
+                    .foregroundStyle(palette.primary)
                     .imageScale(.small)
             }
         }

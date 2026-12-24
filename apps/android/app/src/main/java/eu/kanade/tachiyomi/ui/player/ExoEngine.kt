@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.ui.player
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -24,10 +26,19 @@ import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import mihon.feature.media.core.AudioTrackRef
 import mihon.feature.media.core.MediaStream
 import mihon.feature.media.core.StreamContainer
+import mihon.feature.media.core.StreamSniffer
 import mihon.feature.media.core.SubtitleCue
+import okhttp3.Headers.Companion.toHeaders
 import okhttp3.OkHttpClient
 
 /**
@@ -131,8 +142,59 @@ class ExoEngine(
         player.addListener(playerListener)
     }
 
+    /** The first-bytes request of a stream whose URL names no container; one at a time. */
+    private var probe: Job? = null
+    private val probeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val main = Handler(Looper.getMainLooper())
+
     override fun load(stream: MediaStream, startPositionMs: Long) {
         readySent = false
+        probe?.cancel()
+        val downloadId = stream.downloadId
+        val downloaded = downloadId?.let { id -> offline?.mediaItem(id) }
+        val web = stream.url.startsWith("http://", true) || stream.url.startsWith("https://", true)
+        if (downloaded == null && stream.container == StreamContainer.UNKNOWN && web) {
+            // Nothing in the URL says HLS or MP4, and without it Media3 has to guess and fails with "container
+            // unsupported" on a playlist: ask the host first
+            probe = probeScope.launch {
+                val found = probeContainer(stream)
+                main.post {
+                    if (!isActive) return@post
+                    when (found) {
+                        is StreamSniffer.Verdict.Html -> listener?.invoke(EngineEvent.Error(NOT_A_VIDEO))
+                        is StreamSniffer.Verdict.Refused -> listener?.invoke(EngineEvent.Error("HTTP ${found.code}"))
+                        is StreamSniffer.Verdict.Container -> start(stream, found.container, startPositionMs)
+                        else -> start(stream, stream.container, startPositionMs)
+                    }
+                }
+            }
+            return
+        }
+        start(stream, stream.container, startPositionMs)
+    }
+
+    /** The first bytes of [stream], with its headers; Unknown when the host can't be asked. */
+    private fun probeContainer(stream: MediaStream): StreamSniffer.Verdict = try {
+        val request = okhttp3.Request.Builder().url(stream.url)
+            .headers(StreamHeaders.build(stream).toHeaders())
+            .header("Range", "bytes=0-2047")
+            .build()
+        client.newCall(request).execute().use { response ->
+            val head = if (response.code >= 400) {
+                ByteArray(0)
+            } else {
+                response.body.source().let { source ->
+                    source.request(PROBE_BYTES)
+                    source.buffer.readByteArray(minOf(source.buffer.size, PROBE_BYTES))
+                }
+            }
+            StreamSniffer.verdict(response.code, response.header("Content-Type"), head)
+        }
+    } catch (e: java.io.IOException) {
+        StreamSniffer.Verdict.Unknown
+    }
+
+    private fun start(stream: MediaStream, container: StreamContainer, startPositionMs: Long) {
         val online = streamDataSourceFactory(context, client, stream)
         val downloadId = stream.downloadId
         val downloaded = downloadId?.let { id -> offline?.mediaItem(id) }
@@ -150,7 +212,7 @@ class ExoEngine(
             .setUri(stream.url)
             .setMediaMetadata(metadata)
             .apply {
-                when (stream.container) {
+                when (container) {
                     StreamContainer.HLS -> setMimeType(MimeTypes.APPLICATION_M3U8)
                     StreamContainer.MKV -> setMimeType(MimeTypes.VIDEO_MATROSKA)
                     StreamContainer.MP4 -> setMimeType(MimeTypes.VIDEO_MP4)
@@ -158,7 +220,7 @@ class ExoEngine(
                 }
             }
             .build()
-        val video: MediaSource = if (stream.container == StreamContainer.HLS) {
+        val video: MediaSource = if (container == StreamContainer.HLS) {
             HlsMediaSource.Factory(factory).setAllowChunklessPreparation(true).createMediaSource(item)
         } else {
             ProgressiveMediaSource.Factory(factory).createMediaSource(item)
@@ -258,9 +320,14 @@ class ExoEngine(
 
     override fun isPlaying(): Boolean = player.isPlaying
 
-    override fun stop() = player.stop()
+    override fun stop() {
+        probe?.cancel()
+        player.stop()
+    }
 
     override fun release() {
+        probe?.cancel()
+        probeScope.cancel()
         player.removeListener(playerListener)
         player.release()
     }
@@ -333,6 +400,10 @@ class ExoEngine(
         }
     }
 }
+
+/** What the engine reports when the host answered a page instead of media; the dead-end card words it. */
+const val NOT_A_VIDEO = "NOT_A_VIDEO"
+private const val PROBE_BYTES = 2048L
 
 /** Downloaded episodes as the player opens them: the download cache, and each download's item (URL, stream keys). */
 @OptIn(UnstableApi::class)

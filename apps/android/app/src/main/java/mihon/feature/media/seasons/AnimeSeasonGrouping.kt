@@ -52,6 +52,7 @@ object AnimeSeasonGrouping {
                 lead.copy(
                     newEpisodes = members.sumOf { it.newEpisodes },
                     groupedIds = members.map { it.media.id }.sorted(),
+                    pinnedAt = members.maxOf { it.pinnedAt },
                     seasonBadge = SeasonBadge(memberships.getValue(lead.media.id).label, lead.seen, lead.total),
                 )
             }

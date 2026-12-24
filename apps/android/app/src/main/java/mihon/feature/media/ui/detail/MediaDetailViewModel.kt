@@ -73,6 +73,7 @@ import mihon.feature.media.ui.MediaPreferences
 import mihon.feature.media.ui.library.MediaCategoryEditor
 import mihon.feature.media.ui.library.MediaLibraryEntry
 import mihon.feature.media.ui.library.MediaLibraryGrouping
+import mihon.feature.media.ui.library.MediaSections
 import mihon.feature.media.ui.library.formatNumber
 import shiori.domain.media.model.Media
 import shiori.domain.media.model.MediaCategory
@@ -1195,7 +1196,7 @@ class MediaDetailViewModel(
     fun loadCategories() {
         viewModelScope.launch {
             val media = _state.value.media ?: return@launch
-            val all = categoryRepository.getAll()
+            val all = MediaSections.categoriesIn(categoryRepository.getAll(), MediaSections.of(media.kind))
             val own = categoryRepository.getByMediaIds(listOf(media.id))[media.id].orEmpty().map { it.id }
             _state.update { it.copy(categories = all, categoryIds = own) }
         }
@@ -1226,7 +1227,8 @@ class MediaDetailViewModel(
 
     fun addCategory(name: String) {
         viewModelScope.launch {
-            MediaCategoryEditor(categoryRepository).create(name)
+            val kind = _state.value.media?.kind ?: _state.value.kind
+            MediaCategoryEditor(categoryRepository).create(name, MediaSections.of(kind))
             loadCategories()
         }
     }

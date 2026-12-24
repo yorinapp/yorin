@@ -248,6 +248,8 @@ export interface NovelLibraryEntry {
   /** 0..1 over the chapters: read ones plus the progress of those in progress. */
   progress: number;
   dateAdded: number;
+  /** When the title was pinned to the top (ms on the sync clock); 0 or absent = not pinned. */
+  pinnedAt?: number | null;
   lastRead: number;
   latestFetch: number;
   fileMissing: boolean;
@@ -524,6 +526,8 @@ export interface NovelsApi {
   /** Every kind when `kinds` is empty or omitted. */
   library(kinds?: NovelKind[]): Promise<NovelLibraryEntry[]>;
   setFavorite(id: number, favorite: boolean, categoryIds: number[]): Promise<void>;
+  /** Pins titles to the top of the library, or unpins them. */
+  setPinned(ids: number[], pinned: boolean): Promise<void>;
   /** The user's tag; labels and filters only. */
   setKind(id: number, kind: NovelKind): Promise<void>;
   removeFromLibrary(ids: number[]): Promise<void>;

@@ -117,6 +117,7 @@ import mihon.feature.sources.BigRepoScreen
 import mihon.feature.sources.SourceKind
 import mihon.feature.sources.SourcesScreen
 import mihon.feature.tv.TvRootScreen
+import mihon.feature.updateerrors.UpdateErrorsScreen
 import mihon.feature.whatsnew.WhatsNewSheet
 import mihon.feature.whatsnew.shouldShowWhatsNew
 import tachiyomi.core.common.Constants
@@ -558,6 +559,11 @@ class MainActivity : BaseActivity() {
             }
             Constants.SHORTCUT_UPDATES -> HomeScreen.Tab.Updates
             Constants.SHORTCUT_HISTORY -> HomeScreen.Tab.History
+            Constants.SHORTCUT_UPDATE_ERRORS -> {
+                navigator.popUntilRoot()
+                navigator.push(UpdateErrorsScreen())
+                null
+            }
             Constants.SHORTCUT_SOURCES -> HomeScreen.Tab.Browse(false)
             Constants.SHORTCUT_EXTENSIONS -> HomeScreen.Tab.Browse(true)
             Constants.SHORTCUT_DOWNLOADS -> {

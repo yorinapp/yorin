@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import MangaCore
 
 /// A novel library entry with the counts the library shows.
 public struct LibraryNovel: Hashable, Sendable, FetchableRecord, Identifiable {
@@ -18,6 +19,8 @@ public struct LibraryNovel: Hashable, Sendable, FetchableRecord, Identifiable {
     public var newChapters: Int
     /// 0...1 over the chapter list: read chapters plus the progress of the one in progress.
     public var progress: Double
+    /// When it was pinned to the top, in ms; 0 = not pinned (`LibraryPins`).
+    public var pinnedAt: Int64
 
     public var id: Int64 {
         novel.id ?? 0
@@ -28,7 +31,8 @@ public struct LibraryNovel: Hashable, Sendable, FetchableRecord, Identifiable {
         unread: Int = 0,
         readCount: Int = 0,
         totalChapters: Int = 0,
-        categoryIDs: [Int64] = []
+        categoryIDs: [Int64] = [],
+        pinnedAt: Int64 = 0
     ) {
         self.novel = novel
         self.unread = unread
@@ -39,10 +43,12 @@ public struct LibraryNovel: Hashable, Sendable, FetchableRecord, Identifiable {
         self.categoryIDs = categoryIDs
         newChapters = 0
         progress = 0
+        self.pinnedAt = LibraryPins.pinnedAt(pinnedAt)
     }
 
     public init(row: Row) throws {
         novel = try NovelRecord(row: row)
+        pinnedAt = LibraryPins.pinnedAt(row["pinned_at"] ?? 0)
         unread = row["unread"] ?? 0
         readCount = row["read_count"] ?? 0
         totalChapters = row["total"] ?? 0

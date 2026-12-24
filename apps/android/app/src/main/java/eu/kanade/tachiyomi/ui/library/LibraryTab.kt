@@ -8,7 +8,6 @@ import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -78,6 +77,8 @@ import mihon.feature.onboarding.GETTING_STARTED_URL
 import mihon.feature.queue.BingeQueueScreen
 import mihon.feature.shelves.LibraryShelvesViewModel
 import mihon.feature.tracklibrary.TrackLibraryScreen
+import mihon.feature.updateerrors.UpdateErrorsScreen
+import mihon.feature.updateerrors.rememberUpdateErrorCount
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
 import mihon.icons.materialsymbols.rounded.CollectionsBookmark
@@ -87,6 +88,7 @@ import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.SnackbarHost
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
@@ -200,6 +202,8 @@ data object LibraryTab : Tab {
                     },
                     onClickSurpriseMe = { navigator.push(SurpriseMeScreen()) },
                     onClickTrackLibrary = { navigator.push(TrackLibraryScreen()) },
+                    updateErrors = rememberUpdateErrorCount(),
+                    onClickUpdateErrors = { navigator.push(UpdateErrorsScreen()) },
                     searchQuery = state.searchQuery,
                     onSearchQueryChange = viewModel::search,
                     scrollBehavior = scrollBehavior,
@@ -217,6 +221,8 @@ data object LibraryTab : Tab {
             bottomBar = {
                 LibraryBottomActionMenu(
                     visible = state.selectionMode,
+                    pinned = state.selectionPinned,
+                    onPinClicked = viewModel::togglePinSelection,
                     onChangeCategoryClicked = viewModel::openChangeCategoryDialog,
                     onMarkAsReadClicked = { viewModel.markReadSelection(true) },
                     onMarkAsUnreadClicked = { viewModel.markReadSelection(false) },

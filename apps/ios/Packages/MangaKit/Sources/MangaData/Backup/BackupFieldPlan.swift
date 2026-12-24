@@ -85,6 +85,8 @@ public enum BackupFieldPlan {
         public static let externalIDs = 7701
         public static let year = 7702
         public static let stremioRef = 7703
+        /// Int64 ms; written only for a pinned favorite (`contracts/fixtures/library/README.md`).
+        public static let pinnedAt = 7704
     }
 
     /// `BackupEpisode` (Aniyomi).
@@ -144,6 +146,14 @@ public enum BackupFieldPlan {
         public static let order = 2
         public static let id = 3
         public static let flags = 100
+        /// Ours: `anime` or `movies`, only on media categories (top-level 502) that belong to one library.
+        public static let section = 7700
+    }
+
+    /// Ours, on `BackupManga` (top-level 1): stock Mihon and J2K skip it.
+    public enum Manga {
+        /// Int64 ms; written only for a pinned favorite.
+        public static let pinnedAt = 7700
     }
 
     /// `BackupAnimeSource` / `BackupSource`.
@@ -190,6 +200,8 @@ public enum BackupFieldPlan {
         public static let viewerFlags = 18
         /// `BackupNovelAnnotation` entries (bookmarks with a location, highlights, notes).
         public static let annotations = 19
+        /// Int64 ms; written only for a pinned favorite.
+        public static let pinnedAt = 7700
     }
 
     /// `BackupNovelAnnotation`: one bookmark or highlight. Restore merges by (chapterURL, locator, kind).

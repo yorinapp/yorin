@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,26 +31,41 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.reader.appbars.label
 import eu.kanade.tachiyomi.ui.reader.setting.MinimalAction
 import eu.kanade.tachiyomi.ui.reader.setting.MinimalActions
 import eu.kanade.tachiyomi.ui.reader.setting.MinimalButtonsSide
 import eu.kanade.tachiyomi.ui.reader.setting.MinimalSliderPlacement
 import eu.kanade.tachiyomi.ui.reader.setting.MinimalSliderSide
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderBarButton
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderBarButtons
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderShortcut
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderStyle
+import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
+import mihon.icons.custommaterialsymbols.CustomMaterialSymbols
+import mihon.icons.custommaterialsymbols.rounded.ScreenshotFrame
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Add
+import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.Crop
 import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import mihon.icons.materialsymbols.rounded.KeyboardArrowUp
+import mihon.icons.materialsymbols.rounded.Settings
+import mihon.icons.materialsymbols.rounded.Translate
+import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.HeadingItem
+import tachiyomi.presentation.core.components.IosOptionGroup
+import tachiyomi.presentation.core.components.IosOptionRow
 import tachiyomi.presentation.core.components.SelectItem
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 
@@ -84,20 +98,28 @@ internal fun ColumnScope.InterfacePage(viewModel: ReaderSettingsViewModel) {
     }
 
     HeadingItem(MR.strings.reader_show_on_screen)
-    CheckboxItem(stringResource(MR.strings.reader_show_page_slider), prefs.showPageSlider)
-    CheckboxItem(stringResource(MR.strings.reader_show_chapter_buttons), prefs.showChapterButtons)
-    CheckboxItem(stringResource(MR.strings.reader_show_page_pill), prefs.showPagePill)
+    IosOptionGroup {
+        CheckboxItem(stringResource(MR.strings.reader_show_page_slider), prefs.showPageSlider)
+        CheckboxItem(stringResource(MR.strings.reader_show_chapter_buttons), prefs.showChapterButtons)
+        CheckboxItem(stringResource(MR.strings.reader_show_page_pill), prefs.showPagePill)
+    }
+
+    BarButtonsSettings(prefs)
 
     MinimalLayoutSettings(prefs)
 
     HeadingItem(MR.strings.reader_behaviour)
-    CheckboxItem(stringResource(MR.strings.reader_hide_controls_on_scroll), prefs.hideControlsOnScroll)
+    IosOptionGroup {
+        CheckboxItem(stringResource(MR.strings.reader_hide_controls_on_scroll), prefs.hideControlsOnScroll)
+    }
 
     HeadingItem(MR.strings.reader_shortcuts_button)
-    ShortcutPicker(stringResource(MR.strings.reader_shortcut_long_press), prefs.shortcutLongPress)
-    ShortcutPicker(stringResource(MR.strings.reader_shortcut_double_tap), prefs.shortcutDoubleTap)
-    ShortcutPicker(stringResource(MR.strings.reader_shortcut_swipe_right), prefs.shortcutSwipeRight)
-    ShortcutPicker(stringResource(MR.strings.reader_shortcut_swipe_left), prefs.shortcutSwipeLeft)
+    IosOptionGroup {
+        ShortcutPicker(stringResource(MR.strings.reader_shortcut_long_press), prefs.shortcutLongPress)
+        ShortcutPicker(stringResource(MR.strings.reader_shortcut_double_tap), prefs.shortcutDoubleTap)
+        ShortcutPicker(stringResource(MR.strings.reader_shortcut_swipe_right), prefs.shortcutSwipeRight)
+        ShortcutPicker(stringResource(MR.strings.reader_shortcut_swipe_left), prefs.shortcutSwipeLeft)
+    }
 }
 
 @Composable
@@ -111,60 +133,63 @@ private fun MinimalLayoutSettings(prefs: ReaderPreferences) {
     val buttons = MinimalActions.parse(buttonIds)
     var picking by remember { mutableStateOf(false) }
 
-    val sides = MinimalSliderSide.entries
-    SelectItem(
-        label = stringResource(MR.strings.reader_minimal_slider_side),
-        options = sides.map {
-            stringResource(
-                when (it) {
-                    MinimalSliderSide.LEFT -> MR.strings.reader_minimal_slider_left
-                    MinimalSliderSide.RIGHT -> MR.strings.reader_minimal_slider_right
-                    MinimalSliderSide.BOTTOM -> MR.strings.reader_minimal_slider_bottom
-                },
-            )
-        }.toTypedArray(),
-        selectedIndex = sides.indexOf(side),
-        onSelect = { prefs.minimalSliderSide.set(sides[it].key) },
-    )
-    val buttonsSides = MinimalButtonsSide.entries
-    SelectItem(
-        label = stringResource(MR.strings.reader_minimal_buttons_side),
-        options = buttonsSides.map {
-            stringResource(
-                if (it == MinimalButtonsSide.LEFT) {
-                    MR.strings.reader_minimal_slider_left
-                } else {
-                    MR.strings.reader_minimal_slider_right
-                },
-            )
-        }.toTypedArray(),
-        selectedIndex = buttonsSides.indexOf(MinimalButtonsSide.resolve(buttonsSideKey, side)),
-        onSelect = { prefs.minimalButtonsSide.set(buttonsSides[it].key) },
-    )
-    if (side != MinimalSliderSide.BOTTOM) {
-        val placements = MinimalSliderPlacement.entries
+    HeadingItem(MR.strings.reader_minimal_layout)
+    IosOptionGroup {
+        val sides = MinimalSliderSide.entries
         SelectItem(
-            label = stringResource(MR.strings.reader_minimal_slider_height),
-            options = placements.map {
+            label = stringResource(MR.strings.reader_minimal_slider_side),
+            options = sides.map {
                 stringResource(
                     when (it) {
-                        MinimalSliderPlacement.LOW -> MR.strings.reader_minimal_slider_low
-                        MinimalSliderPlacement.LOWER_MIDDLE -> MR.strings.reader_minimal_slider_lower_middle
-                        MinimalSliderPlacement.MIDDLE -> MR.strings.reader_minimal_slider_middle
-                        MinimalSliderPlacement.HIGH -> MR.strings.reader_minimal_slider_high
+                        MinimalSliderSide.LEFT -> MR.strings.reader_minimal_slider_left
+                        MinimalSliderSide.RIGHT -> MR.strings.reader_minimal_slider_right
+                        MinimalSliderSide.BOTTOM -> MR.strings.reader_minimal_slider_bottom
                     },
                 )
             }.toTypedArray(),
-            selectedIndex = placements.indexOf(placement),
-            onSelect = { prefs.minimalSliderPlacement.set(placements[it].key) },
+            selectedIndex = sides.indexOf(side),
+            onSelect = { prefs.minimalSliderSide.set(sides[it].key) },
+        )
+        val buttonsSides = MinimalButtonsSide.entries
+        SelectItem(
+            label = stringResource(MR.strings.reader_minimal_buttons_side),
+            options = buttonsSides.map {
+                stringResource(
+                    if (it == MinimalButtonsSide.LEFT) {
+                        MR.strings.reader_minimal_slider_left
+                    } else {
+                        MR.strings.reader_minimal_slider_right
+                    },
+                )
+            }.toTypedArray(),
+            selectedIndex = buttonsSides.indexOf(MinimalButtonsSide.resolve(buttonsSideKey, side)),
+            onSelect = { prefs.minimalButtonsSide.set(buttonsSides[it].key) },
+        )
+        if (side != MinimalSliderSide.BOTTOM) {
+            val placements = MinimalSliderPlacement.entries
+            SelectItem(
+                label = stringResource(MR.strings.reader_minimal_slider_height),
+                options = placements.map {
+                    stringResource(
+                        when (it) {
+                            MinimalSliderPlacement.LOW -> MR.strings.reader_minimal_slider_low
+                            MinimalSliderPlacement.LOWER_MIDDLE -> MR.strings.reader_minimal_slider_lower_middle
+                            MinimalSliderPlacement.MIDDLE -> MR.strings.reader_minimal_slider_middle
+                            MinimalSliderPlacement.HIGH -> MR.strings.reader_minimal_slider_high
+                        },
+                    )
+                }.toTypedArray(),
+                selectedIndex = placements.indexOf(placement),
+                onSelect = { prefs.minimalSliderPlacement.set(placements[it].key) },
+            )
+        }
+        IosOptionRow(
+            label = stringResource(MR.strings.reader_minimal_buttons),
+            subtitle = buttons.map { it.label() }.joinToString(" · ")
+                .ifEmpty { stringResource(MR.strings.reader_minimal_buttons_none) },
+            onClick = { picking = true },
         )
     }
-    TextPreferenceWidget(
-        title = stringResource(MR.strings.reader_minimal_buttons),
-        subtitle = buttons.map { it.label() }.joinToString(" · ")
-            .ifEmpty { stringResource(MR.strings.reader_minimal_buttons_none) },
-        onPreferenceClick = { picking = true },
-    )
     if (picking) {
         MinimalButtonsDialog(
             selected = buttons,
@@ -253,6 +278,99 @@ private fun MinimalButtonsDialog(
             }
         },
     )
+}
+
+/** The Regular bottom bar's buttons: which show and their order; Settings always stays. */
+@Composable
+private fun BarButtonsSettings(prefs: ReaderPreferences) {
+    val stored by prefs.barButtons.collectAsState()
+    val chosen = ReaderBarButtons.parse(stored)
+    val change = { buttons: List<ReaderBarButton> -> prefs.barButtons.set(ReaderBarButtons.serialize(buttons)) }
+
+    HeadingItem(MR.strings.reader_bar_buttons)
+    IosOptionGroup {
+        chosen.forEachIndexed { index, button ->
+            IosOptionRow(
+                label = button.label(),
+                onClick = null,
+                leading = { Icon(button.icon(), contentDescription = null, modifier = Modifier.size(24.dp)) },
+                trailing = {
+                    IconButton(
+                        enabled = index > 0,
+                        onClick = { change(chosen.swap(index, index - 1)) },
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Icon(
+                            MaterialSymbols.Rounded.KeyboardArrowUp,
+                            stringResource(MR.strings.reader_minimal_button_move_up),
+                        )
+                    }
+                    IconButton(
+                        enabled = index < chosen.lastIndex,
+                        onClick = { change(chosen.swap(index, index + 1)) },
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Icon(
+                            MaterialSymbols.Rounded.KeyboardArrowDown,
+                            stringResource(MR.strings.reader_minimal_button_move_down),
+                        )
+                    }
+                    IconButton(onClick = { change(chosen - button) }, modifier = Modifier.size(40.dp)) {
+                        Icon(MaterialSymbols.Rounded.Close, stringResource(MR.strings.action_remove))
+                    }
+                },
+            )
+        }
+        IosOptionRow(
+            label = stringResource(MR.strings.action_settings),
+            onClick = null,
+            enabled = false,
+            leading = {
+                Icon(MaterialSymbols.Rounded.Settings, contentDescription = null, modifier = Modifier.size(24.dp))
+            },
+        )
+    }
+    val available = ReaderBarButton.entries.filter { it !in chosen }
+    if (available.isNotEmpty()) {
+        HeadingItem(MR.strings.reader_bar_buttons_add)
+        IosOptionGroup {
+            available.forEach { button ->
+                IosOptionRow(
+                    label = button.label(),
+                    onClick = { change(chosen + button) },
+                    leading = { Icon(button.icon(), contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    trailing = { Icon(MaterialSymbols.Rounded.Add, stringResource(MR.strings.action_add)) },
+                )
+            }
+        }
+    }
+    Text(
+        stringResource(MR.strings.reader_bar_buttons_summary),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+    )
+}
+
+@Composable
+private fun ReaderBarButton.label(): String = stringResource(
+    when (this) {
+        ReaderBarButton.READING_MODE -> MR.strings.viewer
+        ReaderBarButton.TRANSLATE -> MR.strings.translation_manga_translate_page
+        ReaderBarButton.ROTATION_LOCK -> MR.strings.rotation_type
+        ReaderBarButton.CROP_BORDERS -> MR.strings.pref_crop_borders
+        ReaderBarButton.AUTO_SCROLL -> MR.strings.auto_scroll
+        ReaderBarButton.SCREENSHOT -> MR.strings.screenshot
+    },
+)
+
+private fun ReaderBarButton.icon(): ImageVector = when (this) {
+    ReaderBarButton.READING_MODE -> ReadingMode.LEFT_TO_RIGHT.icon
+    ReaderBarButton.TRANSLATE -> MaterialSymbols.Rounded.Translate
+    ReaderBarButton.ROTATION_LOCK -> ReaderOrientation.FREE.icon
+    ReaderBarButton.CROP_BORDERS -> MaterialSymbols.Rounded.Crop
+    ReaderBarButton.AUTO_SCROLL -> MaterialSymbols.RoundedFilled.PlayArrow
+    ReaderBarButton.SCREENSHOT -> CustomMaterialSymbols.Rounded.ScreenshotFrame
 }
 
 private fun <T> List<T>.swap(a: Int, b: Int): List<T> = toMutableList().also {

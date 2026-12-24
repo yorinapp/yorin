@@ -7,11 +7,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,10 +33,13 @@ import mihon.icons.materialsymbols.rounded.FormatListNumbered
 import mihon.icons.materialsymbols.rounded.Schedule
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.FilterPill
 import tachiyomi.presentation.core.components.GroupedDivider
 import tachiyomi.presentation.core.components.GroupedRow
 import tachiyomi.presentation.core.components.GroupedSwitchRow
+import tachiyomi.presentation.core.components.IosTextField
 import tachiyomi.presentation.core.components.LabeledCheckbox
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.GroupedSection
 import tachiyomi.presentation.core.util.collectAsState
@@ -216,7 +216,7 @@ private fun ScoreDialog(
                 maxItemsInEachRow = 5,
             ) {
                 (PersonalRatings.MIN..PersonalRatings.MAX).forEach { value ->
-                    FilterChip(
+                    FilterPill(
                         selected = value == score,
                         onClick = { onSet(value) },
                         label = { Text("$value") },
@@ -253,7 +253,7 @@ private fun TopListsDialog(
                 lists.forEach { (id, name) ->
                     LabeledCheckbox(label = name, checked = id in checked, onCheckedChange = { onToggle(id) })
                 }
-                OutlinedTextField(
+                IosTextField(
                     state = newList,
                     label = { Text(stringResource(MR.strings.top_list_new)) },
                     modifier = Modifier.fillMaxWidth(),

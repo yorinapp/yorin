@@ -22,9 +22,9 @@ struct CloudLocalReader {
         let key = "m.source || char(10) || m.url"
         let sql = """
         SELECT * FROM (
-            SELECT m._id, m.source, m.url, m.title, m.thumbnail_url, m.favorite, m.date_added,
+            SELECT m._id, m.source, m.url, m.title, m.thumbnail_url, m.favorite, m.date_added, m.pinned_at,
                 (SELECT MAX(s.updated_at) FROM sync_changes s WHERE s.entity = 'manga' AND s.key = \(key)
-                    AND s.field IN ('favorite', 'categories')) AS stamp
+                    AND s.field IN ('favorite', 'categories', 'pinned')) AS stamp
             FROM mangas m
             WHERE \((filters + ["1"]).joined(separator: " AND ")) AND (m.favorite = 1
                 OR EXISTS (SELECT 1 FROM sync_changes s WHERE s.entity = 'manga' AND s.key = \(key)
@@ -53,6 +53,7 @@ struct CloudLocalReader {
                 "favorite": .bool(favorite),
                 "categories": .array((categories[id] ?? []).map(CloudJSON.string)),
                 "external_ids": .object(ids[id] ?? [:]),
+                CloudLibraryFields.pinnedAt: CloudLibraryFields.pinnedAtValue(row["pinned_at"] ?? 0, favorite: favorite),
             ]
             if dateAdded > 0 {
                 data["added_at"] = .string(CloudTime.format(dateAdded))
@@ -108,9 +109,9 @@ struct CloudLocalReader {
         let key = "m.source_id || char(10) || m.url"
         let sql = """
         SELECT * FROM (
-            SELECT m._id, m.kind, m.source_id, m.url, m.title, m.thumbnail_url, m.favorite, m.date_added,
+            SELECT m._id, m.kind, m.source_id, m.url, m.title, m.thumbnail_url, m.favorite, m.date_added, m.pinned_at,
                 (SELECT MAX(s.updated_at) FROM media_sync_changes s WHERE s.entity = 'media' AND s.key = \(key)
-                    AND s.field IN ('favorite', 'categories')) AS stamp
+                    AND s.field IN ('favorite', 'categories', 'pinned')) AS stamp
             FROM media m
             WHERE \((filters + ["1"]).joined(separator: " AND ")) AND (m.favorite = 1
                 OR EXISTS (SELECT 1 FROM media_sync_changes s WHERE s.entity = 'media' AND s.key = \(key)
@@ -131,14 +132,16 @@ struct CloudLocalReader {
             let dateAdded: Millis = row["date_added"] ?? 0
             let stamp: Millis? = row["stamp"]
             let kind = MediaKind(rawValue: row["kind"] ?? 0) ?? .anime
+            let favorite: Bool = row["favorite"]
             var data: [String: CloudJSON] = [
                 "title": .string(row["title"] ?? ""),
                 "cover": .optional(row["thumbnail_url"]),
                 "source_id": .string(String(source)),
                 "url": .string(url),
-                "favorite": .bool(row["favorite"]),
+                "favorite": .bool(favorite),
                 "categories": .array((categories[id] ?? []).map(CloudJSON.string)),
                 "external_ids": .object(ids[id] ?? [:]),
+                CloudLibraryFields.pinnedAt: CloudLibraryFields.pinnedAtValue(row["pinned_at"] ?? 0, favorite: favorite),
             ]
             if dateAdded > 0 {
                 data["added_at"] = .string(CloudTime.format(dateAdded))
@@ -313,22 +316,27 @@ struct CloudLocalReader {
             ("media_category", "media_sync_changes", CloudKeys.mediaCategoryKind),
             ("novel_category", "novel_sync_changes", CloudKeys.novelCategoryKind),
         ] {
+            let media = table == "media_category"
             let live = try Row.fetchAll(db, sql: """
-            SELECT c.name, c.sort,
+            SELECT c.name, c.sort, \(media ? "c.section" : "NULL") AS section,
                 (SELECT MAX(s.updated_at) FROM \(changes) s WHERE s.entity = 'category' AND s.key = c.sync_uuid
-                    AND s.field IN ('name', 'order')) AS stamp
+                    AND s.field IN ('name', 'order'\(media ? ", '\(LibraryPinSchema.sectionField)'" : ""))) AS stamp
             FROM \(table) c
             """)
             for row in live {
                 let name: String = row["name"]
+                var data: [String: CloudJSON] = [
+                    "name": .string(name),
+                    "order": .number(Double(row["sort"] as Int? ?? 0)),
+                    "kind": .string(kind),
+                ]
+                if media {
+                    data[CloudLibraryFields.section] = CloudLibraryFields.sectionValue(row["section"])
+                }
                 add(CloudRow(
                     table: .categories,
                     categoryKey: CloudKeys.category(kind: kind, name: name),
-                    data: [
-                        "name": .string(name),
-                        "order": .number(Double(row["sort"] as Int? ?? 0)),
-                        "kind": .string(kind),
-                    ],
+                    data: data,
                     updatedAt: row["stamp"] ?? 0
                 ))
             }

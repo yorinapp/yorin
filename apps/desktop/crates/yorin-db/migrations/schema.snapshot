@@ -219,7 +219,7 @@ CREATE TABLE mangas(
     filtered_scanlators TEXT,
     update_strategy INTEGER NOT NULL DEFAULT 0,
     memo TEXT NOT NULL DEFAULT '{}'
-)
+, pinned_at INTEGER NOT NULL DEFAULT 0)
 
 table mangas_categories ON mangas_categories
 CREATE TABLE mangas_categories(
@@ -253,7 +253,7 @@ CREATE TABLE media(
     parent_id INTEGER REFERENCES media(_id) ON DELETE SET NULL,
     season_number REAL NOT NULL DEFAULT -1,
     fetch_type INTEGER NOT NULL DEFAULT 0,
-    notes TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '', pinned_at INTEGER NOT NULL DEFAULT 0,
     UNIQUE(source_id, url)
 )
 
@@ -272,7 +272,7 @@ CREATE TABLE media_category(
     sort INTEGER NOT NULL DEFAULT 0,
     flags INTEGER NOT NULL DEFAULT 0,
     sync_uuid TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16))))
-)
+, section TEXT)
 
 table media_episode ON media_episode
 CREATE TABLE media_episode(
@@ -388,7 +388,7 @@ CREATE TABLE novel(
     viewer_flags INTEGER NOT NULL DEFAULT 0,
     chapter_flags INTEGER NOT NULL DEFAULT 0,
     file_path TEXT,
-    file_sha256 TEXT,
+    file_sha256 TEXT, pinned_at INTEGER NOT NULL DEFAULT 0,
     UNIQUE(source_id, url)
 )
 
@@ -595,6 +595,24 @@ CREATE TRIGGER cloud_novel_category_rename AFTER UPDATE OF name ON novel_categor
     ON CONFLICT(kind, name) DO UPDATE SET updated_at = excluded.updated_at;
 END
 
+trigger library_unpin_mangas ON mangas
+CREATE TRIGGER library_unpin_mangas AFTER UPDATE OF favorite ON mangas FOR EACH ROW
+WHEN NEW.favorite = 0 AND NEW.pinned_at <> 0 BEGIN
+    UPDATE mangas SET pinned_at = 0 WHERE _id = NEW._id;
+END
+
+trigger library_unpin_media ON media
+CREATE TRIGGER library_unpin_media AFTER UPDATE OF favorite ON media FOR EACH ROW
+WHEN NEW.favorite = 0 AND NEW.pinned_at <> 0 BEGIN
+    UPDATE media SET pinned_at = 0 WHERE _id = NEW._id;
+END
+
+trigger library_unpin_novel ON novel
+CREATE TRIGGER library_unpin_novel AFTER UPDATE OF favorite ON novel FOR EACH ROW
+WHEN NEW.favorite = 0 AND NEW.pinned_at <> 0 BEGIN
+    UPDATE novel SET pinned_at = 0 WHERE _id = NEW._id;
+END
+
 trigger media_sync_categories_delete ON media_categories
 CREATE TRIGGER media_sync_categories_delete AFTER DELETE ON media_categories FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 BEGIN
 DELETE FROM media_sync_changes WHERE entity = 'media' AND field = 'categories' AND key = (SELECT m.source_id || char(10) || m.url FROM media m WHERE m._id = OLD.media_id) AND 1;
@@ -683,6 +701,14 @@ INSERT INTO media_sync_changes(entity, key, field, updated_at)
     WHERE k IS NOT NULL AND 1;
 END
 
+trigger media_sync_media_category_section ON media_category
+CREATE TRIGGER media_sync_media_category_section AFTER UPDATE OF section ON media_category FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 AND (OLD.section IS NOT NEW.section) BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'category' AND field = 'section' AND key = NEW.sync_uuid AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'category', k, 'section', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT NEW.sync_uuid AS k)
+    WHERE k IS NOT NULL AND 1;
+END
+
 trigger media_sync_media_episodeFlags ON media
 CREATE TRIGGER media_sync_media_episodeFlags AFTER UPDATE OF episode_flags ON media FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 AND (OLD.episode_flags IS NOT NEW.episode_flags) BEGIN
 DELETE FROM media_sync_changes WHERE entity = 'media' AND field = 'episodeFlags' AND key = (NEW.source_id || char(10) || NEW.url) AND 1;
@@ -728,6 +754,14 @@ CREATE TRIGGER media_sync_media_insert AFTER INSERT ON media FOR EACH ROW WHEN (
 DELETE FROM media_sync_changes WHERE entity = 'media' AND field = 'favorite' AND key = (NEW.source_id || char(10) || NEW.url) AND 1;
 INSERT INTO media_sync_changes(entity, key, field, updated_at)
     SELECT 'media', k, 'favorite', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (NEW.source_id || char(10) || NEW.url) AS k)
+    WHERE k IS NOT NULL AND 1;
+END
+
+trigger media_sync_media_pinned ON media
+CREATE TRIGGER media_sync_media_pinned AFTER UPDATE OF pinned_at ON media FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 AND (OLD.pinned_at IS NOT NEW.pinned_at) BEGIN
+DELETE FROM media_sync_changes WHERE entity = 'media' AND field = 'pinned' AND key = (NEW.source_id || char(10) || NEW.url) AND 1;
+INSERT INTO media_sync_changes(entity, key, field, updated_at)
+    SELECT 'media', k, 'pinned', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (NEW.source_id || char(10) || NEW.url) AS k)
     WHERE k IS NOT NULL AND 1;
 END
 
@@ -948,6 +982,14 @@ CREATE TRIGGER novel_sync_novel_insert AFTER INSERT ON novel FOR EACH ROW WHEN (
 DELETE FROM novel_sync_changes WHERE entity = 'novel' AND field = 'favorite' AND key = (NEW.source_id || char(10) || NEW.url) AND 1;
 INSERT INTO novel_sync_changes(entity, key, field, updated_at)
     SELECT 'novel', k, 'favorite', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (NEW.source_id || char(10) || NEW.url) AS k)
+    WHERE k IS NOT NULL AND 1;
+END
+
+trigger novel_sync_novel_pinned ON novel
+CREATE TRIGGER novel_sync_novel_pinned AFTER UPDATE OF pinned_at ON novel FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 AND (OLD.pinned_at IS NOT NEW.pinned_at) BEGIN
+DELETE FROM novel_sync_changes WHERE entity = 'novel' AND field = 'pinned' AND key = (NEW.source_id || char(10) || NEW.url) AND 1;
+INSERT INTO novel_sync_changes(entity, key, field, updated_at)
+    SELECT 'novel', k, 'pinned', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (NEW.source_id || char(10) || NEW.url) AS k)
     WHERE k IS NOT NULL AND 1;
 END
 
@@ -1234,6 +1276,13 @@ CREATE TRIGGER sync_mangas_insert AFTER INSERT ON mangas FOR EACH ROW WHEN (SELE
 DELETE FROM sync_changes WHERE entity = 'manga' AND field = 'favorite' AND key = (NEW.source || char(10) || NEW.url) AND 1;
 INSERT INTO sync_changes(entity, key, field, updated_at)
     SELECT 'manga', k, 'favorite', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (NEW.source || char(10) || NEW.url) AS k) WHERE k IS NOT NULL AND 1;
+END
+
+trigger sync_mangas_pinned ON mangas
+CREATE TRIGGER sync_mangas_pinned AFTER UPDATE OF pinned_at ON mangas FOR EACH ROW WHEN (SELECT suppress FROM sync_flags WHERE id = 1) = 0 AND (OLD.pinned_at IS NOT NEW.pinned_at) BEGIN
+DELETE FROM sync_changes WHERE entity = 'manga' AND field = 'pinned' AND key = (NEW.source || char(10) || NEW.url) AND 1;
+INSERT INTO sync_changes(entity, key, field, updated_at)
+    SELECT 'manga', k, 'pinned', COALESCE((SELECT clock FROM sync_flags WHERE id = 1), CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER)) FROM (SELECT (NEW.source || char(10) || NEW.url) AS k) WHERE k IS NOT NULL AND 1;
 END
 
 trigger sync_mangas_scanlators ON mangas

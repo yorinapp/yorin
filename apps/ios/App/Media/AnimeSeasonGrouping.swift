@@ -37,6 +37,7 @@ enum AnimeSeasonGrouping {
             var card = lead
             card.newEpisodes = members.reduce(0) { $0 + $1.newEpisodes }
             card.groupedIDs = members.map(\.id).sorted()
+            card.pinnedAt = members.map(\.pinnedAt).max() ?? 0
             if let label = memberships[lead.id]?.label {
                 card.seasonBadge = badge(label: label, seen: lead.seen, total: lead.total)
             }

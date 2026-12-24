@@ -14,7 +14,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -31,6 +33,7 @@ import mihon.feature.managesources.settingsScreen
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.GroupedRow
 import tachiyomi.presentation.core.components.GroupedSwitchRow
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.GroupedSection
@@ -55,12 +58,41 @@ fun SourceSheet(
     val pinned by prefs.pinnedSources.collectAsState()
     val disabled by prefs.disabledSources.collectAsState()
     val ids = item.sourceIds.map { it.toString() }
-    val perSource = ids.isNotEmpty() &&
-        (item.ref is ManagedRef.MangaExtension || item.ref is ManagedRef.JsExtension)
+    val perSource = ids.isNotEmpty() && item.section == ManageSection.INSTALLED && when (item.ref) {
+        is ManagedRef.MangaExtension,
+        is ManagedRef.JsExtension,
+        is ManagedRef.AniyomiExtension,
+        is ManagedRef.MediaSource,
+        is ManagedRef.NovelPlugin,
+        -> true
+        else -> false
+    }
+    var confirmTrust by remember { mutableStateOf(false) }
+    val untrustedAnime = item.ref is ManagedRef.AniyomiExtension && item.section == ManageSection.INSTALLED &&
+        item.sourceIds.isEmpty() && item.problem != null
     val settings = remember(item.ref) { settingsScreen(item.ref) }
     val shareUrl = remember(item) {
         SourcesPageBuilder.repoUrl(item.ref)
             ?: (item.repo?.let(SourcesPageBuilder::repoUrl))
+    }
+
+    if (confirmTrust) {
+        val pkg = (item.ref as? ManagedRef.AniyomiExtension)?.pkgName
+        AlertDialog(
+            onDismissRequest = { confirmTrust = false },
+            title = { Text(stringResource(MR.strings.untrusted_extension)) },
+            text = { Text(stringResource(MR.strings.untrusted_extension_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmTrust = false
+                    if (pkg != null) context.appGraph.aniyomiExtensionManager.trust(pkg)
+                    onDismiss()
+                }) { Text(stringResource(MR.strings.ext_trust)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmTrust = false }) { Text(stringResource(MR.strings.action_cancel)) }
+            },
+        )
     }
 
     AdaptiveSheet(onDismissRequest = onDismiss) {
@@ -90,6 +122,9 @@ fun SourceSheet(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (untrustedAnime) {
+                    Button(onClick = { confirmTrust = true }) { Text(stringResource(MR.strings.ext_trust)) }
+                }
                 if (hasUpdate) {
                     Button(onClick = {
                         onUpdate()

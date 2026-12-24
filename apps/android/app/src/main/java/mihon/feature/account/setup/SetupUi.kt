@@ -12,16 +12,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -37,8 +33,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.components.DropdownMenuItem
 import eu.kanade.presentation.components.FloatingTabBarHeight
 import eu.kanade.presentation.components.FloatingTabBarMargin
 import mihon.app.di.appGraph
@@ -52,6 +51,7 @@ import mihon.icons.materialsymbols.rounded.MoreVert
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.GroupedDivider
 import tachiyomi.presentation.core.components.GroupedRow
+import tachiyomi.presentation.core.components.SnackbarHost
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.GroupedSection
 import yorin.account.SetupEntry
@@ -99,18 +99,11 @@ fun SetupSnackbarHost(account: YorinAccount) {
         account.noticeShown()
         if (r == SnackbarResult.ActionPerformed) account.openSetupSheet()
     }
-    // Above the floating tab bar, in the theme's own colours (the default snackbar is light on dark themes).
+    // Above the floating tab bar.
     SnackbarHost(
         host,
         modifier = Modifier.navigationBarsPadding().padding(bottom = FloatingTabBarHeight + FloatingTabBarMargin),
-    ) { data ->
-        Snackbar(
-            data,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            actionColor = MaterialTheme.colorScheme.primary,
-        )
-    }
+    )
 }
 
 /** "Set up from your account": Needs you, Failed (Retry), Not on this device and Set up, the last two folded. */
@@ -174,7 +167,7 @@ private fun SkipMenu(onSkip: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     IconButton(onClick = { open = true }) {
         Icon(MaterialSymbols.Rounded.MoreVert, contentDescription = stringResource(MR.strings.setup_more))
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenu(expanded = open, offset = DpOffset.Zero, onDismissRequest = { open = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(MR.strings.setup_skip)) },
                 onClick = {

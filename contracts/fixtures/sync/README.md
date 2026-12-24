@@ -108,6 +108,9 @@ These are the same keys as the backup format (`docs/media-backup-format.md`) and
     novel uses it; without it (older clients, other platforms) a `sha256:` url, Project Gutenberg's source id or an
     OPDS server's source id is a `book`, else the kind the device's other novels of that source have, else `web`.
   - `favorite: false` with `deleted: false` means "known but not in the library" (it still holds progress).
+  - `pinned_at`: when the title was pinned to the top of the library, ms since epoch; `0` = not pinned. Written by
+    every build since 2026-12-22, `0` when not pinned or not in the library. Pinning and unpinning are changes of
+    the row (stamped like favorite and categories). Rules and cases: `contracts/fixtures/library/README.md`.
 - **progress:**
   - chapters: `{read: bool, last_page: int, chapter_number: float, name, read_at}`
   - episodes: `{watched: bool, position_ms: int, duration_ms: int, episode_number: float, season: int, name, seen_at}`
@@ -121,6 +124,9 @@ These are the same keys as the backup format (`docs/media-backup-format.md`) and
     history time backwards. That way Recents and Continue reading/watching show the last thing done on any device,
     in order.
 - **categories:** `{name, order: int, kind}`; `kind` is `manga`, `anime` or `novel`.
+  - Media categories (`kind = 'anime'`, shared by anime, movies and TV) also carry `section`: `anime`, `movies` or
+    `""` (shown in both libraries). Always written for that kind since 2026-12-22, never for the others; changing
+    it is a change of the row.
 
 ### Push and pull
 
@@ -165,7 +171,11 @@ Otherwise the local row stays. Tombstones (`deleted: true`) follow the same rule
 item or progress locally, and an older one is ignored. A row that arrives deleted with no local row is ignored.
 
 Applying to the app's own data:
-- **Library rows:** title, cover, favorite and categories, and the external ids if the app has none.
+- **Library rows:** title, cover, favorite and categories, and the external ids if the app has none. `pinned_at`
+  when the row has it (absent: the local pin stays; not a number or negative: 0); a row with `favorite: false`
+  leaves the title unpinned.
+- **Category rows:** name and order; for media categories `section` when the row has it (absent: the local section
+  stays; anything but `anime` or `movies` is shared).
 - **Progress rows:** read and watched marks and the position. A watched episode stays watched unless the newer row
   says `watched: false`. A novel chapter takes the row's `read`, `locator` and `progress` together.
 - **Unknown item keys:** a row whose `item_key` prefix or `kind` the app does not know (an older build seeing

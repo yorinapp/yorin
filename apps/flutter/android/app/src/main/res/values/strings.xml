@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- The labels the system shows for DeepLinkActivity (search from Google Assistant and other apps, system settings). -->
-    <string name="deep_link_search">Search</string>
-    <string name="deep_link_search_hint">Search Yorin</string>
-    <string name="deep_link_settings">Settings</string>
-</resources>

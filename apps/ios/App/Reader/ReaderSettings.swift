@@ -407,6 +407,24 @@ final class ReaderSettings {
         }
     }
 
+    /// The Regular bottom bar's buttons in order (Settings always stays); Translate also shows
+    /// under Minimal's gear only while it is in this list. A local preference, not in backups.
+    var barButtons: [ReaderBarButton] {
+        didSet {
+            let clean = ReaderBarButton.list(rawValues: barButtons.map(\.rawValue))
+            if clean != barButtons {
+                barButtons = clean
+                return
+            }
+            defaults.set(clean.map(\.rawValue), forKey: Keys.barButtons)
+        }
+    }
+
+    /// Whether the one-time "translate pages here" tip was dismissed.
+    var barTipSeen: Bool {
+        didSet { defaults.set(barTipSeen, forKey: Keys.barTipSeen) }
+    }
+
     /// What each gesture on Minimal's shortcuts button does.
     var shortcuts: ReaderShortcutMap {
         didSet { defaults.set(shortcuts.rawValues, forKey: Keys.shortcuts) }
@@ -469,6 +487,9 @@ final class ReaderSettings {
         minimalSliderPlacement = .init(stored: defaults.string(forKey: Keys.minimalSliderPlacement))
         minimalButtonsSideChoice = ReaderMinimalButtonsSide(stored: defaults.string(forKey: Keys.minimalButtonsSide))
         minimalButtons = Self.minimalButtons(in: defaults)
+        barButtons = defaults.stringArray(forKey: Keys.barButtons).map(ReaderBarButton.list(rawValues:))
+            ?? ReaderBarButton.standard
+        barTipSeen = defaults.bool(forKey: Keys.barTipSeen)
     }
 
     /// The stored Minimal buttons; a reader that never chose any gets what the old "Show on screen"
@@ -577,5 +598,7 @@ final class ReaderSettings {
         static let minimalSliderPlacement = "reader_minimal_slider_placement"
         static let minimalButtons = "reader_minimal_buttons"
         static let minimalButtonsSide = "reader_minimal_buttons_side"
+        static let barButtons = "reader_bar_buttons"
+        static let barTipSeen = "reader_bar_tip_seen"
     }
 }

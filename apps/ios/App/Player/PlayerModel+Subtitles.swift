@@ -277,6 +277,9 @@ extension PlayerModel {
         audioApplied = false
         syncSession.reset()
         legible.reset()
+        subtitleTranslation?.task?.cancel()
+        subtitleTranslation = nil
+        restoreTranslatedSubtitles()
     }
 }
 

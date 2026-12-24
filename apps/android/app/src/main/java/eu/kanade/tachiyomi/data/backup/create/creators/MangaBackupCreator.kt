@@ -53,12 +53,15 @@ class MangaBackupCreator(
         }
         val tracksByMangaId = if (options.tracking) trackRepository.getTracksByMangaIds(mangaIds) else emptyMap()
         val historyByMangaId = if (options.history) historyRepository.getHistoryByMangaIds(mangaIds) else emptyMap()
+        // Only titles in the library have pins
+        val pins = mangaRepository.getPins()
 
         return mangas.map { manga ->
             val mangaObject = manga.toBackupManga()
             val chapters = chaptersByMangaId[manga.id].orEmpty()
 
             mangaObject.excludedScanlators = excludedScanlatorsByMangaId[manga.id].orEmpty()
+            if (manga.favorite) mangaObject.pinnedAt = pins[manga.id] ?: 0
 
             if (options.chapters) {
                 mangaObject.chapters = chapters.map { it.toBackupChapter() }

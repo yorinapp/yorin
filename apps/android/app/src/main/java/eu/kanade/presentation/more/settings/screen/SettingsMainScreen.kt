@@ -60,6 +60,7 @@ import mihon.icons.materialsymbols.rounded.Security
 import mihon.icons.materialsymbols.rounded.SmartDisplay
 import mihon.icons.materialsymbols.rounded.Storage
 import mihon.icons.materialsymbols.rounded.Sync
+import mihon.icons.materialsymbols.rounded.Translate
 import mihon.icons.materialsymbols.roundedfilled.Extension
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.GroupedDivider
@@ -262,6 +263,12 @@ object SettingsMainScreen : Screen() {
                 MaterialSymbols.Rounded.SmartDisplay,
                 IosColors.Pink,
                 SettingsWatchingScreen,
+            ),
+            Item(
+                MR.strings.translation_title,
+                MaterialSymbols.Rounded.Translate,
+                IosColors.Blue,
+                SettingsTranslationScreen,
             ),
             Item(
                 MR.strings.pref_category_downloads,

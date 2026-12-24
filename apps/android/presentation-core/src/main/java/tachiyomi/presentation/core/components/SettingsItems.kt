@@ -3,28 +3,26 @@ package tachiyomi.presentation.core.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -41,24 +39,28 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.StringResource
 import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.rounded.ArrowDownward
-import mihon.icons.materialsymbols.rounded.ArrowUpward
-import mihon.icons.materialsymbols.rounded.CheckBoxOutlineBlank
-import mihon.icons.materialsymbols.roundedfilled.CheckBox
-import mihon.icons.materialsymbols.roundedfilled.DisabledByDefault
+import mihon.icons.materialsymbols.rounded.Check
+import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
+import mihon.icons.materialsymbols.rounded.KeyboardArrowUp
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.core.common.preference.toggle
+import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.components.material.Slider
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.theme.header
+import tachiyomi.presentation.core.theme.separator
 import tachiyomi.presentation.core.util.collectAsState
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 
@@ -74,14 +76,19 @@ fun HeadingItem(labelRes: StringResource) {
 
 @Composable
 fun HeadingItem(text: String) {
+    // iOS section header: grey, sentence case, a little above the rows it titles.
     Text(
         text = text,
-        style = MaterialTheme.typography.header,
+        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier
             .fillMaxWidth()
+            .semantics { heading() }
             .padding(
-                horizontal = SettingsItemsPaddings.Horizontal,
-                vertical = SettingsItemsPaddings.Vertical,
+                start = SettingsItemsPaddings.Horizontal,
+                end = SettingsItemsPaddings.Horizontal,
+                top = 16.dp,
+                bottom = 6.dp,
             ),
     )
 }
@@ -89,8 +96,8 @@ fun HeadingItem(text: String) {
 @Composable
 fun SortItem(label: String, sortDescending: Boolean?, onClick: () -> Unit) {
     val arrowIcon = when (sortDescending) {
-        true -> MaterialSymbols.Rounded.ArrowDownward
-        false -> MaterialSymbols.Rounded.ArrowUpward
+        true -> MaterialSymbols.Rounded.KeyboardArrowDown
+        false -> MaterialSymbols.Rounded.KeyboardArrowUp
         null -> null
     }
 
@@ -103,20 +110,19 @@ fun SortItem(label: String, sortDescending: Boolean?, onClick: () -> Unit) {
 
 @Composable
 fun BaseSortItem(label: String, icon: ImageVector?, onClick: () -> Unit) {
-    BaseSettingsItem(
+    IosOptionRow(
         label = label,
-        widget = {
+        onClick = onClick,
+        trailing = {
             if (icon != null) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
                 )
-            } else {
-                Spacer(modifier = Modifier.size(24.dp))
             }
         },
-        onClick = onClick,
     )
 }
 
@@ -132,30 +138,22 @@ fun CheckboxItem(label: String, pref: Preference<Boolean>) {
 
 @Composable
 fun CheckboxItem(label: String, checked: Boolean, subtitle: String? = null, onClick: () -> Unit) {
-    BaseSettingsItem(
+    IosOptionRow(
         label = label,
         subtitle = subtitle,
-        widget = {
-            Checkbox(
-                checked = checked,
-                onCheckedChange = null,
-            )
-        },
         onClick = onClick,
+        trailing = { if (checked) IosCheckmark() },
+        stateDescription = checked,
     )
 }
 
 @Composable
 fun RadioItem(label: String, selected: Boolean, onClick: () -> Unit) {
-    BaseSettingsItem(
+    IosOptionRow(
         label = label,
-        widget = {
-            RadioButton(
-                selected = selected,
-                onClick = null,
-            )
-        },
         onClick = onClick,
+        trailing = { if (selected) IosCheckmark() },
+        stateDescription = selected,
     )
 }
 
@@ -273,33 +271,28 @@ fun SelectItem(
 ) {
     var expanded by remember { mutableStateOf(false) }
 
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { expanded = !expanded },
-    ) {
-        OutlinedTextField(
-            modifier = Modifier
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                .fillMaxWidth()
-                .padding(
-                    horizontal = SettingsItemsPaddings.Horizontal,
-                    vertical = SettingsItemsPaddings.Vertical,
-                ),
-            label = { Text(text = label) },
-            value = options.getOrNull(selectedIndex)?.toString().orEmpty(),
-            onValueChange = {},
-            readOnly = true,
-            singleLine = true,
-            trailingIcon = {
-                ExposedDropdownMenuDefaults.TrailingIcon(
-                    expanded = expanded,
+    Box {
+        // An iOS menu picker row: the label, then the chosen value and the up-down chevron.
+        IosOptionRow(
+            label = label,
+            onClick = { expanded = true },
+            trailing = {
+                Text(
+                    text = options.getOrNull(selectedIndex)?.toString().orEmpty(),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
                 )
             },
-            colors = ExposedDropdownMenuDefaults.textFieldColors(),
         )
 
-        ExposedDropdownMenu(
-            modifier = Modifier.exposedDropdownSize(),
+        DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
         ) {
@@ -310,7 +303,6 @@ fun SelectItem(
                         onSelect(index)
                         expanded = false
                     },
-                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                 )
             }
         }
@@ -324,55 +316,46 @@ fun TriStateItem(
     enabled: Boolean = true,
     onClick: ((TriState) -> Unit)?,
 ) {
-    Row(
-        modifier = Modifier
-            .clickable(
-                enabled = enabled && onClick != null,
-                onClick = {
-                    when (state) {
-                        TriState.DISABLED -> onClick?.invoke(TriState.ENABLED_IS)
-                        TriState.ENABLED_IS -> onClick?.invoke(TriState.ENABLED_NOT)
-                        TriState.ENABLED_NOT -> onClick?.invoke(TriState.DISABLED)
-                    }
-                },
-            )
-            .fillMaxWidth()
-            .padding(
-                horizontal = SettingsItemsPaddings.Horizontal,
-                vertical = SettingsItemsPaddings.Vertical,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.large),
-    ) {
-        val stateAlpha = if (enabled && onClick != null) 1f else DISABLED_ALPHA
-
-        Icon(
-            imageVector = when (state) {
-                TriState.DISABLED -> MaterialSymbols.Rounded.CheckBoxOutlineBlank
-                TriState.ENABLED_IS -> MaterialSymbols.RoundedFilled.CheckBox
-                TriState.ENABLED_NOT -> MaterialSymbols.RoundedFilled.DisabledByDefault
-            },
-            contentDescription = null,
-            tint = if (!enabled || state == TriState.DISABLED) {
-                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = stateAlpha)
-            } else {
-                when (onClick) {
-                    null -> MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA)
-                    else -> MaterialTheme.colorScheme.primary
-                }
-            },
-        )
-        Text(
-            text = label,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = stateAlpha),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    }
+    val active = enabled && onClick != null
+    IosOptionRow(
+        label = label,
+        enabled = active,
+        stateDescription = state != TriState.DISABLED,
+        onClick = {
+            when (state) {
+                TriState.DISABLED -> onClick?.invoke(TriState.ENABLED_IS)
+                TriState.ENABLED_IS -> onClick?.invoke(TriState.ENABLED_NOT)
+                TriState.ENABLED_NOT -> onClick?.invoke(TriState.DISABLED)
+            }
+        },
+        trailing = {
+            when (state) {
+                TriState.DISABLED -> Unit
+                TriState.ENABLED_IS -> IosCheckmark(
+                    tint = if (onClick == null) {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA)
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                )
+                TriState.ENABLED_NOT -> Icon(
+                    imageVector = MaterialSymbols.Rounded.Close,
+                    contentDescription = null,
+                    tint = if (onClick == null) {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA)
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        },
+    )
 }
 
 @Composable
 fun TextItem(label: String, value: String, onChange: (String) -> Unit) {
-    OutlinedTextField(
+    IosTextField(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = SettingsItemsPaddings.Horizontal, vertical = 4.dp),
@@ -418,37 +401,88 @@ fun SettingsIconGrid(labelRes: StringResource, content: LazyGridScope.() -> Unit
     }
 }
 
+/** The trailing tick of a selected iOS option row. */
 @Composable
-private fun BaseSettingsItem(
+fun IosCheckmark(tint: Color = MaterialTheme.colorScheme.primary) {
+    Icon(
+        imageVector = MaterialSymbols.Rounded.Check,
+        contentDescription = stringResource(MR.strings.selected),
+        tint = tint,
+        modifier = Modifier.size(22.dp),
+    )
+}
+
+/**
+ * An iOS list row inside a sheet: the label (and optional subtitle) leading, the state ([trailing]: a
+ * checkmark, an xmark or a sort chevron) trailing, a hairline under it.
+ */
+@Composable
+fun IosOptionRow(
     label: String,
-    widget: @Composable RowScope.() -> Unit,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
     subtitle: String? = null,
+    enabled: Boolean = true,
+    stateDescription: Boolean? = null,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: @Composable () -> Unit = {},
 ) {
-    Row(
-        modifier = Modifier
-            .clickable(onClick = onClick)
+    val group = LocalOptionGroup.current
+    val drawsSeparator = remember { group?.nextDrawsSeparator() ?: false }
+    val separator = MaterialTheme.colorScheme.separator
+    Column(
+        modifier = modifier
             .fillMaxWidth()
-            .padding(
-                horizontal = SettingsItemsPaddings.Horizontal,
-                vertical = SettingsItemsPaddings.Vertical,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(24.dp),
+            .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
+            .semantics(mergeDescendants = true) {
+                if (stateDescription != null) selected = stateDescription
+            },
     ) {
-        widget(this)
-        Column {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
+        if (drawsSeparator) {
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 16.dp),
+                thickness = 0.5.dp,
+                color = separator,
             )
-            if (subtitle != null) {
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp)
+                .padding(
+                    horizontal = if (group != null) 16.dp else SettingsItemsPaddings.Horizontal,
+                    vertical = 8.dp,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            leading?.invoke()
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else DISABLED_ALPHA),
                 )
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
+            Row(
+                modifier = Modifier.defaultMinSize(minWidth = 24.dp, minHeight = 24.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) { trailing() }
+        }
+        if (group == null) {
+            HorizontalDivider(
+                modifier = Modifier.padding(start = SettingsItemsPaddings.Horizontal),
+                thickness = 0.5.dp,
+                color = separator,
+            )
         }
     }
 }

@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -23,6 +24,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import mihon.app.di.AppGraph
@@ -41,6 +43,8 @@ import mihon.feature.novels.NovelReaderSettings
 import mihon.feature.novels.NovelReadingMath
 import mihon.feature.novels.NovelWebHost
 import mihon.feature.novels.runtime.novelJson
+import mihon.feature.translation.BookPage
+import mihon.feature.translation.BookTranslation
 import shiori.domain.novel.model.Novel
 import shiori.domain.novel.model.NovelAnnotation
 import shiori.domain.novel.model.NovelChapter
@@ -48,6 +52,8 @@ import shiori.domain.novel.model.NovelIds
 import shiori.domain.novel.model.NovelProgress
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
+import yorin.core.translation.TranslationBookBlock
+import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 
 /**
@@ -61,7 +67,30 @@ class NovelReaderModel(
     private val scope: CoroutineScope,
     context: Context,
     private val send: (JsonObject) -> Unit,
+    /** Runs a script in the web reader and hands back its result (JSON-quoted), or null. */
+    private val evaluate: (script: String, result: (String?) -> Unit) -> Unit = { _, _ -> },
 ) {
+    /** Translate chapter: see [BookTranslation]. */
+    val translation = BookTranslation(
+        graph.translationService.engine,
+        graph.translationPreferences.booksShow.get(),
+        graph.translationPreferences.booksAhead::get,
+        scope,
+        object : BookPage {
+            override suspend fun blocks(): List<TranslationBookBlock> = suspendCancellableCoroutine { cont ->
+                evaluate(BookTranslation.BLOCKS_JS) { raw ->
+                    val json = raw?.let {
+                        runCatching { novelJson.parseToJsonElement(it).jsonPrimitive.content }.getOrNull()
+                    }
+                    cont.resume(json?.let { runCatching { BookTranslation.parseBlocks(it) }.getOrNull() }.orEmpty())
+                }
+            }
+
+            override fun apply(translated: Map<Int, String>, show: String, rtl: Boolean) =
+                evaluate(BookTranslation.applyJs(translated, show, rtl)) {}
+        },
+    )
+
     var novel by mutableStateOf<Novel?>(null)
         private set
     var chapters by mutableStateOf<List<NovelChapter>>(emptyList())
@@ -70,6 +99,7 @@ class NovelReaderModel(
         private set
     var loading by mutableStateOf(true)
         private set
+
     /**
      * The page has been given its theme and chapter. Until then the web view stays hidden: the bare page paints its
      * fallback cream for a frame, a white flash on a dark reader.
@@ -350,6 +380,7 @@ class NovelReaderModel(
         heldFirst = index
         openSeq++
         bookmarked = false
+        translation.onChapterOpened()
         send(
             buildJsonObject {
                 put("type", "continuous")
@@ -516,6 +547,12 @@ class NovelReaderModel(
                 put("settings", bridgeSettings())
             },
         )
+        if (translation.state.active) {
+            scope.launch {
+                delay(TRANSLATION_REAPPLY_MS)
+                translation.reapply()
+            }
+        }
     }
 
     fun settingsChanged(updated: NovelReaderSettings = settings) {
@@ -1103,6 +1140,7 @@ class NovelReaderModel(
         val locator = message["locator"] as? JsonObject ?: return
         val progress = locator.number("progression") ?: return
         if (locator["chapter"].asLong() != chapter?.id) return
+        locator.number("block")?.toInt()?.let(translation::onPosition)
         progression = progress.coerceIn(0.0, 1.0)
         val page = message["page"].asLong()?.toInt() ?: 0
         val pages = message["pages"].asLong()?.toInt() ?: 0
@@ -1399,6 +1437,7 @@ class NovelReaderModel(
     private fun JsonElement?.asLong(): Long? = (this as? JsonPrimitive)?.let { it.longOrNull ?: it.intOrNull?.toLong() }
 
     private companion object {
+        private const val TRANSLATION_REAPPLY_MS = 600L
         const val PAGE_REVEAL_FALLBACK_MS = 400L
         const val MISSING = mihon.feature.novels.NovelContent.MISSING
         const val SPEECH_WPM = 160.0

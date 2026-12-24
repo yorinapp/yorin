@@ -28,12 +28,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -113,6 +111,7 @@ import mihon.feature.media.ui.MediaChips
 import mihon.feature.media.ui.MediaErrorState
 import mihon.feature.media.ui.library.MediaCategoriesScreen
 import mihon.feature.media.ui.library.MediaCategorySheet
+import mihon.feature.media.ui.library.MediaSections
 import mihon.feature.media.ui.library.episodeLabel
 import mihon.feature.media.ui.library.formatNumber
 import mihon.feature.media.ui.mediaErrorMessage
@@ -130,6 +129,8 @@ import shiori.domain.media.model.MediaSources
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.SegmentedPicker
+import tachiyomi.presentation.core.components.SnackbarHost
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.LoadingScreen
@@ -519,10 +520,14 @@ class MediaDetailScreen(
                         selection = selection,
                     )
                 }
-                if (state.detail == null) {
+                // The loading and error screens have no bar of their own; the page draws its own back button.
+                val bare = state.detail == null && state.media == null && (state.loading || state.error != null)
+                if (bare) {
                     AppBar(title = null, backgroundColor = Color.Transparent, navigateUp = navigator::pop)
                 }
                 val resume = state.resume?.let { state.displayed(it) }
+                // Cached episodes can be played before (or without) the source answering.
+                val playable = state.detail != null || state.episodes.isNotEmpty()
                 // Movies have their own Play button; over episodes only, so it never covers cast or details.
                 val selected = selection
                 if (!isTv && selected != null && selectedTab == ShowTab.EPISODES.name) {
@@ -537,7 +542,7 @@ class MediaDetailScreen(
                             .navigationBarsPadding()
                             .padding(bottom = 16.dp),
                     )
-                } else if (!isTv && resume != null && state.detail != null && !state.movieLayout &&
+                } else if (!isTv && resume != null && playable && !state.movieLayout &&
                     selectedTab == ShowTab.EPISODES.name
                 ) {
                     Column(
@@ -598,7 +603,7 @@ class MediaDetailScreen(
                 openTrackingSettings = openTrackingSettings,
                 categorySheet = categorySheet,
                 onCategoryDismiss = { categorySheet = false },
-                onEditCategories = { navigator.push(MediaCategoriesScreen()) },
+                onEditCategories = { navigator.push(MediaCategoriesScreen(MediaSections.of(state.kind))) },
                 openUrl = openUrl,
                 promptFor = promptFor,
                 onPromptDone = { promptFor = null },

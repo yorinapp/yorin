@@ -32,6 +32,12 @@ enum Route: Hashable {
     case recap(RecapPeriod)
     /// Library update: which series it checks and why the others are skipped, and its settings.
     case libraryUpdatePreview
+    /// The failures of the last library update, with Retry and Migrate.
+    case updateErrors
+    #if DEBUG
+        /// Screenshots: the media category editor of a mode.
+        case debugMediaCategories(MediaMode)
+    #endif
     case libraryUpdateCategories
     case librarySettings
     /// Each library source's recent request outcomes; a source's library series to migrate.
@@ -88,6 +94,7 @@ enum Route: Hashable {
     case about
     /// Settings → Discord (screenshots: `-uitest-discord`).
     case discordSettings
+    case translationSettings
     /// Sources (manga: repositories and installed sources, Suwayomi servers; media: the Sources hub and one of its
     /// sections), pushed on the tab like any page so what they open stacks in front of them.
     case mangaSources
@@ -139,6 +146,11 @@ private struct RouteDestination: View {
         case .recaps: RecapsView()
         case let .recap(period): RecapDetailView(period: period)
         case .libraryUpdatePreview: LibraryUpdatePreviewView()
+        case .updateErrors: UpdateErrorsView()
+        #if DEBUG
+            case let .debugMediaCategories(mode):
+                NavigationStack { MediaCategoriesEditor(section: mode.categorySection) }
+        #endif
         case .libraryUpdateCategories: UpdateCategoriesView()
         case .librarySettings: LibrarySettingsView()
         case .sourceHealth: SourceHealthView()
@@ -158,6 +170,7 @@ private struct RouteDestination: View {
             MediaRouteDestination(route: route)
         case .watchingSettings: WatchingSettingsView()
         case .discordSettings: DiscordSettingsView()
+        case .translationSettings: TranslationSettingsView()
         case .mediaPlugins: NuvioPluginsView()
         case let .cloudStreamRepo(serverID, url): CloudStreamRepoPage(serverID: serverID, url: url)
         case .videoDownloads: MediaDownloadsView()

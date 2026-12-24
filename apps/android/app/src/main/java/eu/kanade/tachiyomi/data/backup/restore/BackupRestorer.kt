@@ -35,6 +35,8 @@ import mihon.feature.common.utils.seriesKey
 import mihon.feature.jssources.JsExtensionManager
 import mihon.feature.media.cloudstream.CloudStreamCompanion
 import mihon.feature.queue.BingeQueue
+import mihon.feature.translation.TranslationPreferences
+import mihon.feature.translation.TranslationSettingsBackup
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.source.repository.StubSourceRepository
@@ -69,6 +71,7 @@ class BackupRestorer(
     private val novelRestorer: NovelRestorer,
     private val bingeQueue: BingeQueue,
     private val cloudStreamCompanion: CloudStreamCompanion,
+    private val translationPreferences: TranslationPreferences,
 ) {
 
     @AssistedFactory
@@ -149,6 +152,7 @@ class BackupRestorer(
                 null
             }
             val restorePreferencesJob = if (options.appSettings) {
+                backup.shioriExtras?.let { TranslationSettingsBackup(translationPreferences).restore(it.settings) }
                 restoreAppPreferences(
                     backup.backupPreferences,
                     backup.backupCategories.takeIf { options.categories },

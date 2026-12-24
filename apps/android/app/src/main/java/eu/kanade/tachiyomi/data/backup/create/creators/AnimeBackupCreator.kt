@@ -76,7 +76,7 @@ class AnimeBackupCreator(
     suspend fun fillMetadata(metadata: Backup, animeSourceIds: Set<Long>, options: BackupOptions) {
         if (options.categories) {
             metadata.backupAnimeCategories = categoryRepository.getAll().map {
-                BackupCategory(name = it.name, order = it.order, id = it.id, flags = it.flags)
+                BackupCategory(name = it.name, order = it.order, id = it.id, flags = it.flags, section = it.section)
             }
         }
         metadata.backupAnimeSources = animeSourceIds.map { id ->
@@ -118,6 +118,8 @@ class AnimeBackupCreator(
         val categoriesById = if (options.categories) categoryRepository.getByMediaIds(ids) else emptyMap()
         val tracksById = if (options.tracking) trackRepository.getByMediaIds(ids) else emptyMap()
         val externalIdsById = mediaRepository.getExternalIdsByMediaIds(ids)
+        // Only titles in the library have pins
+        val pins = mediaRepository.getPins()
 
         return media.map { item ->
             val episodes = episodesById[item.id].orEmpty()
@@ -146,6 +148,7 @@ class AnimeBackupCreator(
                 stremioRef = stremioIds.firstOrNull()?.let {
                     BackupStremioRef(it.provider.removePrefix(MediaExternalId.STREMIO_PREFIX), it.externalId)
                 }
+                pinnedAt = if (item.favorite) pins[item.id] ?: 0 else 0
             }
         }
     }

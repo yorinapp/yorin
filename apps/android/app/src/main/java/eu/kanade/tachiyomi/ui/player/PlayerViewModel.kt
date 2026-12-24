@@ -48,6 +48,7 @@ import mihon.feature.media.core.SubDubChoice
 import mihon.feature.media.core.SubtitleCat
 import mihon.feature.media.core.SubtitleCue
 import mihon.feature.media.core.SubtitleDocument
+import mihon.feature.media.core.SubtitleEncoding
 import mihon.feature.media.core.SubtitleParser
 import mihon.feature.media.core.SubtitleRef
 import mihon.feature.media.core.SubtitleSync
@@ -62,7 +63,11 @@ import mihon.feature.media.core.isP2pOffer
 import mihon.feature.media.torrent.TorrentPatience
 import mihon.feature.media.ui.detail.StreamGroups
 import mihon.feature.titles.TitleKind
+import mihon.feature.translation.SubtitleTranslations
+import mihon.feature.translation.TranslationLanguageNames
 import tachiyomi.core.common.util.system.logcat
+import yorin.core.translation.TranslationConfig
+import yorin.core.translation.TranslationFailure
 import kotlin.math.abs
 
 /**
@@ -90,6 +95,9 @@ class PlayerViewModel(
     private val subtitleCat: SubtitleCat? = null,
     private val clock: () -> Long = System::currentTimeMillis,
     private val mirrors: MirrorHealth = MirrorHealth.shared,
+    /** Subtitle translation; null leaves Translate… out. */
+    private val translations: SubtitleTranslations? = null,
+    private val translateSettings: TranslateSettings = TranslateSettings(),
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -223,6 +231,12 @@ class PlayerViewModel(
 
     /** Loaded files by their option's ref URL (`custom:<n>`). */
     private val customDocuments = mutableMapOf<String, SubtitleDocument>()
+    private var customCount = 0
+    private var translateJob: Job? = null
+    private var lastTranslation: Pair<Int, TranslationConfig>? = null
+
+    /** The text of a loaded subtitle file, for translating it. */
+    private val customRaw = mutableMapOf<String, String>()
     private var subtitleCatJob: Job? = null
     private var openSubtitlesFetchedFor: String? = null
     private val embeddedCues = EmbeddedCueTimeline()
@@ -443,13 +457,121 @@ class PlayerViewModel(
         } ?: return false
         val ref = SubtitleRef("custom:${++customCount}", CustomSubtitleFile.label(name))
         customDocuments[ref.url] = document
+        CustomSubtitleFile.text(bytes)?.let { customRaw[ref.url] = it }
         customOptions = customOptions + SubtitleOption(ref, ref.label, SubtitleOrigin.CUSTOM)
         setOptions()
         selectSubtitle(_state.value.subtitles.indexOfFirst { it.ref.url == ref.url })
         return true
     }
 
-    private var customCount = 0
+    val canTranslate: Boolean get() = translations != null
+
+    /** The config of the translation last started, for the banner's other modes. */
+    val lastTranslationConfig: TranslationConfig? get() = lastTranslation?.second
+
+    /** What Translate… needs from the settings, read when a translation starts. */
+    class TranslateSettings(
+        val selectWhenReady: () -> Boolean = { true },
+        val saveWithDownloads: () -> Boolean = { true },
+    )
+
+    /** Translates track [index] with [config], starting at the playing position; see [SubtitleTranslations]. */
+    fun translateSubtitle(index: Int, config: TranslationConfig) {
+        val host = translations ?: return
+        val option = _state.value.subtitles.getOrNull(index) ?: return
+        translateJob?.cancel()
+        if (option.embeddedId != null) {
+            _state.update { it.copy(subtitleTranslation = SubtitleTranslationState(unsupported = true)) }
+            return
+        }
+        lastTranslation = index to config
+        val label = "${TranslationLanguageNames.name(config.target)} (translated)"
+        val ref = SubtitleRef("translated:${config.target}:${option.ref.url.hashCode()}", label, config.target)
+        _state.update { it.copy(subtitleTranslation = SubtitleTranslationState(running = true, label = label)) }
+        translateJob = viewModelScope.launch {
+            try {
+                val raw = customRaw[option.ref.url] ?: run {
+                    val headers = if (option.origin == SubtitleOrigin.SOURCE) {
+                        _state.value.activeStream?.headers.orEmpty()
+                    } else {
+                        emptyMap()
+                    }
+                    SubtitleEncoding.decode(subtitleFetcher.fetch(option.ref, headers))
+                }
+                var shown = false
+                val outcome = host.translate(raw, engine.position().positionMs, config) { update ->
+                    val document = withContext(Dispatchers.Default) { SubtitleParser.parse(update.text) }
+                    customDocuments[ref.url] = document
+                    if (update.complete) customRaw[ref.url] = update.text
+                    if (!shown) {
+                        shown = true
+                        customOptions = customOptions.filter { it.ref.url != ref.url } +
+                            SubtitleOption(ref, label, SubtitleOrigin.CUSTOM)
+                        setOptions()
+                        if (translateSettings.selectWhenReady()) {
+                            selectSubtitle(_state.value.subtitles.indexOfFirst { it.ref.url == ref.url })
+                        }
+                    } else if (_state.value.subtitles.getOrNull(_state.value.selectedSubtitle)?.ref?.url == ref.url) {
+                        cueIndex = CueIndex(document.cues)
+                        refreshCues(engine.position().positionMs)
+                    }
+                    if (update.complete && translateSettings.saveWithDownloads()) {
+                        host.save(episode.id, config.target, update.format, update.text)
+                    }
+                    _state.update { it.copy(subtitleTranslation = it.subtitleTranslation.copy(upToMs = update.upToMs)) }
+                }
+                _state.update {
+                    it.copy(
+                        subtitleTranslation = SubtitleTranslationState(
+                            running = false,
+                            label = label,
+                            upToMs = outcome.upToMs,
+                            complete = outcome.complete,
+                            failure = outcome.failure?.kind,
+                            failureMessage = outcome.failure?.message,
+                            unsupported = shown.not() && outcome.failure == null && !outcome.complete,
+                        ),
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "Player: translating subtitle failed" }
+                _state.update {
+                    it.copy(
+                        subtitleTranslation = SubtitleTranslationState(
+                            label = label,
+                            failure = TranslationFailure.Kind.NETWORK,
+                            failureMessage = e.message,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    /** Runs the last translation again; what is already translated comes from the cache. */
+    fun retryTranslation(config: TranslationConfig? = null) {
+        val (index, previous) = lastTranslation ?: return
+        translateSubtitle(index, config ?: previous)
+    }
+
+    fun cancelTranslation() {
+        translateJob?.cancel()
+        _state.update { it.copy(subtitleTranslation = it.subtitleTranslation.copy(running = false)) }
+    }
+
+    private fun restoreSavedTranslations() {
+        val host = translations ?: return
+        host.saved(episode.id).forEach { (target, text) ->
+            val document = runCatching { SubtitleParser.parse(text) }.getOrNull() ?: return@forEach
+            val ref =
+                SubtitleRef("translated:$target:saved", "${TranslationLanguageNames.name(target)} (translated)", target)
+            customDocuments[ref.url] = document
+            customRaw[ref.url] = text
+            customOptions = customOptions + SubtitleOption(ref, ref.label, SubtitleOrigin.CUSTOM)
+        }
+    }
 
     /** Starts two-tap sync on the next line of the current subtitle file. */
     fun startSubtitleSync() {
@@ -736,11 +858,15 @@ class PlayerViewModel(
             subtitleCatOptions = emptyList()
             customOptions = emptyList()
             customDocuments.clear()
+            customRaw.clear()
+            translateJob?.cancel()
+            _state.update { it.copy(subtitleTranslation = SubtitleTranslationState()) }
             prefetchStartedFor = null
             p2pAttempts = P2PAttempts()
             p2pDone = false
         }
         episode = target
+        if (!sameEpisode) restoreSavedTranslations()
         if (!sameEpisode) _state.update { it.copy(playRequested = true) }
         resolveJob?.cancel()
         fallbackJob?.cancel()

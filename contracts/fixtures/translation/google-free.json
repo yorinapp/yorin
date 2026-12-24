@@ -1,0 +1,160 @@
+{
+  "version": 1,
+  "urlTemplate": "https://translate.googleapis.com/translate_a/single?client=gtx&sl={sl}&tl={tl}&dt=t",
+  "separator": "\n|||\n",
+  "percentEncoding": "UTF-8 bytes; A-Z a-z 0-9 - . _ ~ stay, every other byte is %XX with upper-case hex; a space is %20",
+  "requests": [
+    {
+      "texts": [
+        "Hello ⟦1⟧world⟦2⟧!",
+        "Good morning.\nHow are you?"
+      ],
+      "sl": "auto",
+      "tl": "es",
+      "request": {
+        "method": "POST",
+        "url": "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=es&dt=t",
+        "contentType": "application/x-www-form-urlencoded;charset=UTF-8",
+        "body": "q=Hello%20%E2%9F%A61%E2%9F%A7world%E2%9F%A62%E2%9F%A7%21%0A%7C%7C%7C%0AGood%20morning.%0AHow%20are%20you%3F"
+      }
+    },
+    {
+      "texts": [
+        "Fish & chips = 5€ ~ cheap_ish. a+b/c?"
+      ],
+      "sl": "en",
+      "tl": "zh-CN",
+      "request": {
+        "method": "POST",
+        "url": "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-CN&dt=t",
+        "contentType": "application/x-www-form-urlencoded;charset=UTF-8",
+        "body": "q=Fish%20%26%20chips%20%3D%205%E2%82%AC%20~%20cheap_ish.%20a%2Bb%2Fc%3F"
+      }
+    },
+    {
+      "texts": [
+        "こんにちは"
+      ],
+      "sl": "ja",
+      "tl": "iw",
+      "request": {
+        "method": "POST",
+        "url": "https://translate.googleapis.com/translate_a/single?client=gtx&sl=ja&tl=iw&dt=t",
+        "contentType": "application/x-www-form-urlencoded;charset=UTF-8",
+        "body": "q=%E3%81%93%E3%82%93%E3%81%AB%E3%81%A1%E3%81%AF"
+      }
+    }
+  ],
+  "parse": [
+    {
+      "name": "recorded-sample",
+      "body": "[[[\"Hola ⟦1⟧mundo⟦2⟧!\\n\",\"Hello ⟦1⟧world⟦2⟧!\\n\",null,null,10],[\"|||\\n\",\"|||\\n\",null,null,3,null,null,[[]],[[[\"4d1b3f\",\"en_es_2023q1.md\"]]]],[\"Buenos días.\\n\",\"Good morning.\\n\",null,null,10],[\"¿Cómo estás?\",\"How are you?\",null,null,10],[null,null,\"Ola mundo\"]],null,\"en\",null,null,null,1.0,[],[[\"en\"],null,[1.0],[\"en\"]]]",
+      "count": 2,
+      "texts": [
+        "Hola ⟦1⟧mundo⟦2⟧!",
+        "Buenos días.\n¿Cómo estás?"
+      ],
+      "detected": "en"
+    },
+    {
+      "name": "spaced-separator",
+      "body": "[[[\"Bonjour.\\n| | |\\nAu revoir.\",\"Hello.\\n|||\\nBye.\",null,null,10]],null,\"en\"]",
+      "count": 2,
+      "texts": [
+        "Bonjour.",
+        "Au revoir."
+      ],
+      "detected": "en"
+    },
+    {
+      "name": "separator-dropped",
+      "body": "[[[\"Bonjour. Au revoir.\",\"Hello.\\n|||\\nBye.\",null,null,10]],null,\"en\"]",
+      "count": 2,
+      "error": "separatorMismatch",
+      "detected": "en"
+    },
+    {
+      "name": "keeps-empty-part",
+      "body": "[[[\"Un.\\n|||\\n\\n|||\\nTrois.\",\"x\",null,null,10]],null,\"fr\"]",
+      "count": 3,
+      "texts": [
+        "Un.",
+        "",
+        "Trois."
+      ],
+      "detected": "fr"
+    },
+    {
+      "name": "not-json",
+      "body": "<html>429 Too Many Requests</html>",
+      "count": 1,
+      "error": "invalidResponse"
+    },
+    {
+      "name": "wrong-shape",
+      "body": "{\"error\":\"x\"}",
+      "count": 1,
+      "error": "invalidResponse"
+    },
+    {
+      "name": "single",
+      "body": "[[[\"Hola\", \"Hello\", null, null, 10]], null, \"en\"]",
+      "count": 1,
+      "texts": [
+        "Hola"
+      ],
+      "detected": "en"
+    }
+  ],
+  "split": [
+    {
+      "text": "a\n|||\nb",
+      "parts": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "text": "a|||b|||c",
+      "parts": [
+        "a",
+        "b",
+        "c"
+      ]
+    },
+    {
+      "text": "a | | | b",
+      "parts": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "text": "a || b",
+      "parts": [
+        "a || b"
+      ]
+    },
+    {
+      "text": "a　|　|　|　b",
+      "parts": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "text": "|||",
+      "parts": [
+        "",
+        ""
+      ]
+    },
+    {
+      "text": "a ||||b",
+      "parts": [
+        "a",
+        "|b"
+      ]
+    }
+  ]
+}

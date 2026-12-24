@@ -110,7 +110,7 @@ private fun ModernMediaBrowse(mode: MediaMode) {
                                     title = stringResource(MR.strings.schedule_title),
                                     onClick = { navigator.push(ScheduleScreen()) },
                                 ).takeIf { mode == MediaMode.ANIME },
-                            ) + browseSourcesOverflow(),
+                            ) + browseSourcesOverflow(showAdd = segment == 1),
                     )
                 },
                 bottomContent = { DiscoverSourcesPicker(segment, discoverPreferences.browseSegment::set) },

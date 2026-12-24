@@ -20,9 +20,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.category.components.CategoryFloatingActionButton
 import eu.kanade.presentation.category.components.CategoryListItem
 import eu.kanade.presentation.category.components.SmartCategoryListItem
+import eu.kanade.presentation.components.AddBarButton
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.tachiyomi.ui.category.CategoryScreenState
 import mihon.feature.library.SmartCategory
@@ -64,6 +64,7 @@ fun CategoryScreen(
     onChangeOrder: (Category, Int) -> Unit,
     navigateUp: () -> Unit,
     smartActions: SmartCategoryActions? = null,
+    categoryDetail: (@Composable (Category) -> Unit)? = null,
 ) {
     val lazyListState = rememberLazyListState()
     Scaffold(
@@ -72,12 +73,7 @@ fun CategoryScreen(
                 title = stringResource(MR.strings.action_edit_categories),
                 navigateUp = navigateUp,
                 scrollBehavior = scrollBehavior,
-            )
-        },
-        floatingActionButton = {
-            CategoryFloatingActionButton(
-                lazyListState = lazyListState,
-                onCreate = onClickCreate,
+                actions = { AddBarButton(onClick = onClickCreate) },
             )
         },
     ) { paddingValues ->
@@ -97,6 +93,7 @@ fun CategoryScreen(
             onClickDelete = onClickDelete,
             onChangeOrder = onChangeOrder,
             smartActions = smartActions,
+            categoryDetail = categoryDetail,
         )
     }
 }
@@ -110,6 +107,7 @@ private fun CategoryContent(
     onClickDelete: (Category) -> Unit,
     onChangeOrder: (Category, Int) -> Unit,
     smartActions: SmartCategoryActions?,
+    categoryDetail: (@Composable (Category) -> Unit)?,
 ) {
     val categories = state.categories
     val smart = state.smart?.takeIf { smartActions != null }
@@ -169,6 +167,7 @@ private fun CategoryContent(
                         onDelete = { onClickDelete(category) },
                         shown = smart?.let { category.id !in it.hiddenCategoryIds },
                         onToggleShown = { smartActions?.onToggleCategoryShown(category.id, it) },
+                        detail = categoryDetail?.let { detail -> @Composable { detail(category) } },
                         modifier = Modifier.groupedRow(index, categoriesState.size),
                     )
                 }

@@ -157,7 +157,8 @@ struct BrowseLayout: Codable, Equatable, Sendable {
     var showsHero = true
     /// Source shelves that show Latest instead of Popular (manga).
     var latestShelves: Set<String> = []
-    /// Pinned sources of a media mode, as ids, in pin order (manga keeps using Browse's own pins).
+    /// Media pins from before 2026-12-22, read once into `AppPreferences.pinnedSources` and then left empty (every
+    /// kind pins through the preferences now, so pins sync).
     var pinned: [String] = []
 
     static let `default` = BrowseLayout()
@@ -436,6 +437,16 @@ final class BrowseStyleStore {
 
     func layout(for mode: MediaMode) -> BrowseLayout {
         layouts[mode] ?? .default
+    }
+
+    /// Media pins used to live in the Anime and Movies & TV layouts; they are in `AppPreferences.pinnedSources` now
+    /// (shared with Traditional and synced). Hands them over once and empties the layouts' lists.
+    func moveMediaPins(to preferences: AppPreferences) {
+        let modes: [MediaMode] = [.anime, .moviesTV]
+        preferences.adoptLegacySourceChoicesOnce(layoutPins: modes.flatMap { layout(for: $0).pinned })
+        for mode in modes where !layout(for: mode).pinned.isEmpty {
+            update(mode) { $0.pinned = [] }
+        }
     }
 
     func update(_ mode: MediaMode, _ change: (inout BrowseLayout) -> Void) {

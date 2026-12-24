@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.ui.browse.source.browse
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,6 +23,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.CollapsibleBox
 import tachiyomi.presentation.core.components.HeadingItem
+import tachiyomi.presentation.core.components.IosOptionGroup
 import tachiyomi.presentation.core.components.SelectItem
 import tachiyomi.presentation.core.components.SortItem
 import tachiyomi.presentation.core.components.TextItem
@@ -69,8 +70,25 @@ fun SourceFilterDialog(
                 HorizontalDivider()
             }
 
-            items(filters) {
-                FilterItem(it, updateFilters)
+            // Runs of plain rows share one rounded card, as the iOS filter sheet's sections do; headers, separators,
+            // sorts and groups sit between the cards.
+            val sections = filters.fold(mutableListOf<List<Filter<*>>>()) { acc, filter ->
+                val last = acc.lastOrNull()
+                if (filter.isRow() && last != null && last.first().isRow()) {
+                    acc[acc.lastIndex] = last + filter
+                } else {
+                    acc += listOf(filter)
+                }
+                acc
+            }
+            items(sections) { section ->
+                if (section.first().isRow()) {
+                    IosOptionGroup {
+                        section.forEach { FilterItem(it, updateFilters) }
+                    }
+                } else {
+                    FilterItem(section.first(), updateFilters)
+                }
             }
         }
     }
@@ -83,7 +101,7 @@ private fun FilterItem(filter: Filter<*>, onUpdate: () -> Unit) {
             HeadingItem(filter.name)
         }
         is Filter.Separator -> {
-            HorizontalDivider()
+            Spacer(modifier = Modifier.height(8.dp))
         }
         is Filter.CheckBox -> {
             CheckboxItem(
@@ -126,7 +144,7 @@ private fun FilterItem(filter: Filter<*>, onUpdate: () -> Unit) {
             CollapsibleBox(
                 heading = filter.name,
             ) {
-                Column {
+                IosOptionGroup {
                     filter.values.mapIndexed { index, item ->
                         val sortAscending = filter.state?.ascending
                             ?.takeIf { index == filter.state?.index }
@@ -154,7 +172,7 @@ private fun FilterItem(filter: Filter<*>, onUpdate: () -> Unit) {
             CollapsibleBox(
                 heading = filter.name,
             ) {
-                Column {
+                IosOptionGroup {
                     filter.state
                         .filterIsInstance<Filter<*>>()
                         .map { FilterItem(filter = it, onUpdate = onUpdate) }
@@ -162,6 +180,11 @@ private fun FilterItem(filter: Filter<*>, onUpdate: () -> Unit) {
             }
         }
     }
+}
+
+private fun Filter<*>.isRow(): Boolean = when (this) {
+    is Filter.CheckBox, is Filter.TriState, is Filter.Text, is Filter.Select<*> -> true
+    else -> false
 }
 
 private fun Int.toTriStateFilter(): TriState {

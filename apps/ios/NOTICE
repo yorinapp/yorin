@@ -38,3 +38,15 @@ Newsreader (https://github.com/productiontype/Newsreader) and Atkinson Hyperlegi
   (https://github.com/googlefonts/atkinson-hyperlegible), the Novels reader's fonts
   SIL Open Font License 1.1, copyright 2020 The Newsreader Project Authors and 2020 Braille Institute of America, Inc.
   Bundled as Resources/NovelFonts (the licence texts sit next to the font files), from github.com/google/fonts.
+
+Comic Neue (https://github.com/crozynski/comicneue), the lettering font of translated manga pages
+  SIL Open Font License 1.1, copyright 2014 The Comic Neue Project Authors.
+  Bundled as Resources/ComicNeue (the licence text sits next to the font files), from github.com/google/fonts.
+
+llama.cpp (https://github.com/ggml-org/llama.cpp), release b13568, the runtime of the on-device AI translation models
+  MIT License, Copyright (c) 2023-2026 The ggml authors. Built from source by scripts/llama-cpp.sh and linked as
+  llama.xcframework. The models are downloaded on request, never bundled: Gemma 3 1B (Gemma Terms of Use,
+  Google) and Qwen 3 1.7B (Apache License 2.0, Alibaba Cloud). Catalogue: contracts/fixtures/translation/device-models.json.
+
+Simple Icons 16.41.0 (https://simpleicons.org), the logos of translation providers in My AI keys
+  CC0 1.0 Universal. Provider logos from Simple Icons, CC0; trademarks belong to their owners.

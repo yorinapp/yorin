@@ -1,0 +1,37 @@
+-- Pinned library titles (contracts/fixtures/library/README.md): when each was pinned, in ms. Not pinned = no row.
+-- A table of its own so the media row and its mappers stay as they are. Added by migration 3.
+
+CREATE TABLE media_pin(
+    media_id INTEGER NOT NULL PRIMARY KEY,
+    pinned_at INTEGER NOT NULL
+);
+
+-- Leaving the library clears the pin, on every write path; so does deleting the title (foreign keys are off here).
+CREATE TRIGGER media_pin_unfavorite AFTER UPDATE OF favorite ON media
+WHEN new.favorite = 0
+BEGIN
+    DELETE FROM media_pin WHERE media_id = new.id;
+END;
+
+CREATE TRIGGER media_pin_delete AFTER DELETE ON media
+BEGIN
+    DELETE FROM media_pin WHERE media_id = old.id;
+END;
+
+getPins:
+SELECT P.media_id, P.pinned_at
+FROM media_pin P
+JOIN media M ON M.id = P.media_id
+WHERE M.favorite = 1;
+
+getPin:
+SELECT pinned_at FROM media_pin WHERE media_id = :mediaId;
+
+-- Only a title in the library is pinned.
+setPin:
+INSERT INTO media_pin(media_id, pinned_at)
+SELECT id, :pinnedAt FROM media WHERE id = :mediaId AND favorite = 1
+ON CONFLICT(media_id) DO UPDATE SET pinned_at = excluded.pinned_at;
+
+deletePin:
+DELETE FROM media_pin WHERE media_id = :mediaId;

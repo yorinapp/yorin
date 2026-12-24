@@ -277,6 +277,7 @@ struct BackupSettingsView: View {
             if NovelBackupPreferences.restoresNovels() {
                 NovelReaderSettingsStore.applyBackup(restored.settings)
             }
+            TranslationPreferences.shared.applyBackup(restored.settings)
             PersonalStore.shared.mergeBackupQueue(restored.queue)
             await MangaRepoBackup.restore(restored.mangaRepos, preferences: preferences, app: app)
             result = restored

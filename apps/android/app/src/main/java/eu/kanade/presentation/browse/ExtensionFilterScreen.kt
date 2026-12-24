@@ -1,12 +1,14 @@
 package eu.kanade.presentation.browse
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.tachiyomi.ui.browse.extension.ExtensionFilterState
@@ -18,6 +20,8 @@ import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.EmptyScreenAction
+import tachiyomi.presentation.core.theme.GroupedSeparator
+import tachiyomi.presentation.core.theme.groupedRow
 
 @Composable
 fun ExtensionFilterScreen(
@@ -63,13 +67,16 @@ private fun ExtensionFilterContent(
     LazyColumn(
         contentPadding = contentPadding,
     ) {
-        items(state.languages) { language ->
-            SwitchPreferenceWidget(
-                modifier = Modifier.animateItem(),
-                title = LocaleHelper.getSourceDisplayName(language, context),
-                checked = language in state.enabledLanguages,
-                onCheckedChanged = { onClickLang(language) },
-            )
+        itemsIndexed(state.languages) { index, language ->
+            // One inset-grouped card of languages.
+            Column(modifier = Modifier.animateItem().groupedRow(index, state.languages.size)) {
+                if (index > 0) GroupedSeparator(startInset = 16.dp)
+                SwitchPreferenceWidget(
+                    title = LocaleHelper.getSourceDisplayName(language, context),
+                    checked = language in state.enabledLanguages,
+                    onCheckedChanged = { onClickLang(language) },
+                )
+            }
         }
     }
 }

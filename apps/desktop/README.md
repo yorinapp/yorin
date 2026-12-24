@@ -222,6 +222,54 @@ shell: `+page.svelte`, `library`, `discover`, `history` and `updates` switch on 
   then each plugin. Global search shows a "Books" group in the Novels section.
 - **Screenshots:** `just desktop-shots` has the Novels screens (`novels-*`) on the mocked plugins and chapters.
 
+## Translation
+
+Spec: `docs/translation-engine.md`; fixtures: `contracts/fixtures/translation/`. Pure rules are in
+`crates/yorin-translate` (placeholders, batching, prompts, `balloons`, `fit_text`); the part that talks is
+`crates/yorin-translator`; `src-tauri/src/translation/` is the thin command layer; the UI is `src/lib/translation/`.
+
+- **One service.** `Engine::translate(config, request)` takes texts and returns the same number, in order
+  (`Outcome.results[i]` is `None` where its batch failed; check `error`, a partial result is never complete). Batches
+  run a few at a time and a failed one is retried once. Every answer is cached on disk by `cache_key`
+  (Settings › Translation › Cache shows the size and clears it; `Request.fresh` bypasses it for Retranslate).
+- **Online** is Google's free endpoint. It answers 429 to rustls' handshake (checked with ring and aws-lc), so that one
+  host goes through a second `reqwest` (0.12, `native-tls-alpn`). Linux needs `libssl-dev`; Windows uses SChannel
+  (untested).
+- **My AI key**: OpenAI, Anthropic, Gemini, DeepL, Groq, OpenRouter, DeepSeek, Ollama, LM Studio, Other (any
+  OpenAI-compatible URL). Keys live only in the OS keyring (`translation/<provider>`), are never logged, never in
+  backups or sync, and the UI shows the last four characters. A local Ollama (11434) or LM Studio (1234) is found
+  without a key.
+- **On device** is Mozilla's Bergamot (the models Firefox Translations uses). The WebAssembly worker is vendored in
+  `static/bergamot/` (MPL-2.0); Rust lists the pairs (Remote Settings), downloads one with a SHA-256 check into
+  `<app data>/translation-models/` and hands the files to the webview; the engine runs in a worker. Rust asks the
+  webview to translate through the `translation://device` event and `translation_device_reply` (`DeviceBridge`).
+- **Settings** (`translation.json`, keys exactly as `contracts/fixtures/translation/backup-keys.json`) are in
+  backups (ShioriExtras field 5) and restored through `normalize_setting`.
+- **Subtitles**: `Translate…` in the subtitle menu or `Ctrl+T` (`⌘T`). `subtitles.rs` fetches the external text subtitle,
+  translates it cue by cue from the playing position (50 cues a chunk, then wrapping round to the start), writes it in
+  its own format and adds the track "<Language> (translated)"; it is selected after the first minutes and swapped for
+  the finished file. A failure keeps the part done ("Translated up to mm:ss", Retry). Subtitles inside the video file
+  are not translatable yet.
+- **Books**: "Translate chapter…" in the novel reader's More menu or `Ctrl+T`. `book.rs` translates the paragraphs
+  at the reading position and a few ahead first, then the rest; Original, Translated and Side by side reuse the cache.
+- **Manga and comics**: the reader's translate button or `Ctrl+T`. The webview reads the page offline
+  (`manga/ocr.ts`: Tesseract in WebAssembly, vendored in `static/tesseract/`, for Japanese including vertical text,
+  Chinese and Korean; Latin text uses the live-text models of Reader › Select text). Tesseract's language data is
+  downloaded once by `ocr.rs` (pinned SHA-256) and served by the `yorin://tessdata/` route. `manga.rs` groups the
+  lines into balloons in reading order (`balloons`), translates them together, fits each translation
+  (`fit_text`) and keeps the OCR lines on disk per page. The overlay (`PageOverlay.svelte`) covers the original text
+  with the balloon's own colour and letters the translation with the browser's shaping; it shrinks the text until it
+  fits. One page is decoded at a time; a few pages ahead (`translation.manga.ahead`).
+  Captions: `groupLines` gives every OCR line the region it sits in (its screentone caption box from `tone.ts`
+  `captionBox`, else its closed balloon) and the core joins the lines of one caption box or balloon back into one
+  block (`yorin-translate` `blocks.rs`, `merge_blocks`; lettering item 18). A block with no closed balloon (caption
+  on screentone, free text) is lettered in its room (`blocks.ts`: the box inset, or the text grown 15%), from the
+  original line height down to 0.45 x of it by the real font's widths, over the tone laid flat per row
+  (`tone.ts` `cover`), in the original colours with the outline drawn outside the letters (items 19 to 21).
+  `/dev/lettering` (browser mock) draws a synthetic captions page and shows original and lettered side by side.
+- Checks: `cargo test -p yorin-translate -p yorin-translator`; the real-network checks are `#[ignore]`d in
+  `crates/yorin-translator/tests/live.rs` (`-- --ignored --nocapture`).
+
 ## Torrent streaming
 
 Off by default. Settings › Anime, Movies & TV › Torrent streaming turns it on after a one-time sheet that says it

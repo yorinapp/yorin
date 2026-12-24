@@ -8,6 +8,16 @@ plugins {
 
 android {
     namespace = "eu.kanade.tachiyomi.core.common"
+
+    testOptions {
+        unitTests.all {
+            // contracts/fixtures/translation, shared with iOS and desktop
+            it.systemProperty(
+                "yorin.translation.fixtures",
+                rootDir.resolve("../../contracts/fixtures/translation").canonicalPath,
+            )
+        }
+    }
 }
 
 kotlin {

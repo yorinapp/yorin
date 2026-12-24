@@ -27,7 +27,6 @@ import android.widget.Toast
 import androidx.activity.viewModels
 import androidx.annotation.OptIn
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
@@ -66,8 +65,10 @@ import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
 import mihon.feature.media.core.AniSkipClient
 import mihon.feature.media.core.SubtitleCat
+import mihon.feature.translation.SubtitleTranslations
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.util.LocalIsTv
 import tachiyomi.presentation.core.util.TvFocusIndication
 import tachiyomi.presentation.core.util.isTelevision
@@ -107,6 +108,11 @@ class PlayerActivity : BaseActivity() {
                 skipTimes = aniSkip::skipTimes,
                 openSubtitles = { imdbId, season, episode, file -> stremio.subtitles(imdbId, season, episode, file) },
                 subtitleCat = subtitleCat(http),
+                translations = SubtitleTranslations(graph.translationService.engine, filesDir),
+                translateSettings = PlayerViewModel.TranslateSettings(
+                    selectWhenReady = graph.translationPreferences.subtitlesSelectWhenReady::get,
+                    saveWithDownloads = graph.translationPreferences.subtitlesSaveWithDownloads::get,
+                ),
             )
         }
     }

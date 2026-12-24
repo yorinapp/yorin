@@ -717,6 +717,37 @@ final class YorinServerHub {
         await syncAddons(record.serverID, urls: urls, only: ext.internalName)
     }
 
+    /// Turns "Use for other titles" on or off for installed extensions (the main switch passes all of them). The
+    /// cached repositories follow what the engine answered, so the switches show it at once.
+    func setUseForOtherTitles(_ record: YorinServerRecord, internalNames: [String], _ on: Bool) async throws {
+        var resolved = urls(record)
+        #if DEBUG
+            if frozen {
+                resolved = YorinServerRules.Urls(baseUrl: record.url, token: "debug")
+            }
+        #endif
+        guard let urls = resolved else { throw YorinServerConnectError.state(.needsToken) }
+        for name in internalNames {
+            var applied = on
+            #if DEBUG
+                if !frozen {
+                    applied = try await client.setUseForOtherTitles(urls, internalName: name, on).useForOtherTitles
+                }
+            #else
+                applied = try await client.setUseForOtherTitles(urls, internalName: name, on).useForOtherTitles
+            #endif
+            var list = repoCache[record.serverID] ?? []
+            for index in list.indices {
+                guard let position = list[index].extensions.firstIndex(where: { $0.internalName == name })
+                else { continue }
+                var extensions = list[index].extensions
+                extensions[position].useForOtherTitles = applied
+                list[index] = YorinServerRepo(url: list[index].url, name: list[index].name, extensions: extensions)
+            }
+            setRepos(record.serverID, list)
+        }
+    }
+
     func uninstall(_ record: YorinServerRecord, extension ext: YorinServerExtension) async throws {
         guard let urls = urls(record) else { throw YorinServerConnectError.state(.needsToken) }
         try await client.uninstall(urls, internalName: ext.internalName)
@@ -729,7 +760,8 @@ final class YorinServerHub {
     /// Whether the Yorin engine serves this manifest URL: an add-on one of the connected servers manages (on this
     /// iPhone or another computer), or any engine loopback address.
     func servesAddon(manifestURL: String) -> Bool {
-        YorinServerEnginePort.isEngineLoopback(manifestURL) || servers.contains { $0.addons.values.contains(manifestURL) }
+        YorinServerEnginePort.isEngineLoopback(manifestURL) || servers
+            .contains { $0.addons.values.contains(manifestURL) }
     }
 
     func owner(ofAddon rowKey: String) -> YorinServerRecord? {
@@ -887,6 +919,10 @@ final class YorinServerHub {
 
     #if DEBUG
         /// `-uitest-yorin-server`: a connection as if made, without asking a server.
+        func debugSetRepos(_ serverID: Int64, _ list: [YorinServerRepo]) {
+            repoCache[serverID] = list
+        }
+
         func debugSeed(_ record: YorinServerRecord) {
             frozen = true
             servers = [record]

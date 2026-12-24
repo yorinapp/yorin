@@ -81,6 +81,9 @@ const previewPrefs: CorePrefs = {
     dismissedNowPlaying: [],
     syncSetup: true,
     sourceLanguages: [],
+    pinnedSources: [],
+    hiddenSources: [],
+    chosenSources: [],
   },
   discord: {
     enabled: false,

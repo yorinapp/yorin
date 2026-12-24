@@ -1,3 +1,4 @@
+import MangaCore
 import MangaData
 import NovelCore
 import SwiftUI
@@ -24,7 +25,10 @@ final class NovelLibraryModel {
     @ObservationIgnored private var updateTask: Task<Void, Never>?
 
     var visible: [LibraryNovel] {
-        filter.apply(to: items, downloaded: downloaded, localSourceID: NovelIDs.localSourceID)
+        LibraryPins.pinnedFirst(
+            filter.apply(to: items, downloaded: downloaded, localSourceID: NovelIDs.localSourceID),
+            pinnedAt: \.pinnedAt
+        )
     }
 
     var isEmptyLibrary: Bool {
@@ -55,9 +59,13 @@ final class NovelLibraryModel {
             return
         }
         updating = NovelUpdateProgress(done: 0, total: targets.count, current: targets[0].title)
+        if categoryID == nil {
+            app.updateErrors.starting([.novel])
+        }
         updateTask = Task { [weak self] in
             var fresh: [Int] = []
             var failed = 0
+            var failures: [UpdateFailure] = []
             for (offset, novel) in targets.enumerated() {
                 guard !Task.isCancelled, let self else { return }
                 updating = NovelUpdateProgress(done: offset, total: targets.count, current: novel.title)
@@ -65,10 +73,16 @@ final class NovelLibraryModel {
                     try await fresh.append(NovelRefresher.refresh(novel, app: app))
                 } catch {
                     failed += 1
+                    failures.append(LibraryUpdater.novelFailure(novel, error: error, app: app))
                 }
             }
             guard let self else { return }
             updating = nil
+            if categoryID == nil {
+                app.updateErrors.finished([.novel], failures: failures)
+            } else {
+                app.updateErrors.add(failures)
+            }
             await load(app.database)
             show(NovelLibraryUpdate.summary(newChapters: fresh, failed: failed))
         }
@@ -126,6 +140,7 @@ struct NovelLibraryView: View {
             }
             .sheet(isPresented: $importingTrackers) { NovelTrackerImportSheet() }
             .safeAreaInset(edge: .bottom) { updateStatus }
+            .updateErrorsBanner()
             .themedBackground()
     }
 
@@ -159,6 +174,13 @@ struct NovelLibraryView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .contextMenu {
+                                    let pinned = item.pinnedAt > 0
+                                    Button(
+                                        PinAction.title(allPinned: pinned),
+                                        systemImage: PinAction.systemImage(allPinned: pinned)
+                                    ) {
+                                        app.setPinned(.novel, ids: [id], pinned: !pinned)
+                                    }
                                     Button("Remove from library", systemImage: "trash", role: .destructive) {
                                         Task { await model.remove(item, database: app.database) }
                                     }
@@ -181,7 +203,7 @@ struct NovelLibraryView: View {
             HStack(spacing: 10) {
                 ProgressView(value: Double(updating.done), total: Double(max(1, updating.total)))
                     .progressViewStyle(.circular)
-                    .tint(Color.novelsAccent)
+                    .tint(palette.primary)
                 Text("Updating \(updating.done + 1) of \(updating.total) \u{B7} \(updating.current)")
                     .font(.footnote)
                     .lineLimit(1)
@@ -215,8 +237,8 @@ struct NovelLibraryView: View {
         } actions: {
             Button("Add a plugin repo") { navigate(.novelSources) }
                 .buttonStyle(.borderedProminent)
-                .tint(Color.novelsAccent)
-                .foregroundStyle(Color.novelsOnAccent)
+                .tint(palette.primary)
+                .foregroundStyle(palette.onPrimary)
                 .frame(minHeight: 44)
             Button("Import a book") { importing = true }
                 .buttonStyle(.bordered)
@@ -310,6 +332,7 @@ extension NovelLibraryFilter {
 }
 
 private struct NovelLibraryCell: View {
+    @Environment(\.palette) private var palette
     let item: LibraryNovel
 
     var body: some View {
@@ -321,17 +344,27 @@ private struct NovelLibraryCell: View {
                     }
                 }
                 .overlay(alignment: .topLeading) {
-                    if let badge {
-                        Text(badge)
-                            .font(.caption2.weight(.bold).monospacedDigit())
-                            .dynamicTypeSize(...DynamicTypeSize.xLarge)
-                            .lineLimit(1)
-                            .foregroundStyle(Color.novelsOnAccent)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.novelsAccent, in: Capsule())
-                            .padding(6)
+                    HStack(spacing: 3) {
+                        if item.pinnedAt > 0 {
+                            Image(systemName: "pin.fill")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(.white.opacity(0.95))
+                                .frame(width: 18, height: 18)
+                                .background(Color.black.opacity(0.62), in: Circle())
+                                .accessibilityHidden(true)
+                        }
+                        if let badge {
+                            Text(badge)
+                                .font(.caption2.weight(.bold).monospacedDigit())
+                                .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                                .lineLimit(1)
+                                .foregroundStyle(palette.onPrimary)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(palette.primary, in: Capsule())
+                        }
                     }
+                    .padding(6)
                 }
             Text(item.novel.title)
                 .font(.subheadline.weight(.medium))
@@ -360,6 +393,9 @@ private struct NovelLibraryCell: View {
     private var accessibilityText: String {
         let isBook = NovelFiles.fileFormat(of: item.novel) != nil
         var parts = [item.novel.title, isBook ? "Book" : item.novel.kind.label]
+        if item.pinnedAt > 0 {
+            parts.append("Pinned")
+        }
         if let percent = NovelReadingMath.percentLabel(item.progress) {
             parts.append("\(percent.dropLast()) percent read")
         }

@@ -237,6 +237,7 @@ struct NovelReaderSheet: View {
 /// Search in the book: results grouped by chapter, each with the match in context. A book searches every chapter, a
 /// web novel the downloaded ones and the open one (it says so).
 struct NovelSearchSheet: View {
+    @Environment(\.palette) private var palette
     let model: NovelReaderModel
     @Environment(\.dismiss) private var dismiss
 
@@ -272,7 +273,7 @@ struct NovelSearchSheet: View {
                                 model.pick(hit, in: result.chapterID)
                                 dismiss()
                             } label: {
-                                (Text(hit.before) + Text(hit.hit).bold().foregroundColor(Color.novelsAccentText)
+                                (Text(hit.before) + Text(hit.hit).bold().foregroundColor(palette.primary)
                                     + Text(hit.after))
                                     .font(.system(.subheadline, design: .serif))
                                     .lineLimit(3)

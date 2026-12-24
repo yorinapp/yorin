@@ -26,9 +26,9 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,6 +69,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.zacsweers.metro.Inject
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.reader.DisplayRefreshHost
 import eu.kanade.presentation.reader.OrientationSelectDialog
 import eu.kanade.presentation.reader.ReaderContentOverlay
@@ -79,6 +80,7 @@ import eu.kanade.presentation.reader.ReaderPageIndicator
 import eu.kanade.presentation.reader.ReadingModeSelectDialog
 import eu.kanade.presentation.reader.appbars.MinimalExtraButton
 import eu.kanade.presentation.reader.appbars.ReaderAppBars
+import eu.kanade.presentation.reader.appbars.ReaderBarTip
 import eu.kanade.presentation.reader.appbars.ReaderMinimalBars
 import eu.kanade.presentation.reader.appbars.ReaderPagePill
 import eu.kanade.presentation.reader.appbars.icon
@@ -114,6 +116,8 @@ import eu.kanade.tachiyomi.ui.reader.setting.MinimalActions
 import eu.kanade.tachiyomi.ui.reader.setting.MinimalButtonsSide
 import eu.kanade.tachiyomi.ui.reader.setting.MinimalSliderPlacement
 import eu.kanade.tachiyomi.ui.reader.setting.MinimalSliderSide
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderBarButton
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderBarButtons
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
@@ -167,16 +171,37 @@ import mihon.feature.readingpace.ReadingPaceViewModel
 import mihon.feature.readingpace.timeLeftLabel
 import mihon.feature.titles.TitleKind
 import mihon.feature.titles.displayTitle
+import mihon.feature.translation.manga.MangaOcr
+import mihon.feature.translation.manga.MangaPageTranslator
+import mihon.feature.translation.manga.MangaTranslateDialog
+import mihon.feature.translation.manga.MangaTranslationController
+import mihon.feature.translation.manga.MangaTranslationPill
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Translate
 import tachiyomi.core.common.Constants
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.collectAsState
+import yorin.core.translation.TranslationReadingMode
+import java.io.File
 
 class ReaderActivity : BaseActivity() {
 
     private val graph: AppGraph by lazy { metroGraph() }
+
+    private val pageTranslation by lazy {
+        val prefs = graph.translationPreferences
+        MangaTranslationController(
+            lifecycleScope,
+            MangaPageTranslator(graph.translationService, MangaOcr(), File(cacheDir, "translation/pages")),
+            ahead = prefs.mangaAhead::get,
+            accurate = { prefs.mangaOcr.get() == "accurate" },
+            minConfidence = prefs.mangaMinConfidence::get,
+        ).also { viewModel.onPageChanged = it::onPage }
+    }
 
     companion object {
         /** [page] opens the chapter at that page index instead of where it was left. */
@@ -359,6 +384,15 @@ class ReaderActivity : BaseActivity() {
 
                 ReaderNavigationOverlay(state = navigationOverlayState)
 
+                MangaTranslationPill(
+                    state = pageTranslation.state,
+                    onRetry = pageTranslation::retry,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(top = 72.dp),
+                )
+
                 AppBars(state = state)
 
                 CaptureScreens()
@@ -417,6 +451,19 @@ class ReaderActivity : BaseActivity() {
                                 menuToggleToast = toast(stringRes)
                             }
                         },
+                    )
+                }
+                is ReaderViewModel.Dialog.Translate -> {
+                    MangaTranslateDialog(
+                        controller = pageTranslation,
+                        prefs = graph.translationPreferences,
+                        page = state.currentChapter?.pages?.getOrNull(state.currentPage - 1),
+                        mode = when (ReadingMode.fromPreference(viewModel.getMangaReadingMode())) {
+                            ReadingMode.RIGHT_TO_LEFT -> TranslationReadingMode.MANGA
+                            ReadingMode.WEBTOON, ReadingMode.CONTINUOUS_VERTICAL -> TranslationReadingMode.WEBTOON
+                            else -> TranslationReadingMode.COMIC
+                        },
+                        onDismiss = onDismissRequest,
                     )
                 }
                 is ReaderViewModel.Dialog.OrientationModeSelect -> {
@@ -740,6 +787,7 @@ class ReaderActivity : BaseActivity() {
         val showSlider by readerPreferences.showPageSlider.collectAsState()
         val showChapterButtons by readerPreferences.showChapterButtons.collectAsState()
         val buttonIds by readerPreferences.minimalButtons.collectAsState()
+        val barButtons = ReaderBarButtons.parse(readerPreferences.barButtons.collectAsState().value)
         val sliderSide by readerPreferences.minimalSliderSide.collectAsState()
         val sliderPlacement by readerPreferences.minimalSliderPlacement.collectAsState()
         val buttonsSide by readerPreferences.minimalButtonsSide.collectAsState()
@@ -788,6 +836,21 @@ class ReaderActivity : BaseActivity() {
                 enabled = state.currentChapter != null,
                 onClick = { runMinimalAction(action, state.bookmarked) },
             )
+        }.let { chosen ->
+            // Translate is fixed under Settings, not one of the chosen buttons, so saved lists get it as they are.
+            // It follows the Regular bar's list: gone from here too once it is removed there.
+            if (ReaderBarButton.TRANSLATE !in barButtons) return@let chosen
+            val translated = pageTranslation.state.enabled
+            listOf(
+                MinimalExtraButton(
+                    icon = MaterialSymbols.Rounded.Translate,
+                    description = stringResource(MR.strings.translation_manga_translate_page),
+                    highlighted = translated,
+                    enabled = state.currentChapter != null,
+                    onClick = viewModel::openTranslateDialog,
+                    tip = translateTip(state.menuVisible),
+                ),
+            ) + chosen
         }
         val chapterTitle = state.currentChapter?.chapter?.let { chapter ->
             val number = if (chapter.isRecognizedNumber) "Ch. ${formatChapterNumber(chapter.chapterNumber)} · " else ""
@@ -824,6 +887,22 @@ class ReaderActivity : BaseActivity() {
             onShortcut = ::runShortcut,
             onEditShortcuts = { viewModel.openSettingsDialog(READER_INTERFACE_PAGE) },
         )
+    }
+
+    /** The one-time Translate tip while the bars show, or null once it was seen. */
+    @Composable
+    private fun translateTip(barsVisible: Boolean): (@Composable () -> Unit)? {
+        val seen by readerPreferences.barTipSeen.collectAsState()
+        if (seen || !barsVisible) return null
+        return {
+            ReaderBarTip(
+                onCustomise = {
+                    readerPreferences.barTipSeen.set(true)
+                    viewModel.openSettingsDialog(READER_INTERFACE_PAGE)
+                },
+                onDismiss = { readerPreferences.barTipSeen.set(true) },
+            )
+        }
     }
 
     /** Runs a button under Settings of the Minimal style. */
@@ -913,6 +992,7 @@ class ReaderActivity : BaseActivity() {
         val autoScrolling by autoScroll.running.collectAsState()
         val viewer by viewerFlow.collectAsState()
         val timeLeft = pace?.let { timeLeftLabel(it, state.totalPages - state.currentPage + 1) }
+        val barButtons = ReaderBarButtons.parse(readerPreferences.barButtons.collectAsState().value)
 
         ReaderAppBars(
             visible = state.menuVisible,
@@ -926,7 +1006,11 @@ class ReaderActivity : BaseActivity() {
             onOpenInWebView = ::openChapterInWebView.takeIf { isHttpSource },
             onOpenInBrowser = ::openChapterInBrowser.takeIf { isHttpSource },
             onShare = ::shareChapter.takeIf { isHttpSource },
-            extraActions = readerExtrasActions(extrasViewModel, state),
+            extraActions = readerExtrasActions(extrasViewModel, state) + AppBar.OverflowAction(
+                title = stringResource(MR.strings.translation_manga_translate_page),
+                icon = MaterialSymbols.Rounded.Translate,
+                onClick = viewModel::openTranslateDialog,
+            ),
 
             chapterNavigatorType = if (!verticalNavigator) {
                 if (readingMode == ReadingMode.RIGHT_TO_LEFT) {
@@ -956,6 +1040,10 @@ class ReaderActivity : BaseActivity() {
                 isScrollingThroughPages = false
             },
 
+            barButtons = barButtons,
+            translated = pageTranslation.state.enabled,
+            onClickTranslate = viewModel::openTranslateDialog,
+            translateTip = translateTip(state.menuVisible) ?: {},
             readingMode = ReadingMode.fromPreference(
                 viewModel.getMangaReadingMode(resolveDefault = false),
             ),

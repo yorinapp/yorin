@@ -51,4 +51,18 @@ interface MediaRepository {
     suspend fun getMappings(provider: String, catalogId: String): List<MediaMapping>
 
     suspend fun upsertMapping(mapping: MediaMapping)
+
+    /**
+     * Pin times of the pinned library titles, by media id (`contracts/fixtures/library/README.md`). Sort with
+     * `LibraryPins.pinnedFirst` after the active sort.
+     */
+    suspend fun getPins(): Map<Long, Long> = emptyMap()
+
+    fun getPinsAsFlow(): Flow<Map<Long, Long>> = throw UnsupportedOperationException()
+
+    /**
+     * Pins [ids] at [pinnedAt] (ms, the sync clock) or unpins them ([pinnedAt] 0). Titles not in the library are
+     * never pinned.
+     */
+    suspend fun setPinned(ids: List<Long>, pinnedAt: Long): Unit = throw UnsupportedOperationException()
 }

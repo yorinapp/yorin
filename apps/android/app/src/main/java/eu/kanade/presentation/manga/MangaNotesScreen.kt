@@ -22,10 +22,12 @@ fun MangaNotesScreen(
     Scaffold(
         topBar = { topBarScrollBehavior ->
             AppBar(
+                startTitle = true,
                 titleContent = {
                     AppBarTitle(
                         title = stringResource(MR.strings.action_edit_notes),
                         subtitle = state.manga.title,
+                        centered = false,
                     )
                 },
                 navigateUp = navigateUp,

@@ -49,6 +49,8 @@ sealed interface LocalChange {
         val externalIds: Map<String, String>,
         /** Novels: the row's `novel_kind` (`web`, `light`, `book`), used only when the novel is created. */
         val novelKind: String? = null,
+        /** The pin to set (ms, 0 unpins); null keeps this device's (`LibraryFields.pinnedAt`). */
+        val pinnedAt: Long? = null,
     ) : LocalChange
 
     /** [readAt]: another device's last read time (ms) for the history; never moves a later local time back. */
@@ -72,9 +74,24 @@ sealed interface LocalChange {
         val seenAt: Long? = null,
     ) : LocalChange
 
-    data class CreateCategory(val owner: Keys.Owner, val name: String, val order: Long?) : LocalChange
+    /**
+     * [section]: media categories only, `anime`, `movies` or `""` (shared); null keeps this device's
+     * (`LibraryFields.sectionChange`).
+     */
+    data class CreateCategory(
+        val owner: Keys.Owner,
+        val name: String,
+        val order: Long?,
+        val section: String? = null,
+    ) : LocalChange
 
-    data class UpdateCategory(val owner: Keys.Owner, val id: Long, val name: String, val order: Long?) : LocalChange
+    data class UpdateCategory(
+        val owner: Keys.Owner,
+        val id: Long,
+        val name: String,
+        val order: Long?,
+        val section: String? = null,
+    ) : LocalChange
 
     data class DeleteCategory(val owner: Keys.Owner, val id: Long) : LocalChange
 }

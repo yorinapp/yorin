@@ -16,6 +16,8 @@ let package = Package(
         .library(name: "NovelCore", targets: ["NovelCore"]),
         .library(name: "NovelRuntime", targets: ["NovelRuntime"]),
         .library(name: "YorinAccount", targets: ["YorinAccount"]),
+        .library(name: "TranslationCore", targets: ["TranslationCore"]),
+        .library(name: "TranslationRuntime", targets: ["TranslationRuntime"]),
     ],
     dependencies: [
         .package(url: "https://github.com/scinfu/SwiftSoup.git", from: "2.14.3"),
@@ -72,6 +74,16 @@ let package = Package(
         // ranking, episode mapping, AniSkip and OpenSubtitles. Foundation only. Tests read the shared fixtures in
         // contracts/fixtures (monorepo root).
         .target(name: "MediaCore"),
+
+        // Translation engine, pure part: segments and placeholders, subtitle files, batches, the LLM prompt and
+        // reply, Google free and provider requests, cache keys, book and manga layout. Foundation and CryptoKit
+        // only. Contract and tests: contracts/fixtures/translation (docs/translation-engine.md).
+        .target(name: "TranslationCore"),
+
+        // Translation engine, the parts that talk to a network: the Online (Google free), My AI key (OpenAI-style,
+        // Anthropic, Gemini, DeepL) and on-device backend protocol, the translator (batches, retry once, cache) and the
+        // disk cache. Keys are passed in; nothing here stores or logs one.
+        .target(name: "TranslationRuntime", dependencies: ["TranslationCore"]),
 
         // Media (anime) sources: one JavaScriptCore context per source running the extension repo's
         // media prelude (docs/MEDIA-HOST.md there), the `__mediaHost` bridge, and the media repo client.
@@ -135,6 +147,8 @@ let package = Package(
             dependencies: ["NovelRuntime", "NovelCore", "MangaData", "SourceRuntime", "TestSupport"]
         ),
         .testTarget(name: "MangaSyncTests", dependencies: ["MangaSync", "MangaData"]),
+        .testTarget(name: "TranslationCoreTests", dependencies: ["TranslationCore"]),
+        .testTarget(name: "TranslationRuntimeTests", dependencies: ["TranslationRuntime", "TranslationCore"]),
         .testTarget(
             name: "YorinAccountTests",
             dependencies: [

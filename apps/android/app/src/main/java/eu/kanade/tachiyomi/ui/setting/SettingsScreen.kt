@@ -24,6 +24,7 @@ import eu.kanade.presentation.more.settings.screen.SettingsReaderScreen
 import eu.kanade.presentation.more.settings.screen.SettingsSearchScreen
 import eu.kanade.presentation.more.settings.screen.SettingsSecurityScreen
 import eu.kanade.presentation.more.settings.screen.SettingsTrackingScreen
+import eu.kanade.presentation.more.settings.screen.SettingsTranslationScreen
 import eu.kanade.presentation.more.settings.screen.SettingsWatchingScreen
 import eu.kanade.presentation.more.settings.screen.about.AboutScreen
 import eu.kanade.presentation.util.DefaultNavigatorScreenTransition
@@ -86,6 +87,7 @@ class SettingsScreen(
         Destination.Library.id -> SettingsLibraryScreen
         Destination.Reader.id -> SettingsReaderScreen
         Destination.Watching.id -> SettingsWatchingScreen
+        Destination.Translation.id -> SettingsTranslationScreen
         Destination.Media.id -> SettingsMediaScreen
         Destination.Downloads.id -> SettingsDownloadScreen
         Destination.Browse.id -> SettingsBrowseScreen
@@ -109,5 +111,6 @@ class SettingsScreen(
         data object Search : Destination(10)
         data object Watching : Destination(11)
         data object Media : Destination(12)
+        data object Translation : Destination(13)
     }
 }

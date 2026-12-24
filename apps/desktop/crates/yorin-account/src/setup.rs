@@ -466,8 +466,8 @@ pub fn fingerprint(kind: &str, data: &Value) -> String {
         .join("|")
 }
 
-/// Whether a state field `local` has differs from `cloud`'s. A field this device doesn't know (the desktop has no
-/// pinned or hidden sources) is the cloud's to keep.
+/// Whether a state field `local` has differs from `cloud`'s. A field this device leaves out (the desktop's `pinned`
+/// and `hidden` for a source it never chose for) is the cloud's to keep.
 pub fn differs(kind: &str, local: &Value, cloud: &Value) -> bool {
     state_fields(kind)
         .iter()

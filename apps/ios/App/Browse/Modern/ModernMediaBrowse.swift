@@ -147,13 +147,14 @@ struct ModernAnimeBrowseView: View {
         store.layout(for: .anime)
     }
 
+    /// The installed anime sources not hidden from Browse.
     private var sources: [MediaHub.SourceSummary] {
-        app.media.sources(for: .anime)
+        app.media.sources(for: .anime).filter { !preferences.hiddenSources.contains(String($0.id)) }
     }
 
     /// CloudStream extensions on a Yorin Server whose types include anime, listed as anime sources.
     private var cloudStreamTiles: [SourceTileItem] {
-        ModernMediaSources.cloudStreamTiles(app, pinned: layout.pinned)
+        ModernMediaSources.cloudStreamTiles(app, pinned: preferences.pinnedSources)
     }
 
     /// A source tile opens its browse page; an add-on tile (its key is not a number) opens the add-on's.
@@ -250,11 +251,12 @@ struct ModernAnimeBrowseView: View {
                     title: "Your sources",
                     sources: ModernMediaSources.quick(
                         sources.map(ModernMediaSources.tile) + cloudStreamTiles,
-                        pinned: layout.pinned
+                        pinned: preferences.pinnedSources,
+                        hidden: preferences.hiddenSources
                     ),
                     open: openSource,
                     manage: { showingExtensions = true },
-                    itemMenu: { ModernMediaSources.pinMenu($0, mode: .anime) }
+                    itemMenu: { ModernMediaSources.pinMenu($0, preferences: preferences) }
                 )
             }
         case BrowseSection.allSources:
@@ -263,10 +265,13 @@ struct ModernAnimeBrowseView: View {
             if !sources.isEmpty || !cloudStreamTiles.isEmpty {
                 SourcesGridSection(
                     title: "All sources",
-                    sources: sources.map { ModernMediaSources.tile($0, pinned: layout.pinned) }
-                        + ModernMediaSources.cloudStreamTiles(app, pinned: layout.pinned),
+                    sources: ModernMediaSources.visible(
+                        sources.map { ModernMediaSources.tile($0, pinned: preferences.pinnedSources) }
+                            + cloudStreamTiles,
+                        hidden: preferences.hiddenSources
+                    ),
                     open: openSource,
-                    itemMenu: { ModernMediaSources.pinMenu($0, mode: .anime) }
+                    itemMenu: { ModernMediaSources.pinMenu($0, preferences: preferences) }
                 )
             }
         case BrowseSection.schedule:
@@ -426,14 +431,15 @@ struct ModernContinueWatching: View {
     }
 }
 
-/// Media sources and add-ons as Modern tiles, with Modern's own pins (stored in the mode's layout).
+/// Media sources and add-ons as Modern tiles. Pins and hidden ones are the shared `AppPreferences` sets, as in
+/// Traditional Browse and on every other kind.
 @MainActor
 enum ModernMediaSources {
     static func tile(_ source: MediaHub.SourceSummary) -> SourceTileItem {
         tile(source, pinned: [])
     }
 
-    static func tile(_ source: MediaHub.SourceSummary, pinned: [String]) -> SourceTileItem {
+    static func tile(_ source: MediaHub.SourceSummary, pinned: Set<String>) -> SourceTileItem {
         SourceTileItem(
             id: String(source.id),
             name: source.name,
@@ -445,7 +451,7 @@ enum ModernMediaSources {
         )
     }
 
-    static func tile(_ addon: InstalledStremioAddon, pinned: [String], icon: String? = nil) -> SourceTileItem {
+    static func tile(_ addon: InstalledStremioAddon, pinned: Set<String>, icon: String? = nil) -> SourceTileItem {
         SourceTileItem(
             id: addon.key,
             name: addon.name,
@@ -457,29 +463,37 @@ enum ModernMediaSources {
 
     /// The anime CloudStream extensions as source tiles (a mixed extension is here and in Movies & TV).
     @MainActor
-    static func cloudStreamTiles(_ app: AppModel, pinned: [String]) -> [SourceTileItem] {
+    static func cloudStreamTiles(_ app: AppModel, pinned: Set<String>) -> [SourceTileItem] {
         app.media.stremio.addons.filter { app.yorinServer.modes(forAddon: $0.key).anime }.map {
             tile($0, pinned: pinned, icon: app.yorinServer.iconURL(forAddon: $0.key))
         }
     }
 
-    /// Pinned first in pin order, then the rest as they are.
-    static func quick(_ tiles: [SourceTileItem], pinned: [String]) -> [SourceTileItem] {
-        let pinnedTiles = pinned.compactMap { id in tiles.first { $0.id == id } }
+    /// Hidden ones left out, then pinned first, each part in the order given.
+    static func quick(_ tiles: [SourceTileItem], pinned: Set<String>, hidden: Set<String> = []) -> [SourceTileItem] {
+        let shown = visible(tiles, hidden: hidden)
+        let pinnedTiles = shown.filter { pinned.contains($0.id) }
             .map { tile in
                 var tile = tile
                 tile.pinned = true
                 return tile
             }
-        return pinnedTiles + tiles.filter { !pinned.contains($0.id) }
+        return pinnedTiles + shown.filter { !pinned.contains($0.id) }
+    }
+
+    /// The tiles not hidden from Browse.
+    static func visible(_ tiles: [SourceTileItem], hidden: Set<String>) -> [SourceTileItem] {
+        tiles.filter { !hidden.contains($0.id) }
     }
 
     @ViewBuilder
-    static func pinMenu(_ tile: SourceTileItem, mode: MediaMode) -> some View {
-        let store = BrowseStyleStore.shared
-        let pinned = store.layout(for: mode).pinned.contains(tile.id)
+    static func pinMenu(_ tile: SourceTileItem, preferences: AppPreferences) -> some View {
+        let pinned = preferences.pinnedSources.contains(tile.id)
         Button(pinned ? "Unpin" : "Pin", systemImage: pinned ? "pin.slash" : "pin") {
-            store.update(mode) { $0.pinned = BrowseLayoutLogic.togglePin(tile.id, in: $0.pinned) }
+            preferences.togglePinned(key: tile.id)
+        }
+        Button("Hide from Browse", systemImage: "eye.slash") {
+            preferences.setHidden(true, key: tile.id)
         }
     }
 }

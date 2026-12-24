@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -66,6 +65,7 @@ import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.CheckboxItem
+import tachiyomi.presentation.core.components.FilterPill
 import tachiyomi.presentation.core.components.HeadingItem
 import tachiyomi.presentation.core.components.IosSwitch
 import tachiyomi.presentation.core.components.SegmentedPicker
@@ -324,7 +324,7 @@ fun LibraryExtrasSettings(preferences: LibraryExtrasPreferences, onDismissReques
     CheckboxItem(label = stringResource(MR.strings.library_tracker_badges), pref = preferences.trackerBadges)
     SettingsChipRow(MR.strings.library_stalled_after) {
         LibraryExtrasPreferences.STALLED_CHOICES.forEach { days ->
-            FilterChip(
+            FilterPill(
                 selected = stalledDays == days,
                 onClick = { preferences.stalledDays.set(days) },
                 label = {

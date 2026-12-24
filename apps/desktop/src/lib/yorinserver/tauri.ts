@@ -26,6 +26,7 @@ export const tauriYorinServerApi: YorinServerApi = {
   removeRepo: (family, url) => cast<void>(commands.yorinServerRemoveRepo(family, url)),
   extension: (action, family, repoUrl, id) =>
     cast<void>(commands.yorinServerExtension(action, family, repoUrl, id)),
+  setOtherTitles: async (names, on) => void (await commands.yorinServerSetOtherTitles(names, on)),
   repoSummary: () => cast<RepoSummary>(commands.yorinServerRepoSummary()),
   onChange: (fn) => listen<ServerView>('yorin-server-changed', (e) => fn(e.payload)),
 };

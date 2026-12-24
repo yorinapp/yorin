@@ -16,10 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,13 +34,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.components.DropdownMenuItem
 import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
 import mihon.feature.media.cloudstream.CloudStreamExtension
@@ -55,11 +56,13 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.MoreVert
 import mihon.icons.materialsymbols.rounded.Settings
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.IosColors
 import tachiyomi.presentation.core.theme.groupedRow
+import tachiyomi.core.common.i18n.stringResource as contextString
 
 /**
  * A CloudStream repository's page (`docs/design/cloudstream-companion/cs-AndroidRepo`): installed and available
@@ -71,7 +74,8 @@ class CloudStreamRepoScreen(private val url: String) : Screen() {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
-        val companion = LocalContext.current.appGraph.cloudStreamCompanion
+        val context = LocalContext.current
+        val companion = context.appGraph.cloudStreamCompanion
         val scope = rememberCoroutineScope()
         val state by companion.state.collectAsStateWithLifecycle()
         val repo = state.repos.firstOrNull { it.url == url }
@@ -92,7 +96,7 @@ class CloudStreamRepoScreen(private val url: String) : Screen() {
                             IconButton(onClick = { menu = true }) {
                                 Icon(MaterialSymbols.Rounded.MoreVert, contentDescription = null)
                             }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenu(expanded = menu, offset = DpOffset.Zero, onDismissRequest = { menu = false }) {
                                 if (repo?.updates?.isNotEmpty() == true && ready) {
                                     DropdownMenuItem(
                                         text = { Text(stringResource(MR.strings.ext_update_all)) },
@@ -104,6 +108,7 @@ class CloudStreamRepoScreen(private val url: String) : Screen() {
                                 }
                                 DropdownMenuItem(
                                     text = { Text(stringResource(MR.strings.repo_remove), color = IosColors.Red) },
+                                    isDestructive = true,
                                     onClick = {
                                         menu = false
                                         removing = true
@@ -229,13 +234,22 @@ class CloudStreamRepoScreen(private val url: String) : Screen() {
 
         uninstalling?.let { extension ->
             AlertDialog(
+                isDestructive = true,
                 onDismissRequest = { uninstalling = null },
                 title = { Text(stringResource(MR.strings.cs_remove_extension)) },
                 text = { Text(extension.name) },
                 confirmButton = {
                     TextButton(onClick = {
                         uninstalling = null
-                        scope.launch { companion.uninstall(url, extension.internalName) }
+                        scope.launch {
+                            companion.uninstall(url, extension.internalName)
+                            val failed = companion.state.value.steps[stepKey(url, extension.internalName)]
+                            if (failed is ExtensionStep.Failed) {
+                                context.toast(
+                                    context.contextString(MR.strings.cs_remove_failed, extension.name, failed.message),
+                                )
+                            }
+                        }
                     }) { Text(stringResource(MR.strings.cs_remove_extension), color = IosColors.Red) }
                 },
                 dismissButton = {
@@ -245,6 +259,7 @@ class CloudStreamRepoScreen(private val url: String) : Screen() {
         }
         if (removing) {
             AlertDialog(
+                isDestructive = true,
                 onDismissRequest = { removing = false },
                 title = { Text(stringResource(MR.strings.repo_remove_title, repo?.name ?: url)) },
                 text = { Text(stringResource(MR.strings.cs_remove_message)) },
@@ -375,9 +390,10 @@ private fun ExtensionRow(
                 }
             }
         }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        DropdownMenu(expanded = menu, offset = DpOffset.Zero, onDismissRequest = { menu = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(MR.strings.cs_remove_extension), color = IosColors.Red) },
+                isDestructive = true,
                 onClick = {
                     menu = false
                     onRemove?.invoke()

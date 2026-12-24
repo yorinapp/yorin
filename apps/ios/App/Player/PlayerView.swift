@@ -80,6 +80,7 @@ struct PlayerView: View {
         }
         .background { PlayerKeyboardShortcuts(model: model, volume: keyVolume) }
         .background { VolumeHost(volume: keyVolume).frame(width: 1, height: 1).opacity(0.01) }
+        .appleTranslationHost()
         .environment(\.colorScheme, .dark)
         .onAppear(perform: appear)
         .onDisappear(perform: disappear)

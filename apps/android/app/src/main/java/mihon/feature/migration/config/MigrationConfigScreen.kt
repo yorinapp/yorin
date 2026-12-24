@@ -9,13 +9,13 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -74,6 +74,9 @@ import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.LoadingScreen
+import tachiyomi.presentation.core.theme.IosDefaults
+import tachiyomi.presentation.core.theme.card
+import tachiyomi.presentation.core.theme.separator
 import tachiyomi.presentation.core.util.shouldExpandFAB
 
 class MigrationConfigScreen(private val mangaIds: Collection<Long>) : Screen() {
@@ -126,6 +129,14 @@ class MigrationConfigScreen(private val mangaIds: Collection<Long>) : Screen() {
                         AppBarActions(
                             listOf(
                                 AppBar.Action(
+                                    title = stringResource(MR.strings.migrationConfigScreen_continueButtonText),
+                                    icon = MaterialSymbols.AutoMirroredRounded.ArrowForward,
+                                    onClick = {
+                                        viewModel.saveSources()
+                                        continueMigration(openSheet = true, extraSearchQuery = null)
+                                    },
+                                ),
+                                AppBar.Action(
                                     title = stringResource(MR.strings.migrationConfigScreen_selectAllLabel),
                                     icon = MaterialSymbols.Rounded.SelectAll,
                                     onClick = { viewModel.toggleSelection(Model.SelectionConfig.All) },
@@ -148,19 +159,6 @@ class MigrationConfigScreen(private val mangaIds: Collection<Long>) : Screen() {
                             ),
                         )
                     },
-                )
-            },
-            floatingActionButton = {
-                SmallExtendedFloatingActionButton(
-                    text = { Text(text = stringResource(MR.strings.migrationConfigScreen_continueButtonText)) },
-                    icon = {
-                        Icon(imageVector = MaterialSymbols.AutoMirroredRounded.ArrowForward, contentDescription = null)
-                    },
-                    onClick = {
-                        viewModel.saveSources()
-                        continueMigration(openSheet = true, extraSearchQuery = null)
-                    },
-                    expanded = lazyListState.shouldExpandFAB(),
                 )
             },
         ) { contentPadding ->
@@ -239,8 +237,8 @@ class MigrationConfigScreen(private val mangaIds: Collection<Long>) : Screen() {
         onClick: () -> Unit,
     ) {
         val shape = remember(firstItem, lastItem) {
-            val top = if (firstItem) 12.dp else 0.dp
-            val bottom = if (lastItem) 12.dp else 0.dp
+            val top = if (firstItem) IosDefaults.SectionRadius else 0.dp
+            val bottom = if (lastItem) IosDefaults.SectionRadius else 0.dp
             RoundedCornerShape(top, top, bottom, bottom)
         }
 
@@ -249,8 +247,9 @@ class MigrationConfigScreen(private val mangaIds: Collection<Long>) : Screen() {
             key = key(source),
             enabled = dragEnabled,
         ) { _ ->
-            ElevatedCard(
+            Card(
                 shape = shape,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.card),
                 modifier = Modifier
                     .padding(horizontal = MaterialTheme.padding.medium)
                     .animateItem(),
@@ -266,7 +265,11 @@ class MigrationConfigScreen(private val mangaIds: Collection<Long>) : Screen() {
         }
 
         if (!lastItem) {
-            HorizontalDivider(modifier = Modifier.padding(horizontal = MaterialTheme.padding.medium))
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = MaterialTheme.padding.medium),
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.separator,
+            )
         }
     }
 

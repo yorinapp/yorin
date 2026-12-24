@@ -109,6 +109,10 @@ fun LibraryContent(
                     searchQuery = searchQuery,
                     collapsed = collapsedSections,
                     onToggleSection = onToggleSection,
+                    onClickSort = { category ->
+                        onChangeCurrentPage(categories.indexOf(category).coerceAtLeast(0))
+                        onClickSort()
+                    },
                     onGlobalSearchClicked = onGlobalSearchClicked,
                     getItemsForCategory = getItemsForCategory,
                     onClickManga = onClickItem,
@@ -135,16 +139,25 @@ fun LibraryContent(
                 }
                 showTabs -> {
                     {
-                        LibraryTabs(
-                            categories = categories,
-                            pagerState = pagerState,
-                            getItemCountForCategory = getItemCountForCategory,
-                            onTabItemClick = {
-                                scope.launch {
-                                    pagerState.animateScrollToPage(it)
-                                }
-                            },
-                        )
+                        Column {
+                            LibraryTabs(
+                                categories = categories,
+                                pagerState = pagerState,
+                                getItemCountForCategory = getItemCountForCategory,
+                                onTabItemClick = {
+                                    scope.launch {
+                                        pagerState.animateScrollToPage(it)
+                                    }
+                                },
+                            )
+                            // iOS puts the category's name, count and sort under its pills.
+                            val category = categories[CategoryPaging.clamp(pagerState.currentPage, categories.size)]
+                            LibraryTitleHeader(
+                                category = category,
+                                count = getItemsForCategory(category).size,
+                                onClickSort = onClickSort,
+                            )
+                        }
                     }
                 }
                 else -> null

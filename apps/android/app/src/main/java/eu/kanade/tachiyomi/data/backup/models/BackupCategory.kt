@@ -11,6 +11,11 @@ class BackupCategory(
     @ProtoNumber(3) var id: Long = 0,
     // @ProtoNumber(3) val updateInterval: Int = 0, 1.x value not used in 0.x
     @ProtoNumber(100) var flags: Long = 0,
+    /**
+     * Yorin's (7700): the library a media category belongs to, `anime` or `movies`; null = shared. Set only on
+     * media categories (top-level 502); manga and novel categories never carry it.
+     */
+    @ProtoNumber(MediaBackupFields.CATEGORY_SECTION) var section: String? = null,
 )
 
 val backupCategoryMapper = { category: Category ->

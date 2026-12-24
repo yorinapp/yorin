@@ -39,6 +39,7 @@ struct ReleaseNotes: Identifiable, Equatable {
     /// Newest first.
     static var all: [ReleaseNotes] {
         [
+            translation2026,
             lazyExtensions2026,
             fasterInstalls2026,
             engineStable2026,
@@ -1293,6 +1294,49 @@ extension ReleaseNotes {
                     color: .green,
                     title: "Play means Play",
                     detail: "A paused video shows Play, not a loading spinner, and never starts by itself."
+                ),
+            ]
+        )
+    }
+}
+
+extension ReleaseNotes {
+    /// 0.23.0: translation of subtitles, books and manga, Pin to top, Recently added, Update errors.
+    private static var translation2026: ReleaseNotes {
+        ReleaseNotes(
+            id: "2026-12-translation",
+            version: "0.23.0",
+            title: "Translation",
+            date: DateComponents(year: 2026, month: 12),
+            highlights: [
+                Highlight(
+                    systemImage: "character.bubble.fill",
+                    color: .blue,
+                    title: "Translation",
+                    detail: "Translate subtitles in the player, chapters in the book reader, and manga and comic "
+                        + "pages in the reader, lettered right into the balloons."
+                ),
+                Highlight(
+                    systemImage: "globe",
+                    color: .purple,
+                    title: "Online, On device or your AI key",
+                    detail: "Pick how to translate in Settings › Translation. On device downloads an AI model, from "
+                        + "fast to best quality, and you can delete it again. My AI key uses your own OpenAI, "
+                        + "Claude, Gemini, DeepL or compatible key. Serbian (Latin) is a target."
+                ),
+                Highlight(
+                    systemImage: "slider.horizontal.3",
+                    color: .orange,
+                    title: "Reader bottom bar",
+                    detail: "A Translate button, button names always shown, and a choice of buttons in Reader "
+                        + "settings › Interface."
+                ),
+                Highlight(
+                    systemImage: "pin.fill",
+                    color: .green,
+                    title: "Library",
+                    detail: "Pin to top, an optional Recently added row on Recents, an Update errors screen with "
+                        + "Retry, categories for each mode, and Pin and Hide for sources in Browse."
                 ),
             ]
         )

@@ -17,6 +17,7 @@ class NovelLibraryLogicTest {
         progress: Double = 0.0,
         lastRead: Long = 0,
         categories: List<Long> = emptyList(),
+        pinnedAt: Long = 0,
     ) = LibraryNovel(
         novel = Novel.create(1, title, title, kind).let {
             // A book is an entry with a file; the kind tag alone makes none
@@ -30,6 +31,7 @@ class NovelLibraryLogicTest {
         categoryIds = categories,
         newChapters = 0,
         progress = progress,
+        pinnedAt = pinnedAt,
     )
 
     private val items = listOf(
@@ -78,5 +80,16 @@ class NovelLibraryLogicTest {
             },
         ) shouldBe
             NovelLibraryLogic.Badge.Chapters(3, 9)
+    }
+
+    @Test
+    fun `pinned novels come first in every sort, the latest pin on top`() {
+        val pinned = items + item("Delta", pinnedAt = 100) + item("Zeta", pinnedAt = 200)
+        NovelLibraryLogic.sort(pinned, NovelLibrarySort.TITLE, false).map { it.novel.title } shouldBe
+            listOf("Zeta", "Delta", "alpha", "Beta", "Gamma")
+        NovelLibraryLogic.sort(pinned, NovelLibrarySort.TITLE, true).map { it.novel.title } shouldBe
+            listOf("Zeta", "Delta", "Gamma", "Beta", "alpha")
+        NovelLibraryLogic.sort(pinned, NovelLibrarySort.UNREAD, false).map { it.novel.title }.take(2) shouldBe
+            listOf("Zeta", "Delta")
     }
 }

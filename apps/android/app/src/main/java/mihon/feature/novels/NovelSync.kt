@@ -7,6 +7,10 @@ import kotlinx.coroutines.CancellationException
 import mihon.feature.novels.runtime.NovelItem
 import mihon.feature.novels.runtime.NovelSourceManager
 import mihon.feature.novels.runtime.PluginChapter
+import mihon.feature.updateerrors.UpdateError
+import mihon.feature.updateerrors.UpdateErrorKind
+import mihon.feature.updateerrors.UpdateErrorReason
+import mihon.feature.updateerrors.UpdateErrorStore
 import shiori.domain.novel.model.Novel
 import shiori.domain.novel.model.NovelChapter
 import shiori.domain.novel.model.NovelDetails
@@ -25,6 +29,7 @@ class NovelSync(
     private val manager: NovelSourceManager,
     private val novels: NovelRepository,
     private val chapters: NovelChapterRepository,
+    private val errors: UpdateErrorStore,
 ) {
 
     /** The stored novel for a listing entry, inserted if new. */
@@ -62,30 +67,45 @@ class NovelSync(
     /** Checks every plugin novel for new chapters; one that fails is skipped. @return the new chapters. */
     suspend fun refreshLibrary(): Int = refreshLibraryByNovel().sumOf { it.second }
 
-    /** Checks [list] (books are skipped) for new chapters; one that fails is skipped. @return the new chapters. */
-    suspend fun refreshAll(list: List<Novel>): Int = list.filter { NovelIds.hasPlugin(it) }.sumOf { novel ->
-        try {
-            refresh(novel)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            0
-        }
+    /** Checks [list] (books are skipped) for new chapters; failures join the "Update errors". @return the new chapters. */
+    suspend fun refreshAll(list: List<Novel>): Int =
+        refreshLibraryByNovel(only = list.map { it.id }.toSet()).sumOf { it.second }
+
+    /**
+     * [refreshLibrary] per novel: those that got new chapters with how many. Books are skipped. The ones that fail
+     * are recorded for the "Update errors" screen: all of them replace the last run's, or only [only] on a retry.
+     */
+    suspend fun refreshLibraryByNovel(only: Set<Long>? = null): List<Pair<Novel, Int>> {
+        val fresh = mutableListOf<Pair<Novel, Int>>()
+        val failed = mutableListOf<UpdateError>()
+        if (only == null) errors.begin(UpdateErrorKind.NOVEL)
+        novels.getLibrary().filter { NovelIds.hasPlugin(it.novel) && (only == null || it.novel.id in only) }
+            .forEach { item ->
+                try {
+                    val added = refresh(item.novel)
+                    if (added > 0) fresh += item.novel to added
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failed += failure(item.novel, e)
+                }
+            }
+        errors.finish(UpdateErrorKind.NOVEL, failed, System.currentTimeMillis(), only)
+        return fresh
     }
 
-    /** [refreshLibrary] per novel: those that got new chapters with how many. Books are skipped. */
-    suspend fun refreshLibraryByNovel(): List<Pair<Novel, Int>> {
-        val fresh = mutableListOf<Pair<Novel, Int>>()
-        novels.getLibrary().filter { NovelIds.hasPlugin(it.novel) }.forEach { item ->
-            try {
-                val added = refresh(item.novel)
-                if (added > 0) fresh += item.novel to added
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-            }
-        }
-        return fresh
+    private suspend fun failure(novel: Novel, e: Exception): UpdateError {
+        val reason = UpdateErrorReason.of(e)
+        return UpdateError(
+            kind = UpdateErrorKind.NOVEL,
+            id = novel.id,
+            title = novel.title,
+            sourceId = novel.sourceId,
+            sourceName = runCatching { manager.plugin(novel.sourceId).description.name }.getOrDefault(""),
+            reason = reason,
+            message = e.message.takeIf { reason == UpdateErrorReason.OTHER },
+            coverUrl = novel.coverUrl,
+        )
     }
 
     companion object {

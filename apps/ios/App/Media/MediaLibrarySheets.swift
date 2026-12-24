@@ -1,3 +1,4 @@
+import MangaCore
 import MangaData
 import MediaCore
 import SwiftUI
@@ -6,12 +7,15 @@ import SwiftUI
 /// unless tapped). "New category" and "Edit categories" below. Changes apply when the sheet closes.
 struct MediaCategoriesSheet: View {
     let items: [MediaLibraryItem]
+    /// The library the titles are in: only its categories (and the shared ones) are offered, and a new one joins it.
+    var section: MediaCategorySection?
     let apply: ([Int64: MediaCategoryCheck]) -> Void
 
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
     @State private var categories: [MediaCategoryRecord] = []
+    @State private var allCategories: [MediaCategoryRecord] = []
     @State private var checks: [Int64: MediaCategoryCheck] = [:]
     @State private var changed = false
     @State private var creating = false
@@ -33,7 +37,7 @@ struct MediaCategoriesSheet: View {
                         Label("New category", systemImage: "plus")
                     }
                     NavigationLink {
-                        MediaCategoriesEditor()
+                        MediaCategoriesEditor(section: section)
                     } label: {
                         Label("Edit categories", systemImage: "pencil")
                     }
@@ -92,7 +96,8 @@ struct MediaCategoriesSheet: View {
     }
 
     private func reload() async {
-        categories = await (try? app.database.mediaCategories()) ?? []
+        allCategories = await (try? app.database.mediaCategories()) ?? []
+        categories = MediaCategorySections.shown(allCategories, in: section)
         let fresh = MediaCategorySelection.checks(categories: categories.compactMap(\.id), items: items)
         for (id, check) in fresh where checks[id] == nil {
             checks[id] = check
@@ -101,12 +106,12 @@ struct MediaCategoriesSheet: View {
 
     /// A new category starts checked; a name in use (ignoring case) is refused.
     private func create() {
-        guard let name = MediaCategoryNames.validated(newName, existing: categories) else {
+        guard let name = MediaCategoryNames.validated(newName, existing: allCategories) else {
             Haptics.play(.failure)
             return
         }
         Task {
-            if let id = try? await app.database.createMediaCategory(named: name).id {
+            if let id = try? await app.database.createMediaCategory(named: name, section: section).id {
                 checks[id] = .on
                 changed = true
             }
@@ -236,7 +241,7 @@ struct MediaLibraryDisplaySheet: View {
                 .onChange(of: groupSeasons) { MediaModeStore.shared.libraryChanged() }
             }
             NavigationLink {
-                MediaCategoriesEditor()
+                MediaCategoriesEditor(section: mode.categorySection)
             } label: {
                 Text("Edit categories").foregroundStyle(Color.accentColor)
             }
@@ -277,8 +282,12 @@ struct MediaLibraryDisplaySheet: View {
 
 /// Create, rename, reorder and delete media categories. Deleting a category leaves its titles in their others.
 struct MediaCategoriesEditor: View {
+    /// The library whose categories are listed (its own and the shared ones); nil lists all.
+    var section: MediaCategorySection?
+
     @Environment(AppModel.self) private var app
     @State private var categories: [MediaCategoryRecord] = []
+    @State private var allCategories: [MediaCategoryRecord] = []
     @State private var creating = false
     @State private var renaming: MediaCategoryRecord?
     @State private var name = ""
@@ -291,10 +300,27 @@ struct MediaCategoriesEditor: View {
                     name = category.name
                     renaming = category
                 } label: {
-                    Label(category.name, systemImage: "folder").foregroundStyle(Color.primary)
+                    HStack {
+                        Label(category.name, systemImage: "folder").foregroundStyle(Color.primary)
+                        Spacer()
+                        Text(MediaCategorySections.label(category.section))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 .tint(.primary)
-                .accessibilityHint("Renames the category")
+                .accessibilityValue(MediaCategorySections.label(category.section))
+                .accessibilityHint("Renames the category. More actions: show in Anime, Movies and TV, or both.")
+                .contextMenu {
+                    Picker("Show in", selection: Binding(
+                        get: { MediaCategorySection(raw: category.section) },
+                        set: { setSection($0, of: category) }
+                    )) {
+                        Text("Anime").tag(MediaCategorySection?.some(.anime))
+                        Text("Movies & TV").tag(MediaCategorySection?.some(.movies))
+                        Text("Both").tag(MediaCategorySection?.none)
+                    }
+                }
             }
             .onMove(perform: move)
             .onDelete(perform: delete)
@@ -339,11 +365,20 @@ struct MediaCategoriesEditor: View {
     }
 
     private func reload() async {
-        categories = await (try? app.database.mediaCategories()) ?? []
+        allCategories = await (try? app.database.mediaCategories()) ?? []
+        categories = MediaCategorySections.shown(allCategories, in: section)
+    }
+
+    private func setSection(_ new: MediaCategorySection?, of category: MediaCategoryRecord) {
+        guard let id = category.id else { return }
+        Task {
+            try? await app.database.setMediaCategorySection(id: id, new)
+            await changed()
+        }
     }
 
     private func save(_ category: MediaCategoryRecord?) {
-        guard let valid = MediaCategoryNames.validated(name, existing: categories, excluding: category?.id) else {
+        guard let valid = MediaCategoryNames.validated(name, existing: allCategories, excluding: category?.id) else {
             if !name.trimmingCharacters(in: .whitespaces).isEmpty {
                 refused = true
             }
@@ -353,15 +388,18 @@ struct MediaCategoriesEditor: View {
             if let id = category?.id {
                 try? await app.database.renameMediaCategory(id: id, to: valid)
             } else {
-                _ = try? await app.database.createMediaCategory(named: valid)
+                _ = try? await app.database.createMediaCategory(named: valid, section: section)
             }
             await changed()
         }
     }
 
     private func move(from source: IndexSet, to destination: Int) {
+        let shown = categories.compactMap(\.id)
         categories.move(fromOffsets: source, toOffset: destination)
-        let ids = categories.compactMap(\.id)
+        let ids = MediaCategorySections.mergedOrder(
+            all: allCategories.compactMap(\.id), shown: shown, reorderedShown: categories.compactMap(\.id)
+        )
         Task {
             try? await app.database.reorderMediaCategories(ids)
             await changed()

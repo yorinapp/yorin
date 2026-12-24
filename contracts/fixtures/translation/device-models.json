@@ -1,0 +1,54 @@
+{
+  "version": 3,
+  "about": "On-device AI models for translation (llama.cpp, GGUF). The app downloads the file from url on request, checks size and sha256, and stores it in app data (not cache). translation.deviceModel holds the id; \"\" = the system engine. Order is smallest first. minMemoryGB is the device's total RAM needed; smaller devices show the row as not supported. v3 (2026-12-23): dropped the 270M and 0.6B models (unusable for translation in tests, docs/translation-small-models.md); 4B models need 6 GB (about 2.9 GB resident at context 2048; iOS uses the increased-memory-limit entitlement).",
+  "models": [
+    {
+      "id": "gemma-3-1b",
+      "name": "Gemma 3 · 1B",
+      "blurb": "Fast but rough; short lines",
+      "url": "https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf",
+      "bytes": 806058240,
+      "sha256": "8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135",
+      "licence": "Gemma Terms of Use",
+      "minMemoryGB": 4,
+      "context": 4096,
+      "noThink": false
+    },
+    {
+      "id": "qwen3-1.7b",
+      "name": "Qwen 3 · 1.7B",
+      "blurb": "Fast but rough; better for Japanese, Chinese and Korean",
+      "url": "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf",
+      "bytes": 1107409472,
+      "sha256": "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897",
+      "licence": "Apache-2.0",
+      "minMemoryGB": 6,
+      "context": 4096,
+      "noThink": true
+    },
+    {
+      "id": "gemma-3-4b",
+      "name": "Gemma 3 · 4B",
+      "blurb": "Best offline quality, most languages",
+      "url": "https://huggingface.co/ggml-org/gemma-3-4b-it-GGUF/resolve/main/gemma-3-4b-it-Q4_K_M.gguf",
+      "bytes": 2489757856,
+      "sha256": "882e8d2db44dc554fb0ea5077cb7e4bc49e7342a1f0da57901c0802ea21a0863",
+      "licence": "Gemma Terms of Use",
+      "minMemoryGB": 6,
+      "context": 4096,
+      "noThink": false
+    },
+    {
+      "id": "qwen3-4b",
+      "name": "Qwen 3 · 4B",
+      "blurb": "Very good offline quality; strong for Japanese, Chinese and Korean",
+      "url": "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+      "bytes": 2497281120,
+      "sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+      "licence": "Apache-2.0",
+      "minMemoryGB": 6,
+      "context": 4096,
+      "noThink": false
+    }
+  ]
+}

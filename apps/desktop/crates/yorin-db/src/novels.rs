@@ -292,6 +292,8 @@ pub struct LibraryNovel {
     pub new_chapters: u32,
     /// 0..1 over the chapter list: read chapters plus the progress of the ones in progress.
     pub progress: f64,
+    /// When the novel was pinned to the top of the library (ms); 0 = not pinned (`library_pins`).
+    pub pinned_at: i64,
 }
 
 /// The library (`kinds` `None` = every kind), with chapter counts and progress, by title.
@@ -308,7 +310,8 @@ pub fn library(conn: &Connection, kinds: Option<&[NovelKind]>) -> Result<Vec<Lib
          COALESCE((SELECT GROUP_CONCAT(k.category_id) FROM novel_categories k WHERE k.novel_id = n._id), ''), \
          (SELECT COUNT(*) FROM novel_chapter c WHERE c.novel_id = n._id AND c.read = 0 AND c.date_fetch > 0 \
             AND c.date_fetch > MAX(n.date_added, COALESCE((SELECT MAX(h.last_read) FROM novel_history h \
-                JOIN novel_chapter x ON x._id = h.chapter_id WHERE x.novel_id = n._id), 0))) \
+                JOIN novel_chapter x ON x._id = h.chapter_id WHERE x.novel_id = n._id), 0))), \
+         n.pinned_at \
          FROM novel n WHERE n.favorite = 1"
     );
     let mut args: Vec<i64> = Vec::new();
@@ -344,6 +347,7 @@ pub fn library(conn: &Connection, kinds: Option<&[NovelKind]>) -> Result<Vec<Lib
                 latest_fetch: r.get(24)?,
                 category_ids: ids.split(',').filter_map(|c| c.parse().ok()).collect(),
                 new_chapters: r.get::<_, i64>(26)? as u32,
+                pinned_at: crate::library_pins::pinned_at(r.get(27)?),
                 progress: if total > 0 {
                     ((read_count as f64 + partial) / total as f64).min(1.0)
                 } else {

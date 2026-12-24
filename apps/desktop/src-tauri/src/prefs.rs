@@ -322,6 +322,13 @@ pub struct AccountPrefs {
     pub sync_setup: bool,
     /// The source languages Get more opens first (`langs` in setup sync); empty until the user changed them.
     pub source_languages: Vec<String>,
+    /// Sources pinned in Browse, of every kind (manga, media, novel), as decimal source IDs (`source` setup rows).
+    pub pinned_sources: Vec<String>,
+    /// Sources hidden from Browse, of every kind, as decimal source IDs.
+    pub hidden_sources: Vec<String>,
+    /// Sources whose pin or hidden state this computer set or took from the account. Only their rows carry `pinned`
+    /// and `hidden` (so an unpin here reaches the account); for the rest those fields stay the account's.
+    pub chosen_sources: Vec<String>,
 }
 
 impl Default for AccountPrefs {
@@ -333,6 +340,9 @@ impl Default for AccountPrefs {
             dismissed_now_playing: vec![],
             sync_setup: true,
             source_languages: vec![],
+            pinned_sources: vec![],
+            hidden_sources: vec![],
+            chosen_sources: vec![],
         }
     }
 }

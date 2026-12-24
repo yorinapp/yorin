@@ -16,6 +16,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde_json::{json, Map, Value};
 use yorin_db::{
+    library_pins,
     novels::NovelKind,
     rusqlite::{params, Connection, OptionalExtension},
 };
@@ -23,6 +24,7 @@ use yorin_db::{
 use crate::{
     book_sources,
     keys::{self, Owner},
+    library_fields,
     merge::{replaces, Row, Table},
     social::SharedItem,
     Result,
@@ -46,6 +48,12 @@ pub fn meta_get(conn: &Connection, key: &str) -> Result<Option<String>> {
 
 pub fn meta_i64(conn: &Connection, key: &str) -> Result<i64> {
     Ok(meta_get(conn, key)?.and_then(|v| v.parse().ok()).unwrap_or(0))
+}
+
+/// The sync clock in ms: this device's time plus the server offset from the last sync (0 when never signed in).
+/// Pins are stamped with it (`contracts/fixtures/library/README.md`).
+pub fn sync_clock_ms(conn: &Connection) -> Result<i64> {
+    Ok(crate::time::now_ms() + meta_i64(conn, META_OFFSET)?)
 }
 
 pub fn meta_set(conn: &Connection, key: &str, value: &str) -> Result<()> {
@@ -260,12 +268,16 @@ struct TitleRow {
     kind: Option<String>,
     /// Novels only: `novel.kind`.
     novel_kind: Option<NovelKind>,
+    /// `pinned_at` (ms, 0 = not pinned).
+    pinned: i64,
 }
 
 const MANGA_TITLE: &str =
-    "SELECT _id, source, url, title, thumbnail_url, favorite, COALESCE(date_added, 0) FROM mangas";
-const MEDIA_TITLE: &str = "SELECT _id, source_id, url, title, thumbnail_url, favorite, date_added, kind FROM media";
-const NOVEL_TITLE: &str = "SELECT _id, source_id, url, title, cover_url, favorite, date_added, kind FROM novel";
+    "SELECT _id, source, url, title, thumbnail_url, favorite, COALESCE(date_added, 0), 0, pinned_at FROM mangas";
+const MEDIA_TITLE: &str =
+    "SELECT _id, source_id, url, title, thumbnail_url, favorite, date_added, kind, pinned_at FROM media";
+const NOVEL_TITLE: &str =
+    "SELECT _id, source_id, url, title, cover_url, favorite, date_added, kind, pinned_at FROM novel";
 
 fn title_row(r: &yorin_db::rusqlite::Row, owner: Owner) -> yorin_db::rusqlite::Result<TitleRow> {
     Ok(TitleRow {
@@ -285,6 +297,7 @@ fn title_row(r: &yorin_db::rusqlite::Row, owner: Owner) -> yorin_db::rusqlite::R
             Owner::Novel => Some(NovelKind::from_db(r.get(7)?)),
             _ => None,
         },
+        pinned: r.get(8)?,
     })
 }
 
@@ -457,7 +470,7 @@ fn snapshot(conn: &Connection, mirror: &HashMap<Table, HashMap<String, MirrorRow
             Owner::Media => ("media_sync_changes", "media"),
             Owner::Novel => ("novel_sync_changes", "novel"),
         };
-        let lib_stamps = stamps(conn, changes, entity, &["favorite", "categories"])?;
+        let lib_stamps = stamps(conn, changes, entity, &["favorite", "categories", "pinned"])?;
         let cats = title_categories(conn, owner)?;
         let ids = external_ids(conn, owner)?;
         let titles = titles(conn, owner, &mirror[&Table::Library], &progress_titles)?;
@@ -485,6 +498,10 @@ fn snapshot(conn: &Connection, mirror: &HashMap<Table, HashMap<String, MirrorRow
                 json!(ids.get(&t.id).cloned().unwrap_or_default()),
             );
             data.insert("added_at".into(), json!(t.added));
+            data.insert(
+                library_fields::PINNED_AT.into(),
+                library_fields::pinned_at_value(t.pinned, t.favorite),
+            );
             if let Some(kind) = t.novel_kind {
                 data.insert("novel_kind".into(), json!(book_sources::sync_name(kind)));
             }
@@ -513,28 +530,34 @@ fn snapshot(conn: &Connection, mirror: &HashMap<Table, HashMap<String, MirrorRow
 
     let cat_sources = [
         (
-            "SELECT _id, name, sort, sync_uuid FROM categories WHERE _id != 0 ORDER BY sort, _id",
+            "SELECT _id, name, sort, sync_uuid, NULL FROM categories WHERE _id != 0 ORDER BY sort, _id",
             "sync_changes",
             "manga",
         ),
         (
-            "SELECT _id, name, sort, sync_uuid FROM media_category ORDER BY sort, _id",
+            "SELECT _id, name, sort, sync_uuid, section FROM media_category ORDER BY sort, _id",
             "media_sync_changes",
             "media",
         ),
         (
-            "SELECT _id, name, sort, sync_uuid FROM novel_category ORDER BY sort, _id",
+            "SELECT _id, name, sort, sync_uuid, NULL FROM novel_category ORDER BY sort, _id",
             "novel_sync_changes",
             "novel",
         ),
     ];
     for (sql, changes, kind) in cat_sources {
-        let st = stamps(conn, changes, "category", &["name", "order"])?;
+        let media = kind == "media";
+        let fields: &[&str] = if media {
+            &["name", "order", "section"]
+        } else {
+            &["name", "order"]
+        };
+        let st = stamps(conn, changes, "category", fields)?;
         let mut stmt = conn.prepare(sql)?;
         let mut rows = stmt.query([])?;
         while let Some(r) = rows.next()? {
-            let (id, name, sort, uuid): (i64, String, i64, Option<String>) =
-                (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?);
+            let (id, name, sort, uuid, section): (i64, String, i64, Option<String>, Option<String>) =
+                (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?);
             let key = keys::category(kind, &name);
             if categories.contains_key(&key) {
                 continue;
@@ -543,6 +566,12 @@ fn snapshot(conn: &Connection, mirror: &HashMap<Table, HashMap<String, MirrorRow
             data.insert("name".into(), json!(name));
             data.insert("order".into(), json!(sort));
             data.insert("kind".into(), json!(kind));
+            if media {
+                data.insert(
+                    library_fields::SECTION.into(),
+                    library_fields::section_value(section.as_deref()),
+                );
+            }
             categories.insert(
                 key,
                 Local {
@@ -800,15 +829,25 @@ fn category_names(v: &Value) -> Option<BTreeSet<String>> {
 /// Whether this device's row says something else than the cloud row (only the fields this app applies count).
 /// A later history time here counts when it is also later than the cloud row (`offset` turns device time into
 /// server time): read or watched again since. One older than the cloud's last change lost to it, like any field.
-fn differs(table: Table, key: &str, local: &Value, cloud: &MirrorRow, offset: i64) -> bool {
+///
+/// `pinned_at` and `section` from a cloud row that lacks them (an older app wrote it) count only when this device
+/// changed them after that row (`stamp`, device ms), so such a row isn't re-applied at every sync.
+fn differs(table: Table, key: &str, local: &Value, cloud: &MirrorRow, offset: i64, stamp: i64) -> bool {
     let empty = json!({});
     let c = if cloud.deleted { &empty } else { &cloud.data };
+    let newer_here = stamp > 0 && stamp + offset > cloud.updated_at;
     match table {
         Table::Library => {
             if b(local, "favorite") != b(c, "favorite") {
                 return true;
             }
-            b(local, "favorite") && category_names(c).is_some_and(|names| Some(names) != category_names(local))
+            let pin = n(local, library_fields::PINNED_AT);
+            let pin_differs = match c.get(library_fields::PINNED_AT) {
+                Some(_) => pin != n(c, library_fields::PINNED_AT),
+                None => pin > 0 && newer_here,
+            };
+            b(local, "favorite")
+                && (pin_differs || category_names(c).is_some_and(|names| Some(names) != category_names(local)))
         }
         Table::Progress => {
             let field = history_field(key);
@@ -823,7 +862,14 @@ fn differs(table: Table, key: &str, local: &Value, cloud: &MirrorRow, offset: i6
                     b(local, "watched") != b(c, "watched") || n(local, "position_ms") != n(c, "position_ms")
                 }
         }
-        Table::Categories => cloud.deleted || local.get("name") != c.get("name") || n(local, "order") != n(c, "order"),
+        Table::Categories => {
+            let section_differs = match (local.get(library_fields::SECTION), c.get(library_fields::SECTION)) {
+                (None, _) => false,
+                (Some(here), Some(there)) => here.as_str().unwrap_or_default() != there.as_str().unwrap_or_default(),
+                (Some(here), None) => !here.as_str().unwrap_or_default().is_empty() && newer_here,
+            };
+            cloud.deleted || local.get("name") != c.get("name") || n(local, "order") != n(c, "order") || section_differs
+        }
         // Setup rows are compared by `setup_sync`.
         Table::Setup => false,
     }
@@ -981,6 +1027,21 @@ fn apply_library(
     }
     let skey = stamp_key(source, url);
     stamp(conn, changes, entity, &skey, "favorite", at_device)?;
+    // The pin: the row's when it has one, else this device's; leaving the library unpins (also by trigger).
+    let kind = match owner {
+        Owner::Manga => library_pins::PinKind::Manga,
+        Owner::Media => library_pins::PinKind::Media,
+        Owner::Novel => library_pins::PinKind::Novel,
+    };
+    let local_pin = library_pins::pin_of(conn, kind, id).map_err(|e| crate::AccountError::Db(e.to_string()))?;
+    let empty = Map::new();
+    let pin = library_fields::pinned_at(d.as_object().unwrap_or(&empty), Some(local_pin), favorite);
+    if pin != local_pin {
+        library_pins::set_pin(conn, kind, id, pin).map_err(|e| crate::AccountError::Db(e.to_string()))?;
+    }
+    if d.get(library_fields::PINNED_AT).is_some() {
+        stamp(conn, changes, entity, &skey, "pinned", at_device)?;
+    }
     let list = d.get("categories").and_then(Value::as_array);
     if !favorite || list.is_some() {
         conn.execute(&format!("DELETE FROM {cat_link} WHERE {cat_col} = ?"), [id])?;
@@ -1218,9 +1279,19 @@ fn apply_category(conn: &Connection, target: Option<&Target>, cloud: &Row, at_de
     let uuid: Option<String> = conn.query_row(&format!("SELECT sync_uuid FROM {table} WHERE _id = ?"), [id], |r| {
         r.get(0)
     })?;
-    if let Some(u) = uuid {
-        stamp(conn, changes, "category", &u, "name", at_device)?;
-        stamp(conn, changes, "category", &u, "order", at_device)?;
+    if let Some(u) = &uuid {
+        stamp(conn, changes, "category", u, "name", at_device)?;
+        stamp(conn, changes, "category", u, "order", at_device)?;
+    }
+    if owner == Owner::Media {
+        let empty = Map::new();
+        let data = cloud.data.as_object().unwrap_or(&empty);
+        let local = library_pins::category_section(conn, id).map_err(|e| crate::AccountError::Db(e.to_string()))?;
+        let section = library_fields::section(data, local);
+        yorin_db::media::set_category_section(conn, id, section).map_err(|e| crate::AccountError::Db(e.to_string()))?;
+        if let (Some(u), true) = (&uuid, data.contains_key(library_fields::SECTION)) {
+            stamp(conn, changes, "category", u, "section", at_device)?;
+        }
     }
     Ok(())
 }
@@ -1307,7 +1378,7 @@ pub fn reconcile(conn: &mut Connection, offset: i64, now: i64) -> Result<Reconci
                         }
                     }
                     let local_data = Value::Object(local_data);
-                    if !differs(table, key, &local_data, c, offset) {
+                    if !differs(table, key, &local_data, c, offset, l.stamp) {
                         if !c.applied {
                             set_applied(&tx, table, key)?;
                             out.applied += u32::from(took_history);

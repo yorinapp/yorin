@@ -1,4 +1,4 @@
-import type { EngineView, HostPrefs, ServerExtension, ServerView } from './types';
+import type { EngineView, HostPrefs, ServerExtension, ServerRepo, ServerView } from './types';
 
 /** "about 210 MB" from bytes; null when the size is unknown. */
 export function aboutSize(bytes: number): string | null {
@@ -81,3 +81,14 @@ export function repoSections(
     { label: 'Available', list: shown.filter((e) => !e.installed) },
   ].filter((s) => s.list.length > 0);
 }
+
+/** The CloudStream extensions with a "Use for other titles" switch: installed ones the engine reports the setting for. */
+export const otherTitlesExtensions = (repos: readonly ServerRepo[]): ServerExtension[] =>
+  repos
+    .filter((r) => r.family === 'cloudstream')
+    .flatMap((r) => r.extensions)
+    .filter((e) => e.installed && typeof e.useForOtherTitles === 'boolean');
+
+/** The main switch is on when every one of them is on (turning it flips all of them). */
+export const otherTitlesAllOn = (list: readonly ServerExtension[]): boolean =>
+  list.length > 0 && list.every((e) => e.useForOtherTitles === true);

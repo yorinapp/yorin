@@ -144,6 +144,8 @@ pub struct BackupNovel {
     pub external_ids: Vec<BackupExternalId>,
     pub viewer_flags: i64,
     pub annotations: Vec<BackupNovelAnnotation>,
+    /// 7700: when the novel was pinned to the top of the library (ms); 0 = not pinned, not written.
+    pub pinned_at: i64,
 }
 
 impl BackupNovel {
@@ -168,6 +170,7 @@ impl BackupNovel {
             external_ids: Vec::new(),
             viewer_flags: 0,
             annotations: Vec::new(),
+            pinned_at: 0,
         }
     }
 
@@ -194,6 +197,7 @@ impl BackupNovel {
                 17 => n.external_ids.push(BackupExternalId::decode(v.data())?),
                 18 => n.viewer_flags = v.int64(),
                 19 => n.annotations.push(decode_annotation(v.data())?),
+                7700 => n.pinned_at = v.int64(),
                 _ => {}
             }
             Ok(())
@@ -235,6 +239,9 @@ impl BackupNovel {
         w.int(18, self.viewer_flags, false);
         for annotation in &self.annotations {
             w.bytes(19, &encode_annotation(annotation));
+        }
+        if self.pinned_at > 0 {
+            w.int(7700, self.pinned_at, true);
         }
         w.data
     }

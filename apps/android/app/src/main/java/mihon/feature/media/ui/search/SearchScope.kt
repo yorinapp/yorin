@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -27,13 +25,13 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.browse.components.iosChipColors
 import kotlinx.coroutines.flow.filterNotNull
 import mihon.app.di.appGraph
 import mihon.feature.browse.modern.BrowseSearchHandoff
 import mihon.feature.media.ui.MediaMode
 import mihon.feature.novels.ui.NovelSearchScreen
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.FilterPill
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 
@@ -197,16 +195,13 @@ fun SearchScopeChips(state: SearchScopeState, modifier: Modifier = Modifier) {
             val requester = remember { BringIntoViewRequester() }
             val selected = state.scope == scope
             LaunchedEffect(selected) { if (selected) requester.bringIntoView() }
-            FilterChip(
+            FilterPill(
                 selected = selected,
                 onClick = {
                     if (state.scope != scope) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     state.scope = scope
                 },
                 label = { Text(scope.label()) },
-                shape = CircleShape,
-                border = null,
-                colors = iosChipColors(),
                 modifier = Modifier.bringIntoViewRequester(requester),
             )
         }

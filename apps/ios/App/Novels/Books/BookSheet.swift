@@ -6,6 +6,7 @@ import SwiftUI
 /// A book of the catalogues (Open Library, Google Books, AniList): cover, blurb and ids, and Find a copy, which asks
 /// Project Gutenberg, the book servers and the installed plugins for it.
 struct BookSheet: View {
+    @Environment(\.palette) private var palette
     let book: CatalogBook
     @Environment(\.dismiss) private var dismiss
     @State private var finding = false
@@ -35,7 +36,7 @@ struct BookSheet: View {
                                     .font(.caption.weight(.semibold))
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 3)
-                                    .background(Color.novelsAccent.opacity(0.22), in: Capsule())
+                                    .background(palette.primary.opacity(0.22), in: Capsule())
                             }
                         }
                     }
@@ -46,8 +47,8 @@ struct BookSheet: View {
                         Label(lookedOnce ? "Look again" : "Find a copy", systemImage: "magnifyingglass")
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(Color.novelsAccent, in: Capsule())
-                            .foregroundStyle(Color.novelsOnAccent)
+                            .background(palette.primary, in: Capsule())
+                            .foregroundStyle(palette.onPrimary)
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("book-find-copy")
@@ -112,6 +113,7 @@ private extension String {
 
 /// The places asked for a copy, each with what it found; Add puts the copy in the library.
 struct BookFindCopyView: View {
+    @Environment(\.palette) private var palette
     let book: CatalogBook
     var onOpened: () -> Void = {}
 
@@ -261,7 +263,7 @@ struct BookFindCopyView: View {
                 navigate(.novel(id: id))
             }
             .buttonStyle(.bordered)
-            .tint(Color.novelsAccentText)
+            .tint(palette.primary)
         } else if model.adding == copy.id {
             ProgressView()
         } else {
@@ -273,8 +275,8 @@ struct BookFindCopyView: View {
                 }
             }
             .buttonStyle(.borderedProminent)
-            .tint(Color.novelsAccent)
-            .foregroundStyle(Color.novelsOnAccent)
+            .tint(palette.primary)
+            .foregroundStyle(palette.onPrimary)
             .disabled(!copy.canAdd || model.adding != nil)
         }
     }

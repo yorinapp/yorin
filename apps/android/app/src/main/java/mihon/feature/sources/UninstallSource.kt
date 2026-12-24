@@ -1,13 +1,14 @@
 package mihon.feature.sources
 
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.unit.DpOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.components.DropdownMenuItem
 import mihon.feature.managesources.ManageSection
 import mihon.feature.managesources.ManageSourcesViewModel
 import mihon.feature.managesources.ManagedItem
@@ -43,17 +44,55 @@ fun uninstallableFor(items: List<ManagedItem>, sourceId: Long): ManagedItem? =
 fun uninstallableByKey(items: List<ManagedItem>, key: String?): ManagedItem? =
     key?.let { items.firstOrNull { item -> item.canUninstall && item.ref.key == key } }
 
-/** The "Uninstall" entry of a source row's long-press menu. */
+/** The "Uninstall" entry of a source row's long-press menu in Manage sources. */
 @Composable
 fun UninstallMenu(expanded: Boolean, onDismiss: () -> Unit, onUninstall: () -> Unit) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+    DropdownMenu(expanded = expanded, offset = DpOffset.Zero, onDismissRequest = onDismiss) {
         DropdownMenuItem(
             text = { Text(stringResource(MR.strings.ext_uninstall), color = IosColors.Red) },
+            isDestructive = true,
             onClick = {
                 onDismiss()
                 onUninstall()
             },
         )
+    }
+}
+
+/** A source row's long-press menu: Pin, Hide from Browse and, for an installed source, Uninstall. */
+@Composable
+fun SourceMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    pinned: Boolean,
+    onPin: () -> Unit,
+    onHide: () -> Unit,
+    onUninstall: (() -> Unit)?,
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(
+            text = { Text(stringResource(if (pinned) MR.strings.action_unpin else MR.strings.action_pin)) },
+            onClick = {
+                onDismiss()
+                onPin()
+            },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(MR.strings.src_menu_hide)) },
+            onClick = {
+                onDismiss()
+                onHide()
+            },
+        )
+        if (onUninstall != null) {
+            DropdownMenuItem(
+                text = { Text(stringResource(MR.strings.ext_uninstall), color = IosColors.Red) },
+                onClick = {
+                    onDismiss()
+                    onUninstall()
+                },
+            )
+        }
     }
 }
 

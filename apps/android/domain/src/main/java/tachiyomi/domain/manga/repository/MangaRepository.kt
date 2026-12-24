@@ -56,4 +56,18 @@ interface MangaRepository {
     suspend fun updateAll(mangaUpdates: List<MangaUpdate>): Boolean
 
     suspend fun insertNetworkManga(manga: List<Manga>): List<Manga>
+
+    /**
+     * Pin times of the pinned library titles, by manga id (`contracts/fixtures/library/README.md`). Sort with
+     * `shiori.domain.library.LibraryPins.pinnedFirst` after the active sort.
+     */
+    suspend fun getPins(): Map<Long, Long> = emptyMap()
+
+    fun getPinsAsFlow(): Flow<Map<Long, Long>> = throw UnsupportedOperationException()
+
+    /**
+     * Pins [ids] at [pinnedAt] (ms, the sync clock) or unpins them ([pinnedAt] 0). Titles not in the library are
+     * never pinned.
+     */
+    suspend fun setPinned(ids: List<Long>, pinnedAt: Long): Unit = throw UnsupportedOperationException()
 }

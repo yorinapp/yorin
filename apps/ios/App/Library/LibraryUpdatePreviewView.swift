@@ -275,6 +275,12 @@ struct LibraryUpdateMenu: View {
             Button("What gets updated", systemImage: "list.bullet.rectangle") {
                 navigate(.libraryUpdatePreview)
             }
+            Button(
+                !app.updateErrors.failures.isEmpty ? "Update errors (\(app.updateErrors.count))" : "Update errors",
+                systemImage: "exclamationmark.triangle"
+            ) {
+                navigate(.updateErrors)
+            }
             Button("Upcoming", systemImage: "calendar") {
                 navigate(.upcoming)
             }

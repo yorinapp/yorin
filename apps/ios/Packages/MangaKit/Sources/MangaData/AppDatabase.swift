@@ -123,6 +123,8 @@ public struct LibraryManga: Hashable, Sendable, FetchableRecord, Identifiable {
     public var latestFetch: Millis
     /// Categories it belongs to; empty means the default category.
     public var categoryIDs: [Int64]
+    /// When it was pinned to the top, in ms; 0 = not pinned (`LibraryPins`).
+    public var pinnedAt: Int64
 
     public var id: Int64 {
         manga.id ?? 0
@@ -130,6 +132,7 @@ public struct LibraryManga: Hashable, Sendable, FetchableRecord, Identifiable {
 
     public init(row: Row) throws {
         manga = try MangaRecord(row: row)
+        pinnedAt = LibraryPins.pinnedAt(row["pinned_at"] ?? 0)
         unread = row["unread"] ?? 0
         read = row["read_count"] ?? 0
         bookmarks = row["bookmarks"] ?? 0

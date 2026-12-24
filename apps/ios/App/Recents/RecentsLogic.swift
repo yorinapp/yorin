@@ -158,6 +158,8 @@ enum RecentsLogic {
         var showRead = false
         /// J2K's "sort by fetched time" for updates; otherwise each day sorts by upload date.
         var sortUpdatesByFetched = false
+        /// The "Recently added" row replaces the grouped view's New additions; off by default.
+        var showRecentlyAdded = false
     }
 
     static func sections(
@@ -190,7 +192,7 @@ enum RecentsLogic {
             if !query.isEmpty {
                 return allSections(input, showRead: showRead)
             }
-            return groupedSections(latestPerManga(input, showRead: showRead))
+            return groupedSections(latestPerManga(input, showRead: showRead), withAdditions: !options.showRecentlyAdded)
         }
     }
 
@@ -400,12 +402,12 @@ enum RecentsLogic {
         return latest.sorted(by: newestRow)
     }
 
-    /// J2K's grouped view: up to 4 manga with new chapters, continue reading up to 9 rows in
-    /// all, and 4 new additions, each block ordered by its newest row.
-    static func groupedSections(_ items: [RecentItem]) -> [RecentSection] {
+    /// J2K's grouped view: up to 4 manga with new chapters and continue reading up to 9 rows in
+    /// all, each block ordered by its newest row. New additions (4) show unless the "Recently added" row replaces them.
+    static func groupedSections(_ items: [RecentItem], withAdditions: Bool = true) -> [RecentSection] {
         let newChapters = Array(items.filter { $0.kind == .update }.prefix(4))
         let reading = Array(items.filter { $0.kind == .read }.prefix(9 - newChapters.count))
-        let added = Array(items.filter { $0.kind == .added }.prefix(4))
+        let added = withAdditions ? Array(items.filter { $0.kind == .added }.prefix(4)) : []
         return [
             RecentSection(kind: .newChapters, title: "New chapters", items: newChapters),
             RecentSection(kind: .continueReading, title: "Continue reading", items: reading),

@@ -22,6 +22,7 @@ struct RecentsView: View {
     @AppStorage(RecentsOptionKeys.showRemoveHistory) private var showRemoveHistory = true
     @AppStorage(RecentsOptionKeys.showReadingStats) private var showReadingStats = true
     @AppStorage(RecentsOptionKeys.showToday) private var showToday = true
+    @AppStorage(RecentsOptionKeys.showRecentlyAdded) private var showRecentlyAdded = false
     @State private var model = RecentsModel()
     @State private var query = ""
     /// Rows whose folded chapters are flipped from the default (J2K's `expandedSectionsMap`).
@@ -34,7 +35,8 @@ struct RecentsView: View {
             historyGrouping: historyGrouping,
             updatesGrouping: updatesGrouping,
             showRead: showReadInAll,
-            sortUpdatesByFetched: sortFetchedTime
+            sortUpdatesByFetched: sortFetchedTime,
+            showRecentlyAdded: showRecentlyAdded
         )
     }
 
@@ -61,6 +63,13 @@ struct RecentsView: View {
         List {
             if query.isEmpty {
                 ContinueOnSection(opening: continueOpening)
+            }
+
+            if showRecentlyAdded, query.isEmpty, !model.recentlyAdded.isEmpty {
+                RecentlyAddedRow(entries: model.recentlyAdded) { RecentlyAddedSeeAll.manga(preferences) }
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets())
             }
 
             Picker("View", selection: $viewType) {

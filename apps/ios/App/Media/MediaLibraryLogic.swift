@@ -16,6 +16,8 @@ struct MediaLibraryItem: Identifiable, Hashable, Sendable {
     var latestFetch: Millis
     var dateAdded: Millis
     var categoryIDs: [Int64]
+    /// When it was pinned to the top, in ms; 0 = not pinned. A franchise card takes its newest member's.
+    var pinnedAt: Int64 = 0
     /// Unseen episodes fetched after the last watch and after adding (never a first sync): the "new" badge.
     var newEpisodes = 0
     /// "Continue S2 · E5" on a franchise card (Group anime seasons).
@@ -37,6 +39,7 @@ struct MediaLibraryItem: Identifiable, Hashable, Sendable {
         latestFetch = entry.latestFetch
         dateAdded = entry.media.dateAdded
         categoryIDs = entry.categoryIDs
+        pinnedAt = entry.pinnedAt
         newEpisodes = entry.newEpisodes
     }
 
@@ -47,8 +50,10 @@ struct MediaLibraryItem: Identifiable, Hashable, Sendable {
         seen: Int = 0,
         total: Int = 0,
         lastSeen: Millis = 0,
-        categoryIDs: [Int64] = []
+        categoryIDs: [Int64] = [],
+        pinnedAt: Int64 = 0
     ) {
+        self.pinnedAt = pinnedAt
         self.id = id
         self.title = title
         self.kind = kind
@@ -66,6 +71,11 @@ struct MediaLibraryItem: Identifiable, Hashable, Sendable {
     /// 0…1 of the episodes seen.
     var progress: Double {
         total > 0 ? min(1, Double(seen) / Double(total)) : 0
+    }
+
+    /// The library rows a pin on this card changes: the franchise's members, or the title itself.
+    var pinIDs: [Int64] {
+        groupedIDs.isEmpty ? [id] : groupedIDs
     }
 
     var target: MediaTarget {

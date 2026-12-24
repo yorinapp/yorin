@@ -31,12 +31,13 @@ class NovelDatabaseTest {
             "novel_sync_position_devices",
             "sync_flags",
             "novel_annotation",
+            "novel_pin",
         )
     }
 
     @Test
-    fun `schema is at version 2`() {
-        NovelDatabase.Schema.version shouldBe 2L
+    fun `schema is at version 3`() {
+        NovelDatabase.Schema.version shouldBe 3L
     }
 
     @Test

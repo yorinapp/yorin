@@ -163,6 +163,8 @@ export interface LibraryEntry {
   /** Newest chapter fetch time (0 = none). */
   latestFetch: number;
   dateAdded: number;
+  /** When the title was pinned to the top (ms on the sync clock); 0 or absent = not pinned. */
+  pinnedAt?: number | null;
   lastUpdate: number;
   /** Empty = the default category. */
   categoryIds: number[];

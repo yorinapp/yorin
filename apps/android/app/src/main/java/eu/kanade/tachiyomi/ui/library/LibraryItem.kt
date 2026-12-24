@@ -11,6 +11,8 @@ data class LibraryItem(
     val sourceName: String,
     val sourceLanguage: String,
     val badges: Badges,
+    /** When it was pinned to the top (ms), 0 = not pinned. */
+    val pinnedAt: Long = 0,
 ) {
     val id: Long = libraryManga.id
 
@@ -21,5 +23,6 @@ data class LibraryItem(
         val sourceLanguage: String,
         val trackStatus: TrackBadge? = null,
         val stalled: Boolean = false,
+        val pinned: Boolean = false,
     )
 }

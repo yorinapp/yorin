@@ -16,6 +16,7 @@ import mihon.feature.media.cloudstream.CloudStreamAddonTypes
 import mihon.feature.media.stremio.AnimeStremio
 import mihon.feature.media.ui.MediaMode
 import mihon.feature.novels.ui.NovelSourcesViewModel
+import mihon.feature.sources.SourceChoices
 import mihon.feature.sources.uninstallableFor
 import tachiyomi.domain.source.model.Pin
 import tachiyomi.domain.source.model.Source
@@ -57,6 +58,15 @@ fun BrowseEntry.uninstallableIn(items: List<ManagedItem>): ManagedItem? {
     }
     return uninstallableFor(items, id)
 }
+
+/** The id Pin and Hide use for this entry in the shared stores. */
+val BrowseEntry.choiceId: Long?
+    get() = when (val t = target) {
+        is BrowseTarget.Manga -> t.source.id
+        is BrowseTarget.Media -> t.sourceId
+        is BrowseTarget.Novel -> t.sourceId
+        is BrowseTarget.Addon -> SourceChoices.addonId(t.key)
+    }
 
 /** The installed sources of one mode; [addons] are the Stremio add-ons that serve it. */
 data class BrowseEntries(
@@ -106,12 +116,14 @@ fun rememberBrowseEntries(mode: MediaMode): BrowseEntries = when (mode) {
     MediaMode.NOVELS -> {
         val viewModel = metroViewModel<NovelSourcesViewModel>()
         val state by viewModel.state.collectAsStateWithLifecycle()
-        val hidden by LocalContext.current.appGraph.novelPreferences.hiddenSources.collectAsState()
+        val choices = LocalContext.current.appGraph.sourcePreferences
+        val hidden by choices.disabledSources.collectAsState()
+        val pinned by choices.pinnedSources.collectAsState()
         LifecycleResumeEffect(Unit) {
             viewModel.reload()
             onPauseOrDispose {}
         }
-        remember(state, hidden) {
+        remember(state, hidden, pinned) {
             val shown = state.installed.filter { it.sourceId.toString() !in hidden }
             BrowseEntries(
                 loaded = state.loaded,
@@ -123,6 +135,7 @@ fun rememberBrowseEntries(mode: MediaMode): BrowseEntries = when (mode) {
                         target = BrowseTarget.Novel(it.sourceId),
                         icon = it.iconUrl,
                         subtitle = it.version.ifBlank { null },
+                        pinned = it.sourceId.toString() in pinned,
                     )
                 },
                 addons = emptyList(),
@@ -134,10 +147,13 @@ fun rememberBrowseEntries(mode: MediaMode): BrowseEntries = when (mode) {
         val installed by graph.mediaSourceManager.installed.collectAsStateWithLifecycle()
         val addons by graph.stremioAddonManager.addons.collectAsStateWithLifecycle()
         val addonTypes by graph.cloudStreamAddonTypes.types.collectAsStateWithLifecycle()
+        val choices = graph.sourcePreferences
+        val hidden by choices.disabledSources.collectAsState()
+        val pinned by choices.pinnedSources.collectAsState()
         val tab = if (mode == MediaMode.ANIME) ManageTab.ANIME else ManageTab.MOVIES_TV
-        remember(installed, addons, addonTypes, mode) {
+        remember(installed, addons, addonTypes, mode, hidden, pinned) {
             val sources = installed?.values.orEmpty()
-                .filter { tab in ManageTabs.forMediaTypes(it.entry.type) }
+                .filter { tab in ManageTabs.forMediaTypes(it.entry.type) && it.id.toString() !in hidden }
                 .map {
                     BrowseEntry(
                         key = "media-${it.id}",
@@ -146,11 +162,12 @@ fun rememberBrowseEntries(mode: MediaMode): BrowseEntries = when (mode) {
                         target = BrowseTarget.Media(it.id),
                         icon = it.icon ?: it.entry.iconUrl,
                         subtitle = it.entry.version.ifBlank { null },
+                        pinned = it.id.toString() in pinned,
                     )
                 }
             // A CloudStream extension lists by its types (CloudStreamModes): anime-only ones only in Anime
             val serving = addons.orEmpty().filter {
-                tab in ManageTabs.forAddon(
+                SourceChoices.addonId(it.key).toString() !in hidden && tab in ManageTabs.forAddon(
                     servesAnime = AnimeStremio.support(it.manifest) != AnimeStremio.Support.NONE,
                     cloudStream = CloudStreamAddonTypes.modes(addonTypes, it.key),
                 )
@@ -168,6 +185,7 @@ fun rememberBrowseEntries(mode: MediaMode): BrowseEntries = when (mode) {
                         tag = "STREMIO",
                         cloudStream = it.managed,
                         subtitle = if (it.enabled) null else "off",
+                        pinned = SourceChoices.addonId(it.key).toString() in pinned,
                     )
                 },
             )

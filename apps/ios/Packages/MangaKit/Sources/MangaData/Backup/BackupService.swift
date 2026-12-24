@@ -154,6 +154,9 @@ public extension AppDatabase {
         entry.excludedScanlators = manga.excludedScanlators.sorted()
         entry.viewerFlags = manga.viewerFlags
         entry.updateStrategy = manga.updateStrategy
+        if manga.favorite {
+            entry.pinnedAt = try LibraryPinStore.pinnedAt(.manga, id: mangaID, db: db)
+        }
 
         let chapters = try ChapterRecord.filter(ChapterRecord.CodingKeys.mangaID == mangaID).fetchAll(db)
         entry.chapters = chapters.map(Self.backupChapter)
@@ -258,9 +261,13 @@ public extension AppDatabase {
             manga.viewerFlags = viewer
         }
         manga.updateStrategy = entry.updateStrategy
+        let isNew = manga.id == nil
         try manga.save(db)
         guard let mangaID = manga.id else { return }
         result.mangaRestored += 1
+        if manga.favorite {
+            try LibraryPinStore.restore(.manga, id: mangaID, isNew: isNew, backup: entry.pinnedAt, db: db)
+        }
 
         let chapters = try restoreChapters(entry.chapters, manga: manga, now: now, db: db, result: &result)
 

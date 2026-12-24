@@ -1,3 +1,4 @@
+import MangaCore
 import MangaData
 import Observation
 import SwiftUI
@@ -21,6 +22,21 @@ enum MediaMode: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .moviesTV: "Movies & TV"
         case .novels: "Books"
         }
+    }
+
+    /// The media category section this mode's library shows (its own and the shared categories); nil for modes
+    /// without media categories.
+    var categorySection: MediaCategorySection? {
+        switch self {
+        case .anime: .anime
+        case .moviesTV: .movies
+        default: nil
+        }
+    }
+
+    /// The library a title of this kind lives in: anime in Anime, movies, series and the rest in Movies & TV.
+    static func categorySection(for kind: MediaKind) -> MediaCategorySection {
+        kind == .anime ? .anime : .movies
     }
 
     var systemImage: String {

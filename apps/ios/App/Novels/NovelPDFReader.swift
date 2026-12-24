@@ -265,6 +265,8 @@ enum NovelPDFOutline {
 @MainActor
 @Observable
 final class NovelPDFFinder: NSObject, @preconcurrency PDFDocumentDelegate {
+    /// The theme accent; the reader view sets it from the palette.
+    var highlight: UIColor = .systemYellow
     static let limit = 500
 
     private(set) var matches: [PDFSelection] = []
@@ -322,7 +324,7 @@ final class NovelPDFFinder: NSObject, @preconcurrency PDFDocumentDelegate {
         guard searching, let document else { return }
         searching = false
         for match in found {
-            match.color = UIColor(Color.novelsAccent).withAlphaComponent(0.55)
+            match.color = highlight.withAlphaComponent(0.55)
         }
         matches = found
         let pages = found.map { selection in

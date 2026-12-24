@@ -371,8 +371,13 @@ struct RecentsLogicTests {
             added: [{ var record = manga(4, "D"); record.dateAdded = 10; return record }()]
         )
         let sections = RecentsLogic.sections(type: .grouped, input: input, query: "")
+        // Recently added is off by default: the grouped list keeps its New additions block.
+        #expect(RecentsLogic.Options().showRecentlyAdded == false)
         #expect(sections.map(\.kind) == [.newChapters, .newAdditions])
         #expect(sections[0].items.compactMap(\.chapter?.id) == [2, 3])
+        // With the row on, additions leave the grouped list.
+        let withRow = RecentsLogic.sections(type: .grouped, input: input, query: "", options: .init(showRecentlyAdded: true))
+        #expect(withRow.map(\.kind) == [.newChapters])
         #expect(RecentsLogic.sections(type: .grouped, input: input, query: "b").flatMap(\.items).map(\.manga.id) == [2])
     }
 

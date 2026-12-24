@@ -32,6 +32,15 @@ final class ReaderPage: Identifiable {
     /// The part of the page inside its plain margins, in the page's own pixels (J2K's crop
     /// borders); nil when there is nothing to crop. Kept like `aspectRatio`.
     private(set) var contentRect: CGRect?
+    /// The page with its text translated and lettered over (`MangaTranslationController`), the same size as `image`.
+    var translatedImage: UIImage?
+    /// A blurred copy shown while the page waits to be translated ("Blur until translated").
+    var blurredImage: UIImage?
+    var translationState: PageTranslationState = .none
+    /// Original / Translated: with `false` the page shows as it was.
+    var showsTranslation = true
+    @ObservationIgnored private var croppedTranslated: UIImage?
+    @ObservationIgnored private var croppedSource: UIImage?
     /// What pages are decoded for; set by the reader.
     @ObservationIgnored var decodeTarget: PageDecodeTarget?
     @ObservationIgnored private var croppedImage: UIImage?
@@ -190,9 +199,27 @@ final class ReaderPage: Identifiable {
         }
     }
 
+    /// The picture to present: the blurred wait, the translated page, or the page itself.
+    private var presentedImage: UIImage? {
+        if let blurredImage, translationState.isPending, showsTranslation { return blurredImage }
+        if showsTranslation, let translatedImage { return translatedImage }
+        return image
+    }
+
     /// The image as shown: without its margins when cropping borders.
     func displayImage(cropped: Bool) -> UIImage? {
+        let image = presentedImage
         guard cropped, let image, let rect = contentRect, let cgImage = image.cgImage else { return image }
+        if image !== self.image {
+            if let croppedTranslated, croppedSource === image { return croppedTranslated }
+            let decoded = CGSize(width: cgImage.width, height: cgImage.height)
+            let shownRect = PageDownsample.scaledRect(rect, from: pixelSize ?? decoded, to: decoded)
+            guard !shownRect.isEmpty, let piece = cgImage.cropping(to: shownRect) else { return image }
+            let result = UIImage(cgImage: piece, scale: image.scale, orientation: .up)
+            croppedTranslated = result
+            croppedSource = image
+            return result
+        }
         if let croppedImage {
             return croppedImage
         }
@@ -222,8 +249,25 @@ final class ReaderPage: Identifiable {
         guard state == .ready else { return }
         image = nil
         croppedImage = nil
+        translatedImage = nil
+        blurredImage = nil
+        croppedTranslated = nil
+        if translationState.isPending || translationState == .translated { translationState = .none }
         state = .queued
     }
+}
+
+/// Where a page is in "Translate chapter".
+enum PageTranslationState: Equatable {
+    case none
+    /// Waiting for its turn or being read and translated.
+    case pending
+    case translated
+    /// Nothing to translate on this page.
+    case noText
+    case failed(String)
+
+    var isPending: Bool { self == .pending }
 }
 
 extension ReaderPage.State {

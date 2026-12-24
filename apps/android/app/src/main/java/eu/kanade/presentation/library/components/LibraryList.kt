@@ -70,6 +70,7 @@ internal fun LibraryListItem(
             lastModified = manga.coverLastModified,
         ),
         badge = {
+            PinnedBadge(libraryItem.badges.pinned)
             DownloadsBadge(count = libraryItem.badges.downloadCount)
             UnreadBadge(count = libraryItem.badges.unreadCount)
             StatusBadges(libraryItem.badges)

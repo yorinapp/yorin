@@ -3,9 +3,9 @@
 </script>
 
 <div
-  style:--mode-accent="var(--mode-novels)"
-  style:--mode-glow="var(--mode-novels-glow)"
-  style:--mode-on="var(--mode-novels-on)"
+  style:--mode-accent="var(--color-primary)"
+  style:--mode-glow="var(--color-primary)"
+  style:--mode-on="var(--color-on-primary)"
 >
   <GutenbergBrowse />
 </div>

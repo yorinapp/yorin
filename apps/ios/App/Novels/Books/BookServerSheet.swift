@@ -4,6 +4,7 @@ import SwiftUI
 /// Adds a book server, or edits one (its address, name and sign-in), after checking that its start page is a
 /// catalog the details can open. The password stays in the Keychain.
 struct BookServerSheet: View {
+    @Environment(\.palette) private var palette
     var editing: BookServer?
     var saved: () -> Void = {}
 
@@ -91,8 +92,8 @@ struct BookServerSheet: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.capsule)
-                    .tint(Color.novelsAccent)
-                    .foregroundStyle(Color.novelsOnAccent)
+                    .tint(palette.primary)
+                    .foregroundStyle(palette.onPrimary)
                     .disabled(checking || !canSave)
                     if let editing {
                         Button("Remove server", role: .destructive) {

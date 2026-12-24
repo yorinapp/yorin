@@ -45,6 +45,8 @@ public struct BackupAnime: Equatable, Sendable {
     public var externalIDs: [BackupExternalID] = []
     public var year: Int?
     public var stremioRef: BackupStremioRef?
+    /// Ours: when the entry was pinned to the top of the library (ms); 0 = not pinned.
+    public var pinnedAt: Int64 = 0
 
     public init(source: Int64, url: String) {
         self.source = source
@@ -93,6 +95,7 @@ public struct BackupAnime: Equatable, Sendable {
             case Field.externalIDs: try externalIDs.append(BackupExternalID(protobuf: value.data))
             case Field.year: year = value.int
             case Field.stremioRef: stremioRef = try BackupStremioRef(protobuf: value.data)
+            case Field.pinnedAt: pinnedAt = value.int64
             default: break
             }
         }
@@ -156,6 +159,9 @@ public struct BackupAnime: Equatable, Sendable {
         }
         if let stremioRef {
             writer.bytes(Field.stremioRef, stremioRef.protobuf())
+        }
+        if pinnedAt > 0 {
+            writer.int(Field.pinnedAt, pinnedAt, always: true)
         }
         return writer.data
     }

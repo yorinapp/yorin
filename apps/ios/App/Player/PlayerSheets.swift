@@ -38,6 +38,7 @@ struct PlayerSheetContent: View {
         case .subtitleStyle: PlayerSubtitleStylePanel(model: model)
         case .onlineSubtitles: PlayerOnlineSubtitlesPanel(model: model)
         case .sleepTimer: PlayerSleepTimerPanel(model: model)
+        case .translateSubtitles: PlayerTranslatePanel(model: model)
         }
     }
 }

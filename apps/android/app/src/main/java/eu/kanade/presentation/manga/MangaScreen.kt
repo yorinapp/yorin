@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -34,7 +35,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallExtendedFloatingActionButton
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.animateFloatingActionButton
@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
@@ -75,6 +76,7 @@ import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.source.getNameForMangaInfo
 import eu.kanade.tachiyomi.ui.manga.ChapterList
 import eu.kanade.tachiyomi.ui.manga.MangaViewModel
+import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import mihon.feature.foldersync.MangaContinueElsewhere
 import mihon.feature.habits.CatchUpBanner
@@ -87,6 +89,7 @@ import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.model.StubSource
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.SnackbarHost
 import tachiyomi.presentation.core.components.TwoPanelBox
 import tachiyomi.presentation.core.components.VerticalFastScroller
 import tachiyomi.presentation.core.components.material.PullRefresh
@@ -120,6 +123,7 @@ fun MangaScreen(
     onTagSearch: (String) -> Unit,
 
     onFilterButtonClicked: () -> Unit,
+    onSortModeChanged: (Long) -> Unit,
     onRefresh: () -> Unit,
     onContinueReading: () -> Unit,
     onSearch: (query: String, global: Boolean) -> Unit,
@@ -177,6 +181,7 @@ fun MangaScreen(
             onTagSearch = onTagSearch,
             onCopyTagToClipboard = onCopyTagToClipboard,
             onFilterClicked = onFilterButtonClicked,
+            onSortModeChanged = onSortModeChanged,
             onRefresh = onRefresh,
             onContinueReading = onContinueReading,
             onSearch = onSearch,
@@ -217,6 +222,7 @@ fun MangaScreen(
             onTagSearch = onTagSearch,
             onCopyTagToClipboard = onCopyTagToClipboard,
             onFilterButtonClicked = onFilterButtonClicked,
+            onSortModeChanged = onSortModeChanged,
             onRefresh = onRefresh,
             onContinueReading = onContinueReading,
             onSearch = onSearch,
@@ -263,6 +269,7 @@ private fun MangaScreenSmallImpl(
     onCopyTagToClipboard: (tag: String) -> Unit,
 
     onFilterClicked: () -> Unit,
+    onSortModeChanged: (Long) -> Unit,
     onRefresh: () -> Unit,
     onContinueReading: () -> Unit,
     onSearch: (query: String, global: Boolean) -> Unit,
@@ -321,6 +328,10 @@ private fun MangaScreenSmallImpl(
         onAllChapterSelected(false)
     }
 
+    val nextChapter = remember(state) { state.chapters.getNextUnread(state.manga, state.downloadedOnly) }
+    val nextChapterTitle = nextChapter?.let { chapterTitle(state.manga, it) }.orEmpty()
+    val nextChapterProgress = nextChapter?.let { chapterProgress(it) }
+
     Scaffold(
         topBar = {
             val isFirstItemVisible by remember {
@@ -345,9 +356,7 @@ private fun MangaScreenSmallImpl(
                 downloadExpanded = titlePage.downloadMenu,
                 onDownloadExpandedChange = { titlePage.downloadMenu = it },
                 onCustomize = { titlePage.customizing = true },
-                hasFilters = state.filterActive,
                 navigateUp = navigateUp,
-                onClickFilter = onFilterClicked,
                 onClickShare = onShareClicked,
                 onClickDownload = onDownloadActionClicked,
                 onClickEditCategory = onEditCategoryClicked,
@@ -379,9 +388,9 @@ private fun MangaScreenSmallImpl(
         floatingActionButton = {
             val isFABVisible = state.hasUnreadChapters && !isAnySelected
             ReadCapsule(
-                text = stringResource(
-                    if (state.hasReadChapters) MR.strings.action_resume else MR.strings.action_start,
-                ),
+                started = state.hasReadChapters,
+                chapterTitle = nextChapterTitle,
+                progress = nextChapterProgress,
                 onClick = onContinueReading,
                 modifier = Modifier.then(tvInitialFocus(isFABVisible)).animateFloatingActionButton(
                     visible = isFABVisible,
@@ -486,7 +495,11 @@ private fun MangaScreenSmallImpl(
                             chapterCount = chapters.size,
                             missingChapterCount = state.missingChapterCount,
                             summary = chapterSummary(state),
-                            onClick = onFilterClicked,
+                            filterActive = state.filterActive,
+                            sortingMode = state.manga.sorting,
+                            sortDescending = state.manga.sortDescending(),
+                            onSortMode = onSortModeChanged,
+                            onFilterClick = onFilterClicked,
                         )
                     }
 
@@ -530,6 +543,7 @@ fun MangaScreenLargeImpl(
     onCopyTagToClipboard: (tag: String) -> Unit,
 
     onFilterButtonClicked: () -> Unit,
+    onSortModeChanged: (Long) -> Unit,
     onRefresh: () -> Unit,
     onContinueReading: () -> Unit,
     onSearch: (query: String, global: Boolean) -> Unit,
@@ -594,6 +608,10 @@ fun MangaScreenLargeImpl(
         onAllChapterSelected(false)
     }
 
+    val nextChapter = remember(state) { state.chapters.getNextUnread(state.manga, state.downloadedOnly) }
+    val nextChapterTitle = nextChapter?.let { chapterTitle(state.manga, it) }.orEmpty()
+    val nextChapterProgress = nextChapter?.let { chapterProgress(it) }
+
     Scaffold(
         topBar = {
             MangaToolbar(
@@ -605,9 +623,7 @@ fun MangaScreenLargeImpl(
                 downloadExpanded = titlePage.downloadMenu,
                 onDownloadExpandedChange = { titlePage.downloadMenu = it },
                 onCustomize = { titlePage.customizing = true },
-                hasFilters = state.filterActive,
                 navigateUp = navigateUp,
-                onClickFilter = onFilterButtonClicked,
                 onClickShare = onShareClicked,
                 onClickDownload = onDownloadActionClicked,
                 onClickEditCategory = onEditCategoryClicked,
@@ -644,9 +660,9 @@ fun MangaScreenLargeImpl(
         floatingActionButton = {
             val isFABVisible = state.hasUnreadChapters && !isAnySelected
             ReadCapsule(
-                text = stringResource(
-                    if (state.hasReadChapters) MR.strings.action_resume else MR.strings.action_start,
-                ),
+                started = state.hasReadChapters,
+                chapterTitle = nextChapterTitle,
+                progress = nextChapterProgress,
                 onClick = onContinueReading,
                 modifier = Modifier.then(tvInitialFocus(isFABVisible)).animateFloatingActionButton(
                     visible = isFABVisible,
@@ -739,7 +755,11 @@ fun MangaScreenLargeImpl(
                                     chapterCount = chapters.size,
                                     missingChapterCount = state.missingChapterCount,
                                     summary = chapterSummary(state),
-                                    onClick = onFilterButtonClicked,
+                                    filterActive = state.filterActive,
+                                    sortingMode = state.manga.sorting,
+                                    sortDescending = state.manga.sortDescending(),
+                                    onSortMode = onSortModeChanged,
+                                    onFilterClick = onFilterButtonClicked,
                                 )
                             }
 
@@ -845,23 +865,9 @@ private fun LazyListScope.sharedChapterItems(
                 }
                 is ChapterList.Item -> {
                     MangaChapterListItem(
-                        title = if (manga.displayMode == Manga.CHAPTER_DISPLAY_NUMBER) {
-                            stringResource(
-                                MR.strings.display_mode_chapter,
-                                formatChapterNumber(item.chapter.chapterNumber),
-                            )
-                        } else {
-                            item.chapter.name
-                        },
+                        title = chapterTitle(manga, item.chapter),
                         date = relativeDateText(item.chapter.dateUpload),
-                        readProgress = item.chapter.lastPageRead
-                            .takeIf { !item.chapter.read && it > 0L }
-                            ?.let {
-                                stringResource(
-                                    MR.strings.chapter_progress,
-                                    it + 1,
-                                )
-                            },
+                        readProgress = chapterProgress(item.chapter),
                         scanlator = item.chapter.scanlator.takeIf { !it.isNullOrBlank() },
                         read = item.chapter.read,
                         bookmark = item.chapter.bookmark,
@@ -911,17 +917,37 @@ private fun onChapterItemClick(
     }
 }
 
-/** The iOS details page's floating read button: a wide accent capsule with a play mark. */
+/** A chapter's title as the list shows it: its name, or "Chapter N" in the number display mode. */
+@Composable
+private fun chapterTitle(manga: Manga, chapter: Chapter): String {
+    return if (manga.displayMode == Manga.CHAPTER_DISPLAY_NUMBER) {
+        stringResource(MR.strings.display_mode_chapter, formatChapterNumber(chapter.chapterNumber))
+    } else {
+        chapter.name
+    }
+}
+
+@Composable
+private fun chapterProgress(chapter: Chapter): String? {
+    return chapter.lastPageRead
+        .takeIf { !chapter.read && it > 0L }
+        ?.let { stringResource(MR.strings.chapter_progress, it + 1) }
+}
+
+/**
+ * The iOS details page's read button: a compact accent capsule centred over the list, a play mark and two lines,
+ * "Continue reading" over the chapter it opens.
+ */
 @Composable
 internal fun ReadCapsule(
-    text: String,
+    started: Boolean,
+    chapterTitle: String,
+    progress: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier
-            .padding(horizontal = 8.dp)
-            .fillMaxWidth()
             .shadow(10.dp, CircleShape)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.primary)
@@ -932,7 +958,7 @@ internal fun ReadCapsule(
     ) {
         Box(
             modifier = Modifier
-                .size(34.dp)
+                .size(30.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.2f)),
             contentAlignment = Alignment.Center,
@@ -941,15 +967,26 @@ internal fun ReadCapsule(
                 imageVector = MaterialSymbols.RoundedFilled.PlayArrow,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(18.dp),
             )
         }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onPrimary,
-            maxLines = 1,
-        )
+        Column(modifier = Modifier.widthIn(max = 240.dp)) {
+            Text(
+                text = stringResource(
+                    if (started) MR.strings.manga_continue_reading else MR.strings.manga_start_reading,
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                maxLines = 1,
+            )
+            Text(
+                text = listOfNotNull(chapterTitle.takeIf { it.isNotBlank() }, progress).joinToString(" · "),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

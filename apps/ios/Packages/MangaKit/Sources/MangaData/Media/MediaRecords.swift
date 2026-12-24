@@ -208,19 +208,28 @@ public struct MediaCategoryRecord: Codable, Hashable, Sendable, Identifiable, Fe
     public var order: Int
     public var flags: Int
     public var syncUUID: String
+    /// The library it belongs to: `anime`, `movies`, or nil = shared by both (`MediaCategorySection`).
+    public var section: String?
 
     public enum CodingKeys: String, CodingKey, ColumnExpression {
         case id = "_id"
-        case name, flags
+        case name, flags, section
         case order = "sort"
         case syncUUID = "sync_uuid"
     }
 
-    public init(name: String, order: Int, flags: Int = 0, syncUUID: String = UUID().uuidString.lowercased()) {
+    public init(
+        name: String,
+        order: Int,
+        flags: Int = 0,
+        syncUUID: String = UUID().uuidString.lowercased(),
+        section: String? = nil
+    ) {
         self.name = name
         self.order = order
         self.flags = flags
         self.syncUUID = syncUUID
+        self.section = section
     }
 
     public mutating func didInsert(_ inserted: InsertionSuccess) {

@@ -57,6 +57,24 @@ export const commands = {
 	devSnapshot: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("dev_snapshot", { path }, options),
 	/**  Prints a line from the page to the app's stderr (scripted checks read it from the terminal). Debug builds. */
 	devLog: (message: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("dev_log", { message }, options),
+	/**
+	 *  Pins library titles to the top (all at the same sync-clock time) or unpins them. Titles outside the library are
+	 *  ignored. Returns the pin time written (0 when unpinning).
+	 */
+	librarySetPinned: (library: PinLibrary, ids: number[], pinned: boolean, options?: InvokeOptions) => __TAURI_INVOKE<number | null>("library_set_pinned", { library, ids, pinned }, options),
+	/**  The failures of a scope's last update. */
+	updateErrorsList: (scope: UpdateScope, options?: InvokeOptions) => __TAURI_INVOKE<UpdateErrors_Serialize>("update_errors_list", { scope }, options),
+	/**  An anime or movies & TV update starts (the manga one starts in `library_update_start`). */
+	updateErrorsBegin: (scope: UpdateScope, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_errors_begin", { scope }, options),
+	/**  The update of a scope is over. */
+	updateErrorsFinish: (scope: UpdateScope, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_errors_finish", { scope }, options),
+	/**  Updates one media title as part of a scope's update: a failure is noted for the screen, a success clears it. */
+	mediaUpdateTitle: (scope: UpdateScope, id: number, options?: InvokeOptions) => __TAURI_INVOKE<number>("media_update_title", { scope, id }, options),
+	/**
+	 *  Updates these titles again (the screen's Retry and Retry all). The ones that work leave the list; the others stay
+	 *  with their new reason. Returns the list as it is after.
+	 */
+	updateErrorsRetry: (scope: UpdateScope, targets: UpdateTarget[], options?: InvokeOptions) => __TAURI_INVOKE<UpdateErrors_Serialize>("update_errors_retry", { scope, targets }, options),
 	reposList: (options?: InvokeOptions) => __TAURI_INVOKE<Repo[]>("repos_list", undefined, options),
 	repoAdd: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<Repo>("repo_add", { url }, options),
 	repoRemove: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("repo_remove", { url }, options),
@@ -159,6 +177,50 @@ export const commands = {
 	liveTextDownload: (options?: InvokeOptions) => __TAURI_INVOKE<null>("live_text_download", undefined, options),
 	/**  The text of a page by its image address (`yorin://…/page/<chapter>/<index>`), kept per page. */
 	liveTextRead: (src: string, options?: InvokeOptions) => __TAURI_INVOKE<TextLine[]>("live_text_read", { src }, options),
+	translationSettingsGet: (options?: InvokeOptions) => __TAURI_INVOKE<TranslationSettings>("translation_settings_get", undefined, options),
+	translationSettingsSet: (settings: TranslationSettings, options?: InvokeOptions) => __TAURI_INVOKE<TranslationSettings>("translation_settings_set", { settings }, options),
+	translationLanguages: (options?: InvokeOptions) => __TAURI_INVOKE<LanguageInfo[]>("translation_languages", undefined, options),
+	translationAppTarget: (locale: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("translation_app_target", { locale }, options),
+	translationProviders: (options?: InvokeOptions) => __TAURI_INVOKE<ProviderInfo_Serialize[]>("translation_providers", undefined, options),
+	translationKeyStatus: (provider: string, options?: InvokeOptions) => __TAURI_INVOKE<KeyStatus>("translation_key_status", { provider }, options),
+	translationKeySet: (provider: string, key: string, options?: InvokeOptions) => __TAURI_INVOKE<KeyStatus>("translation_key_set", { provider, key }, options),
+	/**  What the provider lists as models (needs the key where one is required). */
+	translationModels: (provider: string, baseUrl: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("translation_models", { provider, baseUrl }, options),
+	/**  Ollama on port 11434 and LM Studio on port 1234, when they are running on this computer. */
+	translationDetectLocal: (options?: InvokeOptions) => __TAURI_INVOKE<LocalServer[]>("translation_detect_local", undefined, options),
+	translationTranslate: (args: TranslateArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Outcome_Serialize>("translation_translate", { args }, options),
+	/**  A quick check of the chosen engine ("Test" in Settings): translates a short sentence. */
+	translationTest: (locale: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Outcome_Serialize>("translation_test", { locale }, options),
+	translationCacheInfo: (options?: InvokeOptions) => __TAURI_INVOKE<CacheInfo>("translation_cache_info", undefined, options),
+	translationCacheClear: (options?: InvokeOptions) => __TAURI_INVOKE<CacheInfo>("translation_cache_clear", undefined, options),
+	/**  The web view's answer to a `translation://device` job: the texts, or why not. */
+	translationDeviceReply: (id: number | null, texts: string[] | null, error: string | null, options?: InvokeOptions) => __TAURI_INVOKE<void>("translation_device_reply", { id, texts, error }, options),
+	translationBookStart: (args: BookJobArgs, options?: InvokeOptions) => __TAURI_INVOKE<string>("translation_book_start", { args }, options),
+	translationBookCancel: (jobId: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("translation_book_cancel", { jobId }, options),
+	translationMangaPage: (args: MangaPageArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<MangaPageOut_Serialize>("translation_manga_page", { args }, options),
+	translationOcrSets: (options?: InvokeOptions) => __TAURI_INVOKE<OcrSet[]>("translation_ocr_sets", undefined, options),
+	translationOcrDownload: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("translation_ocr_download", { id }, options),
+	/**  Deletes a set's data; a file another installed set still needs (English) stays. */
+	translationOcrDelete: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("translation_ocr_delete", { id }, options),
+	/**  Published pairs and the ones downloaded (those work offline). */
+	translationDevicePairs: (refresh: boolean, options?: InvokeOptions) => __TAURI_INVOKE<DevicePair[]>("translation_device_pairs", { refresh }, options),
+	translationDeviceDownload: (from: string, to: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("translation_device_download", { from, to }, options),
+	translationDeviceDelete: (from: string, to: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("translation_device_delete", { from, to }, options),
+	/**  One file of an installed pair as raw bytes (`model`, `lex`, and `vocab` when both sides share one, else `srcvocab` and `trgvocab`). */
+	translationDeviceFile: (from: string, to: string, kind: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("translation_device_file", { from, to, kind }, options),
+	translationAiModels: (options?: InvokeOptions) => __TAURI_INVOKE<AiModel[]>("translation_ai_models", undefined, options),
+	translationAiDownload: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("translation_ai_download", { id }, options),
+	translationAiCancel: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("translation_ai_cancel", { id }, options),
+	/**
+	 *  Deletes the file. When it is the model in use, the setting falls back to the system engine (`""`). A running
+	 *  chat is told to stop and the model is freed first (on Windows the file stays mapped until then); when the file
+	 *  still cannot be removed this is an error, never a silent success.
+	 */
+	translationAiDelete: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("translation_ai_delete", { id }, options),
+	/**  Debug builds only: a playback session with no video, so scripted checks can run the subtitle job without mpv. */
+	translationDevSession: (options?: InvokeOptions) => __TAURI_INVOKE<string>("translation_dev_session", undefined, options),
+	translationSubtitleStart: (args: SubtitleJobArgs, options?: InvokeOptions) => __TAURI_INVOKE<string>("translation_subtitle_start", { args }, options),
+	translationSubtitleCancel: (jobId: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("translation_subtitle_cancel", { jobId }, options),
 	/**  Reads a pasted code; fails with the message the sheet shows when it isn't a Yorin TV code. */
 	tvInvite: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<TvInvite>("tv_invite", { text }, options),
 	tvSend: (text: string, options: TvSendOptions, _options?: InvokeOptions) => __TAURI_INVOKE<null>("tv_send", { text, options }, _options),
@@ -235,6 +297,8 @@ export const commands = {
 	yorinServerAddRepo: (family: string, url: string, options?: InvokeOptions) => __TAURI_INVOKE<ServerRepo_Serialize>("yorin_server_add_repo", { family, url }, options),
 	yorinServerRemoveRepo: (family: string, url: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("yorin_server_remove_repo", { family, url }, options),
 	yorinServerExtension: (action: string, family: string, repoUrl: string, id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("yorin_server_extension", { action, family, repoUrl, id }, options),
+	/**  Turns "Use for other titles" on or off for installed CloudStream extensions (one, or all with the main switch). */
+	yorinServerSetOtherTitles: (names: string[], on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ExtensionSettings[]>("yorin_server_set_other_titles", { names, on }, options),
 	yorinServerRepoSummary: (options?: InvokeOptions) => __TAURI_INVOKE<RepoSummary>("yorin_server_repo_summary", undefined, options),
 	stremioRemove: (key: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("stremio_remove", { key }, options),
 	stremioSetEnabled: (key: string, enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("stremio_set_enabled", { key, enabled }, options),
@@ -777,6 +841,11 @@ export const commands = {
 	setupSkip: (key: string, skip: boolean, options?: InvokeOptions) => __TAURI_INVOKE<SetupStatus_Serialize>("setup_skip", { key, skip }, options),
 	/**  The webview's language list for Get more and the big-repo view: what the account carries as `langs`. */
 	setupLanguages: (codes: string[] | null, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("setup_languages", { codes }, options),
+	/**
+	 *  The webview's pinned and hidden sources (decimal source IDs, every kind): what the account carries in the
+	 *  `source` rows. With `choices`, this computer's change is kept and synced; without, the current ones are returned.
+	 */
+	setupSourceChoices: (choices: SourceChoices | null, options?: InvokeOptions) => __TAURI_INVOKE<SourceChoices>("setup_source_choices", { choices }, options),
 	/**  Redeems a closed-beta invite code. On `approved` it syncs at once. */
 	accountRedeemInvite: (code: string, options?: InvokeOptions) => __TAURI_INVOKE<Redeem>("account_redeem_invite", { code }, options),
 	accountFriends: (options?: InvokeOptions) => __TAURI_INVOKE<Friend_Serialize[]>("account_friends", undefined, options),
@@ -867,6 +936,15 @@ export type AccountPrefs_Deserialize = {
 	syncSetup?: boolean,
 	/**  The source languages Get more opens first (`langs` in setup sync); empty until the user changed them. */
 	sourceLanguages?: string[],
+	/**  Sources pinned in Browse, of every kind (manga, media, novel), as decimal source IDs (`source` setup rows). */
+	pinnedSources?: string[],
+	/**  Sources hidden from Browse, of every kind, as decimal source IDs. */
+	hiddenSources?: string[],
+	/**
+	 *  Sources whose pin or hidden state this computer set or took from the account. Only their rows carry `pinned`
+	 *  and `hidden` (so an unpin here reaches the account); for the rest those fields stay the account's.
+	 */
+	chosenSources?: string[],
 };
 
 /**  Settings › Yorin account (beta): off until the user turns it on. */
@@ -888,6 +966,15 @@ export type AccountPrefs_Serialize = {
 	syncSetup: boolean,
 	/**  The source languages Get more opens first (`langs` in setup sync); empty until the user changed them. */
 	sourceLanguages: string[],
+	/**  Sources pinned in Browse, of every kind (manga, media, novel), as decimal source IDs (`source` setup rows). */
+	pinnedSources: string[],
+	/**  Sources hidden from Browse, of every kind, as decimal source IDs. */
+	hiddenSources: string[],
+	/**
+	 *  Sources whose pin or hidden state this computer set or took from the account. Only their rows carry `pinned`
+	 *  and `hidden` (so an unpin here reaches the account); for the rest those fields stay the account's.
+	 */
+	chosenSources: string[],
 };
 
 export type AccountStatus = AccountStatus_Serialize | AccountStatus_Deserialize;
@@ -1015,6 +1102,19 @@ export type Ahead = {
 	tracker: TrackerId,
 	progress: number | null,
 	message: string,
+};
+
+export type AiModel = {
+	id: string,
+	name: string,
+	blurb: string,
+	bytes: number | null,
+	licence: string,
+	minMemoryGb: number | null,
+	/**  `notDownloaded`, `downloading`, `downloaded` or `unsupported`. */
+	state: string,
+	done: number | null,
+	total: number | null,
 };
 
 export type AiringSlot = AiringSlot_Serialize | AiringSlot_Deserialize;
@@ -1258,6 +1358,18 @@ export type BackupStatus_Serialize = {
 /**  Whether this account may sync. */
 export type BetaStatus = "approved" | "waitlist" | "blocked";
 
+export type BookJobArgs = {
+	/**  The chapter's own key, echoed in every event. */
+	chapterKey: string,
+	html: string,
+	source: string,
+	target: string,
+	/**  Where the reader is in the chapter, 0..1. */
+	progression: number | null,
+	/**  `translated` or `both`. */
+	show: string,
+};
+
 export type BrowsePage = BrowsePage_Serialize | BrowsePage_Deserialize;
 
 export type BrowsePage_Deserialize = {
@@ -1268,6 +1380,10 @@ export type BrowsePage_Deserialize = {
 export type BrowsePage_Serialize = {
 	mangas: MangaCard_Serialize[],
 	hasNextPage: boolean,
+};
+
+export type CacheInfo = {
+	bytes: number | null,
 };
 
 export type CastMember = CastMember_Serialize | CastMember_Deserialize;
@@ -1585,6 +1701,16 @@ export type Device = {
 	lastSeen: number | null,
 };
 
+export type DevicePair = {
+	from: string,
+	to: string,
+	fromName: string,
+	toName: string,
+	bytes: number | null,
+	installed: boolean,
+	version: string,
+};
+
 /**  Settings › Discord (docs/discord-presence.md): per device, off until the user turns it on. */
 export type DiscordPrefs = DiscordPrefs_Serialize | DiscordPrefs_Deserialize;
 
@@ -1900,9 +2026,24 @@ export type ExtensionInfo_Serialize = {
 	sources: IndexSource_Serialize[],
 };
 
+/**  An installed CloudStream extension's settings (`GET|POST extensions/<name>/settings`). */
+export type ExtensionSettings = {
+	internalName: string,
+	/**  Whether it looks for streams of regular titles too. */
+	useForOtherTitles: boolean,
+	/**  What it is when never set (on for extensions that list films or series and can search). */
+	useForOtherTitlesDefault: boolean,
+};
+
 export type Fact = {
 	label: string,
 	value: string,
+};
+
+export type Failure = {
+	/**  `network`, `rateLimited`, `unauthorized`, `noKey`, `noModel`, `badReply`, `unsupported`, `device`, `other`. */
+	code: string,
+	message: string,
 };
 
 export type Friend = Friend_Serialize | Friend_Deserialize;
@@ -2178,10 +2319,23 @@ export type IndexSource_Serialize = {
 	baseUrl: string,
 };
 
+export type KeyStatus = {
+	hasKey: boolean,
+	/**  The last four characters, for "••••7c2Q". */
+	last4: string,
+};
+
 /**  What a title is, for tracker scope and progress units. */
 export type Kind = "manga" | "anime" | "tv" | "movie" | 
 /**  Web novels, light novels and books (`novel_track`): chapters like manga, on AniList, MyAnimeList and Hardcover. */
 "novel";
+
+export type LanguageInfo = {
+	code: string,
+	name: string,
+	rtl: boolean,
+	deepl: boolean,
+};
 
 export type LibraryEntry = LibraryEntry_Serialize | LibraryEntry_Deserialize;
 
@@ -2211,6 +2365,11 @@ export type LibraryEntry_Deserialize = {
 	 *  `TrackStatusBadge.from`).
 	 */
 	tracks: LibraryTrack[],
+	/**
+	 *  When the title was pinned to the top of the library (ms); 0 = not pinned. Sort with
+	 *  `src/lib/library/pins.ts` `pinnedFirst` after the active sort.
+	 */
+	pinnedAt: number | null,
 };
 
 export type LibraryEntry_Serialize = {
@@ -2239,6 +2398,11 @@ export type LibraryEntry_Serialize = {
 	 *  `TrackStatusBadge.from`).
 	 */
 	tracks: LibraryTrack[],
+	/**
+	 *  When the title was pinned to the top of the library (ms); 0 = not pinned. Sort with
+	 *  `src/lib/library/pins.ts` `pinnedFirst` after the active sort.
+	 */
+	pinnedAt: number | null,
 };
 
 /**  One tracker entry of a library title: `manga_sync.sync_id` and `status`. */
@@ -2351,6 +2515,13 @@ export type LocalImportResult = {
 	skipped: string[],
 };
 
+export type LocalServer = {
+	/**  `ollama` or `lmstudio`. */
+	provider: string,
+	baseUrl: string,
+	models: string[],
+};
+
 /**  How the user logs in. */
 export type LoginKind = 
 /**  A browser page that redirects back to the app (loopback). */
@@ -2378,6 +2549,50 @@ export type LoginStart_Serialize = {
 	url: string | null,
 	/**  Simkl: the code to enter at `url`. */
 	userCode: string | null,
+};
+
+export type MangaBalloon = MangaBalloon_Serialize | MangaBalloon_Deserialize;
+
+export type MangaBalloon_Deserialize = {
+	id: number,
+	/**  Where the lettering goes, as fractions of the page. */
+	x: number | null,
+	y: number | null,
+	w: number | null,
+	h: number | null,
+	/**  What to cover (the original text's box, a little larger). */
+	cover: MangaRect,
+	/**  The original lines' boxes, as fractions of the page. */
+	sources: MangaRect[],
+	vertical: boolean,
+	text: string,
+	translated?: string | null,
+	/**  In page pixels. */
+	fontSize: number,
+	lines: string[],
+	overflow: boolean,
+	rtl: boolean,
+};
+
+export type MangaBalloon_Serialize = {
+	id: number,
+	/**  Where the lettering goes, as fractions of the page. */
+	x: number | null,
+	y: number | null,
+	w: number | null,
+	h: number | null,
+	/**  What to cover (the original text's box, a little larger). */
+	cover: MangaRect,
+	/**  The original lines' boxes, as fractions of the page. */
+	sources: MangaRect[],
+	vertical: boolean,
+	text: string,
+	translated: string | null,
+	/**  In page pixels. */
+	fontSize: number,
+	lines: string[],
+	overflow: boolean,
+	rtl: boolean,
 };
 
 export type MangaCard = MangaCard_Serialize | MangaCard_Deserialize;
@@ -2471,6 +2686,131 @@ export type MangaInfoEdit_Serialize = {
 	status: number | null,
 };
 
+export type MangaLine = MangaLine_Serialize | MangaLine_Deserialize;
+
+export type MangaLine_Deserialize = {
+	/**  Fractions of the page, origin top left. */
+	x: number | null,
+	y: number | null,
+	w: number | null,
+	h: number | null,
+	text: string,
+	/**  0..1. */
+	confidence: number | null,
+	/**
+	 *  Which closed balloon the line sits in (set by the web view; lines of different groups are never one
+	 *  balloon). `None`: not looked at yet.
+	 */
+	group?: number | null,
+	/**
+	 *  The screentone caption box or closed balloon around the line (set by the web view); lines of one caption box
+	 *  are lettered as one block. `None`: neither.
+	 */
+	region?: MangaRegion | null,
+	/**  The web view has looked for `group` and `region` (older kept lines have `group` only and are looked at again). */
+	looked?: boolean,
+};
+
+export type MangaLine_Serialize = {
+	/**  Fractions of the page, origin top left. */
+	x: number | null,
+	y: number | null,
+	w: number | null,
+	h: number | null,
+	text: string,
+	/**  0..1. */
+	confidence: number | null,
+	/**
+	 *  Which closed balloon the line sits in (set by the web view; lines of different groups are never one
+	 *  balloon). `None`: not looked at yet.
+	 */
+	group: number | null,
+	/**
+	 *  The screentone caption box or closed balloon around the line (set by the web view); lines of one caption box
+	 *  are lettered as one block. `None`: neither.
+	 */
+	region: MangaRegion | null,
+	/**  The web view has looked for `group` and `region` (older kept lines have `group` only and are looked at again). */
+	looked: boolean,
+};
+
+export type MangaPageArgs = MangaPageArgs_Serialize | MangaPageArgs_Deserialize;
+
+export type MangaPageArgs_Deserialize = {
+	/**  The page's address (`/page/<chapter>/<index>`): what the OCR lines are kept under. */
+	pageKey: string,
+	/**  The page image's size in pixels. */
+	width: number | null,
+	height: number | null,
+	/**  What the web view read; `None` asks for the lines kept from before. */
+	lines?: MangaLine_Deserialize[] | null,
+	/**  `manga` (right to left), `comic` (left to right) or `webtoon` (top to bottom). */
+	mode: string,
+	source: string,
+	target: string,
+	/**  Ask the translator again (Retranslate). */
+	fresh: boolean,
+	/**  Only answer with the lines read (given or kept), translate nothing: the web view groups them by balloon first. */
+	layoutOnly?: boolean,
+};
+
+export type MangaPageArgs_Serialize = {
+	/**  The page's address (`/page/<chapter>/<index>`): what the OCR lines are kept under. */
+	pageKey: string,
+	/**  The page image's size in pixels. */
+	width: number | null,
+	height: number | null,
+	/**  What the web view read; `None` asks for the lines kept from before. */
+	lines: MangaLine_Serialize[] | null,
+	/**  `manga` (right to left), `comic` (left to right) or `webtoon` (top to bottom). */
+	mode: string,
+	source: string,
+	target: string,
+	/**  Ask the translator again (Retranslate). */
+	fresh: boolean,
+	/**  Only answer with the lines read (given or kept), translate nothing: the web view groups them by balloon first. */
+	layoutOnly: boolean,
+};
+
+export type MangaPageOut = MangaPageOut_Serialize | MangaPageOut_Deserialize;
+
+export type MangaPageOut_Deserialize = {
+	/**  No lines were given and none are kept: read the page and ask again with `lines`. */
+	needsOcr: boolean,
+	/**  The lines read, for a `layout_only` ask. */
+	lines: MangaLine_Deserialize[],
+	balloons: MangaBalloon_Deserialize[],
+	/**  Some balloons are untranslated when this is set; the page is not complete. */
+	error?: Failure | null,
+};
+
+export type MangaPageOut_Serialize = {
+	/**  No lines were given and none are kept: read the page and ask again with `lines`. */
+	needsOcr: boolean,
+	/**  The lines read, for a `layout_only` ask. */
+	lines: MangaLine_Serialize[],
+	balloons: MangaBalloon_Serialize[],
+	/**  Some balloons are untranslated when this is set; the page is not complete. */
+	error: Failure | null,
+};
+
+export type MangaRect = {
+	x: number | null,
+	y: number | null,
+	w: number | null,
+	h: number | null,
+};
+
+export type MangaRegion = {
+	/**  Fractions of the page, origin top left. */
+	x: number | null,
+	y: number | null,
+	w: number | null,
+	h: number | null,
+	/**  A screentone caption box (not a closed balloon). */
+	caption: boolean,
+};
+
 /**  What the edit sheet shows as placeholders: the title as the source has it, and whether there are edits. */
 export type MangaSourceInfo = MangaSourceInfo_Serialize | MangaSourceInfo_Deserialize;
 
@@ -2543,8 +2883,8 @@ export type MediaCategory_Deserialize = {
 	name: string,
 	sort: number,
 	/**
-	 *  The library it belongs to on this computer (`anime` or `movies`); `None` shows it in both (made on a phone,
-	 *  or before sections existed). Local only (`desktop_media_category_section`), never synced.
+	 *  The library it belongs to (`anime` or `movies`); `None` shows it in both. Stored in `media_category.section`,
+	 *  backed up and synced (`contracts/fixtures/library/README.md`).
 	 */
 	section?: string | null,
 };
@@ -2554,8 +2894,8 @@ export type MediaCategory_Serialize = {
 	name: string,
 	sort: number,
 	/**
-	 *  The library it belongs to on this computer (`anime` or `movies`); `None` shows it in both (made on a phone,
-	 *  or before sections existed). Local only (`desktop_media_category_section`), never synced.
+	 *  The library it belongs to (`anime` or `movies`); `None` shows it in both. Stored in `media_category.section`,
+	 *  backed up and synced (`contracts/fixtures/library/README.md`).
 	 */
 	section: string | null,
 };
@@ -2742,6 +3082,11 @@ export type MediaLibraryEntry_Deserialize = {
 	trackStatuses: number[],
 	/**  The audio picked for this title on this computer (`sub` or `dub`), for the library's language badge. */
 	language?: string | null,
+	/**
+	 *  When the title was pinned to the top of the library (ms); 0 = not pinned. Sort with
+	 *  `src/lib/library/pins.ts` `pinnedFirst` after the active sort.
+	 */
+	pinnedAt: number | null,
 };
 
 export type MediaLibraryEntry_Serialize = {
@@ -2765,6 +3110,11 @@ export type MediaLibraryEntry_Serialize = {
 	trackStatuses: number[],
 	/**  The audio picked for this title on this computer (`sub` or `dub`), for the library's language badge. */
 	language: string | null,
+	/**
+	 *  When the title was pinned to the top of the library (ms); 0 = not pinned. Sort with
+	 *  `src/lib/library/pins.ts` `pinnedFirst` after the active sort.
+	 */
+	pinnedAt: number | null,
 };
 
 export type MediaRepo = {
@@ -3568,6 +3918,11 @@ export type NovelLibraryEntry_Deserialize = {
 	url: string,
 	/**  The stored file's format; none for a web novel. */
 	fileFormat?: string | null,
+	/**
+	 *  When the novel was pinned to the top of the library (ms); 0 = not pinned. Sort with
+	 *  `src/lib/library/pins.ts` `pinnedFirst` after the active sort.
+	 */
+	pinnedAt: number | null,
 };
 
 export type NovelLibraryEntry_Serialize = {
@@ -3594,6 +3949,11 @@ export type NovelLibraryEntry_Serialize = {
 	url: string,
 	/**  The stored file's format; none for a web novel. */
 	fileFormat: string | null,
+	/**
+	 *  When the novel was pinned to the top of the library (ms); 0 = not pinned. Sort with
+	 *  `src/lib/library/pins.ts` `pinnedFirst` after the active sort.
+	 */
+	pinnedAt: number | null,
 };
 
 export type NovelNavLink = NovelNavLink_Serialize | NovelNavLink_Deserialize;
@@ -3975,6 +4335,17 @@ export type NowPlaying_Serialize = {
 	playing: boolean,
 };
 
+export type OcrSet = {
+	/**  The source language, `ja`, `zh-Hans`, `zh-Hant` or `ko`. */
+	id: string,
+	name: string,
+	/**  What a download is, in bytes (files already there not counted). */
+	bytes: number | null,
+	installed: boolean,
+	/**  Tesseract's language names, `jpn_vert+jpn+eng`. */
+	langs: string,
+};
+
 export type OpenCard = OpenCard_Serialize | OpenCard_Deserialize;
 
 export type OpenCard_Deserialize = {
@@ -4001,6 +4372,28 @@ export type OpenCard_Serialize = {
 export type OpenTarget = { type: "manga"; id: number } | { type: "media"; kind: string; id: number } | 
 /**  Not here and its source isn't installed: search for it in this mode (`manga`, `anime`, `movies`). */
 { type: "search"; query: string; mode: string };
+
+export type Outcome = Outcome_Serialize | Outcome_Deserialize;
+
+export type Outcome_Deserialize = {
+	/**  One entry per input text, in order; `None` where its batch failed. */
+	results: (string | null)[],
+	/**  How many texts from the start are translated ("Translated up to ..."). */
+	done: number,
+	error?: Failure | null,
+	fromCache: number,
+	detected?: string | null,
+};
+
+export type Outcome_Serialize = {
+	/**  One entry per input text, in order; `None` where its batch failed. */
+	results: (string | null)[],
+	/**  How many texts from the start are translated ("Translated up to ..."). */
+	done: number,
+	error: Failure | null,
+	fromCache: number,
+	detected: string | null,
+};
 
 export type PairingView = {
 	address: string,
@@ -4058,6 +4451,9 @@ export type PendingProvider = {
 	id: string,
 	name: string,
 };
+
+/**  Which library the titles are in. */
+export type PinLibrary = "manga" | "media" | "novel";
 
 /**  A chapter first finished in a window, with its series key (iOS `planFinishes`). */
 export type PlanFinish = {
@@ -4399,6 +4795,36 @@ export type ProgressReport_Serialize = {
 
 export type Provider = "google" | "discord";
 
+export type ProviderInfo = ProviderInfo_Serialize | ProviderInfo_Deserialize;
+
+export type ProviderInfo_Deserialize = {
+	id: string,
+	name: string,
+	mode: string,
+	/**  `required`, `optional` or `none`. */
+	key: string,
+	baseUrl: string,
+	baseUrlEditable: boolean,
+	defaultModel: string,
+	hasModelList: boolean,
+	freeTier: boolean,
+	keyUrl?: string | null,
+};
+
+export type ProviderInfo_Serialize = {
+	id: string,
+	name: string,
+	mode: string,
+	/**  `required`, `optional` or `none`. */
+	key: string,
+	baseUrl: string,
+	baseUrlEditable: boolean,
+	defaultModel: string,
+	hasModelList: boolean,
+	freeTier: boolean,
+	keyUrl: string | null,
+};
+
 export type QrLogin = {
 	/**  The QR code (SVG, dark on white). */
 	svg: string,
@@ -4508,6 +4934,19 @@ export type ReadingStatsData_Serialize = {
 	days: ReadingDayRow[],
 	series: StatsSeries_Serialize[],
 };
+
+/**  Why a title could not be updated, as the screen groups them. */
+export type Reason = 
+/**  The source took too long or refused (a Cloudflare check, a block page). */
+"noResponse" | 
+/**  The request never got through. */
+"network" | 
+/**  The source answered, but not with this title (it was removed or moved): migrate it. */
+"notFound" | 
+/**  The source the title came from is not installed any more. */
+"sourceMissing" | 
+/**  Anything else; the message says what. */
+"other";
 
 export type Recommendation = Recommendation_Serialize | Recommendation_Deserialize;
 
@@ -4731,6 +5170,11 @@ export type ServerExtension_Deserialize = {
 	/**  Why an installed extension didn't load. */
 	error?: string | null,
 	hasSettings: boolean,
+	/**
+	 *  CloudStream: the extension also looks for streams of regular titles (IMDb ids) from search and other
+	 *  sources. `None` when the server doesn't say (an older engine, or not a CloudStream extension).
+	 */
+	useForOtherTitles?: boolean | null,
 };
 
 /**  One extension of a repository, as the page shows it. */
@@ -4751,6 +5195,11 @@ export type ServerExtension_Serialize = {
 	/**  Why an installed extension didn't load. */
 	error: string | null,
 	hasSettings: boolean,
+	/**
+	 *  CloudStream: the extension also looks for streams of regular titles (IMDb ids) from search and other
+	 *  sources. `None` when the server doesn't say (an older engine, or not a CloudStream extension).
+	 */
+	useForOtherTitles: boolean | null,
 };
 
 export type ServerRepo = ServerRepo_Serialize | ServerRepo_Deserialize;
@@ -4965,6 +5414,12 @@ export type SourceAddon_Serialize = {
 	iconUrl: string | null,
 	/**  `cloudstream` or `stremio`. */
 	kind: string,
+};
+
+/**  Browse's pinned and hidden sources, as decimal source IDs (pins in pin order). */
+export type SourceChoices = {
+	pinned: string[],
+	hidden: string[],
 };
 
 export type SourceInfo = SourceInfo_Serialize | SourceInfo_Deserialize;
@@ -5350,6 +5805,18 @@ export type SubtitleCatRelease_Serialize = {
 export type SubtitleColor = "white" | "yellow" | "cyan" | "green" | "pink" | "gray";
 
 export type SubtitleEdge = "none" | "soft" | "outline" | "shadow";
+
+export type SubtitleJobArgs = {
+	sessionId: string,
+	/**  The subtitle to translate: a URL the player loads (the loopback proxy's, or the original) or a file path. */
+	sourceUrl: string,
+	/**  Its name, for the file extension hint. */
+	sourceName: string,
+	source: string,
+	target: string,
+	/**  Where the video is now, in seconds: the first cues translated are the ones after it. */
+	startSeconds: number | null,
+};
 
 export type SubtitleOption = SubtitleOption_Serialize | SubtitleOption_Deserialize;
 
@@ -5999,6 +6466,56 @@ export type TrackerInfo_Serialize = {
 	setupHint: string | null,
 };
 
+export type TranslateArgs = TranslateArgs_Serialize | TranslateArgs_Deserialize;
+
+export type TranslateArgs_Deserialize = {
+	texts: string[],
+	/**  `subtitles`, `book` or `manga`. */
+	kind: string,
+	/**  `srt`, `vtt`, `ass`, `html` or `plain`. */
+	format: string,
+	source?: string | null,
+	target?: string | null,
+	/**  The web view's language, for the default target. */
+	locale?: string | null,
+};
+
+export type TranslateArgs_Serialize = {
+	texts: string[],
+	/**  `subtitles`, `book` or `manga`. */
+	kind: string,
+	/**  `srt`, `vtt`, `ass`, `html` or `plain`. */
+	format: string,
+	source: string | null,
+	target: string | null,
+	/**  The web view's language, for the default target. */
+	locale: string | null,
+};
+
+/**  Every backed-up key, typed for the web view. */
+export type TranslationSettings = {
+	/**  `online`, `device` or `key`. */
+	mode: string,
+	/**  `auto` or a language code. */
+	source: string,
+	/**  `""` is the app language. */
+	target: string,
+	provider: string,
+	model: string,
+	baseUrl: string,
+	deviceModel: string,
+	subtitlesSelectWhenReady: boolean,
+	subtitlesSaveWithDownloads: boolean,
+	booksShow: string,
+	booksAhead: number,
+	mangaOcr: string,
+	mangaMinConfidence: number | null,
+	mangaFont: string,
+	mangaTextCase: string,
+	mangaAhead: number,
+	mangaShowOriginal: boolean,
+};
+
 /**  What the sheet shows once a code is read: where it sends to, and whether MyAnimeList stays behind. */
 export type TvInvite = {
 	host: string,
@@ -6042,6 +6559,51 @@ export type UpdateEntry_Serialize = {
 	dateFetch: number | null,
 	dateUpload: number | null,
 };
+
+export type UpdateError = UpdateError_Serialize | UpdateError_Deserialize;
+
+export type UpdateError_Deserialize = {
+	library: UpdateLibrary,
+	id: number,
+	title: string,
+	coverUrl?: string | null,
+	sourceName: string,
+	reason: Reason,
+	/**  The error's own text, for "Other" and for the details. */
+	message: string,
+	/**  When it failed (ms). */
+	at: number | null,
+};
+
+export type UpdateError_Serialize = {
+	library: UpdateLibrary,
+	id: number,
+	title: string,
+	coverUrl: string | null,
+	sourceName: string,
+	reason: Reason,
+	/**  The error's own text, for "Other" and for the details. */
+	message: string,
+	/**  When it failed (ms). */
+	at: number | null,
+};
+
+export type UpdateErrors = UpdateErrors_Serialize | UpdateErrors_Deserialize;
+
+export type UpdateErrors_Deserialize = {
+	/**  When the last update of this scope finished (ms); none when it never ran. */
+	finishedAt?: number | null,
+	items: UpdateError_Deserialize[],
+};
+
+export type UpdateErrors_Serialize = {
+	/**  When the last update of this scope finished (ms); none when it never ran. */
+	finishedAt: number | null,
+	items: UpdateError_Serialize[],
+};
+
+/**  Which library a failed title lives in. */
+export type UpdateLibrary = "manga" | "media" | "novel";
 
 /**  One title in "What gets updated". */
 export type UpdatePreviewEntry = UpdatePreviewEntry_Serialize | UpdatePreviewEntry_Deserialize;
@@ -6092,6 +6654,15 @@ export type UpdateScheduleInfo_Deserialize = {
 export type UpdateScheduleInfo_Serialize = {
 	fetchInterval: number,
 	nextUpdate: number | null,
+};
+
+/**  What one update covers: manga, novels, anime, or movies & TV. Each keeps its own last run. */
+export type UpdateScope = "manga" | "anime" | "movies" | "novels";
+
+/**  One failed title to retry. */
+export type UpdateTarget = {
+	library: UpdateLibrary,
+	id: number,
 };
 
 export type VpnStatus = VpnStatus_Serialize | VpnStatus_Deserialize;

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -24,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -48,12 +46,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.icerock.moko.resources.StringResource
-import eu.kanade.presentation.browse.components.iosChipColors
 import mihon.feature.sourcehealth.SourceHealthStatus
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Add
 import mihon.icons.materialsymbols.roundedfilled.Keep
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.FilterPill
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.IosColors
@@ -238,23 +236,17 @@ fun LazyListScope.sourcesGrid(
                 ) {
                     // A source language can itself be "all" (multi-language sources), so the chip keys are prefixed.
                     item(key = "chip:any") {
-                        FilterChip(
+                        FilterPill(
                             selected = selectedLanguage == null,
                             onClick = { onLanguage(null) },
                             label = { Text(stringResource(MR.strings.all)) },
-                            shape = CircleShape,
-                            border = null,
-                            colors = iosChipColors(),
                         )
                     }
                     items(languages, key = { "chip:lang:$it" }) { lang ->
-                        FilterChip(
+                        FilterPill(
                             selected = selectedLanguage == lang,
                             onClick = { onLanguage(lang) },
                             label = { Text(languageName(lang)) },
-                            shape = CircleShape,
-                            border = null,
-                            colors = iosChipColors(),
                         )
                     }
                 }

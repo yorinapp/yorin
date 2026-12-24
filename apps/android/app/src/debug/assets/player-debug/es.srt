@@ -1,0 +1,239 @@
+1
+00:00:00,500 --> 00:00:00,920
+Buenos días, amigos. (1)
+
+2
+00:00:00,980 --> 00:00:01,400
+¿Dónde está la biblioteca? (2)
+
+3
+00:00:01,460 --> 00:00:01,880
+Está cerca del río. (3)
+
+4
+00:00:01,940 --> 00:00:02,360
+Me gusta leer por la mañana. (4)
+
+5
+00:00:02,420 --> 00:00:02,840
+El sol sale detrás de las montañas. (5)
+
+6
+00:00:02,900 --> 00:00:03,320
+Vamos a casa juntos. (6)
+
+7
+00:00:03,380 --> 00:00:03,800
+Nunca había visto un lugar tan hermoso. (7)
+
+8
+00:00:03,860 --> 00:00:04,280
+Mañana será un buen día. (8)
+
+9
+00:00:04,340 --> 00:00:04,760
+Buenos días, amigos. (9)
+
+10
+00:00:04,820 --> 00:00:05,240
+¿Dónde está la biblioteca? (10)
+
+11
+00:00:05,300 --> 00:00:05,720
+Está cerca del río. (11)
+
+12
+00:00:05,780 --> 00:00:06,200
+Me gusta leer por la mañana. (12)
+
+13
+00:00:06,260 --> 00:00:06,680
+El sol sale detrás de las montañas. (13)
+
+14
+00:00:06,740 --> 00:00:07,160
+Vamos a casa juntos. (14)
+
+15
+00:00:07,220 --> 00:00:07,640
+Nunca había visto un lugar tan hermoso. (15)
+
+16
+00:00:07,700 --> 00:00:08,120
+Mañana será un buen día. (16)
+
+17
+00:00:08,180 --> 00:00:08,600
+Buenos días, amigos. (17)
+
+18
+00:00:08,660 --> 00:00:09,080
+¿Dónde está la biblioteca? (18)
+
+19
+00:00:09,140 --> 00:00:09,560
+Está cerca del río. (19)
+
+20
+00:00:09,620 --> 00:00:10,040
+Me gusta leer por la mañana. (20)
+
+21
+00:00:10,100 --> 00:00:10,520
+El sol sale detrás de las montañas. (21)
+
+22
+00:00:10,580 --> 00:00:11,000
+Vamos a casa juntos. (22)
+
+23
+00:00:11,060 --> 00:00:11,480
+Nunca había visto un lugar tan hermoso. (23)
+
+24
+00:00:11,540 --> 00:00:11,960
+Mañana será un buen día. (24)
+
+25
+00:00:12,020 --> 00:00:12,440
+Buenos días, amigos. (25)
+
+26
+00:00:12,500 --> 00:00:12,920
+¿Dónde está la biblioteca? (26)
+
+27
+00:00:12,980 --> 00:00:13,400
+Está cerca del río. (27)
+
+28
+00:00:13,460 --> 00:00:13,880
+Me gusta leer por la mañana. (28)
+
+29
+00:00:13,940 --> 00:00:14,360
+El sol sale detrás de las montañas. (29)
+
+30
+00:00:14,420 --> 00:00:14,840
+Vamos a casa juntos. (30)
+
+31
+00:00:14,900 --> 00:00:15,320
+Nunca había visto un lugar tan hermoso. (31)
+
+32
+00:00:15,380 --> 00:00:15,800
+Mañana será un buen día. (32)
+
+33
+00:00:15,860 --> 00:00:16,280
+Buenos días, amigos. (33)
+
+34
+00:00:16,340 --> 00:00:16,760
+¿Dónde está la biblioteca? (34)
+
+35
+00:00:16,820 --> 00:00:17,240
+Está cerca del río. (35)
+
+36
+00:00:17,300 --> 00:00:17,720
+Me gusta leer por la mañana. (36)
+
+37
+00:00:17,780 --> 00:00:18,200
+El sol sale detrás de las montañas. (37)
+
+38
+00:00:18,260 --> 00:00:18,680
+Vamos a casa juntos. (38)
+
+39
+00:00:18,740 --> 00:00:19,160
+Nunca había visto un lugar tan hermoso. (39)
+
+40
+00:00:19,220 --> 00:00:19,640
+Mañana será un buen día. (40)
+
+41
+00:00:19,700 --> 00:00:20,120
+Buenos días, amigos. (41)
+
+42
+00:00:20,180 --> 00:00:20,600
+¿Dónde está la biblioteca? (42)
+
+43
+00:00:20,660 --> 00:00:21,080
+Está cerca del río. (43)
+
+44
+00:00:21,140 --> 00:00:21,560
+Me gusta leer por la mañana. (44)
+
+45
+00:00:21,620 --> 00:00:22,040
+El sol sale detrás de las montañas. (45)
+
+46
+00:00:22,100 --> 00:00:22,520
+Vamos a casa juntos. (46)
+
+47
+00:00:22,580 --> 00:00:23,000
+Nunca había visto un lugar tan hermoso. (47)
+
+48
+00:00:23,060 --> 00:00:23,480
+Mañana será un buen día. (48)
+
+49
+00:00:23,540 --> 00:00:23,960
+Buenos días, amigos. (49)
+
+50
+00:00:24,020 --> 00:00:24,440
+¿Dónde está la biblioteca? (50)
+
+51
+00:00:24,500 --> 00:00:24,920
+Está cerca del río. (51)
+
+52
+00:00:24,980 --> 00:00:25,400
+Me gusta leer por la mañana. (52)
+
+53
+00:00:25,460 --> 00:00:25,880
+El sol sale detrás de las montañas. (53)
+
+54
+00:00:25,940 --> 00:00:26,360
+Vamos a casa juntos. (54)
+
+55
+00:00:26,420 --> 00:00:26,840
+Nunca había visto un lugar tan hermoso. (55)
+
+56
+00:00:26,900 --> 00:00:27,320
+Mañana será un buen día. (56)
+
+57
+00:00:27,380 --> 00:00:27,800
+Buenos días, amigos. (57)
+
+58
+00:00:27,860 --> 00:00:28,280
+¿Dónde está la biblioteca? (58)
+
+59
+00:00:28,340 --> 00:00:28,760
+Está cerca del río. (59)
+
+60
+00:00:28,820 --> 00:00:29,240
+Me gusta leer por la mañana. (60)

@@ -213,6 +213,9 @@ interface MNovel {
   chapters: MChapter[];
 }
 
+/** Pinned titles: pin time (ms) by id. */
+const pins = new Map<number, number>();
+
 const store = {
   repos: [{ url: REPO_URL, name: 'Example repository' }] as NovelRepo[],
   installed: new Map<string, string>([
@@ -324,6 +327,7 @@ function seedStore() {
     true,
     now,
   );
+  pins.set(at(1).novel.id, now - 86_400_000);
   book.novel.url = 'sha256:' + '0'.repeat(63) + '1';
   book.novel.sourceName = 'Books';
   book.novel.webUrl = null;
@@ -787,6 +791,7 @@ function libraryEntry(n: MNovel): NovelLibraryEntry {
     ).length,
     progress: n.chapters.length ? Math.min(1, (read + partial) / n.chapters.length) : 0,
     dateAdded: added,
+    pinnedAt: pins.get(n.novel.id) ?? 0,
     lastRead,
     latestFetch: Math.max(0, ...n.chapters.map((c) => c.dateFetch)),
     fileMissing: n.novel.fileMissing,
@@ -1266,8 +1271,18 @@ export const mockNovelsApi: NovelsApi = {
     await latency(40, 80);
     const n = find(id);
     n.novel.favorite = favorite;
+    if (!favorite) pins.delete(id);
     if (favorite) n.novel.dateAdded = Date.now();
     n.novel.categoryIds = favorite ? [...new Set(categoryIds)] : [];
+    changed();
+  },
+  async setPinned(ids, pinned) {
+    await latency(40, 80);
+    const at = Date.now();
+    for (const id of ids) {
+      if (pinned && find(id).novel.favorite) pins.set(id, at);
+      else pins.delete(id);
+    }
     changed();
   },
   async setKind(id, kind) {

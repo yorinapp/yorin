@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "pinnedFirst": [
+    {
+      "name": "nothing pinned keeps the active order",
+      "items": [{ "id": "a", "pinnedAt": 0 }, { "id": "b", "pinnedAt": 0 }, { "id": "c", "pinnedAt": 0 }],
+      "expect": ["a", "b", "c"]
+    },
+    {
+      "name": "one pinned title moves to the top",
+      "items": [{ "id": "a", "pinnedAt": 0 }, { "id": "b", "pinnedAt": 0 }, { "id": "c", "pinnedAt": 1700000000000 }],
+      "expect": ["c", "a", "b"]
+    },
+    {
+      "name": "most recently pinned first, whatever the active order",
+      "items": [
+        { "id": "a", "pinnedAt": 1700000000000 },
+        { "id": "b", "pinnedAt": 0 },
+        { "id": "c", "pinnedAt": 1700000005000 },
+        { "id": "d", "pinnedAt": 0 },
+        { "id": "e", "pinnedAt": 1700000001000 }
+      ],
+      "expect": ["c", "e", "a", "b", "d"]
+    },
+    {
+      "name": "equal pin times keep the active order",
+      "items": [
+        { "id": "a", "pinnedAt": 0 },
+        { "id": "b", "pinnedAt": 1700000000000 },
+        { "id": "c", "pinnedAt": 0 },
+        { "id": "d", "pinnedAt": 1700000000000 }
+      ],
+      "expect": ["b", "d", "a", "c"]
+    },
+    {
+      "name": "a descending sort changes only the unpinned part",
+      "items": [
+        { "id": "d", "pinnedAt": 0 },
+        { "id": "c", "pinnedAt": 1700000000000 },
+        { "id": "b", "pinnedAt": 0 },
+        { "id": "a", "pinnedAt": 1700000009000 }
+      ],
+      "expect": ["a", "c", "d", "b"]
+    },
+    {
+      "name": "negative pin times count as not pinned",
+      "items": [{ "id": "a", "pinnedAt": 0 }, { "id": "b", "pinnedAt": -5 }, { "id": "c", "pinnedAt": 3 }],
+      "expect": ["c", "a", "b"]
+    },
+    {
+      "name": "everything pinned",
+      "items": [{ "id": "a", "pinnedAt": 2 }, { "id": "b", "pinnedAt": 3 }, { "id": "c", "pinnedAt": 1 }],
+      "expect": ["b", "a", "c"]
+    },
+    { "name": "empty", "items": [], "expect": [] }
+  ],
+  "section": [
+    ["anime", "anime"],
+    ["movies", "movies"],
+    ["", null],
+    [null, null],
+    ["Anime", null],
+    [" movies", null],
+    ["books", null],
+    ["shared", null]
+  ],
+  "categoriesIn": [
+    {
+      "name": "a section shows its own and the shared categories, in order",
+      "categories": [
+        { "name": "Seasonal", "section": "anime" },
+        { "name": "Favourites", "section": null },
+        { "name": "Films", "section": "movies" },
+        { "name": "Later", "section": "" },
+        { "name": "Odd", "section": "books" }
+      ],
+      "expect": {
+        "anime": ["Seasonal", "Favourites", "Later", "Odd"],
+        "movies": ["Favourites", "Films", "Later", "Odd"]
+      }
+    },
+    {
+      "name": "no sections set: every category is shared",
+      "categories": [{ "name": "A", "section": null }, { "name": "B", "section": null }],
+      "expect": { "anime": ["A", "B"], "movies": ["A", "B"] }
+    },
+    {
+      "name": "all in one section",
+      "categories": [{ "name": "A", "section": "anime" }, { "name": "B", "section": "anime" }],
+      "expect": { "anime": ["A", "B"], "movies": [] }
+    }
+  ],
+  "restorePinnedAt": [
+    { "name": "backup pin fills an unpinned title", "local": 0, "backup": 1700000000000, "expect": 1700000000000 },
+    { "name": "backup without a pin keeps the local pin", "local": 1700000000000, "backup": 0, "expect": 1700000000000 },
+    { "name": "the later pin wins", "local": 1700000000000, "backup": 1700000009000, "expect": 1700000009000 },
+    { "name": "a later local pin stays", "local": 1700000009000, "backup": 1700000000000, "expect": 1700000009000 },
+    { "name": "a new title takes the backup's pin", "local": null, "backup": 1700000000000, "expect": 1700000000000 },
+    { "name": "a new title without one is unpinned", "local": null, "backup": 0, "expect": 0 },
+    { "name": "a negative backup value is no pin", "local": null, "backup": -1, "expect": 0 }
+  ],
+  "restoreSection": [
+    { "name": "a new category takes the backup's section", "local": null, "isNew": true, "backup": "movies", "expect": "movies" },
+    { "name": "a new category without one is shared", "local": null, "isNew": true, "backup": null, "expect": null },
+    { "name": "a shared category takes the backup's section", "local": null, "isNew": false, "backup": "anime", "expect": "anime" },
+    { "name": "a local section stays", "local": "anime", "isNew": false, "backup": "movies", "expect": "anime" },
+    { "name": "a backup without a section changes nothing", "local": "movies", "isNew": false, "backup": null, "expect": "movies" },
+    { "name": "an unknown backup section is shared", "local": null, "isNew": true, "backup": "books", "expect": null }
+  ],
+  "syncPinnedAt": [
+    { "name": "incoming pin is applied", "local": 0, "favorite": true, "data": { "pinned_at": 1700000000000 }, "expect": 1700000000000 },
+    { "name": "incoming 0 unpins", "local": 1700000000000, "favorite": true, "data": { "pinned_at": 0 }, "expect": 0 },
+    { "name": "a row without the field keeps the local pin", "local": 1700000000000, "favorite": true, "data": {}, "expect": 1700000000000 },
+    { "name": "a row without the field leaves an unpinned title unpinned", "local": 0, "favorite": true, "data": {}, "expect": 0 },
+    { "name": "a removed title is never pinned", "local": 1700000000000, "favorite": false, "data": { "pinned_at": 1700000000000 }, "expect": 0 },
+    { "name": "a negative value is no pin", "local": 1700000000000, "favorite": true, "data": { "pinned_at": -3 }, "expect": 0 },
+    { "name": "a value that isn't a number is no pin", "local": 1700000000000, "favorite": true, "data": { "pinned_at": "soon" }, "expect": 0 },
+    { "name": "a new title takes the pin", "local": null, "favorite": true, "data": { "pinned_at": 1700000000000 }, "expect": 1700000000000 }
+  ],
+  "syncSection": [
+    { "name": "incoming section is applied", "local": null, "data": { "section": "movies" }, "expect": "movies" },
+    { "name": "incoming empty string makes it shared", "local": "anime", "data": { "section": "" }, "expect": null },
+    { "name": "a row without the field keeps the local section", "local": "anime", "data": {}, "expect": "anime" },
+    { "name": "an unknown value is shared", "local": "anime", "data": { "section": "books" }, "expect": null },
+    { "name": "null is shared", "local": "movies", "data": { "section": null }, "expect": null }
+  ],
+  "rowFields": [
+    { "name": "pinned title", "pinnedAt": 1700000000000, "favorite": true, "expect": { "pinned_at": 1700000000000 } },
+    { "name": "unpinned title still writes 0", "pinnedAt": 0, "favorite": true, "expect": { "pinned_at": 0 } },
+    { "name": "a removed title writes 0", "pinnedAt": 1700000000000, "favorite": false, "expect": { "pinned_at": 0 } },
+    { "name": "anime category", "section": "anime", "expect": { "section": "anime" } },
+    { "name": "movies category", "section": "movies", "expect": { "section": "movies" } },
+    { "name": "shared category", "section": null, "expect": { "section": "" } }
+  ]
+}

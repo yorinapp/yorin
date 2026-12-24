@@ -89,6 +89,13 @@ struct ReaderView: View {
             ReaderSettingsSheet(model: model, tab: $settingsTab).presentationDetents([.medium, .large])
                 .formSheetSizing()
         }
+        .sheet(isPresented: Binding(get: { model.translation.openSheet }, set: { model.translation.openSheet = $0 })) {
+            MangaTranslateSheet(controller: model.translation)
+        }
+        .appleTranslationHost()
+        .overlay(alignment: .top) {
+            MangaTranslationBanner(controller: model.translation).padding(.top, 70)
+        }
         .sheet(isPresented: $showingChapters) {
             ReaderChapterList(model: model) { chapter in
                 showingChapters = false
@@ -140,7 +147,8 @@ struct ReaderView: View {
                     }
                     // For screenshots: -uitest-reader-menu / -shortcuts / -interface.
                     let arguments = ProcessInfo.processInfo.arguments
-                    if arguments.contains("-uitest-reader-menu") || arguments.contains("-uitest-reader-shortcuts") {
+                    if arguments.contains("-uitest-reader-menu") || arguments.contains("-uitest-reader-shortcuts")
+                        || arguments.contains("-uitest-reader-tip") {
                         menuVisible = true
                         showingShortcuts = arguments.contains("-uitest-reader-shortcuts")
                     }

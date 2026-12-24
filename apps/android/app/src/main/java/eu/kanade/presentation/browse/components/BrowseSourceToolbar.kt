@@ -55,6 +55,8 @@ fun BrowseSourceToolbar(
         onChangeSearchQuery = onSearchQueryChange,
         onSearch = onSearch,
         onClickCloseSearch = navigateUp,
+        searchFieldUnderTitle = true,
+        placeholderText = title?.let { stringResource(MR.strings.media_search_source, it) },
         actions = {
             AppBarActions(
                 actions = buildList {

@@ -6,9 +6,8 @@
   import { reducedMotion } from '$lib/ds/components/motion';
   import Shelf from '$lib/components/Shelf.svelte';
   import { mediaApi } from '$lib/media';
-  import SourceMark from '$lib/media/SourceMark.svelte';
-  import { addonHref, addonsFor } from '$lib/media/addon-browse';
-  import type { MediaCard, StremioAddon } from '$lib/media/types';
+  import BrowseSources from '$lib/sources/BrowseSources.svelte';
+  import type { MediaCard } from '$lib/media/types';
   import { modeInfo } from '$lib/nav';
   import { settings } from '$lib/settings/settings.svelte';
   import PageDots from '$lib/sheets/PageDots.svelte';
@@ -62,21 +61,6 @@
       });
     }
   }
-  /** "Your sources": the add-ons that list under this mode, each opening as a source (its own browse page). */
-  let tiles = $state<StremioAddon[]>([]);
-  $effect(() => {
-    const m = mode;
-    let alive = true;
-    tiles = [];
-    if (m === 'anime' || m === 'movies')
-      void mediaApi
-        .addons()
-        .then((all) => alive && (tiles = addonsFor(all, m)))
-        .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  });
   let loading = $state(true);
   let slide = $state(0);
   let paused = $state(false);
@@ -224,6 +208,8 @@
 </div>
 
 <div class="sections">
+  <BrowseSources {mode} />
+
   {#if because.length}
     <Shelf title="Because you liked {because[0]?.because}" subtitle="From what you track">
       {#each because as item (item.title)}<DiscoverPoster {item} width={150} />{/each}
@@ -235,21 +221,6 @@
       {#each r.items as item, i (item.title + i)}<DiscoverPoster {item} width={168} rank={i + 1} />{/each}
     </Shelf>
   {/each}
-
-  {#if tiles.length}
-    <Shelf title="Your sources" subtitle="Browse an add-on's own catalogs">
-      {#each tiles as a (a.key)}
-        <a class="srctile" href={addonHref(a.key)} data-grid-item>
-          <SourceMark
-            name={a.name}
-            kind={a.cloudStream ? 'cloudstream' : 'stremio'}
-            iconUrl={a.logo}
-            size={34}
-          />
-        </a>
-      {/each}
-    </Shelf>
-  {/if}
 
   {#if mode === 'anime' && schedule.length}
     <section class="sched">
@@ -317,24 +288,6 @@
 </div>
 
 <style>
-  .srctile {
-    flex: none;
-    display: flex;
-    align-items: center;
-    min-width: 200px;
-    max-width: 280px;
-    padding: 12px 14px;
-    border-radius: var(--radius-lg, 14px);
-    background: var(--color-card);
-    box-shadow: inset 0 0 0 1px var(--color-hairline);
-    color: var(--color-text);
-    text-decoration: none;
-    font-size: 14px;
-    transition: background var(--dur-fast);
-  }
-  .srctile:hover {
-    background: var(--color-fill);
-  }
   .carousel {
     position: relative;
   }

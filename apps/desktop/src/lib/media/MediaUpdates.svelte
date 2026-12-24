@@ -6,7 +6,8 @@
   import MangaCard from '$lib/manga/MangaCard.svelte';
   import { titleHref } from '$lib/nav';
   import { libraryTitle } from '$lib/tracking/titles';
-  import { mediaApi } from './index';
+  import UpdateErrorsBanner from '$lib/updateErrors/UpdateErrorsBanner.svelte';
+  import { updateErrorsApi } from '$lib/updateErrors';
   import { mediaLibrary } from './library.svelte';
   import type { MediaLibraryEntry } from './types';
   import type { MediaMode } from './api';
@@ -26,22 +27,23 @@
   const airing = $derived(mediaLibrary.entries(mode).filter((e) => e.status === 1 && e.kind !== 'movie'));
 
   let checking = $state<{ done: number; total: number; current: string } | null>(null);
-  let failed = $state(0);
 
   async function check() {
     if (checking) return;
     const list = airing;
-    failed = 0;
     checking = { done: 0, total: list.length, current: '' };
+    // The failures are kept for "Update errors" (the banner below), until the next check starts.
+    await updateErrorsApi.begin(mode).catch(() => {});
     for (const e of list) {
       checking = { ...checking, current: e.title };
       try {
-        await mediaApi.refresh(e.id);
+        await updateErrorsApi.updateMedia(mode, e.id);
       } catch {
-        failed++;
+        // noted by the core
       }
       checking = { ...checking, done: checking.done + 1 };
     }
+    await updateErrorsApi.finish(mode).catch(() => {});
     await mediaLibrary.load();
     checking = null;
   }
@@ -63,9 +65,8 @@
       <ProgressBar value={checking.total ? checking.done / checking.total : 0} />
       <span class="t-3 tabular">{checking.done} of {checking.total}</span>
     </div>
-  {:else if failed}
-    <p class="t-3 note">{failed} {failed === 1 ? "title couldn't" : "titles couldn't"} be checked.</p>
   {/if}
+  {#if !checking}<UpdateErrorsBanner scope={mode} />{/if}
 
   {#if fresh.length}
     <div class="grid">
@@ -99,9 +100,6 @@
     gap: 12px;
     align-items: center;
     margin-bottom: 20px;
-  }
-  .note {
-    margin: 0 0 16px;
   }
   .grid {
     display: grid;

@@ -166,6 +166,36 @@ impl Downloads {
         dir.join(&sidecar.entry).is_file().then_some((dir, sidecar))
     }
 
+    /// Keeps a subtitle next to a finished episode download (`subs/<file>`) and lists it in the sidecar, so the
+    /// download plays with it offline. A track with the same label is replaced. `false` when the episode has no
+    /// finished download.
+    pub fn add_subtitle(&self, episode_id: i64, file: &str, text: &str, label: &str, lang: Option<String>) -> bool {
+        let Some((dir, mut sidecar)) = self.local_episode(episode_id) else {
+            return false;
+        };
+        let safe: String = file
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+            .collect();
+        if safe.is_empty() || safe.starts_with('.') {
+            return false;
+        }
+        let rel = format!("subs/{safe}");
+        if std::fs::create_dir_all(dir.join("subs")).is_err() || std::fs::write(dir.join(&rel), text).is_err() {
+            return false;
+        }
+        sidecar.subtitles.retain(|s| s.label != label && s.file != rel);
+        sidecar.subtitles.push(SidecarSubtitle {
+            file: rel,
+            label: label.into(),
+            lang,
+            is_default: false,
+        });
+        serde_json::to_vec_pretty(&sidecar)
+            .ok()
+            .is_some_and(|json| std::fs::write(dir.join(SIDECAR), json).is_ok())
+    }
+
     /// Cancels a running item (Pause / Cancel / Delete). Its task stops at once (it is raced against the flag) and
     /// then frees its slot.
     pub fn stop(&self, id: i64) {

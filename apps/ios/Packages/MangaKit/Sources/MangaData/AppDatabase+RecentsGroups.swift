@@ -53,13 +53,14 @@ public extension AppDatabase {
     }
 
     /// Library manga by the time they were added, newest first (J2K's "New additions").
-    func recentlyAdded(limit: Int = 20, query: String = "") async throws -> [MangaRecord] {
+    /// `since` (ms) leaves out older titles; 0 = no window.
+    func recentlyAdded(since: Millis = 0, limit: Int = 20, query: String = "") async throws -> [MangaRecord] {
         try await writer.read { db in
             try MangaRecord.fetchAll(db, sql: """
-            SELECT * FROM mangas WHERE favorite = 1 AND date_added > 0
+            SELECT * FROM mangas WHERE favorite = 1 AND date_added > 0 AND date_added >= ?
                 AND (? = '' OR title LIKE ? ESCAPE '\\')
             ORDER BY date_added DESC, _id DESC LIMIT ?
-            """, arguments: [query, Self.likePattern(query), limit])
+            """, arguments: [since, query, Self.likePattern(query), limit])
         }
     }
 

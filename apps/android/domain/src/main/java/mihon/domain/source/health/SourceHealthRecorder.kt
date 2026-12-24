@@ -38,4 +38,7 @@ inline fun <T> SourceHealthRecorder.recording(
 
 /** A source's extension calls API this app doesn't have (NoSuchMethodError and its kin). */
 class ExtensionNeedsNewerApp(cause: LinkageError) :
-    Exception("This extension needs a newer Yorin (${cause::class.simpleName}: ${cause.message.orEmpty().take(120)})", cause)
+    Exception(
+        "This extension needs a newer Yorin (${cause::class.simpleName}: ${cause.message.orEmpty().take(120)})",
+        cause,
+    )

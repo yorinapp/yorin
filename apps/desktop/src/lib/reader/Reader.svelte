@@ -57,6 +57,10 @@
     spreadTarget,
   } from './spreads';
   import StripView from './StripView.svelte';
+  import MangaPopover from '$lib/translation/manga/MangaPopover.svelte';
+  import { MangaTranslation } from '$lib/translation/manga/pages.svelte';
+  import { ui } from '$lib/stores/ui.svelte';
+  import Languages from '@lucide/svelte/icons/languages';
   import Thumbnails from './Thumbnails.svelte';
   import ReaderHabits from '$lib/stats/ReaderHabits.svelte';
   import { libraryTitle } from '$lib/tracking/titles';
@@ -314,6 +318,35 @@
       }
     }
     turn(step);
+  }
+
+  // Translate pages (docs/translation-engine.md): OCR, translation and lettering over each page.
+  const pageKey = (src: string) => {
+    try {
+      return new URL(src).pathname;
+    } catch {
+      return src.slice(0, 200);
+    }
+  };
+  const mt = new MangaTranslation({
+    pages: () => (data?.pages ?? []).map((p) => ({ src: p.src, key: pageKey(p.src) })),
+    current: () => pageIdx,
+    mode: () => (mode === 'strip' ? 'webtoon' : direction === 'ltr' ? 'comic' : 'manga'),
+    toast: (t) => ui.toast(t),
+  });
+  let translateOpen = $state(false);
+  const currentSrc = $derived(data && pageIdx[0] != null ? (data.pages[pageIdx[0]]?.src ?? null) : null);
+  // Each new page on screen: the next ones are translated ahead.
+  $effect(() => {
+    void pageIdx.join(',');
+    if (mt.active) untrack(() => mt.ensure());
+  });
+  // A page that needs a one-time download: the popover offers it.
+  $effect(() => {
+    if (mt.promptData > 0) untrack(() => (translateOpen = true));
+  });
+  function openTranslate() {
+    translateOpen = !translateOpen;
   }
 
   // Live text: the current page on its own, with its text selectable (iOS "Select text").
@@ -603,6 +636,7 @@
       { combo: 'M', run: cycleMode, label: 'Cycle mode' },
       { combo: 'P', run: togglePanels, label: 'Panel by panel' },
       { combo: 'L', run: openLiveText, label: 'Select text on the page' },
+      { combo: 'Mod+T', run: openTranslate, label: 'Translate pages' },
       { combo: 'T', run: () => set('thumbnails', !prefs.thumbnails), label: 'Thumbnails' },
       { combo: 'B', run: toggleBookmark, label: 'Bookmark page' },
       { combo: 'G', run: openGoto, label: 'Go to page' },
@@ -674,6 +708,7 @@
             onopen={(d) => (d === 'next' ? nextChapter() : prevChapter(true))}
             onexit={exit}
             ontap={toggleChrome}
+            translate={mt}
           />
         {/key}
       {:else}
@@ -696,6 +731,7 @@
           ontap={toggleChrome}
           onopen={(d) => (d === 'next' ? nextChapter() : prevChapter(true))}
           onexit={exit}
+          translate={mt}
         />
       {/if}
     {/if}
@@ -918,6 +954,9 @@
         >
           {#if autoOn}<Pause size={16} strokeWidth={2.2} />{:else}<Play size={16} strokeWidth={2.2} />{/if}
         </button>
+        <button class="tool" aria-label="Translate pages" aria-pressed={mt.active} onclick={openTranslate}>
+          <Languages size={16} strokeWidth={2.2} />
+        </button>
         <button class="tool" aria-label="Select text" onclick={openLiveText}>
           <ScanText size={16} strokeWidth={2.2} />
         </button>
@@ -948,6 +987,7 @@
     onsleep={setSleep}
   />
   <ShortcutsOverlay bind:open={helpOpen} />
+  <MangaPopover bind:open={translateOpen} {mt} pageSrc={currentSrc} />
   <EnhanceFilters />
   {#if liveText}
     <LiveText src={liveText.src} page={liveText.page} onclose={() => (liveText = null)} />

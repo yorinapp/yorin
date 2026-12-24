@@ -52,22 +52,320 @@ pub trait Secrets: Send + Sync + 'static {
 
 pub struct Keychain;
 
+/// One credential slot. Windows Credential Manager holds at most 2560 bytes per credential, and `keyring` writes the
+/// password as UTF-16, so about 1280 characters: a session (two JWTs) is longer and the write failed silently, which
+/// signed the user out on every restart. Longer values are split over several slots.
+trait Slots {
+    fn read(&self, name: &str) -> Option<String>;
+    fn write(&self, name: &str, value: &str) -> bool;
+    fn remove(&self, name: &str);
+}
+
+struct OsSlots;
+
+impl Slots for OsSlots {
+    fn read(&self, name: &str) -> Option<String> {
+        keyring::Entry::new(keychain_service(), name).ok()?.get_password().ok()
+    }
+    fn write(&self, name: &str, value: &str) -> bool {
+        keyring::Entry::new(keychain_service(), name)
+            .and_then(|e| e.set_password(value))
+            .is_ok()
+    }
+    fn remove(&self, name: &str) {
+        if let Ok(e) = keyring::Entry::new(keychain_service(), name) {
+            let _ = e.delete_credential();
+        }
+    }
+}
+
+/// UTF-16 units per slot: Windows stores at most 2560 bytes (1280 units) and keyring writes UTF-16, so this leaves
+/// room for the terminating null. Counted in units, not chars: a non-BMP char is two.
+const SLOT_UNITS: usize = 1200;
+/// Marker of a chunked value: `\u{1}yorin-chunks\u{1}<generation>\u{1}<count>`. A secret does not start with a
+/// control character, and values that do (or that look like the old marker) are chunked too, so a plain value is
+/// never mistaken for a marker.
+const MARK: &str = "\u{1}yorin-chunks\u{1}";
+/// The marker commit 3d33e5a3e wrote (`yorin-chunked:N`, chunks `name#1..N`); still read.
+const LEGACY: &str = "yorin-chunked:";
+
+/// What the main slot holds.
+#[derive(Debug, PartialEq)]
+enum Head<'a> {
+    Plain(&'a str),
+    /// Generation (0 for the legacy format) and number of chunks.
+    Chunked(u64, usize),
+}
+
+fn parse_head(head: &str) -> Head<'_> {
+    let digits = |t: &str| !t.is_empty() && t.len() <= 9 && t.bytes().all(|b| b.is_ascii_digit());
+    if let Some(rest) = head.strip_prefix(MARK) {
+        if let Some((g, n)) = rest.split_once('\u{1}') {
+            if digits(g) && digits(n) {
+                if let (Ok(g), Ok(n)) = (g.parse(), n.parse()) {
+                    return Head::Chunked(g, n);
+                }
+            }
+        }
+    } else if let Some(n) = head.strip_prefix(LEGACY) {
+        if digits(n) {
+            if let Ok(n) = n.parse() {
+                return Head::Chunked(0, n);
+            }
+        }
+    }
+    Head::Plain(head)
+}
+
+fn chunk_name(name: &str, gen: u64, i: usize) -> String {
+    if gen == 0 {
+        format!("{name}#{i}")
+    } else {
+        format!("{name}#g{gen}#{i}")
+    }
+}
+
+fn units(s: &str) -> usize {
+    s.encode_utf16().count()
+}
+
+/// Splits on char boundaries into parts of at most `SLOT_UNITS` UTF-16 units.
+fn split_value(value: &str) -> Vec<&str> {
+    let mut parts = vec![];
+    let (mut start, mut used) = (0, 0);
+    for (i, c) in value.char_indices() {
+        let u = c.len_utf16();
+        if used + u > SLOT_UNITS {
+            parts.push(&value[start..i]);
+            start = i;
+            used = 0;
+        }
+        used += u;
+    }
+    parts.push(&value[start..]);
+    parts
+}
+
+/// A short value stays a plain credential (what older builds wrote); a long one is a marker plus chunks.
+fn slots_get(s: &dyn Slots, name: &str) -> Option<String> {
+    let head = s.read(name)?;
+    let Head::Chunked(gen, n) = parse_head(&head) else {
+        return Some(head);
+    };
+    let mut out = String::new();
+    for i in 1..=n {
+        match s.read(&chunk_name(name, gen, i)) {
+            Some(part) => out.push_str(&part),
+            // Old format with chunks gone: it was a plain value that looked like a marker.
+            None if gen == 0 => return Some(head),
+            None => return None,
+        }
+    }
+    Some(out)
+}
+
+fn remove_chunks(s: &dyn Slots, name: &str, old: Option<(u64, usize)>) {
+    if let Some((gen, n)) = old {
+        for i in 1..=n {
+            s.remove(&chunk_name(name, gen, i));
+        }
+    }
+}
+
+/// Writes `value` without ever damaging the old one: new chunks get fresh names (next generation), the main slot
+/// switches last, and only then are the old generation's chunks deleted. A failed write leaves the old value intact.
+fn slots_set(s: &dyn Slots, name: &str, value: Option<&str>) -> Result<(), String> {
+    let old = s.read(name).and_then(|h| match parse_head(&h) {
+        Head::Chunked(g, n) => Some((g, n)),
+        Head::Plain(_) => None,
+    });
+    let Some(value) = value else {
+        s.remove(name);
+        remove_chunks(s, name, old);
+        return Ok(());
+    };
+    let ambiguous = value.starts_with(MARK) || matches!(parse_head(value), Head::Chunked(..));
+    if units(value) <= SLOT_UNITS && !ambiguous {
+        if !s.write(name, value) {
+            return Err(format!("the keychain refused to store {name}"));
+        }
+        remove_chunks(s, name, old);
+        return Ok(());
+    }
+    let gen = old.map_or(0, |(g, _)| g) + 1;
+    let parts = split_value(value);
+    for (i, part) in parts.iter().enumerate() {
+        if !s.write(&chunk_name(name, gen, i + 1), part) {
+            remove_chunks(s, name, Some((gen, i)));
+            return Err(format!("the keychain refused chunk {} of {}", i + 1, name));
+        }
+    }
+    if !s.write(name, &format!("{MARK}{gen}\u{1}{}", parts.len())) {
+        remove_chunks(s, name, Some((gen, parts.len())));
+        return Err(format!("the keychain refused the marker of {name}"));
+    }
+    remove_chunks(s, name, old);
+    Ok(())
+}
+
 impl Secrets for Keychain {
     fn get(&self, account: &str) -> Option<String> {
-        keyring::Entry::new(keychain_service(), account)
-            .ok()?
-            .get_password()
-            .ok()
+        slots_get(&OsSlots, account)
     }
 
     fn set(&self, account: &str, value: Option<&str>) {
-        let Ok(entry) = keyring::Entry::new(keychain_service(), account) else {
-            return;
-        };
-        let _ = match value {
-            Some(v) => entry.set_password(v),
-            None => entry.delete_credential(),
-        };
+        if let Err(e) = slots_set(&OsSlots, account, value) {
+            tracing::warn!("keychain write failed: {e}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod keychain_tests {
+    use super::*;
+    use std::{collections::HashMap, sync::Mutex};
+
+    /// Refuses what Windows refuses: more than 1280 characters in a slot.
+    #[derive(Default)]
+    struct Fake(Mutex<HashMap<String, String>>);
+    impl Slots for Fake {
+        fn read(&self, n: &str) -> Option<String> {
+            self.0.lock().unwrap().get(n).cloned()
+        }
+        fn write(&self, n: &str, v: &str) -> bool {
+            if v.encode_utf16().count() * 2 > 2560 {
+                return false;
+            }
+            self.0.lock().unwrap().insert(n.into(), v.into());
+            true
+        }
+        fn remove(&self, n: &str) {
+            self.0.lock().unwrap().remove(n);
+        }
+    }
+
+    fn set(f: &Fake, n: &str, v: Option<&str>) {
+        slots_set(f, n, v).unwrap();
+    }
+
+    #[test]
+    fn short_value_round_trips_as_plain_credential() {
+        let f = Fake::default();
+        set(&f, "k", Some("abc"));
+        assert_eq!(f.read("k").as_deref(), Some("abc"));
+        assert_eq!(slots_get(&f, "k").as_deref(), Some("abc"));
+    }
+
+    #[test]
+    fn session_sized_value_round_trips_and_clears() {
+        let f = Fake::default();
+        let big: String = (0..6000).map(|i| char::from(b'a' + (i % 26) as u8)).collect();
+        set(&f, "session", Some(&big));
+        assert_eq!(slots_get(&f, "session").as_deref(), Some(big.as_str()));
+        // A shorter value replaces it and leaves no stale chunks.
+        set(&f, "session", Some(&big[..2000]));
+        assert_eq!(slots_get(&f, "session").as_deref(), Some(&big[..2000]));
+        set(&f, "session", Some("tiny"));
+        assert_eq!(f.0.lock().unwrap().len(), 1);
+        set(&f, "session", Some(&big));
+        set(&f, "session", None);
+        assert!(f.0.lock().unwrap().is_empty());
+        assert_eq!(slots_get(&f, "session"), None);
+    }
+
+    #[test]
+    fn rewrite_leaves_no_stale_chunks() {
+        let f = Fake::default();
+        let big: String = "x".repeat(6000);
+        set(&f, "s", Some(&big));
+        let n = f.0.lock().unwrap().len();
+        for _ in 0..3 {
+            set(&f, "s", Some(&big));
+        }
+        assert_eq!(f.0.lock().unwrap().len(), n);
+        assert_eq!(slots_get(&f, "s").as_deref(), Some(big.as_str()));
+    }
+
+    #[test]
+    fn a_failed_chunk_write_keeps_the_old_value() {
+        /// Fails the k-th write.
+        struct Flaky(Fake, Mutex<usize>);
+        impl Slots for Flaky {
+            fn read(&self, n: &str) -> Option<String> {
+                self.0.read(n)
+            }
+            fn write(&self, n: &str, v: &str) -> bool {
+                let mut left = self.1.lock().unwrap();
+                if *left == 0 {
+                    return false;
+                }
+                *left -= 1;
+                self.0.write(n, v)
+            }
+            fn remove(&self, n: &str) {
+                self.0.remove(n)
+            }
+        }
+        let old: String = "a".repeat(5000);
+        let new: String = "b".repeat(7000);
+        for k in 0..7 {
+            let f = Flaky(Fake::default(), Mutex::new(usize::MAX));
+            slots_set(&f, "s", Some(&old)).unwrap();
+            let before = f.0 .0.lock().unwrap().len();
+            *f.1.lock().unwrap() = k;
+            assert!(slots_set(&f, "s", Some(&new)).is_err());
+            assert_eq!(slots_get(&f, "s").as_deref(), Some(old.as_str()), "fail at write {k}");
+            assert_eq!(f.0 .0.lock().unwrap().len(), before, "no orphans after fail at {k}");
+            // And a plain short value failing keeps it too.
+            *f.1.lock().unwrap() = 0;
+            assert!(slots_set(&f, "s", Some("short")).is_err());
+            assert_eq!(slots_get(&f, "s").as_deref(), Some(old.as_str()));
+        }
+    }
+
+    #[test]
+    fn non_bmp_values_stay_under_the_limit() {
+        let f = Fake::default();
+        // Plain path: 700 emoji are 1400 units, over a slot.
+        let emoji: String = "😀".repeat(700);
+        set(&f, "e", Some(&emoji));
+        assert_eq!(slots_get(&f, "e").as_deref(), Some(emoji.as_str()));
+        let mixed: String = "a😀é".repeat(2000);
+        set(&f, "m", Some(&mixed));
+        assert_eq!(slots_get(&f, "m").as_deref(), Some(mixed.as_str()));
+        assert!(split_value(&mixed).iter().all(|p| units(p) <= SLOT_UNITS));
+    }
+
+    #[test]
+    fn a_value_that_looks_like_a_marker_is_not_misread() {
+        let f = Fake::default();
+        for v in [
+            "yorin-chunked:3",
+            "yorin-chunked:1",
+            "\u{1}yorin-chunks\u{1}1\u{1}2",
+            "yorin-chunked:abc",
+        ] {
+            set(&f, "k", Some(v));
+            assert_eq!(slots_get(&f, "k").as_deref(), Some(v), "{v:?}");
+        }
+        // A raw head that does not parse is plain, and a legacy head without chunks is its own value.
+        f.write("raw", "yorin-chunked:x7");
+        assert_eq!(slots_get(&f, "raw").as_deref(), Some("yorin-chunked:x7"));
+        f.write("lost", "yorin-chunked:2");
+        assert_eq!(slots_get(&f, "lost").as_deref(), Some("yorin-chunked:2"));
+    }
+
+    #[test]
+    fn the_old_marker_format_is_still_read_and_replaced() {
+        let f = Fake::default();
+        f.write("s#1", "hello ");
+        f.write("s#2", "world");
+        f.write("s", "yorin-chunked:2");
+        assert_eq!(slots_get(&f, "s").as_deref(), Some("hello world"));
+        let big = "z".repeat(3000);
+        set(&f, "s", Some(&big));
+        assert_eq!(slots_get(&f, "s").as_deref(), Some(big.as_str()));
+        assert!(f.read("s#1").is_none() && f.read("s#2").is_none());
     }
 }
 

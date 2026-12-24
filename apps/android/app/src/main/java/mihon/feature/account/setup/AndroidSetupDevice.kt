@@ -38,6 +38,7 @@ import mihon.feature.media.stremio.StremioAddonManager
 import mihon.feature.media.stremio.StremioManifest
 import mihon.feature.novels.opds.OpdsServers
 import mihon.feature.novels.runtime.NovelSourceManager
+import mihon.feature.sources.SourceChoices
 import mihon.feature.suwayomi.SuwayomiServers
 import shiori.domain.novel.repository.NovelSourceRepoRepository
 import yorin.account.PlanPlatform
@@ -185,7 +186,10 @@ class AndroidSetupDevice(private val context: Context) : SetupDevice {
         )
         val pinned = prefs.pinnedSources.get()
         val hidden = prefs.disabledSources.get()
-        val known = sourceIds()
+        val manga = mangaSourceIds()
+        val mediaIds = mediaSourceIds()
+        val novel = novelSourceIds()
+        val known = manga + mediaIds + novel
         for (id in (pinned + hidden + known).toSortedSet()) {
             val settings = if (id in known) sourcePrefs(id) else JsonObject(emptyMap())
             if (id !in pinned && id !in hidden && settings.isEmpty()) continue
@@ -195,6 +199,7 @@ class AndroidSetupDevice(private val context: Context) : SetupDevice {
                     put("pinned", id in pinned)
                     put("hidden", id in hidden)
                     put("settings", settings)
+                    SourceChoices.kindOf(id, manga, mediaIds, novel)?.let { put("kind", it) }
                 },
             )
         }
@@ -224,15 +229,20 @@ class AndroidSetupDevice(private val context: Context) : SetupDevice {
 
     private fun hostOf(url: String) = url.substringAfter("://").substringBefore('/')
 
-    override suspend fun sourceIds(): Set<String> {
+    override suspend fun sourceIds(): Set<String> = mangaSourceIds() + mediaSourceIds() + novelSourceIds()
+
+    private suspend fun mangaSourceIds(): Set<String> {
         val ids = mutableSetOf<String>()
-        val extensions = g.setupExtensions
-        extensions.getLoadedExtensions().forEach { e -> e.sources.forEach { ids += it.id.toString() } }
+        g.setupExtensions.getLoadedExtensions().forEach { e -> e.sources.forEach { ids += it.id.toString() } }
         g.setupJs.installed.value.orEmpty().values.forEach { e -> e.sources.forEach { ids += it.id.toString() } }
-        g.setupMedia.installed.value.orEmpty().keys.forEach { ids += it.toString() }
-        g.setupNovels.installed().valid.forEach { ids += it.sourceId.toString() }
         return ids
     }
+
+    private fun mediaSourceIds(): Set<String> =
+        g.setupMedia.installed.value.orEmpty().keys.mapTo(HashSet()) { it.toString() }
+
+    private fun novelSourceIds(): Set<String> =
+        g.setupNovels.installed().valid.mapTo(HashSet()) { it.sourceId.toString() }
 
     // Settings
 

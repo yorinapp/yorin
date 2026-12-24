@@ -41,9 +41,7 @@ fun MangaToolbar(
     downloadExpanded: Boolean,
     onDownloadExpandedChange: (Boolean) -> Unit,
     onCustomize: () -> Unit,
-    hasFilters: Boolean,
     navigateUp: () -> Unit,
-    onClickFilter: () -> Unit,
     onClickShare: (() -> Unit)?,
     onClickDownload: ((DownloadAction) -> Unit)?,
     onClickEditCategory: (() -> Unit)?,
@@ -65,11 +63,12 @@ fun MangaToolbar(
 ) {
     val isActionMode = actionModeCounter > 0
     AppBar(
+        startTitle = true,
         titleContent = {
             if (isActionMode) {
-                AppBarTitle(actionModeCounter.toString())
+                AppBarTitle(actionModeCounter.toString(), centered = false)
             } else {
-                AppBarTitle(title, modifier = Modifier.alpha(titleAlphaProvider()))
+                AppBarTitle(title, modifier = Modifier.alpha(titleAlphaProvider()), centered = false)
             }
         },
         modifier = modifier,
@@ -166,7 +165,6 @@ fun MangaToolbar(
             }
             val titleActions = titleBarActions(layout, inBar, entries, onClickShare, onCustomize, actionEntries)
             TitleBarActionColor(layout) {
-                val filterTint = if (hasFilters) MaterialTheme.colorScheme.active else LocalContentColor.current
                 AppBarActions(
                     actions = buildList {
                         if (isActionMode) {
@@ -186,14 +184,6 @@ fun MangaToolbar(
                             )
                             return@buildList
                         }
-                        add(
-                            AppBar.Action(
-                                title = stringResource(MR.strings.action_filter),
-                                icon = MaterialSymbols.Rounded.FilterList,
-                                iconTint = filterTint,
-                                onClick = onClickFilter,
-                            ),
-                        )
                         addAll(titleActions)
                     },
                 )

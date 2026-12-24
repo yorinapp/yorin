@@ -68,6 +68,7 @@ import mihon.feature.media.ui.detail.MediaDetailScreen
 import mihon.feature.media.ui.extensions.MediaExtensionsScreen
 import mihon.feature.media.ui.library.ContinueWatchingRow
 import mihon.feature.media.ui.library.MediaLibraryEntry
+import mihon.feature.sources.SourceChoices
 import mihon.feature.sources.SourceKind
 import mihon.feature.sources.SourcesScreen
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -76,6 +77,7 @@ import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicBoolean
@@ -134,9 +136,10 @@ private data class AnimePage(
 )
 
 /** The anime sources of the Modern page, pinned ones (Modern's own pins) first. */
-private fun animeSources(installed: Map<Long, InstalledMediaSource>?, pinned: List<String>) =
+private fun animeSources(installed: Map<Long, InstalledMediaSource>?, pinned: Set<String>, hidden: Set<String>) =
     CatalogMatcher.animeOnly(installed.orEmpty().values)
-        .sortedBy { source -> pinned.indexOf(source.id.toString()).let { if (it < 0) Int.MAX_VALUE else it } }
+        .filter { it.id.toString() !in hidden }
+        .sortedBy { source -> if (source.id.toString() in pinned) 0 else 1 }
 
 fun animeAvailable(sourceIds: Collection<Long>): List<String> =
     BrowseSection.fixed(MediaMode.ANIME) + sourceIds.map(BrowseSection::sourceShelf)
@@ -153,13 +156,16 @@ fun ModernAnimeContent(padding: PaddingValues, onCustomize: () -> Unit) {
     val installed by graph.mediaSourceManager.installed.collectAsStateWithLifecycle()
     val sourceNames by remember(viewModel) { viewModel.state.map { it.sourceNames }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(emptyMap())
-    val page = remember(layout, installed, sourceNames) {
+    val choices = graph.sourcePreferences
+    val pinned by choices.pinnedSources.collectAsState()
+    val hidden by choices.disabledSources.collectAsState()
+    val page = remember(layout, installed, sourceNames, pinned, hidden) {
         val available = animeAvailable(sourceNames.keys)
         AnimePage(
             sections = BrowseLayoutLogic.visible(layout, available, BrowseSection.defaultOrder(MediaMode.ANIME)) {
                 true
             },
-            sources = animeSources(installed, layout.pinned),
+            sources = animeSources(installed, pinned, hidden),
             sourceNames = sourceNames,
         )
     }
@@ -187,7 +193,7 @@ fun ModernAnimeContent(padding: PaddingValues, onCustomize: () -> Unit) {
                 },
                 source.entry.version,
             ).joinToString(" · "),
-            pinned = source.id.toString() in layout.pinned,
+            pinned = source.id.toString() in pinned,
         )
     }
     val icon: SourceIconSlot = { tile, modifier ->

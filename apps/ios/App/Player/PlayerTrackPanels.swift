@@ -44,6 +44,11 @@ struct PlayerTracksPanel: View {
                 panelButton("Load file…", image: "doc.badge.plus") { importing = true }
             }
             .padding(.top, 6)
+            panelButton("Translate…", image: "character.bubble") { model.open(.translateSubtitles) }
+                .accessibilityIdentifier("player.translateSubtitles")
+            if let run = model.subtitleTranslation {
+                PlayerTranslationStatus(model: model, run: run)
+            }
             PlayerSectionHeader(title: "Appearance")
             Button { model.open(.subtitleStyle) } label: {
                 HStack {

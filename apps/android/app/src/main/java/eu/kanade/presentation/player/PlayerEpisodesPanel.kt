@@ -15,8 +15,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,8 +36,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.components.DropdownMenuItem
 import eu.kanade.tachiyomi.ui.player.EpisodePanel
 import eu.kanade.tachiyomi.ui.player.PlayerEpisode
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -168,7 +169,7 @@ private fun SeasonSelector(panel: EpisodePanelState) {
                     modifier = Modifier.size(18.dp),
                 )
             }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenu(expanded = open, offset = DpOffset.Zero, onDismissRequest = { open = false }) {
                 panel.seasons.forEach { season ->
                     DropdownMenuItem(
                         text = { Text("${seasonLabel(season.number)} · ${season.count}") },

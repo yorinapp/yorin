@@ -70,7 +70,7 @@ public enum NovelRepoParser {
                 pluginID: id,
                 name: (item["name"] as? String)?.nilIfBlank ?? id,
                 site: item["site"] as? String ?? "",
-                lang: item["lang"] as? String ?? "",
+                lang: NovelLanguages.code(item["lang"] as? String ?? ""),
                 version: stringValue(item["version"]),
                 scriptURL: scriptURL,
                 iconURL: (item["iconUrl"] as? String)?.nilIfBlank
@@ -145,5 +145,49 @@ extension String {
     var nilIfBlank: String? {
         let text = trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? nil : text
+    }
+}
+
+
+/// LNReader's `plugins.json` names languages in words ("English", "Português", "中文"), not codes. A name becomes
+/// the ISO code of the language it names; a code stays one, and anything unknown stays as it was (as on Android).
+public enum NovelLanguages {
+    private static let extra: [String: String] = [
+        "multi": "all",
+        "bahasa indonesia": "id",
+        "bahasa melayu": "ms",
+        "chinese": "zh",
+        "中文": "zh",
+        "简体中文": "zh",
+        "繁體中文": "zh",
+        "português (brasil)": "pt",
+        "brazilian portuguese": "pt",
+        "filipino": "fil",
+        "tagalog": "fil",
+    ]
+
+    private static let byName: [String: String] = {
+        var map: [String: String] = [:]
+        let english = Locale(identifier: "en")
+        for code in Locale.LanguageCode.isoLanguageCodes.map(\.identifier) where code.count == 2 {
+            let native = Locale(identifier: code)
+            for name in [english.localizedString(forLanguageCode: code), native.localizedString(forLanguageCode: code)] {
+                if let key = name.map(normalize), map[key] == nil { map[key] = code }
+            }
+        }
+        return map.merging(extra) { _, new in new }
+    }()
+
+    private static func normalize(_ name: String) -> String {
+        let marks: Set<Character> = ["\u{200E}", "\u{200F}", "\u{202A}", "\u{202B}", "\u{202C}", "\u{FEFF}"]
+        return String(name.filter { !marks.contains($0) })
+            .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    public static func code(_ name: String) -> String {
+        let trimmed = String(name.filter { $0 != "\u{200E}" && $0 != "\u{200F}" })
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.range(of: "^[a-z]{2,3}(-[A-Za-z]{2,4})?$", options: .regularExpression) != nil { return trimmed }
+        return byName[normalize(trimmed)] ?? trimmed
     }
 }

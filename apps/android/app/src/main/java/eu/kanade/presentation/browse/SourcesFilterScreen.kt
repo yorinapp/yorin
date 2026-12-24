@@ -1,12 +1,13 @@
 package eu.kanade.presentation.browse
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.browse.components.BaseSourceItem
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
@@ -15,9 +16,12 @@ import eu.kanade.tachiyomi.util.system.LocaleHelper
 import tachiyomi.domain.source.model.Source
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
+import tachiyomi.presentation.core.components.IosSwitch
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
+import tachiyomi.presentation.core.theme.GroupedSeparator
+import tachiyomi.presentation.core.theme.groupedRow
 
 @Composable
 fun SourcesFilterScreen(
@@ -63,29 +67,36 @@ private fun SourcesFilterContent(
     ) {
         state.items.forEach { (language, sources) ->
             val enabled = language in state.enabledLanguages
+            // A language and its sources are one inset-grouped card.
+            val count = if (enabled) sources.size + 1 else 1
             item(
                 key = language,
                 contentType = "source-filter-header",
             ) {
                 SourcesFilterHeader(
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier
+                        .animateItem()
+                        .padding(top = 12.dp)
+                        .groupedRow(0, count),
                     language = language,
                     enabled = enabled,
                     onClickItem = onClickLanguage,
                 )
             }
             if (enabled) {
-                items(
+                itemsIndexed(
                     items = sources,
-                    key = { "source-filter-${it.key()}" },
-                    contentType = { "source-filter-item" },
-                ) { source ->
-                    SourcesFilterItem(
-                        modifier = Modifier.animateItem(),
-                        source = source,
-                        enabled = "${source.id}" !in state.disabledSources,
-                        onClickItem = onClickSource,
-                    )
+                    key = { _, source -> "source-filter-${source.key()}" },
+                    contentType = { _, _ -> "source-filter-item" },
+                ) { index, source ->
+                    Column(modifier = Modifier.animateItem().groupedRow(index + 1, count)) {
+                        GroupedSeparator(startInset = 16.dp)
+                        SourcesFilterItem(
+                            source = source,
+                            enabled = "${source.id}" !in state.disabledSources,
+                            onClickItem = onClickSource,
+                        )
+                    }
                 }
             }
         }
@@ -120,7 +131,7 @@ private fun SourcesFilterItem(
         showLanguageInContent = false,
         onClickItem = { onClickItem(source) },
         action = {
-            Checkbox(checked = enabled, onCheckedChange = null)
+            IosSwitch(checked = enabled, onCheckedChange = null)
         },
     )
 }

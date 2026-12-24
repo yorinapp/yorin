@@ -29,12 +29,15 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.relativeDateText
 import eu.kanade.presentation.components.tabRootScrollBehavior
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import mihon.app.di.appGraph
+import mihon.feature.library.NovelRecentlyAdded
+import mihon.feature.library.recentlyAddedToggleAction
 import mihon.feature.novels.NovelChapterNaming
 import mihon.feature.novels.NovelPageState
 import mihon.feature.novels.NovelReadingMath
@@ -71,16 +74,20 @@ fun NovelRecentsScreen(updates: Boolean, onSelectSegment: (Int) -> Unit) {
                 title = stringResource(MR.strings.label_recents),
                 largeTitle = true,
                 scrollBehavior = scrollBehavior,
+                actions = { AppBarActions(listOf(recentlyAddedToggleAction())) },
                 bottomContent = {
-                    SegmentedPicker(
-                        options = listOf(
-                            stringResource(MR.strings.history),
-                            stringResource(MR.strings.label_recent_updates),
-                        ),
-                        selectedIndex = if (updates) 1 else 0,
-                        onSelect = onSelectSegment,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
-                    )
+                    Column {
+                        NovelRecentlyAdded()
+                        SegmentedPicker(
+                            options = listOf(
+                                stringResource(MR.strings.history),
+                                stringResource(MR.strings.label_recent_updates),
+                            ),
+                            selectedIndex = if (updates) 1 else 0,
+                            onSelect = onSelectSegment,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
+                        )
+                    }
                 },
             )
         },
@@ -93,17 +100,21 @@ fun NovelRecentsScreen(updates: Boolean, onSelectSegment: (Int) -> Unit) {
         ) {
             when {
                 state.loading -> LoadingScreen(Modifier.padding(padding))
-                updates && state.updates.isEmpty() -> EmptyScreen(
-                    message = stringResource(MR.strings.novels_no_new_chapters),
-                    icon = MaterialSymbols.Rounded.NewReleases,
-                    modifier = Modifier.padding(padding),
-                )
-                !updates && state.history.isEmpty() -> EmptyScreen(
-                    message = stringResource(MR.strings.novels_history_empty),
-                    description = stringResource(MR.strings.novels_history_empty_description),
-                    icon = MaterialSymbols.Rounded.History,
-                    modifier = Modifier.padding(padding),
-                )
+                updates && state.updates.isEmpty() -> Column(Modifier.padding(padding)) {
+                    EmptyScreen(
+                        message = stringResource(MR.strings.novels_no_new_chapters),
+                        icon = MaterialSymbols.Rounded.NewReleases,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                !updates && state.history.isEmpty() -> Column(Modifier.padding(padding)) {
+                    EmptyScreen(
+                        message = stringResource(MR.strings.novels_history_empty),
+                        description = stringResource(MR.strings.novels_history_empty_description),
+                        icon = MaterialSymbols.Rounded.History,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(

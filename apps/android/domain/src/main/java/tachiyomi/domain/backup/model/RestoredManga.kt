@@ -12,6 +12,8 @@ data class RestoredManga(
     val history: List<RestoredHistory>,
     val tracks: List<Track>,
     val excludedScanlators: List<String>,
+    /** The backup's pin (ms), 0 = none; merged with the device's by `LibraryPins.restored`. */
+    val pinnedAt: Long = 0,
 )
 
 data class RestoredHistory(

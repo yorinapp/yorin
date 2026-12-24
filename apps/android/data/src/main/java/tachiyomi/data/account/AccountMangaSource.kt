@@ -33,6 +33,8 @@ class AccountMangaSource(private val database: Database) {
         val title: String,
         val cover: String?,
         val favoriteAt: Instant?,
+        /** When it was pinned to the top of the library (ms), 0 = not pinned. */
+        val pinnedAt: Long = 0,
     )
 
     data class Chapter(
@@ -49,9 +51,23 @@ class AccountMangaSource(private val database: Database) {
     data class Category(val id: Long, val name: String, val order: Long)
 
     /** Titles in the library or with reading progress. */
-    suspend fun titles(): List<Title> = q.accountTitles().awaitAsList().map { it.toTitle() }
+    suspend fun titles(): List<Title> {
+        val pins = database.manga_pinQueries.getPins().awaitAsList().associate { it.manga_id to it.pinned_at }
+        return q.accountTitles().awaitAsList().map { it.toTitle().copy(pinnedAt = pins[it.id] ?: 0) }
+    }
 
-    suspend fun title(sourceId: Long, url: String): Title? = q.accountTitle(sourceId, url).awaitAsOneOrNull()?.toTitle()
+    suspend fun title(sourceId: Long, url: String): Title? = q.accountTitle(sourceId, url).awaitAsOneOrNull()?.let {
+        it.toTitle().copy(pinnedAt = database.manga_pinQueries.getPin(it.id).awaitAsOneOrNull() ?: 0)
+    }
+
+    /** Pins a title in the library at [pinnedAt] (ms), or unpins it (0). */
+    suspend fun setPin(mangaId: Long, pinnedAt: Long) {
+        if (pinnedAt > 0) {
+            database.manga_pinQueries.setPin(pinnedAt, mangaId)
+        } else {
+            database.manga_pinQueries.deletePin(mangaId)
+        }
+    }
 
     /** Chapters read or started. */
     suspend fun progress(): List<Chapter> = q.accountProgress().awaitAsList().map { it.toChapter() }
@@ -79,6 +95,7 @@ class AccountMangaSource(private val database: Database) {
         q.accountSignalHistory().asFlow(),
         q.accountSignalCategory().asFlow(),
         q.accountSignalMangaCategory().asFlow(),
+        database.manga_pinQueries.signalPins().asFlow(),
     ).map { }
 
     suspend fun <T> transaction(block: suspend AccountMangaSource.() -> T): T =

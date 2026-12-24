@@ -1,0 +1,17 @@
+-- Pinned library titles: novel_pin (see novel_pin.sq).
+
+CREATE TABLE novel_pin(
+    novel_id INTEGER NOT NULL PRIMARY KEY,
+    pinned_at INTEGER NOT NULL
+);
+
+CREATE TRIGGER novel_pin_unfavorite AFTER UPDATE OF favorite ON novel
+WHEN new.favorite = 0
+BEGIN
+    DELETE FROM novel_pin WHERE novel_id = new._id;
+END;
+
+CREATE TRIGGER novel_pin_delete AFTER DELETE ON novel
+BEGIN
+    DELETE FROM novel_pin WHERE novel_id = old._id;
+END;

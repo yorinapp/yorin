@@ -119,6 +119,7 @@ enum BookImport {
 
 /// A book of a catalog: cover, title, authors, summary, and Add to library (the EPUB, else the PDF).
 struct BookPublicationSheet: View {
+    @Environment(\.palette) private var palette
     let context: BookCatalogContext
     @State private var model: BookPublicationModel
     @Environment(AppModel.self) private var app
@@ -200,7 +201,7 @@ struct BookPublicationSheet: View {
                     .font(.caption.weight(.semibold))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(Color.novelsAccent.opacity(0.22), in: Capsule())
+                    .background(palette.primary.opacity(0.22), in: Capsule())
             } else {
                 Text("No EPUB or PDF to download")
                     .font(.caption)
@@ -213,8 +214,8 @@ struct BookPublicationSheet: View {
         content()
             .font(.subheadline.weight(.semibold))
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(Color.novelsAccent, in: Capsule())
-            .foregroundStyle(Color.novelsOnAccent)
+            .background(palette.primary, in: Capsule())
+            .foregroundStyle(palette.onPrimary)
     }
 
     private var actions: some View {

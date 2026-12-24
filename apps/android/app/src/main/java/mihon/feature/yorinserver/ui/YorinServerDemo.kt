@@ -2,6 +2,7 @@ package mihon.feature.yorinserver.ui
 
 import android.content.Context
 import eu.kanade.tachiyomi.BuildConfig
+import mihon.feature.media.cloudstream.CloudStreamAddon
 import mihon.feature.yorinserver.FoundServer
 import mihon.feature.yorinserver.YorinServerConnections
 import mihon.feature.yorinserver.YorinServerRecord
@@ -28,6 +29,16 @@ internal object YorinServerDemo {
         )
     } else {
         null
+    }
+
+    /** The demo server's installed CloudStream extensions with their "use for other titles" setting. */
+    fun cloudStreamAddons(context: Context, serverId: Long): List<CloudStreamAddon>? {
+        if (!on(context) || serverId != SERVER_ID) return null
+        return listOf(
+            CloudStreamAddon("ExampleFilms", "Example Films", "", useForOtherTitles = true),
+            CloudStreamAddon("ExampleSeries", "Example Series", "", useForOtherTitles = false),
+            CloudStreamAddon("ExampleAnime", "Example Anime", "", useForOtherTitles = true),
+        )
     }
 
     fun server(context: Context, serverId: Long): ServerView? {

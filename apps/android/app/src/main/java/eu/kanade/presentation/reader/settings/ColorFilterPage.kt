@@ -1,7 +1,6 @@
 package eu.kanade.presentation.reader.settings
 
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,6 +14,8 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
 import tachiyomi.core.common.preference.getAndSet
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.CheckboxItem
+import tachiyomi.presentation.core.components.FilterPill
+import tachiyomi.presentation.core.components.IosOptionGroup
 import tachiyomi.presentation.core.components.SettingsChipRow
 import tachiyomi.presentation.core.components.SliderItem
 import tachiyomi.presentation.core.i18n.stringResource
@@ -105,7 +106,7 @@ internal fun ColumnScope.ColorFilterPage(viewModel: ReaderSettingsViewModel) {
         val colorFilterMode by viewModel.preferences.colorFilterMode.collectAsState()
         SettingsChipRow(MR.strings.pref_color_filter_mode) {
             ColorFilterMode.mapIndexed { index, it ->
-                FilterChip(
+                FilterPill(
                     selected = colorFilterMode == index,
                     onClick = { viewModel.preferences.colorFilterMode.set(index) },
                     label = { Text(stringResource(it.first)) },
@@ -114,18 +115,20 @@ internal fun ColumnScope.ColorFilterPage(viewModel: ReaderSettingsViewModel) {
         }
     }
 
-    CheckboxItem(
-        label = stringResource(MR.strings.pref_grayscale),
-        pref = viewModel.preferences.grayscale,
-    )
-    CheckboxItem(
-        label = stringResource(MR.strings.pref_inverted_colors),
-        pref = viewModel.preferences.invertedColors,
-    )
-    CheckboxItem(
-        label = stringResource(MR.strings.pref_reader_enhance),
-        pref = viewModel.preferences.enhance,
-    )
+    IosOptionGroup {
+        CheckboxItem(
+            label = stringResource(MR.strings.pref_grayscale),
+            pref = viewModel.preferences.grayscale,
+        )
+        CheckboxItem(
+            label = stringResource(MR.strings.pref_inverted_colors),
+            pref = viewModel.preferences.invertedColors,
+        )
+        CheckboxItem(
+            label = stringResource(MR.strings.pref_reader_enhance),
+            pref = viewModel.preferences.enhance,
+        )
+    }
 }
 
 private fun getColorValue(currentColor: Int, color: Int, mask: Long, bitShift: Int): Int {

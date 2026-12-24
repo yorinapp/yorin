@@ -1,6 +1,7 @@
 package eu.kanade.presentation.category.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -35,6 +36,8 @@ fun ReorderableCollectionItemScope.CategoryListItem(
     /** Whether it shows in the library; null where that can't be chosen (media categories). */
     shown: Boolean? = null,
     onToggleShown: (Boolean) -> Unit = {},
+    /** What is shown under the name (media categories: the library they belong to), with the menu that changes it. */
+    detail: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -44,11 +47,13 @@ fun ReorderableCollectionItemScope.CategoryListItem(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         DragHandle()
-        Text(
-            text = category.name,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f).padding(vertical = if (detail != null) 8.dp else 0.dp)) {
+            Text(
+                text = category.name,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            detail?.invoke()
+        }
         IconButton(onClick = onRename) {
             Icon(
                 imageVector = MaterialSymbols.Rounded.Edit,

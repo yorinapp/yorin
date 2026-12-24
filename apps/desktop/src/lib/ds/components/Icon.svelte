@@ -21,6 +21,10 @@
   import ListChecks from '@lucide/svelte/icons/list-checks';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Pin from '@lucide/svelte/icons/pin';
+  import SearchX from '@lucide/svelte/icons/search-x';
+  import Timer from '@lucide/svelte/icons/timer';
+  import Unplug from '@lucide/svelte/icons/unplug';
+  import WifiOff from '@lucide/svelte/icons/wifi-off';
   import PinOff from '@lucide/svelte/icons/pin-off';
   import Puzzle from '@lucide/svelte/icons/puzzle';
   import RotateCcwClock from '@lucide/svelte/icons/rotate-ccw-clock';
@@ -105,6 +109,7 @@
   import User from '@lucide/svelte/icons/user';
   import Volume2 from '@lucide/svelte/icons/volume-2';
   import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
+  import KeyRound from '@lucide/svelte/icons/key-round';
   import X from '@lucide/svelte/icons/x';
   import BookText from '@lucide/svelte/icons/book-text';
 
@@ -210,6 +215,10 @@
     pencil: Pencil,
     pin: Pin,
     'pin-off': PinOff,
+    'search-x': SearchX,
+    timer: Timer,
+    unplug: Unplug,
+    'wifi-off': WifiOff,
     puzzle: Puzzle,
     dice: Dices,
     'list-ordered': ListOrdered,
@@ -218,6 +227,7 @@
     history: RotateCcwClock,
     'square-check': SquareCheck,
     alert: TriangleAlert,
+    key: KeyRound,
     close: X,
   } as const;
 

@@ -5,4 +5,6 @@ data class MediaCategory(
     val name: String,
     val order: Long,
     val flags: Long,
+    /** The library it belongs to: `anime`, `movies`, or null = shared by both (`MediaCategorySection`). */
+    val section: String? = null,
 )

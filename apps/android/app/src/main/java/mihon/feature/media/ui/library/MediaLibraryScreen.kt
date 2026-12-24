@@ -31,7 +31,6 @@ import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -70,6 +69,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.tabRootScrollBehavior
 import eu.kanade.presentation.library.components.LibrarySectionHeader
 import eu.kanade.tachiyomi.ui.home.HomeScreen
@@ -96,11 +96,15 @@ import mihon.feature.sources.SourcesScreen
 import mihon.feature.titles.displayTitle
 import mihon.feature.titles.rememberTitleAliasState
 import mihon.feature.titles.titleKind
+import mihon.feature.updateerrors.UpdateErrorsScreen
+import mihon.feature.updateerrors.rememberUpdateErrorCount
+import mihon.feature.updateerrors.updateErrorsActionTitle
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Label
 import mihon.icons.materialsymbols.rounded.BookmarkRemove
 import mihon.icons.materialsymbols.rounded.DoneAll
 import mihon.icons.materialsymbols.rounded.Explore
+import mihon.icons.materialsymbols.rounded.Keep
 import mihon.icons.materialsymbols.rounded.Movie
 import mihon.icons.materialsymbols.rounded.RemoveDone
 import mihon.icons.materialsymbols.rounded.SelectAll
@@ -108,8 +112,11 @@ import mihon.icons.materialsymbols.rounded.SmartDisplay
 import mihon.icons.materialsymbols.rounded.Storage
 import mihon.icons.materialsymbols.rounded.Tune
 import mihon.icons.materialsymbols.roundedfilled.CheckCircle
+import mihon.icons.materialsymbols.roundedfilled.Keep
+import mihon.icons.materialsymbols.roundedfilled.Warning
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.SegmentedPicker
+import tachiyomi.presentation.core.components.SnackbarHost
 import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
@@ -206,8 +213,10 @@ fun MediaLibraryScreen(mode: MediaMode) {
     }
     val allLabel = stringResource(MR.strings.all)
     val titles by rememberTitleAliasState()
-    val tabs = remember(entries, state.categories, state.statusCategories, sort, descending, titles) {
-        MediaLibraryGrouping.tabs(entries, state.categories, state.statusCategories, allLabel, sort, descending) {
+    val categories =
+        remember(state.categories, mode) { MediaSections.categoriesIn(state.categories, MediaSections.of(mode)) }
+    val tabs = remember(entries, categories, state.statusCategories, sort, descending, titles) {
+        MediaLibraryGrouping.tabs(entries, categories, state.statusCategories, allLabel, sort, descending) {
             titles.display(it.title, it.titleKind)
         }
     }
@@ -252,6 +261,15 @@ fun MediaLibraryScreen(mode: MediaMode) {
                     IconButton(onClick = { displaySheet = true }) {
                         Icon(MaterialSymbols.Rounded.Tune, stringResource(MR.strings.action_display))
                     }
+                    AppBarActions(
+                        listOf(
+                            AppBar.OverflowAction(
+                                title = updateErrorsActionTitle(rememberUpdateErrorCount()),
+                                icon = MaterialSymbols.RoundedFilled.Warning,
+                                onClick = { navigator.push(UpdateErrorsScreen()) },
+                            ),
+                        ),
+                    )
                 },
                 actionModeCounter = selectedEntries.size,
                 onCancelActionMode = { selection = emptySet() },
@@ -265,6 +283,11 @@ fun MediaLibraryScreen(mode: MediaMode) {
         bottomBar = {
             MediaSelectionBar(
                 visible = selectedEntries.isNotEmpty(),
+                pinned = selectedEntries.all { it.pinnedAt > 0 },
+                onPin = {
+                    viewModel.togglePin(selection)
+                    selection = emptySet()
+                },
                 onCategories = { categorySheet = true },
                 onWatched = {
                     viewModel.markWatched(selection, true)
@@ -442,7 +465,7 @@ fun MediaLibraryScreen(mode: MediaMode) {
     if (categorySheet && selectedEntries.isNotEmpty()) {
         MediaCategorySheet(
             entries = selectedEntries,
-            categories = state.categories,
+            categories = categories,
             onDismissRequest = {
                 categorySheet = false
                 selection = emptySet()
@@ -450,8 +473,8 @@ fun MediaLibraryScreen(mode: MediaMode) {
             onApply = { checked, unchecked ->
                 viewModel.setCategories(selectedEntries.map { it.media.id }, checked, unchecked)
             },
-            onAddCategory = viewModel::addCategory,
-            onEditCategories = { navigator.push(MediaCategoriesScreen()) },
+            onAddCategory = { viewModel.addCategory(it, MediaSections.of(mode)) },
+            onEditCategories = { navigator.push(MediaCategoriesScreen(MediaSections.of(mode))) },
         )
     }
     if (addingServer) AddServerSheet(onDismissRequest = { addingServer = false })
@@ -459,7 +482,7 @@ fun MediaLibraryScreen(mode: MediaMode) {
         MediaLibraryDisplaySheet(
             mode = mode,
             display = display,
-            onEditCategories = { navigator.push(MediaCategoriesScreen()) },
+            onEditCategories = { navigator.push(MediaCategoriesScreen(MediaSections.of(mode))) },
             onDismissRequest = { displaySheet = false },
         )
     }
@@ -471,6 +494,8 @@ private const val SWIPE_THRESHOLD = 120f
 @Composable
 private fun MediaSelectionBar(
     visible: Boolean,
+    pinned: Boolean,
+    onPin: () -> Unit,
     onCategories: () -> Unit,
     onWatched: () -> Unit,
     onUnwatched: () -> Unit,
@@ -482,6 +507,11 @@ private fun MediaSelectionBar(
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Row(Modifier.navigationBarsPadding().padding(horizontal = 8.dp, vertical = 10.dp)) {
+                SelectionAction(
+                    if (pinned) MaterialSymbols.RoundedFilled.Keep else MaterialSymbols.Rounded.Keep,
+                    stringResource(if (pinned) MR.strings.action_unpin else MR.strings.action_pin_to_top),
+                    onPin,
+                )
                 SelectionAction(
                     MaterialSymbols.AutoMirroredRounded.Label,
                     stringResource(MR.strings.categories),

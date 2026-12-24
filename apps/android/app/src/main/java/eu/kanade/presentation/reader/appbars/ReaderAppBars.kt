@@ -37,6 +37,7 @@ import eu.kanade.presentation.components.GlassTheme
 import eu.kanade.presentation.components.glassPanel
 import eu.kanade.presentation.reader.components.ChapterNavigator
 import eu.kanade.presentation.reader.components.ChapterNavigatorType
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderBarButton
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import tachiyomi.presentation.core.components.material.padding
@@ -70,6 +71,10 @@ fun ReaderAppBars(
     onPageIndexChange: (Int) -> Unit,
     onPageIndexChangeFinished: () -> Unit,
 
+    barButtons: List<ReaderBarButton>,
+    translated: Boolean,
+    onClickTranslate: () -> Unit,
+    translateTip: @Composable () -> Unit,
     readingMode: ReadingMode,
     onClickReadingMode: () -> Unit,
     orientation: ReaderOrientation,
@@ -191,6 +196,10 @@ fun ReaderAppBars(
                             .fillMaxWidth()
                             .then(panel)
                             .padding(horizontal = MaterialTheme.padding.small, vertical = 4.dp),
+                        buttons = barButtons,
+                        translated = translated,
+                        onClickTranslate = onClickTranslate,
+                        translateTip = translateTip,
                         readingMode = readingMode,
                         onClickReadingMode = onClickReadingMode,
                         orientation = orientation,

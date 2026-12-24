@@ -31,6 +31,7 @@ final class Onboarding {
                 || arguments.contains("-uitest-tv") || arguments.contains("-uitest-browse")
                 || arguments.contains("-uitest-search") || arguments.contains("-uitest-servers")
                 || arguments.contains("-uitest-yorin-server")
+                || arguments.contains("-uitest-features")
                 || environment["XCTestConfigurationFilePath"] != nil
                 || arguments.contains("-uitest-reader-ui") || arguments.contains("-uitest-novels") || arguments
                 .contains("-uitest-media-download") || arguments

@@ -1,0 +1,339 @@
+{
+  "version": 1,
+  "where": "ShioriExtras (7700) field 5 settings, docs/media-backup-format.md \"Translation settings\"",
+  "keys": [
+    {
+      "key": "translation.mode",
+      "type": "string",
+      "values": [
+        "online",
+        "device",
+        "key"
+      ],
+      "default": "online"
+    },
+    {
+      "key": "translation.source",
+      "type": "string",
+      "values": "auto or a languages.json code",
+      "default": "auto"
+    },
+    {
+      "key": "translation.target",
+      "type": "string",
+      "values": "\"\" (the app language) or a languages.json code",
+      "default": ""
+    },
+    {
+      "key": "translation.provider",
+      "type": "string",
+      "values": "a providers.json id with mode key",
+      "default": "openai"
+    },
+    {
+      "key": "translation.model",
+      "type": "string",
+      "values": "at most 200 characters; \"\" = the provider's default",
+      "default": ""
+    },
+    {
+      "key": "translation.baseUrl",
+      "type": "string",
+      "values": "\"\" or an http(s) URL, at most 500 characters; used only by providers with an editable base URL",
+      "default": ""
+    },
+    {
+      "key": "translation.deviceModel",
+      "type": "string",
+      "values": "the on-device model id, at most 200 characters; \"\" = the system engine",
+      "default": ""
+    },
+    {
+      "key": "translation.subtitles.selectWhenReady",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "translation.subtitles.saveWithDownloads",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "translation.books.show",
+      "type": "string",
+      "values": [
+        "translated",
+        "original",
+        "both"
+      ],
+      "default": "translated"
+    },
+    {
+      "key": "translation.books.ahead",
+      "type": "sint64",
+      "min": 1,
+      "max": 10,
+      "default": 3
+    },
+    {
+      "key": "translation.manga.ocr",
+      "type": "string",
+      "values": [
+        "fast",
+        "accurate"
+      ],
+      "default": "accurate"
+    },
+    {
+      "key": "translation.manga.minConfidence",
+      "type": "double",
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.05,
+      "default": 0.5
+    },
+    {
+      "key": "translation.manga.font",
+      "type": "string",
+      "values": "a font id the app ships, at most 100 characters; \"\" = the default lettering font",
+      "default": ""
+    },
+    {
+      "key": "translation.manga.textCase",
+      "type": "string",
+      "values": [
+        "auto",
+        "upper",
+        "normal"
+      ],
+      "default": "auto"
+    },
+    {
+      "key": "translation.manga.ahead",
+      "type": "sint64",
+      "min": 0,
+      "max": 5,
+      "default": 2
+    },
+    {
+      "key": "translation.manga.showOriginal",
+      "type": "bool",
+      "default": false
+    }
+  ],
+  "neverBackedUp": [
+    "API keys and tokens (any provider)",
+    "the translation cache",
+    "downloaded on-device models and language packs",
+    "translated subtitle files"
+  ],
+  "normalize": [
+    {
+      "key": "translation.mode",
+      "value": "key",
+      "current": "online",
+      "result": "key"
+    },
+    {
+      "key": "translation.mode",
+      "value": "cloud",
+      "current": "online",
+      "result": "online"
+    },
+    {
+      "key": "translation.mode",
+      "value": 3,
+      "current": "device",
+      "result": "device"
+    },
+    {
+      "key": "translation.source",
+      "value": "ja",
+      "current": "auto",
+      "result": "ja"
+    },
+    {
+      "key": "translation.source",
+      "value": "xx",
+      "current": "auto",
+      "result": "auto"
+    },
+    {
+      "key": "translation.source",
+      "value": " auto ",
+      "current": "en",
+      "result": "auto"
+    },
+    {
+      "key": "translation.target",
+      "value": "",
+      "current": "ar",
+      "result": ""
+    },
+    {
+      "key": "translation.target",
+      "value": "zh-Hant",
+      "current": "",
+      "result": "zh-Hant"
+    },
+    {
+      "key": "translation.target",
+      "value": "ZH-HANT",
+      "current": "",
+      "result": ""
+    },
+    {
+      "key": "translation.target",
+      "value": "sr-Latn",
+      "current": "",
+      "result": "sr-Latn"
+    },
+    {
+      "key": "translation.target",
+      "value": "sr-latn",
+      "current": "sr",
+      "result": "sr"
+    },
+    {
+      "key": "translation.source",
+      "value": "sr-Latn",
+      "current": "auto",
+      "result": "sr-Latn"
+    },
+    {
+      "key": "translation.provider",
+      "value": "groq",
+      "current": "openai",
+      "result": "groq"
+    },
+    {
+      "key": "translation.provider",
+      "value": "google",
+      "current": "openai",
+      "result": "openai"
+    },
+    {
+      "key": "translation.provider",
+      "value": "acme",
+      "current": "gemini",
+      "result": "gemini"
+    },
+    {
+      "key": "translation.model",
+      "value": "  gpt-4.1  ",
+      "current": "",
+      "result": "gpt-4.1"
+    },
+    {
+      "key": "translation.model",
+      "value": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+      "current": "x",
+      "result": "x"
+    },
+    {
+      "key": "translation.baseUrl",
+      "value": "http://192.168.1.20:11434/v1",
+      "current": "",
+      "result": "http://192.168.1.20:11434/v1"
+    },
+    {
+      "key": "translation.baseUrl",
+      "value": "ftp://example.org",
+      "current": "http://localhost:1234/v1",
+      "result": "http://localhost:1234/v1"
+    },
+    {
+      "key": "translation.baseUrl",
+      "value": "",
+      "current": "http://x",
+      "result": ""
+    },
+    {
+      "key": "translation.subtitles.selectWhenReady",
+      "value": false,
+      "current": true,
+      "result": false
+    },
+    {
+      "key": "translation.subtitles.selectWhenReady",
+      "value": "false",
+      "current": true,
+      "result": true
+    },
+    {
+      "key": "translation.books.ahead",
+      "value": 25,
+      "current": 3,
+      "result": 10
+    },
+    {
+      "key": "translation.books.ahead",
+      "value": 0,
+      "current": 3,
+      "result": 1
+    },
+    {
+      "key": "translation.books.ahead",
+      "value": 2.5,
+      "current": 3,
+      "result": 3
+    },
+    {
+      "key": "translation.manga.minConfidence",
+      "value": 0.62,
+      "current": 0.5,
+      "result": 0.6000000000000001
+    },
+    {
+      "key": "translation.manga.minConfidence",
+      "value": 1.7,
+      "current": 0.5,
+      "result": 1.0
+    },
+    {
+      "key": "translation.manga.minConfidence",
+      "value": -1,
+      "current": 0.5,
+      "result": 0.0
+    },
+    {
+      "key": "translation.manga.minConfidence",
+      "value": 0.33,
+      "current": 0.5,
+      "result": 0.35000000000000003
+    },
+    {
+      "key": "translation.manga.textCase",
+      "value": "upper",
+      "current": "auto",
+      "result": "upper"
+    },
+    {
+      "key": "translation.manga.ahead",
+      "value": 9,
+      "current": 2,
+      "result": 5
+    },
+    {
+      "key": "translation.apiKey",
+      "value": "sk-anything",
+      "current": null,
+      "result": null,
+      "skip": true
+    },
+    {
+      "key": "translation.openai.key",
+      "value": "x",
+      "current": null,
+      "result": null,
+      "skip": true
+    },
+    {
+      "key": "desktop.translation",
+      "value": "x",
+      "current": null,
+      "result": null,
+      "skip": true
+    }
+  ]
+}

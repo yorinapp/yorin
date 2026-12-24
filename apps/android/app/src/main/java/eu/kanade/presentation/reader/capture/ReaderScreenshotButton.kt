@@ -1,8 +1,6 @@
 package eu.kanade.presentation.reader.capture
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -11,6 +9,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.DpOffset
+import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.components.DropdownMenuItem
 import mihon.icons.custommaterialsymbols.CustomMaterialSymbols
 import mihon.icons.custommaterialsymbols.rounded.ReaderLongStrip
 import mihon.icons.custommaterialsymbols.rounded.ScreenshotFrame
@@ -31,16 +32,19 @@ fun ReaderScreenshotButton(
     onStyledScreenshot: () -> Unit,
     onPageAsIs: () -> Unit,
     onMakeCard: (() -> Unit)? = null,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { expanded = true }) {
+    trigger: @Composable (onClick: () -> Unit) -> Unit = { onClick ->
+        IconButton(onClick = onClick) {
             Icon(
                 imageVector = CustomMaterialSymbols.Rounded.ScreenshotFrame,
                 contentDescription = stringResource(MR.strings.screenshot),
             )
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+    },
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        trigger { expanded = true }
+        DropdownMenu(expanded = expanded, offset = DpOffset.Zero, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(MR.strings.screenshot_long)) },
                 leadingIcon = { Icon(CustomMaterialSymbols.Rounded.ReaderLongStrip, contentDescription = null) },

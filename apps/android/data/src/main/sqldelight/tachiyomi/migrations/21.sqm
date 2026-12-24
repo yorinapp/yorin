@@ -1,0 +1,17 @@
+-- Pinned library titles: manga_pin (see data/manga_pin.sq).
+
+CREATE TABLE manga_pin(
+    manga_id INTEGER NOT NULL PRIMARY KEY,
+    pinned_at INTEGER NOT NULL
+);
+
+CREATE TRIGGER manga_pin_unfavorite AFTER UPDATE OF user_favorite_at ON manga
+WHEN new.user_favorite_at IS NULL
+BEGIN
+    DELETE FROM manga_pin WHERE manga_id = new.id;
+END;
+
+CREATE TRIGGER manga_pin_delete AFTER DELETE ON manga
+BEGIN
+    DELETE FROM manga_pin WHERE manga_id = old.id;
+END;

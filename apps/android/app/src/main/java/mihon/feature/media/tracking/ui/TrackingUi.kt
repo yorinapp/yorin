@@ -32,15 +32,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
@@ -63,10 +59,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.components.AdaptiveSheet
+import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.components.DropdownMenuItem
 import eu.kanade.presentation.track.TrackChapterSelector
 import eu.kanade.presentation.track.TrackScoreSelector
 import eu.kanade.presentation.track.TrackStatusSelector
@@ -88,6 +87,8 @@ import shiori.domain.media.model.MediaKind
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.GroupedDivider
 import tachiyomi.presentation.core.components.GroupedRow
+import tachiyomi.presentation.core.components.IosTextField
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.GroupedSection
 import tachiyomi.presentation.core.theme.card
@@ -300,6 +301,7 @@ fun TrackingSheet(
             ?: slots.firstOrNull { it.trackerId == row.track.trackerId }?.name
             ?: NovelTrackers.name(row.track.trackerId)
         AlertDialog(
+            isDestructive = true,
             onDismissRequest = { removing = null },
             title = { Text(stringResource(MR.strings.media_track_remove)) },
             text = {
@@ -433,7 +435,7 @@ private fun TrackerMenu(onOpen: () -> Unit, onRemove: () -> Unit) {
         IconButton(onClick = { expanded = true }) {
             Icon(MaterialSymbols.Rounded.MoreVert, contentDescription = stringResource(MR.strings.label_more))
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenu(expanded = expanded, offset = DpOffset.Zero, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(MR.strings.action_open_in_browser)) },
                 onClick = {
@@ -443,6 +445,7 @@ private fun TrackerMenu(onOpen: () -> Unit, onRemove: () -> Unit) {
             )
             DropdownMenuItem(
                 text = { Text(stringResource(MR.strings.action_remove)) },
+                isDestructive = true,
                 onClick = {
                     expanded = false
                     onRemove()
@@ -587,7 +590,7 @@ fun TrackSearchDialog(
         title = { Text(stringResource(MR.strings.media_track_search_title, trackerName)) },
         text = {
             Column {
-                OutlinedTextField(
+                IosTextField(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,

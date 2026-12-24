@@ -17,12 +17,14 @@ struct CoverBadges: View {
     var status: TrackStatusBadge?
     /// Not read for a while with chapters left (the library's stalled series).
     var stalled = false
+    /// Pinned to the top of the library; its badge leads the row.
+    var pinned = false
 
     @Environment(\.palette) private var palette
 
     var isEmpty: Bool {
         !inLibrary && !local && downloaded == 0 && !downloadedMark && (showUnread == .hidden || unread == 0)
-            && status == nil && !stalled && language == nil
+            && status == nil && !stalled && language == nil && !pinned
     }
 
     /// The cover's VoiceOver label with these badges: "Berserk, 12 unread, downloaded".
@@ -37,6 +39,7 @@ struct CoverBadges: View {
                 local: local,
                 inLibrary: inLibrary
             ),
+            pinned ? "Pinned" : nil,
             status?.title,
             stalled ? "Stalled" : nil,
             language.map { "Language \($0)" },
@@ -45,6 +48,15 @@ struct CoverBadges: View {
 
     var body: some View {
         HStack(spacing: 3) {
+            if pinned {
+                Image(systemName: "pin.fill")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.95))
+                    .frame(width: 18, height: 18)
+                    .background(Self.neutral, in: Circle())
+                    .shadow(color: .black.opacity(0.25), radius: 1.5, y: 1)
+                    .accessibilityLabel("Pinned")
+            }
             if let status {
                 Image(systemName: status.systemImage)
                     .font(.system(size: 8, weight: .heavy))

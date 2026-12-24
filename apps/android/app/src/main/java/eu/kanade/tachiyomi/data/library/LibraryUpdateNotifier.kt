@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.net.Uri
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -153,29 +152,6 @@ class LibraryUpdateNotifier(
             setSmallIcon(MaterialSymbolsR.drawable.rounded_filled_warning)
             setTimeoutAfter(Downloader.WARNING_NOTIF_TIMEOUT_MS)
             setContentIntent(NotificationHandler.openUrl(context, HELP_WARNING_URL))
-        }
-    }
-
-    /**
-     * Shows notification containing update entries that failed with action to open full log.
-     *
-     * @param failed Number of entries that failed to update.
-     * @param uri Uri for error log file containing all titles that failed.
-     */
-    fun showUpdateErrorNotification(failed: Int, uri: Uri) {
-        if (failed == 0) {
-            return
-        }
-
-        context.notify(
-            Notifications.ID_LIBRARY_ERROR,
-            Notifications.CHANNEL_LIBRARY_ERROR,
-        ) {
-            setContentTitle(context.pluralStringResource(MR.plurals.notification_update_error, failed, failed))
-            setContentText(context.stringResource(MR.strings.action_show_errors))
-            setSmallIcon(R.drawable.ic_shiori)
-
-            setContentIntent(NotificationReceiver.openErrorLogPendingActivity(context, uri))
         }
     }
 

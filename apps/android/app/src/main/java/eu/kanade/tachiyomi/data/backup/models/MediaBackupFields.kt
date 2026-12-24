@@ -58,6 +58,15 @@ object MediaBackupFields {
     const val ANIME_YEAR = 7702
     const val ANIME_STREMIO_REF = 7703
 
+    /** Int64 ms, only for a pinned favorite (`contracts/fixtures/library/README.md`). */
+    const val ANIME_PINNED_AT = 7704
+
+    /** `BackupManga` 7700 (ours; Mihon skips it): int64 ms, only for a pinned favorite. */
+    const val MANGA_PINNED_AT = 7700
+
+    /** `BackupCategory` 7700 (ours): `anime` or `movies`, only on media categories (top-level 502). */
+    const val CATEGORY_SECTION = 7700
+
     const val EPISODE_URL = 1
     const val EPISODE_NAME = 2
     const val EPISODE_SCANLATOR = 3
@@ -144,6 +153,9 @@ object MediaBackupFields {
     const val NOVEL_EXTERNAL_IDS = 17
     const val NOVEL_VIEWER_FLAGS = 18
     const val NOVEL_ANNOTATIONS = 19
+
+    /** Int64 ms, only for a pinned favorite. */
+    const val NOVEL_PINNED_AT = 7700
 
     const val NOVEL_ANNOTATION_CHAPTER_URL = 1
     const val NOVEL_ANNOTATION_LOCATOR = 2

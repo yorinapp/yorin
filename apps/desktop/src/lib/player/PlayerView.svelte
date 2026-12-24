@@ -22,6 +22,8 @@
   import SeekBar from './SeekBar.svelte';
   import SubtitleOverlay from './SubtitleOverlay.svelte';
   import TracksPanel from './TracksPanel.svelte';
+  import SubtitleBanner from '$lib/translation/SubtitleBanner.svelte';
+  import TranslatePopover from '$lib/translation/TranslatePopover.svelte';
   import type { SubtitleTools } from './subtitle-tools';
   import type { PlayerModel } from './model.svelte';
 
@@ -80,6 +82,8 @@
 
   const speeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
   let speedOpen = $state(false);
+  let translateOpen = $state(false);
+  const translate = $derived(subtitleTools?.translate);
   let outputOpen = $state(false);
   let chrome = $state(true);
   let fullscreen = $state(false);
@@ -89,7 +93,13 @@
   let volumeBefore = 100;
 
   const keepChrome = $derived(
-    model.paused || tracksOpen || speedOpen || outputOpen || keepAwake || model.phase !== 'ready',
+    model.paused ||
+      tracksOpen ||
+      translateOpen ||
+      speedOpen ||
+      outputOpen ||
+      keepAwake ||
+      model.phase !== 'ready',
   );
 
   function wake() {
@@ -104,6 +114,12 @@
     if (keepChrome) chrome = true;
     else wake();
   });
+
+  function openTranslate() {
+    if (!translate) return;
+    tracksOpen = false;
+    translateOpen = !translateOpen;
+  }
 
   async function toggleFullscreen() {
     if (!isTauri) {
@@ -167,6 +183,8 @@
       { combo: 'ArrowDown', run: () => void model.setVolume(model.volume - 5), label: 'Volume down' },
       { combo: 'F', run: () => void toggleFullscreen(), label: 'Full screen' },
       { combo: 'C', run: () => (tracksOpen = !tracksOpen), label: 'Audio & subtitles' },
+      { combo: 'Mod+T', run: () => openTranslate(), label: 'Translate subtitles' },
+      { combo: 'T', run: () => openTranslate() },
       { combo: 'I', run: () => (statsOpen = !statsOpen), label: 'Stats' },
       { combo: 'Escape', run: () => (fullscreen ? void toggleFullscreen() : onclose?.()) },
     ]),
@@ -356,7 +374,28 @@
     </dl>
   {/if}
 
-  <TracksPanel {model} bind:open={tracksOpen} extra={tracksExtra} tools={subtitleTools} />
+  <TracksPanel
+    {model}
+    bind:open={tracksOpen}
+    extra={tracksExtra}
+    tools={subtitleTools}
+    ontranslate={translate
+      ? () => {
+          tracksOpen = false;
+          translateOpen = true;
+        }
+      : undefined}
+  />
+  {#if translate}
+    <SubtitleBanner job={translate.job} />
+    <TranslatePopover
+      bind:open={translateOpen}
+      candidates={translate.candidates()}
+      embeddedOnly={translate.embeddedOnly()}
+      busy={translate.job.phase === 'running'}
+      onstart={(a) => void translate.job.start(a)}
+    />
+  {/if}
 </div>
 
 <style>

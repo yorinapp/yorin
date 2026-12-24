@@ -16,6 +16,8 @@ use super::{
     LibraryUpdateProgress, MangaState, LOCAL_SOURCE_ID,
 };
 use crate::commands::AppError;
+use crate::update_errors::UpdateScope;
+use yorin_db::update_errors::UpdateLibrary;
 use yorin_suwayomi::BrowseType;
 
 type St<'a> = State<'a, Arc<MangaState>>;
@@ -119,47 +121,51 @@ pub async fn repo_remove(state: St<'_>, url: String) -> Result<(), AppError> {
     Ok(())
 }
 
-#[tauri::command]
-#[specta::specta]
-pub async fn extensions_list(state: St<'_>, refresh: bool) -> Result<Vec<ExtensionInfo>, AppError> {
-    let repos = db::repos(&state.conn())?;
-    // Fetch the repos that need it at the same time. A repo that can't be reached keeps its last index (or none),
-    // installed extensions still list, and it isn't waited for again for a while (State::needs_index).
-    let due: Vec<&str> = repos
+/// For each installed package that some repo's index offers: the repo it counts as installed in. The repo it was
+/// installed from when that repo still offers it, else the first repo that does.
+fn installed_owners(
+    repos: &[db::RepoRow],
+    indexes: &std::collections::HashMap<String, Vec<crate::manga::IndexEntry>>,
+    installed: &[db::InstalledExtension],
+) -> std::collections::HashMap<String, String> {
+    let offers = |url: &str, pkg: &str| indexes.get(url).is_some_and(|i| i.iter().any(|e| e.pkg == pkg));
+    installed
         .iter()
-        .map(|r| r.url.as_str())
-        .filter(|url| state.needs_index(url, refresh))
-        .collect();
-    if !due.is_empty() {
-        // A slow repo doesn't hold the list: wait a few seconds, then list what is known; the fetches finish in the
-        // background and the next listing has them.
-        let st = state.inner().clone();
-        let due: Vec<String> = due.into_iter().map(String::from).collect();
-        let wait = if refresh {
-            std::time::Duration::from_secs(120)
-        } else {
-            crate::commands::LISTING_WAIT
-        };
-        crate::commands::listing_within(
-            wait,
-            async move {
-                futures_util::future::join_all(due.iter().map(|url| st.fetch_index(url))).await;
-            },
-            || (),
-        )
-        .await;
-    }
-    let installed = db::installed_extensions(&state.conn())?;
-    let broken = state.broken.read().unwrap_or_else(|e| e.into_inner()).clone();
-    let indexes = state.indexes.read().unwrap_or_else(|e| e.into_inner()).clone();
+        .filter_map(|i| {
+            let owner = if offers(&i.repo_url, &i.pkg) && repos.iter().any(|r| r.url == i.repo_url) {
+                Some(i.repo_url.clone())
+            } else {
+                repos.iter().find(|r| offers(&r.url, &i.pkg)).map(|r| r.url.clone())
+            };
+            owner.map(|o| (i.pkg.clone(), o))
+        })
+        .collect()
+}
+
+/// Every repo's index entries plus the installed packages no index offers any more (see [installed_owners]).
+fn build_extension_list(
+    repos: &[db::RepoRow],
+    indexes: &std::collections::HashMap<String, Vec<crate::manga::IndexEntry>>,
+    installed: &[db::InstalledExtension],
+    broken: &std::collections::HashMap<String, String>,
+) -> Vec<ExtensionInfo> {
     let mut out: Vec<ExtensionInfo> = vec![];
+    // The same package can come from more than one repo (mirrors, two lists sharing sources): every repo lists what
+    // its index offers, so none shows fewer sources than it has. An installed package counts as installed in the
+    // repo it came from (the first one offering it when that repo is gone), not in its mirrors.
     let mut seen = HashSet::new();
-    for r in &repos {
+    let owners = installed_owners(repos, indexes, installed);
+    for r in repos {
+        let mut in_repo = HashSet::new();
         for e in indexes.get(&r.url).into_iter().flatten() {
-            if !seen.insert(e.pkg.clone()) {
+            if !in_repo.insert(e.pkg.clone()) {
                 continue;
             }
-            let inst = installed.iter().find(|i| i.pkg == e.pkg);
+            seen.insert(e.pkg.clone());
+            let inst = installed
+                .iter()
+                .find(|i| i.pkg == e.pkg)
+                .filter(|_| owners.get(&e.pkg).is_some_and(|o| *o == r.url));
             out.push(ExtensionInfo {
                 pkg: e.pkg.clone(),
                 name: e.name.clone(),
@@ -207,7 +213,43 @@ pub async fn extensions_list(state: St<'_>, refresh: bool) -> Result<Vec<Extensi
             .cmp(&a.installed)
             .then(a.name.to_lowercase().cmp(&b.name.to_lowercase()))
     });
-    Ok(out)
+    out
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn extensions_list(state: St<'_>, refresh: bool) -> Result<Vec<ExtensionInfo>, AppError> {
+    let repos = db::repos(&state.conn())?;
+    // Fetch the repos that need it at the same time. A repo that can't be reached keeps its last index (or none),
+    // installed extensions still list, and it isn't waited for again for a while (State::needs_index).
+    let due: Vec<&str> = repos
+        .iter()
+        .map(|r| r.url.as_str())
+        .filter(|url| state.needs_index(url, refresh))
+        .collect();
+    if !due.is_empty() {
+        // A slow repo doesn't hold the list: wait a few seconds, then list what is known; the fetches finish in the
+        // background and the next listing has them.
+        let st = state.inner().clone();
+        let due: Vec<String> = due.into_iter().map(String::from).collect();
+        let wait = if refresh {
+            std::time::Duration::from_secs(120)
+        } else {
+            crate::commands::LISTING_WAIT
+        };
+        crate::commands::listing_within(
+            wait,
+            async move {
+                futures_util::future::join_all(due.iter().map(|url| st.fetch_index(url))).await;
+            },
+            || (),
+        )
+        .await;
+    }
+    let installed = db::installed_extensions(&state.conn())?;
+    let broken = state.broken.read().unwrap_or_else(|e| e.into_inner()).clone();
+    let indexes = state.indexes.read().unwrap_or_else(|e| e.into_inner()).clone();
+    Ok(build_extension_list(&repos, &indexes, &installed, &broken))
 }
 
 #[tauri::command]
@@ -217,7 +259,7 @@ pub async fn extension_install(state: St<'_>, pkg: String, repo_url: String) -> 
     extensions_list(state, false)
         .await?
         .into_iter()
-        .find(|e| e.pkg == pkg)
+        .find(|e| e.pkg == pkg && e.repo_url == repo_url)
         .ok_or(AppError::NotFound(pkg))
 }
 
@@ -1366,6 +1408,8 @@ pub async fn library_update_start<R: Runtime>(
             ..Default::default()
         };
     }
+    crate::update_errors::begin(&app, UpdateScope::Manga);
+    crate::update_errors::begin(&app, UpdateScope::Novels);
     let prefs = app
         .try_state::<Arc<crate::prefs::Prefs>>()
         .map(|p| p.get().library_update)
@@ -1435,11 +1479,14 @@ pub async fn library_update_start<R: Runtime>(
                         p.new_chapters += n;
                         series_with_new += usize::from(n > 0);
                     }
-                    Err(err) => p.errors.push(LibraryUpdateError {
-                        manga_id: e.id,
-                        title: e.title.clone(),
-                        message: err.to_string(),
-                    }),
+                    Err(err) => {
+                        crate::update_errors::record(&app, UpdateScope::Manga, UpdateLibrary::Manga, e.id, &err);
+                        p.errors.push(LibraryUpdateError {
+                            manga_id: e.id,
+                            title: e.title.clone(),
+                            message: err.to_string(),
+                        })
+                    }
                 }
                 p.clone()
             };
@@ -1470,11 +1517,20 @@ pub async fn library_update_start<R: Runtime>(
                                 last_with_new = None;
                             }
                         }
-                        Err(err) => p.errors.push(LibraryUpdateError {
-                            manga_id: 0,
-                            title: e.novel.title.clone(),
-                            message: err.to_string(),
-                        }),
+                        Err(err) => {
+                            crate::update_errors::record(
+                                &app,
+                                UpdateScope::Novels,
+                                UpdateLibrary::Novel,
+                                e.novel.id as u32,
+                                &err,
+                            );
+                            p.errors.push(LibraryUpdateError {
+                                manga_id: 0,
+                                title: e.novel.title.clone(),
+                                message: err.to_string(),
+                            })
+                        }
                     }
                     p.clone()
                 };
@@ -1492,6 +1548,8 @@ pub async fn library_update_start<R: Runtime>(
             p.finished_at = Some(db::now_ms() as f64);
             p.clone()
         };
+        crate::update_errors::finish(&app, UpdateScope::Manga);
+        crate::update_errors::finish(&app, UpdateScope::Novels);
         emit(&snapshot);
         changed(&app);
         let _ = state.net.jar.save();
@@ -1688,6 +1746,7 @@ pub async fn backup_restore<R: Runtime>(
     }
     if options.settings {
         // A desktop backup's own settings (`desktop.*`); a phone's media settings are not ours to apply.
+        crate::translation::restore_settings(&app, &summary.settings);
         let ours = crate::desktop_settings::from_backup(&app, &summary.settings);
         if !ours.is_empty() {
             crate::desktop_settings::restore(&app, &ours, yorin_db::manga::now_ms());
@@ -2148,4 +2207,103 @@ pub async fn manga_set_excluded_scanlators<R: Runtime>(
     custom_info::set_excluded_scanlators(&state.conn(), id as i64, &names)?;
     changed(&app);
     Ok(())
+}
+
+#[cfg(test)]
+mod extension_list_tests {
+    use super::*;
+    use crate::manga::IndexEntry;
+    use std::collections::HashMap;
+
+    fn entry(pkg: &str) -> IndexEntry {
+        IndexEntry {
+            name: pkg.to_string(),
+            pkg: pkg.to_string(),
+            version_code: 1,
+            version_name: "1".into(),
+            lang: "en".into(),
+            nsfw: serde_json::Value::Bool(false),
+            api: None,
+            file: format!("https://lists.example/{pkg}.aix"),
+            sha256: String::new(),
+            icon: None,
+            sources: vec![],
+        }
+    }
+
+    fn repo(url: &str) -> db::RepoRow {
+        db::RepoRow {
+            url: url.into(),
+            name: url.into(),
+            added_at: 0.0,
+        }
+    }
+
+    fn install(pkg: &str, repo_url: &str) -> db::InstalledExtension {
+        db::InstalledExtension {
+            pkg: pkg.into(),
+            name: pkg.into(),
+            lang: "en".into(),
+            nsfw: false,
+            version_code: 1,
+            version_name: "1".into(),
+            api: 1,
+            repo_url: repo_url.into(),
+            sha256: String::new(),
+            icon_url: None,
+            sources_json: "[]".into(),
+        }
+    }
+
+    /// Two lists share 9 of 10 sources: the later one still lists all of its own (it used to list only the 1 the
+    /// earlier one lacked, so its count read 1).
+    #[test]
+    fn a_repo_lists_everything_its_index_offers_even_when_another_repo_has_the_same_packages() {
+        let first = "https://lists.example/one/index.min.json";
+        let second = "https://lists.example/two/index.min.json";
+        let pkgs: Vec<String> = (0..10).map(|n| format!("aidoku:src.{n}")).collect();
+        let indexes = HashMap::from([
+            (first.to_string(), pkgs[..9].iter().map(|p| entry(p)).collect()),
+            (second.to_string(), pkgs.iter().map(|p| entry(p)).collect()),
+        ]);
+        let list = build_extension_list(&[repo(first), repo(second)], &indexes, &[], &HashMap::new());
+        let of = |url: &str| list.iter().filter(|e| e.repo_url == url).count();
+        assert_eq!(of(first), 9);
+        assert_eq!(of(second), 10);
+    }
+
+    #[test]
+    fn an_installed_package_counts_as_installed_in_the_repo_it_came_from_only() {
+        let first = "https://lists.example/one/index.min.json";
+        let second = "https://lists.example/two/index.min.json";
+        let indexes = HashMap::from([
+            (first.to_string(), vec![entry("aidoku:src.a")]),
+            (second.to_string(), vec![entry("aidoku:src.a")]),
+        ]);
+        let repos = [repo(first), repo(second)];
+        let from_second = [install("aidoku:src.a", second)];
+        let list = build_extension_list(&repos, &indexes, &from_second, &HashMap::new());
+        let installed: Vec<&str> = list
+            .iter()
+            .filter(|e| e.installed)
+            .map(|e| e.repo_url.as_str())
+            .collect();
+        assert_eq!(installed, vec![second]);
+        assert_eq!(list.len(), 2);
+
+        // Its repo was removed: it counts in the first repo that still offers it, once.
+        let gone = [install("aidoku:src.a", "https://lists.example/gone/index.min.json")];
+        let list = build_extension_list(&repos, &indexes, &gone, &HashMap::new());
+        let installed: Vec<&str> = list
+            .iter()
+            .filter(|e| e.installed)
+            .map(|e| e.repo_url.as_str())
+            .collect();
+        assert_eq!(installed, vec![first]);
+
+        // No repo offers it any more: it is still listed, installed.
+        let list = build_extension_list(&repos[..0], &HashMap::new(), &gone, &HashMap::new());
+        assert_eq!(list.len(), 1);
+        assert!(list[0].installed);
+    }
 }

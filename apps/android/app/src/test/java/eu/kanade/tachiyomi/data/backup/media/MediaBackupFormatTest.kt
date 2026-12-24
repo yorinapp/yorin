@@ -5,13 +5,16 @@ import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeHistory
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeSource
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeTracking
+import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupCloudStreamExtension
 import eu.kanade.tachiyomi.data.backup.models.BackupCloudStreamRepo
 import eu.kanade.tachiyomi.data.backup.models.BackupEpisode
 import eu.kanade.tachiyomi.data.backup.models.BackupExternalId
+import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupMangaRepo
 import eu.kanade.tachiyomi.data.backup.models.BackupMediaSetting
 import eu.kanade.tachiyomi.data.backup.models.BackupMediaSourceRepo
+import eu.kanade.tachiyomi.data.backup.models.BackupNovel
 import eu.kanade.tachiyomi.data.backup.models.BackupQueueEntry
 import eu.kanade.tachiyomi.data.backup.models.BackupStremioAddon
 import eu.kanade.tachiyomi.data.backup.models.BackupStremioRef
@@ -58,8 +61,12 @@ class MediaBackupFormatTest {
             "updateStrategy" to 105, "lastModifiedAt" to 106, "favoriteModifiedAt" to 107, "version" to 109,
             "memo" to 112, "backgroundUrl" to 500, "parentId" to 502, "id" to 503, "seasonFlags" to 504,
             "seasonNumber" to 505, "seasonSourceOrder" to 506, "fetchType" to 507, "kind" to 7700,
-            "externalIds" to 7701, "year" to 7702, "stremioRef" to 7703,
+            "externalIds" to 7701, "year" to 7702, "stremioRef" to 7703, "pinnedAt" to 7704,
         )
+        // contracts/fixtures/library/README.md
+        BackupManga.serializer().descriptor.numbers()["pinnedAt"] shouldBe 7700
+        BackupNovel.serializer().descriptor.numbers()["pinnedAt"] shouldBe 7700
+        BackupCategory.serializer().descriptor.numbers()["section"] shouldBe 7700
         BackupEpisode.serializer().descriptor.numbers() shouldBe mapOf(
             "url" to 1, "name" to 2, "scanlator" to 3, "seen" to 4, "bookmark" to 5, "lastSecondSeen" to 6,
             "dateFetch" to 7, "dateUpload" to 8, "episodeNumber" to 9, "sourceOrder" to 10, "lastModifiedAt" to 11,

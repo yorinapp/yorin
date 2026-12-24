@@ -1,19 +1,36 @@
 package eu.kanade.presentation.components
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.DpOffset
@@ -21,10 +38,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowRight
-import mihon.icons.materialsymbols.rounded.RadioButtonChecked
-import mihon.icons.materialsymbols.rounded.RadioButtonUnchecked
+import mihon.icons.materialsymbols.rounded.Check
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.theme.separator
 import androidx.compose.material3.DropdownMenu as ComposeDropdownMenu
 
 /**
@@ -46,9 +63,100 @@ fun DropdownMenu(
         onDismissRequest = onDismissRequest,
         modifier = modifier.sizeIn(minWidth = 196.dp, maxWidth = 196.dp),
         offset = offset,
+        // iOS context menu: 13 dp corners on the elevated card colour.
+        shape = RoundedCornerShape(13.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 0.dp,
+        shadowElevation = 12.dp,
         scrollState = scrollState,
         properties = properties,
-        content = content,
+    ) {
+        val counter = remember { MenuItemCounter() }
+        counter.reset()
+        CompositionLocalProvider(LocalMenuItemCounter provides counter) { content() }
+    }
+}
+
+/** Counts the items of a menu as they compose, so each one knows whether a hairline goes above it. */
+internal class MenuItemCounter {
+    private var index = 0
+    private var skipNext = false
+
+    fun reset() {
+        index = 0
+        skipNext = false
+    }
+
+    fun nextDrawsSeparator(): Boolean {
+        val draws = index > 0 && !skipNext
+        index++
+        skipNext = false
+        return draws
+    }
+
+    fun groupBreak() {
+        skipNext = true
+    }
+}
+
+private val LocalMenuItemCounter = staticCompositionLocalOf<MenuItemCounter?> { null }
+
+/**
+ * An iOS context menu row: the label on the left, the icon on the right (a checkmark [trailingIcon] sits beside
+ * it), a hairline above every row but the first and red when [isDestructive].
+ */
+@Composable
+fun DropdownMenuItem(
+    text: @Composable () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+    isDestructive: Boolean = false,
+) {
+    val counter = LocalMenuItemCounter.current
+    val drawsSeparator = remember { counter?.nextDrawsSeparator() ?: false }
+    val separator = MaterialTheme.colorScheme.separator
+    val contentColor = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.4f)
+            .then(
+                if (drawsSeparator) {
+                    Modifier.drawBehind {
+                        drawLine(separator, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 0.5.dp.toPx())
+                    }
+                } else {
+                    Modifier
+                },
+            )
+            .clickable(enabled = enabled, onClick = onClick)
+            .defaultMinSize(minHeight = 44.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            ProvideTextStyle(MaterialTheme.typography.bodyLarge) {
+                Box(Modifier.weight(1f)) { text() }
+            }
+            trailingIcon?.let { Box(Modifier.padding(start = 12.dp).size(22.dp), Alignment.Center) { it() } }
+            leadingIcon?.let { Box(Modifier.padding(start = 12.dp).size(22.dp), Alignment.Center) { it() } }
+        }
+    }
+}
+
+/** The thick separator between groups of a menu. */
+@Composable
+fun MenuGroupDivider() {
+    val counter = LocalMenuItemCounter.current
+    remember { counter?.groupBreak() }
+    Spacer(
+        Modifier
+            .fillMaxWidth()
+            .height(6.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
     )
 }
 
@@ -71,14 +179,9 @@ fun RadioMenuItem(
         trailingIcon = {
             if (isChecked) {
                 Icon(
-                    imageVector = MaterialSymbols.Rounded.RadioButtonChecked,
+                    imageVector = MaterialSymbols.Rounded.Check,
                     contentDescription = stringResource(MR.strings.selected),
                     tint = MaterialTheme.colorScheme.primary,
-                )
-            } else {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.RadioButtonUnchecked,
-                    contentDescription = stringResource(MR.strings.not_selected),
                 )
             }
         },

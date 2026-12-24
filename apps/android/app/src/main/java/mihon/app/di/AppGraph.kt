@@ -109,6 +109,9 @@ import mihon.feature.suwayomi.SuwayomiServers
 import mihon.feature.titles.TitleAliases
 import mihon.feature.trackerimport.TrackerImportManager
 import mihon.feature.tracklibrary.TrackLibraryPreferences
+import mihon.feature.translation.TranslationPreferences
+import mihon.feature.translation.TranslationService
+import mihon.feature.updateerrors.UpdateErrorStore
 import mihon.feature.yorinserver.YorinServerConnections
 import nl.adaptivity.xmlutil.serialization.XML
 import shiori.domain.media.repository.MediaEpisodeRepository
@@ -156,6 +159,8 @@ interface AppGraph : ViewModelGraph {
     val uiPreferences: UiPreferences
     val readerPreferences: ReaderPreferences
     val playerPreferences: PlayerPreferences
+    val translationService: TranslationService
+    val translationPreferences: TranslationPreferences
     val mediaPreferences: MediaPreferences
     val networkPreferences: NetworkPreferences
     val libraryPreferences: LibraryPreferences
@@ -223,6 +228,7 @@ interface AppGraph : ViewModelGraph {
     val novelList: NovelListTracker
     val tvRecommendations: TvRecommendations
     val titleAliases: TitleAliases
+    val updateErrorStore: UpdateErrorStore
     val discoverPreferences: DiscoverPreferences
     val browseStylePreferences: BrowseStylePreferences
     val modernScheduleStore: ModernScheduleStore
