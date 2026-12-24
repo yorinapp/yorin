@@ -61,6 +61,21 @@
           "kind": "code"
         }
       ]
+    },
+    {
+      "id": "mahdialkindi",
+      "name": "Mahdialkindi",
+      "handle": "Mahdialkindi",
+      "platform": "discord",
+      "url": null,
+      "since": "2026-12-19",
+      "contributions": [
+        {
+          "text": "Suggested translation",
+          "kind": "idea",
+          "feature": "translation"
+        }
+      ]
     }
   ]
 }
