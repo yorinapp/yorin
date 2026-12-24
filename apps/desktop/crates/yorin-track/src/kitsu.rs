@@ -128,7 +128,7 @@ async fn token(ctx: &Ctx<'_>, fields: &[(&str, &str)], step: &str) -> Result<Ses
         .as_str()
         .filter(|t| !t.is_empty())
         .ok_or_else(|| TrackError::Api("Kitsu didn't send a login token.".into()))?;
-    let created = v["created_at"].as_i64().unwrap_or_else(|| now_ms() / 1000);
+    let created = v["created_at"].as_i64().unwrap_or(now_ms() / 1000);
     let lifetime = v["expires_in"].as_i64().unwrap_or(0);
     Ok(Session {
         access_token: access.into(),

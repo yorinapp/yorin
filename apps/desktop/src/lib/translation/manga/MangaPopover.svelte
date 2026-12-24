@@ -349,6 +349,7 @@
     cursor: default;
   }
   .pop {
+    color-scheme: dark;
     position: absolute;
     right: 24px;
     bottom: 72px;
@@ -388,8 +389,10 @@
     font: inherit;
     outline: none;
   }
+  /* Windows and Linux draw the list themselves: dark like the sheet, with light text. */
   select option {
-    color: #111;
+    background: rgb(32 31 40);
+    color: #fff;
   }
   .langs {
     display: flex;

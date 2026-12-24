@@ -149,8 +149,10 @@ jobs:
             target: x86_64-apple-darwin
             bundles: app,dmg
             libmpv: amd64
+          # GitHub-hosted like the public workflow: llama.cpp needs cmake and LLVM (libclang), which the self-hosted PC
+          # doesn't have.
           - name: Windows x64
-            os: '["self-hosted", "yorin-win"]'
+            os: windows-2025
             target: x86_64-pc-windows-msvc
             # NSIS only: WiX's MSI validation (ICE) can't run under the self-hosted runner's service account.
             bundles: nsis

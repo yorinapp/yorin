@@ -14,8 +14,8 @@
   import { settings } from '$lib/settings/settings.svelte';
   import { ui } from '$lib/stores/ui.svelte';
   import BookTranslateBar from '$lib/translation/BookTranslateBar.svelte';
+  import BookPopover from '$lib/translation/BookPopover.svelte';
   import { BookTranslation } from '$lib/translation/books.svelte';
-  import { translation } from '$lib/translation/store.svelte';
   import { annotationStore, type Annotation } from './annotations';
   import type { NovelChapter, NovelChapterOpen, NovelContentsNode } from './api';
   import { BookSearch, type ChapterHits, type Hit } from './bookSearch';
@@ -81,15 +81,15 @@
     },
     toast: (t) => ui.toast(t),
   });
-  async function translateChapter() {
+  /** Translate opens the sheet (From ⇄ To, how to translate); it starts from there. */
+  let translateOpen = $state(false);
+  function translateChapter() {
     if (!open || pdf) return;
-    if (bookTr.active) return void bookTr.off();
-    await translation.load();
-    if (!translation.ready) {
-      ui.toast({ title: 'Choose how to translate first', detail: 'Settings › Translation' });
-      void goto('/settings/translation');
-      return;
-    }
+    translateOpen = !translateOpen;
+  }
+  async function startTranslation() {
+    if (!open) return;
+    if (bookTr.active) await bookTr.off();
     void bookTr.start({
       chapterKey: open.chapterKey,
       html: open.html,
@@ -757,10 +757,10 @@
         run: () => void toggleFullscreen(),
       },
       {
-        label: bookTr.active ? 'Stop translating' : 'Translate chapter…',
+        label: 'Translate chapter…',
         icon: 'language',
         shortcut: isMac ? '⌘T' : 'Ctrl+T',
-        run: () => void translateChapter(),
+        run: translateChapter,
       },
       { separator: true },
       { label: 'Book details', icon: 'info', run: details },
@@ -964,7 +964,7 @@
       { combo: '[', run: () => void step(-1), label: 'Previous chapter' },
       { combo: 'T', run: () => (pdf ? pdfView?.toggleContents() : showSheet('contents')), label: 'Contents' },
       { combo: 'B', run: toggleBookmark, label: 'Bookmark this page' },
-      { combo: 'Mod+T', run: () => void translateChapter(), label: 'Translate chapter' },
+      { combo: 'Mod+T', run: translateChapter, label: 'Translate chapter' },
       {
         combo: 'Mod+F',
         run: () => (pdf ? pdfView?.toggleSearch() : toggleSearch()),
@@ -1284,6 +1284,12 @@
   {/if}
   {#if !pdf}
     <BookTranslateBar job={bookTr} />
+    <BookPopover
+      bind:open={translateOpen}
+      active={bookTr.active}
+      onstart={() => void startTranslation()}
+      onstop={() => void bookTr.off()}
+    />
   {/if}
   {#if searchOpen && !pdf}
     <ReaderSearch

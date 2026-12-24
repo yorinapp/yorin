@@ -187,7 +187,7 @@ fn tracker_logins(tracking: &TrackingState) -> (Vec<Tracker>, Vec<String>) {
         out.push(Tracker {
             id: "kitsu",
             created_at: Some(now / 1000),
-            expires_in: (s.expires_at > now).then(|| (s.expires_at - now) / 1000),
+            expires_in: (s.expires_at > now).then_some((s.expires_at - now) / 1000),
             token_type: Some("Bearer".into()),
             user_id: user(&s),
             user_name: named(&s),

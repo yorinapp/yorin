@@ -1,3 +1,10 @@
+A Translate sheet in the book reader, MangaDex covers, and server sources in Installed.
+
+- **Improved · Translate chapter:** Translate in the book reader opens a sheet first: choose From and To, Online, On device or My AI key, then Translate. Show original brings the chapter back.
+- **Fixed · Covers:** MangaDex covers from Aidoku sources load again.
+- **Fixed · Installed:** Mihon extensions you install on the Yorin server are listed under Sources › Installed, with Browse, Update and Remove.
+- **Fixed · Language lists:** the language lists in the translate sheets are readable on Windows and Linux.
+
 Translation, Pin to top and a Windows sign-in that stays.
 
 - **New · Translation:** translate subtitles in the player, chapters in the book reader, and manga and comic pages, lettered right into the balloons. Choose Online, On device (downloadable AI models, from fast to best quality, with a delete button) or My AI key (OpenAI, Claude, Gemini, DeepL or compatible). Serbian (Latin) is a target language.

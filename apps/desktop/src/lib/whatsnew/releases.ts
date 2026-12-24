@@ -21,6 +21,28 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    id: '2026-12-desktop-0.1.23',
+    version: '0.1.23',
+    title: 'Translate chapter',
+    date: 'December 2026',
+    highlights: [
+      {
+        icon: 'language',
+        color: 'blue',
+        title: 'Translate chapter',
+        detail:
+          'Translate in the book reader opens a sheet: choose the languages and Online, On device or My AI key, then Translate. Show original brings the chapter back.',
+      },
+      {
+        icon: 'refresh',
+        color: 'green',
+        title: 'Fixes',
+        detail:
+          'MangaDex covers load again, Mihon extensions on the Yorin server are listed under Installed, and the translate language lists are readable on Windows.',
+      },
+    ],
+  },
+  {
     id: '2026-12-desktop-0.1.22',
     version: '0.1.22',
     title: 'Translation',

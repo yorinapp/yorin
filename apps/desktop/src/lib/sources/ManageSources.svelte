@@ -25,7 +25,7 @@
   import { mediaApi } from '$lib/media';
   import { yorinServerApi } from '$lib/yorinserver';
   import { yorinServer } from '$lib/yorinserver/store.svelte';
-  import type { ServerRepo } from '$lib/yorinserver/types';
+  import type { ServerExtension, ServerRepo } from '$lib/yorinserver/types';
   import { librarySources } from '$lib/media/library-sources';
   import { serverHealth } from '$lib/media/server-health.svelte';
   import { serverHref, serverLine, serversApi, type MediaServer } from '$lib/media/servers';
@@ -544,6 +544,56 @@
     };
   }
 
+  /** A Mihon extension installed on the Yorin server: its manga sources run there and list like local ones. */
+  function serverMihonRow(r: ServerRepo, e: ServerExtension): SourceRow {
+    const srcs = mangaSrcs.filter((s) => s.pkg === `mihon:${e.id}`);
+    const key = `servermihon:${r.url}|${e.id}`;
+    return {
+      key,
+      item: null,
+      name: e.name,
+      iconUrl: e.iconUrl,
+      tag: 'MANGA',
+      tabs: ['manga'],
+      health: health({
+        ...monitorInput(srcs.map((x) => x.id)),
+        broken: e.error ?? monitorInput(srcs.map((x) => x.id)).broken,
+        hasUpdate: e.hasUpdate,
+      }),
+      meta: [langLabel(e.language ?? ''), `v${e.version}`, 'Yorin server'].filter(Boolean).join(' · '),
+      subtitle: ['Manga', langLabel(e.language ?? ''), `v${e.version}`].filter(Boolean).join(' · '),
+      about: [`From ${r.name} on the Yorin server`, e.error ?? ''].filter(Boolean),
+      href: srcs.length === 1 ? `/sources/${srcs[0]!.id}` : null,
+      choiceKeys: srcs.map((x) => x.id),
+      update: e.hasUpdate ? () => serverMihonAction('update', r, e) : undefined,
+      menu: () => [
+        ...srcs.map(
+          (s) =>
+            ({
+              label: `Browse ${s.name}${srcs.length > 1 ? ` (${langLabel(s.lang)})` : ''}`,
+              icon: 'discover',
+              run: () => void goto(`/sources/${s.id}`),
+            }) as MenuItem,
+        ),
+        { label: 'Remove', icon: 'trash', run: () => void serverMihonAction('remove', r, e) } as MenuItem,
+      ],
+      busy: busy[key],
+    };
+  }
+
+  async function serverMihonAction(action: 'update' | 'remove', r: ServerRepo, e: ServerExtension) {
+    const key = `servermihon:${r.url}|${e.id}`;
+    busy = { ...busy, [key]: true };
+    try {
+      await yorinServerApi.extension(action, 'mihon', r.url, e.id);
+      await Promise.all([loadServerRepos(), loadManga()]);
+    } catch (err) {
+      ui.toast({ title: 'That did not work', detail: errorText(err), tone: 'danger' });
+    } finally {
+      busy = { ...busy, [key]: false };
+    }
+  }
+
   function mediaServerRow(s: MediaServer | MediaShare, share: boolean): SourceRow {
     const item = serverItem(share ? 'share' : 'jellyfin', s.sourceId, s.name);
     const h = serverHealth.get(s.sourceId);
@@ -731,6 +781,9 @@
           ]
         : []),
       ...(mangaExts ?? []).filter((e) => e.installed).map(mangaRow),
+      ...serverRepos
+        .filter((r) => r.family === 'mihon')
+        .flatMap((r) => r.extensions.filter((e) => e.installed).map((e) => serverMihonRow(r, e))),
       ...(mediaExts ?? []).filter((e) => e.installed).map(mediaRow),
       ...addonRows,
       ...serverRows,

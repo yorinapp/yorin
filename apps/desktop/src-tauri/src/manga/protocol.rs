@@ -88,6 +88,32 @@ async fn fetch_image(
     headers: Vec<(String, String)>,
     site: Option<String>,
 ) -> Result<Bytes, AppError> {
+    match fetch_image_once(state, url, headers.clone(), site.clone()).await {
+        Ok(body) => Ok(body),
+        // Some image hosts send a browser User-Agent to a bot check but serve apps (MangaDex: "if this isn't a
+        // browser, don't send a browser UA"). iOS asks with its app User-Agent, so try that once.
+        Err(first)
+            if !matches!(first, AppError::Timeout(_))
+                && !headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("user-agent")) =>
+        {
+            let mut app = headers;
+            app.push(("User-Agent".into(), app_user_agent()));
+            fetch_image_once(state, url, app, site).await.map_err(|_| first)
+        }
+        Err(e) => Err(e),
+    }
+}
+
+fn app_user_agent() -> String {
+    format!("Yorin/{}", env!("CARGO_PKG_VERSION"))
+}
+
+async fn fetch_image_once(
+    state: &MangaState,
+    url: &str,
+    headers: Vec<(String, String)>,
+    site: Option<String>,
+) -> Result<Bytes, AppError> {
     let resp = state
         .net
         .send(Request {
