@@ -27,6 +27,25 @@ fn local_json(path: &Path, env: impl Fn(&str) -> String) {
     }
 }
 
+/// llama.cpp's Metal code uses `@available`, which calls `__isPlatformVersionAtLeast` from clang's runtime. Rust links
+/// with `-nodefaultlibs`, so that runtime is missing in release builds; link it from the toolchain cmake used.
+fn link_clang_runtime() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macos") {
+        return;
+    }
+    let Ok(out) = std::process::Command::new("xcrun")
+        .args(["--sdk", "macosx", "clang", "-print-resource-dir"])
+        .output()
+    else {
+        return;
+    };
+    let dir = Path::new(String::from_utf8_lossy(&out.stdout).trim()).join("lib/darwin");
+    if dir.join("libclang_rt.osx.a").exists() {
+        println!("cargo:rustc-link-search=native={}", dir.display());
+        println!("cargo:rustc-link-lib=static=clang_rt.osx");
+    }
+}
+
 fn main() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     for key in ["ANILIST", "MAL", "TRAKT", "SIMKL"] {
@@ -40,5 +59,6 @@ fn main() {
     local_json(&dir.join("account.local.json"), |k| {
         format!("YORIN_ACCOUNT_{}", k.to_uppercase())
     });
+    link_clang_runtime();
     tauri_build::build()
 }
