@@ -33,10 +33,9 @@ class MediaEpisodeRepositoryImpl(
     }
 
     override suspend fun getByMediaIds(mediaIds: List<Long>): Map<Long, List<MediaEpisode>> {
-        return database.media_episodeQueries.getByMediaIds(mediaIds)
-            .awaitAsList()
-            .map { it.toDomain() }
-            .groupBy { it.mediaId }
+        return mediaIds.distinct().chunked(ID_CHUNK).flatMap { chunk ->
+            database.media_episodeQueries.getByMediaIds(chunk).awaitAsList().map { it.toDomain() }
+        }.groupBy { it.mediaId }
     }
 
     override suspend fun insert(episodes: List<MediaEpisode>): List<Long> {
