@@ -55,11 +55,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.FilterChip
-import androidx.tv.material3.FilterChipDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.IconButton
+import androidx.tv.material3.IconButtonDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -306,7 +304,7 @@ fun TvSearchPage(initialScope: SearchScope = SearchScope.ALL, initialQuery: Stri
                             navigator.push(TvMangaBrowseScreen())
                         },
                         modifier = Modifier
-                            .padding(start = LocalTvContentStart.current, top = 8.dp, bottom = 12.dp)
+                            .padding(start = LocalTvContentStart.current, top = 8.dp, bottom = 24.dp)
                             .focusRequester(browseFocus),
                     )
                 }
@@ -354,86 +352,60 @@ internal fun tvMangaSearchRows(
 
 @Composable
 internal fun TvMangaSourceFilter(selected: SourceFilter, onSelect: (SourceFilter) -> Unit) {
-    Box(Modifier.padding(bottom = 12.dp)) {
-        TvChips(
-            options = listOf(
-                SourceFilter.PinnedOnly to stringResource(MR.strings.browse_pinned_sources),
-                SourceFilter.All to stringResource(MR.strings.browse_all_sources),
-            ),
-            selected = selected,
-            onSelect = onSelect,
-        )
-    }
+    TvChips(
+        options = listOf(
+            SourceFilter.PinnedOnly to stringResource(MR.strings.browse_pinned_sources),
+            SourceFilter.All to stringResource(MR.strings.browse_all_sources),
+        ),
+        selected = selected,
+        onSelect = onSelect,
+    )
 }
 
 /** Everything first, then the sections; Down from the field lands on the chosen one, Left reaches Everything. */
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun TvScopeChips(scopes: List<SearchScope>, selected: SearchScope, onSelect: (SearchScope) -> Unit) {
     val selectedRequester = remember { FocusRequester() }
     LazyRow(
-        modifier = Modifier.padding(bottom = 16.dp).tvRow().focusRestorer(selectedRequester),
-        contentPadding = PaddingValues(start = LocalTvContentStart.current, end = YorinFocusTokens.SafeHorizontal),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.tvRow().focusRestorer(selectedRequester),
+        contentPadding = tvChipPadding(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(scopes, key = { it.name }) { scope ->
-            FilterChip(
+            TvChip(
+                label = scope.label(),
                 selected = scope == selected,
                 onClick = { onSelect(scope) },
                 modifier = if (scope == selected) Modifier.focusRequester(selectedRequester) else Modifier,
-                colors = FilterChipDefaults.colors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                    selectedContentColor = MaterialTheme.colorScheme.onSurface,
-                    focusedContainerColor = MaterialTheme.colorScheme.onSurface,
-                    focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                    focusedSelectedContainerColor = MaterialTheme.colorScheme.onSurface,
-                    focusedSelectedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                ),
-            ) {
-                Text(scope.label(), style = MaterialTheme.typography.labelLarge)
-            }
+            )
         }
     }
 }
 
 /** The recent searches as chips: OK searches one again; the last chip clears them. */
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun TvRecentSearches(history: List<String>, onPick: (String) -> Unit, onClear: () -> Unit) {
-    Column(
-        Modifier.padding(start = LocalTvContentStart.current, end = YorinFocusTokens.SafeHorizontal, bottom = 16.dp),
-    ) {
+    Column {
         Text(
             stringResource(MR.strings.search_recent),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 8.dp),
+            modifier = Modifier.padding(start = LocalTvContentStart.current),
         )
-        LazyRow(modifier = Modifier.tvRow(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyRow(
+            modifier = Modifier.tvRow(),
+            contentPadding = tvChipPadding(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             items(history, key = { "query:$it" }) { text ->
-                FilterChip(
-                    selected = false,
+                TvChip(
+                    label = text,
                     onClick = { onPick(text) },
                     leadingIcon = { Icon(MaterialSymbols.Rounded.History, null, Modifier.size(18.dp)) },
-                    colors = FilterChipDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.onSurface,
-                        focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                    ),
-                ) {
-                    Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                }
+                )
             }
             item(key = "clear") {
-                FilterChip(
-                    selected = false,
-                    onClick = onClear,
-                    colors = FilterChipDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.onSurface,
-                        focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                    ),
-                ) {
-                    Text(stringResource(MR.strings.search_clear_recent), style = MaterialTheme.typography.labelLarge)
-                }
+                TvChip(stringResource(MR.strings.search_clear_recent), onClick = onClear)
             }
         }
     }
@@ -451,7 +423,7 @@ internal fun TvSearchField(
     padding: PaddingValues = PaddingValues(
         start = LocalTvContentStart.current,
         end = YorinFocusTokens.SafeHorizontal,
-        bottom = 12.dp,
+        bottom = 18.dp,
     ),
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
@@ -489,6 +461,7 @@ internal fun TvSearchField(
         direction?.let(focusManager::moveFocus)
     }
     val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(12.dp)
     val context = LocalContext.current
     val canSpeak = voice && remember(context) { speechIntent().resolveActivity(context.packageManager) != null }
     // The recogniser's text goes straight to the search: no keyboard, and focus moves on to the results.
@@ -504,7 +477,7 @@ internal fun TvSearchField(
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
         modifier = Modifier
             .padding(padding)
             .fillMaxWidth(),
@@ -570,12 +543,12 @@ internal fun TvSearchField(
                         modifier = Modifier
                             .background(
                                 if (focused) colors.surfaceVariant else colors.surfaceVariant.copy(alpha = 0.6f),
-                                RoundedCornerShape(28.dp),
+                                shape,
                             )
                             .border(
-                                width = 2.dp,
+                                width = 2.5.dp,
                                 color = if (focused) colors.onSurface else colors.surfaceVariant,
-                                shape = RoundedCornerShape(28.dp),
+                                shape = shape,
                             )
                             .padding(horizontal = 22.dp, vertical = 14.dp),
                     ) {
@@ -604,6 +577,7 @@ internal fun TvSearchField(
             IconButton(
                 onClick = { runCatching { speak.launch(speechIntent()) } },
                 modifier = Modifier.size(MicSize),
+                scale = IconButtonDefaults.scale(focusedScale = 1.06f),
             ) {
                 Icon(MaterialSymbols.Rounded.Mic, contentDescription = stringResource(MR.strings.tvui_voice_search))
             }

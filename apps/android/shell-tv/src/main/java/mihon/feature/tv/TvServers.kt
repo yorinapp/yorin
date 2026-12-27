@@ -51,10 +51,10 @@ fun TvServersRow(servers: List<LibraryServer>, onOpen: (LibraryServer) -> Unit, 
             contentPadding = PaddingValues(
                 start = start,
                 end = YorinFocusTokens.SafeHorizontal,
-                top = 16.dp,
-                bottom = 16.dp,
+                top = 20.dp,
+                bottom = 24.dp,
             ),
-            horizontalArrangement = Arrangement.spacedBy(TvDimens.CardGap),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             items(servers, key = { it.sourceId }) { server ->
                 TvServerCard(
@@ -95,8 +95,8 @@ private fun TvServerCard(
 ) {
     Card(
         onClick = onClick,
-        modifier = Modifier.width(TvDimens.StillWidth).height(84.dp),
-        shape = CardDefaults.shape(RoundedCornerShape(12.dp)),
+        modifier = Modifier.padding(top = 4.dp).width(TvDimens.StillWidth).height(84.dp),
+        shape = CardDefaults.shape(RoundedCornerShape(10.dp)),
         colors = CardDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         scale = CardDefaults.scale(focusedScale = YorinFocusTokens.RowFocusScale),
         border = tvFocusBorder(),

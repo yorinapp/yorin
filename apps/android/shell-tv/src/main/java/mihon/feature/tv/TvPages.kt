@@ -1,13 +1,11 @@
 package mihon.feature.tv
 
 import android.content.Context
-import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,6 +62,9 @@ import mihon.feature.media.ui.library.MediaLibraryViewModel
 import mihon.feature.media.ui.library.episodeLabel
 import mihon.feature.media.ui.library.remainingText
 import mihon.feature.media.ui.library.rememberContinueHidden
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Explore
+import mihon.icons.materialsymbols.rounded.MoreHoriz
 import shiori.domain.media.model.Media
 import shiori.domain.media.model.MediaKind
 import shiori.domain.media.model.MediaSources
@@ -73,7 +74,6 @@ import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
-import tachiyomi.presentation.core.util.rememberTvFocusMemory
 import yorin.designsystem.theme.YorinFocusTokens
 
 /** Turns the app's titles into [TvItem]s whose actions open or play them. */
@@ -627,117 +627,87 @@ fun TvMoviesPage() {
     )
 }
 
-/**
- * The manga library as on the phone's Library tab, made for the remote. A long press or MENU on a title offers the
- * phone's selection actions.
- */
 @Composable
 fun TvMangaPage() {
     val navigator = LocalNavigator.currentOrThrow
     val library = rememberTvMangaLibrary()
     val reading = rememberTvContinueReading()
     val updates = rememberTvMangaUpdates()
-    val shelves = listOf(
-        TvRowData("reading", stringResource(MR.strings.library_section_continue), reading),
-        TvRowData("updates", stringResource(MR.strings.label_recent_updates), updates),
-    ).filter { it.items.isNotEmpty() }
-    val shownTitles = library.titles
-    val titles = remember(shownTitles) { shownTitles.map(library::card) }
-    val categories = library.categories()
-    // Back from a title, the reader or a pushed page, focus returns to what opened it ("row/card", "button:…").
-    val memory = rememberTvFocusMemory()
-    val target = memory.last ?: when {
-        reading.isNotEmpty() -> "reading/${reading.first().key}"
-        titles.isNotEmpty() -> "card:${titles.first().key}"
-        else -> "button:browse"
+    val hero = rememberTvMangaHero(library, reading, updates)
+    val rows = buildList {
+        // History and updates ignore library filters; they must not hide the empty state's filter controls.
+        if (hero.isEmpty()) return@buildList
+        if (reading.isNotEmpty()) {
+            add(TvRowData("reading", stringResource(MR.strings.library_section_continue), reading))
+        }
+        if (updates.isNotEmpty()) {
+            add(TvRowData("updates", stringResource(MR.strings.label_recent_updates), updates))
+        }
+        addAll(library.categoryRows())
     }
-    val page = remember { FocusRequester() }
-    LaunchedEffect(library.loading) {
-        if (library.loading) return@LaunchedEffect
-        if (!memory.restore()) runCatching { page.requestFocus() }
+    val filtered = library.state.hasActiveFilters
+    val browse = { navigator.push(TvMangaBrowseScreen()) }
+    val more = @Composable {
+        TvButton(
+            stringResource(MR.strings.label_more),
+            MaterialSymbols.Rounded.MoreHoriz,
+            onClick = library::openOptions,
+            accent = TvAccents.Manga.takeIf { filtered },
+        )
     }
-    val remembered = { key: String -> memory.modifier(key, target) }
-    var focused by remember { mutableStateOf<TvItem?>(null) }
-    val start = LocalTvContentStart.current
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val columns = tvPosterColumns(maxWidth, start)
-        TvBackdrop(focused)
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().focusRequester(page).focusGroup(),
-            contentPadding = PaddingValues(top = YorinFocusTokens.SafeVertical, bottom = YorinFocusTokens.SafeVertical),
-        ) {
-            item(key = "title") {
-                Row(Modifier.padding(start = start), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(MR.strings.tvui_your_manga), style = MaterialTheme.typography.headlineSmall)
-                    library.updateStatus?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 24.dp),
-                        )
-                    }
-                }
-            }
-            item(key = "buttons") {
-                TvMangaButtons(
-                    library,
-                    onBrowse = { navigator.push(TvMangaBrowseScreen()) },
-                    itemModifier = { remembered("button:$it") },
+    TvBrowse(
+        hero = hero,
+        rows = rows,
+        header = library.updateStatus?.let { status ->
+            @Composable {
+                Text(
+                    status,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(
+                        start = LocalTvContentStart.current,
+                        top = YorinFocusTokens.SafeVertical,
+                    ),
                 )
             }
-            if (categories.size > 1) {
-                item(key = "categories") {
-                    TvChips(
-                        options = categories,
-                        selected = library.state.activeCategory?.id,
-                        onSelect = { it?.let(library::selectCategory) },
-                    )
-                }
-            }
-            shelves.forEach { row ->
-                item(key = row.key) {
-                    TvRow(
-                        row,
-                        onFocus = {
-                            focused = it
-                            memory.last = "${row.key}/${it.key}"
-                        },
-                        restore = target.takeIf { it.startsWith("${row.key}/") }?.removePrefix("${row.key}/"),
-                        restoreFocus = memory.requester,
-                    )
-                }
-            }
-            if (titles.isEmpty() && !library.loading) {
-                item(key = "empty") {
+        },
+        heroExtraActions = {
+            TvButton(
+                stringResource(MR.strings.tvui_browse_sources),
+                MaterialSymbols.Rounded.Explore,
+                onClick = browse,
+            )
+            more()
+        },
+        empty = {
+            if (!library.loading) {
+                val focus = remember { FocusRequester() }
+                LaunchedEffect(Unit) { focus.requestFocus() }
+                Column(
+                    Modifier.fillMaxWidth().padding(
+                        start = LocalTvContentStart.current,
+                        end = YorinFocusTokens.SafeHorizontal,
+                    ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(24.dp),
+                ) {
                     TvEmpty(
                         stringResource(
-                            if (library.state.hasActiveFilters) {
-                                MR.strings.information_no_entries_found
-                            } else {
-                                MR.strings.tvui_nothing_yet
-                            },
+                            if (filtered) MR.strings.information_no_entries_found else MR.strings.tvui_nothing_yet,
                         ),
-                        modifier = Modifier.padding(start = start, end = YorinFocusTokens.SafeHorizontal),
                     )
-                }
-            }
-            val rows = titles.chunked(columns)
-            rows.forEachIndexed { index, row ->
-                item(key = "row:${library.state.activeCategory?.id}:$index") {
-                    TvPosterRow(first = index == 0) {
-                        row.forEach { item ->
-                            TvCard(
-                                item,
-                                width = TvDimens.PosterWidth,
-                                wide = false,
-                                onFocus = { focused = item },
-                                modifier = remembered("card:${item.key}"),
-                            )
-                        }
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        TvButton(
+                            stringResource(MR.strings.tvui_browse_sources),
+                            MaterialSymbols.Rounded.Explore,
+                            onClick = browse,
+                            modifier = Modifier.focusRequester(focus),
+                            accent = TvAccents.Manga,
+                        )
+                        if (filtered) more()
                     }
                 }
             }
-        }
-    }
+        },
+    )
 }

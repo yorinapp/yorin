@@ -223,7 +223,7 @@ private fun TvShell(links: ReceiveChannel<TvLink>) {
                     .focusGroup()
                     .focusRestorer(requesters.getValue(section))
                     .selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
             ) {
                 sections.forEach { item ->
                     NavigationDrawerItem(
@@ -236,6 +236,10 @@ private fun TvShell(links: ReceiveChannel<TvLink>) {
                         },
                         leadingContent = { Icon(item.icon, contentDescription = null) },
                         modifier = Modifier.focusRequester(requesters.getValue(item)),
+                        scale = NavigationDrawerItemDefaults.scale(
+                            focusedScale = YorinFocusTokens.RowFocusScale,
+                            focusedSelectedScale = YorinFocusTokens.RowFocusScale,
+                        ),
                         colors = NavigationDrawerItemDefaults.colors(
                             inactiveContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                             selectedContainerColor = (item.accent ?: MaterialTheme.colorScheme.primary)

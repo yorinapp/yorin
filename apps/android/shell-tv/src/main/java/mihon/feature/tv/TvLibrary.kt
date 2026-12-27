@@ -25,9 +25,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Border
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.FilterChipDefaults
@@ -177,7 +179,10 @@ fun TvLibraryPage() {
         TvBackdrop(backdrop)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = YorinFocusTokens.SafeVertical, bottom = YorinFocusTokens.SafeVertical),
+            contentPadding = PaddingValues(
+                top = YorinFocusTokens.SafeVertical,
+                bottom = YorinFocusTokens.SafeVertical + 32.dp,
+            ),
         ) {
             item(key = "title") {
                 Text(
@@ -318,14 +323,61 @@ internal fun tvPosterColumns(maxWidth: Dp, start: Dp): Int =
 @Composable
 internal fun TvPosterRow(first: Boolean, content: @Composable RowScope.() -> Unit) {
     Row(
-        Modifier.padding(start = LocalTvContentStart.current, top = if (first) 24.dp else 20.dp),
+        Modifier.padding(
+            start = LocalTvContentStart.current,
+            end = YorinFocusTokens.SafeHorizontal,
+            top = if (first) 28.dp else 20.dp,
+            bottom = 14.dp,
+        ),
         horizontalArrangement = Arrangement.spacedBy(TvDimens.CardGap),
         content = content,
     )
 }
 
-/** A row of tabs as chips: the selected one tinted, the focused one white. */
+@Composable
+internal fun tvChipPadding() = PaddingValues(
+    start = LocalTvContentStart.current,
+    end = YorinFocusTokens.SafeHorizontal,
+    top = 16.dp,
+    bottom = 18.dp,
+)
+
 @OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+internal fun TvChip(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    leadingIcon: (@Composable () -> Unit)? = null,
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        modifier = modifier,
+        leadingIcon = leadingIcon,
+        scale = FilterChipDefaults.scale(focusedScale = 1.06f),
+        border = FilterChipDefaults.border(
+            border = Border.None,
+            focusedBorder = Border.None,
+            selectedBorder = Border.None,
+            focusedSelectedBorder = Border.None,
+        ),
+        colors = FilterChipDefaults.colors(
+            containerColor = Color.White.copy(alpha = 0.08f),
+            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+            selectedContentColor = MaterialTheme.colorScheme.onSurface,
+            focusedContainerColor = MaterialTheme.colorScheme.onSurface,
+            focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
+            focusedSelectedContainerColor = MaterialTheme.colorScheme.onSurface,
+            focusedSelectedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        ),
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+    }
+}
+
+/** A row of tabs as chips: the selected one tinted, the focused one white. */
 @Composable
 internal fun <T> TvChips(
     options: List<Pair<T, String>>,
@@ -338,16 +390,12 @@ internal fun <T> TvChips(
     LazyRow(
         state = state,
         modifier = Modifier.tvRow().focusRestorer(),
-        contentPadding = PaddingValues(
-            start = LocalTvContentStart.current,
-            end = YorinFocusTokens.SafeHorizontal,
-            top = 10.dp,
-            bottom = 4.dp,
-        ),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = tvChipPadding(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(options, key = { it.first.toString() }) { (value, label) ->
-            FilterChip(
+            TvChip(
+                label = label,
                 selected = value == selected,
                 onClick = { onSelect(value) },
                 modifier = if (selectedFocus != null && value == selected) {
@@ -355,17 +403,7 @@ internal fun <T> TvChips(
                 } else {
                     Modifier
                 },
-                colors = FilterChipDefaults.colors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                    selectedContentColor = MaterialTheme.colorScheme.onSurface,
-                    focusedContainerColor = MaterialTheme.colorScheme.onSurface,
-                    focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                    focusedSelectedContainerColor = MaterialTheme.colorScheme.onSurface,
-                    focusedSelectedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                ),
-            ) {
-                Text(label, style = MaterialTheme.typography.labelLarge)
-            }
+            )
         }
     }
 }

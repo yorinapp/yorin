@@ -113,6 +113,13 @@ import tachiyomi.presentation.core.util.tvRow
 import yorin.account.Keys
 import yorin.designsystem.theme.YorinFocusTokens
 
+private val TitleRowPadding = PaddingValues(
+    start = YorinFocusTokens.SafeHorizontal,
+    end = YorinFocusTokens.SafeHorizontal,
+    top = 28.dp,
+    bottom = 32.dp,
+)
+
 /** What the TV title page's buttons and rows do; the show page's own handlers. */
 class TvTitleActions(
     val onPlay: (EpisodeRow?) -> Unit,
@@ -259,7 +266,10 @@ fun TvTitlePage(
                 Modifier
                     .fillMaxSize()
                     .verticalScroll(scroll)
-                    .padding(top = YorinFocusTokens.SafeVertical + 24.dp, bottom = YorinFocusTokens.SafeVertical),
+                    .padding(
+                        top = YorinFocusTokens.SafeVertical + 24.dp,
+                        bottom = YorinFocusTokens.SafeVertical + 36.dp,
+                    ),
             ) {
                 Column(
                     Modifier.padding(start = YorinFocusTokens.SafeHorizontal).widthIn(max = TvDimens.TitleTextWidth),
@@ -289,11 +299,12 @@ fun TvTitlePage(
                             start = YorinFocusTokens.SafeHorizontal,
                             top = 24.dp,
                             end = YorinFocusTokens.SafeHorizontal,
+                            bottom = 12.dp,
                         )
                         .tvRow()
                         // Back on the buttons, the whole header shows again, title included.
                         .onFocusChanged { if (it.hasFocus) scope.launch { scroll.animateScrollTo(0) } },
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     val playLabel = when {
@@ -450,12 +461,7 @@ fun TvTitlePage(
                     LazyRow(
                         state = listState,
                         modifier = Modifier.tvRow().focusRestorer(),
-                        contentPadding = PaddingValues(
-                            start = YorinFocusTokens.SafeHorizontal,
-                            end = YorinFocusTokens.SafeHorizontal,
-                            top = 20.dp,
-                            bottom = 24.dp,
-                        ),
+                        contentPadding = TitleRowPadding,
                         horizontalArrangement = Arrangement.spacedBy(TvDimens.CardGap),
                     ) {
                         items(episodes.distinctBy { it.url }, key = { it.url }) { row ->
@@ -523,7 +529,7 @@ private fun TvDetailsRow(rows: List<Pair<String, String>>) {
     )
     LazyRow(
         modifier = Modifier.tvRow().focusRestorer(),
-        contentPadding = PaddingValues(horizontal = YorinFocusTokens.SafeHorizontal, vertical = 20.dp),
+        contentPadding = TitleRowPadding,
         horizontalArrangement = Arrangement.spacedBy(TvDimens.CardGap),
     ) {
         items(rows) { (label, value) ->
@@ -603,7 +609,7 @@ private fun TvCastRow(cast: List<TvCastMember>) {
     )
     LazyRow(
         modifier = Modifier.tvRow().focusRestorer(),
-        contentPadding = PaddingValues(horizontal = YorinFocusTokens.SafeHorizontal, vertical = 20.dp),
+        contentPadding = TitleRowPadding,
         horizontalArrangement = Arrangement.spacedBy(TvDimens.CardGap),
     ) {
         // One card per person and role: an actor voicing several main characters is listed once per character.
@@ -712,8 +718,8 @@ private fun TvSeasonRow(cards: List<SeasonCard>, selected: Double?, onSelect: (D
     }
     LazyRow(
         state = listState,
-        modifier = Modifier.padding(top = 22.dp).tvRow().focusRestorer(),
-        contentPadding = PaddingValues(horizontal = YorinFocusTokens.SafeHorizontal, vertical = 8.dp),
+        modifier = Modifier.tvRow().focusRestorer(),
+        contentPadding = TitleRowPadding,
         horizontalArrangement = Arrangement.spacedBy(TvDimens.CardGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -730,7 +736,7 @@ private fun TvSeasonCard(card: SeasonCard, selected: Boolean, onClick: () -> Uni
     val focused by interaction.collectIsFocusedAsState()
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(10.dp)
-    Column(Modifier.width(SeasonCardWidth)) {
+    Column(Modifier.padding(top = 4.dp).width(SeasonCardWidth)) {
         Card(
             onClick = onClick,
             interactionSource = interaction,
@@ -761,7 +767,7 @@ private fun TvSeasonCard(card: SeasonCard, selected: Boolean, onClick: () -> Uni
             },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 12.dp),
+            modifier = Modifier.padding(top = 16.dp),
         )
         Text(
             pluralStringResource(MR.plurals.media_episode_count, card.episodes, card.episodes),
@@ -783,9 +789,9 @@ private fun <T> SeasonChips(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     LazyRow(
-        modifier = Modifier.padding(top = 22.dp).tvRow().focusRestorer(),
-        contentPadding = PaddingValues(horizontal = YorinFocusTokens.SafeHorizontal, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.tvRow().focusRestorer(),
+        contentPadding = TitleRowPadding,
+        horizontalArrangement = Arrangement.spacedBy(TvDimens.CardGap),
     ) {
         items(labels) { (value, label) ->
             val isSelected = selected(value)

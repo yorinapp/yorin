@@ -26,8 +26,9 @@ import eu.kanade.tachiyomi.source.model.FilterList
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.ArrowDownward
 import mihon.icons.materialsymbols.rounded.ArrowUpward
+import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.ChevronRight
-import mihon.icons.materialsymbols.roundedfilled.CheckBox
+import mihon.icons.materialsymbols.rounded.Refresh
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -57,11 +58,17 @@ fun TvSourceFilters(
                 label = stringResource(MR.strings.action_apply),
                 selected = false,
                 onClick = onApply,
+                trailing = MaterialSymbols.Rounded.Check,
                 modifier = if (anyFocusable) Modifier else Modifier.focusRequester(first),
             )
         }
         item(key = "reset") {
-            TvPanelRow(label = stringResource(MR.strings.action_reset), selected = false, onClick = onReset)
+            TvPanelRow(
+                label = stringResource(MR.strings.action_reset),
+                selected = false,
+                onClick = onReset,
+                trailing = MaterialSymbols.Rounded.Refresh,
+            )
         }
         filterItems(filters, revision, first, onOpen = opened::add, onChange = change)
     }

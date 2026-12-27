@@ -135,7 +135,11 @@ fun BoxScope.DpadPlayerControls(
     }
     LaunchedEffect(sheet) {
         if (sheet != null) {
-            lastSheet = if (sheet == PlayerSheet.SUBTITLE_STYLE) PlayerSheet.AUDIO_SUBS else sheet
+            lastSheet = if (sheet == PlayerSheet.SUBTITLE_STYLE || sheet == PlayerSheet.TRANSLATE) {
+                PlayerSheet.AUDIO_SUBS
+            } else {
+                sheet
+            }
             return@LaunchedEffect
         }
         if (lastSheet == null) return@LaunchedEffect
@@ -275,10 +279,10 @@ private fun DpadChrome(
             )
             Row(
                 Modifier
-                    .padding(top = 12.dp)
                     .fillMaxWidth()
-                    // With every button there, the focused one spelling out its label can be wider than the screen.
-                    .horizontalScroll(rememberScrollState()),
+                    // The focused button's expanded label can push the row beyond the viewport.
+                    .horizontalScroll(rememberScrollState())
+                    .padding(vertical = 8.dp, horizontal = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -456,7 +460,7 @@ private fun TvSeekBar(
                 val knob = 18.dp
                 Box(
                     Modifier
-                        .offset(x = maxWidth * fraction - knob / 2)
+                        .offset(x = (maxWidth * fraction - knob / 2).coerceIn(0.dp, maxWidth - knob))
                         .size(knob)
                         .background(Color.White, CircleShape),
                 )

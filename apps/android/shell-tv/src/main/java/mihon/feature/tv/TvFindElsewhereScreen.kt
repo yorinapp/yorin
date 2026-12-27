@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -13,7 +14,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
@@ -29,6 +34,7 @@ import mihon.feature.media.ui.search.MediaSearchRanking
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import yorin.designsystem.theme.YorinFocusTokens
 import tachiyomi.domain.source.model.Source as DomainSource
 
 internal class TvFindElsewhereScreen(private val title: String, private val mangaId: Long?) : Screen() {
@@ -98,6 +104,28 @@ private fun FindElsewhereSearch(viewModel: SearchViewModel, current: Manga?, sho
         requestFocus = false,
         header = {
             Column {
+                Column(
+                    Modifier.padding(
+                        start = LocalTvContentStart.current,
+                        end = YorinFocusTokens.SafeHorizontal,
+                        bottom = 10.dp,
+                    ),
+                ) {
+                    Text(
+                        stringResource(MR.strings.continue_on_missing_find).uppercase(),
+                        style = TvEyebrow,
+                        color = TvAccents.Manga,
+                    )
+                    if (current != null) {
+                        Text(
+                            current.title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                    }
+                }
                 TvSearchField(
                     query = query,
                     onQuery = viewModel::updateSearchQuery,

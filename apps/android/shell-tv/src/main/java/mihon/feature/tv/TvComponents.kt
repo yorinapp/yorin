@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -118,6 +119,7 @@ class TvItem(
     /** A pill over the card's top-left corner ("iPhone · paused"), with a pulsing dot while [badgePlaying]. */
     val badge: String? = null,
     val badgePlaying: Boolean = false,
+    val playLabel: String? = null,
     val onClick: () -> Unit,
 )
 
@@ -153,6 +155,7 @@ fun TvBrowse(
     modifier: Modifier = Modifier,
     requestFocus: Boolean = true,
     header: (@Composable () -> Unit)? = null,
+    heroExtraActions: (@Composable RowScope.() -> Unit)? = null,
     empty: (@Composable () -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf<TvItem?>(null) }
@@ -200,84 +203,87 @@ fun TvBrowse(
         if (hero.isNotEmpty() && !entered) listState.scrollToItem(0)
     }
     Box(modifier.fillMaxSize().background(TvBackground)) {
-        TvBackdrop(shown)
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .onFocusChanged {
-                    inList = it.hasFocus
-                    if (it.hasFocus) entered = true
-                }
-                .focusRequester(requester)
-                .focusRestorer()
-                .focusGroup(),
-            contentPadding = PaddingValues(
-                top = if (hero.isEmpty()) YorinFocusTokens.SafeVertical else 0.dp,
-                bottom = 40.dp,
-            ),
-        ) {
-            if (header != null) item(key = "header") { header() }
-            if (hero.isNotEmpty()) {
-                item(key = "hero") {
-                    TvHero(
-                        items = hero,
-                        onActive = { heroItem = it },
-                        modifier = Modifier
-                            // With accessibility on, the carousel takes the focus for each title it shows: not off a
-                            // card. The remote comes in with a direction, not Enter.
-                            .focusProperties {
-                                onEnter = {
-                                    if (requestedFocusDirection == FocusDirection.Enter && lastCard != null) {
-                                        cancelFocusChange()
+        TvBackdrop(if (hero.isEmpty() && visibleRows.isEmpty()) null else shown)
+        TvFocusPadding(72.dp) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onFocusChanged {
+                        inList = it.hasFocus
+                        if (it.hasFocus) entered = true
+                    }
+                    .focusRequester(requester)
+                    .focusRestorer()
+                    .focusGroup(),
+                contentPadding = PaddingValues(
+                    top = if (hero.isEmpty()) YorinFocusTokens.SafeVertical else 0.dp,
+                    bottom = 64.dp,
+                ),
+            ) {
+                if (header != null) item(key = "header") { header() }
+                if (hero.isNotEmpty()) {
+                    item(key = "hero") {
+                        TvHero(
+                            items = hero,
+                            onActive = { heroItem = it },
+                            extraActions = heroExtraActions,
+                            modifier = Modifier
+                                // With accessibility on, the carousel takes the focus for each title it shows: not off a
+                                // card. The remote comes in with a direction, not Enter.
+                                .focusProperties {
+                                    onEnter = {
+                                        if (requestedFocusDirection == FocusDirection.Enter && lastCard != null) {
+                                            cancelFocusChange()
+                                        }
                                     }
                                 }
-                            }
-                            .focusGroup()
-                            .onFocusChanged {
-                                heroFocused = it.hasFocus
-                                if (it.hasFocus) lastCard = null
-                            },
-                    )
-                }
-            }
-            if (failures.isNotEmpty()) {
-                item(key = "failed") {
-                    Column(
-                        Modifier.fillMaxWidth().padding(
-                            start = LocalTvContentStart.current,
-                            end = YorinFocusTokens.SafeHorizontal,
-                        ),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        TvEmpty(failures.first().message)
-                        if (canRetry) {
-                            TvButton(
-                                label = stringResource(MR.strings.action_retry),
-                                icon = MaterialSymbols.Rounded.Refresh,
-                                onClick = {
-                                    retried = failures
-                                    failures.forEach { it.onRetry?.invoke() }
+                                .focusGroup()
+                                .onFocusChanged {
+                                    heroFocused = it.hasFocus
+                                    if (it.hasFocus) lastCard = null
                                 },
-                                modifier = Modifier.padding(top = 24.dp),
-                            )
-                        }
+                        )
                     }
                 }
-            } else {
-                items(visibleRows, key = { it.key }) { row ->
-                    TvRow(
-                        row,
-                        onFocus = {
-                            focused = it
-                            lastCard = "${row.key}/${it.key}"
-                        },
-                        onSeeAllFocus = { lastCard = "${row.key}/$SEE_ALL_KEY" },
-                        restore = lastCard?.takeIf { it.startsWith("${row.key}/") }?.removePrefix("${row.key}/"),
-                        restoreFocus = cardFocus,
-                    )
+                if (failures.isNotEmpty()) {
+                    item(key = "failed") {
+                        Column(
+                            Modifier.fillMaxWidth().padding(
+                                start = LocalTvContentStart.current,
+                                end = YorinFocusTokens.SafeHorizontal,
+                            ),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            TvEmpty(failures.first().message)
+                            if (canRetry) {
+                                TvButton(
+                                    label = stringResource(MR.strings.action_retry),
+                                    icon = MaterialSymbols.Rounded.Refresh,
+                                    onClick = {
+                                        retried = failures
+                                        failures.forEach { it.onRetry?.invoke() }
+                                    },
+                                    modifier = Modifier.padding(top = 24.dp),
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    items(visibleRows, key = { it.key }) { row ->
+                        TvRow(
+                            row,
+                            onFocus = {
+                                focused = it
+                                lastCard = "${row.key}/${it.key}"
+                            },
+                            onSeeAllFocus = { lastCard = "${row.key}/$SEE_ALL_KEY" },
+                            restore = lastCard?.takeIf { it.startsWith("${row.key}/") }?.removePrefix("${row.key}/"),
+                            restoreFocus = cardFocus,
+                        )
+                    }
+                    if (!ready && visibleRows.isEmpty() && empty != null) item(key = "empty") { empty() }
                 }
-                if (!ready && visibleRows.isEmpty() && empty != null) item(key = "empty") { empty() }
             }
         }
     }
@@ -314,7 +320,7 @@ fun TvRow(
             runCatching { firstCard.requestFocus() }
         }
     }
-    Column(modifier.padding(top = 10.dp)) {
+    Column(modifier.padding(top = 2.dp)) {
         Row(Modifier.padding(start = start), verticalAlignment = Alignment.Bottom) {
             Text(
                 text = row.title,
@@ -331,49 +337,51 @@ fun TvRow(
             }
         }
         val width = if (row.wide) TvDimens.StillWidth else TvDimens.PosterWidth
-        LazyRow(
-            modifier = Modifier.tvRow().focusRestorer(),
-            // Room for the focused card's growth and glow, which the row would clip.
-            contentPadding = PaddingValues(
-                start = start,
-                end = YorinFocusTokens.SafeHorizontal,
-                top = 20.dp,
-                bottom = 24.dp,
-            ),
-            horizontalArrangement = Arrangement.spacedBy(TvDimens.CardGap),
-        ) {
-            if (error != null) {
-                item(key = "error") {
-                    TvRowFailed(
-                        error.message,
-                        onRetry = error.onRetry?.let { retry ->
-                            {
-                                retried = error
-                                retry()
-                            }
-                        },
-                        modifier = Modifier.onFocusChanged { errorFocused = it.isFocused },
-                    )
-                }
-            } else if (row.items.isEmpty()) {
-                items(6) { TvPlaceholderCard(width, row.wide) }
-            } else {
-                items(row.items, key = { it.key }) { item ->
-                    TvCard(
-                        item,
-                        width = width,
-                        wide = row.wide,
-                        onFocus = { onFocus(item) },
-                        modifier = Modifier
-                            .then(
-                                if (item.key == restore && restoreFocus != null) {
-                                    Modifier.focusRequester(restoreFocus)
-                                } else {
-                                    Modifier
-                                },
-                            )
-                            .then(if (item === row.items.first()) Modifier.focusRequester(firstCard) else Modifier),
-                    )
+        TvFocusPadding(48.dp) {
+            LazyRow(
+                modifier = Modifier.tvRow().focusRestorer(),
+                // Room for the focused card's growth and glow, which the row would clip.
+                contentPadding = PaddingValues(
+                    start = start,
+                    end = YorinFocusTokens.SafeHorizontal + 16.dp,
+                    top = 34.dp,
+                    bottom = 36.dp,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(TvDimens.CardGap),
+            ) {
+                if (error != null) {
+                    item(key = "error") {
+                        TvRowFailed(
+                            error.message,
+                            onRetry = error.onRetry?.let { retry ->
+                                {
+                                    retried = error
+                                    retry()
+                                }
+                            },
+                            modifier = Modifier.onFocusChanged { errorFocused = it.isFocused },
+                        )
+                    }
+                } else if (row.items.isEmpty()) {
+                    items(6) { TvPlaceholderCard(width, row.wide) }
+                } else {
+                    items(row.items, key = { it.key }) { item ->
+                        TvCard(
+                            item,
+                            width = width,
+                            wide = row.wide,
+                            onFocus = { onFocus(item) },
+                            modifier = Modifier
+                                .then(
+                                    if (item.key == restore && restoreFocus != null) {
+                                        Modifier.focusRequester(restoreFocus)
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                .then(if (item === row.items.first()) Modifier.focusRequester(firstCard) else Modifier),
+                        )
+                    }
                 }
                 row.onSeeAll?.let { onSeeAll ->
                     item(key = SEE_ALL_KEY) {
@@ -504,7 +512,7 @@ fun TvCard(item: TvItem, width: Dp, wide: Boolean, onFocus: () -> Unit, modifier
             maxLines = 1,
             overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis,
             modifier = Modifier
-                .padding(top = 14.dp)
+                .padding(top = 18.dp)
                 .clearAndSetSemantics {}
                 .then(if (focused) Modifier.basicMarquee(initialDelayMillis = 800) else Modifier),
         )
@@ -547,7 +555,7 @@ fun tvFocusBorder() = CardDefaults.border(
 
 /** The focused card's soft glow in [accent]. */
 @Composable
-fun tvFocusGlow(accent: Color) = CardDefaults.glow(focusedGlow = Glow(accent.copy(alpha = 0.6f), 24.dp))
+fun tvFocusGlow(accent: Color) = CardDefaults.glow(focusedGlow = Glow(accent.copy(alpha = 0.50f), 18.dp))
 
 @Composable
 fun BoxScope.TvProgressBar(progress: Float, accent: Color = MaterialTheme.colorScheme.primary) {
@@ -721,7 +729,12 @@ fun TvBackdrop(item: TvItem?, modifier: Modifier = Modifier) {
 /** The featured titles: one at a time with Play and Details, cycling until focused (Compose for TV's Carousel). */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-fun TvHero(items: List<TvItem>, onActive: (TvItem) -> Unit, modifier: Modifier = Modifier) {
+fun TvHero(
+    items: List<TvItem>,
+    onActive: (TvItem) -> Unit,
+    modifier: Modifier = Modifier,
+    extraActions: (@Composable RowScope.() -> Unit)? = null,
+) {
     val state = rememberCarouselState()
     val start = LocalTvContentStart.current
     val toMenu = LocalTvToMenu.current
@@ -736,7 +749,7 @@ fun TvHero(items: List<TvItem>, onActive: (TvItem) -> Unit, modifier: Modifier =
                 activeItemIndex = state.activeItemIndex,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = YorinFocusTokens.SafeHorizontal, bottom = 10.dp),
+                    .padding(end = YorinFocusTokens.SafeHorizontal, bottom = 32.dp),
             )
         },
     ) { index ->
@@ -756,45 +769,46 @@ fun TvHero(items: List<TvItem>, onActive: (TvItem) -> Unit, modifier: Modifier =
             Column(
                 Modifier
                     .align(Alignment.BottomStart)
-                    .padding(start = start, bottom = 8.dp)
-                    .widthIn(max = TvDimens.HeroTextWidth),
+                    .padding(start = start, bottom = 28.dp),
             ) {
-                item.eyebrow?.let {
-                    Text(it.uppercase(), style = TvEyebrow, color = accent)
-                    Spacer(Modifier.height(6.dp))
-                }
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.displaySmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                item.meta?.let {
+                Column(Modifier.widthIn(max = TvDimens.HeroTextWidth)) {
+                    item.eyebrow?.let {
+                        Text(it.uppercase(), style = TvEyebrow, color = accent)
+                        Spacer(Modifier.height(6.dp))
+                    }
                     Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
-                }
-                item.description?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = item.title,
+                        style = MaterialTheme.typography.displaySmall,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 8.dp),
                     )
+                    item.meta?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                    }
+                    item.description?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
                 }
                 Row(
                     Modifier.padding(top = 18.dp).tvRow(),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     item.onPlay?.let {
                         TvButton(
-                            label = stringResource(MR.strings.media_play),
+                            label = item.playLabel ?: stringResource(MR.strings.media_play),
                             icon = MaterialSymbols.RoundedFilled.PlayArrow,
                             onClick = it,
                             modifier = leadingAction,
@@ -807,6 +821,7 @@ fun TvHero(items: List<TvItem>, onActive: (TvItem) -> Unit, modifier: Modifier =
                         item.onClick,
                         modifier = if (item.onPlay == null) leadingAction else Modifier,
                     )
+                    extraActions?.invoke(this)
                 }
             }
         }
@@ -846,7 +861,8 @@ fun TvButton(
         } else {
             ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.14f), contentColor = Color.White)
         },
-        glow = ButtonDefaults.glow(focusedGlow = Glow((accent ?: Color.White).copy(alpha = 0.4f), 18.dp)),
+        scale = ButtonDefaults.scale(focusedScale = 1.06f),
+        glow = ButtonDefaults.glow(focusedGlow = Glow((accent ?: Color.White).copy(alpha = 0.36f), 16.dp)),
         contentPadding = PaddingValues(horizontal = 26.dp, vertical = 13.dp),
     ) {
         if (icon != null) {

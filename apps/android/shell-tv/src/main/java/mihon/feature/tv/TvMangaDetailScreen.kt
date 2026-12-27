@@ -63,6 +63,7 @@ class TvMangaDetailScreen(
         }
 
         val successState = state as MangaViewModel.State.Success
+        val manga = successState.manga
         val isHttpSource = remember { successState.source is HttpSource }
         val suggestViewModel = metroViewModel<SuggestToFriendViewModel>()
         val canSuggest by suggestViewModel.canSuggest.collectAsStateWithLifecycle()
@@ -93,6 +94,7 @@ class TvMangaDetailScreen(
                 openMangaInWebView(navigator, viewModel.manga, viewModel.source)
             }.takeIf { isHttpSource },
             onSuggest = onSuggest,
+            onFindElsewhere = { navigator.push(TvFindElsewhereScreen(manga.title, manga.id)) },
         )
         if (showSuggestSheet) {
             SuggestToFriendSheet(

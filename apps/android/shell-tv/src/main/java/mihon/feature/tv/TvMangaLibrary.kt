@@ -1,9 +1,6 @@
 package mihon.feature.tv
 
 import android.content.Context
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -14,9 +11,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
@@ -25,6 +21,7 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.history.HistoryUiModel
 import eu.kanade.presentation.manga.DownloadAction
 import eu.kanade.presentation.util.formatChapterNumber
+import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.ui.history.HistoryViewModel
 import eu.kanade.tachiyomi.ui.library.LibraryItem
 import eu.kanade.tachiyomi.ui.library.LibrarySettingsViewModel
@@ -33,15 +30,6 @@ import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.updates.UpdatesViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.automirroredrounded.Sort
-import mihon.icons.materialsymbols.rounded.ArrowDownward
-import mihon.icons.materialsymbols.rounded.ArrowUpward
-import mihon.icons.materialsymbols.rounded.Download
-import mihon.icons.materialsymbols.rounded.Explore
-import mihon.icons.materialsymbols.rounded.FilterList
-import mihon.icons.materialsymbols.rounded.History
-import mihon.icons.materialsymbols.rounded.Refresh
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.category.model.Category
@@ -54,9 +42,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
-import tachiyomi.presentation.core.util.tvRow
 import tachiyomi.source.local.isLocal
-import yorin.designsystem.theme.YorinFocusTokens
 
 /**
  * The manga library as the phone's Library tab builds it (categories, sort, filters, unread counts), shared with the
@@ -73,7 +59,6 @@ class TvMangaLibrary internal constructor(
 
     internal var panel by mutableStateOf<TvMangaLibraryPanel?>(null)
 
-    /** What the last Update library press did ("Updating library"), shown beside the buttons. */
     var updateStatus by mutableStateOf<String?>(null)
         private set
 
@@ -125,7 +110,7 @@ class TvMangaLibrary internal constructor(
     }
 
     fun openRandom() {
-        viewModel.getRandomLibraryItemForCurrentCategory()?.let { navigator.push(TvMangaDetailScreen(it.id)) }
+        displayedTitles.randomOrNull()?.let { navigator.push(TvMangaDetailScreen(it.id)) }
     }
 
     /** Runs one of the phone's selection actions on [item] alone. */
@@ -142,6 +127,7 @@ internal sealed interface TvMangaLibraryPanel {
     data class Download(val item: LibraryItem) : TvMangaLibraryPanel
     data class Categories(val item: LibraryItem) : TvMangaLibraryPanel
     data class Remove(val item: LibraryItem) : TvMangaLibraryPanel
+    data object Options : TvMangaLibraryPanel
     data object Sort : TvMangaLibraryPanel
     data object Filter : TvMangaLibraryPanel
     data object Update : TvMangaLibraryPanel
@@ -160,95 +146,81 @@ fun rememberTvMangaLibrary(): TvMangaLibrary {
     return library
 }
 
-/** The manga page's buttons; [itemModifier] lets the page remember and restore focus on each, by key. */
+private val TvMangaLibrary.displayedTitles: List<LibraryItem>
+    get() = state.displayedCategories.flatMap(state::getItemsForCategory).distinctBy { it.id }
+
+fun TvMangaLibrary.openOptions() {
+    panel = TvMangaLibraryPanel.Options
+}
+
 @Composable
-fun TvMangaButtons(
-    library: TvMangaLibrary,
-    onBrowse: () -> Unit,
-    itemModifier: (key: String) -> Modifier,
-) {
+fun TvMangaLibrary.categoryRows(): List<TvRowData> {
+    val categories = state.displayedCategories
+    val default = stringResource(if (categories.size == 1) MR.strings.tvui_your_manga else MR.strings.label_default)
+    return remember(this, state, default) {
+        categories.mapNotNull { category ->
+            val items = state.getItemsForCategory(category)
+            if (items.isEmpty()) return@mapNotNull null
+            TvRowData(
+                key = "category:${category.id}",
+                title = if (category.isSystemCategory) default else category.name,
+                items = items.map(::card),
+            )
+        }
+    }
+}
+
+@Composable
+fun rememberTvMangaHero(library: TvMangaLibrary, reading: List<TvItem>, updates: List<TvItem>): List<TvItem> {
     val navigator = LocalNavigator.currentOrThrow
-    val sort = library.state.activeCategory.sort
-    LazyRow(
-        modifier = Modifier.tvRow().focusRestorer(),
-        contentPadding = PaddingValues(
-            start = LocalTvContentStart.current,
-            end = YorinFocusTokens.SafeHorizontal,
-            top = 12.dp,
-            bottom = 4.dp,
-        ),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        item(key = "browse") {
-            TvButton(
-                stringResource(MR.strings.tvui_browse_sources),
-                MaterialSymbols.Rounded.Explore,
-                onClick = onBrowse,
-                modifier = itemModifier("browse"),
-            )
+    val titles = remember(library.state) { library.displayedTitles }
+    val history = remember(reading) { reading.associateBy { it.key.removePrefix("reading:").toLongOrNull() } }
+    val recent = remember(updates) { updates.associateBy { it.key.removePrefix("update:").toLongOrNull() } }
+    val picks = remember(titles, reading, updates) {
+        val byId = titles.associateBy { it.id }
+        val items = titles.asSequence()
+        val continuing = history.keys.asSequence().filterNotNull().mapNotNull(byId::get)
+        val started = items.filter { it.libraryManga.hasStarted && it.unreadCount > 0 }
+        val unread = items.filter { it.unreadCount > 0 }
+        val updated = recent.keys.asSequence().filterNotNull().mapNotNull(byId::get)
+        (continuing + started + unread + updated + items)
+            .distinctBy { it.id }
+            .take(5)
+            .toList()
+    }
+    return picks.map { item ->
+        val manga = item.libraryManga.manga
+        val resume = history[item.id]
+        val started = resume != null || item.libraryManga.hasStarted
+        val status = when (manga.status) {
+            SManga.ONGOING.toLong() -> MR.strings.ongoing
+            SManga.COMPLETED.toLong() -> MR.strings.completed
+            SManga.LICENSED.toLong() -> MR.strings.licensed
+            SManga.PUBLISHING_FINISHED.toLong() -> MR.strings.publishing_finished
+            SManga.CANCELLED.toLong() -> MR.strings.cancelled
+            SManga.ON_HIATUS.toLong() -> MR.strings.on_hiatus
+            else -> null
         }
-        item(key = "update") {
-            TvButton(
-                stringResource(MR.strings.action_update_library),
-                MaterialSymbols.Rounded.Refresh,
-                onClick = {
-                    if (library.state.displayedCategories.size > 1) {
-                        library.panel = TvMangaLibraryPanel.Update
-                    } else {
-                        library.update(null)
-                    }
-                },
-                modifier = itemModifier("update"),
-            )
-        }
-        item(key = "sort") {
-            TvButton(
-                stringResource(sortOptions(trackers = true).first { it.second == sort.type }.first),
-                MaterialSymbols.AutoMirroredRounded.Sort,
-                onClick = { library.panel = TvMangaLibraryPanel.Sort },
-                modifier = itemModifier("sort"),
-                trailingIcon = when {
-                    sort.type == LibrarySort.Type.Random -> null
-                    sort.isAscending -> MaterialSymbols.Rounded.ArrowUpward
-                    else -> MaterialSymbols.Rounded.ArrowDownward
-                },
-            )
-        }
-        item(key = "filter") {
-            TvButton(
-                stringResource(MR.strings.action_filter),
-                MaterialSymbols.Rounded.FilterList,
-                onClick = { library.panel = TvMangaLibraryPanel.Filter },
-                modifier = itemModifier("filter"),
-                accent = TvAccents.Manga.takeIf { library.state.hasActiveFilters },
-            )
-        }
-        item(key = "downloads") {
-            TvButton(
-                stringResource(MR.strings.label_download_queue),
-                MaterialSymbols.Rounded.Download,
-                onClick = { navigator.push(TvDownloadQueueScreen()) },
-                modifier = itemModifier("downloads"),
-            )
-        }
-        item(key = "history") {
-            TvButton(
-                stringResource(MR.strings.history),
-                MaterialSymbols.Rounded.History,
-                onClick = { navigator.push(TvMangaHistoryScreen()) },
-                modifier = itemModifier("history"),
-            )
-        }
-        if (library.titles.isNotEmpty()) {
-            item(key = "random") {
-                TvButton(
-                    stringResource(MR.strings.action_open_random_manga),
-                    null,
-                    onClick = library::openRandom,
-                    modifier = itemModifier("random"),
-                )
-            }
-        }
+        TvItem(
+            key = "hero:${manga.id}",
+            title = manga.title,
+            image = manga.asMangaCover(),
+            accent = TvAccents.Manga,
+            eyebrow = when {
+                started -> stringResource(MR.strings.library_section_continue)
+                item.id in recent -> stringResource(MR.strings.label_recent_updates)
+                else -> stringResource(MR.strings.tvui_your_manga)
+            },
+            meta = listOfNotNull(
+                manga.author?.trim()?.takeIf { it.isNotEmpty() },
+                item.unreadCount.takeIf { it > 0 }?.let { stringResource(MR.strings.chapters_unread_count, it) },
+                status?.let { stringResource(it) },
+            ).joinToString("  ·  ").ifBlank { null },
+            description = remember(manga.description) { manga.description?.let(::plainText) },
+            playLabel = stringResource(if (started) MR.strings.action_resume else MR.strings.action_start),
+            onPlay = resume?.onClick ?: { library.continueReading(item) },
+            onClick = { navigator.push(TvMangaDetailScreen(manga.id)) },
+        )
     }
 }
 
@@ -291,6 +263,7 @@ private fun TvMangaPanels(library: TvMangaLibrary) {
         }
         is TvMangaLibraryPanel.Categories -> CategoriesPanel(library, panel.item, close)
         is TvMangaLibraryPanel.Remove -> RemovePanel(library, panel.item, close)
+        TvMangaLibraryPanel.Options -> OptionsPanel(library, close)
         TvMangaLibraryPanel.Sort -> SortPanel(library, close)
         TvMangaLibraryPanel.Filter -> FilterPanel(close)
         TvMangaLibraryPanel.Update -> {
@@ -309,6 +282,93 @@ private fun TvMangaPanels(library: TvMangaLibrary) {
             ) { choice ->
                 close()
                 library.update(category.takeIf { choice == "category" })
+            }
+        }
+    }
+}
+
+@Composable
+private fun OptionsPanel(library: TvMangaLibrary, close: () -> Unit) {
+    val navigator = LocalNavigator.currentOrThrow
+    val sort = library.state.activeCategory.sort
+    val label = stringResource(sortOptions(trackers = true).first { it.second == sort.type }.first)
+    val direction = when {
+        sort.type == LibrarySort.Type.Random -> null
+        sort.isAscending -> stringResource(MR.strings.action_asc)
+        else -> stringResource(MR.strings.action_desc)
+    }
+    TvSidePanel(title = stringResource(MR.strings.tvui_your_manga), onDismissRequest = close) { first ->
+        item(key = "browse") {
+            TvPanelRow(
+                label = stringResource(MR.strings.tvui_browse_sources),
+                selected = false,
+                onClick = {
+                    close()
+                    navigator.push(TvMangaBrowseScreen())
+                },
+                modifier = Modifier.focusRequester(first),
+            )
+        }
+        item(key = "history") {
+            TvPanelRow(
+                label = stringResource(MR.strings.history),
+                selected = false,
+                onClick = {
+                    close()
+                    navigator.push(TvMangaHistoryScreen())
+                },
+            )
+        }
+        item(key = "downloads") {
+            TvPanelRow(
+                label = stringResource(MR.strings.label_download_queue),
+                selected = false,
+                onClick = {
+                    close()
+                    navigator.push(TvDownloadQueueScreen())
+                },
+            )
+        }
+        item(key = "sort") {
+            TvPanelRow(
+                label = stringResource(MR.strings.action_sort),
+                selected = false,
+                supporting = listOfNotNull(label, direction).joinToString(" · "),
+                onClick = { library.panel = TvMangaLibraryPanel.Sort },
+            )
+        }
+        item(key = "filter") {
+            TvPanelRow(
+                label = stringResource(MR.strings.action_filter),
+                selected = false,
+                supporting = if (library.state.hasActiveFilters) "Active" else null,
+                onClick = { library.panel = TvMangaLibraryPanel.Filter },
+            )
+        }
+        item(key = "update") {
+            TvPanelRow(
+                label = stringResource(MR.strings.action_update_library),
+                selected = false,
+                supporting = library.updateStatus,
+                onClick = {
+                    if (library.state.displayedCategories.size > 1) {
+                        library.panel = TvMangaLibraryPanel.Update
+                    } else {
+                        library.update(null)
+                    }
+                },
+            )
+        }
+        if (library.state.displayedCategories.any { library.state.getItemsForCategory(it).isNotEmpty() }) {
+            item(key = "random") {
+                TvPanelRow(
+                    label = stringResource(MR.strings.action_open_random_manga),
+                    selected = false,
+                    onClick = {
+                        close()
+                        library.openRandom()
+                    },
+                )
             }
         }
     }

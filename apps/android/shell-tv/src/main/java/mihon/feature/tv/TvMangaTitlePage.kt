@@ -1,6 +1,7 @@
 package mihon.feature.tv
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,15 +15,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,22 +31,20 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.FilterChip
-import androidx.tv.material3.FilterChipDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -57,7 +55,7 @@ import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import eu.kanade.domain.manga.model.downloadedFilter
 import eu.kanade.presentation.manga.DownloadAction
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
-import eu.kanade.tachiyomi.data.download.model.Download
+import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.source.isLocalOrStub
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
@@ -75,6 +73,7 @@ import mihon.feature.ratings.PersonalRatings
 import mihon.feature.suggestions.SuggestionsSection
 import mihon.feature.suggestions.SuggestionsTarget
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredroundedfilled.ViewList
 import mihon.icons.materialsymbols.rounded.Add
 import mihon.icons.materialsymbols.rounded.ArrowDownward
 import mihon.icons.materialsymbols.rounded.ArrowUpward
@@ -82,13 +81,11 @@ import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.ChevronRight
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Error
-import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.MoreHoriz
 import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Refresh
-import mihon.icons.materialsymbols.rounded.Sync
+import mihon.icons.materialsymbols.rounded.SwapHoriz
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
-import tachiyomi.core.common.preference.toggle
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.asMangaCover
@@ -106,6 +103,8 @@ import yorin.shell.tv.TvUtilityHostScreen
 import kotlin.time.Clock
 
 private enum class TitlePagePanel {
+    Chapters,
+    Genres,
     Download,
     Filter,
     Scanlators,
@@ -116,7 +115,6 @@ private enum class TitlePagePanel {
     TopLists,
 }
 
-/** A manga's page on TV, made for the remote. */
 @Composable
 fun TvMangaTitlePage(
     viewModel: MangaViewModel,
@@ -126,6 +124,7 @@ fun TvMangaTitlePage(
     onOpenPage: (chapterId: Long, page: Int) -> Unit,
     onWebView: (() -> Unit)?,
     onSuggest: (() -> Unit)?,
+    onFindElsewhere: () -> Unit,
 ) {
     TvTheme {
         val navigator = LocalNavigator.currentOrThrow
@@ -133,15 +132,12 @@ fun TvMangaTitlePage(
         val manga = state.manga
         val nextChapter = remember(state) { viewModel.getNextUnreadChapter() }
         val cover = remember(manga.id, manga.thumbnailUrl, manga.coverLastModified) { manga.asMangaCover() }
-        val backdropItem = remember(cover, manga.title) { TvItem("manga-backdrop", manga.title, cover, onClick = {}) }
         val chapters = state.processedChapters
-        // All read, the main button reads again from the first chapter shown: greyed out, it left the remote starting
-        // on Add to library.
         val firstChapter = remember(chapters) {
             (if (manga.sortDescending()) chapters.lastOrNull() else chapters.firstOrNull())?.chapter
         }
         val readTarget = nextChapter ?: firstChapter
-        val unreadCount = remember(chapters) { chapters.count { !it.chapter.read } }
+        val unreadCount = remember(state.chapters) { state.chapters.count { !it.chapter.read } }
         val hasStarted = remember(state.chapters) {
             state.chapters.any { it.chapter.read || it.chapter.lastPageRead > 0 }
         }
@@ -168,10 +164,10 @@ fun TvMangaTitlePage(
         val facts = listOfNotNull(
             authors.takeIf { it.isNotEmpty() },
             mangaStatusLabel(manga.status),
-            state.sourceName.takeIf { it.isNotBlank() },
+            pluralStringResource(MR.plurals.manga_num_chapters, state.chapters.size, state.chapters.size),
             nextUpdate,
         ).joinToString("  ·  ")
-        val genres = manga.genre.orEmpty().map { it.trim() }.filter { it.isNotEmpty() }
+        val genres = manga.genre.orEmpty().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         val descending = manga.sortDescending()
         val fetchError by viewModel.tvFetchError.collectAsStateWithLifecycle()
 
@@ -180,30 +176,38 @@ fun TvMangaTitlePage(
         val showPersonalBox by extras.showPersonalBox.collectAsState()
         val bookmarks = extrasState?.bookmarks.orEmpty()
 
-        val listState = rememberLazyListState()
-        val scope = rememberCoroutineScope()
-        val readFocus = remember { FocusRequester() }
-        val libraryFocus = remember { FocusRequester() }
-        // A focused chapter row that disappears (read under the Unread filter, download deleted) hands focus to the
-        // row taking its place, not the top button. Arrows forget it, so the buttons only get it then if a row went.
-        val chapterFocus = remember { FocusRequester() }
-        var lastChapter by remember { mutableIntStateOf(-1) }
-        var moved by remember { mutableStateOf(false) }
         var panel by remember { mutableStateOf<TitlePagePanel?>(null) }
         var chapterMenu by remember { mutableStateOf<Long?>(null) }
         var bookmarkMenu by remember { mutableStateOf<PageBookmark?>(null) }
 
-        LaunchedEffect(readTarget != null) {
-            if (moved) return@LaunchedEffect
-            withFrameNanos {}
-            val target = if (readTarget != null) readFocus else libraryFocus
-            runCatching { target.requestFocus() }
-        }
-
         TvMangaDialogs(viewModel, state, navigator)
 
         val closePanel = { panel = null }
+        val showChapters = { panel = TitlePagePanel.Chapters }
+        val genreSearch = stringResource(MR.strings.media_details_genres)
         when (panel) {
+            TitlePagePanel.Chapters -> TvChaptersSidePanel(
+                manga = manga,
+                chapters = state.chapterListItems,
+                nextChapterId = nextChapter?.id,
+                filterActive = state.filterActive,
+                canDownload = canDownload,
+                downloadProgress = viewModel::getDownloadProgress,
+                onFilter = { panel = TitlePagePanel.Filter },
+                onSort = { panel = TitlePagePanel.Sort },
+                onChapterClick = onChapterClick,
+                onMenu = { chapterMenu = it },
+                onDismissRequest = closePanel,
+            )
+            TitlePagePanel.Genres -> TvChoicePanel(
+                title = genreSearch,
+                choices = genres.map { it to it },
+                current = null,
+                onDismissRequest = { panel = TitlePagePanel.More },
+            ) { genre ->
+                panel = null
+                navigator.push(TvMangaBrowseScreen(initialSourceId = manga.source, initialGenre = genre))
+            }
             TitlePagePanel.Download -> TvChoicePanel(
                 title = stringResource(MR.strings.manga_download),
                 choices = buildList {
@@ -259,7 +263,7 @@ fun TvMangaTitlePage(
                         ) { viewModel.setBookmarkedFilter(manga.bookmarkedFilter.next()) },
                     )
                 },
-                onDismissRequest = closePanel,
+                onDismissRequest = showChapters,
                 actions = if (state.availableScanlators.isNotEmpty()) {
                     listOf(stringResource(MR.strings.exclude_scanlators) to { panel = TitlePagePanel.Scanlators })
                 } else {
@@ -300,7 +304,7 @@ fun TvMangaTitlePage(
             }
             TitlePagePanel.Sort -> TvSidePanel(
                 title = stringResource(MR.strings.action_sort),
-                onDismissRequest = closePanel,
+                onDismissRequest = showChapters,
             ) { first ->
                 val focusMode = manga.sorting.takeIf { mode -> TvChapterSortModes.any { it.first == mode } }
                     ?: TvChapterSortModes.first().first
@@ -368,18 +372,25 @@ fun TvMangaTitlePage(
                 current = null,
                 onDismissRequest = { panel = TitlePagePanel.Sort },
             ) { choice ->
-                panel = null
+                panel = TitlePagePanel.Sort
                 if (choice != "cancel") viewModel.setCurrentSettingsAsDefault(applyToExisting = choice == "library")
             }
             TitlePagePanel.More -> TvChoicePanel(
                 title = stringResource(MR.strings.label_more),
                 choices = buildList {
+                    val track = if (state.trackingCount == 0) {
+                        stringResource(MR.strings.manga_tracking_tab)
+                    } else {
+                        pluralStringResource(MR.plurals.num_trackers, state.trackingCount, state.trackingCount)
+                    }
+                    add("track" to track)
                     add("refresh" to stringResource(MR.strings.action_webview_refresh))
                     if (manga.favorite) add("categories" to stringResource(MR.strings.action_edit_categories))
                     if (manga.favorite && viewModel.isUpdateIntervalEnabled) {
                         add("interval" to stringResource(MR.strings.pref_library_update_smart_update))
                     }
-                    if (state.chapters.any { !it.chapter.read }) {
+                    if (genres.isNotEmpty() && state.source is HttpSource) add("genres" to genreSearch)
+                    if (unreadCount > 0) {
                         add("read_all" to stringResource(MR.strings.novels_mark_all_read))
                     }
                     if (hasStarted) {
@@ -407,6 +418,12 @@ fun TvMangaTitlePage(
             ) { choice ->
                 panel = null
                 when (choice) {
+                    "track" -> if (state.hasLoggedInTrackers) {
+                        viewModel.showTrackDialog()
+                    } else {
+                        appNavigator.push(Route.Settings(SettingsSection.TRACKING))
+                    }
+                    "genres" -> panel = TitlePagePanel.Genres
                     "refresh" -> if (!state.isRefreshingData) viewModel.fetchAllFromSource()
                     "categories" -> viewModel.showChangeCategoryDialog()
                     "interval" -> viewModel.showSetFetchIntervalDialog()
@@ -492,314 +509,68 @@ fun TvMangaTitlePage(
             }
         }
 
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(TvBackground)
-                .onPreviewKeyEvent {
-                    if (it.type == KeyEventType.KeyDown) {
-                        moved = true
-                        when (it.key) {
-                            Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight -> {
-                                lastChapter = -1
-                            }
-                        }
-                    }
-                    false
-                }
-                .tvKeepFocus(readFocus, libraryFocus),
-        ) {
-            TvBackdrop(backdropItem)
-            val sidePadding = Modifier.padding(horizontal = YorinFocusTokens.SafeHorizontal)
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .focusGroup(),
-                contentPadding = PaddingValues(
-                    top = YorinFocusTokens.SafeVertical + 12.dp,
-                    bottom = YorinFocusTokens.SafeVertical + 24.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                item(key = "hero") {
-                    Row(
-                        modifier = sidePadding.fillMaxWidth().padding(bottom = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(28.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        AsyncImage(
-                            model = cover,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .width(172.dp)
-                                .aspectRatio(2f / 3f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
-                        )
-                        Column(Modifier.weight(1f).widthIn(max = 760.dp)) {
-                            Text(
-                                text = manga.title,
-                                style = MaterialTheme.typography.displaySmall,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (facts.isNotEmpty()) {
-                                Text(
-                                    text = facts,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(top = 8.dp),
-                                )
-                            }
-                            if (genres.isNotEmpty()) {
-                                TvGenres(
-                                    genres = genres,
-                                    onSearch = { genre: String ->
-                                        navigator.push(
-                                            TvMangaBrowseScreen(initialSourceId = manga.source, initialGenre = genre),
-                                        )
-                                    }.takeIf { state.source is HttpSource },
-                                )
-                            }
-                            TvDescription(manga.title, manga.description.orEmpty(), manga.notes)
-                        }
-                    }
-                }
-
-                item(key = "actions") {
-                    FlowRow(
-                        modifier = sidePadding
-                            .fillMaxWidth()
-                            .padding(bottom = 16.dp)
-                            .tvRow()
-                            .focusRestorer()
-                            .onFocusChanged {
-                                if (!it.hasFocus) return@onFocusChanged
-                                scope.launch {
-                                    if (lastChapter >= 0) {
-                                        withFrameNanos {}
-                                        if (chapterFocus.requestFocus()) return@launch
-                                        lastChapter = -1
-                                    }
-                                    listState.animateScrollToItem(0)
-                                }
-                            },
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        TvButton(
-                            label = stringResource(
-                                when {
-                                    nextChapter == null && readTarget != null -> MR.strings.tvui_read_again
-                                    hasStarted -> MR.strings.action_resume
-                                    else -> MR.strings.action_start
-                                },
-                            ),
-                            icon = MaterialSymbols.RoundedFilled.PlayArrow,
-                            onClick = { onRead(readTarget) },
-                            enabled = readTarget != null,
-                            accent = TvAccents.Manga,
-                            modifier = Modifier.focusRequester(readFocus),
-                        )
-                        TvButton(
-                            label = stringResource(
-                                if (manga.favorite) MR.strings.in_library else MR.strings.add_to_library,
-                            ),
-                            icon = if (manga.favorite) MaterialSymbols.Rounded.Check else MaterialSymbols.Rounded.Add,
-                            onClick = {
-                                if (manga.favorite) {
-                                    viewModel.showRemoveFromLibraryDialog()
-                                } else {
-                                    viewModel.toggleFavorite()
-                                }
-                            },
-                            modifier = Modifier.focusRequester(libraryFocus),
-                        )
-                        if (canDownload) {
-                            TvButton(
-                                label = stringResource(MR.strings.manga_download),
-                                icon = MaterialSymbols.Rounded.Download,
-                                onClick = { panel = TitlePagePanel.Download },
-                            )
-                        }
-                        TvButton(
-                            label = if (state.trackingCount == 0) {
-                                stringResource(MR.strings.manga_tracking_tab)
-                            } else {
-                                pluralStringResource(MR.plurals.num_trackers, state.trackingCount, state.trackingCount)
-                            },
-                            icon = if (state.trackingCount == 0) {
-                                MaterialSymbols.Rounded.Sync
-                            } else {
-                                MaterialSymbols.Rounded.Check
-                            },
-                            onClick = {
-                                if (state.hasLoggedInTrackers) {
-                                    viewModel.showTrackDialog()
-                                } else {
-                                    appNavigator.push(Route.Settings(SettingsSection.TRACKING))
-                                }
-                            },
-                        )
-                        TvButton(
-                            label = stringResource(MR.strings.label_more),
-                            icon = MaterialSymbols.Rounded.MoreHoriz,
-                            onClick = { panel = TitlePagePanel.More },
-                        )
-                    }
-                }
-
-                fetchError?.let { error ->
-                    item(key = "error") {
-                        TvFetchError(
-                            message = error,
-                            onRetry = { if (!state.isRefreshingData) viewModel.fetchAllFromSource() },
-                            onWebView = onWebView,
-                            modifier = sidePadding.padding(bottom = 12.dp),
-                        )
-                    }
-                }
-
-                if (!manga.isLocal()) {
-                    item(key = "suggestions") {
-                        SuggestionsSection(SuggestionsTarget.Manga(manga.id))
-                    }
-                }
-
-                if (bookmarks.isNotEmpty()) {
-                    item(key = "bookmarks-header") {
-                        Text(
-                            text = stringResource(MR.strings.page_bookmarks),
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = sidePadding.padding(top = 12.dp, bottom = 6.dp),
-                        )
-                    }
-                    items(
-                        bookmarks,
-                        key = { "bookmark:${it.bookmark.chapterUrl}:${it.bookmark.page}:${it.bookmark.createdAt}" },
-                    ) { item ->
-                        TvPageBookmarkRow(
-                            item = item,
-                            onClick = { item.chapterId?.let { onOpenPage(it, item.bookmark.page) } },
-                            onMenu = { bookmarkMenu = item.bookmark },
-                            modifier = sidePadding,
-                        )
-                    }
-                }
-
-                item(key = "chapters-header") {
-                    Column(sidePadding.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            Text(
-                                text = "${stringResource(MR.strings.chapters)} (${chapters.size})",
-                                style = MaterialTheme.typography.titleLarge,
-                            )
-                            Text(
-                                text = listOfNotNull(
-                                    stringResource(MR.strings.chapters_unread_count, unreadCount).takeIf {
-                                        unreadCount > 0
-                                    },
-                                    state.missingChapterCount.takeIf { it > 0 }?.let {
-                                        pluralStringResource(MR.plurals.missing_chapters, it, it)
-                                    },
-                                    stringResource(MR.strings.loading).takeIf { state.isRefreshingData },
-                                ).joinToString("  ·  "),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            TvButton(
-                                label = stringResource(MR.strings.action_filter),
-                                icon = MaterialSymbols.Rounded.FilterList,
-                                onClick = { panel = TitlePagePanel.Filter },
-                                accent = TvAccents.Manga.takeIf { state.filterActive },
-                            )
-                            TvButton(
-                                label = stringResource(
-                                    TvChapterSortModes.firstOrNull { it.first == manga.sorting }?.second
-                                        ?: MR.strings.action_sort,
-                                ),
-                                icon = if (descending) {
-                                    MaterialSymbols.Rounded.ArrowDownward
-                                } else {
-                                    MaterialSymbols.Rounded.ArrowUpward
-                                },
-                                onClick = { panel = TitlePagePanel.Sort },
-                            )
-                        }
-                        if (chapters.isNotEmpty()) {
-                            Text(
-                                text = stringResource(MR.strings.tvui_manga_menu_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 6.dp),
-                            )
-                        }
-                    }
-                }
-
-                if (chapters.isEmpty()) {
-                    item(key = "chapters-empty") {
-                        Text(
-                            text = stringResource(
-                                if (state.isRefreshingData) MR.strings.loading else MR.strings.no_chapters_error,
-                            ),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = sidePadding.padding(top = 12.dp),
-                        )
-                    }
+        val action = stringResource(
+            when {
+                nextChapter == null && readTarget != null -> MR.strings.tvui_read_again
+                hasStarted -> MR.strings.browse_continue
+                else -> MR.strings.action_start
+            },
+        )
+        val readLabel = if (readTarget != null && readTarget.isRecognizedNumber) {
+            val number = stringResource(
+                MR.strings.folder_sync_chapter_short,
+                formatChapterNumber(readTarget.chapterNumber),
+            )
+            "$action · $number"
+        } else {
+            action
+        }
+        Box(Modifier.fillMaxSize()) {
+            TvMangaTitleShowcase(
+                title = manga.title,
+                cover = cover,
+                facts = facts,
+                genres = genres,
+                description = manga.description.orEmpty(),
+                notes = manga.notes,
+                sourceName = state.sourceName,
+                favorite = manga.favorite,
+                readLabel = readLabel,
+                canRead = readTarget != null,
+                chapters = chapters,
+                nextChapterId = nextChapter?.id,
+                descending = descending,
+                unreadCount = unreadCount,
+                totalChapterCount = state.chapters.size,
+                refreshing = state.isRefreshingData,
+                bookmarks = bookmarks,
+                suggestions = if (!manga.isLocal()) {
+                    { SuggestionsSection(SuggestionsTarget.Manga(manga.id)) }
                 } else {
-                    val list = state.chapterListItems
-                    val chapterTarget = if (lastChapter < 0) {
-                        -1
-                    } else {
-                        val from = lastChapter.coerceAtMost(list.lastIndex)
-                        (from..list.lastIndex).firstOrNull { list[it] is ChapterList.Item }
-                            ?: (from downTo 0).firstOrNull { list[it] is ChapterList.Item }
-                            ?: -1
-                    }
-                    itemsIndexed(
-                        list,
-                        key = { _, it ->
-                            when (it) {
-                                is ChapterList.Item -> it.id
-                                is ChapterList.MissingCount -> "missing:${it.id}"
-                            }
-                        },
-                    ) { index, item ->
-                        when (item) {
-                            is ChapterList.Item -> TvChapterRow(
-                                item = item,
-                                manga = manga,
-                                showDownload = canDownload,
-                                downloadProgress = { viewModel.getDownloadProgress(item.id) },
-                                onClick = { onChapterClick(item.chapter) },
-                                onMenu = { chapterMenu = item.id },
-                                modifier = sidePadding
-                                    .then(
-                                        if (index == chapterTarget) {
-                                            Modifier.focusRequester(chapterFocus)
-                                        } else {
-                                            Modifier
-                                        },
-                                    )
-                                    .onFocusChanged { if (it.hasFocus) lastChapter = index },
-                            )
-                            is ChapterList.MissingCount -> TvMissingChapters(item.count, sidePadding)
+                    null
+                },
+                fetchError = fetchError,
+                actions = TvMangaTitleActions(
+                    onRead = { onRead(readTarget) },
+                    onLibrary = {
+                        if (manga.favorite) {
+                            viewModel.showRemoveFromLibraryDialog()
+                        } else {
+                            viewModel.toggleFavorite()
                         }
-                    }
-                }
-            }
+                    },
+                    onChapters = showChapters,
+                    onDownload = { panel = TitlePagePanel.Download }.takeIf { canDownload },
+                    onFindElsewhere = onFindElsewhere,
+                    onMore = { panel = TitlePagePanel.More },
+                    onChapterClick = onChapterClick,
+                    onChapterMenu = { chapterMenu = it },
+                    onOpenPage = onOpenPage,
+                    onBookmarkMenu = { bookmarkMenu = it },
+                    onRetry = { if (!state.isRefreshingData) viewModel.fetchAllFromSource() },
+                    onWebView = onWebView,
+                ),
+            )
             TvSnackbarPrompt(
                 viewModel.snackbarHostState,
                 Modifier.align(Alignment.BottomCenter).padding(bottom = YorinFocusTokens.SafeVertical),
@@ -808,38 +579,215 @@ fun TvMangaTitlePage(
     }
 }
 
-/** The genres as chips; OK searches the entry's source for one, when it can be searched. */
-@OptIn(ExperimentalTvMaterial3Api::class)
+internal class TvMangaTitleActions(
+    val onRead: () -> Unit = {},
+    val onLibrary: () -> Unit = {},
+    val onChapters: () -> Unit = {},
+    val onDownload: (() -> Unit)? = null,
+    val onFindElsewhere: () -> Unit = {},
+    val onMore: () -> Unit = {},
+    val onChapterClick: (Chapter) -> Unit = {},
+    val onChapterMenu: (Long) -> Unit = {},
+    val onOpenPage: (Long, Int) -> Unit = { _, _ -> },
+    val onBookmarkMenu: (PageBookmark) -> Unit = {},
+    val onRetry: () -> Unit = {},
+    val onWebView: (() -> Unit)? = null,
+)
+
 @Composable
-private fun TvGenres(genres: List<String>, onSearch: ((String) -> Unit)?) {
-    if (onSearch == null) {
-        Text(
-            text = genres.joinToString("  ·  "),
-            style = MaterialTheme.typography.bodyMedium,
-            color = TvAccents.Manga,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 6.dp),
-        )
-        return
+internal fun TvMangaTitleShowcase(
+    title: String,
+    cover: Any?,
+    facts: String,
+    genres: List<String>,
+    description: String,
+    notes: String,
+    sourceName: String,
+    favorite: Boolean,
+    readLabel: String,
+    chapters: List<ChapterList.Item>,
+    unreadCount: Int,
+    totalChapterCount: Int,
+    bookmarks: List<MangaExtrasViewModel.Bookmark> = emptyList(),
+    suggestions: (@Composable () -> Unit)? = null,
+    nextChapterId: Long? = null,
+    descending: Boolean = false,
+    canRead: Boolean = chapters.isNotEmpty(),
+    refreshing: Boolean = false,
+    fetchError: String? = null,
+    actions: TvMangaTitleActions = TvMangaTitleActions(),
+) {
+    val backdrop = remember(title, cover) { TvItem("manga-backdrop", title, cover, onClick = {}) }
+    val readFocus = remember { FocusRequester() }
+    val libraryFocus = remember { FocusRequester() }
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    var moved by remember { mutableStateOf(false) }
+    LaunchedEffect(canRead) {
+        withFrameNanos {}
+        if (!moved) {
+            (if (canRead) readFocus else libraryFocus).requestFocus()
+            scroll.scrollTo(0)
+        }
     }
-    FlowRow(
-        modifier = Modifier.padding(top = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        genres.forEach { genre ->
-            FilterChip(
-                selected = false,
-                onClick = { onSearch(genre) },
-                colors = FilterChipDefaults.colors(
-                    contentColor = TvAccents.Manga,
-                    focusedContainerColor = MaterialTheme.colorScheme.onSurface,
-                    focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                ),
-            ) {
-                Text(genre, style = MaterialTheme.typography.labelLarge)
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(TvBackground)
+            .onPreviewKeyEvent {
+                if (it.type == KeyEventType.KeyDown) moved = true
+                false
             }
+            .tvKeepFocus(readFocus, libraryFocus),
+    ) {
+        TvBackdrop(backdrop)
+        val safe = YorinFocusTokens.SafeHorizontal
+        val sidePadding = Modifier.padding(horizontal = safe)
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(scroll)
+                .padding(top = YorinFocusTokens.SafeVertical + 24.dp, bottom = YorinFocusTokens.SafeVertical),
+        ) {
+            Row(
+                modifier = sidePadding.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f, fill = false).widthIn(max = TvDimens.TitleTextWidth)) {
+                    if (sourceName.isNotBlank()) {
+                        Text(
+                            sourceName.uppercase(),
+                            style = TvEyebrow,
+                            color = TvAccents.Manga,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                    }
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (facts.isNotBlank()) {
+                        Text(
+                            facts,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                    if (genres.isNotEmpty()) {
+                        Text(
+                            genres.take(4).joinToString("  ·  "),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TvAccents.Manga,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                    TvDescription(title, description, notes, maxLines = 3)
+                }
+                val shape = RoundedCornerShape(14.dp)
+                AsyncImage(
+                    model = cover,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .width(186.dp)
+                        .aspectRatio(2f / 3f)
+                        .shadow(18.dp, shape)
+                        .border(1.dp, Color.White.copy(alpha = 0.14f), shape)
+                        .clip(shape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                )
+            }
+            FlowRow(
+                modifier = sidePadding
+                    .fillMaxWidth()
+                    .padding(vertical = 24.dp)
+                    .onFocusChanged { if (it.hasFocus) scope.launch { scroll.animateScrollTo(0) } }
+                    .tvRow()
+                    .focusRestorer()
+                    .focusGroup(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                TvButton(
+                    label = readLabel,
+                    icon = MaterialSymbols.RoundedFilled.PlayArrow,
+                    onClick = actions.onRead,
+                    enabled = canRead,
+                    accent = TvAccents.Manga,
+                    modifier = Modifier.focusRequester(readFocus),
+                )
+                TvButton(
+                    label = stringResource(if (favorite) MR.strings.in_library else MR.strings.label_library),
+                    icon = if (favorite) MaterialSymbols.Rounded.Check else MaterialSymbols.Rounded.Add,
+                    onClick = actions.onLibrary,
+                    modifier = Modifier.focusRequester(libraryFocus),
+                )
+                TvButton(
+                    label = "${stringResource(MR.strings.chapters)} ($totalChapterCount)",
+                    icon = MaterialSymbols.AutoMirroredRoundedFilled.ViewList,
+                    onClick = actions.onChapters,
+                )
+                actions.onDownload?.let {
+                    TvButton(stringResource(MR.strings.manga_download), MaterialSymbols.Rounded.Download, it)
+                }
+                TvButton(
+                    stringResource(MR.strings.continue_on_missing_find),
+                    MaterialSymbols.Rounded.SwapHoriz,
+                    actions.onFindElsewhere,
+                )
+                TvButton(stringResource(MR.strings.label_more), MaterialSymbols.Rounded.MoreHoriz, actions.onMore)
+            }
+            if (fetchError != null) {
+                TvFetchError(fetchError, actions.onRetry, actions.onWebView, sidePadding.padding(bottom = 16.dp))
+            }
+            TvChapterStrip(
+                chapters = chapters,
+                nextChapterId = nextChapterId,
+                descending = descending,
+                unreadCount = unreadCount,
+                totalChapterCount = totalChapterCount,
+                refreshing = refreshing,
+                onClick = actions.onChapterClick,
+                onMenu = actions.onChapterMenu,
+                onAll = actions.onChapters,
+            )
+            if (bookmarks.isNotEmpty()) {
+                Text(
+                    stringResource(MR.strings.page_bookmarks),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = sidePadding,
+                )
+                LazyRow(
+                    modifier = Modifier.tvRow().focusRestorer(),
+                    contentPadding = PaddingValues(start = safe, end = safe + 16.dp, top = 24.dp, bottom = 28.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    items(
+                        bookmarks,
+                        key = { "bookmark:${it.bookmark.chapterUrl}:${it.bookmark.page}:${it.bookmark.createdAt}" },
+                    ) { item ->
+                        TvPageBookmarkRow(
+                            item = item,
+                            onClick = { item.chapterId?.let { actions.onOpenPage(it, item.bookmark.page) } },
+                            onMenu = { actions.onBookmarkMenu(item.bookmark) },
+                            modifier = Modifier.width(264.dp),
+                        )
+                    }
+                }
+            }
+            suggestions?.invoke()
         }
     }
 }

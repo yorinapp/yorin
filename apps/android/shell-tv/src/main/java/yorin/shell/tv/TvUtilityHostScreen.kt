@@ -1,5 +1,6 @@
 package yorin.shell.tv
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +23,7 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import cafe.adriel.voyager.navigator.Navigator
 import kotlinx.coroutines.delay
+import mihon.feature.tv.TvBackground
 import tachiyomi.presentation.core.components.material.LocalTvSideMenu
 import tachiyomi.presentation.core.util.LocalTvFocusMemory
 import tachiyomi.presentation.core.util.rememberTvFocusMemory
@@ -79,6 +81,7 @@ fun TvEmbeddedUtilityHost(root: Screen, showSideMenuOffset: Boolean = true) {
             Box(
                 Modifier
                     .fillMaxSize()
+                    .background(TvBackground)
                     .padding(start = start)
                     .tvFreshPress(screen.key)
                     .focusRequester(focus)

@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,8 +30,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -91,6 +94,13 @@ import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.tvFreshPress
 import yorin.designsystem.theme.YorinFocusTokens
+
+private val PanelContentPadding = PaddingValues(
+    start = 14.dp,
+    end = 14.dp,
+    top = 16.dp,
+    bottom = YorinFocusTokens.SafeVertical + 16.dp,
+)
 
 /**
  * The source picker on TV: a full-height panel on the right listing every stream, add-on by add-on (logo, name,
@@ -160,7 +170,10 @@ fun TvSourcesPicker(
             val resume = list?.let { groups ->
                 StreamPicker.continueWith(groups.flatMap { it.streams }, continueSource, kind)
             }
-            Column(Modifier.focusGroup().padding(top = 12.dp)) {
+            Column(
+                Modifier.focusGroup().padding(start = 14.dp, end = 14.dp, top = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 if (resume != null && continueSource != null) {
                     SourceRow(
                         title = stringResource(MR.strings.stream_picker_continue_with, continueSource),
@@ -187,8 +200,8 @@ fun TvSourcesPicker(
             }
             else -> LazyColumn(
                 modifier = Modifier.focusGroup(),
-                contentPadding = PaddingValues(top = 12.dp, bottom = YorinFocusTokens.SafeVertical),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                contentPadding = PanelContentPadding,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item(key = "chips") {
                     StreamFilterChips(
@@ -338,6 +351,8 @@ private fun StreamRow(stream: MediaStream, onClick: () -> Unit, modifier: Modifi
         leadingContent = {
             Icon(MaterialSymbols.RoundedFilled.PlayArrow, contentDescription = null, modifier = Modifier.size(26.dp))
         },
+        shape = ListItemDefaults.shape(RoundedCornerShape(12.dp)),
+        scale = ListItemDefaults.scale(focusedScale = 1.02f),
         colors = ListItemDefaults.colors(
             focusedContainerColor = MaterialTheme.colorScheme.onSurface,
             focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
@@ -354,6 +369,8 @@ private fun ToggleRow(label: String, onClick: () -> Unit) {
         headlineContent = {
             Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         },
+        shape = ListItemDefaults.shape(RoundedCornerShape(12.dp)),
+        scale = ListItemDefaults.scale(focusedScale = 1.02f),
         colors = ListItemDefaults.colors(
             focusedContainerColor = MaterialTheme.colorScheme.onSurface,
             focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
@@ -389,6 +406,8 @@ private fun SourceRow(
                 modifier = Modifier.size(26.dp),
             )
         },
+        shape = ListItemDefaults.shape(RoundedCornerShape(12.dp)),
+        scale = ListItemDefaults.scale(focusedScale = 1.02f),
         colors = ListItemDefaults.colors(
             focusedContainerColor = MaterialTheme.colorScheme.onSurface,
             focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
@@ -505,6 +524,8 @@ fun TvPanelRow(
         },
         supportingContent = supporting?.let { { Text(it, maxLines = 2) } },
         trailingContent = trailing?.let { { Icon(it, null, Modifier.size(26.dp)) } },
+        shape = ListItemDefaults.shape(RoundedCornerShape(12.dp)),
+        scale = ListItemDefaults.scale(focusedScale = 1.02f),
         colors = ListItemDefaults.colors(
             selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
             focusedContainerColor = MaterialTheme.colorScheme.onSurface,
@@ -570,8 +591,8 @@ fun TvSidePanel(
         LazyColumn(
             state = list,
             modifier = navigation,
-            contentPadding = PaddingValues(top = 16.dp, bottom = YorinFocusTokens.SafeVertical),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            contentPadding = PanelContentPadding,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             content(first)
         }
@@ -589,21 +610,31 @@ private fun TvPickerPanelFrame(onDismissRequest: () -> Unit, content: @Composabl
                 Modifier
                     .fillMaxSize()
                     .tvFreshPress()
-                    .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f)))),
+                    .background(
+                        Brush.horizontalGradient(
+                            0f to Color.Transparent,
+                            0.35f to Color.Black.copy(alpha = 0.65f),
+                            1f to Color.Black.copy(alpha = 0.88f),
+                        ),
+                    ),
                 contentAlignment = Alignment.CenterEnd,
             ) {
                 Column(
                     Modifier
                         .width(YorinFocusTokens.SidePanelWidth)
                         .fillMaxHeight()
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
+                        .background(Color(0xF214141B))
+                        .drawBehind {
+                            drawRect(Color.White.copy(alpha = 0.08f), size = Size(1.dp.toPx(), size.height))
+                        }
                         .padding(
                             top = YorinFocusTokens.SafeVertical,
                             start = 28.dp,
                             end = YorinFocusTokens.SafeHorizontal,
                         ),
-                    content = content,
-                )
+                ) {
+                    TvFocusPadding(12.dp) { content() }
+                }
             }
         }
     }

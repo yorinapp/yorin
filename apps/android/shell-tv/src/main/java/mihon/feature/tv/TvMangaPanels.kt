@@ -4,10 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +56,7 @@ import tachiyomi.domain.manga.interactor.FetchInterval
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.SnackbarHost
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.tvInitialFocus
@@ -406,7 +407,7 @@ private fun TvCoverView(manga: Manga, onDismissRequest: () -> Unit) {
 private val descriptionTag = Regex("""</?[a-zA-Z][\w:-]*(?:\s+[^>]*)?/?>""")
 
 @Composable
-internal fun TvDescription(title: String, description: String, notes: String = "") {
+internal fun TvDescription(title: String, description: String, notes: String = "", maxLines: Int = 4) {
     val paragraphs = remember(description) {
         val html = if (descriptionTag.containsMatchIn(description)) {
             description
@@ -433,13 +434,13 @@ internal fun TvDescription(title: String, description: String, notes: String = "
             text = preview,
             color = color,
             style = MaterialTheme.typography.bodyMedium,
-            maxLines = 4,
+            maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
             onTextLayout = { overflow = it.hasVisualOverflow },
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
         )
     }
-    val modifier = Modifier.padding(top = 8.dp)
+    val modifier = Modifier.padding(top = 8.dp).offset(x = (-10).dp)
     if (overflow || notes.isNotBlank()) {
         Surface(
             onClick = { expanded = true },

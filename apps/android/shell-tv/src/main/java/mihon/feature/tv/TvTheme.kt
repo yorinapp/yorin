@@ -28,8 +28,8 @@ object TvDimens {
     val PosterWidth = 150.dp
     val StillWidth = 232.dp
     val EpisodeWidth = 216.dp
-    val CardGap = 20.dp
-    val HeroHeight = 318.dp
+    val CardGap = 24.dp
+    val HeroHeight = 348.dp
 
     /** The widest a hero's or title page's text column gets, so it never runs under the artwork's subject. */
     val HeroTextWidth = 540.dp

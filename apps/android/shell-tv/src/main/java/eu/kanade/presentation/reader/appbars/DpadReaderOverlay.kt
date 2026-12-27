@@ -43,7 +43,7 @@ object DpadReaderOverlay : ReaderHudRenderer {
             ReaderBottomBar(
                 state = state,
                 onAction = onAction,
-                modifier = modifier.then(focus).tvRow(),
+                modifier = modifier.then(focus).tvRow().padding(vertical = 8.dp),
                 button = { icon, label, click -> Button(icon, label, click) },
             )
         }
