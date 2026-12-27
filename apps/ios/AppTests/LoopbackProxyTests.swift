@@ -69,6 +69,17 @@ struct LoopbackProxyRewriteTests {
         #expect(!HLSProxyRewriter.isPlaylist(Data([0x47, 0x40, 0x11])))
     }
 
+    @Test func extensionlessVideosStreamThrough() throws {
+        let url = try #require(URL(string: "https://cdn.test/dl/abc123"))
+        #expect(HLSProxyRewriter.mayBePlaylist(contentType: "application/octet-stream", url: url))
+        #expect(HLSProxyRewriter.cannotBePlaylist(Data([0x1A, 0x45, 0xDF, 0xA3, 0x9F, 0x42])))
+        #expect(HLSProxyRewriter.cannotBePlaylist(Data([0x00, 0x00, 0x00, 0x20]) + Data("ftypisom".utf8)))
+        #expect(HLSProxyRewriter.cannotBePlaylist(Data([0x9C, 0x3B, 0x7E, 0x12, 0xC4])))
+        #expect(!HLSProxyRewriter.cannotBePlaylist(Data("\u{FEFF}#EXTM3U\n#EXT-X-VERSION:3\n".utf8)))
+        #expect(!HLSProxyRewriter.cannotBePlaylist(Data("  <?xml version=\"1.0\"?><MPD".utf8)))
+        #expect(!HLSProxyRewriter.cannotBePlaylist(Data("\r\n".utf8)))
+    }
+
     @Test func parsesRequests() {
         let raw = Data("GET /r1/abc/seg.ts HTTP/1.1\r\nHost: 127.0.0.1\r\nRange: bytes=0-99\r\n\r\n".utf8)
         let request = ProxyRequest.parse(raw)

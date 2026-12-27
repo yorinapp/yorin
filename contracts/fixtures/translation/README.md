@@ -134,7 +134,7 @@ A failed batch is retried once; after that the rest stays in the original langua
 
 Every app sends identical text. `systemPrompt(kind, source, target)` is `systemTemplate` with `{kind}` replaced by
 `kinds[kind]` (`subtitles`, `book`, `manga`), `{source}` by the source language's `promptName` or else `name` (or
-`autoSourceName` for `auto`) and both `{target}` by the target's `promptName` or else `name`.
+`autoSourceName` for `auto`) and every `{target}` by the target's `promptName` or else `name`.
 
 `userMessage(texts, context)` is one line of JSON built by hand (never a platform encoder, whose escaping differs):
 `{"context":[…],"t":[{"id":1,"text":…},…]}`, `"context"` left out when empty, ids 1…n in batch order. Strings

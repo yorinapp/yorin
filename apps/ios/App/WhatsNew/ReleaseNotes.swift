@@ -39,6 +39,7 @@ struct ReleaseNotes: Identifiable, Equatable {
     /// Newest first.
     static var all: [ReleaseNotes] {
         [
+            fixes0231_2026,
             translation2026,
             lazyExtensions2026,
             fasterInstalls2026,
@@ -1294,6 +1295,34 @@ extension ReleaseNotes {
                     color: .green,
                     title: "Play means Play",
                     detail: "A paused video shows Play, not a loading spinner, and never starts by itself."
+                ),
+            ]
+        )
+    }
+}
+
+extension ReleaseNotes {
+    /// 0.23.1: streams without a file extension start, more natural translations with your own AI key.
+    private static var fixes0231_2026: ReleaseNotes {
+        ReleaseNotes(
+            id: "2026-12-fixes-0231",
+            version: "0.23.1",
+            title: "Fixes",
+            date: DateComponents(year: 2026, month: 12),
+            highlights: [
+                Highlight(
+                    systemImage: "play.circle.fill",
+                    color: .green,
+                    title: "Streams that start",
+                    detail: "Some streams from debrid links that don't show a file type spun forever at 0:00. "
+                        + "They now start playing."
+                ),
+                Highlight(
+                    systemImage: "character.bubble.fill",
+                    color: .blue,
+                    title: "More natural translations",
+                    detail: "With your own AI key, translations read more naturally in the target language, and "
+                        + "words the text recognition misread are translated instead of left as they were."
                 ),
             ]
         )

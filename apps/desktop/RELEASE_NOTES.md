@@ -1,3 +1,8 @@
+Fixes for subtitles and translation.
+
+- **Improved · Translation:** with your own AI key, translations read more naturally in the target language, and words the text recognition misread are translated instead of left as they were.
+- **Fixed · Subtitles:** right-to-left lines, like Arabic, keep their punctuation on the correct side.
+
 A Translate sheet in the book reader, MangaDex covers, and server sources in Installed.
 
 - **Improved · Translate chapter:** Translate in the book reader opens a sheet first: choose From and To, Online, On device or My AI key, then Translate. Show original brings the chapter back.

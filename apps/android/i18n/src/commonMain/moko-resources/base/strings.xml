@@ -3473,6 +3473,12 @@
     <string name="whats_new_93_library">Pin to top, an optional Recently added row on Recents, an Update errors screen with Retry, categories for each mode, and Pin and Hide for sources in Browse.</string>
     <string name="whats_new_93_look_title">Closer to the iPhone</string>
     <string name="whats_new_93_look">The library, selection bar, messages, filter sheets, pickers and the track sheet look like on the iPhone. The reader menu is readable in the light theme, and the reader settings rows work again.</string>
+    <string name="whats_new_94_downloads_title">Downloads stay put</string>
+    <string name="whats_new_94_downloads">Downloaded chapters no longer disappear from the app when extensions load slowly; the list waits for your sources and checks again.</string>
+    <string name="whats_new_94_arabic_title">Arabic subtitles</string>
+    <string name="whats_new_94_arabic">Arabic and other joining scripts show joined letters, right to left, including translated subtitles.</string>
+    <string name="whats_new_94_translate_title">More natural translations</string>
+    <string name="whats_new_94_translate">With your own AI key, translations read more naturally in the target language, and words the text recognition misread are translated instead of left as they were.</string>
     <string name="whats_new_83_cloudstream_title">CloudStream extensions</string>
     <string name="whats_new_83_cloudstream">Add a CloudStream repository and Yorin offers to install the Yorin CloudStream add-on. Backups keep your CloudStream repositories and extensions.</string>
     <string name="whats_new_83_stremio_title">Import from Stremio</string>

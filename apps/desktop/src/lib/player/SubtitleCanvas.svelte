@@ -83,6 +83,8 @@
     text-align: center;
     white-space: pre-line;
     overflow-wrap: break-word;
+    /* Each line takes its own direction, so an Arabic or Hebrew line keeps its punctuation on the right side */
+    unicode-bidi: plaintext;
   }
   .lines :global(.i) {
     font-style: italic;

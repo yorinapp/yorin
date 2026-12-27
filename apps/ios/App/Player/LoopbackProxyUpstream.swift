@@ -97,7 +97,7 @@ final class ProxyExchange: @unchecked Sendable {
                 responseHeaders["Content-Length"] = String(response.expectedContentLength)
             }
         }
-        if (200 ..< 300).contains(status), HLSProxyRewriter.mayBePlaylist(contentType: type, url: url) {
+        if (200 ..< 300).contains(status), status != 206, HLSProxyRewriter.mayBePlaylist(contentType: type, url: url) {
             playlistURL = url
             return
         }
@@ -107,8 +107,19 @@ final class ProxyExchange: @unchecked Sendable {
     func received(_ data: Data) {
         if playlistURL != nil {
             playlistBody.append(data)
+            // A video with a vague type (debrid links often have no extension): stream it instead of holding it
+            guard HLSProxyRewriter.cannotBePlaylist(playlistBody.prefix(64)) else { return }
+            playlistURL = nil
+            sendHead(headers: responseHeaders)
+            let buffered = playlistBody
+            playlistBody = Data()
+            forward(buffered)
             return
         }
+        forward(data)
+    }
+
+    private func forward(_ data: Data) {
         pending += data.count
         if pending > ProxyUpstream.highWater, !suspended {
             suspended = true

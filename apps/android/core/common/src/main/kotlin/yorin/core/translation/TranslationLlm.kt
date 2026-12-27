@@ -40,9 +40,14 @@ object TranslationLlm {
         "you were given, in the same order, and nothing else.\n" +
         "Rules:\n" +
         "- Translate the meaning naturally and keep the tone, as a professional translator would.\n" +
+        "- Write natural, grammatical {target} as a native writer would: reorder or restructure sentences " +
+        "where {target} grammar needs it instead of translating word for word.\n" +
         "- Keep line breaks (\\n) where they are.\n" +
         "- Keep every placeholder like \u27E61\u27E7 exactly as written, at the matching place in the sentence.\n" +
         "- Keep the names of people and places; write them as they are usually written in {target}.\n" +
+        "- The text may come from OCR or automatic captions and contain misread letters or words " +
+        "(like VAMPZRE for VAMPIRE): translate the word that was meant, and leave nothing in the source " +
+        "language except names.\n" +
         "- Do not add notes, explanations or romanisation, and do not merge or split entries.\n" +
         "- \"context\" holds the text just before these entries, for reference only: do not translate it or return it."
 

@@ -47,6 +47,15 @@ enum HLSProxyRewriter {
         return type.isEmpty || type.hasPrefix("text/") || type.contains("octet-stream") && ext.isEmpty
     }
 
+    /// Whether the first bytes rule out a playlist: HLS starts with `#` and DASH with `<` (after a BOM or spaces), so
+    /// anything else, like a video's first bytes or a range from its middle, is passed on as it arrives.
+    static func cannotBePlaylist(_ head: Data) -> Bool {
+        guard let first = head.first(where: { ![0xEF, 0xBB, 0xBF, 0x20, 0x09, 0x0A, 0x0D].contains($0) }) else {
+            return false
+        }
+        return first != UInt8(ascii: "#") && first != UInt8(ascii: "<")
+    }
+
     static func isPlaylist(_ data: Data) -> Bool {
         let head = data.prefix(16)
         let trimmed = head.drop { $0 == 0xEF || $0 == 0xBB || $0 == 0xBF || $0 == 0x20 || $0 == 0x0A || $0 == 0x0D }

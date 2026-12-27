@@ -52,7 +52,9 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -128,6 +130,7 @@ fun SubtitleBlock(cues: List<SubtitleCue>, style: SubtitleStyle, scale: Float, m
         fontSize = fontSize,
         fontWeight = weight,
         textAlign = TextAlign.Center,
+        textDirection = TextDirection.Content,
         lineHeight = fontSize * 1.2f,
         shadow = when (style.outline) {
             SubtitleOutline.SOFT -> Shadow(Color.Black, blurRadius = 6f)
@@ -172,13 +175,18 @@ fun SubtitleBlock(cues: List<SubtitleCue>, style: SubtitleStyle, scale: Float, m
     }
 }
 
-/** Renders the `<i>` and `<b>` markup [mihon.feature.media.core.SubtitleParser] keeps. */
+private val subtitleTags = listOf("<i>", "</i>", "<b>", "</b>")
+
+/**
+ * Renders the `<i>` and `<b>` markup [mihon.feature.media.core.SubtitleParser] keeps. The text between tags goes in
+ * as one run: a span per character keeps Arabic and other joining scripts from shaping.
+ */
 fun styled(text: String): AnnotatedString = buildAnnotatedString {
     var italic = 0
     var bold = 0
     var index = 0
     while (index < text.length) {
-        val tag = listOf("<i>", "</i>", "<b>", "</b>").firstOrNull { text.startsWith(it, index, ignoreCase = true) }
+        val tag = subtitleTags.firstOrNull { text.startsWith(it, index, ignoreCase = true) }
         if (tag != null) {
             when (tag) {
                 "<i>" -> italic++
@@ -189,14 +197,20 @@ fun styled(text: String): AnnotatedString = buildAnnotatedString {
             index += tag.length
             continue
         }
-        val style = SpanStyle(
-            fontStyle = if (italic > 0) FontStyle.Italic else null,
-            fontWeight = if (bold > 0) FontWeight.Bold else null,
-        )
-        pushStyle(style)
-        append(text[index])
-        pop()
-        index++
+        var end = index + 1
+        while (end < text.length && subtitleTags.none { text.startsWith(it, end, ignoreCase = true) }) end++
+        val run = text.substring(index, end)
+        if (italic > 0 || bold > 0) {
+            withStyle(
+                SpanStyle(
+                    fontStyle = if (italic > 0) FontStyle.Italic else null,
+                    fontWeight = if (bold > 0) FontWeight.Bold else null,
+                ),
+            ) { append(run) }
+        } else {
+            append(run)
+        }
+        index = end
     }
 }
 

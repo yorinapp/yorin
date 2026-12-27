@@ -89,6 +89,10 @@ class DownloadCache(
      */
     private var lastRenew = 0L
     private var renewalJob: Job? = null
+
+    /** The last scan ran before the sources had loaded, so it couldn't tell which folder is which source's. */
+    @Volatile
+    private var scannedWithoutSources = false
     private val initJob: Job
 
     private val _isInitializing = MutableStateFlow(false)
@@ -122,7 +126,8 @@ class DownloadCache(
                             protoBuf.decodeFromByteArray<RootDirectory>(it.readBytes())
                         }
                         rootDownloadsDir = diskCache
-                        lastRenew = System.currentTimeMillis()
+                        // An empty index may come from a scan that ran before the sources loaded: scan again
+                        if (diskCache.sourceDirs.isNotEmpty()) lastRenew = System.currentTimeMillis()
                     }
                 } catch (e: Throwable) {
                     logcat(LogPriority.ERROR, e) { "Failed to initialize from disk cache" }
@@ -396,10 +401,14 @@ class DownloadCache(
             }
 
             // Try to wait until extensions and sources have loaded
-            var sources = emptyList<Source>()
-            withTimeoutOrNull(30.seconds) {
-                sources = getSources()
+            val loaded = withTimeoutOrNull(30.seconds) { getSources() }
+            scannedWithoutSources = loaded == null
+            if (loaded == null) {
+                // Keep what is known; no folder could be matched to a source yet
+                _isInitializing.emit(false)
+                return@launch
             }
+            val sources = loaded
 
             // A stored stub can share its name with an installed source, so a folder can belong to several ids
             val sourceIdsByDirName = sources.groupBy({ provider.getSourceDirName(it).lowercase() }, { it.id })
@@ -454,6 +463,15 @@ class DownloadCache(
                 }
                 // A cancelled renewal (e.g. from invalidateCache) must not hold off the one replacing it
                 if (exception !is CancellationException) lastRenew = System.currentTimeMillis()
+                if (exception == null && scannedWithoutSources) {
+                    // Without the sources no folder could be matched: scan again as soon as they have loaded
+                    lastRenew = 0L
+                    scope.launch(Dispatchers.IO) {
+                        getSources()
+                        renewCache()
+                    }
+                    return@invokeOnCompletion
+                }
                 notifyChanges()
             }
         }

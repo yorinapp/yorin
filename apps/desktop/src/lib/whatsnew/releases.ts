@@ -21,6 +21,28 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    id: '2026-12-desktop-0.1.24',
+    version: '0.1.24',
+    title: 'Fixes',
+    date: 'December 2026',
+    highlights: [
+      {
+        icon: 'language',
+        color: 'blue',
+        title: 'More natural translations',
+        detail:
+          'With your own AI key, translations read more naturally in the target language, and words the text recognition misread are translated instead of left as they were.',
+      },
+      {
+        icon: 'refresh',
+        color: 'green',
+        title: 'Right-to-left subtitles',
+        detail:
+          'Each subtitle line follows its own direction, so Arabic lines keep their punctuation on the right side.',
+      },
+    ],
+  },
+  {
     id: '2026-12-desktop-0.1.23',
     version: '0.1.23',
     title: 'Translate chapter',
