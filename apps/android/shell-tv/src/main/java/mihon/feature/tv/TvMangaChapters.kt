@@ -127,7 +127,7 @@ internal fun TvChapterStrip(
         items(visible, key = { it.id }) { item ->
             TvChapterCard(item, onClick = { onClick(item.chapter) }, onMenu = { onMenu(item.id) })
         }
-        if (chapters.size > 8) {
+        if (chapters.size > CHAPTER_STRIP_SIZE) {
             item(key = "all") {
                 TvChapterTile(onClick = onAll) {
                     Row(
@@ -342,14 +342,16 @@ internal fun TvPageBookmarkRow(
     onClick: () -> Unit,
     onMenu: () -> Unit,
     modifier: Modifier,
+    enabled: Boolean = true,
 ) {
     val bookmark = item.bookmark
     val page = stringResource(MR.strings.page_bookmark_page, bookmark.page + 1)
     ListItem(
         selected = false,
+        enabled = enabled,
         onClick = onClick,
         onLongClick = onMenu,
-        modifier = modifier.tvMenuKey(onMenu),
+        modifier = modifier.focusProperties { canFocus = enabled }.tvMenuKey(onMenu),
         colors = tvChapterRowColors(1f),
         scale = ListItemDefaults.scale(focusedScale = 1.02f),
         shape = ListItemDefaults.shape(RoundedCornerShape(12.dp)),

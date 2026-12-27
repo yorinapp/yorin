@@ -221,14 +221,13 @@ fun TvSearchPage(initialScope: SearchScope = SearchScope.ALL, initialQuery: Stri
             )
         }
         if (library.isNotEmpty()) add(TvRowData("library", SearchSection.LIBRARY.label(), library))
-        if (SearchSection.MOVIES in shown) {
-            if (state.stremio == null) {
-                val label = stringResource(MR.strings.media_mode_movies_tv)
-                add(TvRowData("stremio-loading", label, emptyList(), loading = true))
-            } else {
-                state.stremioByType.filter { it.first in shown }.forEach { (section, results) ->
-                    add(TvRowData("type:${section.name}", section.label(), results.map { items.stremio(it) }))
-                }
+        if (state.stremio == null && SearchSection.MOVIES in shown) {
+            val label = stringResource(MR.strings.media_mode_movies_tv)
+            add(TvRowData("stremio-loading", label, emptyList(), loading = true))
+        }
+        if (SearchSection.MOVIES in shown || SearchSection.ANIME in shown) {
+            state.stremioByType.filter { it.first in shown }.forEach { (section, results) ->
+                add(TvRowData("type:${section.name}", section.label(), results.map { items.stremio(it) }))
             }
         }
         if (SearchSection.ANIME in shown) {

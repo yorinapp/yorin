@@ -37,7 +37,6 @@ object TvDimens {
     val TitleLogoWidth = 460.dp
     val TitleLogoHeight = 130.dp
 
-    /** Space above an empty page's hint. */
     val EmptyTop = 160.dp
     val EmptyTopInline = 48.dp
 }

@@ -34,6 +34,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -266,6 +267,27 @@ class TvDpadRuntimeTest {
         compose.runOnIdle { assertEquals(expected, actions) }
         press(Key.DirectionUp)
         compose.onNodeWithContentDescription("Bookmark chapter").assertIsFocused()
+    }
+
+    @Test
+    @Config(application = ReaderApplication::class)
+    fun tvDpadReaderOverlayHandlesSinglePageDisabledChaptersAndEmptyBar() {
+        val actions = mutableListOf<ReaderHudAction>()
+        val state = readerState.copy(
+            currentPage = 1,
+            totalPages = 1,
+            showSlider = true,
+            enabledPrevious = false,
+            enabledNext = false,
+            barButtons = emptyList(),
+        )
+        tv { Reader(state) { actions += it } }
+        compose.onNodeWithContentDescription("Page 1 of 1").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Chapters").assertIsDisplayed().assertIsFocused()
+        compose.onNodeWithContentDescription("Previous chapter").assertIsDisplayed().assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Next chapter").assertIsDisplayed().assertIsNotEnabled()
+        press(Key.DirectionCenter)
+        compose.runOnIdle { assertEquals(listOf(ReaderHudAction.OpenChapters), actions) }
     }
 
     @Test

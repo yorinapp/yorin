@@ -341,7 +341,7 @@ private fun OptionsPanel(library: TvMangaLibrary, close: () -> Unit) {
             TvPanelRow(
                 label = stringResource(MR.strings.action_filter),
                 selected = false,
-                supporting = if (library.state.hasActiveFilters) "Active" else null,
+                supporting = if (library.state.hasActiveFilters) stringResource(MR.strings.on) else null,
                 onClick = { library.panel = TvMangaLibraryPanel.Filter },
             )
         }
@@ -526,7 +526,8 @@ private fun FilterPanel(close: () -> Unit) {
                 "downloaded",
                 stringResource(MR.strings.label_downloaded),
                 (if (downloadedOnly) TriState.ENABLED_IS else downloaded).toToggleState(),
-            ) { if (!downloadedOnly) settings.toggleFilter(LibraryPreferences::filterDownloaded) },
+                enabled = !downloadedOnly,
+            ) { settings.toggleFilter(LibraryPreferences::filterDownloaded) },
             TvToggle("unread", stringResource(MR.strings.action_filter_unread), unread.toToggleState()) {
                 settings.toggleFilter(LibraryPreferences::filterUnread)
             },

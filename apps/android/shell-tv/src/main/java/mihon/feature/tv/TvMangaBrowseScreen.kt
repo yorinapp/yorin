@@ -67,6 +67,7 @@ import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceViewModel
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import kotlinx.coroutines.launch
+import mihon.feature.sources.SourcesScreen
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.FilterList
@@ -95,6 +96,12 @@ class TvMangaBrowseScreen(
         TvTheme {
             val sourcesVm = metroViewModel<SourcesViewModel>()
             val sourcesState by sourcesVm.state.collectAsStateWithLifecycle()
+            var failed by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(sourcesVm) {
+                sourcesVm.events.collect { event ->
+                    if (event == SourcesViewModel.Event.FailedFetchingSources) failed = true
+                }
+            }
             val listed = remember(sourcesState.items) {
                 sourcesState.items.filterIsInstance<SourceUiModel.Item>().map { it.source }
             }
@@ -109,9 +116,29 @@ class TvMangaBrowseScreen(
                 if (active != null && selectedId != active.id) selectedId = active.id
             }
 
-            // The built-in Local source is always listed: once loaded, there is a source.
-            if (sourcesState.isLoading || active == null) {
+            if (sourcesState.isLoading && !failed) {
                 Box(Modifier.fillMaxSize().background(TvBackground))
+                return@TvTheme
+            }
+            if (active == null) {
+                val navigator = LocalNavigator.currentOrThrow
+                val focus = remember { FocusRequester() }
+                LaunchedEffect(Unit) { focus.requestFocus() }
+                Column(
+                    Modifier.fillMaxSize().background(TvBackground),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(24.dp),
+                ) {
+                    val message = if (failed) MR.strings.media_error_generic else MR.strings.source_empty_screen
+                    TvEmpty(stringResource(message))
+                    TvButton(
+                        label = stringResource(MR.strings.label_sources),
+                        icon = MaterialSymbols.Rounded.Public,
+                        onClick = { navigator.push(TvUtilityHostScreen(SourcesScreen())) },
+                        modifier = Modifier.focusRequester(focus),
+                        accent = TvAccents.Manga,
+                    )
+                }
                 return@TvTheme
             }
 
@@ -440,7 +467,7 @@ internal fun TvMangaBrowseBody(
                         if (onSwitchSource != null) {
                             item(key = "switch") {
                                 TvButton(
-                                    label = "Switch source",
+                                    label = stringResource(MR.strings.media_download_change_source),
                                     icon = null,
                                     onClick = onSwitchSource,
                                     trailingIcon = MaterialSymbols.Rounded.KeyboardArrowDown,

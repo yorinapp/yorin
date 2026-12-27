@@ -780,6 +780,7 @@ internal fun TvMangaTitleShowcase(
                     ) { item ->
                         TvPageBookmarkRow(
                             item = item,
+                            enabled = item.chapterId != null,
                             onClick = { item.chapterId?.let { actions.onOpenPage(it, item.bookmark.page) } },
                             onMenu = { actions.onBookmarkMenu(item.bookmark) },
                             modifier = Modifier.width(264.dp),

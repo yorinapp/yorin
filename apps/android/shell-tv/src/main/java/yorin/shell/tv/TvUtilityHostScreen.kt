@@ -1,10 +1,12 @@
 package yorin.shell.tv
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -109,6 +111,7 @@ fun TvEmbeddedUtilityHost(root: Screen, showSideMenuOffset: Boolean = true) {
                         }
                     }
                     CompositionLocalProvider(
+                        LocalIndication provides ripple(),
                         LocalTvFocusMemory provides memory,
                         LocalAppNavigator provides scopedAppNavigator,
                     ) {

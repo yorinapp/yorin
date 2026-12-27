@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -149,7 +150,7 @@ fun TvSourcesPicker(
     LaunchedEffect(list, links) {
         if (focused || (onPlayBest == null && list.isNullOrEmpty() && links.isEmpty())) return@LaunchedEffect
         withFrameNanos {}
-        focused = runCatching { first.requestFocus() }.isSuccess
+        focused = runCatching { first.requestFocus() }.getOrDefault(false)
     }
 
     TvPickerPanelFrame(onDismissRequest) {
@@ -470,11 +471,17 @@ internal val TvToggleState.icon: ImageVector
     }
 
 /** One row of a [TvTogglePanel]; [onClick] advances its state, so the caller decides two- or three-state cycling. */
-class TvToggle(val key: String, val label: String, val state: TvToggleState, val onClick: () -> Unit)
+class TvToggle(
+    val key: String,
+    val label: String,
+    val state: TvToggleState,
+    val enabled: Boolean = true,
+    val onClick: () -> Unit,
+)
 
 /**
  * A side panel of toggles that stays open while they change (filters, categories), with optional [actions] rows
- * below them (apply, reset, sub-panels). Focus starts on the first row.
+ * below them (apply, reset, sub-panels). Focus starts on the first enabled row.
  */
 @Composable
 fun TvTogglePanel(
@@ -483,13 +490,15 @@ fun TvTogglePanel(
     onDismissRequest: () -> Unit,
     actions: List<Pair<String, () -> Unit>> = emptyList(),
 ) {
+    val firstEnabled = toggles.indexOfFirst { it.enabled }
     TvSidePanel(title = title, onDismissRequest = onDismissRequest) { first ->
         itemsIndexed(toggles, key = { _, it -> it.key }) { index, toggle ->
             TvPanelRow(
                 label = toggle.label,
                 selected = toggle.state != TvToggleState.Off,
                 onClick = toggle.onClick,
-                modifier = if (index == 0) Modifier.focusRequester(first) else Modifier,
+                enabled = toggle.enabled,
+                modifier = if (index == firstEnabled) Modifier.focusRequester(first) else Modifier,
                 trailing = toggle.state.icon,
             )
         }
@@ -498,7 +507,7 @@ fun TvTogglePanel(
                 label = label,
                 selected = false,
                 onClick = onClick,
-                modifier = if (toggles.isEmpty() && index == 0) Modifier.focusRequester(first) else Modifier,
+                modifier = if (firstEnabled == -1 && index == 0) Modifier.focusRequester(first) else Modifier,
             )
         }
     }
@@ -513,12 +522,14 @@ fun TvPanelRow(
     modifier: Modifier = Modifier,
     supporting: String? = null,
     trailing: ImageVector? = null,
+    enabled: Boolean = true,
     headline: (@Composable () -> Unit)? = null,
 ) {
     ListItem(
         selected = selected,
         onClick = onClick,
-        modifier = modifier,
+        enabled = enabled,
+        modifier = modifier.focusProperties { canFocus = enabled },
         headlineContent = headline ?: {
             Text(label, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         },

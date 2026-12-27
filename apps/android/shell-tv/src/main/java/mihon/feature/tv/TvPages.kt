@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -30,6 +31,7 @@ import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.util.formattedMessage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
@@ -89,8 +91,13 @@ class TvItems(
     /** Plays where the user left off; the page instead when that fails (source gone, nothing stored yet). */
     fun resume(entry: MediaLibraryEntry) {
         scope.launch {
-            runCatching { context.appGraph.mediaPlaybackLauncher.pressPlay(context, entry.media, entry.resume?.id) }
-                .onFailure { details(entry.media) }
+            try {
+                context.appGraph.mediaPlaybackLauncher.pressPlay(context, entry.media, entry.resume?.id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                details(entry.media)
+            }
         }
     }
 
@@ -634,9 +641,10 @@ fun TvMangaPage() {
     val reading = rememberTvContinueReading()
     val updates = rememberTvMangaUpdates()
     val hero = rememberTvMangaHero(library, reading, updates)
+    val filtered = library.state.hasActiveFilters
     val rows = buildList {
         // History and updates ignore library filters; they must not hide the empty state's filter controls.
-        if (hero.isEmpty()) return@buildList
+        if (hero.isEmpty() && filtered) return@buildList
         if (reading.isNotEmpty()) {
             add(TvRowData("reading", stringResource(MR.strings.library_section_continue), reading))
         }
@@ -645,7 +653,6 @@ fun TvMangaPage() {
         }
         addAll(library.categoryRows())
     }
-    val filtered = library.state.hasActiveFilters
     val browse = { navigator.push(TvMangaBrowseScreen()) }
     val more = @Composable {
         TvButton(
@@ -655,30 +662,44 @@ fun TvMangaPage() {
             accent = TvAccents.Manga.takeIf { filtered },
         )
     }
+    val actions: @Composable RowScope.() -> Unit = {
+        TvButton(
+            stringResource(MR.strings.tvui_browse_sources),
+            MaterialSymbols.Rounded.Explore,
+            onClick = browse,
+        )
+        more()
+    }
+    val showActions = hero.isEmpty() && rows.isNotEmpty()
+    val status = library.updateStatus
     TvBrowse(
         hero = hero,
         rows = rows,
-        header = library.updateStatus?.let { status ->
+        header = if (showActions || status != null) {
             @Composable {
-                Text(
-                    status,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(
+                Column(
+                    Modifier.padding(
                         start = LocalTvContentStart.current,
-                        top = YorinFocusTokens.SafeVertical,
+                        top = if (hero.isEmpty()) 0.dp else YorinFocusTokens.SafeVertical,
                     ),
-                )
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    if (status != null) {
+                        Text(
+                            status,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (showActions) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), content = actions)
+                    }
+                }
             }
+        } else {
+            null
         },
-        heroExtraActions = {
-            TvButton(
-                stringResource(MR.strings.tvui_browse_sources),
-                MaterialSymbols.Rounded.Explore,
-                onClick = browse,
-            )
-            more()
-        },
+        heroExtraActions = actions,
         empty = {
             if (!library.loading) {
                 val focus = remember { FocusRequester() }

@@ -25,6 +25,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -221,31 +224,37 @@ class TvVisualSuiteScreenshotTest {
         val hero = cinemaItems().take(3)
         val stills = cinemaStills()
         val posters = cinemaItems()
+        val popular = posters.reversed()
+
+        fun assertFocusedCard(item: TvItem) {
+            compose.onNode(hasContentDescription("${item.title}, ${item.meta}") and isFocused()).assertIsFocused()
+        }
+
         tv {
             TvBrowse(
                 hero = hero,
                 rows = listOf(
                     TvRowData("continue", "Continue watching", stills, wide = true),
                     TvRowData("trending", "Trending anime", posters),
-                    TvRowData("popular", "Popular movies", posters.reversed()),
+                    TvRowData("popular", "Popular movies", popular),
                 ),
             )
         }
-        // Hero CTA focused
-        compose.onNodeWithText("Play").requestFocus()
+        compose.mainClock.advanceTimeBy(200)
+        compose.waitForIdle()
+        assertFocusedCard(stills.first())
         settleAndCapture("tv-cinema-home-hero")
 
-        // Stress 1: First card in Continue watching row (left + top glow/border check)
         press(Key.DirectionDown)
+        assertFocusedCard(posters.first())
         settleAndCapture("tv-cinema-row-first-card")
 
-        // Stress 2: Move to Trending anime row & rightward to rightmost visible card (right + top + bottom check)
-        press(Key.DirectionDown)
-        press(Key.DirectionRight, times = 4)
+        press(Key.DirectionRight, times = posters.size - 1)
+        assertFocusedCard(posters.last())
         settleAndCapture("tv-cinema-row-last-card")
 
-        // Stress 3: Move to bottom row (bottom edge glow/border/title visibility check)
         press(Key.DirectionDown)
+        assertFocusedCard(popular.last())
         settleAndCapture("tv-cinema-bottom-row")
     }
 
@@ -341,7 +350,6 @@ class TvVisualSuiteScreenshotTest {
         }
         settleAndCapture("tv-manga-title-hero")
 
-        // Move down to horizontal cinema chapter strip
         press(Key.DirectionDown)
         settleAndCapture("tv-manga-title-chapter-card")
     }
@@ -508,7 +516,6 @@ class TvVisualSuiteScreenshotTest {
                 onActions = {},
             )
         }
-        // Move focus down from Pause button onto the first download card to verify card focus border + backdrop!
         press(Key.DirectionDown)
         settleAndCapture("tv-download-queue")
     }

@@ -200,7 +200,6 @@ object TvArtworkFixtures {
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-        // Rich atmospheric sky gradient
         paint.shader = LinearGradient(
             0f,
             0f,
@@ -213,7 +212,6 @@ object TvArtworkFixtures {
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
         paint.shader = null
 
-        // Luminous orb / moon positioned in the upper right (cinema focal point)
         val orbX = width * if (wide) 0.72f else 0.62f
         val orbY = height * 0.30f
         val orbR = minOf(width, height) * if (wide) 0.34f else 0.30f
@@ -231,7 +229,6 @@ object TvArtworkFixtures {
         paint.color = 0xEEFFF7F2.toInt()
         canvas.drawCircle(orbX, orbY, orbR * 0.48f, paint)
 
-        // Subtle diagonal light rays / manga speed accents
         paint.color = (palette.accent and 0x00FFFFFF) or 0x26000000
         paint.strokeWidth = if (wide) 3f else 2f
         for (i in 0 until 7) {
@@ -241,7 +238,6 @@ object TvArtworkFixtures {
             canvas.drawLine(orbX, orbY, orbX + dx, orbY + dy, paint)
         }
 
-        // Layered mountain / architecture silhouettes
         val backPath = Path().apply {
             moveTo(0f, height.toFloat())
             val steps = 8
@@ -272,7 +268,6 @@ object TvArtworkFixtures {
         paint.color = palette.silhouette
         canvas.drawPath(frontPath, paint)
 
-        // Foreground figure / temple silhouette for visual storytelling
         val figX = width * if (wide) 0.68f else 0.50f
         val figBase = height * 0.84f
         paint.color = palette.silhouette
@@ -284,7 +279,6 @@ object TvArtworkFixtures {
         )
         canvas.drawCircle(figX, figBase - height * 0.28f, minOf(width, height) * 0.055f, paint)
 
-        // Accent rim highlight
         paint.color = (palette.accent and 0x00FFFFFF) or 0xAA000000.toInt()
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 3f
@@ -292,7 +286,6 @@ object TvArtworkFixtures {
         paint.style = Paint.Style.FILL
 
         if (includeText && !wide) {
-            // Subtle bottom cover scrim + bold editorial cover title
             paint.shader = LinearGradient(
                 0f,
                 height * 0.66f,

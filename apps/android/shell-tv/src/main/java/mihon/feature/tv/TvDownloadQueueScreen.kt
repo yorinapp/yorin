@@ -166,6 +166,7 @@ internal fun TvDownloadQueueContent(
     liveCard: @Composable (TvDownloadCardData) -> TvDownloadCardData = { it },
 ) {
     val first = remember { FocusRequester() }
+    val listFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         withFrameNanos {}
         runCatching { first.requestFocus() }
@@ -176,80 +177,82 @@ internal fun TvDownloadQueueContent(
     val focused = remember(active) {
         active?.let { TvItem(key = it.id.toString(), title = it.mangaTitle, image = it.cover, onClick = {}) }
     }
-    Box(Modifier.fillMaxSize().background(TvBackground).tvKeepFocus(first)) {
+    Box(Modifier.fillMaxSize().background(TvBackground).tvKeepFocus(listFocus)) {
         TvBackdrop(focused)
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().focusGroup(),
-            contentPadding = PaddingValues(
-                start = YorinFocusTokens.SafeHorizontal,
-                end = YorinFocusTokens.SafeHorizontal,
-                top = YorinFocusTokens.SafeVertical,
-                bottom = YorinFocusTokens.SafeVertical + 32.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item(key = "title") {
-                Column {
-                    Text(
-                        stringResource(MR.strings.media_mode_manga).uppercase(),
-                        style = TvEyebrow,
-                        color = TvAccents.Manga,
-                    )
-                    Text(
-                        stringResource(MR.strings.label_download_queue),
-                        style = MaterialTheme.typography.displaySmall,
-                        modifier = Modifier.padding(vertical = 6.dp),
-                    )
-                    val status = stringResource(if (running) MR.strings.ext_downloading else MR.strings.paused)
-                    val count = pluralStringResource(MR.plurals.manga_num_chapters, cards.size, cards.size)
-                    Text(
-                        "$status · $count",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(
-                        Modifier.padding(top = 18.dp, bottom = 22.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        TvButton(
-                            stringResource(if (running) MR.strings.action_pause else MR.strings.action_resume),
-                            if (running) {
-                                MaterialSymbols.RoundedFilled.Pause
-                            } else {
-                                MaterialSymbols.RoundedFilled.PlayArrow
-                            },
-                            onClick = onToggle,
-                            modifier = Modifier.focusRequester(first),
-                            accent = if (running) null else TvAccents.Manga,
+        TvFocusPadding(36.dp) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().focusRequester(listFocus).focusGroup(),
+                contentPadding = PaddingValues(
+                    start = YorinFocusTokens.SafeHorizontal,
+                    end = YorinFocusTokens.SafeHorizontal,
+                    top = YorinFocusTokens.SafeVertical,
+                    bottom = YorinFocusTokens.SafeVertical + 32.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item(key = "title") {
+                    Column {
+                        Text(
+                            stringResource(MR.strings.media_mode_manga).uppercase(),
+                            style = TvEyebrow,
+                            color = TvAccents.Manga,
                         )
-                        if (cards.isNotEmpty()) {
+                        Text(
+                            stringResource(MR.strings.label_download_queue),
+                            style = MaterialTheme.typography.displaySmall,
+                            modifier = Modifier.padding(vertical = 6.dp),
+                        )
+                        val status = stringResource(if (running) MR.strings.ext_downloading else MR.strings.paused)
+                        val count = pluralStringResource(MR.plurals.manga_num_chapters, cards.size, cards.size)
+                        Text(
+                            "$status · $count",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            Modifier.padding(top = 18.dp, bottom = 22.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
                             TvButton(
-                                stringResource(MR.strings.action_cancel_all),
-                                MaterialSymbols.Rounded.Close,
-                                onClick = onCancelAll,
+                                stringResource(if (running) MR.strings.action_pause else MR.strings.action_resume),
+                                if (running) {
+                                    MaterialSymbols.RoundedFilled.Pause
+                                } else {
+                                    MaterialSymbols.RoundedFilled.PlayArrow
+                                },
+                                onClick = onToggle,
+                                modifier = Modifier.focusRequester(first),
+                                accent = if (running) null else TvAccents.Manga,
                             )
+                            if (cards.isNotEmpty()) {
+                                TvButton(
+                                    stringResource(MR.strings.action_cancel_all),
+                                    MaterialSymbols.Rounded.Close,
+                                    onClick = onCancelAll,
+                                )
+                            }
                         }
                     }
                 }
-            }
-            if (cards.isEmpty()) {
-                item(key = "empty") { TvEmpty(stringResource(MR.strings.information_no_downloads)) }
-            }
-            sections.forEach { section ->
-                item(key = "source:${section.id}") {
-                    Text(
-                        section.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 4.dp),
-                    )
+                if (cards.isEmpty()) {
+                    item(key = "empty") { TvEmpty(stringResource(MR.strings.information_no_downloads)) }
                 }
-                items(section.downloads, key = { it.id }) { card ->
-                    DownloadCard(
-                        data = liveCard(card),
-                        onFocus = { selected = card.id },
-                        onActions = { onActions(card.id) },
-                    )
+                sections.forEach { section ->
+                    item(key = "source:${section.id}") {
+                        Text(
+                            section.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        )
+                    }
+                    items(section.downloads, key = { it.id }) { card ->
+                        DownloadCard(
+                            data = liveCard(card),
+                            onFocus = { selected = card.id },
+                            onActions = { onActions(card.id) },
+                        )
+                    }
                 }
             }
         }

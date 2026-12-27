@@ -163,45 +163,49 @@ internal fun TvMangaHistoryContent(
     }
     Box(Modifier.fillMaxSize().background(TvBackground).tvKeepFocus(focus, clear)) {
         TvBackdrop(focused)
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().focusGroup(),
-            contentPadding = PaddingValues(
-                top = YorinFocusTokens.SafeVertical,
-                bottom = YorinFocusTokens.SafeVertical + 32.dp,
-            ),
-        ) {
-            item(key = "title") {
-                Column(Modifier.padding(start = LocalTvContentStart.current, end = YorinFocusTokens.SafeHorizontal)) {
-                    Text(
-                        stringResource(MR.strings.media_mode_manga).uppercase(),
-                        style = TvEyebrow,
-                        color = TvAccents.Manga,
-                    )
-                    Row(
-                        Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        TvFocusPadding(72.dp) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().focusGroup(),
+                contentPadding = PaddingValues(
+                    top = YorinFocusTokens.SafeVertical,
+                    bottom = YorinFocusTokens.SafeVertical + 32.dp,
+                ),
+            ) {
+                item(key = "title") {
+                    Column(
+                        Modifier.padding(start = LocalTvContentStart.current, end = YorinFocusTokens.SafeHorizontal),
                     ) {
-                        Text(stringResource(MR.strings.history), style = MaterialTheme.typography.displaySmall)
-                        TvButton(
-                            stringResource(MR.strings.pref_clear_history),
-                            MaterialSymbols.Rounded.DeleteSweep,
-                            onClick = onClearHistory,
-                            modifier = Modifier.focusRequester(clear),
+                        Text(
+                            stringResource(MR.strings.media_mode_manga).uppercase(),
+                            style = TvEyebrow,
+                            color = TvAccents.Manga,
                         )
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(24.dp),
+                        ) {
+                            Text(stringResource(MR.strings.history), style = MaterialTheme.typography.displaySmall)
+                            TvButton(
+                                stringResource(MR.strings.pref_clear_history),
+                                MaterialSymbols.Rounded.DeleteSweep,
+                                onClick = onClearHistory,
+                                modifier = Modifier.focusRequester(clear),
+                            )
+                        }
                     }
                 }
-            }
-            if (isEmpty) {
-                item(key = "empty") { TvEmpty(stringResource(MR.strings.information_no_recent_manga)) }
-            }
-            items(rows, key = { it.key }) { row ->
-                TvRow(
-                    row = row,
-                    onFocus = { last = it.key },
-                    restore = focused?.key,
-                    restoreFocus = focus,
-                )
+                if (isEmpty) {
+                    item(key = "empty") { TvEmpty(stringResource(MR.strings.information_no_recent_manga)) }
+                }
+                items(rows, key = { it.key }) { row ->
+                    TvRow(
+                        row = row,
+                        onFocus = { last = it.key },
+                        restore = focused?.key,
+                        restoreFocus = focus,
+                    )
+                }
             }
         }
     }

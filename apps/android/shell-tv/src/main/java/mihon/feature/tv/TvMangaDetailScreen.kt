@@ -121,6 +121,7 @@ class TvMangaDetailScreen(
         return try {
             source.getMangaUrl(manga.toSManga())
         } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e) { "Failed to get manga URL" }
             null
         }
     }

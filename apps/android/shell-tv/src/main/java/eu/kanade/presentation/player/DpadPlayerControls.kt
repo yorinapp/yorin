@@ -3,7 +3,6 @@ package eu.kanade.presentation.player
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -35,7 +34,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,7 +47,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -72,7 +69,6 @@ import eu.kanade.tachiyomi.ui.player.PlayerState
 import eu.kanade.tachiyomi.ui.player.PlayerToast
 import eu.kanade.tachiyomi.ui.player.PlayingFrom
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import mihon.feature.media.switcher.PlayingFromLine
 import mihon.feature.media.ui.detail.StreamGroups
 import mihon.feature.media.ui.detail.rememberAddonLogos
@@ -130,7 +126,7 @@ fun BoxScope.DpadPlayerControls(
         // The controls fade in over a few frames: keep asking until the target has focus.
         repeat(3) {
             withFrameNanos {}
-            runCatching { defaultFocus.requestFocus() }
+            if (runCatching { defaultFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
         }
     }
     LaunchedEffect(sheet) {
@@ -146,7 +142,7 @@ fun BoxScope.DpadPlayerControls(
         val target = overlayFocus ?: if (showChrome) sheetFocus else input.keyFocus
         repeat(3) {
             withFrameNanos {}
-            runCatching { target.requestFocus() }
+            if (runCatching { target.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
         }
     }
     LaunchedEffect(input.areaFocused, sheetOpen) {
@@ -415,7 +411,7 @@ private fun TvSeekBar(
                         Key.DirectionRight -> 1
                         Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
                             if (event.type == KeyEventType.KeyUp) {
-                                target?.let(onSeekTo)
+                                if (!event.nativeKeyEvent.isCanceled) target?.let(onSeekTo)
                                 target = null
                                 repeats = 0
                             }

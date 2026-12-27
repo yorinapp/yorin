@@ -177,123 +177,125 @@ fun TvLibraryPage() {
             titles.any { it.key == card.key } || continuing.any { it.key == card.key }
         }
         TvBackdrop(backdrop)
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                top = YorinFocusTokens.SafeVertical,
-                bottom = YorinFocusTokens.SafeVertical + 32.dp,
-            ),
-        ) {
-            item(key = "title") {
-                Text(
-                    allLabel,
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(start = start, bottom = 6.dp),
-                )
-            }
-            item(key = "modes") {
-                TvChips(
-                    options = modes.map { it.name to stringResource(it.label) },
-                    selected = mode?.name,
-                    onSelect = {
-                        modeName = it
-                        focused = null
-                    },
-                )
-            }
-            if (mode?.isMedia == true && servers.isNotEmpty()) {
-                item(key = "servers") {
-                    Box(remembered("servers")) {
-                        TvServersRow(
-                            servers,
-                            onOpen = { navigator.push(TvUtilityHostScreen(it.screen())) },
-                            onAdd = { addingServer = true },
-                        )
-                    }
-                }
-                item(key = "sources:${mode.name}") {
-                    TvChips(
-                        options = listOf(
-                            SourceFilter.All to stringResource(MR.strings.library_source_all),
-                            SourceFilter.SourcesAndAddons to stringResource(MR.strings.library_source_addons),
-                        ) + servers.map { SourceFilter.Server(it.sourceId) to it.name },
-                        selected = sourceFilter,
-                        onSelect = {
-                            sourcePreference.set(LibraryServers.format(it))
-                            categoryId = null
-                        },
-                    )
-                }
-            }
-            if (categories.size > 1) {
-                item(key = "categories:${mode?.name}") {
-                    TvChips(
-                        options = categories,
-                        selected = selectedCategory,
-                        onSelect = { id ->
-                            if (manga != null && id != null) manga.selectCategory(id) else categoryId = id
-                        },
-                    )
-                }
-            }
-            if (continuing.isNotEmpty() && categoryId == null) {
-                item(key = "continue") {
-                    TvRow(
-                        TvRowData("continue", continueLabel, continuing, wide = manga == null),
-                        onFocus = {
-                            focused = it
-                            memory.last = "continue/${it.key}"
-                        },
-                        restore = target?.takeIf { it.startsWith("continue/") }?.removePrefix("continue/"),
-                        restoreFocus = memory.requester,
-                    )
-                }
-            }
-            if (shownServer != null && serverLibrary != null &&
-                (titles.isEmpty() || serverLibrary.loading || serverLibrary.error != null)
+        TvFocusPadding(72.dp) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    top = YorinFocusTokens.SafeVertical,
+                    bottom = YorinFocusTokens.SafeVertical + 32.dp,
+                ),
             ) {
-                item(key = "serverStatus") {
-                    Box(remembered("serverStatus")) {
-                        ServerLibraryStatus(
-                            serverLibrary,
-                            shownServer,
-                            onOpen = { navigator.push(TvUtilityHostScreen(shownServer.screen())) },
+                item(key = "title") {
+                    Text(
+                        allLabel,
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.padding(start = start, bottom = 6.dp),
+                    )
+                }
+                item(key = "modes") {
+                    TvChips(
+                        options = modes.map { it.name to stringResource(it.label) },
+                        selected = mode?.name,
+                        onSelect = {
+                            modeName = it
+                            focused = null
+                        },
+                    )
+                }
+                if (mode?.isMedia == true && servers.isNotEmpty()) {
+                    item(key = "servers") {
+                        Box(remembered("servers")) {
+                            TvServersRow(
+                                servers,
+                                onOpen = { navigator.push(TvUtilityHostScreen(it.screen())) },
+                                onAdd = { addingServer = true },
+                            )
+                        }
+                    }
+                    item(key = "sources:${mode.name}") {
+                        TvChips(
+                            options = listOf(
+                                SourceFilter.All to stringResource(MR.strings.library_source_all),
+                                SourceFilter.SourcesAndAddons to stringResource(MR.strings.library_source_addons),
+                            ) + servers.map { SourceFilter.Server(it.sourceId) to it.name },
+                            selected = sourceFilter,
+                            onSelect = {
+                                sourcePreference.set(LibraryServers.format(it))
+                                categoryId = null
+                            },
                         )
                     }
                 }
-            } else if (titles.isEmpty() && !library.loading && mangaLibrary?.loading != true) {
-                item(key = "empty") {
-                    Text(
-                        stringResource(
-                            if (manga?.state?.hasActiveFilters == true) {
-                                MR.strings.information_no_entries_found
-                            } else {
-                                MR.strings.tvui_library_empty
+                if (categories.size > 1) {
+                    item(key = "categories:${mode?.name}") {
+                        TvChips(
+                            options = categories,
+                            selected = selectedCategory,
+                            onSelect = { id ->
+                                if (manga != null && id != null) manga.selectCategory(id) else categoryId = id
                             },
-                        ),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(
-                            start = start,
-                            top = TvDimens.EmptyTopInline,
-                            end = YorinFocusTokens.SafeHorizontal,
-                        ),
-                    )
+                        )
+                    }
                 }
-            }
-            val rows = titles.chunked(columns)
-            rows.forEachIndexed { index, row ->
-                item(key = "row:${mode?.name}:$selectedCategory:$index") {
-                    if (index == rows.lastIndex) LaunchedEffect(titles.size) { serverLibrary?.more() }
-                    TvPosterRow(first = index == 0) {
-                        row.forEach { item ->
-                            TvCard(
-                                item,
-                                width = TvDimens.PosterWidth,
-                                wide = false,
-                                onFocus = { focused = item },
-                                modifier = remembered("card:${item.key}"),
+                if (continuing.isNotEmpty() && categoryId == null) {
+                    item(key = "continue") {
+                        TvRow(
+                            TvRowData("continue", continueLabel, continuing, wide = manga == null),
+                            onFocus = {
+                                focused = it
+                                memory.last = "continue/${it.key}"
+                            },
+                            restore = target?.takeIf { it.startsWith("continue/") }?.removePrefix("continue/"),
+                            restoreFocus = memory.requester,
+                        )
+                    }
+                }
+                if (shownServer != null && serverLibrary != null &&
+                    (titles.isEmpty() || serverLibrary.loading || serverLibrary.error != null)
+                ) {
+                    item(key = "serverStatus") {
+                        Box(remembered("serverStatus")) {
+                            ServerLibraryStatus(
+                                serverLibrary,
+                                shownServer,
+                                onOpen = { navigator.push(TvUtilityHostScreen(shownServer.screen())) },
                             )
+                        }
+                    }
+                } else if (titles.isEmpty() && !library.loading && mangaLibrary?.loading != true) {
+                    item(key = "empty") {
+                        Text(
+                            stringResource(
+                                if (manga?.state?.hasActiveFilters == true) {
+                                    MR.strings.information_no_entries_found
+                                } else {
+                                    MR.strings.tvui_library_empty
+                                },
+                            ),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(
+                                start = start,
+                                top = TvDimens.EmptyTopInline,
+                                end = YorinFocusTokens.SafeHorizontal,
+                            ),
+                        )
+                    }
+                }
+                val rows = titles.chunked(columns)
+                rows.forEachIndexed { index, row ->
+                    item(key = "row:${mode?.name}:$selectedCategory:$index") {
+                        if (index == rows.lastIndex) LaunchedEffect(titles.size) { serverLibrary?.more() }
+                        TvPosterRow(first = index == 0) {
+                            row.forEach { item ->
+                                TvCard(
+                                    item,
+                                    width = TvDimens.PosterWidth,
+                                    wide = false,
+                                    onFocus = { focused = item },
+                                    modifier = remembered("card:${item.key}"),
+                                )
+                            }
                         }
                     }
                 }
