@@ -55,8 +55,12 @@ data class MigrateSourceSearchScreen(
         val context = LocalContext.current
         val uriHandler = LocalUriHandler.current
         val navigator = LocalNavigator.currentOrThrow
-        val appNavigator = requireNotNull(LocalAppNavigator.current)
+        val appNavigator = LocalAppNavigator.current
         val scope = rememberCoroutineScope()
+
+        fun push(route: Route) {
+            appNavigator?.push(route) ?: navigator.push(context.appGraph.routeRegistry.resolve(route))
+        }
 
         val viewModel =
             assistedMetroViewModel<BrowseSourceViewModel, BrowseSourceViewModel.Factory> {
@@ -115,7 +119,7 @@ data class MigrateSourceSearchScreen(
                 contentPadding = paddingValues,
                 onWebViewClick = {
                     val httpSource = source as? HttpSource ?: return@BrowseSourceContent
-                    appNavigator.push(
+                    push(
                         Route.WebView(
                             url = httpSource.getHomeUrl(),
                             initialTitle = httpSource.name,
@@ -127,7 +131,7 @@ data class MigrateSourceSearchScreen(
                 onLocalSourceHelpClick = { uriHandler.openUri(LocalSource.HELP_URL) },
                 onMangaClick = openMigrateDialog,
                 onMangaLongClick = {
-                    navigator.push(context.appGraph.routeRegistry.resolve(Route.MangaDetail(it.id, true)))
+                    push(Route.MangaDetail(it.id, true))
                 },
             )
         }
@@ -148,15 +152,13 @@ data class MigrateSourceSearchScreen(
                     current = currentManga,
                     target = dialog.target,
                     // Initiated from the context of [currentManga] so we show [dialog.target].
-                    onClickTitle = {
-                        navigator.push(context.appGraph.routeRegistry.resolve(Route.MangaDetail(dialog.target.id)))
-                    },
+                    onClickTitle = { push(Route.MangaDetail(dialog.target.id)) },
                     onDismissRequest = onDismissRequest,
                     onComplete = {
                         scope.launch {
                             navigator.popUntilRoot()
                             HomeTabBus.openTab(HomeTabRequest.Browse())
-                            navigator.push(context.appGraph.routeRegistry.resolve(Route.MangaDetail(dialog.target.id)))
+                            push(Route.MangaDetail(dialog.target.id))
                         }
                     },
                 )

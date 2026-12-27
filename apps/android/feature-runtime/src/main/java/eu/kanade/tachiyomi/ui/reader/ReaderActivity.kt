@@ -762,7 +762,10 @@ class ReaderActivity : BaseActivity() {
         val viewer = viewer ?: return false
         val navigation = settingsViewModel.navigation.value ?: return false
         val isUp = event.type == KeyEventType.KeyUp
-        if (isUp && event.nativeKeyEvent.isCanceled) return true
+        if (isUp && event.nativeKeyEvent.isCanceled) {
+            isScrollingThroughPages = false
+            return true
+        }
         val remote = caps.isDpad || event.nativeKeyEvent.isFromGamepad()
         if (viewModel.state.value.menuVisible) {
             if (remote && event.key != Key.Menu) return false

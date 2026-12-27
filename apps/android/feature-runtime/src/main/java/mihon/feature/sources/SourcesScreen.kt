@@ -97,7 +97,6 @@ import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.theme.GroupedSectionHeader
 import tachiyomi.presentation.core.theme.IosColors
 import tachiyomi.presentation.core.theme.card
-import tachiyomi.presentation.core.util.focusRing
 import tachiyomi.presentation.core.util.tvFocusKey
 import tachiyomi.presentation.core.util.tvRow
 import yorin.designsystem.components.YorinDropdownMenu
@@ -459,7 +458,7 @@ private fun SubHeader(text: String) {
 @Composable
 private fun RepoRowView(item: ManagedItem, progress: RepoProgress, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().tvFocusKey(item.ref.key).focusRing().clickable(onClick = onClick)
+        Modifier.fillMaxWidth().tvFocusKey(item.ref.key).clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -503,7 +502,7 @@ private fun RepoRowView(item: ManagedItem, progress: RepoProgress, onClick: () -
 private fun AddRow(label: String, onClick: () -> Unit) {
     HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
     Row(
-        Modifier.fillMaxWidth().focusRing().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -723,7 +722,7 @@ private fun PlainRow(
     val haptic = LocalHapticFeedback.current
     var menu by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().tvFocusKey(item.ref.key).focusRing()
+        Modifier.fillMaxWidth().tvFocusKey(item.ref.key)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onRemove?.let {

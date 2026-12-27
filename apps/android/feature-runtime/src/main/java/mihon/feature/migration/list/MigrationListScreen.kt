@@ -18,6 +18,7 @@ import mihon.feature.migration.list.components.MigrationExitDialog
 import mihon.feature.migration.list.components.MigrationMangaDialog
 import mihon.feature.migration.list.components.MigrationProgressDialog
 import tachiyomi.i18n.MR
+import yorin.designsystem.navigation.LocalAppNavigator
 import yorin.navigation.Route
 
 class MigrationListScreen(private val mangaIds: Collection<Long>, private val extraSearchQuery: String?) : Screen() {
@@ -31,6 +32,7 @@ class MigrationListScreen(private val mangaIds: Collection<Long>, private val ex
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
+        val appNavigator = LocalAppNavigator.current
         val viewModel =
             assistedMetroViewModel<MigrationListViewModel, MigrationListViewModel.Factory> {
                 create(mangaIds = mangaIds, extraSearchQuery = extraSearchQuery)
@@ -60,7 +62,8 @@ class MigrationListScreen(private val mangaIds: Collection<Long>, private val ex
             migrationComplete = state.migrationComplete,
             finishedCount = state.finishedCount,
             onItemClick = {
-                navigator.push(context.appGraph.routeRegistry.resolve(Route.MangaDetail(it.id, true)))
+                val route = Route.MangaDetail(it.id, true)
+                appNavigator?.push(route) ?: navigator.push(context.appGraph.routeRegistry.resolve(route))
             },
             onSearchManually = { migrationItem ->
                 navigator push MigrateSearchScreen(migrationItem.manga.id)

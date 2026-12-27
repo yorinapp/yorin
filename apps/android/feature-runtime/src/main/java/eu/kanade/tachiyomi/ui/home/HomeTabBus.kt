@@ -14,7 +14,7 @@ sealed interface HomeTabRequest {
 
 object HomeTabBus {
     private val librarySearchEvent = Channel<String>()
-    private val openTabEvent = Channel<HomeTabRequest>()
+    private val openTabEvent = Channel<HomeTabRequest>(Channel.CONFLATED)
     private val showBottomNavEvent = Channel<Boolean>()
 
     val librarySearchFlow = librarySearchEvent.receiveAsFlow()

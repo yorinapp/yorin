@@ -13,6 +13,7 @@ import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SearchViewModel
 import mihon.app.di.appGraph
 import mihon.feature.migration.dialog.MigrateMangaDialog
 import mihon.feature.migration.list.MigrationListScreen
+import yorin.designsystem.navigation.LocalAppNavigator
 import yorin.navigation.Route
 
 class MigrateSearchScreen(private val mangaId: Long) : Screen() {
@@ -20,7 +21,13 @@ class MigrateSearchScreen(private val mangaId: Long) : Screen() {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
+        val appNavigator = LocalAppNavigator.current
         val context = LocalContext.current
+
+        fun showManga(id: Long) {
+            val route = Route.MangaDetail(id, true)
+            appNavigator?.push(route) ?: navigator.push(context.appGraph.routeRegistry.resolve(route))
+        }
 
         val viewModel =
             assistedMetroViewModel<MigrateSearchViewModel, MigrateSearchViewModel.Factory> { create(mangaId = mangaId) }
@@ -48,9 +55,7 @@ class MigrateSearchScreen(private val mangaId: Long) : Screen() {
                     navigator.popUntil { screen -> screen is MigrationListScreen }
                 }
             },
-            onLongClickItem = {
-                navigator.push(context.appGraph.routeRegistry.resolve(Route.MangaDetail(it.id, true)))
-            },
+            onLongClickItem = { showManga(it.id) },
         )
 
         when (val dialog = state.dialog) {
@@ -59,20 +64,17 @@ class MigrateSearchScreen(private val mangaId: Long) : Screen() {
                     current = dialog.current,
                     target = dialog.target,
                     // Initiated from the context of [dialog.current] so we show [dialog.target].
-                    onClickTitle = {
-                        navigator.push(
-                            context.appGraph.routeRegistry.resolve(Route.MangaDetail(dialog.target.id, true)),
-                        )
-                    },
+                    onClickTitle = { showManga(dialog.target.id) },
                     onDismissRequest = { viewModel.clearDialog() },
                     onComplete = {
-                        val target = context.appGraph.routeRegistry.resolve(Route.MangaDetail(dialog.target.id))
-                        if (navigator.lastItem::class == target::class) {
-                            val lastItem = navigator.lastItem
+                        val route = Route.MangaDetail(dialog.target.id)
+                        val lastItem = navigator.lastItem
+                        val target by lazy { context.appGraph.routeRegistry.resolve(route) }
+                        if (lastItem !is MigrateSearchScreen && lastItem::class == target::class) {
                             navigator.popUntil { navigator.items.contains(lastItem) }
-                            navigator.push(target)
+                            appNavigator?.push(route) ?: navigator.push(target)
                         } else {
-                            navigator.replace(target)
+                            appNavigator?.replace(route) ?: navigator.replace(target)
                         }
                     },
                 )

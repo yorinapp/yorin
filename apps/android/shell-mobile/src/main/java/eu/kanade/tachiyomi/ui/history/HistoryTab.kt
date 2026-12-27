@@ -5,14 +5,11 @@ import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
@@ -40,15 +37,10 @@ import mihon.feature.friends.ui.ReadingStreakViewModel
 import mihon.feature.habits.TodayPill
 import mihon.feature.migration.dialog.MigrateMangaDialog
 import mihon.feature.recaps.RecapsScreen
-import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.rounded.QueryStats
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.components.GroupedRow
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.theme.GroupedSection
-import tachiyomi.presentation.core.theme.IosColors
 
 data object HistoryTab : Tab {
 

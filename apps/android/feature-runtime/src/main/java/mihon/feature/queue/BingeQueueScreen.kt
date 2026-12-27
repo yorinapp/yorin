@@ -56,6 +56,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.theme.GroupedSectionFooter
 import tachiyomi.presentation.core.theme.groupedRow
+import yorin.designsystem.navigation.LocalAppNavigator
 import yorin.navigation.Route
 
 /** Library → Up next → Edit: the queue, reordered by dragging. With the plan as the goal it is today's list. */
@@ -64,6 +65,7 @@ class BingeQueueScreen : Screen() {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
+        val appNavigator = LocalAppNavigator.current
         val context = LocalContext.current
         val viewModel = metroViewModel<BingeQueueViewModel>()
         val entries by viewModel.entries.collectAsStateWithLifecycle()
@@ -99,7 +101,8 @@ class BingeQueueScreen : Screen() {
                     if (next != null) {
                         context.startActivity(ReaderActivity.newIntent(context, manga.id, next.id))
                     } else {
-                        navigator.push(context.appGraph.routeRegistry.resolve(Route.MangaDetail(manga.id)))
+                        val route = Route.MangaDetail(manga.id)
+                        appNavigator?.push(route) ?: navigator.push(context.appGraph.routeRegistry.resolve(route))
                     }
                 },
                 header = {

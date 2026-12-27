@@ -112,7 +112,7 @@ class DpadVideoInput {
                 val target = bareSeekTarget ?: return@onKeyEvent false
                 bareSeekTarget = null
                 bareSeekRepeats = 0
-                onAction(PlayerHudAction.SeekTo(target))
+                if (!event.nativeKeyEvent.isCanceled) onAction(PlayerHudAction.SeekTo(target))
                 return@onKeyEvent true
             }
             if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
