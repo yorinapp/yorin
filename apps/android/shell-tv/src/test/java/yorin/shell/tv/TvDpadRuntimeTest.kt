@@ -18,6 +18,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -166,44 +169,52 @@ class TvDpadRuntimeTest {
         }
     }
 
+    private val readerState = RegularBarsState(
+        visible = true,
+        mangaTitle = "Nightfall",
+        chapterTitle = "Chapter 7",
+        bookmarked = false,
+        isHttpSource = true,
+        extraActions = emptyList(),
+        chapterNavigatorType = ChapterNavigatorType.HORIZONTAL_RTL,
+        verticalNavigatorHeight = 1f,
+        enabledNext = true,
+        enabledPrevious = true,
+        currentPage = 3,
+        totalPages = 24,
+        readingMode = ReadingMode.RIGHT_TO_LEFT,
+        orientation = ReaderOrientation.LANDSCAPE,
+        cropEnabled = false,
+        canMakeCard = true,
+        autoScrolling = false,
+        showSlider = true,
+        showChapterButtons = true,
+        showRotationLock = false,
+        showCrop = true,
+        barButtons = listOf(
+            ReaderBarButton.READING_MODE,
+            ReaderBarButton.TRANSLATE,
+            ReaderBarButton.CROP_BORDERS,
+            ReaderBarButton.AUTO_SCROLL,
+        ),
+    )
+
+    @Composable
+    private fun Reader(state: RegularBarsState, onAction: (ReaderHudAction) -> Unit) {
+        Skyline(
+            Modifier.fillMaxHeight().aspectRatio(0.7f).background(Color.White).padding(16.dp),
+            monochrome = true,
+        )
+        DpadReaderOverlay.Render(state, onAction)
+    }
+
     @Test
     @Config(application = ReaderApplication::class)
     fun tvDpadReaderOverlayRenderNavigateWithoutLayoutJumpAndDispatch() {
         val actions = mutableListOf<ReaderHudAction>()
-        val state = RegularBarsState(
-            visible = true,
-            mangaTitle = "Nightfall",
-            chapterTitle = "Chapter 7",
-            bookmarked = false,
-            isHttpSource = true,
-            extraActions = emptyList(),
-            chapterNavigatorType = ChapterNavigatorType.HORIZONTAL_RTL,
-            verticalNavigatorHeight = 1f,
-            enabledNext = true,
-            enabledPrevious = true,
-            currentPage = 3,
-            totalPages = 24,
-            readingMode = ReadingMode.RIGHT_TO_LEFT,
-            orientation = ReaderOrientation.LANDSCAPE,
-            cropEnabled = false,
-            canMakeCard = true,
-            autoScrolling = null,
-            showSlider = false,
-            showChapterButtons = true,
-            showRotationLock = false,
-            showCrop = true,
-            barButtons = listOf(
-                ReaderBarButton.READING_MODE,
-                ReaderBarButton.CROP_BORDERS,
-            ),
-        )
-        tv {
-            Skyline(
-                Modifier.fillMaxHeight().aspectRatio(0.7f).background(Color.White).padding(16.dp),
-                monochrome = true,
-            )
-            DpadReaderOverlay.Render(state) { actions += it }
-        }
+        tv { Reader(readerState) { actions += it } }
+        compose.onNodeWithContentDescription("Page 3 of 24").assertIsDisplayed().assertIsFocused()
+        press(Key.DirectionDown)
         compose.onNodeWithContentDescription("Reading mode").assertIsDisplayed().assertIsFocused()
         val crop = compose.onNodeWithContentDescription("Crop borders").assertIsDisplayed()
         val settings = compose.onNodeWithContentDescription("Settings").assertIsDisplayed()
@@ -215,18 +226,61 @@ class TvDpadRuntimeTest {
         val slotBefore = cropSlot()
         val before = settings.fetchSemanticsNode().boundsInRoot
         press(Key.DirectionRight)
+        compose.onNodeWithContentDescription("Translate pages").assertIsFocused()
+        compose.mainClock.autoAdvance = false
+        press(Key.DirectionRight)
         crop.assertIsFocused()
-        compose.mainClock.advanceTimeBy(75)
-        compose.waitForIdle()
-        assertEquals(slotBefore, cropSlot())
-        assertEquals(before, settings.fetchSemanticsNode().boundsInRoot)
-        compose.mainClock.advanceTimeBy(150)
-        compose.waitForIdle()
-        assertEquals(slotBefore, cropSlot())
-        assertEquals(before, settings.fetchSemanticsNode().boundsInRoot)
+        repeat(2) {
+            compose.mainClock.advanceTimeBy(75, ignoreFrameDuration = true)
+            compose.waitForIdle()
+            assertEquals(slotBefore, cropSlot())
+            assertEquals(before, settings.fetchSemanticsNode().boundsInRoot)
+        }
+        compose.mainClock.autoAdvance = true
         capture("tv-dpad-reader-hud")
         press(Key.DirectionCenter)
         compose.runOnIdle { assertEquals(listOf(ReaderHudAction.ToggleCropBorders), actions) }
+    }
+
+    @Test
+    @Config(application = ReaderApplication::class)
+    fun tvDpadReaderOverlayScrubberRespectsRtlAndDispatchesSeek() {
+        val actions = mutableListOf<ReaderHudAction>()
+        var currentPage by mutableIntStateOf(8)
+        tv {
+            Reader(readerState.copy(currentPage = currentPage)) { action ->
+                actions += action
+                if (action is ReaderHudAction.SeekPage) currentPage = action.page + 1
+            }
+        }
+        compose.onNodeWithContentDescription("Page 8 of 24").assertIsDisplayed().assertIsFocused()
+        capture("tv-dpad-reader-hud-scrubber")
+        press(Key.DirectionLeft)
+        compose.onNodeWithContentDescription("Page 9 of 24").assertIsFocused()
+        val expected = mutableListOf<ReaderHudAction>(ReaderHudAction.SeekPage(8), ReaderHudAction.FinishSeek)
+        compose.runOnIdle { assertEquals(expected, actions) }
+        press(Key.DirectionRight)
+        compose.onNodeWithContentDescription("Page 8 of 24").assertIsFocused()
+        expected += ReaderHudAction.SeekPage(7)
+        expected += ReaderHudAction.FinishSeek
+        compose.runOnIdle { assertEquals(expected, actions) }
+        press(Key.DirectionUp)
+        compose.onNodeWithContentDescription("Bookmark chapter").assertIsFocused()
+    }
+
+    @Test
+    @Config(application = ReaderApplication::class)
+    fun tvDpadReaderOverlayActiveStatesAndTranslateDispatch() {
+        val actions = mutableListOf<ReaderHudAction>()
+        val state = readerState.copy(showSlider = false, bookmarked = true, translated = true, cropEnabled = true)
+        tv { Reader(state) { actions += it } }
+        compose.onNodeWithContentDescription("Reading mode").assertIsFocused()
+        press(Key.DirectionRight)
+        compose.onNodeWithContentDescription("Translate pages").assertIsFocused()
+        compose.mainClock.advanceTimeBy(180)
+        capture("tv-dpad-reader-hud-translate")
+        press(Key.DirectionCenter)
+        compose.runOnIdle { assertEquals(listOf(ReaderHudAction.OpenTranslate), actions) }
     }
 
     @Test
