@@ -1,6 +1,5 @@
 package yorin.designsystem.theme
 
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -37,9 +36,7 @@ fun YorinTheme(
         ) {
             MaterialTheme(colorScheme = colors, typography = type, shapes = shapes) {
                 if (dpad) {
-                    CompositionLocalProvider(LocalIndication provides YorinFocusIndication()) {
-                        TvFocusRing(content)
-                    }
+                    TvFocusRing(content)
                 } else {
                     content()
                 }

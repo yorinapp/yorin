@@ -372,8 +372,6 @@ fun TvFocusedRowColors(focused: Boolean, content: @Composable () -> Unit) {
         return
     }
     val colors = MaterialTheme.colorScheme
-    // MaterialTheme brings back its ripple; the TV focus indication must stay.
-    val indication = LocalIndication.current
     MaterialTheme(
         colorScheme = if (focused) {
             colors.copy(
@@ -385,8 +383,9 @@ fun TvFocusedRowColors(focused: Boolean, content: @Composable () -> Unit) {
             colors
         },
     ) {
+        // TvRowFocus already paints a solid FocusFill background; suppress extra focus borders over the row.
         CompositionLocalProvider(
-            LocalIndication provides indication,
+            LocalIndication provides yorin.designsystem.theme.YorinFocusIndication(fillOnly = true),
             LocalContentColor provides if (focused) YorinFocusTokens.FocusContent else LocalContentColor.current,
             content = content,
         )
