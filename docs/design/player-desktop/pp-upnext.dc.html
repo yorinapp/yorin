@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desktop · Player · Up next and key feedback</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FF375F}a:hover{color:#ff6b88}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; position: relative; overflow: hidden; background: #000; font-family: Outfit, -apple-system, 'Segoe UI', system-ui, sans-serif; color: #FFFFFF">
+<div aria-hidden="true" style="position: absolute; inset: 0;  background: radial-gradient(40% 40% at 50% 40%, rgba(120,140,200,.25), rgba(0,0,0,0) 70%), linear-gradient(180deg,#07080d,#111421 60%,#07080d)"></div><div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 300px; display: flex; flex-direction: column; align-items: center; gap: 14px; color: rgba(255,255,255,.75); font-size: 18px"><div style="font-size: 13px; letter-spacing: .2em; color: rgba(255,255,255,.5)">CAMINANDES</div><div>Gran Dillama</div><div style="font-size: 13px; letter-spacing: .2em; color: rgba(255,255,255,.5); margin-top: 18px">AN OPEN MOVIE</div><div>Thanks for watching</div></div><div role="status" style="position: absolute; left: 50%; top: 72px; transform: translateX(-50%); height: 44px; padding: 0 18px 0 14px; border-radius: 22px; background: rgba(30,30,34,.62); backdrop-filter: blur(24px) saturate(140%); -webkit-backdrop-filter: blur(24px) saturate(140%); border: 1px solid rgba(255,255,255,.08); display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><div aria-hidden="true" style="width: 120px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.25)"><div style="width: 80%; height: 4px; border-radius: 2px; background: #fff"></div></div><span style="font-variant-numeric: tabular-nums">80%</span></div><div style="position: absolute; right: 28px; bottom: 40px; width: 440px; box-sizing: border-box; padding: 14px; border-radius: 18px; background: rgba(22,22,26,.88); backdrop-filter: blur(30px) saturate(140%); -webkit-backdrop-filter: blur(30px) saturate(140%); border: 1px solid rgba(255,255,255,.08); box-shadow: 0 20px 50px rgba(0,0,0,.5); display: flex; gap: 14px"><div aria-hidden="true" style="width: 136px; height: 84px; border-radius: 10px; flex: none; position: relative; overflow: hidden; background: linear-gradient(160deg,#40527d,#c48a6c 70%,#1d2129)"><div style="position: absolute; left: 8px; top: 6px; font-size: 13px; font-weight: 700; text-shadow: 0 1px 3px #000">E3</div></div><div style="flex: 1; display: flex; flex-direction: column; gap: 4px"><div style="font-size: 12px; font-weight: 700; letter-spacing: .06em; color: #FF375F">UP NEXT IN 8</div><div style="font-size: 15px; font-weight: 600">3 · Llamigos</div><div style="display: flex; gap: 8px; margin-top: 6px"><button style="height: 32px; padding: 0 14px; border: 0; border-radius: 9px; background: #FF375F; color: #fff; font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; display: flex; align-items: center; gap: 6px"><svg width="13" height="13" viewBox="0 0 24 24" fill="#fff" stroke="none" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>Play now</button><button style="height: 32px; padding: 0 14px; border: 0; border-radius: 9px; background: rgba(255,255,255,.12); color: #fff; font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap">Watch credits</button></div></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

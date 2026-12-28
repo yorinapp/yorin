@@ -148,11 +148,13 @@ extension TorrentStreamingTests {
                 throw TorrentStreamingError.failed("No peers found for this torrent")
             }
             await model.start()
-            await waitUntil { model.closeRequested }
+            await waitUntil { !engine.loads.isEmpty }
             #expect(started.map(\.url) == [offers[0].url, offers[0].url, offers[1].url, offers[2].url])
             #expect(started.allSatisfy { $0.deadline == 100 })
-            #expect(failedSource == "Seeder")
-            #expect(engine.loads.isEmpty, "never another source while locked")
+            // Watching from gave up after three torrents: the next source plays, with the failover line.
+            #expect(failedSource == nil)
+            #expect(model.sourceFailover?.failed == "Seeder")
+            #expect(engine.loads.map(\.url) == [web.url])
             #expect(!started.contains { $0.url == comet[0].url })
         }
     }

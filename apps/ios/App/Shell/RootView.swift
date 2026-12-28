@@ -182,6 +182,7 @@ private struct TabRoot: View {
 struct TabContent: View {
     let tab: RootView.Tab
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
     private var modes = MediaModeStore.shared
 
     init(tab: RootView.Tab) {
@@ -209,7 +210,12 @@ struct TabContent: View {
         switch tab {
         case .library:
             // Not collapsing into the bar, where the title ran into the mode chip and the action pills.
-            LibraryView().libraryTitleOutOfBar(tab.title)
+            if AdaptiveLayout.isPadRegular(sizeClass) {
+                // The iPad's bar has no chip to collide with: the title and its subtitle show.
+                LibraryView().navigationTitle(tab.title)
+            } else {
+                LibraryView().libraryTitleOutOfBar(tab.title)
+            }
         case .recents: RecentsView().navigationTitle(tab.title)
         case .browse: BrowseScreen(mode: .manga)
         case .search:

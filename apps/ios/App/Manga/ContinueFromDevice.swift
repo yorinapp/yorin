@@ -54,7 +54,7 @@ struct ContinueFromDeviceBanner: View {
               ),
               record.kind == .manga, record.position > 0, record.unitKey.hasPrefix("ch:"),
               let chapter = try? await app.database.chapters(mangaID: mangaID)
-              .first(where: { $0.url == String(record.unitKey.dropFirst(3)) }),
+                  .first(where: { $0.url == String(record.unitKey.dropFirst(3)) }),
               let chapterID = chapter.id
         else { return nil }
         return ContinueHint(

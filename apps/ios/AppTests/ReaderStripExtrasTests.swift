@@ -102,6 +102,60 @@ struct StripWidthTests {
     }
 }
 
+struct PageWidthTests {
+    @Test func oldPaddingMigratesToTheNearestWidth() {
+        #expect(PageWidth.migrated(fromWidePadding: -1) == 100)
+        #expect(PageWidth.migrated(fromWidePadding: 0) == 100)
+        #expect(PageWidth.migrated(fromWidePadding: 5) == 90)
+        #expect(PageWidth.migrated(fromWidePadding: 10) == 80)
+        #expect(PageWidth.migrated(fromWidePadding: 15) == 70)
+        #expect(PageWidth.migrated(fromWidePadding: 20) == 60)
+        #expect(PageWidth.migrated(fromWidePadding: 25) == 50)
+        #expect(PageWidth.migrated(fromWidePadding: 35) == 50)
+        #expect(PageWidth.migrated(fromWidePadding: 2) == 100)
+        #expect(PageWidth.migrated(fromWidePadding: 3) == 90)
+    }
+
+    @Test func newValueWinsOverTheOldKey() {
+        #expect(PageWidth.resolved(stored: 70, legacyPadding: 5) == 70)
+        #expect(PageWidth.resolved(stored: nil, legacyPadding: 20) == 60)
+        #expect(PageWidth.resolved(stored: nil, legacyPadding: nil) == 100)
+        #expect(PageWidth.resolved(stored: 73, legacyPadding: nil) == 70)
+    }
+
+    @Test func fullWidthKeepsThePhoneSidePaddingOnWideScreens() {
+        #expect(PageWidth.stripPadding(100, phonePadding: 8, wide: true) == 8)
+        #expect(PageWidth.stripPadding(100, phonePadding: 8, wide: false) == 8)
+        #expect(PageWidth.stripPadding(70, phonePadding: 8, wide: true) == 15)
+        #expect(PageWidth.stripPadding(70, phonePadding: 8, wide: false) == 8)
+    }
+
+    @Test func marginsAndBoxFollowTheWidth() {
+        #expect(PageWidth.sideMargin(100) == 0)
+        #expect(PageWidth.sideMargin(70) == 15)
+        #expect(PageWidth.sideMargin(50) == 25)
+        #expect(PageWidth.boxWidth(screenWidth: 1000, percent: 70) == 700)
+        #expect(PageWidth.title(100) == "Full")
+        #expect(PageWidth.title(80) == "80%")
+    }
+
+    @Test func pagesFitTheBoxAtTheirAspectRatio() {
+        let screen = CGSize(width: 1000, height: 1400)
+        // A tall page is limited by the box's width, a wide one by its height.
+        #expect(PageWidth.fitted(aspect: 0.5, in: screen, percent: 70) == CGSize(width: 700, height: 1400))
+        #expect(PageWidth.fitted(aspect: 2, in: screen, percent: 70) == CGSize(width: 700, height: 350))
+        #expect(PageWidth.fitted(aspect: 0.5, in: screen, percent: 100) == CGSize(width: 700, height: 1400))
+    }
+
+    @Test func phonesInPortraitKeepFullWidth() {
+        let portrait = CGSize(width: 430, height: 932)
+        let landscape = CGSize(width: 932, height: 430)
+        #expect(PageWidth.effective(70, size: portrait, pad: false) == 100)
+        #expect(PageWidth.effective(70, size: landscape, pad: false) == 70)
+        #expect(PageWidth.effective(70, size: portrait, pad: true) == 70)
+    }
+}
+
 struct ChapterHandoffTests {
     @Test func nextLineSaysWhatComesNext() {
         #expect(ChapterHandoff.nextLine(next: "Ch 41", availability: .downloaded, pages: 64)

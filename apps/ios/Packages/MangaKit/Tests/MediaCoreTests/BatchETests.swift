@@ -174,14 +174,26 @@ struct PlayPressTests {
     }
 
     @Test func decidesWhatPlayDoes() {
-        #expect(PlayPress.decide(.lastSource, remembered: "Seeder") == .playFrom("Seeder"))
-        #expect(PlayPress.decide(.lastSource, remembered: nil) == .ask(note: nil))
-        #expect(PlayPress.decide(.lastSource, remembered: "") == .ask(note: nil))
-        #expect(PlayPress.decide(.ask, remembered: "Seeder") == .ask(note: nil))
-        #expect(PlayPress.decide(.best, remembered: "Seeder") == .playBest)
+        // No Watching from: the last source, else the best match (never a question).
+        #expect(PlayPress.decide(remembered: "Seeder") == .playFrom("Seeder"))
+        #expect(PlayPress.decide(remembered: nil) == .playBest)
+        #expect(PlayPress.decide(remembered: "") == .playBest)
         // The long press always asks.
-        #expect(PlayPress.decide(.lastSource, remembered: "Seeder", secondary: true) == .ask(note: nil))
-        #expect(PlayPress.decide(.best, remembered: nil, secondary: true) == .ask(note: nil))
+        #expect(PlayPress.decide(remembered: "Seeder", secondary: true) == .ask(note: nil))
+        #expect(PlayPress.decide(remembered: nil, secondary: true) == .ask(note: nil))
+    }
+
+    @Test func watchingFromWinsOverTheLastSource() {
+        #expect(PlayPress.decide(remembered: nil, watching: .ownPage) == .playBest)
+        #expect(PlayPress.decide(remembered: "Other", watching: .named("Seeder")) == .playFrom("Seeder"))
+        #expect(PlayPress.decide(remembered: nil, watching: .ownPage, secondary: true) == .ask(note: nil))
+        #expect(PlayPress.decide(remembered: nil, watching: .named(" ")) == .playBest)
+    }
+
+    @Test func aServerSuffixStillBelongsToTheSource() {
+        let streams = ["Seeder", "Seeder · Server 2", "Seeder · P2P", "Seeder Two · Server 1"].map(Self.stream)
+        let own = PlayPress.resolve(streams, source: "Seeder")
+        #expect(own == .play(Array(streams.prefix(3))))
     }
 
     @Test func playsOnlyFromTheRememberedSource() {

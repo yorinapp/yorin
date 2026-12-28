@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
+import eu.kanade.tachiyomi.ui.reader.viewer.PageWidth
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageErrorView
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderProgressIndicator
@@ -57,6 +58,23 @@ class PagerPageHolder(
     init {
         pageColorFilter = viewer.pageColorFilter
         loadJob = scope.launch { loadPageAndProcessStatus() }
+    }
+
+    /** Centres the page in a box of the Page width on wide screens, keeping the full height. */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val metrics = resources.displayMetrics
+        val isWide = PageWidth.isWide(
+            metrics.widthPixels,
+            metrics.heightPixels,
+            resources.configuration.smallestScreenWidthDp,
+        )
+        val side = PageWidth.sidePaddingPx(
+            MeasureSpec.getSize(widthMeasureSpec),
+            viewer.paged.page.pageWidth,
+            isWide,
+        )
+        setPadding(side, paddingTop, side, paddingBottom)
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     /**

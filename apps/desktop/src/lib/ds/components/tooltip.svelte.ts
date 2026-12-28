@@ -1,7 +1,12 @@
 import type { Action } from 'svelte/action';
 
 /** One shared tooltip, shown after a short hover or on keyboard focus. Rendered by `TooltipHost`. */
-export type TooltipSpec = { text: string; shortcut?: string; side?: 'top' | 'bottom' | 'right' };
+export type TooltipSpec = {
+  text: string;
+  shortcut?: string;
+  side?: 'top' | 'bottom' | 'right';
+  tone?: 'dark';
+};
 
 class TooltipState {
   spec = $state<TooltipSpec | null>(null);

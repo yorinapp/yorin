@@ -4,10 +4,14 @@ import io.kotest.matchers.shouldBe
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import kotlinx.serialization.json.longOrNull
 import mihon.feature.media.core.MediaStream
 import mihon.feature.media.runtime.MediaSourceInfo
 import org.junit.jupiter.api.Test
@@ -167,6 +171,50 @@ class MediaSyncTest {
             val kept = case["kept"]!!.jsonObject.mapValues { it.value.jsonPrimitive.content }
             val byOldUrl = remap.updates.associate { row -> stored.first { it.id == row.id }.url to row.url }
             (name to byOldUrl) shouldBe (name to kept)
+        }
+    }
+
+    /** `contracts/fixtures/episode-remap` (iOS `MediaMoveTests` and desktop `tests/episode_remap.rs`). */
+    @Test
+    fun `every episode remap fixture case`() {
+        val fixture = generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
+            .map { File(it, "contracts/fixtures/episode-remap/cases.json") }
+            .first { it.isFile }
+            .let { Json.parseToJsonElement(it.readText()).jsonObject }
+        val cases = fixture["cases"]!!.jsonArray
+        (cases.size >= 10) shouldBe true
+        cases.forEach { element ->
+            val case = element.jsonObject
+            val name = case["name"]!!.jsonPrimitive.content
+            val stored = case["stored"]!!.jsonArray.map {
+                val row = it.jsonObject
+                val id = row["id"]!!.jsonPrimitive.long
+                MediaEpisode.create("/a/$id", "Old").copy(
+                    id = id,
+                    mediaId = 9,
+                    episodeNumber = row["number"]!!.jsonPrimitive.double,
+                    seasonNumber = row["season"]!!.jsonPrimitive.double,
+                    seen = row["seen"]!!.jsonPrimitive.boolean,
+                    positionMs = row["positionMs"]!!.jsonPrimitive.long,
+                )
+            }
+            val incoming = case["incoming"]!!.jsonArray.map {
+                val episode = it.jsonObject
+                RemoteEpisode(
+                    id = episode["url"]!!.jsonPrimitive.content,
+                    number = episode["number"]!!.jsonPrimitive.double,
+                    title = "New",
+                    url = episode["url"]!!.jsonPrimitive.content,
+                    thumbnail = null,
+                    raw = JsonObject(mapOf("season" to JsonPrimitive(episode["season"]!!.jsonPrimitive.double))),
+                )
+            }
+            val remap = MediaSync.remap(9, stored, incoming, 7)
+            val pairs = incoming.map { episode -> remap.updates.firstOrNull { it.url == episode.url }?.id }
+            val expect = case["pairs"]!!.jsonArray.map { it.jsonPrimitive.longOrNull }
+            (name to pairs) shouldBe (name to expect)
+            val deletes = case["deletes"]!!.jsonArray.map { it.jsonPrimitive.long }
+            (name to remap.deletes) shouldBe (name to deletes)
         }
     }
 

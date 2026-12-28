@@ -9,6 +9,7 @@ struct BrowseScreen: View {
     @Environment(\.palette) private var palette
     @Environment(AppModel.self) private var app
     @Environment(\.navigate) private var navigate
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var customizing = false
     @State private var debugCustomize = false
     @AppStorage(BrowseSourcesKeys.traditionalSegment) private var traditionalSegment = 1
@@ -21,21 +22,20 @@ struct BrowseScreen: View {
 
     var body: some View {
         Group {
-            switch store.style {
-            case .traditional:
-                traditional
+            if AdaptiveLayout.isPadRegular(sizeClass) {
+                // The iPad's three panes: sidebar, sources, the picked source's catalogue.
+                PadBrowse(mode: mode)
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) { optionsMenu }
                     }
-                    .sheet(isPresented: $customizing) {
-                        CustomizeBrowseSheet(mode: mode)
-                    }
-                    .modernBrowseHint()
-            case .modern:
-                modernWithSources
+                    .sheet(isPresented: $customizing) { CustomizeBrowseSheet(mode: mode) }
+            } else {
+                phoneStyles
             }
         }
-        .navigationTitle("Browse")
+        // The iPad's source list has its own heading.
+        .navigationTitle(AdaptiveLayout.isPadRegular(sizeClass) ? "" : "Browse")
+        .navigationBarTitleDisplayMode(AdaptiveLayout.isPadRegular(sizeClass) ? .inline : .automatic)
         .onAppear { store.recordVisit() }
         #if DEBUG
             .sheet(isPresented: $debugCustomize) { CustomizeBrowseSheet(mode: mode, startsLarge: true) }
@@ -45,6 +45,23 @@ struct BrowseScreen: View {
                 debugCustomize = true
             }
         #endif
+    }
+
+    @ViewBuilder
+    private var phoneStyles: some View {
+        switch store.style {
+        case .traditional:
+            traditional
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) { optionsMenu }
+                }
+                .sheet(isPresented: $customizing) {
+                    CustomizeBrowseSheet(mode: mode)
+                }
+                .modernBrowseHint()
+        case .modern:
+            modernWithSources
+        }
     }
 
     private var optionsMenu: some View {

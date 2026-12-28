@@ -320,28 +320,41 @@ pub fn sync_episodes(conn: &mut Connection, media_id: i64, incoming: &[NetworkEp
     Ok(added)
 }
 
-/// "Watching from" (`docs/anilist-search.md`): what each new episode does with the stored rows. `pairs[i]` is the
-/// stored row id the `i`th incoming episode takes over (its progress kept), or `None` for a new row; `deletes` are
-/// the rows the new source doesn't have. Rows pair by episode number; when the numbers hardly overlap (a source that
-/// counts on from the previous season), in watching order.
+/// "Watching from" (`docs/anilist-search.md`, `contracts/fixtures/episode-remap`): what each new episode does with
+/// the stored rows. `pairs[i]` is the stored row id the `i`th incoming episode takes over (its progress kept), or
+/// `None` for a new row; `deletes` are the rows the new source doesn't have. Rows pair by episode number (and season,
+/// when both have one); in watching order when the numbers hardly overlap (a source that counts on from the previous
+/// season) or one side counts from 0 and the other from 1.
 pub fn remap_episodes(stored: &[EpisodeRow], incoming: &[NetworkEpisode]) -> (Vec<Option<i64>>, Vec<i64>) {
-    let numbers: Vec<f64> = stored.iter().map(|e| e.number).collect();
-    let overlap = incoming.iter().filter(|e| numbers.contains(&e.number)).count();
-    let by_order = overlap * 2 < stored.len().min(incoming.len());
+    // A season below 0 is none: such a row matches by number alone.
+    let same_season = |a: f64, b: f64| a < 0.0 || b < 0.0 || a == b;
+    let matches = |s: &EpisodeRow, e: &NetworkEpisode| s.number == e.number && same_season(s.season, e.season);
+    let by_key = |a: &(f64, f64), b: &(f64, f64)| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal);
+    let overlap = incoming.iter().filter(|e| stored.iter().any(|s| matches(s, e))).count();
+    let mut mine: Vec<&EpisodeRow> = stored.iter().collect();
+    mine.sort_by(|a, b| by_key(&(a.season, a.number), &(b.season, b.number)));
+    let mut order: Vec<usize> = (0..incoming.len()).collect();
+    order.sort_by(|&a, &b| {
+        by_key(
+            &(incoming[a].season, incoming[a].number),
+            &(incoming[b].season, incoming[b].number),
+        )
+    });
+    // One side counts from 0, the other from 1 (in every season): the same episodes, one number apart. Any other
+    // shift is a different window of episodes and pairs by number.
+    let shifted = mine.len() == order.len() && mine.len() >= 2 && {
+        let offset = incoming[order[0]].number - mine[0].number;
+        (offset == 1.0 || offset == -1.0)
+            && (0..mine.len()).all(|k| {
+                let (s, e) = (mine[k], &incoming[order[k]]);
+                let starts = k == 0 || s.season != mine[k - 1].season || e.season != incoming[order[k - 1]].season;
+                let lower = if offset > 0.0 { s.number } else { e.number };
+                same_season(s.season, e.season) && e.number - s.number == offset && (!starts || lower == 0.0)
+            })
+    };
+    let by_order = shifted || overlap * 2 < stored.len().min(incoming.len());
     let mut used: Vec<i64> = vec![];
     let pairs: Vec<Option<i64>> = if by_order {
-        let mut mine: Vec<&EpisodeRow> = stored.iter().collect();
-        mine.sort_by(|a, b| {
-            (a.season, a.number)
-                .partial_cmp(&(b.season, b.number))
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
-        let mut order: Vec<usize> = (0..incoming.len()).collect();
-        order.sort_by(|&a, &b| {
-            (incoming[a].season, incoming[a].number)
-                .partial_cmp(&(incoming[b].season, incoming[b].number))
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
         let mut pairs = vec![None; incoming.len()];
         for (rank, index) in order.into_iter().enumerate() {
             if let Some(own) = mine.get(rank) {
@@ -354,10 +367,17 @@ pub fn remap_episodes(stored: &[EpisodeRow], incoming: &[NetworkEpisode]) -> (Ve
         incoming
             .iter()
             .map(|e| {
-                let best = stored
+                // The most progress (seen, then position); on a tie the earlier row.
+                let mut best: Option<&EpisodeRow> = None;
+                for s in stored
                     .iter()
-                    .filter(|s| s.number == e.number && !used.contains(&(s.id as i64)))
-                    .max_by(|a, b| (a.seen, a.position_ms as i64).cmp(&(b.seen, b.position_ms as i64)))?;
+                    .filter(|s| matches(s, e) && !used.contains(&(s.id as i64)))
+                {
+                    if best.is_none_or(|b| (s.seen, s.position_ms) > (b.seen, b.position_ms)) {
+                        best = Some(s);
+                    }
+                }
+                let best = best?;
                 used.push(best.id as i64);
                 Some(best.id as i64)
             })

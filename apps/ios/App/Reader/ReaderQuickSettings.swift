@@ -16,6 +16,7 @@ struct ReaderQuickSettings: View {
     @Environment(AppModel.self) private var app
     @Environment(AppPreferences.self) private var preferences
     @Environment(\.palette) private var palette
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var tab = Tab.reading
     @State private var drag: CGFloat = 0
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
@@ -185,6 +186,9 @@ struct ReaderQuickSettings: View {
             if !mode.isWebtoon {
                 pageLayoutRow
             }
+            if ReaderPanelLayout.isPad || verticalSizeClass == .compact {
+                pageWidthRow
+            }
             HStack(spacing: 8) {
                 if OrientationLock.isSupported {
                     QuickRotationChip(model: model)
@@ -193,6 +197,21 @@ struct ReaderQuickSettings: View {
                 Spacer(minLength: 0)
             }
             QuickAutoScrollRow(model: model, autoScroll: autoScroll, close: close)
+        }
+    }
+
+    /// The page width on wide screens, for the long strip and the paged viewers.
+    private var pageWidthRow: some View {
+        @Bindable var settings = settings
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Page width")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white.opacity(0.65))
+            Picker("Page width", selection: $settings.pageWidth) {
+                ForEach(PageWidth.choices, id: \.self) { Text(PageWidth.title($0)).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("quick-page-width")
         }
     }
 

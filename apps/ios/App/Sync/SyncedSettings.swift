@@ -53,6 +53,7 @@ enum SyncedSettings {
             "pref_image_scale_type_key", "pref_zoom_start_key", "pref_double_tap_anim_speed", "recents_view_type",
             LibraryInsightsSettings.Keys.stalledDays, HabitSettings.Keys.dailyGoal,
             ReaderSettings.Keys.webtoonPageGap, ReaderSettings.Keys.webtoonWideSidePadding,
+            ReaderSettings.Keys.pageWidth,
         ] {
             kinds[key] = .int
         }
@@ -220,6 +221,7 @@ extension ReaderSettings {
         take(\.shiftDoublePages)
         take(\.webtoonPageGap)
         take(\.webtoonWideSidePadding)
+        take(\.pageWidth)
         take(\.sidePanel)
         take(\.enhancePages)
     }

@@ -9,6 +9,7 @@ import mihon.feature.media.anilist.AniListAnimeProvider
 import mihon.feature.media.aniyomi.AniyomiSourceHost
 import mihon.feature.media.cloudstream.CloudStreamAddonTypes
 import mihon.feature.media.cloudstream.CloudStreamAnimeMatch
+import mihon.feature.media.core.StreamRanker
 import mihon.feature.media.discover.AniListCatalogClient
 import mihon.feature.media.discover.AnimeLookup
 import mihon.feature.media.discover.CatalogMatch
@@ -137,6 +138,69 @@ class MediaSourceSwitcher(
     private suspend fun animeExtensions(): List<InstalledAddon> = providers.stremio.enabledAddons()
         .filter { !it.unavailable && addonTypes.modes(it.key)?.anime == true }
         .filter { StremioSelection.searchCatalogs(listOf(it)).isNotEmpty() }
+
+    /** The name of the one source "Watching from" names for [media] (its own source or CloudStream extension), else null. */
+    suspend fun watchingFromName(media: Media): String? {
+        val current = current(media) ?: return null
+        WatchChoice.addonKey(current)?.let { addonKey ->
+            return providers.stremio.enabledAddons().firstOrNull { it.key == addonKey }?.name
+        }
+        return WatchChoice.sourceId(current)?.let { id -> runCatching { providers.require(id).name }.getOrNull() }
+    }
+
+    /** What a source has for one episode, found without moving the title (Watch from sheet). */
+    sealed interface Probe {
+        data class Has(val streams: Int, val quality: String?) : Probe
+
+        data object Missing : Probe
+    }
+
+    /**
+     * Whether [key]'s source has episode [number] of [media] and how many streams it lists; null when it can't be
+     * told (an add-on, an unmatched title, a failing source). The title is matched as [switch] does, but nothing
+     * is stored or moved.
+     */
+    suspend fun probe(media: Media, key: String, number: Double): Probe? {
+        val target = WatchChoice.sourceId(key) ?: return null
+        return try {
+            withTimeoutOrNull(PROBE_TIMEOUT_MS) {
+                val ids = externalIds(media)
+                val anilist = ids["anilist"]?.toLongOrNull()
+                val stored = anilist?.let { matcher.storedOn(it.toInt(), target) }?.url
+                val url = when {
+                    target == media.sourceId -> media.url
+                    stored != null -> stored
+                    else -> {
+                        val lookup = AnimeLookup.resolve(
+                            anilistId = anilist,
+                            titles = listOf(media.title),
+                            byId = catalog::media,
+                            search = { catalog.search(it, adult = false) },
+                        )
+                        val identity = (lookup as? AnimeLookup.Found)?.media ?: return@withTimeoutOrNull null
+                        matcher.matchOn(identity, target)?.url ?: return@withTimeoutOrNull Probe.Missing
+                    }
+                }
+                val provider = providers.require(target)
+                val category = preferences.preferredCategory(key(media.sourceId, media.url)).get()
+                val options = MediaOptions(category = category.ifBlank { null })
+                val episode = provider.episodesOf(url, options)
+                    .firstOrNull { it.number == number }
+                    ?: return@withTimeoutOrNull Probe.Missing
+                val streams = provider.offer(episode.url, options).streams
+                if (streams.isEmpty()) {
+                    Probe.Missing
+                } else {
+                    val best = streams.mapNotNull { it.quality }.maxByOrNull { StreamRanker.qualityHeight(it) ?: 0 }
+                    Probe.Has(streams.size, best)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     /** The current choice; null for an AniList-backed title that lists every source and add-on. */
     fun current(media: Media): String? = when (media.sourceId) {
@@ -279,6 +343,7 @@ class MediaSourceSwitcher(
 
     companion object {
         private const val EXTENSION_SEARCH_TIMEOUT_MS = 25_000L
+        private const val PROBE_TIMEOUT_MS = 20_000L
 
         fun key(sourceId: Long, url: String) = "$sourceId|$url"
     }

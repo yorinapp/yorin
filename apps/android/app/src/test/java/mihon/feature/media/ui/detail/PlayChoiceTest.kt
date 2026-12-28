@@ -105,4 +105,45 @@ class PlayChoiceTest {
         PlayPress.resolve(listOf(other, torrent), "Seeder") shouldBe PlayPress.Resolved.Play(torrent)
         StreamPicker.continueWith(listOf(torrent, web, other), "Seeder", null) shouldBe web
     }
+
+    @Test
+    fun `a chosen Watching from source plays whatever the setting says, except on long press`() {
+        PlayButton.entries.forEach {
+            PlayPress.decide(it, null, watchingFrom = "Example Source") shouldBe
+                PlayPress.Action.PlayFrom("Example Source")
+            PlayPress.decide(it, "Seeder", longPress = true, watchingFrom = "Example Source") shouldBe
+                PlayPress.Action.Ask()
+        }
+        PlayPress.decide(PlayButton.LAST_SOURCE, null, watchingFrom = null) shouldBe PlayPress.Action.Ask()
+        PlayPress.decide(PlayButton.ASK, "Seeder", watchingFrom = " ") shouldBe PlayPress.Action.Ask()
+        PlayPress.decide(PlayButton.BEST, "Seeder", watchingFrom = null) shouldBe PlayPress.Action.PlayBest
+    }
+
+    @Test
+    fun `press follows the long press, Watching from, the remembered source, then the best match`() {
+        PlayPress.press("Seeder", longPress = true, watchingFrom = "Example Source") shouldBe PlayPress.Action.Ask()
+        PlayPress.press("Seeder", watchingFrom = "Example Source") shouldBe PlayPress.Action.PlayFrom("Example Source")
+        PlayPress.press("Seeder", watchingFrom = " ") shouldBe PlayPress.Action.PlayFrom("Seeder")
+        PlayPress.press("Seeder") shouldBe PlayPress.Action.PlayFrom("Seeder")
+        PlayPress.press(null) shouldBe PlayPress.Action.PlayBest
+        PlayPress.press("") shouldBe PlayPress.Action.PlayBest
+    }
+
+    @Test
+    fun `a source's servers all match the source, whatever their labels say`() {
+        val hd = stream("https://s/hd.m3u8", "Server A · 1080p", "1080p").copy(origin = "Example Source")
+        val sd = stream("https://s/sd.m3u8", "Server B", "480p").copy(origin = "Example Source")
+        val other = stream("https://castle/a.m3u8", "Castle", "2160p")
+        StreamGroups.fromSource(hd, "Example Source") shouldBe true
+        StreamGroups.fromSource(sd, "Example Source") shouldBe true
+        StreamGroups.fromSource(other, "Example Source") shouldBe false
+        StreamPicker.continueWith(listOf(other, sd, hd), "Example Source", null) shouldBe hd
+        PlayPress.resolve(listOf(other), "Example Source") shouldBe
+            PlayPress.Resolved.Ask(PlayPress.Note.Missing("Example Source"))
+    }
+
+    @Test
+    fun `an add-on's streams match by its name`() {
+        StreamGroups.fromSource(stream("https://a/1.mp4", "Example Addon"), "Example Addon") shouldBe true
+    }
 }

@@ -92,6 +92,12 @@ export const areas: Area[] = [
         on: all,
       },
       {
+        id: 'ipad-layout',
+        name: 'Made for iPad',
+        text: 'A sidebar with a Mode switch, keyboard shortcuts, a denser library and side-by-side title pages.',
+        on: { ios: Y, android: N, desktop: N },
+      },
+      {
         id: 'library-display',
         name: 'Library layouts',
         text: 'Grids, list, items per row and badges, set apart for manga, anime and movies.',
@@ -182,6 +188,12 @@ export const areas: Area[] = [
         name: 'Paged and webtoon modes',
         text: 'Left to right, right to left, vertical or long strip, with the fit you like.',
         on: all,
+      },
+      {
+        id: 'page-width',
+        name: 'Page width',
+        text: 'On tablets and in landscape, set how wide the page is, from full down to 50%.',
+        on: { ios: Y, android: Y, desktop: N },
       },
       {
         id: 'spreads',
@@ -336,6 +348,12 @@ export const areas: Area[] = [
         name: 'Continue watching',
         text: 'Your shows and movies, what’s next and new episodes.',
         on: all,
+      },
+      {
+        id: 'simple-play',
+        name: 'Simpler Play',
+        text: 'Play uses the source you picked, and falls back to another one if it fails.',
+        on: mobile,
       },
       {
         id: 'media-extensions',

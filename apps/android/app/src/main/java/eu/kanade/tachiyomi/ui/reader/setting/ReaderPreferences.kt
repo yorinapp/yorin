@@ -7,6 +7,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.tachiyomi.ui.reader.capture.ShotLayout
+import eu.kanade.tachiyomi.ui.reader.viewer.PageWidth
 import eu.kanade.tachiyomi.ui.reader.viewer.webgpu.WebGpuShader
 import eu.kanade.tachiyomi.ui.reader.viewer.webgpu.WebGpuShaders
 import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.StripLayout
@@ -181,6 +182,15 @@ class ReaderPreferences(
     val webtoonWideSidePadding: Preference<Int> = preferenceStore.getInt(
         "webtoon_wide_side_padding",
         StripLayout.SAME_AS_SIDE_PADDING,
+    )
+
+    /**
+     * The page width on wide screens in percent, see [PageWidth]. Until set it follows the old
+     * [webtoonWideSidePadding], which stays readable for backups.
+     */
+    val readerPageWidth: Preference<Int> = preferenceStore.getInt(
+        "reader_page_width",
+        PageWidth.fromWideSidePadding(webtoonWideSidePadding.get()),
     )
 
     val webtoonPageGap: Preference<Int> = preferenceStore.getInt("webtoon_page_gap", 0)

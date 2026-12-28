@@ -7,6 +7,7 @@ const api = vi.hoisted(() => ({
   episodes: vi.fn(() => Promise.resolve([])),
   endSession: vi.fn(() => Promise.resolve()),
   reportProgress: vi.fn(() => Promise.resolve()),
+  rememberStream: vi.fn(() => Promise.resolve()),
   // The Sources panel's live lookup after Play (batch A): nothing more arrives here.
   streamsLive: vi.fn(() => Promise.resolve()),
 }));
@@ -167,5 +168,47 @@ describe('the next episode (P2P rule 1)', () => {
     live({ providers: [], streams: [opt('comet-web', 'addon:Comet', false)], complete: true, pending: [] });
     await pb.playEpisode(2);
     expect(api.play).toHaveBeenLastCalledWith(2, null, null, undefined, expect.anything());
+  });
+});
+
+describe('switching sources', () => {
+  it('Try the next source during a slow switch replaces it, and the late answer is ended, not opened', async () => {
+    const { pb, opened } = setup();
+    const first = session(1);
+    const alt = (id: string) => ({ ...first.stream, id, providerName: id, rank: 1 });
+    api.play.mockImplementationOnce(() => Promise.resolve({ ...first, alternatives: [alt('a'), alt('b')] }));
+    await pb.start({ episodeId: 1 });
+    const slow = deferred<PlaybackSession>();
+    api.play.mockImplementationOnce(() => slow.promise);
+    expect(pb.tryNext()).toBe(true);
+    await flush();
+    expect(pb.switching).toBe(true);
+    api.play.mockImplementationOnce(() => Promise.resolve({ ...session(1), sessionId: 's9' }));
+    expect(pb.tryNext()).toBe(true);
+    await flush();
+    slow.resolve({ ...session(1), sessionId: 's8' });
+    await flush();
+    expect(pb.switching).toBe(false);
+    expect(opened).toEqual(['s1', 's9']);
+    expect(api.endSession).toHaveBeenCalledWith('s8');
+  });
+
+  it('a stream that fails while its switch is still opening fails over once the switch is done', async () => {
+    const { pb } = setup();
+    const first = session(1);
+    const alt = (id: string) => ({ ...first.stream, id, providerName: id, rank: 1 });
+    api.play.mockImplementationOnce(() => Promise.resolve({ ...first, alternatives: [alt('a'), alt('b')] }));
+    await pb.start({ episodeId: 1 });
+    const alts = [alt('a'), alt('b')];
+    api.play.mockImplementation(() =>
+      Promise.resolve({ ...session(1), sessionId: 's2', alternatives: alts }),
+    );
+    vi.spyOn(pb.model, 'open').mockImplementationOnce(async () => {
+      pb.model.phase = 'error';
+    });
+    expect(pb.tryNext()).toBe(true);
+    await flush();
+    expect(api.play).toHaveBeenCalledTimes(3);
+    expect(api.play.mock.calls[2]?.[1]).toBe('b');
   });
 });

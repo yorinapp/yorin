@@ -64,3 +64,18 @@ export function episodeRuntime(e: Pick<Episode, 'seen' | 'positionMs' | 'duratio
   if (episodeProgress(e) !== null) return formatLeft(e.durationMs - e.positionMs);
   return formatRuntime(Math.max(1, Math.round(e.durationMs / 60_000)));
 }
+
+/** The line over the list: "3 episodes · 1 left" (unwatched), or "· all watched". */
+export function episodeSummary(list: Pick<Episode, 'seen'>[]): string {
+  const left = list.filter((e) => !e.seen).length;
+  const count = `${list.length} episode${list.length === 1 ? '' : 's'}`;
+  return `${count} · ${left === 0 ? 'all watched' : `${left} left`}`;
+}
+
+/** "Watched" or "New" (unstarted); null for a partly watched one, whose runtime already says what is left. */
+export function episodeStatus(
+  e: Pick<Episode, 'seen' | 'positionMs' | 'durationMs'>,
+): 'Watched' | 'New' | null {
+  if (e.seen) return 'Watched';
+  return e.positionMs > 0 ? null : 'New';
+}

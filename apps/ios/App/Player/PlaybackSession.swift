@@ -79,6 +79,19 @@ struct PlaybackCallbacks {
     /// `lockedSource` couldn't play the episode: the player closes itself, and the presenter opens Where to watch
     /// ("Seeder couldn't play it").
     var onSourceFailed: (@MainActor (PlayerEpisode, String) -> Void)?
+    /// "Change" on the failover line: the presenter opens the source sheet for this episode.
+    var onChangeSource: (@MainActor (PlayerEpisode) -> Void)?
+}
+
+/// "Seeder couldn't play E5 · Playing from Castle instead".
+struct SourceFailover: Equatable {
+    let failed: String
+    let playing: String
+    let episode: String
+
+    var line: String {
+        "\(failed) couldn't play \(episode) · Playing from \(playing) instead"
+    }
 }
 
 /// The playback events trackers scrobble.
@@ -144,6 +157,9 @@ struct PlaybackSession {
     /// "Continue with last source": until something plays, only this source's streams are tried (failover never
     /// moves to another source); when none of them starts, the player closes and `onSourceFailed` is told.
     var lockedSource: String?
+    /// The source "Watching from" names, while its page plays its own streams (no lock to hold): when none of them
+    /// plays, the player closes and the presenter opens the sheet.
+    var watchingName: String?
 
     /// Movies (and anime films) have no episode list, episode label, previous / next or up-next in the player.
     var showsEpisodes: Bool {

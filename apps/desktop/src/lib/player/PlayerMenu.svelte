@@ -19,6 +19,7 @@
   import Check from '@lucide/svelte/icons/check';
   import { fly } from 'svelte/transition';
   import { keys } from '$lib/keys/scopes.svelte';
+  import { reducedMotion } from './chrome';
 
   /**
    * A small glass menu that opens above a button of the player's control bar (playback speed, sound output), in the
@@ -31,6 +32,7 @@
     onpick,
     note,
     wide = false,
+    end = false,
   }: {
     open?: boolean;
     title: string;
@@ -40,6 +42,8 @@
     note?: string | null;
     /** Long labels (output names): the menu grows to fit them and wraps rather than cutting them off. */
     wide?: boolean;
+    /** Opens toward the left from a button at the right edge of the bar. */
+    end?: boolean;
   } = $props();
 
   $effect(() => {
@@ -58,7 +62,14 @@
 
 {#if open}
   <button class="away" aria-label="Close menu" tabindex="-1" onclick={() => (open = false)}></button>
-  <div class="menu" class:wide role="menu" aria-label={title} transition:fly={{ y: 8, duration: 160 }}>
+  <div
+    class="menu"
+    class:wide
+    class:end
+    role="menu"
+    aria-label={title}
+    transition:fly={{ y: 8, duration: reducedMotion() ? 0 : 160 }}
+  >
     <h3>{title}</h3>
     {#each items as item (item.key)}
       <button
@@ -106,6 +117,10 @@
     border: 1px solid rgb(255 255 255 / 0.12);
     box-shadow: 0 18px 50px rgb(0 0 0 / 0.5);
     color: #fff;
+  }
+  .menu.end {
+    left: auto;
+    right: -4px;
   }
   .menu.wide {
     width: max-content;

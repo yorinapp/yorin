@@ -88,7 +88,7 @@ struct MangaHeader: View {
     }
 
     /// The bar's buttons in the layout's style; two by two at accessibility text sizes so their captions fit.
-    private var actions: some View {
+    var actions: some View {
         TitleActionBar(layout: titleLayout.value, available: available) { action in
             switch action {
             case .library: AnyView(favoriteButton)

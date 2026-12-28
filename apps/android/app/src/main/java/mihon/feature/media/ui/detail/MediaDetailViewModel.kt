@@ -670,6 +670,25 @@ class MediaDetailViewModel(
         return switched
     }
 
+    /** What [choice]'s source has for [row] (Watch from sheet); null when that can't be told. */
+    suspend fun probeSource(choice: WatchChoice, row: EpisodeRow) = runCatching {
+        switcher.probe(store(null), choice.key, row.number)
+    }.getOrNull()
+
+    /**
+     * After a tap on a source moved the title: starts [number]'s best stream there, from that source only. The move
+     * has stored the source's episodes before it returns, so they are read after it; when the source lacks [number],
+     * Where to watch opens with "<source> doesn't have this episode" instead of playing another episode.
+     */
+    suspend fun playMoved(context: Context, moved: Media, number: Double, source: String) {
+        val episode = episodeRepository.getByMediaId(moved.id).firstOrNull { it.episodeNumber.toDouble() == number }
+        if (episode == null) {
+            launcher.askWhereToWatch(moved, null, PlayPress.Note.Missing(source))
+            return
+        }
+        launcher.play(context, moved, episode.id, onlySource = source)
+    }
+
     /** Moves the title to the entry the user chose in a source's search ("Not right?" or a fallback). */
     suspend fun switchToChosen(choice: EntryChoice, url: String): Media {
         switcher.forgetNote(sourceId, this.url)
@@ -857,7 +876,10 @@ class MediaDetailViewModel(
         return row
     }
 
-    /** The add-on, source or server playback last started from: "Continue with …" and Play. Empty until one did. */
+    /** The source the title last played from: "Continue with …", Play, and the chip's "Best match". Empty until one did. */
+    val playedFrom: StateFlow<String> = preferences.playedFrom(key).changes()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), preferences.playedFrom(key).get())
+
     val playSource: StateFlow<String> = preferences.playSource(key).changes()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), preferences.playSource(key).get())
 

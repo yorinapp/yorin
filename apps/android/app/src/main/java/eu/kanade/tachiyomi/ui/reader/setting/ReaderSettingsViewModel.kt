@@ -7,6 +7,7 @@ import eu.kanade.domain.manga.model.readingMode
 import eu.kanade.tachiyomi.ui.reader.ReaderViewModel
 import eu.kanade.tachiyomi.ui.reader.viewer.LongStripSettings
 import eu.kanade.tachiyomi.ui.reader.viewer.NavigationSettings
+import eu.kanade.tachiyomi.ui.reader.viewer.PageWidth
 import eu.kanade.tachiyomi.ui.reader.viewer.PagedSettings
 import eu.kanade.tachiyomi.ui.reader.viewer.ViewerNavigation
 import eu.kanade.tachiyomi.ui.reader.viewer.navigation.LNavigation
@@ -122,6 +123,7 @@ class ReaderSettingsViewModel(
         preferences.zoomStart,
         preferences.cropBorders,
         preferences.landscapeZoom,
+        preferences.readerPageWidth,
         preferences.navigateToPan,
         preferences.navigationModePager,
         preferences.pagerNavInverted,
@@ -132,6 +134,7 @@ class ReaderSettingsViewModel(
                 zoomStart = ReaderPreferences.ZoomStartType.fromValue(zoomStart.get()),
                 cropBorders = cropBorders.get(),
                 landscapeZoom = landscapeZoom.get(),
+                pageWidth = readerPageWidth.get(),
             ),
             navigateToPan = navigateToPan.get(),
             navigation = NavigationSettings(
@@ -176,7 +179,7 @@ class ReaderSettingsViewModel(
      */
     val simpleLongStrip = settings(
         preferences.webtoonSidePadding,
-        preferences.webtoonWideSidePadding,
+        preferences.readerPageWidth,
         preferences.webtoonPageGap,
         preferences.dualPageSplitWebtoon,
         preferences.dualPageInvertWebtoon,
@@ -189,7 +192,7 @@ class ReaderSettingsViewModel(
         SimpleLongStripSettings(
             page = SimpleLongStripSettings.Page(
                 sidePadding = webtoonSidePadding.get(),
-                wideSidePadding = webtoonWideSidePadding.get(),
+                wideSidePadding = PageWidth.sidePaddingPercent(readerPageWidth.get()),
                 pageGap = webtoonPageGap.get(),
                 dualPageSplit = dualPageSplitWebtoon.get(),
                 dualPageInvert = dualPageInvertWebtoon.get(),

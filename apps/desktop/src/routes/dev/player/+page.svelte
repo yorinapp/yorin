@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
+  import type { PanelTab } from '$lib/player/chrome';
   import PlayerView from '$lib/player/PlayerView.svelte';
   import { HlsJsEngine, MpvEngine, mpvSupport } from '$lib/player/engines';
   import { PlayerModel, type Engine } from '$lib/player/model.svelte';
@@ -53,7 +54,7 @@
   const model = new PlayerModel();
   let videoEl = $state<HTMLVideoElement>();
   let menuOpen = $state(false);
-  let tracksOpen = $state(false);
+  let panel = $state<PanelTab | null>(null);
   let statsOpen = $state(false);
   let note = $state('');
   let srcKey = $state(page.url.searchParams.get('src') ?? 'hls');
@@ -130,7 +131,7 @@
     if (q.get('audio')) await model.setAudio(Number(q.get('audio')));
     if (q.get('sub')) await model.setSubtitle(Number(q.get('sub')));
     if (q.get('stats')) statsOpen = true;
-    if (q.get('panel') === 'tracks') tracksOpen = true;
+    if (q.get('panel') === 'tracks') panel = 'tracks';
     if (q.get('pause')) await model.togglePause();
     await sleep(1200);
     // Show the chrome as a pointer move would, so the shot has the controls.
@@ -153,14 +154,7 @@
 
 <svelte:head><title>Player · Yorin</title></svelte:head>
 
-<PlayerView
-  {model}
-  title={source.label}
-  subtitle={source.subtitle}
-  onclose={close}
-  bind:tracksOpen
-  bind:statsOpen
->
+<PlayerView {model} title={source.label} subtitle={source.subtitle} onclose={close} bind:panel bind:statsOpen>
   {#snippet video()}
     <video
       bind:this={videoEl}

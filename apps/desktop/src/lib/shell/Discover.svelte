@@ -212,7 +212,7 @@
 
   {#if because.length}
     <Shelf title="Because you liked {because[0]?.because}" subtitle="From what you track">
-      {#each because as item (item.title)}<DiscoverPoster {item} width={150} />{/each}
+      {#each because as item, i (item.title + i)}<DiscoverPoster {item} width={150} />{/each}
     </Shelf>
   {/if}
 
@@ -249,7 +249,7 @@
         {/each}
       </div>
       <div class="timeline">
-        {#each dayItems as it (it.at + it.item.title)}
+        {#each dayItems as it, i (it.at + it.item.title + i)}
           <div class="slotwrap">
             <button type="button" class="slot" onclick={() => openDiscover(it.item)}>
               <span class="tm tabular">{time(it.at)}</span>

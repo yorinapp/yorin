@@ -193,6 +193,8 @@ struct PagedViewer: UIViewControllerRepresentable {
     let spreads: [ReaderSpread]
     /// J2K's "invert double pages".
     var invertSpreads = false
+    /// The page width in percent of the screen (`PageWidth`); 100 is the full screen.
+    var pageWidth = PageWidth.full
     /// Off while the page slider is dragged, so pages follow the finger without sliding.
     var animated = true
     /// Told which scroll view moves the pages, for taps that only stop a swipe.
@@ -226,6 +228,7 @@ struct PagedViewer: UIViewControllerRepresentable {
         var parent: PagedViewer
         var spreads: [ReaderSpread] = []
         var inverted = false
+        var pageWidth = PageWidth.full
 
         /// While a swipe is turning the page: the page controller must not be handed pages then,
         /// or the swipe snaps back or lands elsewhere.
@@ -268,6 +271,12 @@ struct PagedViewer: UIViewControllerRepresentable {
                 Task { @MainActor in parent.position = spread.last }
             }
             let shown = (controller.viewControllers?.first as? PageHost)?.ids
+            if parent.pageWidth != pageWidth {
+                // The page box changed: the pages are built again at the new width.
+                pageWidth = parent.pageWidth
+                controller.setViewControllers([host(at: index)], direction: .forward, animated: false)
+                return
+            }
             guard shown != spread.ids else { return }
             let previous = shown.flatMap(\.first).flatMap { SpreadLayout.index(of: $0, in: spreads) }
             let mode = parent.mode
@@ -298,6 +307,7 @@ struct PagedViewer: UIViewControllerRepresentable {
                 content = AnyView(
                     SpreadPageView(pages: pages, model: model)
                         .pageLongPress { model.pressedPage = second }
+                        .pageWidthBox(parent.pageWidth)
                 )
             } else {
                 content = switch items.first {
@@ -305,6 +315,7 @@ struct PagedViewer: UIViewControllerRepresentable {
                     AnyView(
                         ReaderPageView(page: page, model: model) { model.retry(page) }
                             .pageLongPress { model.pressedPage = page }
+                            .pageWidthBox(parent.pageWidth)
                     )
                 case let .transition(from, to)?:
                     AnyView(TransitionView(model: model, from: from, to: to))
@@ -429,6 +440,23 @@ struct FinishedMark: View {
                 .font(.title2)
                 .scaleEffect(celebrating || reduceMotion ? 1 : 0.4)
                 .opacity(celebrating || reduceMotion ? 1 : 0)
+        }
+    }
+}
+
+extension View {
+    /// Fits the page into a box `percent` of the screen wide, centred, at the full height; the
+    /// page keeps its aspect ratio inside it. At 100 the page is left as it is.
+    @ViewBuilder
+    func pageWidthBox(_ percent: Int) -> some View {
+        if percent >= PageWidth.full {
+            self
+        } else {
+            GeometryReader { geometry in
+                self
+                    .frame(width: PageWidth.boxWidth(screenWidth: geometry.size.width, percent: percent))
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+            }
         }
     }
 }

@@ -128,6 +128,11 @@ data class MediaStream(
     val plugin: Boolean = false,
     /** Set on a stream resolved when it plays; in a [StreamOffer] its [url] is a `yorin-pending:` placeholder. */
     val pending: PendingRef? = null,
+    /**
+     * The title's own source that listed the stream (its name). A source's labels name its servers, not the source,
+     * so Play from a chosen "Watching from" source matches this ([StreamProvider.fromSource]).
+     */
+    val origin: String? = null,
 )
 
 /** A stream's file name, size and OpenSubtitles hash, when its source knows them. */

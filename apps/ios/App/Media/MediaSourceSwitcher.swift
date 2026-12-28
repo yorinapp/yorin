@@ -304,57 +304,52 @@ enum MediaSourceSwitcher {
     }
 }
 
-/// "Watching from: TestMedia ⌄" above Play.
-struct WatchingFromMenu: View {
+/// The left half of the title page's bottom dock: a chip with the source's icon, "Watching from · Sub" over the
+/// source's name (or "Best match" with a sparkle while no source is named) and a chevron. Tapping it opens the
+/// "Watch E5 from" sheet, where the source and Sub or Dub are changed.
+struct WatchingDock: View {
     let choices: [WatchChoice]
     let current: String?
+    /// "Sub" or "Dub" when the title has both, else nil.
+    let audio: String?
     let switching: Bool
-    let onPick: (WatchChoice) -> Void
+    let open: () -> Void
+
+    /// Bumped once the icons are warmed, so the chip is built again with them.
+    @State private var warmed = 0
+
+    private var choice: WatchChoice? {
+        choices.first { $0.key == current && $0.key != WatchChoice.addons }
+    }
 
     private var name: String {
-        MediaSourceSwitcher.name(of: current, in: choices)
+        choice?.name ?? "Best match"
     }
 
-    private var kind: WatchSourceKind? {
-        MediaSourceSwitcher.kind(of: current, in: choices)
+    private var caption: String {
+        ["Watching from", audio].compactMap(\.self).joined(separator: " · ")
     }
-
-    private var iconURL: String? {
-        choices.first { $0.key == current }?.iconURL
-    }
-
-    /// Bumped once the icons are warmed, so the menu is built again with them (it snapshots when opened).
-    @State private var warmed = 0
 
     var body: some View {
         let _ = warmed
-        Menu {
-            ForEach(choices) { choice in
-                Button {
-                    if choice.key != current {
-                        onPick(choice)
-                    }
-                } label: {
-                    let title = choice.kind.map { "\(choice.name) · \($0.label)" } ?? choice.name
-                    if choice.key == current {
-                        Label(title, systemImage: "checkmark")
-                    } else if let icon = WatchSourceIconCache.menuImage(choice.iconURL) {
-                        Label { Text(title) } icon: { Image(uiImage: icon) }
-                    } else {
-                        Label(title, systemImage: choice.kind?.symbolName ?? WatchSourceKind.genericSymbolName)
-                    }
-                }
-            }
+        Button {
+            Haptics.play(.press)
+            open()
         } label: {
-            HStack(spacing: 8) {
-                Text("Watching from")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
-                if current != nil {
-                    SourceLabel(name: name, kind: kind, iconURL: iconURL, size: 22)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
+            HStack(spacing: 10) {
+                if let choice {
+                    WatchSourceIcon(kind: choice.kind, iconURL: choice.iconURL, size: 30)
                 } else {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.tint)
+                        .frame(width: 30, height: 30)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(caption)
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                     Text(name)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
@@ -364,25 +359,27 @@ struct WatchingFromMenu: View {
                 if switching {
                     ProgressView().controlSize(.small)
                 } else {
-                    Image(systemName: "chevron.down")
-                        .font(.caption.weight(.bold))
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption2.weight(.bold))
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, 14)
+            .padding(.leading, 10)
+            .padding(.trailing, 14)
             .padding(.vertical, 8)
-            // A neutral fill with primary text (>= 4.5:1 in light, dark and every palette): the Menu label would
-            // otherwise tint the text with the accent.
+            // A neutral fill with primary text (>= 4.5:1 in light, dark and every palette).
             .background(Color(uiColor: .secondarySystemBackground), in: Capsule())
             .overlay(Capsule().strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
+            .contentShape(Capsule())
         }
-        .tint(.primary)
+        .buttonStyle(.plain)
         .disabled(switching)
         .task(id: choices.map(\.iconURL)) {
             await WatchSourceIconCache.prefetch(choices.map(\.iconURL))
             warmed += 1
         }
-        .accessibilityLabel("Watching from \(WatchSourceKind.spoken(name: name, kind: kind))")
+        .accessibilityLabel("Watching from \(name)\(audio.map { ", \($0)" } ?? "")")
+        .accessibilityHint("Opens the source list")
         .accessibilityIdentifier("media.watchingFrom")
     }
 }

@@ -291,6 +291,7 @@ struct ReaderView: View {
                 mode: model.readingMode,
                 spreads: spreads,
                 invertSpreads: ReaderSettings.shared.invertDoublePages,
+                pageWidth: pagedWidth,
                 animated: !sliderEditing,
                 touch: touch,
                 position: $position

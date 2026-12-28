@@ -135,6 +135,15 @@ sealed interface PlayerToast {
     /** "Source A: choose its entry on the title page" (no automatic AniList match). */
     data class SourceNeedsChoice(val tried: String) : PlayerToast
 
+    /** "<failed> couldn't play E5 · Playing from <next> instead" with Change (opens Where to watch). */
+    data class SourceFailed(
+        val failed: String,
+        val episode: String,
+        val next: String,
+        /** The source listed nothing for the episode: "<failed> doesn't have <episode>". */
+        val missing: Boolean = false,
+    ) : PlayerToast
+
     /** "Dub not available for this episode, playing Sub". */
     data class KindFallback(val wanted: StreamKind, val playing: StreamKind) : PlayerToast
 }

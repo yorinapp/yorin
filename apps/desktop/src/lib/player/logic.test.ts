@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   autoSkipAt,
+  failoverOrder,
   classify,
   isEnding,
   isWatched,
@@ -136,5 +137,40 @@ describe('up next across seasons', () => {
   it('skips episodes that cannot play', () => {
     const list = show.map((e) => ({ ...e, playable: e.id !== 'S1E2' }));
     expect(nextInShow('S1E1', list)).toBe('S1E3');
+  });
+});
+
+describe('failover order', () => {
+  const st = (id: string, providerId: string, rank: number, extra = {}) => ({
+    id,
+    providerId,
+    rank,
+    blocked: null,
+    p2p: false,
+    ...extra,
+  });
+  const alts = [st('x1', 'addon', 0), st('c2', 'cloud', 2), st('c1', 'cloud', 1), st('x2', 'addon', 3)];
+  it("stays on the failed stream's provider first, best ranked first", () => {
+    expect(failoverOrder({ providerId: 'cloud' }, alts, new Set()).map((a) => a.id)).toEqual([
+      'c1',
+      'c2',
+      'x1',
+      'x2',
+    ]);
+  });
+  it('falls through to the other providers by rank when none is left', () => {
+    expect(failoverOrder({ providerId: 'cloud' }, alts, new Set(['c1', 'c2'])).map((a) => a.id)).toEqual([
+      'x1',
+      'x2',
+    ]);
+  });
+  it('skips blocked streams and, after a torrent, other torrents', () => {
+    const list = [
+      st('b', 'cloud', 1, { blocked: 'Needs a VPN' }),
+      st('t', 'cloud', 2, { p2p: true }),
+      st('h', 'cloud', 3),
+    ];
+    expect(failoverOrder({ providerId: 'cloud' }, list, new Set()).map((a) => a.id)).toEqual(['t', 'h']);
+    expect(failoverOrder({ providerId: 'cloud' }, list, new Set(), true).map((a) => a.id)).toEqual(['h']);
   });
 });

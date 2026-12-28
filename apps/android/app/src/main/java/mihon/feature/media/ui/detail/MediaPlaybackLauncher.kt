@@ -11,7 +11,6 @@ import eu.kanade.tachiyomi.ui.player.LiveSources
 import eu.kanade.tachiyomi.ui.player.PlaybackEvent
 import eu.kanade.tachiyomi.ui.player.PlaybackSession
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
-import eu.kanade.tachiyomi.ui.player.PlayerPreferences
 import eu.kanade.tachiyomi.ui.player.SourceChoice
 import eu.kanade.tachiyomi.ui.player.SourceSwitch
 import kotlinx.coroutines.CancellationException
@@ -102,7 +101,6 @@ class MediaPlaybackLauncher(
     private val tvTrackers: TvTrackers,
     private val torBox: TorBox,
     private val catalog: AniListCatalogClient,
-    private val playerPreferences: PlayerPreferences,
     private val nowPlaying: NowPlayingPublisher,
     @AppCoroutineScope private val scope: CoroutineScope,
 ) {
@@ -140,7 +138,8 @@ class MediaPlaybackLauncher(
      */
     suspend fun pressPlay(context: Context, media: Media, episodeId: Long?) {
         val remembered = preferences.playSource(mediaKey(media)).get()
-        when (val action = PlayPress.decide(playerPreferences.playButton.get(), remembered)) {
+        val watchingFrom = switcher.watchingFromName(media)
+        when (val action = PlayPress.press(remembered, watchingFrom = watchingFrom)) {
             PlayPress.Action.PlayBest -> play(context, media, episodeId)
             is PlayPress.Action.PlayFrom -> play(context, media, episodeId, onlySource = action.source)
             is PlayPress.Action.Ask -> {
@@ -210,7 +209,11 @@ class MediaPlaybackLauncher(
                     StreamLane("$OWN_SOURCE_KEY${media.sourceId}|$url|$category", host.name, OWN_SOURCE_TIMEOUT_MS) {
                         var offer = StreamOffer.EMPTY
                         streamsWithHealth(media.sourceId) { host.offer(url, options).also { offer = it }.streams }
-                        offer
+                        // Marked with the source, so Play from "Watching from" matches all its servers.
+                        offer.copy(
+                            streams = offer.streams.map { it.copy(origin = host.name) },
+                            torrents = offer.torrents.map { it.copy(origin = host.name) },
+                        )
                     },
                 )
             }
@@ -597,7 +600,7 @@ class MediaPlaybackLauncher(
                     val episode = episodes.firstOrNull { SubDubChoice.sameEpisode(it.url, url) } ?: error("No episode")
                     val source = waitForSource.also { waitForSource = null }
                     val offer = StreamLookup.run(lanes(media, episode, category = category, url = url)) { lookup ->
-                        if (source != null) return@run lookup.answeredWith { StreamGroups.provider(it) == source }
+                        if (source != null) return@run lookup.answeredWith { StreamGroups.fromSource(it, source) }
                         val best = lookup.best(preferred = { it.key.startsWith(OWN_SOURCE_KEY) })
                         // Nothing anywhere: the title's own source's error is the dead end's.
                         val failed = lookup.state.value.lanes.firstNotNullOfOrNull { (lane, state) ->
@@ -647,6 +650,7 @@ class MediaPlaybackLauncher(
                     if (stream.downloadId == null) {
                         if (stream.torrent == null) stream.label?.let(label::set)
                         StreamGroups.provider(stream)?.let(playSource::set)
+                        (stream.origin ?: StreamGroups.provider(stream))?.let(preferences.playedFrom(key)::set)
                     }
                     shared?.provider(StreamGroups.provider(stream))
                 },
@@ -710,6 +714,10 @@ class MediaPlaybackLauncher(
                 torrentWarningSeen = { torrents.warningSeen },
                 acceptTorrentWarning = torrents::acceptWarning,
                 onlySource = onlySource,
+                onSourceChoice = { episodeId, allFailed, label ->
+                    val note = if (allFailed) PlayPress.Note.AllFailed(label) else null
+                    _pickerRequests.value = PickerRequest(media.id, episodeId, note)
+                },
                 onSourceUnavailable = { episodeId, source, missing ->
                     val note = if (missing) PlayPress.Note.Missing(source) else PlayPress.Note.Failed(source)
                     _pickerRequests.value = PickerRequest(media.id, episodeId, note)

@@ -23,7 +23,7 @@ enum CardPlay {
             entryURL: media.url,
             isStremio: media.sourceID == MediaRecord.stremioSourceID
         )
-        switch PlayPress.decide(PlayerSettings.shared.playPress, remembered: remembered) {
+        switch PlayPress.decide(remembered: remembered) {
         case .playBest:
             let presented = try await build()
             present(presented)
@@ -42,9 +42,17 @@ enum CardPlay {
                         ask(
                             target: target,
                             episodeID: failed.id,
-                            note: PlayPress.failedNote(source),
+                            note: "No source could play \(failed.numberLabel)",
                             navigate: navigate
                         )
+                    }
+                }
+                // "Change" on the failover line: the title page opens "Watch E5 from" for the episode.
+                session.callbacks.onChangeSource = { episode in
+                    present(nil)
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(700))
+                        ask(target: target, episodeID: episode.id, note: nil, navigate: navigate, choosing: true)
                     }
                 }
                 present(PresentedPlayback(session: session))
@@ -92,12 +100,19 @@ enum CardPlay {
         }
     }
 
-    private static func ask(target: MediaTarget, episodeID: Int64?, note: String?, navigate: NavigateAction) {
+    private static func ask(
+        target: MediaTarget,
+        episodeID: Int64?,
+        note: String?,
+        navigate: NavigateAction,
+        choosing: Bool = false
+    ) {
         PendingPlayAsk.shared.request = PendingPlayAsk.Request(
             sourceID: target.sourceID,
             url: target.url,
             episodeID: episodeID,
-            note: note
+            note: note,
+            choosing: choosing
         )
         navigate(.mediaDetail(target))
     }
@@ -113,6 +128,13 @@ final class PendingPlayAsk {
         let url: String
         let episodeID: Int64?
         let note: String?
+        /// Play this episode number from the source at once (the title page's "Watch E5 from" sheet moved the title
+        /// to another source); `episodeID` and `note` are unused then.
+        var playEpisodeNumber: Double?
+        /// "E5", for the "<source> doesn't have E5" note when the new source lacks the episode.
+        var playEpisodeLabel: String?
+        /// Open the "Watch E5 from" sheet for `episodeID` (the failover line's Change), not Where to watch.
+        var choosing = false
     }
 
     var request: Request?

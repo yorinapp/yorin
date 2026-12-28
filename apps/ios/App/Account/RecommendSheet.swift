@@ -26,7 +26,9 @@ struct RecommendSheet: View {
                 TextField("Add a note (optional)", text: $note, axis: .vertical)
                     .lineLimit(2 ... 5)
                     .onChange(of: note) { _, text in
-                        if text.count > 280 { note = String(text.prefix(280)) }
+                        if text.count > 280 {
+                            note = String(text.prefix(280))
+                        }
                     }
             }
             .themedRows()
@@ -43,7 +45,11 @@ struct RecommendSheet: View {
                         }
                     } label: {
                         HStack(spacing: 12) {
-                            AccountAvatar(url: friend.avatarURL.flatMap(URL.init(string:)), name: friend.displayName, size: 34)
+                            AccountAvatar(
+                                url: friend.avatarURL.flatMap(URL.init(string:)),
+                                name: friend.displayName,
+                                size: 34
+                            )
                             Text(friend.displayName.isEmpty ? "Friend" : friend.displayName).foregroundStyle(.primary)
                             Spacer()
                             Image(systemName: chosen.contains(friend.userID) ? "checkmark.circle.fill" : "circle")

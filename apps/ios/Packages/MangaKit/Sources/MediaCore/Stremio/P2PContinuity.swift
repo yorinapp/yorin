@@ -18,8 +18,9 @@ public enum StreamProvider {
 
     /// Whether `label` is one of `provider`'s streams (P2P or not).
     public static func matches(_ label: String?, provider: String?) -> Bool {
-        guard let provider = name(provider) else { return false }
-        return name(label) == provider
+        guard let provider = name(provider), let label = name(label) else { return false }
+        // "Name · Server" is one of Name's streams too.
+        return label == provider || label.hasPrefix(provider + " · ")
     }
 
     /// The release group of a release or file name: "Show.S01E02.1080p.WEB-DL.x264-NTb.mkv" → "NTb",

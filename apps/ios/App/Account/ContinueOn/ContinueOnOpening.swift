@@ -129,7 +129,7 @@ final class ContinueOnOpening {
             coverURL: media.thumbnailURL,
             kind: media.kind
         )
-        let episodes = (try? await app.database.episodes(mediaID: mediaID)) ?? []
+        let episodes = await (try? app.database.episodes(mediaID: mediaID)) ?? []
         guard let episode = episodes.first(where: {
             CloudKeys.episode(
                 kind: media.kind,
@@ -283,9 +283,9 @@ struct MissingSourceSheet: View {
                     "Shows and movies never stop here: they play from the add-ons you have, at the same position, "
                         + "with a note naming the one used."
                 )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 20)
             .padding(.top, 24)

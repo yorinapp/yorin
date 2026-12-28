@@ -122,6 +122,11 @@ class PlaybackSession(
      */
     val onlySource: String? = null,
     val onSourceUnavailable: (episode: PlayerEpisode, source: String, missing: Boolean) -> Unit = { _, _, _ -> },
+    /**
+     * The title page opens Where to watch for [episode]: the user tapped Change on "couldn't play" (no note), or no
+     * source could play it ([allFailed]).
+     */
+    val onSourceChoice: (episode: PlayerEpisode, allFailed: Boolean) -> Unit = { _, _ -> },
 ) {
     val startEpisode: PlayerEpisode
         get() = episodes.firstOrNull { it.id == startEpisodeId } ?: episodes.first()

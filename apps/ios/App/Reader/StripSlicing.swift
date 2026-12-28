@@ -106,3 +106,70 @@ enum StripWidth {
         padding < 0 ? "Same as side padding" : "\(padding)%"
     }
 }
+
+/// The reader's page width on wide screens (an iPad, or any landscape), in percent of the screen
+/// width. The long strip is this wide, centred; a paged page or spread is fitted into a centred
+/// box this wide and the full height.
+enum PageWidth {
+    /// The choices, in percent; 100 is the full screen.
+    static let choices = [100, 90, 80, 70, 60, 50]
+    static let full = 100
+
+    /// The choice nearest `percent`.
+    static func clamped(_ percent: Int) -> Int {
+        choices.min { abs($0 - percent) < abs($1 - percent) } ?? full
+    }
+
+    /// The width for the old per-side padding setting: padding p% per side is 100 - 2p, rounded
+    /// to the nearest choice; -1 ("same as side padding") is full.
+    static func migrated(fromWidePadding padding: Int) -> Int {
+        padding < 0 ? full : clamped(full - 2 * padding)
+    }
+
+    /// The stored width: the new value when set, else the old padding migrated, else full.
+    static func resolved(stored: Int?, legacyPadding: Int?) -> Int {
+        if let stored {
+            return clamped(stored)
+        }
+        if let legacyPadding {
+            return migrated(fromWidePadding: legacyPadding)
+        }
+        return full
+    }
+
+    /// The width in effect: the set one on wide screens, the full screen otherwise.
+    static func effective(_ percent: Int, size: CGSize, pad: Bool) -> Int {
+        StripWidth.isWide(size, pad: pad) ? clamped(percent) : full
+    }
+
+    /// The long strip's side margin in percent of the screen on each side.
+    static func sideMargin(_ percent: Int) -> Int {
+        (full - clamped(percent)) / 2
+    }
+
+    /// The long strip's side padding in percent: on an iPad or in landscape the page width sets it, and Full keeps
+    /// the phone side padding (`phonePadding`, Settings → Reader → Webtoon side padding).
+    static func stripPadding(_ percent: Int, phonePadding: Int, wide: Bool) -> Int {
+        guard wide, clamped(percent) < full else { return phonePadding }
+        return sideMargin(percent)
+    }
+
+    /// The width of the centred box for a screen `screenWidth` wide.
+    static func boxWidth(screenWidth: CGFloat, percent: Int) -> CGFloat {
+        screenWidth * CGFloat(clamped(percent)) / 100
+    }
+
+    /// The size a page of `aspect` (width / height) takes in a box `percent` wide of `screen`,
+    /// at the full height, keeping its aspect ratio.
+    static func fitted(aspect: CGFloat, in screen: CGSize, percent: Int) -> CGSize {
+        let box = CGSize(width: boxWidth(screenWidth: screen.width, percent: percent), height: screen.height)
+        guard aspect > 0, box.width > 0, box.height > 0 else { return box }
+        return aspect > box.width / box.height
+            ? CGSize(width: box.width, height: box.width / aspect)
+            : CGSize(width: box.height * aspect, height: box.height)
+    }
+
+    static func title(_ percent: Int) -> String {
+        percent >= full ? "Full" : "\(percent)%"
+    }
+}

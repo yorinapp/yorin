@@ -17,6 +17,7 @@ struct MediaEpisodesTab: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.palette) private var palette
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var searching = false
     @State private var showingOptions = false
     @FocusState private var searchFocused: Bool
@@ -160,28 +161,47 @@ struct MediaEpisodesTab: View {
         .transition(.move(edge: .top).combined(with: .opacity))
     }
 
+    @ViewBuilder
     private func list(_ rows: [ShowEpisode]) -> some View {
-        LazyVStack(spacing: 0) {
-            ForEach(rows) { row in
-                MediaSwipeRow(
-                    leading: watchedSwipe(row.episode),
-                    trailing: downloadSwipe(row.episode),
-                    onTap: { tapped(row.episode) },
-                    content: {
-                        MediaEpisodeRow(
-                            row: row,
-                            fallbackArt: model.anilist?.banner ?? model.media?.backgroundURL ?? model.posterURL,
-                            showAirDate: model.display.showAirDates,
-                            showRating: model.display.showRatings,
-                            selected: model.selectingEpisodes ? model.selectedEpisodes.contains(row.episode.id) : nil,
-                            download: { download(row.episode) },
-                            chooseDownloadSource: chooseDownloadSource.map { choose in { choose(row.episode) } }
-                        )
-                    }
-                )
-                .contextMenu { menu(row.episode) }
+        if AdaptiveLayout.isPadRegular(sizeClass) {
+            // The iPad: cards, two to a row.
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 10)], spacing: 10) {
+                ForEach(rows) { row in
+                    episodeRow(row, card: true)
+                        .background(palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 6)
+        } else {
+            LazyVStack(spacing: 0) {
+                ForEach(rows) { row in
+                    episodeRow(row, card: false)
+                }
             }
         }
+    }
+
+    private func episodeRow(_ row: ShowEpisode, card: Bool) -> some View {
+        MediaSwipeRow(
+            leading: watchedSwipe(row.episode),
+            trailing: downloadSwipe(row.episode),
+            onTap: { tapped(row.episode) },
+            content: {
+                MediaEpisodeRow(
+                    row: row,
+                    fallbackArt: model.anilist?.banner ?? model.media?.backgroundURL ?? model.posterURL,
+                    showAirDate: model.display.showAirDates,
+                    showRating: model.display.showRatings,
+                    selected: model.selectingEpisodes ? model.selectedEpisodes.contains(row.episode.id) : nil,
+                    download: { download(row.episode) },
+                    chooseDownloadSource: chooseDownloadSource.map { choose in { choose(row.episode) } },
+                    card: card
+                )
+            }
+        )
+        .contextMenu { menu(row.episode) }
     }
 
     private func grid(_ rows: [ShowEpisode]) -> some View {

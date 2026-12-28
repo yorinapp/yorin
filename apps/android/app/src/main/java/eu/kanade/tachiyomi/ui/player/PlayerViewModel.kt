@@ -62,6 +62,7 @@ import mihon.feature.media.core.isOffer
 import mihon.feature.media.core.isP2pOffer
 import mihon.feature.media.torrent.TorrentPatience
 import mihon.feature.media.ui.detail.StreamGroups
+import mihon.feature.media.ui.library.episodeLabel
 import mihon.feature.titles.TitleKind
 import mihon.feature.translation.SubtitleTranslations
 import mihon.feature.translation.TranslationLanguageNames
@@ -186,6 +187,15 @@ class PlayerViewModel(
 
     /** Until a stream starts, failover stays within this source (`PlaybackSession.onlySource`). */
     private var onlySource: String? = session.onlySource
+
+    /** The source Play was asked to use, once it failed: Where to watch opens when nothing else plays either. */
+    private var failedSource: String? = null
+
+    /** The held source listed nothing for the episode (no stream was tried): the line says it doesn't have it. */
+    private var failedMissing = false
+
+    /** Names the failed source on the next "Playing from <B> instead" toast, once. */
+    private var announceFailed: String? = null
 
     /** The binge group of the last stream that played: the next episode stays on the same release. */
     private var bingeGroup: String? = null
@@ -661,6 +671,7 @@ class PlayerViewModel(
     /** Plays another stream of this episode from the current position. */
     fun selectStream(stream: MediaStream) {
         onlySource = null
+        failedSource = null
         pickedLabel = stream.label
         tried.clear()
         playStream(stream, currentPositionForSwitch())
@@ -840,7 +851,11 @@ class PlayerViewModel(
     private fun open(target: PlayerEpisode, keepPositionMs: Long?) {
         val sameEpisode = target.id == episode.id && _state.value.episode != null
         // Another episode (autoplay, Next) goes on as Play always did.
-        if (_state.value.episode != null && !sameEpisode) onlySource = null
+        if (_state.value.episode != null && !sameEpisode) {
+            onlySource = null
+            failedSource = null
+            failedMissing = false
+        }
         if (!sameEpisode) {
             saveProgress(force = true)
             watchedFired = false
@@ -1153,7 +1168,7 @@ class PlayerViewModel(
         logcat(LogPriority.INFO) {
             "Player: ${_state.value.activeStream?.label} failed ($reason), trying ${next.label}"
         }
-        toast(PlayerToast.TryingNext(next.label ?: next.quality ?: ""))
+        toastNext(next)
         playStream(next, resumeAt)
     }
 
@@ -1253,20 +1268,22 @@ class PlayerViewModel(
 
     /** [source]'s streams in failover order: what "Continue with last source" may play (its P2P torrents last). */
     private fun fromSource(source: String): List<MediaStream> =
-        ranked.filter { StreamProvider.name(StreamGroups.provider(it)) == StreamProvider.name(source) }
-
-    /** Play from the last source found nothing that plays: no other source, Where to watch says why. */
-    private fun leaveForSource(source: String) {
-        cancelLoadJobs()
-        engine.stop()
-        closeStream(_state.value.activeStream)
-        session.onSourceUnavailable(episode, source, tried.isEmpty())
-        _sourceUnavailable.value = true
-    }
+        ranked.filter { StreamGroups.fromSource(it, source) }
 
     /** Every stream failed: once per load, asks the session for other add-ons or sources before dead-ending. */
     private fun askFallback(reason: String, resumeAt: Long) {
-        onlySource?.let { return leaveForSource(it) }
+        onlySource?.let { source ->
+            // The chosen source has nothing that plays: the others take over, and the toast says so.
+            onlySource = null
+            failedSource = source
+            announceFailed = source
+            failedMissing = tried.isEmpty()
+            val next = nextToStart(ranked)
+            if (next != null) {
+                toastNext(next)
+                return playStream(next, resumeAt)
+            }
+        }
         val fallback = session.fallback
         val pending = addonJob?.takeIf { it.isActive }
         if (pending != null) {
@@ -1278,7 +1295,7 @@ class PlayerViewModel(
             fallbackJob = viewModelScope.launch {
                 pending.join()
                 val next = nextToStart(ranked) ?: return@launch fail(reason)
-                toast(PlayerToast.TryingNext(next.label ?: next.quality ?: ""))
+                toastNext(next)
                 playStream(next, resumeAt)
             }
             return
@@ -1305,12 +1322,55 @@ class PlayerViewModel(
             ranked = torrentOffersLast(StreamFailover.merge(ranked, order(extra)))
             _state.update { it.copy(streams = ranked) }
             val next = nextToStart(ranked) ?: return@launch fail(reason)
-            toast(PlayerToast.TryingNext(next.label ?: next.quality ?: ""))
+            toastNext(next)
             playStream(next, resumeAt)
         }
     }
 
+    /** "Trying <next>", or "<A> couldn't play E5 · Playing from <next> instead" right after the chosen source failed. */
+    private fun toastNext(next: MediaStream) {
+        val name = next.label ?: next.quality ?: ""
+        val failed = announceFailed.also { announceFailed = null }
+        if (failed == null) {
+            toast(PlayerToast.TryingNext(name))
+        } else {
+            val ep = episode
+            toast(
+                PlayerToast.SourceFailed(
+                    failed,
+                    episodeLabel(ep.season?.toDouble() ?: 0.0, ep.number),
+                    name,
+                    missing = failedMissing,
+                ),
+                SOURCE_FAILED_TOAST_MS,
+            )
+        }
+    }
+
+    /** "Change" on that toast: the title page opens Where to watch for this episode. */
+    fun changeSource() {
+        cancelLoadJobs()
+        engine.stop()
+        closeStream(_state.value.activeStream)
+        session.onSourceChoice(episode, false)
+        _sourceUnavailable.value = true
+    }
+
     private fun fail(reason: String) {
+        if (failedSource != null) {
+            // The chosen source and every other one failed: Where to watch opens by itself, saying so.
+            cancelLoadJobs()
+            engine.stop()
+            closeStream(_state.value.activeStream)
+            val held = failedSource
+            if (failedMissing && tried.isEmpty() && held != null) {
+                session.onSourceUnavailable(episode, held, true)
+            } else {
+                session.onSourceChoice(episode, true)
+            }
+            _sourceUnavailable.value = true
+            return
+        }
         cancelLoadJobs()
         engine.stop()
         closeStream(_state.value.activeStream)
@@ -1385,6 +1445,7 @@ class PlayerViewModel(
                 readyThisLoad = true
                 playedThisEpisode = true
                 onlySource = null
+                failedSource = null
                 watchdogJob?.cancel()
                 _state.value.activeStream?.let { mirrors.played(it.url) }
                 _state.value.activeStream?.takeIf { it.downloadId == null }
@@ -1951,6 +2012,7 @@ class PlayerViewModel(
         const val UP_NEXT_COUNTDOWN = 5
         const val TOAST_MS = 2_500L
         const val UNDO_TOAST_MS = 5_000L
+        const val SOURCE_FAILED_TOAST_MS = 6_000L
 
         /** Share of the episode after which the next episode's streams are fetched. */
         const val PREFETCH_AT = 0.85

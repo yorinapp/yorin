@@ -3,6 +3,8 @@ import {
   NO_SEASON,
   episodeProgress,
   episodeRuntime,
+  episodeStatus,
+  episodeSummary,
   openingSeason,
   panelSeasons,
   seasonEpisodes,
@@ -75,5 +77,13 @@ describe('player episode panel', () => {
     expect(episodeRuntime({ ...half, seen: true })).toBe('24 min');
     expect(episodeRuntime({ seen: false, positionMs: 0, durationMs: 0 })).toBeNull();
     expect(episodeRuntime({ seen: false, positionMs: 0, durationMs: 65 * 60_000 })).toBe('1h 5m');
+  });
+
+  it("sums the season up and names an episode's state", () => {
+    expect(episodeSummary([ep(1, 1, { seen: true }), ep(1, 2), ep(1, 3)])).toBe('3 episodes · 2 left');
+    expect(episodeSummary([ep(1, 1, { seen: true })])).toBe('1 episode · all watched');
+    expect(episodeStatus(ep(1, 1, { seen: true }))).toBe('Watched');
+    expect(episodeStatus(ep(1, 1))).toBe('New');
+    expect(episodeStatus(ep(1, 1, { positionMs: 5000, durationMs: 60000 }))).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Settings → Watching → "When I press Play".
+/// The old Settings → Watching → "When I press Play" (no longer shown or consulted: Play follows Watching from).
 ///
 /// Stored as an Int under `player_play_press`, written only when the viewer picks a value (nothing else writes the
 /// key). Migration to Continue with last source as the default: a missing value (never touched) reads as the new
@@ -54,22 +54,34 @@ public enum PlayPressAction: Equatable, Sendable {
     case playBest
 }
 
+/// What "Watching from" names on a title page, when it names one source (not "All sources", not unset).
+public enum WatchingFromChoice: Equatable, Sendable {
+    /// The page itself is the source (an installed anime source): every stream it loads is that source's, whatever
+    /// its labels say ("1080p", "Server 2").
+    case ownPage
+    /// An add-on or extension searched by title: its streams are labelled with its name ("Name", "Name · Server",
+    /// "Name · P2P").
+    case named(String)
+}
+
 public enum PlayPress {
     /// The first decision, before any streams are known. `secondary` is the long press (Choose source): always
-    /// Where to watch.
+    /// the source sheet. Otherwise Play follows "Watching from" when it names a source, then the source the title
+    /// last played on, and starts the best match without either. The stored "When I press Play" value
+    /// (`PlayPressBehavior`) is no longer consulted; it stays readable for backups.
     public static func decide(
-        _ behavior: PlayPressBehavior,
         remembered: String?,
+        watching: WatchingFromChoice? = nil,
         secondary: Bool = false
     ) -> PlayPressAction {
         if secondary { return .ask(note: nil) }
-        switch behavior {
-        case .ask: return .ask(note: nil)
-        case .best: return .playBest
-        case .lastSource:
-            guard let remembered, !remembered.isEmpty else { return .ask(note: nil) }
-            return .playFrom(remembered)
+        switch watching {
+        case .ownPage: return .playBest
+        case let .named(name) where !name.trimmingCharacters(in: .whitespaces).isEmpty: return .playFrom(name)
+        default: break
         }
+        guard let remembered, !remembered.isEmpty else { return .playBest }
+        return .playFrom(remembered)
     }
 
     public enum Resolution: Equatable, Sendable {

@@ -15,13 +15,6 @@ struct WatchingSettingsView: View {
                     Text("Opens straight into the full-screen player, turned sideways.")
                 }
                 .accessibilityIdentifier("settings.watching.startFullScreen")
-                Picker(selection: $settings.playPress) {
-                    ForEach(PlayPressBehavior.allCases) { Text($0.title).tag($0) }
-                } label: {
-                    Text("When I press Play")
-                    Text(settings.playPress.detail)
-                }
-                .accessibilityIdentifier("settings.watching.playPress")
                 Picker("When an episode opens", selection: $settings.resume) {
                     ForEach(ResumeBehavior.allCases) { Text($0.title).tag($0) }
                 }

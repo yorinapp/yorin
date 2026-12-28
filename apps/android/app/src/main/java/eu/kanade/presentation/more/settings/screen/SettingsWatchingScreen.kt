@@ -10,7 +10,6 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.player.SubtitleStyleEditor
 import eu.kanade.tachiyomi.ui.player.CellularStreaming
-import eu.kanade.tachiyomi.ui.player.PlayButton
 import eu.kanade.tachiyomi.ui.player.PlayerFit
 import eu.kanade.tachiyomi.ui.player.PlayerPreferences
 import eu.kanade.tachiyomi.ui.player.ResumeBehaviour
@@ -119,23 +118,6 @@ object SettingsWatchingScreen : SearchableSettings {
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_watching_flow),
             preferenceItems = listOf(
-                Preference.PreferenceItem.ListPreference(
-                    preference = prefs.playButton,
-                    entries = mapOf(
-                        PlayButton.LAST_SOURCE to stringResource(MR.strings.player_play_button_last_source),
-                        PlayButton.ASK to stringResource(MR.strings.player_play_button_ask),
-                        PlayButton.BEST to stringResource(MR.strings.player_play_button_best),
-                    ),
-                    title = stringResource(MR.strings.player_play_button),
-                    subtitleProvider = { value, entries ->
-                        val summary = when (value) {
-                            PlayButton.LAST_SOURCE -> MR.strings.player_play_button_last_source_summary
-                            PlayButton.ASK -> MR.strings.player_play_button_ask_summary
-                            PlayButton.BEST -> MR.strings.player_play_button_best_summary
-                        }
-                        "${entries[value]}\n${stringResource(summary)}"
-                    },
-                ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = prefs.autoplay,
                     title = stringResource(MR.strings.player_autoplay),

@@ -416,7 +416,12 @@ private fun CardButton(text: String, primary: Boolean, small: Boolean = false, o
 
 /** iOS `ReaderToast`: a short message on dark glass; "Skipped intro · Undo" after an auto-skip. */
 @Composable
-fun PlayerToastView(toast: PlayerToast?, onUndo: () -> Unit, modifier: Modifier = Modifier) {
+fun PlayerToastView(
+    toast: PlayerToast?,
+    onUndo: () -> Unit,
+    onChange: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     AnimatedVisibility(visible = toast != null, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
         val text = when (toast) {
             is PlayerToast.TryingNext -> stringResource(MR.strings.player_trying_next, toast.label)
@@ -443,9 +448,16 @@ fun PlayerToastView(toast: PlayerToast?, onUndo: () -> Unit, modifier: Modifier 
                 stringResource(if (toast.playing == StreamKind.DUB) MR.strings.player_dub else MR.strings.player_sub),
             )
             PlayerToast.SleepStopped -> stringResource(MR.strings.player_sleep_stopped)
+            is PlayerToast.SourceFailed -> stringResource(
+                if (toast.missing) MR.strings.player_source_missing else MR.strings.player_source_failed,
+                toast.failed,
+                toast.episode,
+                toast.next,
+            )
             null -> ""
         }
-        val undo = (toast as? PlayerToast.Skipped)?.segment != null
+        val change = toast is PlayerToast.SourceFailed
+        val undo = (toast as? PlayerToast.Skipped)?.segment != null || change
         Row(
             modifier = Modifier
                 .readerGlass(RoundedCornerShape(50))
@@ -464,13 +476,13 @@ fun PlayerToastView(toast: PlayerToast?, onUndo: () -> Unit, modifier: Modifier 
             if (undo) {
                 Text(" · ", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
                 Text(
-                    text = stringResource(MR.strings.player_undo),
+                    text = stringResource(if (change) MR.strings.player_change_source else MR.strings.player_undo),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .clickable(onClick = onUndo)
+                        .clickable(onClick = if (change) onChange else onUndo)
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                 )
             }

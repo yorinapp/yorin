@@ -22,7 +22,13 @@
 </script>
 
 {#if tooltipState.spec}
-  <div bind:this={el} class="tip" role="tooltip" style:transform="translate({pos.x}px, {pos.y}px)">
+  <div
+    bind:this={el}
+    class="tip"
+    class:dark={tooltipState.spec.tone === 'dark'}
+    role="tooltip"
+    style:transform="translate({pos.x}px, {pos.y}px)"
+  >
     {tooltipState.spec.text}
     {#if tooltipState.spec.shortcut}<kbd>{formatCombo(tooltipState.spec.shortcut, isMac)}</kbd>{/if}
   </div>
@@ -49,6 +55,19 @@
     pointer-events: none;
     white-space: nowrap;
     animation: tip-in var(--dur-fast) var(--ease-out);
+  }
+  /* Over the player, which stays dark in both themes. */
+  .tip.dark {
+    background: rgb(24 24 28 / 0.96);
+    color: #fff;
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12);
+  }
+  .dark kbd {
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: rgb(255 255 255 / 0.14);
+    color: #fff;
+    font-weight: 700;
   }
   kbd {
     font-family: inherit;

@@ -262,9 +262,6 @@ struct ReaderDisplaySettingsSections: View {
             Picker("Page gap", selection: $settings.webtoonPageGap) {
                 ForEach(StripWidth.gaps, id: \.self) { Text(StripWidth.gapTitle($0)).tag($0) }
             }
-            Picker("Side padding on iPad and landscape", selection: $settings.webtoonWideSidePadding) {
-                ForEach(StripWidth.widePaddings, id: \.self) { Text(StripWidth.widePaddingTitle($0)).tag($0) }
-            }
         } header: {
             Text("Long strip display")
         } footer: {

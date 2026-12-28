@@ -1,3 +1,5 @@
+// swiftlint:disable type_body_length -- the iPad title page v2 header and chapter tools join the page
+
 import MangaCore
 import MangaData
 import SwiftUI
@@ -31,6 +33,7 @@ struct MangaDetailsView: View {
     @State private var removedFrom: Set<Int64>?
     /// Where the header row is on screen, for the backdrop behind it.
     @State private var headerTop: CGFloat = 0
+    @State private var headerHeight: CGFloat = 470
     @AppStorage(DetailsExtras.moreLikeThisKey) var showMoreLikeThis = true
     @AppStorage(DetailsExtras.personalKey) var showPersonalRows = false
     @State private var width: CGFloat = 0
@@ -45,26 +48,39 @@ struct MangaDetailsView: View {
         let card = palette.card(dark: colorScheme == .dark)
         Group {
             if let manga = model.manga, twoColumns {
-                // Wide windows: the header beside the chapter list, each scrolling on its own.
-                HStack(spacing: 0) {
+                // Wide windows (title page v2): the full-width header and chapter cards in two columns, with a
+                // scrubber on the right edge and a slim bar pinned once the header has scrolled away.
+                ScrollViewReader { proxy in
                     detailsList {
                         headerSection(manga)
                         moreLikeThisSection(manga)
+                        chapterSection(card: card, proxy: proxy)
+                        extrasSection(manga)
                     }
-                    .frame(width: min(max(width * 0.42, 340), 480))
-                    detailsList {
-                        chapterSection(card: card)
-                        if let manga = model.manga {
-                            extrasSection(manga)
+                    .overlay(alignment: .top) {
+                        if padBarShown {
+                            padPinnedBar(manga, proxy: proxy)
+                                .transition(.opacity)
                         }
                     }
+                    .overlay(alignment: .trailing) {
+                        if model.displayedChapters.count > 30 {
+                            ChapterScrubber(
+                                titles: model.displayedChapters.map { ChapterList.title($0, flags: model.flags) },
+                                pairIDs: chapterPairs(model.displayedChapters).map(\.id)
+                            ) { id in
+                                proxy.scrollTo(id, anchor: .top)
+                            }
+                        }
+                    }
+                    .animation(.easeInOut(duration: 0.2), value: padBarShown)
                 }
             } else {
                 detailsList {
                     if let manga = model.manga {
                         headerSection(manga)
                         moreLikeThisSection(manga)
-                        chapterSection(card: card)
+                        chapterSection(card: card, proxy: nil)
                         extrasSection(manga)
                     } else if model.error == nil {
                         ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
@@ -188,9 +204,121 @@ struct MangaDetailsView: View {
 
     // MARK: Pieces
 
-    /// The header beside the chapters rather than above them: an iPad window wide enough for both.
+    /// The side panel beside the page: an iPad window wide enough for both.
     private var twoColumns: Bool {
         AdaptiveLayout.isPadRegular(sizeClass) && width >= 760
+    }
+
+    /// The pinned bar shows once the header has scrolled up under the navigation bar.
+    private var padBarShown: Bool {
+        headerTop + headerHeight < 150
+    }
+
+    private func chapterShort(_ chapter: ChapterRecord) -> String {
+        guard chapter.isRecognizedNumber else { return chapter.name }
+        let number = chapter.chapterNumber
+        return "Ch. " + (number == number.rounded() ? String(Int(number)) : String(number))
+    }
+
+    private func padPrimary(_ manga: MangaRecord) -> PadPrimary {
+        let next = ChapterList.nextToRead(model.chapters)
+        let started = ChapterList.hasStarted(model.chapters)
+        return .init(
+            title: next.map { started ? "Continue \(chapterShort($0))" : "Start \(chapterShort($0))" } ?? "Read",
+            systemImage: "book.fill",
+            enabled: next?.id != nil
+        ) {
+            if let id = next?.id {
+                navigate(.reader(mangaID: mangaID, chapterID: id))
+            }
+        }
+    }
+
+    private func padMeta(_ manga: MangaRecord) -> String {
+        let status = MangaStatus(rawValue: manga.status) ?? .unknown
+        var parts: [String] = []
+        if let author = manga.author, !author.isEmpty {
+            parts.append(author)
+        }
+        if status != .unknown {
+            parts.append(status.title)
+        }
+        parts.append(model.sourceName)
+        if !model.chapters.isEmpty {
+            parts.append("\(model.chapters.count) chapters")
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    /// The iPad's header (title page v2): the same one the shows have, with Continue Ch. N.
+    private func phoneHeader(_ manga: MangaRecord) -> MangaHeader {
+        MangaHeader(
+            manga: manga,
+            sourceName: model.sourceName,
+            referer: app.referer(sourceID: manga.source),
+            categoryNames: model.categoryNames,
+            trackedBy: model.trackedBy,
+            addToLibrary: addToLibrary,
+            removeFromLibrary: removeFromLibrary,
+            editCategories: { showingCategories = true },
+            openTracking: { showingTracking = true },
+            webURL: webURL(for: manga),
+            shareImage: { showingShareCard = true },
+            available: barAvailable(manga),
+            extraButton: { extraButton($0, manga: manga) }
+        )
+    }
+
+    private func padHeader(_ manga: MangaRecord) -> some View {
+        let primary = padPrimary(manga)
+        return PadTitleHeader(
+            eyebrow: "Manga",
+            title: manga.displayTitle,
+            subtitle: TitlePageLayout.otherTitle(
+                shown: manga.displayTitle,
+                other: TitleAliases.shared.otherName(manga.title, kind: .manga),
+                enabled: titleLayout.value.showOtherTitle
+            ),
+            meta: padMeta(manga),
+            synopsis: manga.description,
+            primary: primary,
+            accent: palette.primary,
+            onAccent: palette.onPrimary
+        ) {
+            CoverImage(url: manga.coverURL, referer: app.referer(sourceID: manga.source), cornerRadius: 12)
+        } chip: {
+            EmptyView()
+        } buttons: {
+            // The phone's own action bar, in the style and order "Customize page" sets.
+            phoneHeader(manga).actions.frame(maxWidth: 560)
+        }
+    }
+
+    private func padPinnedBar(_ manga: MangaRecord, proxy: ScrollViewProxy) -> some View {
+        let primary = padPrimary(manga)
+        return PadPinnedBar(title: manga.displayTitle, subtitle: padMeta(manga)) {
+            CoverImage(url: manga.coverURL, referer: app.referer(sourceID: manga.source), cornerRadius: 5)
+        } trailing: {
+            PadPinnedButton(
+                title: primary.title,
+                systemImage: primary.systemImage,
+                enabled: primary.enabled,
+                accent: palette.primary,
+                onAccent: palette.onPrimary,
+                action: primary.action
+            )
+        }
+    }
+
+    /// The ⋯ menu's content, shared by the toolbar and the iPad header.
+    private var moreMenu: some View {
+        TitleMenu(
+            layout: titleLayout.value,
+            entries: menuEntries,
+            inBar: titleLayout.value.shownButtons(available: barAvailable(model.manga)),
+            actions: barActionEntries,
+            customize: { customizing = true }
+        )
     }
 
     private func detailsList(@ViewBuilder content: () -> some View) -> some View {
@@ -204,29 +332,28 @@ struct MangaDetailsView: View {
 
     private func headerSection(_ manga: MangaRecord) -> some View {
         Section {
-            MangaHeader(
-                manga: manga,
-                sourceName: model.sourceName,
-                referer: app.referer(sourceID: manga.source),
-                categoryNames: model.categoryNames,
-                trackedBy: model.trackedBy,
-                addToLibrary: addToLibrary,
-                removeFromLibrary: removeFromLibrary,
-                editCategories: { showingCategories = true },
-                openTracking: { showingTracking = true },
-                webURL: webURL(for: manga),
-                shareImage: { showingShareCard = true },
-                available: barAvailable(manga),
-                extraButton: { extraButton($0, manga: manga) }
-            )
-            .onGeometryChange(for: CGFloat.self) { proxy in
-                proxy.frame(in: .global).minY
-            } action: { top in
-                headerTop = top
+            if twoColumns {
+                padHeader(manga)
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.frame(in: .global).minY
+                    } action: { top in
+                        headerTop = top
+                    }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
+                    .listRowInsets(EdgeInsets(top: 0, leading: -16, bottom: 0, trailing: -16))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            } else {
+                phoneHeader(manga)
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.frame(in: .global).minY
+                    } action: { top in
+                        headerTop = top
+                    }
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
             }
-            .listRowInsets(EdgeInsets())
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color.clear)
             ReleaseRhythmRow(manga: manga, chapters: model.chapters)
             SeriesStatsRow(manga: manga, chapters: model.chapters)
 
@@ -298,13 +425,7 @@ struct MangaDetailsView: View {
                 .accessibilityLabel("Share")
             } more: {
                 Menu {
-                    TitleMenu(
-                        layout: titleLayout.value,
-                        entries: menuEntries,
-                        inBar: titleLayout.value.shownButtons(available: barAvailable(model.manga)),
-                        actions: barActionEntries,
-                        customize: { customizing = true }
-                    )
+                    moreMenu
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
@@ -317,8 +438,12 @@ struct MangaDetailsView: View {
     private func barAvailable(_ manga: MangaRecord?) -> Set<TitleAction> {
         var available = Set(TitleAction.available(for: .manga))
         guard let manga else { return available.subtracting([.webView, .edit]) }
-        if webURL(for: manga) == nil { available.remove(.webView) }
-        if !CustomCovers.canChange(manga) { available.remove(.edit) }
+        if webURL(for: manga) == nil {
+            available.remove(.webView)
+        }
+        if !CustomCovers.canChange(manga) {
+            available.remove(.edit)
+        }
         return available
     }
 
@@ -456,8 +581,12 @@ struct MangaDetailsView: View {
         guard let manga = model.manga else { return nil }
         let status = MangaStatus(rawValue: manga.status) ?? .unknown
         var details: [(icon: String, text: String)] = []
-        if let author = manga.author, !author.isEmpty { details.append(("person", author)) }
-        if let artist = manga.artist, !artist.isEmpty, artist != manga.author { details.append(("paintbrush", artist)) }
+        if let author = manga.author, !author.isEmpty {
+            details.append(("person", author))
+        }
+        if let artist = manga.artist, !artist.isEmpty, artist != manga.author {
+            details.append(("paintbrush", artist))
+        }
         details.append((status.systemImage, status.title))
         details.append(("safari", model.sourceName))
         return TitlePreviewContent(
@@ -550,13 +679,34 @@ struct MangaDetailsView: View {
 
 extension MangaDetailsView {
     /// The chapter list as one card, its header carrying the count and the sort and filter buttons.
-    private func chapterSection(card: Color) -> some View {
+    private func chapterSection(card: Color, proxy: ScrollViewProxy?) -> some View {
         let chapters = model.displayedChapters
         let accent = palette.readableAccent(on: card)
         let upNext = selecting ? nil : ChapterList.nextToRead(model.chapters)?.id
         return Section {
-            ForEach(chapters) { chapter in
-                chapterRow(chapter, card: card, accent: accent, upNext: chapter.id == upNext)
+            if twoColumns {
+                // The iPad shows chapters as two columns of cards, with a quick row above them.
+                chapterQuickRow(chapters, proxy: proxy)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 2, leading: 12, bottom: 6, trailing: 12))
+                ForEach(chapterPairs(chapters)) { pair in
+                    HStack(spacing: 10) {
+                        ForEach(pair.chapters) { chapter in
+                            chapterCard(chapter, card: card, accent: accent, upNext: chapter.id == upNext)
+                        }
+                        if pair.chapters.count == 1 {
+                            Color.clear.frame(maxWidth: .infinity)
+                        }
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
+                }
+            } else {
+                ForEach(chapters) { chapter in
+                    chapterRow(chapter, card: card, accent: accent, upNext: chapter.id == upNext)
+                }
             }
             if chapters.isEmpty, !model.refreshing {
                 emptyChapters
@@ -638,7 +788,7 @@ extension MangaDetailsView {
 
     @ViewBuilder
     private var readButton: some View {
-        if !selecting, let next = ChapterList.nextToRead(model.chapters), let id = next.id {
+        if !selecting, !twoColumns, let next = ChapterList.nextToRead(model.chapters), let id = next.id {
             ReadButton(
                 started: ChapterList.hasStarted(model.chapters),
                 chapterTitle: ChapterList.title(next, flags: model.flags),
@@ -698,6 +848,30 @@ extension MangaDetailsView {
         .listRowSeparatorTint(palette.onSurface.opacity(0.12))
     }
 
+    /// One chapter as a card in the iPad's two-column grid; the swipe actions move to the context menu.
+    private func chapterCard(_ chapter: ChapterRecord, card: Color, accent: Color, upNext: Bool) -> some View {
+        let selected = selection.contains(chapter.id ?? -1)
+        return ChapterRow(
+            chapter: chapter,
+            title: ChapterList.title(chapter, flags: model.flags),
+            selecting: selecting,
+            selected: selected,
+            download: downloadIndicator(chapter),
+            accent: accent,
+            downloadTapped: { toggleDownload(chapter) }
+        )
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity)
+        .background(rowBackground(card: card, selected: selected, upNext: upNext))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .onTapGesture { tap(chapter) }
+        .accessibilityAction { tap(chapter) }
+        .accessibilityHint(selecting ? "" : "Opens the chapter")
+        .accessibilityActions { chapterActions(chapter) }
+        .contextMenu { chapterMenu(chapter) }
+    }
+
     private func setRead(_ chapter: ChapterRecord) {
         Haptics.play(.toggle)
         Task { await model.setRead([chapter], !chapter.read, app: app) }
@@ -747,6 +921,120 @@ extension MangaDetailsView {
                     selection = [id]
                 }
             }
+        }
+    }
+}
+
+// MARK: iPad chapter tools
+
+/// Two chapters of the iPad's grid, keyed by the first one so the list can scroll to it.
+struct ChapterPair: Identifiable {
+    let id: Int64
+    let chapters: [ChapterRecord]
+}
+
+extension MangaDetailsView {
+    func chapterPairs(_ chapters: [ChapterRecord]) -> [ChapterPair] {
+        stride(from: 0, to: chapters.count, by: 2).map { start in
+            let pair = Array(chapters[start ..< min(start + 2, chapters.count)])
+            return ChapterPair(id: pair.first?.id ?? Int64(start), chapters: pair)
+        }
+    }
+
+    /// Jump to Ch. N (the chapter Continue opens), Newest or Oldest first, and the Unread filter.
+    func chapterQuickRow(_ chapters: [ChapterRecord], proxy: ScrollViewProxy?) -> some View {
+        let next = ChapterList.nextToRead(model.chapters)
+        let target = next.flatMap { next in chapters.firstIndex { $0.id == next.id } }
+        let flags = model.flags
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                if let next, let target {
+                    quickChip("Jump to \(chapterShort(next))", systemImage: "arrow.down.to.line", on: false) {
+                        let pairs = chapterPairs(chapters)
+                        proxy?.scrollTo(pairs[target / 2].id, anchor: .top)
+                    }
+                }
+                quickChip(
+                    flags.sortDescending ? "Newest first" : "Oldest first",
+                    systemImage: flags.sortDescending ? "arrow.down" : "arrow.up",
+                    on: false
+                ) {
+                    var flags = flags
+                    flags.sortDescending.toggle()
+                    Task { await model.setFlags(flags, app: app) }
+                }
+                quickChip("Unread", systemImage: "circle.dashed", on: flags.unreadFilter == .only) {
+                    var flags = flags
+                    flags.unreadFilter = flags.unreadFilter == .only ? .all : .only
+                    Task { await model.setFlags(flags, app: app) }
+                }
+            }
+            .padding(.horizontal, 4)
+        }
+    }
+
+    private func quickChip(_ title: String, systemImage: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: on ? "checkmark" : systemImage)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(on ? palette.onPrimary : Color.primary)
+                .padding(.horizontal, 14)
+                .frame(height: 38)
+                .background(
+                    on ? AnyShapeStyle(palette.primary) : AnyShapeStyle(palette.onSurface.opacity(0.1)),
+                    in: Capsule()
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// A vertical scrubber on the right edge for long chapter lists: drag to jump, a bubble names the chapter.
+struct ChapterScrubber: View {
+    let titles: [String]
+    let pairIDs: [Int64]
+    let jump: (Int64) -> Void
+
+    @Environment(\.palette) private var palette
+    @State private var fraction: CGFloat?
+
+    var body: some View {
+        GeometryReader { geometry in
+            let height = geometry.size.height * 0.6
+            ZStack(alignment: .topTrailing) {
+                Capsule()
+                    .fill(.primary.opacity(fraction == nil ? 0.3 : 0.45))
+                    .frame(width: fraction == nil ? 4 : 8, height: height)
+                    .frame(width: 28, height: height, alignment: .trailing)
+                    .contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .local).onChanged { value in
+                        let next = min(max(value.location.y / height, 0), 1)
+                        let index = Int((next * CGFloat(titles.count - 1)).rounded())
+                        if fraction == nil || index != Int((fraction ?? 0) * CGFloat(titles.count - 1)) {
+                            Haptics.play(.selection)
+                        }
+                        fraction = next
+                        if pairIDs.indices.contains(index / 2) {
+                            jump(pairIDs[index / 2])
+                        }
+                    }.onEnded { _ in fraction = nil })
+                    .accessibilityHidden(true)
+                if let fraction {
+                    let index = Int((fraction * CGFloat(titles.count - 1)).rounded())
+                    Text(titles[index])
+                        .font(.subheadline.weight(.bold))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(palette.primary, in: Capsule())
+                        .foregroundStyle(palette.onPrimary)
+                        .offset(x: -34, y: fraction * height - 14)
+                        .allowsHitTesting(false)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+            .padding(.top, geometry.size.height * 0.2)
+            .padding(.trailing, 2)
         }
     }
 }

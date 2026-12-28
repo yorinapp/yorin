@@ -249,3 +249,23 @@ export class ProgressThrottle {
     this.#lastWrite = nowMs;
   }
 }
+
+type Failover = { id: string; providerId: string; rank: number; blocked: string | null; p2p: boolean };
+
+/**
+ * The streams automatic failover tries after `failed`, in order: first the rest of the same provider (the title's
+ * chosen source), best ranked first, then the other providers by rank. Streams already tried, blocked ones and (after
+ * a torrent failed, `noP2P`) other torrents are left out. iOS `FailoverOrder`.
+ */
+export function failoverOrder<T extends Failover>(
+  failed: Pick<Failover, 'providerId'>,
+  alternatives: T[],
+  tried: ReadonlySet<string>,
+  noP2P = false,
+): T[] {
+  const usable = alternatives
+    .filter((a) => !tried.has(a.id) && !a.blocked && !(noP2P && a.p2p))
+    .sort((a, b) => a.rank - b.rank);
+  const same = usable.filter((a) => a.providerId === failed.providerId);
+  return [...same, ...usable.filter((a) => a.providerId !== failed.providerId)];
+}

@@ -184,7 +184,7 @@ object StreamPicker {
      */
     fun continueWith(streams: List<MediaStream>, source: String?, kind: StreamKind?): MediaStream? {
         if (source.isNullOrBlank()) return null
-        return playOrder(streams.filter { StreamGroups.provider(it) == source }, kind).firstOrNull()
+        return playOrder(streams.filter { StreamGroups.fromSource(it, source) }, kind).firstOrNull()
     }
 
     private val UHD = Regex("""\b(4k|uhd|2160p)\b""")

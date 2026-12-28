@@ -56,12 +56,17 @@ final class MediaLibraryModel {
 /// starts multi-select with a bottom bar (Categories · Watched · Unwatched · Remove); the tune button opens Display.
 struct MediaLibraryView: View {
     let mode: MediaMode
+    /// Shows only this category, without the category tabs (the iPad sidebar's category rows).
+    var categoryID: Int64?
 
     @Environment(AppModel.self) private var app
     @Environment(AppPreferences.self) private var preferences
     @Environment(\.navigate) private var navigate
     @Environment(\.palette) private var palette
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var model = MediaLibraryModel()
+    /// The iPad's search field in the toolbar.
+    @State private var query = ""
     @State private var selectedTab: Int64 = 0
     @State private var shelf: MediaShelf = .all
     @State private var playback: PresentedPlayback?
@@ -84,8 +89,9 @@ struct MediaLibraryView: View {
         return [.medium, .large]
     }
 
-    init(mode: MediaMode) {
+    init(mode: MediaMode, categoryID: Int64? = nil) {
         self.mode = mode
+        self.categoryID = categoryID
         display = MediaLibraryDisplayPrefs(mode: mode)
         _sourceFilter = AppStorage(wrappedValue: LibrarySourceFilter.all.rawValue, MediaLibraryDisplayKeys.source(mode))
     }
@@ -118,6 +124,11 @@ struct MediaLibraryView: View {
         } set: {
             sourceFilter = $0
         }
+    }
+
+    /// The iPad's wide window: the library gets the denser grid, wide Continue cards and its own toolbar.
+    private var padRegular: Bool {
+        AdaptiveLayout.isPadRegular(sizeClass)
     }
 
     var body: some View {
@@ -160,7 +171,7 @@ struct MediaLibraryView: View {
                             saved: Set(model.items.filter { $0.sourceID == server.sourceID }.map(\.url))
                         )
                     } else {
-                        if display.categoryLayout == .tabs {
+                        if display.categoryLayout == .tabs, categoryID == nil {
                             categoryTabs
                         }
                         grid
@@ -168,9 +179,12 @@ struct MediaLibraryView: View {
                 }
             }
             .padding(.vertical, 12)
+            .padding(.horizontal, padRegular ? 12 : 0)
         }
         .themedBackground()
         .updateErrorsBanner()
+        .padSearchField($query, enabled: padRegular && !selecting, prompt: "Search library")
+        .padSubtitle(subtitle, enabled: padRegular && categoryID == nil)
         .refreshable {
             await MediaUpdateService.shared.refresh(app: app, preferences: preferences, trigger: .manual)
             await reload()
@@ -188,7 +202,7 @@ struct MediaLibraryView: View {
             .task(id: app.mediaTracking.revision) { model.badges = await app.mediaTracking.badges() }
             .mediaPlayback($playback)
             .toolbar { toolbar }
-            .navigationTitle(selecting ? "\(selection.count) selected" : mode.title)
+            .navigationTitle(selecting ? "\(selection.count) selected" : title)
             .toolbar(selecting ? .hidden : .automatic, for: .tabBar)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if selecting {
@@ -236,10 +250,51 @@ struct MediaLibraryView: View {
                     .fontWeight(.semibold)
             }
         } else if !model.items.isEmpty {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Display", systemImage: "slider.horizontal.3") { showingDisplay = true }
+            if padRegular {
+                padToolbar
+            } else {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Display", systemImage: "slider.horizontal.3") { showingDisplay = true }
+                }
             }
         }
+    }
+
+    /// The iPad's toolbar (library board): filter and display, sort, refresh; the search field is the page's.
+    @ToolbarContentBuilder
+    private var padToolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Button("Filter and display", systemImage: "line.3.horizontal.decrease") { showingDisplay = true }
+            Menu("Sort", systemImage: "arrow.up.arrow.down") {
+                Picker("Sort", selection: Binding { display.sort } set: { display.sort = $0 }) {
+                    ForEach(MediaLibrarySort.allCases) { Text($0.label).tag($0) }
+                }
+                Toggle("Reverse order", isOn: Binding { display.reversed } set: { display.reversed = $0 })
+            }
+            Button("Update library", systemImage: "arrow.triangle.2.circlepath") {
+                Task {
+                    await MediaUpdateService.shared.refresh(app: app, preferences: preferences, trigger: .manual)
+                    await reload()
+                }
+            }
+        }
+    }
+
+    private var title: String {
+        if let categoryID {
+            return model.tabs.first { $0.id == categoryID }?.name ?? mode.title
+        }
+        return padRegular ? "Library" : mode.title
+    }
+
+    /// "Anime · 80 titles · 9 new episodes", under the title on the iPad.
+    private var subtitle: String {
+        let fresh = model.items.reduce(0) { $0 + $1.newEpisodes }
+        var parts = [mode.title, "\(model.items.count) title\(model.items.count == 1 ? "" : "s")"]
+        if fresh > 0 {
+            parts.append("\(fresh) new episode\(fresh == 1 ? "" : "s")")
+        }
+        return parts.joined(separator: " · ")
     }
 
     private func reload() async {
@@ -252,14 +307,18 @@ struct MediaLibraryView: View {
 
     private var continueRow: some View {
         VStack(alignment: .leading, spacing: 10) {
-            MediaSectionHeader(title: "Continue watching", systemImage: "play.circle")
+            MediaSectionHeader(title: "Continue watching", systemImage: padRegular ? nil : "play.circle")
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 14) {
+                LazyHStack(alignment: .top, spacing: padRegular ? 16 : 14) {
                     ForEach(ContinueWatchingStore.shared.visible(model.continueWatching)) { item in
                         Button {
                             resume(item)
                         } label: {
-                            ContinueWatchingCard(item: item)
+                            if padRegular {
+                                PadContinueCard(item: item)
+                            } else {
+                                ContinueWatchingCard(item: item)
+                            }
                         }
                         .buttonStyle(.plain)
                         .continueWatchingRemovable(item)
@@ -295,11 +354,12 @@ struct MediaLibraryView: View {
     /// One category's titles, shown (and sorted) by the title "English titles" picks.
     private func items(in tab: MediaLibraryTab) -> [MediaLibraryItem] {
         let aliases = TitleAliases.shared
+        let search = query.trimmingCharacters(in: .whitespaces)
         let items = filtered(tab.items).map { item in
             var item = item
             item.title = aliases.display(item.title, kind: TitleAliases.kind(item.kind))
             return item
-        }
+        }.filter { search.isEmpty || $0.title.localizedCaseInsensitiveContains(search) }
         return LibraryPins.pinnedFirst(
             display.sort.sorted(items, reversed: display.reversed) { $0.sortFields },
             pinnedAt: \.pinnedAt
@@ -312,6 +372,9 @@ struct MediaLibraryView: View {
     }
 
     private var currentItems: [MediaLibraryItem] {
+        if let categoryID {
+            return model.tabs.first { $0.id == categoryID }.map(items(in:)) ?? []
+        }
         if display.categoryLayout == .sections {
             var seen = Set<Int64>()
             return sectionTabs.flatMap { items(in: $0) }.filter { seen.insert($0.id).inserted }
@@ -321,17 +384,16 @@ struct MediaLibraryView: View {
 
     @ViewBuilder
     private var grid: some View {
-        if display.categoryLayout == .sections, !sectionTabs.isEmpty {
+        if let categoryID, let tab = model.tabs.first(where: { $0.id == categoryID }) {
+            VStack(alignment: .leading, spacing: 10) {
+                sectionHeader(tab)
+                content(items(in: tab))
+            }
+        } else if display.categoryLayout == .sections, !sectionTabs.isEmpty {
             LazyVStack(alignment: .leading, spacing: 18) {
                 ForEach(sectionTabs) { tab in
                     VStack(alignment: .leading, spacing: 10) {
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text(tab.name).font(.headline).accessibilityAddTraits(.isHeader)
-                            if display.counts {
-                                Text("\(items(in: tab).count)").font(.subheadline).foregroundStyle(.secondary)
-                            }
-                        }
-                        .padding(.horizontal, 16)
+                        sectionHeader(tab)
                         content(items(in: tab))
                     }
                 }
@@ -349,6 +411,29 @@ struct MediaLibraryView: View {
                 content(items)
             }
         }
+    }
+
+    /// A category's name and count; on the iPad the sort picked sits on the right.
+    private func sectionHeader(_ tab: MediaLibraryTab) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(tab.name)
+                .font(padRegular ? .title3.weight(.bold) : .headline)
+                .accessibilityAddTraits(.isHeader)
+            if display.counts {
+                Text("\(items(in: tab).count)").font(.subheadline).foregroundStyle(.secondary)
+            }
+            if padRegular {
+                Spacer()
+                Menu {
+                    Picker("Sort", selection: Binding { display.sort } set: { display.sort = $0 }) {
+                        ForEach(MediaLibrarySort.allCases) { Text($0.label).tag($0) }
+                    }
+                } label: {
+                    Text(display.sort.label + " ▾").font(.subheadline)
+                }
+            }
+        }
+        .padding(.horizontal, 16)
     }
 
     private func tap(_ item: MediaLibraryItem) {
@@ -540,7 +625,7 @@ private extension MediaLibraryView {
     func posterGrid(_ items: [MediaLibraryItem]) -> some View {
         let servers = servers
         let counts = downloadCounts
-        return LazyVGrid(columns: gridColumns(size: display.gridSize), spacing: 14) {
+        return LazyVGrid(columns: gridColumns(size: display.gridSize, width: padRegular ? 98 : 120, spacing: padRegular ? 12 : 10), spacing: 14) {
             ForEach(items) { item in
                 MediaPosterCell(
                     title: item.title,

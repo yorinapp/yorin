@@ -121,7 +121,7 @@ enum Route: Hashable {
     case gutenberg
 }
 
-private struct RouteDestination: View {
+struct RouteDestination: View {
     let route: Route
 
     var body: some View {

@@ -3,6 +3,7 @@ package mihon.feature.media.ui.detail
 import mihon.feature.media.core.MediaStream
 import mihon.feature.media.core.StreamContainer
 import mihon.feature.media.core.StreamKind
+import mihon.feature.media.core.StreamProvider
 import mihon.feature.media.core.StreamRanker
 import mihon.feature.media.core.TorrentMagnet
 import mihon.feature.media.core.offerTorrent
@@ -26,6 +27,10 @@ object StreamGroups {
         val label = stream.label?.ifBlank { null } ?: return null
         return if (stream.debrid != null) TorBoxApi.addonOf(label) else label
     }
+
+    /** Whether [stream] is one of [source]'s: by its label (add-on, server) or the own source that listed it. */
+    fun fromSource(stream: MediaStream, source: String?): Boolean =
+        StreamProvider.matches(provider(stream), source) || (!source.isNullOrBlank() && stream.origin == source)
 
     /** Groups of indices into [streams], named by [provider] (null for streams without one). */
     fun indexed(streams: List<MediaStream>): List<Pair<String?, List<Int>>> {

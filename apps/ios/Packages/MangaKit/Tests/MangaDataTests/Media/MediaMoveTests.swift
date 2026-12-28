@@ -106,6 +106,46 @@ struct MediaMoveTests {
         }
     }
 
+    /// `contracts/fixtures/episode-remap` (desktop `tests/episode_remap.rs` and Android `MediaSyncTest`): which stored
+    /// row each episode of the new source takes over.
+    @Test func everyRemapFixtureCase() throws {
+        var root = URL(fileURLWithPath: #filePath)
+        for _ in 0 ..< 8 {
+            root.deleteLastPathComponent()
+        }
+        let file = root.appendingPathComponent("contracts/fixtures/episode-remap/cases.json")
+        let fixture = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        let cases = try #require(fixture["cases"] as? [[String: Any]])
+        #expect(cases.count >= 10)
+        let number = { (value: Any?) in (value as? NSNumber)?.doubleValue ?? 0 }
+        for item in cases {
+            let name = item["name"] as? String ?? ""
+            let stored = (item["stored"] as? [[String: Any]] ?? []).map { json in
+                var row = row(
+                    (json["id"] as? NSNumber)?.int64Value,
+                    number(json["number"]),
+                    url: "/a/\(json["id"] ?? "")",
+                    seen: (json["seen"] as? Bool) ?? false,
+                    position: (json["positionMs"] as? NSNumber)?.int64Value ?? 0
+                )
+                row.seasonNumber = number(json["season"])
+                return row
+            }
+            let incoming = (item["incoming"] as? [[String: Any]] ?? []).map { json in
+                var row = row(nil, number(json["number"]), url: json["url"] as? String ?? "")
+                row.seasonNumber = number(json["season"])
+                return row
+            }
+            let plan = MediaEpisodeRemap.plan(stored: stored, incoming: incoming)
+            let pairs = incoming.map { episode in plan.updates.first { $0.url == episode.url }?.id }
+            let expect = (item["pairs"] as? [Any] ?? []).map { ($0 as? NSNumber)?.int64Value }
+            #expect(pairs == expect, "\(name)")
+            let deletes = (item["deletes"] as? [Any] ?? []).compactMap { ($0 as? NSNumber)?.int64Value }
+            #expect(plan.deletes == deletes, "\(name)")
+            #expect(plan.inserts.map(\.url) == zip(incoming, expect).filter { $0.1 == nil }.map(\.0.url), "\(name)")
+        }
+    }
+
     @Test func duplicateIncomingURLsKeepTheFirst() {
         let plan = MediaEpisodeRemap.plan(
             stored: [row(1, 1, url: "old/1")],

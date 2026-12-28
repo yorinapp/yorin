@@ -192,6 +192,10 @@ class MediaPreferences(
     fun playSource(mediaKey: String): Preference<String> =
         preferenceStore.getString("pref_media_play_source_${mediaKey.hashCode()}", "")
 
+    /** The source name a title last played from ("Best match" then shows it on the chip). */
+    fun playedFrom(mediaKey: String): Preference<String> =
+        preferenceStore.getString("pref_media_played_from_${mediaKey.hashCode()}", "")
+
     /** The stream label (server) the user last ended up on for a title. */
     fun rememberedLabel(mediaKey: String): Preference<String> =
         preferenceStore.getString("pref_media_label_${mediaKey.hashCode()}", "")

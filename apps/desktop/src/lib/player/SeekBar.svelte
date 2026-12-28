@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { remainingText, sectionAt, sectionFill, seekSections } from './chrome';
   import { formatTime, type PlayerModel } from './model.svelte';
 
   /**
    * The iOS seek bar on desktop: elapsed · track · remaining. The fill follows `livePosition` every frame;
-   * hovering shows a time bubble (the thumbnail preview arrives with the M2 player); dragging scrubs and seeks on
+   * hovering shows a card with the time and the segment's name (no frame: the engines offer no thumbnails); dragging scrubs and seeks on
    * release; the wheel steps 5 s.
    */
   let {
@@ -35,7 +36,8 @@
 
   const position = $derived(drag ?? model.livePosition(now));
   const fraction = $derived(model.duration > 0 ? Math.min(1, position / model.duration) : 0);
-  const bufferedFraction = $derived(model.duration > 0 ? Math.min(1, model.buffered / model.duration) : 0);
+  const sections = $derived(seekSections(marks, model.duration));
+  const hoverSection = $derived(hover != null ? sectionAt(sections, hover) : null);
 
   function at(e: PointerEvent | WheelEvent): number {
     const r = track!.getBoundingClientRect();
@@ -72,7 +74,7 @@
     class:active={drag != null}
     bind:this={track}
     role="slider"
-    tabindex="-1"
+    tabindex="0"
     aria-label="Seek"
     aria-valuemin={0}
     aria-valuemax={Math.round(model.duration)}
@@ -85,27 +87,28 @@
     onwheel={wheel}
   >
     <div class="rail">
-      <div class="buffered" style:transform="scaleX({bufferedFraction})"></div>
-      <div class="fill" style:transform="scaleX({fraction})"></div>
-    </div>
-    {#if model.duration > 0}
-      {#each marks as m (m.start)}
+      {#each sections as s (s.start)}
         <div
-          class="mark"
-          title={m.label}
-          style:left="{(m.start / model.duration) * 100}%"
-          style:width="{(Math.max(0, Math.min(m.end, model.duration) - m.start) / model.duration) * 100}%"
-        ></div>
+          class="section"
+          class:marked={s.label}
+          style:left="{(s.start / (model.duration || 1)) * 100}%"
+          style:width="{((s.end - s.start) / (model.duration || 1)) * 100}%"
+        >
+          <div class="inner">
+            <div class="buffered" style:transform="scaleX({sectionFill(s, model.buffered)})"></div>
+            <div class="fill" style:transform="scaleX({sectionFill(s, position)})"></div>
+          </div>
+        </div>
       {/each}
-    {/if}
+    </div>
     <div class="knob" style:left="{fraction * 100}%"></div>
     {#if hover != null && drag == null}
-      <div class="bubble" style:left="{(hover / model.duration) * 100}%">{formatTime(hover)}</div>
+      <div class="card" style:left="{(hover / model.duration) * 100}%">
+        {formatTime(hover)}{#if hoverSection?.label}<span class="dot">·</span>{hoverSection.label}{/if}
+      </div>
     {/if}
   </div>
-  <span class="time end">
-    {model.duration > 0 ? '−' + formatTime(model.duration - position) : '--:--'}
-  </span>
+  <span class="time end">{remainingText(model.duration, position)}</span>
 </div>
 
 <style>
@@ -131,19 +134,39 @@
     align-items: center;
     cursor: pointer;
     touch-action: none;
+    border-radius: 4px;
+  }
+  .track:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
   }
   .rail {
     position: relative;
     width: 100%;
     height: 4px;
-    border-radius: 2px;
-    background: rgb(255 255 255 / 0.22);
-    overflow: hidden;
     transition: height var(--dur-fast) var(--ease-out);
   }
   .track:hover .rail,
   .track.active .rail {
     height: 6px;
+  }
+  /* Each section is its own bar with a 2 px gap before the next: the marked ones (opening, ending) read as parts. */
+  .section {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    padding-right: 2px;
+    box-sizing: border-box;
+  }
+  .section:last-child {
+    padding-right: 0;
+  }
+  .inner {
+    position: relative;
+    height: 100%;
+    border-radius: 2px;
+    background: rgb(255 255 255 / 0.22);
+    overflow: hidden;
   }
   .buffered,
   .fill {
@@ -155,16 +178,7 @@
     background: rgb(255 255 255 / 0.28);
   }
   .fill {
-    background: #fff;
-  }
-  .mark {
-    position: absolute;
-    top: 50%;
-    height: 4px;
-    margin-top: -2px;
-    border-left: 2px solid rgb(255 255 255 / 0.9);
-    background: rgb(255 214 10 / 0.45);
-    pointer-events: none;
+    background: var(--mode-accent, #0a84ff);
   }
   .knob {
     position: absolute;
@@ -182,22 +196,33 @@
       opacity var(--dur-fast) var(--ease-out);
   }
   .track:hover .knob,
-  .track.active .knob {
+  .track.active .knob,
+  .track:focus-visible .knob {
     transform: scale(1);
     opacity: 1;
   }
-  .bubble {
+  .card {
     position: absolute;
-    bottom: 26px;
+    bottom: 28px;
     transform: translateX(-50%);
-    padding: 5px 9px;
-    border-radius: 8px;
-    background: rgb(18 18 22 / 0.86);
+    padding: 6px 10px;
+    border-radius: 9px;
+    background: rgb(18 18 22 / 0.9);
     border: 1px solid rgb(255 255 255 / 0.12);
     font: 600 12px/1 var(--font-sans);
     font-variant-numeric: tabular-nums;
     color: #fff;
     pointer-events: none;
     white-space: nowrap;
+  }
+  .dot {
+    margin: 0 5px;
+    color: rgb(255 255 255 / 0.6);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rail,
+    .knob {
+      transition: none;
+    }
   }
 </style>

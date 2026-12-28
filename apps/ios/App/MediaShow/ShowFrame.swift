@@ -42,6 +42,15 @@ struct ShowScaffold<Header: View, TabContent: View, Overlay: View, MenuItems: Vi
     /// Share next to ⋯ and the colour of the top right's icons (the title page layout), when the page has them.
     var topShare: AnyView?
     var topTint: Color?
+    /// The iPad's side panel, always visible beside the page (Up next, Resume, the actions, Watch from).
+    var sidePanel: AnyView?
+
+    /// Puts `panel` beside the page, on the iPad.
+    func withSidePanel(_ panel: AnyView?) -> Self {
+        var copy = self
+        copy.sidePanel = panel
+        return copy
+    }
 
     /// Puts `share` in one capsule with ⋯ at the top right, the icons in `tint` (the theme's when nil).
     func topRight(share: AnyView?, tint: Color?) -> Self {
@@ -63,6 +72,47 @@ struct ShowScaffold<Header: View, TabContent: View, Overlay: View, MenuItems: Vi
     }
 
     var body: some View {
+        GeometryReader { window in
+            HStack(spacing: 0) {
+                scroller
+                if let sidePanel {
+                    sidePanel
+                        .frame(width: min(400, window.size.width * 0.4))
+                        .frame(maxHeight: .infinity)
+                        .background(palette.surface.ignoresSafeArea())
+                        .overlay(alignment: .leading) {
+                            Rectangle().fill(.primary.opacity(0.1)).frame(width: 0.5).ignoresSafeArea()
+                        }
+                }
+            }
+        }
+        .background(palette.background.ignoresSafeArea())
+        .overlay(alignment: .bottom) { overlay() }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text(title)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .opacity(offset > headerHeight - 80 ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.2), value: offset > headerHeight - 80)
+            }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if let topShare {
+                    topShare.tint(topTint)
+                }
+                Menu {
+                    menu()
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+                .tint(topTint)
+                .accessibilityLabel("More")
+            }
+        }
+    }
+
+    private var scroller: some View {
         GeometryReader { outer in
             let topInset = outer.safeAreaInsets.top
             ScrollViewReader { proxy in
@@ -106,30 +156,6 @@ struct ShowScaffold<Header: View, TabContent: View, Overlay: View, MenuItems: Vi
                     }
                 }
                 .coordinateSpace(name: showScrollSpace)
-            }
-        }
-        .background(palette.background.ignoresSafeArea())
-        .overlay(alignment: .bottom) { overlay() }
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text(title)
-                    .font(.headline)
-                    .lineLimit(1)
-                    .opacity(offset > headerHeight - 80 ? 1 : 0)
-                    .animation(.easeInOut(duration: 0.2), value: offset > headerHeight - 80)
-            }
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                if let topShare {
-                    topShare.tint(topTint)
-                }
-                Menu {
-                    menu()
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                }
-                .tint(topTint)
-                .accessibilityLabel("More")
             }
         }
     }

@@ -97,7 +97,7 @@ struct PlayQuickStartSection: View {
                 .accessibilityIdentifier("whereToWatch.continue")
             }
             row(
-                title: "Play best match",
+                title: quickStart.note == nil ? "Play best match" : "Retry",
                 detail: "The best stream from your sources and add-ons",
                 systemImage: "play.circle.fill",
                 action: quickStart.playBest

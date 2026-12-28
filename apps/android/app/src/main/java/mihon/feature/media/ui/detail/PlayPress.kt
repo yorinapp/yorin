@@ -33,6 +33,9 @@ object PlayPress {
         /** "<source> couldn't play it". */
         data class Failed(override val source: String) : Note
 
+        /** "No source could play <episode>" (the source field holds the episode label, e.g. "E5"). */
+        data class AllFailed(override val source: String) : Note
+
         /** Continue on: "<source> isn't installed here", so the title plays from the providers that are. */
         data class NotInstalled(override val source: String) : Note
     }
@@ -42,11 +45,32 @@ object PlayPress {
         data class Ask(val note: Note) : Resolved
     }
 
-    fun decide(behavior: PlayButton, remembered: String?, longPress: Boolean = false): Action = when {
+    /**
+     * [watchingFrom] is the one source "Watching from" names (null for all sources or none): Play starts it, whatever
+     * "When I press Play" says, so choosing a source is never followed by asking for one.
+     */
+    fun decide(
+        behavior: PlayButton,
+        remembered: String?,
+        longPress: Boolean = false,
+        watchingFrom: String? = null,
+    ): Action = when {
         longPress -> Action.Ask()
+        !watchingFrom.isNullOrBlank() -> Action.PlayFrom(watchingFrom)
         behavior == PlayButton.BEST -> Action.PlayBest
         behavior == PlayButton.ASK || remembered.isNullOrBlank() -> Action.Ask()
         else -> Action.PlayFrom(remembered)
+    }
+
+    /**
+     * The press rule (as on iOS; the stored "When I press Play" value is no longer consulted): long press asks, else
+     * a Watching-from source plays, else the remembered last source, else the best match.
+     */
+    fun press(remembered: String?, longPress: Boolean = false, watchingFrom: String? = null): Action = when {
+        longPress -> Action.Ask()
+        !watchingFrom.isNullOrBlank() -> Action.PlayFrom(watchingFrom)
+        !remembered.isNullOrBlank() -> Action.PlayFrom(remembered)
+        else -> Action.PlayBest
     }
 
     /** [source]'s best stream among the episode's [streams] (as Continue with picks it), or why Where to watch opens. */
@@ -60,6 +84,7 @@ object PlayPress {
     fun text(note: Note): String = when (note) {
         is Note.Missing -> stringResource(MR.strings.play_press_missing, note.source)
         is Note.Failed -> stringResource(MR.strings.play_press_failed, note.source)
+        is Note.AllFailed -> stringResource(MR.strings.play_press_all_failed, note.source)
         is Note.NotInstalled -> stringResource(MR.strings.play_press_not_installed, note.source)
     }
 }

@@ -198,7 +198,7 @@ struct PlayerModelTests {
         #expect(engine.loads.count == 3)
     }
 
-    @Test func lockedSourceNeverFailsOverToAnotherSource() async {
+    @Test func heldSourceFailsOverToTheNextSourceWithANotice() async {
         let streams: [Int64: [MediaStream]] = [1: [
             MediaStream(url: "https://b.test/one.m3u8", label: "B"),
             MediaStream(url: "https://a.test/file.mp4", label: "A"),
@@ -213,10 +213,34 @@ struct PlayerModelTests {
         #expect(engine.loads.map(\.url) == ["https://a.test/file.mp4"])
 
         engine.emit(.failed("404"))
-        await settle { model.closeRequested }
-        #expect(failed == "A")
-        #expect(model.closeRequested)
-        #expect(engine.loads.count == 1)
+        await settle { engine.loads.count == 2 }
+        // Simpler Play: the next source plays and the player says so; the sheet opens only if nothing plays.
+        #expect(engine.loads.map(\.url) == ["https://a.test/file.mp4", "https://b.test/one.m3u8"])
+        #expect(model.sourceFailover?.failed == "A")
+        #expect(failed == nil)
+        #expect(!model.closeRequested)
+    }
+
+    @Test func heldSourceGivesUpOnlyForTheEpisodePlayStarted() async {
+        // Episode 1 plays, episode 2 has no stream: the normal dead end, the player stays open.
+        let streams: [Int64: [MediaStream]] = [1: [MediaStream(url: "https://a.test/one.m3u8", label: "A")]]
+        var failed: String?
+        let model = makeModel(streams: streams) { session in
+            session.watchingName = "A"
+            session.callbacks.onSourceFailed = { _, source in failed = source }
+        }
+        await model.start()
+        engine.emit(.ready(durationMs: 600_000))
+        #expect(model.anyPlayed)
+        engine.positionMs = 600_000
+        engine.emit(.ended)
+        for _ in 0 ..< 5 {
+            model.tickUpNext()
+        }
+        await settle { model.episode.id == 2 && model.isDeadEnd }
+        #expect(failed == nil)
+        #expect(!model.closeRequested)
+        #expect(model.isDeadEnd)
     }
 
     // MARK: A stream picked by hand

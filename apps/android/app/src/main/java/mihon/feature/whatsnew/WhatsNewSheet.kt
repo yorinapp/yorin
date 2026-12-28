@@ -985,6 +985,20 @@ internal val notesByVersion: List<Pair<Int, List<Highlight>>> = listOf(
             MR.strings.whats_new_94_translate,
         ),
     ),
+    95 to listOf(
+        Highlight(
+            MaterialSymbols.Rounded.Book,
+            Color(0xFFFF9500),
+            MR.strings.whats_new_95_page_width_title,
+            MR.strings.whats_new_95_page_width,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.SmartDisplay,
+            Color(0xFF34C759),
+            MR.strings.whats_new_95_play_title,
+            MR.strings.whats_new_95_play,
+        ),
+    ),
 )
 
 /** The notes to show: every release after [sinceVersion] (so a skipped update isn't missed), else the latest. */

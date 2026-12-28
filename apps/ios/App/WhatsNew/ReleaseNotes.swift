@@ -39,6 +39,7 @@ struct ReleaseNotes: Identifiable, Equatable {
     /// Newest first.
     static var all: [ReleaseNotes] {
         [
+            ipad0232_2026,
             fixes0231_2026,
             translation2026,
             lazyExtensions2026,
@@ -1295,6 +1296,41 @@ extension ReleaseNotes {
                     color: .green,
                     title: "Play means Play",
                     detail: "A paused video shows Play, not a loading spinner, and never starts by itself."
+                ),
+            ]
+        )
+    }
+}
+
+extension ReleaseNotes {
+    /// 0.23.2: the iPad redesign, the reader's page width, a simpler Play.
+    private static var ipad0232_2026: ReleaseNotes {
+        ReleaseNotes(
+            id: "2026-12-ipad-0232",
+            version: "0.23.2",
+            title: "A better iPad",
+            date: DateComponents(year: 2026, month: 12),
+            highlights: [
+                Highlight(
+                    systemImage: "ipad.landscape",
+                    color: .blue,
+                    title: "A redesigned iPad",
+                    detail: "A sidebar with a clear Mode switch and shortcuts, a denser library with Continue cards, "
+                        + "manga pages with labelled actions and a pinned bar, a collapsible sources column in Browse "
+                        + "and a split Settings."
+                ),
+                Highlight(
+                    systemImage: "arrow.left.and.right.square.fill",
+                    color: .orange,
+                    title: "Page width",
+                    detail: "On an iPad or in landscape, set how wide the reader's page is, from Full down to 50%."
+                ),
+                Highlight(
+                    systemImage: "play.circle.fill",
+                    color: .green,
+                    title: "A simpler Play",
+                    detail: "Play uses the source you picked in Watching from. If a source fails, the player says so "
+                        + "and plays from another one."
                 ),
             ]
         )

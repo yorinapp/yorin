@@ -59,6 +59,7 @@ struct PlayerView: View {
                     PlayerAmbientBackdrop(url: model.session.artworkURL)
                 }
             }
+            .readerChrome()
             .statusBarHidden(landscape)
             .persistentSystemOverlays(landscape ? .hidden : .automatic)
             .sheet(item: portraitSheet(landscape: landscape)) { sheet in

@@ -15,6 +15,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import eu.kanade.tachiyomi.ui.reader.viewer.DragSlopTracker
 import eu.kanade.tachiyomi.ui.reader.viewer.GestureDetectorWithLongTap
+import eu.kanade.tachiyomi.ui.reader.viewer.PageWidth
 import eu.kanade.tachiyomi.ui.reader.viewer.isTapStoppingMotion
 import kotlin.math.abs
 
@@ -66,8 +67,11 @@ class WebtoonRecyclerView @JvmOverloads constructor(
     val sidePaddingPixels: Int
         get() {
             val metrics = Resources.getSystem().displayMetrics
-            val isWide = metrics.widthPixels > metrics.heightPixels ||
-                resources.configuration.smallestScreenWidthDp >= TABLET_MIN_WIDTH_DP
+            val isWide = PageWidth.isWide(
+                metrics.widthPixels,
+                metrics.heightPixels,
+                resources.configuration.smallestScreenWidthDp,
+            )
             val percent = StripLayout.sidePadding(sidePaddingPercent, wideSidePaddingPercent, isWide)
             return (metrics.widthPixels * (percent / 100f)).toInt()
         }
@@ -398,4 +402,3 @@ private const val ANIMATOR_DURATION_TIME = 200
 private const val MIN_RATE = 0.5f
 private const val DEFAULT_RATE = 1f
 private const val MAX_SCALE_RATE = 3f
-private const val TABLET_MIN_WIDTH_DP = 600

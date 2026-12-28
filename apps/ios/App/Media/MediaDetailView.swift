@@ -1,3 +1,4 @@
+// swiftlint:disable file_length type_body_length -- the iPad side panel joins the existing page; split with the Simpler Play merge
 import MangaData
 import MediaCore
 import SwiftUI
@@ -43,6 +44,7 @@ struct MediaDetailPage: View {
     @Environment(\.navigate) private var navigate
     @Environment(\.openURL) private var openURL
     @Environment(\.palette) private var basePalette
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var model: MediaDetailModel
     @State private var playback: PresentedPlayback?
     @State private var picking: PlayerEpisode?
@@ -143,23 +145,22 @@ struct MediaDetailPage: View {
                     selectionBar
                         .padding(.bottom, 16)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
-                } else if currentTab == .episodes, !kind.usesMovieLayout {
-                    if model.media != nil, !model.watchChoices.isEmpty {
-                        WatchingFromMenu(
-                            choices: model.watchChoices,
-                            current: model.watchFrom,
-                            switching: switchingSource,
-                            onPick: watchFrom
-                        )
-                        .shadow(color: .black.opacity(0.15), radius: 8, y: 4)
-                    }
+                } else if currentTab == .episodes, !kind.usesMovieLayout, !padSplit {
                     HStack(spacing: 10) {
-                        if model.showsSubDub, model.media != nil, !model.episodes.isEmpty {
-                            subDubToggle
-                                .shadow(color: .black.opacity(0.2), radius: 10, y: 5)
+                        if model.media != nil, !model.watchChoices.isEmpty {
+                            WatchingDock(
+                                choices: model.watchChoices,
+                                current: model.watchFrom,
+                                audio: model.showsSubDub ? (model.kind == .dub ? "Dub" : "Sub") : nil,
+                                switching: switchingSource || startingFromSource,
+                                open: { picking = model.resumeEpisode }
+                            )
+                            .shadow(color: .black.opacity(0.15), radius: 8, y: 4)
                         }
+                        Spacer(minLength: 8)
                         playCapsule
                     }
+                    .padding(.horizontal, 16)
                     .padding(.bottom, 16)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
@@ -173,6 +174,7 @@ struct MediaDetailPage: View {
                 : nil,
             tint: pageLayout.iconColor == .white ? .primary : nil
         )
+        .withSidePanel(padSplit ? AnyView(padPanel) : nil)
         .titlePageEditor(titleKind, isPresented: $customizing) {
             TitlePreviewContent(
                 title: displayTitle,
@@ -187,12 +189,29 @@ struct MediaDetailPage: View {
         .task {
             await model.load(app: app)
             // A Continue watching card asked: Where to watch for its episode, with the note.
-            if let pending = PendingPlayAsk.shared.take(sourceID: model.target.sourceID, url: model.target.url),
-               let episode = MediaPlaybackBuilder.playerEpisodes(model.episodes)
-                   .first(where: { $0.id == pending.episodeID }) ?? model.resumeEpisode {
-                askingPlay = AskedPlay(episode: episode, note: pending.note)
-            }
             await model.loadWatchChoices(app: app)
+            if let pending = PendingPlayAsk.shared.take(sourceID: model.target.sourceID, url: model.target.url) {
+                let episodes = MediaPlaybackBuilder.playerEpisodes(model.episodes)
+                if let number = pending.playEpisodeNumber {
+                    // "Watch E5 from <source>": the title moved here, its best stream plays.
+                    if let episode = episodes.first(where: { $0.number == number }) {
+                        play(episode)
+                    } else if let host = model.resumeEpisode {
+                        // Never another episode: Where to watch says the source lacks this one.
+                        let name = MediaSourceSwitcher.name(of: model.watchFrom, in: model.watchChoices)
+                        askingPlay = AskedPlay(
+                            episode: host,
+                            note: "\(name) doesn't have \(pending.playEpisodeLabel ?? "this episode")"
+                        )
+                    }
+                } else if let episode = episodes.first(where: { $0.id == pending.episodeID }) ?? model.resumeEpisode {
+                    if pending.choosing {
+                        picking = episode
+                    } else {
+                        askingPlay = AskedPlay(episode: episode, note: pending.note)
+                    }
+                }
+            }
             await refreshTrackedCount()
             await refreshContinueHint()
             #if DEBUG
@@ -230,7 +249,14 @@ struct MediaDetailPage: View {
         .webViewSheet(page: $model.challenge) { await model.load(app: app) }
         .mediaPlayback($playback)
         .sheet(item: $picking) { episode in
-            MediaSourcePicker(model: model, episode: episode) { streams in
+            MediaSourcePicker(
+                model: model,
+                episode: episode,
+                onWatch: model.watchChoices.isEmpty ? nil : { choice in
+                    picking = nil
+                    watchAndPlay(choice, episode)
+                }
+            ) { streams in
                 picking = nil
                 play(episode, streams: streams)
             }
@@ -360,18 +386,20 @@ struct MediaDetailPage: View {
                 .padding(.top, 16)
                 ShowMovieExtras(tagline: model.tmdb?.tagline, ratings: model.info?.ratings ?? [])
                 if model.media != nil, !model.episodes.isEmpty {
-                    if model.showsSubDub {
+                    if model.showsSubDub, !padSplit {
                         subDubToggle
                             .frame(maxWidth: .infinity)
                             .padding(.top, 16)
                     }
-                    ShowPlayButton(
-                        title: model.moviePlayTitle,
-                        progress: model.movieProgress,
-                        play: { play(model.movieEpisode) },
-                        choose: { picking = model.movieEpisode }
-                    )
-                    .padding(.top, 16)
+                    if !padSplit {
+                        ShowPlayButton(
+                            title: model.moviePlayTitle,
+                            progress: model.movieProgress,
+                            play: { play(model.movieEpisode) },
+                            choose: { picking = model.movieEpisode }
+                        )
+                        .padding(.top, 16)
+                    }
                     if let movie = model.movieEpisode {
                         MediaMovieDownloadButton(
                             episodeID: movie.id,
@@ -399,7 +427,9 @@ struct MediaDetailPage: View {
                 )
                 .padding(.top, 16)
             }
-            actions.padding(.top, 16)
+            if !padSplit {
+                actions.padding(.top, 16)
+            }
             continueHintButton
             moveToAnimeButton
             if let text = model.longDescription {
@@ -412,7 +442,12 @@ struct MediaDetailPage: View {
     }
 
     private var actions: some View {
-        TitleActionBar(layout: pageLayout, available: barAvailable) { action in
+        actionBar(available: barAvailable).padding(.horizontal, 16)
+    }
+
+    /// The bar's buttons in the style and order "Customize page" sets, on the page and in the iPad panel.
+    private func actionBar(available: Set<TitleAction>) -> some View {
+        TitleActionBar(layout: pageLayout, available: available) { action in
             switch action {
             case .library: AnyView(libraryTile)
             case .tracking: AnyView(trackingButton)
@@ -434,7 +469,6 @@ struct MediaDetailPage: View {
             default: nil
             }
         }
-        .padding(.horizontal, 16)
     }
 
     /// The bar actions this title can show: no trailer, web page or episodes leaves those buttons out.
@@ -573,7 +607,8 @@ struct MediaDetailPage: View {
         TitleMenu(
             layout: pageLayout,
             entries: menuEntries,
-            inBar: pageLayout.shownButtons(available: barAvailable),
+            // The iPad panel carries Library, Tracking and Share; WebView and the rest move into the menu.
+            inBar: pageLayout.shownButtons(available: barAvailable).filter { !padSplit || $0 != .webView },
             actions: barActionEntries,
             customize: { customizing = true }
         )
@@ -702,9 +737,18 @@ struct MediaDetailPage: View {
 
     // MARK: Play
 
+    /// A source row of "Watch E5 from": the title's current source plays at once, another one is switched to first.
+    private func watchAndPlay(_ choice: WatchChoice, _ episode: PlayerEpisode) {
+        if choice.key == model.watchFrom {
+            play(episode)
+        } else {
+            watchFrom(choice, thenPlay: episode)
+        }
+    }
+
     /// "Watching from": moves the title to the picked source and reopens the page there; a source without the title
     /// says so and leaves it where it was.
-    private func watchFrom(_ choice: WatchChoice) {
+    private func watchFrom(_ choice: WatchChoice, thenPlay episode: PlayerEpisode? = nil) {
         guard let media = model.media else { return }
         switchingSource = true
         Task {
@@ -718,10 +762,23 @@ struct MediaDetailPage: View {
                 )
                 Haptics.play(.success)
                 if target.sourceID != model.target.sourceID || target.url != model.target.url {
+                    if let episode {
+                        PendingPlayAsk.shared.request = PendingPlayAsk.Request(
+                            sourceID: target.sourceID,
+                            url: target.url,
+                            episodeID: nil,
+                            note: nil,
+                            playEpisodeNumber: episode.number,
+                            playEpisodeLabel: episode.numberLabel
+                        )
+                    }
                     switchSource(target)
                 } else {
                     // Same page (add-ons only on an AniList title): redraw the choice.
                     model.watchChoices = model.watchChoices
+                    if let episode {
+                        play(episode)
+                    }
                 }
             } catch {
                 Haptics.play(.failure)
@@ -734,6 +791,18 @@ struct MediaDetailPage: View {
         }
     }
 
+    /// The one source "Watching from" names (nil for All sources or an unset choice).
+    private var watchingFromChoice: WatchingFromChoice? {
+        guard let key = model.watchFrom, model.watchChoices.contains(where: { $0.key == key }) else { return nil }
+        if WatchChoice.sourceID(key) != nil {
+            return .ownPage
+        }
+        if WatchChoice.addonKey(key) != nil {
+            return .named(MediaSourceSwitcher.name(of: key, in: model.watchChoices))
+        }
+        return nil
+    }
+
     /// The source this title last played on.
     private var rememberedSource: String? {
         LastSourcePlay.remembered(
@@ -744,9 +813,9 @@ struct MediaDetailPage: View {
         )
     }
 
-    /// Play, as Settings → Watching → When I press Play says (`PlayPress.decide`): Continue with last source (the
-    /// default) starts the remembered source at once, or opens Where to watch without one; Always ask opens Where to
-    /// watch, with Continue with … and Play best match on top; `asked` (those rows, a picked stream) plays at once.
+    /// Play follows "Watching from" (`PlayPress.decide`): the named source starts at once, an installed source's page
+    /// plays its own best stream, and without one the last source or the best match plays. `asked` (the sheet's
+    /// rows, a picked stream) plays at once.
     private func play(
         _ episode: PlayerEpisode?,
         startOver: Bool = false,
@@ -755,7 +824,10 @@ struct MediaDetailPage: View {
         prefersRemembered: Bool = true
     ) {
         if streams == nil, !asked, let target = episode ?? model.resumeEpisode {
-            switch PlayPress.decide(PlayerSettings.shared.playPress, remembered: rememberedSource) {
+            switch PlayPress.decide(
+                remembered: rememberedSource,
+                watching: watchingFromChoice
+            ) {
             case let .ask(note):
                 Haptics.play(.press)
                 askingPlay = AskedPlay(episode: target, startOver: startOver, note: note)
@@ -768,9 +840,14 @@ struct MediaDetailPage: View {
             }
         }
         Haptics.play(.press)
+        // Watching from names a source and nothing was picked by hand: when none of its streams plays and failover
+        // finds nothing either, the sheet opens (`armSourceSheet`).
+        let held = streams == nil && !asked ? watchingFromChoice.map { _ in
+            MediaSourceSwitcher.name(of: model.watchFrom, in: model.watchChoices)
+        } : nil
         Task {
             do {
-                playback = try await model.session(
+                var presented = try await model.session(
                     app: app,
                     episode: episode ?? model.resumeEpisode,
                     startOver: startOver,
@@ -778,10 +855,38 @@ struct MediaDetailPage: View {
                     streams: streams,
                     prefersRemembered: prefersRemembered
                 )
+                if let held {
+                    var session = armSourceSheet(presented.session)
+                    session.watchingName = held
+                    presented = PresentedPlayback(session: session)
+                }
+                playback = presented
             } catch {
                 model.error = error.localizedDescription
             }
         }
+    }
+
+    /// The player hands the sheet back: "Change" on the failover line opens it for the episode, and running out of
+    /// sources opens it by itself with "No source could play E5" (Retry on top).
+    private func armSourceSheet(_ session: PlaybackSession) -> PlaybackSession {
+        var session = session
+        session.callbacks.onSourceFailed = { failed, _ in
+            playback = nil
+            Task {
+                // After the player's cover is gone.
+                try? await Task.sleep(for: .milliseconds(700))
+                askingPlay = AskedPlay(episode: failed, note: "No source could play \(failed.numberLabel)")
+            }
+        }
+        session.callbacks.onChangeSource = { episode in
+            playback = nil
+            Task {
+                try? await Task.sleep(for: .milliseconds(700))
+                picking = episode
+            }
+        }
+        return session
     }
 
     /// Continue with last source: `source`'s best stream for the episode, no sheet. Where to watch opens with a note
@@ -803,14 +908,7 @@ struct MediaDetailPage: View {
                 case let .ask(note):
                     askingPlay = AskedPlay(episode: episode, startOver: startOver, note: note)
                 case var .play(session):
-                    session.callbacks.onSourceFailed = { failed, source in
-                        playback = nil
-                        Task {
-                            // After the player's cover is gone.
-                            try? await Task.sleep(for: .milliseconds(700))
-                            askingPlay = AskedPlay(episode: failed, note: PlayPress.failedNote(source))
-                        }
-                    }
+                    session = armSourceSheet(session)
                     playback = PresentedPlayback(session: session)
                 }
             } catch {
@@ -1113,5 +1211,111 @@ private struct CategorizingItems: Identifiable {
 
     var id: [Int64] {
         items.map(\.id)
+    }
+}
+
+// MARK: iPad side panel
+
+extension MediaDetailPage {
+    /// The iPad (regular width) shows a series beside a side panel (Up next, Resume, actions, Watch from) in place of
+    /// the floating Play and Watching from controls.
+    private var padSplit: Bool {
+        AdaptiveLayout.isPadRegular(sizeClass)
+    }
+
+    private var padPanel: some View {
+        let movie = kind.usesMovieLayout
+        let resume = movie ? nil : model.resumeEpisode
+        let row = resume.flatMap { episode in model.decoratedEpisodes.first { $0.id == episode.id } }
+        return TitleSidePanel(
+            upNext: row.map { row in
+                .init(
+                    art: row.still ?? model.anilist?.banner ?? model.media?.backgroundURL ?? model.posterURL,
+                    seed: row.title,
+                    heading: row.heading,
+                    detail: row.durationMs > 0
+                        ? (row.episode.positionMs > 0 && !row.episode.seen
+                            ? MediaTimeText.left(row.durationMs - row.episode.positionMs)
+                            : "\(max(1, row.durationMs / 60000)) min")
+                        : nil,
+                    progress: row.progress
+                )
+            },
+            resumeTitle: movie ? model.moviePlayTitle : model.playLabel,
+            enabled: model.media != nil && !model.episodes.isEmpty,
+            busy: startingFromSource,
+            accent: kind.accent,
+            onAccent: kind.onAccent,
+            resume: { movie ? play(model.movieEpisode) : play(nil) },
+            chooseSource: { picking = movie ? model.movieEpisode : model.resumeEpisode }
+        ) {
+            actionBar(available: barAvailable.subtracting([.webView]))
+        } extra: {
+            padWatchFrom
+        }
+    }
+
+    /// "Watch from": the sources the title can play from, Sub | Dub beside it, in the panel instead of the floating
+    /// menu. Uses the Watching-from icons and the same source picker sheet for servers and add-ons.
+    @ViewBuilder
+    private var padWatchFrom: some View {
+        if model.media != nil, !model.watchChoices.isEmpty {
+            PanelHeading(title: "Watch from") {
+                if model.showsSubDub, !model.episodes.isEmpty {
+                    subDubToggle
+                }
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(model.watchChoices.enumerated()), id: \.element.id) { index, choice in
+                    if index > 0 {
+                        Divider().padding(.leading, 56)
+                    }
+                    Button {
+                        if choice.key != model.watchFrom {
+                            watchFrom(choice)
+                        }
+                    } label: {
+                        HStack(spacing: 12) {
+                            WatchSourceIcon(kind: choice.kind, iconURL: choice.iconURL, size: 30)
+                            Text(choice.name)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                            Spacer()
+                            if choice.key == model.watchFrom {
+                                if switchingSource {
+                                    ProgressView().controlSize(.small)
+                                } else {
+                                    Image(systemName: "checkmark").foregroundStyle(kind.accent)
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(switchingSource)
+                }
+                Divider().padding(.leading, 56)
+                Button {
+                    picking = kind.usesMovieLayout ? model.movieEpisode : model.resumeEpisode
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "server.rack")
+                            .frame(width: 30, height: 30)
+                            .foregroundStyle(kind.accent)
+                        Text("Servers, add-ons and torrents").font(.subheadline.weight(.semibold))
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .background(basePalette.onSurface.opacity(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
     }
 }

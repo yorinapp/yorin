@@ -27,6 +27,9 @@
         /// (800 pixels wide, as ExampleManga serves them), for measuring a long chapter.
         static let manyArgument = "-uitest-many-pages"
         static let manyTitle = "Strip Test Many"
+        /// `-uitest-strip-detail`: a library series of 64 one-page chapters, opened on its details page.
+        static let detailArgument = "-uitest-strip-detail"
+        static let detailTitle = "Detail Test"
         nonisolated static let manyPages = 112
         /// The many pages' heights in pixels at 800 wide, cycled through.
         nonisolated static let manyHeights = [1280, 2000, 1600, 3200, 1100, 2400, 1800, 6400]
@@ -45,6 +48,10 @@
 
         static func runIfRequested(app: AppModel, preferences: AppPreferences) async {
             let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains(detailArgument) {
+                await seedDetail(app: app)
+                return
+            }
             guard arguments.contains(argument) else { return }
             if arguments.contains(slowArgument) {
                 ReaderPage.debugLoadDelay = 1000 ... 4000
@@ -89,6 +96,40 @@
                 app.continuity.open(.reader(mangaID: mangaID, chapterID: chapterID))
             } catch {
                 print("Strip seed failed: \(error)")
+            }
+        }
+
+        private static func seedDetail(app: AppModel) async {
+            let folder = app.localSource.root.appendingPathComponent(detailTitle, isDirectory: true)
+            await Task.detached(priority: .userInitiated) {
+                let size = CGSize(width: 40, height: 60)
+                let data = UIGraphicsImageRenderer(size: size).pngData { context in
+                    UIColor.gray.setFill()
+                    context.fill(CGRect(origin: .zero, size: size))
+                }
+                for chapter in 1 ... 64 {
+                    let directory = folder.appendingPathComponent(String(format: "Chapter %02d", chapter))
+                    try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                    try? data.write(to: directory.appendingPathComponent("001.png"))
+                }
+            }.value
+            do {
+                let manga = try await app.database.networkToLocalManga(
+                    SManga(url: detailTitle, title: detailTitle),
+                    source: LocalSource.sourceID
+                )
+                let update = try await app.localSource.mangaUpdate(
+                    manga.sManga,
+                    chapters: [],
+                    fetchDetails: false,
+                    fetchChapters: true
+                )
+                try await app.database.syncChapters(update.chapters, manga: manga)
+                guard let id = manga.id else { return }
+                try await app.database.setFavorite(mangaID: id, true)
+                app.continuity.open(.manga(id: id))
+            } catch {
+                print("Detail seed failed: \(error)")
             }
         }
 

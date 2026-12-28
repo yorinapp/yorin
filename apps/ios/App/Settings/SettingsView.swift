@@ -219,17 +219,6 @@ struct SettingsView: View {
                 color: .purple
             ),
             PageSearchEntry(
-                title: "When I press Play",
-                location: "Watching",
-                keywords: [
-                    "Play", "Continue with last source", "Last source", "Always ask", "Ask where to watch",
-                    "Where to watch", "Play the best stream", "Best stream", "Best match", "autoplay",
-                ],
-                page: .watching,
-                systemImage: "play.circle.fill",
-                color: .pink
-            ),
-            PageSearchEntry(
                 title: "TorBox",
                 location: "Watching",
                 keywords: ["debrid", "API key", "cached", "torrent", "Stremio"],
@@ -248,7 +237,10 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @Environment(AppPreferences.self) private var preferences
     @Environment(\.openURL) private var openURL
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var query = ""
+    /// The page open in the right pane (iPad); the list's rows pick it instead of pushing.
+    @State private var picked: Pick? = .section(.general)
     #if DEBUG
         /// `-uitest-habits-settings`: opens Reading habits, for screenshots.
         @State private var opensHabits = ProcessInfo.processInfo.arguments.contains(HabitsDebugSeed.settingsArgument)
@@ -258,9 +250,57 @@ struct SettingsView: View {
         @State private var opensTranslation = ProcessInfo.processInfo.arguments.contains("-uitest-translation-settings")
     #endif
 
+    /// What a row of the list opens.
+    enum Pick: Hashable {
+        case section(Section)
+        case page(Page)
+    }
+
+    private var split: Bool {
+        AdaptiveLayout.isPadRegular(sizeClass)
+    }
+
     var body: some View {
+        if split {
+            // The iPad (settings board): the grouped list in the middle, the page picked on the right.
+            GeometryReader { proxy in
+                HStack(spacing: 0) {
+                    settingsList
+                        .frame(width: min(380, max(280, proxy.size.width * 0.4)))
+                        .environment(\.settingsPick, $picked)
+                        .overlay(alignment: .trailing) {
+                            Rectangle().fill(.primary.opacity(0.1)).frame(width: 0.5).ignoresSafeArea()
+                        }
+                    NavigationStack {
+                        pane
+                            .toolbar(.visible, for: .navigationBar)
+                            .navigationDestination(for: Page.self) { destination($0) }
+                            .navigationDestination(for: Section.self) { destination($0) }
+                    }
+                    .id(picked)
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .toolbar(.hidden, for: .navigationBar)
+        } else {
+            settingsList
+        }
+    }
+
+    @ViewBuilder
+    private var pane: some View {
+        switch picked {
+        case let .section(section):
+            destination(section).navigationTitle(section.title).navigationBarTitleDisplayMode(.inline)
+        case let .page(page): destination(page)
+        case nil:
+            ContentUnavailableView("Pick a setting", systemImage: "gearshape")
+        }
+    }
+
+    private var settingsList: some View {
         @Bindable var preferences = preferences
-        List {
+        return List {
             if query.isEmpty {
                 // At the top, as the Apple Account row in iOS Settings, with Friends under it once signed in.
                 // Always here, so the place stays the account's even in a build without the account backend.
@@ -273,7 +313,7 @@ struct SettingsView: View {
                 .themedRows()
                 // One place for repos, add-ons and servers, highlighted near the top.
                 SwiftUI.Section {
-                    NavigationLink(value: Page.sources) {
+                    SettingsLink(.page(.sources)) {
                         SettingsLabel(
                             "Sources",
                             subtitle: "\(app.sources.count) installed · repos, add-ons, servers",
@@ -298,7 +338,7 @@ struct SettingsView: View {
                 }
                 .themedRows()
                 SwiftUI.Section {
-                    NavigationLink(value: Page.modes) {
+                    SettingsLink(.page(.modes)) {
                         SettingsLabel(
                             "Modes",
                             subtitle: MediaModeStore.shared.modeFlags.onModes.map(\.title).joined(separator: ", "),
@@ -314,7 +354,7 @@ struct SettingsView: View {
                 }
                 .themedRows()
                 SwiftUI.Section {
-                    NavigationLink(value: Page.downloads) {
+                    SettingsLink(.page(.downloads)) {
                         HStack {
                             SettingsLabel("Download manager", systemImage: "tray.and.arrow.down.fill", color: .blue)
                             Spacer()
@@ -326,7 +366,7 @@ struct SettingsView: View {
                         }
                     }
                     if MediaModeStore.shared.featureEnabled {
-                        NavigationLink(value: Page.videoDownloads) {
+                        SettingsLink(.page(.videoDownloads)) {
                             HStack {
                                 SettingsLabel(
                                     "Video downloads",
@@ -342,10 +382,10 @@ struct SettingsView: View {
                             }
                         }
                     }
-                    NavigationLink(value: Page.stats) {
+                    SettingsLink(.page(.stats)) {
                         SettingsLabel("Statistics", systemImage: "chart.bar.xaxis", color: .pink)
                     }
-                    NavigationLink(value: Page.sendToTV) {
+                    SettingsLink(.page(.sendToTV)) {
                         SettingsLabel(
                             "Send to TV",
                             subtitle: "Set up Yorin on an Android TV from this phone",
@@ -359,7 +399,7 @@ struct SettingsView: View {
                 ForEach(Section.groups, id: \.self) { group in
                     SwiftUI.Section {
                         ForEach(group) { section in
-                            NavigationLink(value: section) { label(section) }
+                            SettingsLink(.section(section)) { label(section) }
                         }
                     }
                     .themedRows()
@@ -377,7 +417,7 @@ struct SettingsView: View {
                             Image(systemName: "arrow.up.right").font(.footnote).foregroundStyle(.tertiary)
                         }
                     }
-                    NavigationLink(value: Section.about) {
+                    SettingsLink(.section(.about)) {
                         HStack {
                             label(.about)
                             Spacer()
@@ -392,7 +432,7 @@ struct SettingsView: View {
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Settings")
-        .searchable(text: $query, prompt: "Search settings")
+        .modifier(SettingsSearch(split: split, query: $query))
         .themedBackground()
         .overlay {
             if !query.isEmpty, matches.isEmpty, Self.pageMatches(query).isEmpty {
@@ -404,40 +444,46 @@ struct SettingsView: View {
         .navigationDestination(isPresented: $opensLibrary) { LibrarySettingsView() }
         .navigationDestination(isPresented: $opensTranslation) { TranslationSettingsView() }
         #endif
-        .navigationDestination(for: Page.self) { page in
-            switch page {
-            case .downloads: DownloadsView()
-            case .stats: StatsView()
-            case .watching: WatchingSettingsView()
-            case .videoDownloads: MediaDownloadsView()
-            case .sendToTV: SendToTVView()
-            case .account: AccountSettingsView()
-            case .friends: AccountFriendsView()
-            case .torrentStreaming: TorrentSettingsView()
-            case .torbox: TorBoxSettingsView()
-            case .sources: SettingsSourcesPage()
-            case .bookSources: SettingsSourcesPage(jump: .novels)
-            case .modes: ManageModesView(showsSettings: true)
-            }
+        .navigationDestination(for: Page.self) { destination($0) }
+        .navigationDestination(for: Section.self) { destination($0) }
+    }
+
+    @ViewBuilder
+    private func destination(_ page: Page) -> some View {
+        switch page {
+        case .downloads: DownloadsView()
+        case .stats: StatsView()
+        case .watching: WatchingSettingsView()
+        case .videoDownloads: MediaDownloadsView()
+        case .sendToTV: SendToTVView()
+        case .account: AccountSettingsView()
+        case .friends: AccountFriendsView()
+        case .torrentStreaming: TorrentSettingsView()
+        case .torbox: TorBoxSettingsView()
+        case .sources: SettingsSourcesPage()
+        case .bookSources: SettingsSourcesPage(jump: .novels)
+        case .modes: ManageModesView(showsSettings: true)
         }
-        .navigationDestination(for: Section.self) { section in
-            switch section {
-            case .general: GeneralSettingsView()
-            case .appearance: AppearanceSettingsView()
-            case .library: LibrarySettingsView()
-            case .reader: ReaderSettingsView()
-            case .habits: ReadingHabitsSettingsView()
-            case .downloads: DownloadSettingsView()
-            case .browse: BrowseSettingsView()
-            case .translation: TranslationSettingsView()
-            case .tracking: TrackingSettingsView()
-            case .discord: DiscordSettingsView()
-            case .sync: SyncSettingsView()
-            case .backup: BackupSettingsView()
-            case .security: SecuritySettingsView()
-            case .advanced: AdvancedSettingsView()
-            case .about: AboutView()
-            }
+    }
+
+    @ViewBuilder
+    private func destination(_ section: Section) -> some View {
+        switch section {
+        case .general: GeneralSettingsView()
+        case .appearance: AppearanceSettingsView()
+        case .library: LibrarySettingsView()
+        case .reader: ReaderSettingsView()
+        case .habits: ReadingHabitsSettingsView()
+        case .downloads: DownloadSettingsView()
+        case .browse: BrowseSettingsView()
+        case .translation: TranslationSettingsView()
+        case .tracking: TrackingSettingsView()
+        case .discord: DiscordSettingsView()
+        case .sync: SyncSettingsView()
+        case .backup: BackupSettingsView()
+        case .security: SecuritySettingsView()
+        case .advanced: AdvancedSettingsView()
+        case .about: AboutView()
         }
     }
 
@@ -446,12 +492,12 @@ struct SettingsView: View {
         SwiftUI.Section {
             ForEach(Array(matches.enumerated()), id: \.offset) { _, match in
                 let (section, term) = match
-                NavigationLink(value: section) {
+                SettingsLink(.section(section)) {
                     SettingsLabel(term, subtitle: section.title, systemImage: section.systemImage, color: section.color)
                 }
             }
             ForEach(Array(Self.pageMatches(query).enumerated()), id: \.offset) { _, entry in
-                NavigationLink(value: entry.page) {
+                SettingsLink(.page(entry.page)) {
                     SettingsLabel(
                         entry.title,
                         subtitle: entry.location,
@@ -476,6 +522,90 @@ struct SettingsView: View {
             HabitsSettingsRowLabel(section: section)
         } else {
             SettingsLabel(section.title, systemImage: section.systemImage, color: section.color)
+        }
+    }
+}
+
+/// A row of Settings' list: on the iPad it picks the page shown on the right, elsewhere it pushes it.
+struct SettingsLink<Label: View>: View {
+    let pick: SettingsView.Pick
+    @ViewBuilder let label: Label
+
+    @Environment(\.settingsPick) private var picked
+
+    init(_ pick: SettingsView.Pick, @ViewBuilder label: () -> Label) {
+        self.pick = pick
+        self.label = label()
+    }
+
+    var body: some View {
+        if let picked {
+            Button {
+                picked.wrappedValue = pick
+            } label: {
+                HStack {
+                    label
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .foregroundStyle(.primary)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .selectedSettingsRow(picked.wrappedValue == pick)
+        } else {
+            switch pick {
+            case let .section(section): NavigationLink(value: section) { label }
+            case let .page(page): NavigationLink(value: page) { label }
+            }
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// The iPad's Settings pane choice; nil where rows push.
+    @Entry var settingsPick: Binding<SettingsView.Pick?>?
+}
+
+private extension View {
+    /// The row of the page open on the right, on the iPad.
+    @ViewBuilder
+    func selectedSettingsRow(_ selected: Bool) -> some View {
+        if selected {
+            listRowBackground(Color.accentColor.opacity(0.22))
+        } else {
+            self
+        }
+    }
+}
+
+/// Settings' search: the navigation bar's field, or on the iPad a field under the title at the top of the list.
+private struct SettingsSearch: ViewModifier {
+    let split: Bool
+    @Binding var query: String
+
+    func body(content: Content) -> some View {
+        if split {
+            content.safeAreaInset(edge: .top, spacing: 0) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Settings").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                        TextField("Search settings", text: $query)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                    }
+                    .padding(10)
+                    .background(.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 8)
+            }
+        } else {
+            content.searchable(text: $query, prompt: "Search settings")
         }
     }
 }

@@ -697,7 +697,7 @@ private fun VideoArea(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            PlayerToastView(state.toast, onUndo = viewModel::undoSkip)
+            PlayerToastView(state.toast, onUndo = viewModel::undoSkip, onChange = viewModel::changeSource)
             TranslationBannerHost(state.subtitleTranslation, viewModel)
             PlayerNoticeView(notice, viewModel::noticeAction, viewModel::dismissNotice)
         }

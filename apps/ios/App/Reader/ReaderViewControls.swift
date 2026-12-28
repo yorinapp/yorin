@@ -204,14 +204,18 @@ extension ReaderView {
         return PageDownsample.pagedTarget(viewSize: viewSize, displayScale: displayScale)
     }
 
-    /// The long strip's side padding in percent: the wide one on an iPad or in landscape.
+    /// The long strip's side padding in percent: from the page width on an iPad or in landscape.
     var stripSidePadding: Int {
-        StripWidth.sidePadding(
-            phone: preferences.webtoonSidePadding,
-            wide: ReaderSettings.shared.webtoonWideSidePadding,
-            size: viewSize,
-            pad: ReaderPanelLayout.isPad
+        PageWidth.stripPadding(
+            ReaderSettings.shared.pageWidth,
+            phonePadding: preferences.webtoonSidePadding,
+            wide: StripWidth.isWide(viewSize, pad: ReaderPanelLayout.isPad)
         )
+    }
+
+    /// The paged viewers' page width in percent of the screen.
+    var pagedWidth: Int {
+        PageWidth.effective(ReaderSettings.shared.pageWidth, size: viewSize, pad: ReaderPanelLayout.isPad)
     }
 
     // MARK: Side panel

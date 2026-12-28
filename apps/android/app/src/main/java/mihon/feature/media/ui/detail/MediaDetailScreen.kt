@@ -90,13 +90,11 @@ import mihon.feature.media.runtime.ChallengeRequired
 import mihon.feature.media.seasons.AnimeSeasonRowActions
 import mihon.feature.media.seasons.AnimeSeasonRowModel
 import mihon.feature.media.switcher.EntryChoice
-import mihon.feature.media.switcher.MatchedNote
 import mihon.feature.media.switcher.PrefetchSourceIcons
 import mihon.feature.media.switcher.SourceChooseSheet
 import mihon.feature.media.switcher.WatchChoice
 import mihon.feature.media.switcher.WatchNeedsChoice
 import mihon.feature.media.switcher.WatchSourceFailed
-import mihon.feature.media.switcher.WatchingFromPill
 import mihon.feature.media.torrent.TorrentWarningDialog
 import mihon.feature.media.tracking.TrackRow
 import mihon.feature.media.tracking.TrackerScope
@@ -167,6 +165,8 @@ class MediaDetailScreen(
             if (state.kind == MediaKind.ANIME) viewModel.loadWatchChoices(addonsName)
         }
         var pickerFor by remember { mutableStateOf<EpisodeRow?>(null) }
+        var watchSheetFor by remember { mutableStateOf<EpisodeRow?>(null) }
+        var watchNote by remember { mutableStateOf<PlayPress.Note?>(null) }
         var pendingChallenge by rememberSaveable { mutableStateOf<String?>(null) }
         var trackingSheet by remember { mutableStateOf(false) }
         var matchAniList by remember { mutableStateOf(false) }
@@ -223,21 +223,32 @@ class MediaDetailScreen(
             }
         }
         val play: (EpisodeRow?, MediaStream?) -> Unit = { row, stream -> playWith(row, stream, null) }
-        val playButton by remember { context.appGraph.playerPreferences.playButton }.collectAsState()
         val playSource by viewModel.playSource.collectAsStateWithLifecycle()
+        val playedFrom by viewModel.playedFrom.collectAsStateWithLifecycle()
         // "When I press Play" (PlayPress): the last source, Where to watch, or the best stream.
         val pressPlay: (EpisodeRow?) -> Unit = { row ->
             val target = row ?: state.resume
-            when (val action = PlayPress.decide(playButton, playSource)) {
+            val watchingFrom = state.watchFrom
+                ?.takeIf { it != WatchChoice.ADDONS }
+                ?.let { from -> state.watchChoices.firstOrNull { it.key == from }?.name }
+            when (val action = PlayPress.press(playSource, watchingFrom = watchingFrom)) {
                 is PlayPress.Action.Ask -> if (target != null) openPicker(target, action.note) else play(row, null)
                 is PlayPress.Action.PlayFrom -> playWith(row, null, action.source)
                 PlayPress.Action.PlayBest -> play(row, null)
             }
         }
         val pickerRequest by viewModel.pickerRequests.collectAsStateWithLifecycle()
-        LaunchedEffect(pickerRequest, state.media?.id, state.episodes) {
+        val isTvNow = LocalIsTv.current
+        LaunchedEffect(pickerRequest, state.media?.id, state.episodes, state.watchChoices) {
             val request = pickerRequest ?: return@LaunchedEffect
-            viewModel.takePickerRequest(request)?.let { openPicker(it, request.note) }
+            viewModel.takePickerRequest(request)?.let { row ->
+                if (!isTvNow && state.kind == MediaKind.ANIME && state.watchChoices.isNotEmpty()) {
+                    watchNote = request.note
+                    watchSheetFor = row
+                } else {
+                    openPicker(row, request.note)
+                }
+            }
         }
         LaunchedEffect(viewModel) {
             viewModel.bindFailures.collect { (name, error) ->
@@ -368,11 +379,13 @@ class MediaDetailScreen(
             },
         )
         // "Watching from": moves the entry to another source, or says the title isn't there.
-        val switchSource: (WatchChoice) -> Unit = { choice ->
+        val switchSource: (WatchChoice, Double?) -> Unit = { choice, thenPlay ->
             scope.launch {
                 switchingTo = choice.name
                 try {
                     val moved = viewModel.switchSource(choice).media
+                    // A tap on a source in the sheet plays from it once the title has moved there.
+                    if (thenPlay != null) viewModel.playMoved(context, moved, thenPlay, choice.name)
                     if (moved.sourceId != sourceId || moved.url != url) {
                         navigator.replace(
                             MediaDetailScreen(moved.sourceId, moved.url, title, cover),
@@ -448,7 +461,7 @@ class MediaDetailScreen(
                             onDub = { viewModel.setCategory(if (it) "dub" else "sub") },
                             onSourceSeason = viewModel::selectSeason,
                             onAnimeSeason = seasonActions.onSelect,
-                            onWatchFrom = switchSource,
+                            onWatchFrom = { switchSource(it, null) },
                             onChooseAnother = { state.matchNote?.let { choosing = it.choice() } },
                             onTrailer = { openUrl("https://www.youtube.com/watch?v=$it") },
                             onOpenRelation = openRelation,
@@ -553,23 +566,21 @@ class MediaDetailScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        if (state.kind == MediaKind.ANIME && state.watchChoices.isNotEmpty()) {
-                            WatchingFromPill(
-                                choices = state.watchChoices,
-                                current = state.watchFrom,
-                                switching = switchingTo != null,
-                                onPick = switchSource,
-                            )
-                            state.matchNote?.let { note ->
-                                MatchedNote(note, onChooseAnother = { choosing = note.choice() })
-                            }
-                        }
+                        val dock = state.kind == MediaKind.ANIME && state.watchChoices.isNotEmpty()
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            // Sub | Dub beside Play, for anime whose source has both.
-                            if (state.showsSubDub) {
+                            if (dock) {
+                                WatchSourceChip(
+                                    choices = state.watchChoices,
+                                    current = state.watchFrom,
+                                    playedFrom = playedFrom,
+                                    dub = if (state.showsSubDub) state.category == "dub" else null,
+                                    switching = switchingTo != null,
+                                    onClick = { watchSheetFor = resume },
+                                )
+                            } else if (state.showsSubDub) {
                                 SubDubToggle(
                                     dub = state.category == "dub",
                                     onDub = { viewModel.setCategory(if (it) "dub" else "sub") },
@@ -585,7 +596,7 @@ class MediaDetailScreen(
                                     )
                                 },
                                 onClick = { pressPlay(resume) },
-                                onLongClick = { pickerFor = resume },
+                                onLongClick = { if (dock) watchSheetFor = resume else pickerFor = resume },
                             )
                         }
                     }
@@ -615,6 +626,48 @@ class MediaDetailScreen(
                 },
                 play = play,
             )
+            watchSheetFor?.let { row ->
+                val anime = state.kind == MediaKind.ANIME
+                WatchFromSheet(
+                    episodeLabel = episodeLabel(row.season, row.number),
+                    title = state.detail?.item?.title ?: state.media?.title ?: title.orEmpty(),
+                    choices = state.watchChoices,
+                    current = state.watchFrom,
+                    showsSubDub = state.showsSubDub && anime,
+                    dub = state.category == "dub",
+                    onDub = { viewModel.setCategory(if (it) "dub" else "sub") },
+                    lanes = { viewModel.lanes(row) },
+                    matchNote = state.matchNote,
+                    note = watchNote?.let { PlayPress.text(it) },
+                    onRetry = {
+                        watchSheetFor = null
+                        watchNote = null
+                        pressPlay(row)
+                    },
+                    probe = { choice -> viewModel.probeSource(choice, row) },
+                    onChooseAnother = { note ->
+                        watchSheetFor = null
+                        choosing = note.choice()
+                    },
+                    onPick = { choice ->
+                        watchSheetFor = null
+                        watchNote = null
+                        if (choice.key == state.watchFrom) pressPlay(row) else switchSource(choice, row.number)
+                    },
+                    onServers = {
+                        watchSheetFor = null
+                        pickerFor = row
+                    },
+                    onAddons = {
+                        watchSheetFor = null
+                        pickerFor = row
+                    },
+                    onDismissRequest = {
+                        watchSheetFor = null
+                        watchNote = null
+                    },
+                )
+            }
             choosing?.let { choice ->
                 SourceChooseSheet(
                     choice = choice,

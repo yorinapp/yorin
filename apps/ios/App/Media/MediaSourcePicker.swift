@@ -11,12 +11,19 @@ struct MediaSourcePicker: View {
     var purpose: StreamPickerPurpose = .play
     /// Play pressed with "Ask where to watch": Continue with … and Play best match on top.
     var quickStart: PlayQuickStart?
+    /// A source row tapped on a title page: Watching from moves there and its best stream plays (nil: rows open
+    /// their server lists, as downloads do).
+    var onWatch: ((WatchChoice) -> Void)?
     let onPick: ([MediaStream]) -> Void
 
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     /// The "Watching from" choices (the single list of sources); loaded here when the page has not yet.
     @State private var choices: [WatchChoice] = []
+    /// The row whose server list ("Servers ›") is open.
+    @State private var serversOf: WatchChoice?
+    /// What each source row says about this episode (`PlaySourceStatus`), by row key.
+    @State private var statuses: [String: PlaySourceStatus] = [:]
 
     private var stremioTitle: String {
         if purpose == .download {
@@ -192,10 +199,21 @@ struct MediaSourcePicker: View {
     private var sourcesList: some View {
         NavigationStack {
             List {
-                if let quickStart, purpose == .play {
+                if let quickStart, purpose == .play, quickStart.note != nil {
                     PlayQuickStartSection(quickStart: quickStart)
                 }
-                if model.isAnime, hasAnimeProviders {
+                if usesWatchRows, model.showsSubDub {
+                    Section {
+                        Picker("Audio", selection: Binding(get: { model.kind }, set: { model.chooseKind($0) })) {
+                            Text("Sub").tag(StreamKind.sub)
+                            Text("Dub").tag(StreamKind.dub)
+                        }
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier("whereToWatch.audio")
+                    }
+                    .themedRows()
+                }
+                if model.isAnime, hasAnimeProviders, !usesWatchRows {
                     Section {
                         NavigationLink {
                             StremioStreamPicker(
@@ -231,21 +249,78 @@ struct MediaSourcePicker: View {
                 Section {
                     sourceRows
                 } footer: {
-                    Text("Play starts on the last source you used. Pick another one for this episode here.")
+                    if usesWatchRows {
+                        Text("Tap a source to play from it now. \(model.title) keeps it for every episode.")
+                    } else {
+                        Text("Play starts on the last source you used. Pick another one for this episode here.")
+                    }
                 }
                 .themedRows()
+                if usesWatchRows, model.isAnime, hasAnimeProviders {
+                    addonsSection
+                }
             }
             .themedBackground()
-            .navigationTitle("Where to watch \(episode.numberLabel)")
+            .navigationDestination(item: $serversOf) { serversDestination($0) }
+            .navigationTitle(usesWatchRows ? "Watch \(episode.numberLabel) from" :
+                "Where to watch \(episode.numberLabel)")
             .navigationBarTitleDisplayMode(.inline)
             .task { await WatchSourceIconCache.prefetch(MediaSourceSwitcher.infos(app: app).map(\.iconURL)) }
             .task { await loadChoices() }
+            .task(id: "\(model.kind.rawValue)|\(choices.count)") { await loadStatuses() }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
             }
         }
+    }
+
+    /// Asks every installed source row for the episode, a few at a time, and fills in its status.
+    private func loadStatuses() async {
+        guard usesWatchRows, model.isAnime else { return }
+        let ids = rows.compactMap { row in WatchChoice.sourceID(row.choice.key).map { (row.choice.key, $0) } }
+        for (key, _) in ids where statuses[key] == nil {
+            statuses[key] = .checking
+        }
+        await withTaskGroup(of: (String, PlaySourceStatus).self) { group in
+            for (key, id) in ids {
+                group.addTask { await (key, PlaySourceStatus.from(lookupStreams(sourceID: id))) }
+            }
+            for await (key, status) in group {
+                statuses[key] = status
+            }
+        }
+    }
+
+    /// The source's streams for the episode, nil when it has no entry or episode for the title.
+    private func lookupStreams(sourceID: Int64) async -> [MediaStream]? {
+        guard let host = await app.media.host(for: sourceID) else { return nil }
+        let url: String
+        if sourceID == model.target.sourceID {
+            guard let own = model.episodes.first(where: { $0.id == episode.id })?.url else { return nil }
+            url = own
+        } else {
+            let anilistID = model.isAniList
+                ? AniListTitle.id(of: model.target.url).map(Int64.init) : model.currentAniListID
+            let found = await AnimeSourceMatch.basis(anilistID: anilistID, title: model.title)
+            guard let catalog = found.catalog,
+                  let match = await AnimeSourceMatch.match(app: app, catalog: catalog, sourceID: sourceID)
+            else { return nil }
+            let number = model.isAniList ? episode.number : model.displayed(episode).number
+            guard let entry = try? await AniListStreams.sourceEpisode(
+                app: app,
+                match: match,
+                number: max(1, Int(number))
+            )
+            else { return nil }
+            url = entry.url
+        }
+        let kind = model.kind
+        return try? await host.getVideoSources(
+            episodeUrl: SubDubChoice.episodeURL(url, kind: kind),
+            options: MediaCallOptions(category: MediaPlaybackBuilder.category(kind))
+        )
     }
 
     private func loadChoices() async {
@@ -278,9 +353,89 @@ struct MediaSourcePicker: View {
         )
     }
 
+    /// Title pages: a tap on a row plays from it (`onWatch`).
+    private var usesWatchRows: Bool {
+        onWatch != nil && purpose == .play
+    }
+
+    private var addonsSection: some View {
+        Section {
+            NavigationLink {
+                StremioStreamPicker(
+                    title: "Add-ons & torrents",
+                    entryURL: nil,
+                    lookupKey: "anime|\(model.target.url)|\(model.currentAniListID ?? 0)|\(episode.number)",
+                    jobs: { await animeJobs() },
+                    showsKind: true,
+                    episode: torrentEpisode,
+                    onPick: { streams in
+                        if model.showsSubDub, let kind = streams.first?.kind, kind == .sub || kind == .dub {
+                            model.chooseKind(kind)
+                        }
+                        onPick(streams)
+                    }
+                )
+            } label: {
+                HStack {
+                    SettingsIcon(systemImage: "puzzlepiece.extension.fill", color: .purple)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Add-ons & torrents")
+                        Text("Used only if sources fail")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .themedRows()
+    }
+
+    @ViewBuilder
+    private func serversDestination(_ choice: WatchChoice) -> some View {
+        if let key = WatchChoice.addonKey(choice.key) {
+            extensionStreams(key: key, name: choice.name)
+        } else if let id = WatchChoice.sourceID(choice.key) {
+            MediaServerList(model: model, episode: episode, sourceID: id, onPick: onPick)
+        }
+    }
+
+    private func watchRow(_ row: PlaySourceRows.Row) -> some View {
+        let choice = WatchChoice(
+            key: row.choice.key, name: row.choice.name, kind: row.choice.kind, iconURL: row.choice.iconURL
+        )
+        return HStack(spacing: 10) {
+            Button {
+                Haptics.play(.press)
+                onWatch?(choice)
+            } label: {
+                HStack {
+                    rowLabel(row, verified: true)
+                    Spacer(minLength: 0)
+                    if row.isCurrent {
+                        Image(systemName: "checkmark").foregroundStyle(.tint).fontWeight(.semibold)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Button {
+                serversOf = choice
+            } label: {
+                Text("Servers \u{203A}")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.borderless)
+        }
+        .opacity(statuses[row.choice.key]?.isDimmed == true ? 0.45 : 1)
+        .accessibilityIdentifier("whereToWatch.source.\(row.choice.key)")
+    }
+
     private var sourceRows: some View {
         ForEach(rows) { row in
-            if let key = WatchChoice.addonKey(row.choice.key) {
+            if usesWatchRows {
+                watchRow(row)
+            } else if let key = WatchChoice.addonKey(row.choice.key) {
                 NavigationLink {
                     extensionStreams(key: key, name: row.choice.name)
                 } label: {
@@ -305,7 +460,7 @@ struct MediaSourcePicker: View {
             VStack(alignment: .leading, spacing: 3) {
                 SourceLabel(name: row.choice.name, kind: row.choice.kind, iconURL: row.choice.iconURL, size: 26)
                     .font(.body)
-                Text(row.caption)
+                Text(statuses[row.choice.key]?.caption(episode: episode.numberLabel) ?? row.caption)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

@@ -236,9 +236,10 @@ class MediaSync(
         }
 
         /**
-         * The stored episodes on a new source: each new episode takes over the stored row with its number (that row's
-         * progress, a new address); rows the new source doesn't have go. When the numbers hardly overlap (a source that
-         * counts on from the previous season), they pair up in order instead.
+         * The stored episodes on a new source: each new episode takes over the stored row with its number (and season,
+         * when both have one; that row's progress, a new address); rows the new source doesn't have go. When the
+         * numbers hardly overlap (a source that counts on from the previous season) or one side counts from 0 and the
+         * other from 1, they pair up in order instead (`contracts/fixtures/episode-remap`).
          */
         fun remap(
             mediaId: Long,
@@ -249,20 +250,8 @@ class MediaSync(
         ): Remap {
             // A source may list one link twice (sub and dub, or per season): the first stays, as sync keeps it.
             val fresh = freshEpisodes(mediaId, remote, now, anime).distinctBy { it.url }
-            val ordered = stored.sortedWith(compareBy({ it.seasonNumber }, { it.episodeNumber }))
-            val numbers = stored.map { it.episodeNumber }.toSet()
-            val overlap = fresh.count { it.episodeNumber in numbers }
-            val byOrder = overlap * 2 < minOf(stored.size, fresh.size)
-            val pool = if (byOrder) {
-                fresh.sortedWith(compareBy({ it.seasonNumber }, { it.episodeNumber }))
-                    .mapIndexed { index, episode -> episode to ordered.getOrNull(index) }
-            } else {
-                // One row per number: the one with the most progress.
-                val best = stored.groupBy { it.episodeNumber }.mapValues { (_, rows) ->
-                    rows.maxWith(compareBy<MediaEpisode>({ it.seen }, { it.positionMs }, { -it.id }))
-                }
-                fresh.map { it to best[it.episodeNumber] }
-            }
+            val pool = pairing(stored.map(::keyOf), fresh.map(::keyOf))
+                .mapIndexed { index, own -> fresh[index] to own?.let { stored[it] } }
             val used = mutableSetOf<Long>()
             val updates = mutableListOf<MediaEpisode>()
             val inserts = mutableListOf<MediaEpisode>()
@@ -282,6 +271,59 @@ class MediaSync(
                 }
             }
             return Remap(updates, inserts, stored.map { it.id }.filterNot { it in used })
+        }
+
+        /** What the pairing looks at: number, season (below 0 = none) and progress. */
+        data class Key(val number: Double, val season: Double, val seen: Boolean = false, val positionMs: Long = 0)
+
+        private fun keyOf(row: MediaEpisode) = Key(row.episodeNumber, row.seasonNumber, row.seen, row.positionMs)
+
+        /**
+         * The index of the stored row each incoming episode takes over (null: a new row), the rule of
+         * `contracts/fixtures/episode-remap` (desktop `remap_episodes`, iOS `MediaEpisodeRemap.pairing`).
+         */
+        fun pairing(stored: List<Key>, incoming: List<Key>): List<Int?> {
+            fun sameSeason(a: Double, b: Double) = a < 0 || b < 0 || a == b
+            fun matches(s: Key, e: Key) = s.number == e.number && sameSeason(s.season, e.season)
+            val overlap = incoming.count { e -> stored.any { matches(it, e) } }
+            val mine = stored.indices.sortedWith(compareBy({ stored[it].season }, { stored[it].number }))
+            val order = incoming.indices.sortedWith(compareBy({ incoming[it].season }, { incoming[it].number }))
+            // One side counts from 0, the other from 1 (in every season): the same episodes, one number apart. Any
+            // other shift is a different window of episodes and pairs by number.
+            val shifted = mine.size == order.size && mine.size >= 2 && run {
+                val offset = incoming[order[0]].number - stored[mine[0]].number
+                (offset == 1.0 || offset == -1.0) && mine.indices.all { k ->
+                    val s = stored[mine[k]]
+                    val e = incoming[order[k]]
+                    val starts = k == 0 || s.season != stored[mine[k - 1]].season ||
+                        e.season != incoming[order[k - 1]].season
+                    val lower = if (offset > 0) s.number else e.number
+                    sameSeason(s.season, e.season) && e.number - s.number == offset && (!starts || lower == 0.0)
+                }
+            }
+            val pairs = MutableList<Int?>(incoming.size) { null }
+            if (shifted || overlap * 2 < minOf(stored.size, incoming.size)) {
+                order.forEachIndexed { rank, index -> pairs[index] = mine.getOrNull(rank) }
+                return pairs
+            }
+            val used = mutableSetOf<Int>()
+            incoming.forEachIndexed { index, episode ->
+                // The most progress (seen, then position); on a tie the earlier row.
+                var best: Int? = null
+                stored.forEachIndexed { row, own ->
+                    if (matches(own, episode) && row !in used) {
+                        val current = best?.let { stored[it] }
+                        if (current == null || compareValuesBy(own, current, { it.seen }, { it.positionMs }) > 0) {
+                            best = row
+                        }
+                    }
+                }
+                best?.let {
+                    used += it
+                    pairs[index] = it
+                }
+            }
+            return pairs
         }
 
         fun fromRemote(mediaId: Long, episode: RemoteEpisode, index: Int, now: Long) =

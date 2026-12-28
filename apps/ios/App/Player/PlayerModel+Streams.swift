@@ -280,16 +280,57 @@ extension PlayerModel {
         everPlayed ? nil : session.lockedSource
     }
 
-    /// The locked source has nothing that starts: the player closes and the presenter opens Where to watch with
-    /// "<source> couldn't play it", instead of moving on to another source.
+    /// The held source ("Watching from") has nothing that starts: the lock is released and failover moves on to
+    /// the next source, with one line saying so (`SourceFailover`). Only when nothing else plays either, the player
+    /// closes and the presenter opens the sheet ("No source could play E5", Retry).
     func sourceLockFailed() {
         guard let source = session.lockedSource else { return }
         session.lockedSource = nil
+        failedHeldSource = source
+        watchdogTask?.cancel()
+        stallTask?.cancel()
+        playerLog.info("Locked source failed: \(source, privacy: .public)")
+        let position = currentResumePoint
+        streams = rank(streams.map(\.stream))
+        if let next = nextCandidate {
+            announceFailover(from: source, to: next.stream)
+            Task { await load(next.stream, atMs: position) }
+            return
+        }
+        guard canAskFallback || addonTask != nil else {
+            giveUpHeldSource()
+            return
+        }
+        let token = loadToken
+        Task { await askFallback(token: token, atMs: position, reason: nil) }
+    }
+
+    /// Nothing from any source played: close, so that the presenter opens the sheet.
+    func giveUpHeldSource() {
+        guard let source = failedHeldSource ?? session.watchingName else { return }
+        failedHeldSource = nil
         watchdogTask?.cancel()
         stallTask?.cancel()
         engine.stop()
-        playerLog.info("Locked source failed: \(source, privacy: .public)")
         session.callbacks.onSourceFailed?(episode, source)
+        closeRequested = true
+    }
+
+    func announceFailover(from source: String, to stream: MediaStream) {
+        let name = StreamProvider.name(stream.label) ?? stream.label ?? "another source"
+        sourceFailover = SourceFailover(failed: source, playing: name, episode: episode.numberLabel)
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(6))
+            self?.sourceFailover = nil
+        }
+    }
+
+    /// "Change" on the failover line: the player closes and the sheet opens on this episode.
+    func changeSource() {
+        sourceFailover = nil
+        failedHeldSource = nil
+        engine.stop()
+        session.callbacks.onChangeSource?(episode)
         closeRequested = true
     }
 
@@ -546,6 +587,10 @@ extension PlayerModel {
     }
 
     private func finishWithoutStreams(_ message: String?) {
+        if failedHeldSource != nil || session.watchingName != nil, !anyPlayed {
+            giveUpHeldSource()
+            return
+        }
         if streams.contains(where: \.supported) {
             exhausted(message ?? PlaybackFailure.allStreamsFailed.message)
         } else if let message {
@@ -559,6 +604,7 @@ extension PlayerModel {
     /// A torrent's provider (the add-on) is remembered too, with what the stream was (P2P, quality, size): the
     /// next episode and Continue with last source prefer the same.
     func streamPlayed(_ stream: MediaStream) {
+        failedHeldSource = nil
         guard !MediaDownloadCenter.isLocal(stream) else { return }
         let offer = activeOfferURL.flatMap { url in streams.first { $0.stream.url == url }?.stream }
         if let trait = trait(of: offer ?? stream) {
@@ -593,6 +639,10 @@ extension PlayerModel {
     }
 
     private func exhausted(_ message: String) {
+        if failedHeldSource != nil || session.watchingName != nil, !anyPlayed {
+            giveUpHeldSource()
+            return
+        }
         if everPlayed {
             phase = .paused
             isPlaying = false
@@ -647,6 +697,8 @@ extension PlayerModel {
     }
 
     func resetEpisodeState(for target: PlayerEpisode) {
+        failedHeldSource = nil
+        sourceFailover = nil
         engine.stop()
         episode = target
         phase = .resolving

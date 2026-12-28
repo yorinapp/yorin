@@ -20,6 +20,25 @@ struct PlayerOverlays: View {
                     skipUndoToast(undo)
                         .padding(.top, landscape ? 70 : 50)
                         .transition(.move(edge: .top).combined(with: .opacity))
+                } else if let failover = model.sourceFailover {
+                    HStack(spacing: 10) {
+                        Text(failover.line)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .lineLimit(2)
+                        Button("Change") { model.changeSource() }
+                            .font(.footnote.weight(.bold))
+                            .foregroundStyle(.tint)
+                            .accessibilityIdentifier("player.failover.change")
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background { ReaderGlass(shape: Capsule(), tint: 0.5) }
+                    .environment(\.colorScheme, .dark)
+                    .padding(.horizontal, 12)
+                    .padding(.top, landscape ? 70 : 50)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .accessibilityIdentifier("player.failover")
                 } else if let toast = model.toast {
                     ReaderToast(message: toast)
                         .padding(.top, landscape ? 70 : 50)
@@ -67,6 +86,7 @@ struct PlayerOverlays: View {
         .animation(.spring(duration: 0.3), value: model.resumedAtMs)
         .animation(.spring(duration: 0.3), value: model.upNextCountdown == nil)
         .animation(.easeOut(duration: 0.2), value: model.toast)
+        .animation(.easeOut(duration: 0.2), value: model.sourceFailover)
         .animation(.spring(duration: 0.3), value: model.skipUndo)
     }
 

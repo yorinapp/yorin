@@ -1,0 +1,199 @@
+{
+  "about": "Which stored episode row each episode of a title's new source takes over when the title moves to that source (desktop yorin-db remap_episodes, iOS MediaEpisodeRemap.plan, Android MediaSync.remap). A row that takes an episode keeps its progress and gets the episode's address, number and season; rows nothing takes are deleted; episodes nothing pairs with are new rows. A season is real when it is >= 0 (-1 = no season). A stored row and an episode match when their numbers are equal and, if both have a real season, their seasons are equal. overlap = the incoming episodes that match any stored row. Pair by order when (a) overlap * 2 < min(stored, incoming), or (b) one side counts from 0 and the other from 1: both lists, each sorted by (season, number), have the same length >= 2, for every i the seasons are equal (when both are real) and incoming[i].number - stored[i].number is the same +1 or -1, and the side with the lower numbers starts at 0 (at i = 0 and wherever either side's season changes). Any other constant shift is a different window of episodes and pairs by number. By order: both sides sorted by (season, number), the i-th incoming takes the i-th stored row. Otherwise by number: each incoming episode, in its order, takes the matching stored row not taken yet with the most progress (seen first, then position; on a tie the earlier stored row). Inputs have distinct urls (duplicate urls are dropped before this, first kept). 'pairs' is the stored row id per incoming episode, in incoming order (null = new row); 'deletes' the stored ids nothing takes, in stored order.",
+  "cases": [
+    {
+      "name": "same-numbering-pairs-by-number",
+      "stored": [
+        { "id": 1, "number": 1, "season": -1, "seen": true, "positionMs": 0 },
+        { "id": 2, "number": 2, "season": -1, "seen": false, "positionMs": 500 },
+        { "id": 3, "number": 3, "season": -1, "seen": false, "positionMs": 0 }
+      ],
+      "incoming": [
+        { "url": "/b/1", "number": 1, "season": -1 },
+        { "url": "/b/2", "number": 2, "season": -1 },
+        { "url": "/b/3", "number": 3, "season": -1 }
+      ],
+      "byOrder": false,
+      "pairs": [1, 2, 3],
+      "deletes": []
+    },
+    {
+      "name": "multi-season-keeps-the-season",
+      "stored": [
+        { "id": 1, "number": 1, "season": 1, "seen": true, "positionMs": 0 },
+        { "id": 2, "number": 2, "season": 1, "seen": true, "positionMs": 0 },
+        { "id": 3, "number": 3, "season": 1, "seen": false, "positionMs": 0 },
+        { "id": 4, "number": 1, "season": 2, "seen": true, "positionMs": 0 },
+        { "id": 5, "number": 2, "season": 2, "seen": true, "positionMs": 0 },
+        { "id": 6, "number": 3, "season": 2, "seen": false, "positionMs": 600000 }
+      ],
+      "incoming": [
+        { "url": "/b/s1e1", "number": 1, "season": 1 },
+        { "url": "/b/s1e2", "number": 2, "season": 1 },
+        { "url": "/b/s1e3", "number": 3, "season": 1 },
+        { "url": "/b/s2e1", "number": 1, "season": 2 },
+        { "url": "/b/s2e2", "number": 2, "season": 2 },
+        { "url": "/b/s2e3", "number": 3, "season": 2 }
+      ],
+      "byOrder": false,
+      "pairs": [1, 2, 3, 4, 5, 6],
+      "deletes": []
+    },
+    {
+      "name": "no-season-on-one-side-matches-by-number",
+      "stored": [
+        { "id": 1, "number": 1, "season": -1, "seen": true, "positionMs": 0 },
+        { "id": 2, "number": 2, "season": -1, "seen": false, "positionMs": 0 },
+        { "id": 3, "number": 3, "season": -1, "seen": false, "positionMs": 0 }
+      ],
+      "incoming": [
+        { "url": "/b/1", "number": 1, "season": 1 },
+        { "url": "/b/2", "number": 2, "season": 1 },
+        { "url": "/b/3", "number": 3, "season": 1 }
+      ],
+      "byOrder": false,
+      "pairs": [1, 2, 3],
+      "deletes": []
+    },
+    {
+      "name": "numbered-from-zero-pairs-by-order",
+      "stored": [
+        { "id": 1, "number": 1, "season": -1, "seen": true, "positionMs": 0 },
+        { "id": 2, "number": 2, "season": -1, "seen": true, "positionMs": 0 },
+        { "id": 3, "number": 3, "season": -1, "seen": false, "positionMs": 700000 },
+        { "id": 4, "number": 4, "season": -1, "seen": false, "positionMs": 0 }
+      ],
+      "incoming": [
+        { "url": "/b/0", "number": 0, "season": -1 },
+        { "url": "/b/1", "number": 1, "season": -1 },
+        { "url": "/b/2", "number": 2, "season": -1 },
+        { "url": "/b/3", "number": 3, "season": -1 }
+      ],
+      "byOrder": true,
+      "pairs": [1, 2, 3, 4],
+      "deletes": []
+    },
+    {
+      "name": "numbered-from-zero-per-season",
+      "stored": [
+        { "id": 1, "number": 1, "season": 1, "seen": true, "positionMs": 0 },
+        { "id": 2, "number": 2, "season": 1, "seen": true, "positionMs": 0 },
+        { "id": 3, "number": 1, "season": 2, "seen": false, "positionMs": 400000 },
+        { "id": 4, "number": 2, "season": 2, "seen": false, "positionMs": 0 }
+      ],
+      "incoming": [
+        { "url": "/b/s2e0", "number": 0, "season": 2 },
+        { "url": "/b/s2e1", "number": 1, "season": 2 },
+        { "url": "/b/s1e0", "number": 0, "season": 1 },
+        { "url": "/b/s1e1", "number": 1, "season": 1 }
+      ],
+      "byOrder": true,
+      "pairs": [3, 4, 1, 2],
+      "deletes": []
+    },
+    {
+      "name": "absolute-against-per-season-numbers-pairs-by-order",
+      "stored": [
+        { "id": 1, "number": 13, "season": -1, "seen": true, "positionMs": 0 },
+        { "id": 2, "number": 14, "season": -1, "seen": false, "positionMs": 300000 },
+        { "id": 3, "number": 15, "season": -1, "seen": false, "positionMs": 0 }
+      ],
+      "incoming": [
+        { "url": "/b/1", "number": 1, "season": -1 },
+        { "url": "/b/2", "number": 2, "season": -1 },
+        { "url": "/b/3", "number": 3, "season": -1 },
+        { "url": "/b/4", "number": 4, "season": -1 }
+      ],
+      "byOrder": true,
+      "pairs": [1, 2, 3, null],
+      "deletes": []
+    },
+    {
+      "name": "an-extra-episode-0-is-new",
+      "stored": [
+        { "id": 1, "number": 1, "season": -1, "seen": true, "positionMs": 0 },
+        { "id": 2, "number": 2, "season": -1, "seen": false, "positionMs": 0 },
+        { "id": 3, "number": 3, "season": -1, "seen": false, "positionMs": 0 }
+      ],
+      "incoming": [
+        { "url": "/b/0", "number": 0, "season": -1 },
+        { "url": "/b/1", "number": 1, "season": -1 },
+        { "url": "/b/2", "number": 2, "season": -1 },
+        { "url": "/b/3", "number": 3, "season": -1 }
+      ],
+      "byOrder": false,
+      "pairs": [null, 1, 2, 3],
+      "deletes": []
+    },
+    {
+      "name": "duplicate-numbers-take-the-most-progress-first",
+      "stored": [
+        { "id": 1, "number": 1, "season": -1, "seen": true, "positionMs": 0 },
+        { "id": 2, "number": 2, "season": -1, "seen": false, "positionMs": 0 },
+        { "id": 5, "number": 2, "season": -1, "seen": false, "positionMs": 300000 },
+        { "id": 3, "number": 3, "season": -1, "seen": false, "positionMs": 0 }
+      ],
+      "incoming": [
+        { "url": "/b/1", "number": 1, "season": -1 },
+        { "url": "/b/2", "number": 2, "season": -1 },
+        { "url": "/b/3", "number": 3, "season": -1 }
+      ],
+      "byOrder": false,
+      "pairs": [1, 5, 3],
+      "deletes": [2]
+    },
+    {
+      "name": "a-second-copy-of-a-number-takes-the-next-row",
+      "stored": [
+        { "id": 1, "number": 1, "season": -1, "seen": true, "positionMs": 0 },
+        { "id": 2, "number": 2, "season": -1, "seen": false, "positionMs": 0 },
+        { "id": 5, "number": 2, "season": -1, "seen": false, "positionMs": 300000 },
+        { "id": 3, "number": 3, "season": -1, "seen": false, "positionMs": 0 }
+      ],
+      "incoming": [
+        { "url": "/b/1", "number": 1, "season": -1 },
+        { "url": "/b/2", "number": 2, "season": -1 },
+        { "url": "/b/2-copy", "number": 2, "season": -1 },
+        { "url": "/b/3", "number": 3, "season": -1 },
+        { "url": "/b/2-alt", "number": 2, "season": -1 }
+      ],
+      "byOrder": false,
+      "pairs": [1, 5, 2, 3, null],
+      "deletes": []
+    },
+    {
+      "name": "a-shifted-window-pairs-by-number",
+      "stored": [
+        { "id": 1, "number": 1, "season": -1, "seen": true, "positionMs": 0 },
+        { "id": 2, "number": 2, "season": -1, "seen": true, "positionMs": 0 },
+        { "id": 3, "number": 3, "season": -1, "seen": true, "positionMs": 0 },
+        { "id": 4, "number": 4, "season": -1, "seen": true, "positionMs": 0 },
+        { "id": 5, "number": 5, "season": -1, "seen": false, "positionMs": 600000 },
+        { "id": 6, "number": 6, "season": -1, "seen": false, "positionMs": 0 },
+        { "id": 7, "number": 7, "season": -1, "seen": false, "positionMs": 0 },
+        { "id": 8, "number": 8, "season": -1, "seen": false, "positionMs": 0 },
+        { "id": 9, "number": 9, "season": -1, "seen": false, "positionMs": 0 },
+        { "id": 10, "number": 10, "season": -1, "seen": false, "positionMs": 0 },
+        { "id": 11, "number": 11, "season": -1, "seen": false, "positionMs": 0 },
+        { "id": 12, "number": 12, "season": -1, "seen": false, "positionMs": 0 }
+      ],
+      "incoming": [
+        { "url": "/b/2", "number": 2, "season": -1 },
+        { "url": "/b/3", "number": 3, "season": -1 },
+        { "url": "/b/4", "number": 4, "season": -1 },
+        { "url": "/b/5", "number": 5, "season": -1 },
+        { "url": "/b/6", "number": 6, "season": -1 },
+        { "url": "/b/7", "number": 7, "season": -1 },
+        { "url": "/b/8", "number": 8, "season": -1 },
+        { "url": "/b/9", "number": 9, "season": -1 },
+        { "url": "/b/10", "number": 10, "season": -1 },
+        { "url": "/b/11", "number": 11, "season": -1 },
+        { "url": "/b/12", "number": 12, "season": -1 },
+        { "url": "/b/13", "number": 13, "season": -1 }
+      ],
+      "byOrder": false,
+      "pairs": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, null],
+      "deletes": [1]
+    }
+  ]
+}

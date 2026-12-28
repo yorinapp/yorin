@@ -320,7 +320,11 @@ struct ManageSourcesView: View {
             let headerless = sourceGroups.count == 1
                 && sourceGroups[0].items.count <= ManageSourcesLogic.groupCollapseThreshold
             return sourceGroups.flatMap { sourceGroup in
-                headerless || ManageSourcesLogic.isExpanded(group: sourceGroup, searching: searching, flipped: flippedGroups)
+                headerless || ManageSourcesLogic.isExpanded(
+                    group: sourceGroup,
+                    searching: searching,
+                    flipped: flippedGroups
+                )
                     ? sourceGroup.items : []
             }
         }

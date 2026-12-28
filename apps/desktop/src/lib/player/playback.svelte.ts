@@ -39,6 +39,7 @@ import {
   autoSkipAt,
   classify,
   endingStart,
+  failoverOrder,
   pillSegment,
   ProgressThrottle,
   sanitize,
@@ -189,6 +190,8 @@ class Playback {
    */
   ask = $state<AskSheet | null>(null);
   /** Started on the title's last source by "Continue with last source": failing to start asks, never moves on. */
+  /** Bumped by every stream switch, so only the newest one's answer is used. */
+  #switchSeq = 0;
   #lastSource: (RememberedSource & { mediaId: number }) | null = null;
   engineKind = $state<'mpv' | 'hls.js'>('hls.js');
   episodes = $state<Episode[]>([]);
@@ -249,7 +252,9 @@ class Playback {
   // Plain on purpose: read in the tick, never rendered.
   #fired = new Set<number>();
   #tried = new Set<string>();
-  #everPlayed = false;
+  #everPlayed = $state(false);
+  /** A stream switch is under way: failover and "Try the next source" wait for it (two would start two sessions). */
+  switching = $state(false);
   /** The watched mark and the jump guard (iOS `persistProgress`). */
   #progress = new WatchProgress();
   #countdownTimer: ReturnType<typeof setInterval> | undefined;
@@ -783,7 +788,7 @@ class Playback {
   /** Nothing ever played → the next stream we haven't tried (best first); a dead end only when none is left. */
   #failover() {
     const s = this.session;
-    if (!s || this.#everPlayed) return;
+    if (!s || this.#everPlayed || this.switching) return;
     // A torrent: the player may give up while the torrent still starts. It keeps its deadline (opened again once
     // data arrives); past it, or when the engine failed, the retry rule decides.
     if (s.stream.p2p && !s.offline) {
@@ -822,8 +827,8 @@ class Playback {
       return;
     }
     this.#tried.add(next.id);
-    this.flash(`${s.stream.providerName} didn't play. Trying ${next.providerName} ${next.quality}…`);
-    void this.switchStream(next, false);
+    this.flash(this.#tryingText(s.stream, next));
+    void this.switchStream(next, false, false, true);
   }
 
   /**
@@ -831,10 +836,59 @@ class Playback {
    * failed, no other torrent starts on its own (`noP2P`).
    */
   #nextStream(s: PlaybackSession, noP2P = false): StreamOption | undefined {
-    return [...s.alternatives]
-      .sort(byRank)
-      .find((a) => !this.#tried.has(a.id) && !a.blocked && !(noP2P && a.p2p));
+    return failoverOrder(s.stream, s.alternatives, this.#tried, noP2P)[0];
   }
+
+  /** "Home server server 1 didn't play. Trying server 2…" within one provider, else the next provider. */
+  #tryingText(failed: StreamOption, next: StreamOption): string {
+    if (next.providerId !== failed.providerId)
+      return `${failed.providerName} didn't play. Trying ${next.providerName} ${next.quality}…`;
+    const same = [failed, ...(this.session?.alternatives ?? [])]
+      .filter((a) => a.providerId === failed.providerId)
+      .sort(byRank);
+    const n = (x: StreamOption) => same.findIndex((a) => a.id === x.id) + 1;
+    return `${failed.providerName} server ${n(failed)} didn't play. Trying server ${n(next)}…`;
+  }
+
+  /** The engine failed before anything played and another source is left: failover takes over (no dead end yet). */
+  get failingOver(): boolean {
+    return (
+      this.model.phase === 'error' &&
+      !this.fatal &&
+      (this.switching || (!this.#everPlayed && this.sourcesLeft > 0))
+    );
+  }
+
+  /** Sources of this episode not tried yet that could start now (the failed-start screen's "N more are left"). */
+  get sourcesLeft(): number {
+    const s = this.session;
+    if (!s) return 0;
+    return failoverOrder(s.stream, s.alternatives, this.#tried).length;
+  }
+
+  /** The playing source's place among the episode's, best first: "source 2 of 4". */
+  get sourcePosition(): { n: number; of: number } | null {
+    const s = this.session;
+    if (!s) return null;
+    const all = [s.stream, ...s.alternatives].sort(byRank);
+    return { n: Math.max(1, all.findIndex((x) => x.id === s.stream.id) + 1), of: all.length };
+  }
+
+  /**
+   * "Try the next source": the best one not tried yet, from the failed-start screens (also while one still connects).
+   * The dead end clears so the new try shows its own screen. False when none is left.
+   */
+  tryNext = (): boolean => {
+    const s = this.session;
+    if (!s) return false;
+    const next = this.#nextStream(s);
+    if (!next) return false;
+    this.#tried.add(s.stream.id);
+    this.#tried.add(next.id);
+    this.fatal = null;
+    void this.switchStream(next, false);
+    return true;
+  };
 
   async #freeSpace(): Promise<number | null> {
     if (!isTauri) return null;
@@ -871,7 +925,7 @@ class Playback {
       } else if (step.kind === 'next') {
         this.#tried.add(step.stream.id);
         if (notice) this.flash(notice, 8000);
-        await this.switchStream(step.stream, true, true);
+        await this.switchStream(step.stream, true, true, true);
       } else this.#p2pFallBack(s, failure);
     } finally {
       this.#p2pBusy = false;
@@ -906,7 +960,7 @@ class Playback {
     }
     this.#tried.add(next.id);
     this.flash(`P2P failed: ${why} · trying ${next.providerName} ${next.quality}…`);
-    void this.switchStream(next, true);
+    void this.switchStream(next, true, false, true);
   }
 
   /** "No peers yet · retrying…": the torrent closes (its data goes), then the same stream opens again. */
@@ -987,22 +1041,51 @@ class Playback {
     void this.#p2pFail(st.phase === 'failed' ? classifyFailure(st.error) : 'other');
   }
 
-  /** Plays another stream of this episode; `keepLock`: the add-on's next torrent keeps "Continue with" locked. */
-  async switchStream(stream: StreamOption, keepPosition = true, keepLock = false) {
+  /**
+   * Plays another stream of this episode; `keepLock`: the add-on's next torrent keeps "Continue with" locked.
+   * `auto` (failover, torrent retry rules) waits for a switch under way; the user's own pick replaces it.
+   */
+  async switchStream(stream: StreamOption, keepPosition = true, keepLock = false, auto = false) {
     const s = this.session;
-    if (!s) return;
+    if (!s || (auto && this.switching)) return;
+    const seq = ++this.#switchSeq;
+    this.switching = true;
+    try {
+      await this.#switchStream(s, stream, keepPosition, keepLock, seq);
+    } finally {
+      if (seq === this.#switchSeq) {
+        this.switching = false;
+        // The new stream's engine failed while the switch was still opening it: failover held off until now.
+        if (this.model.phase === 'error' && !this.fatal) this.#failover();
+      }
+    }
+  }
+
+  async #switchStream(
+    s: PlaybackSession,
+    stream: StreamOption,
+    keepPosition: boolean,
+    keepLock: boolean,
+    seq: number,
+  ) {
     const pos = keepPosition && this.#everPlayed ? this.model.livePosition() : null;
     const token = this.#token;
     try {
       if (!keepLock) this.#lastSource = null;
       const next = await mediaApi.play(this.episodeId, stream.id, this.category, undefined, this.audioPref);
       if (this.#stale(token, next)) return;
+      if (seq !== this.#switchSeq) {
+        // A newer pick took over while this one was answering.
+        void mediaApi.endSession(next.sessionId);
+        return;
+      }
       void mediaApi.endSession(s.sessionId);
       void mediaApi.rememberStream(next.mediaId, stream.providerId, stream.quality);
       const keep = this.#tried;
       await this.#begin(next, pos ?? (this.#everPlayed ? 0 : null), false);
       this.#tried = new Set([...keep, stream.id]);
     } catch (e) {
+      if (seq !== this.#switchSeq) return;
       if (keepLock && this.#lastSource) this.#askInstead();
       else this.fatal = errorText(e);
     }

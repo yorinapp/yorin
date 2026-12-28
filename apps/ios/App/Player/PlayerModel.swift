@@ -118,9 +118,18 @@ final class PlayerModel {
     var triedStreams: Set<String> = []
     /// Something played this episode, so a failure no longer ends in the dead-end card.
     var everPlayed = false
+    /// Something played in this player, any episode: the held source ("Watching from") only gives up for the
+    /// episode Play started; later episodes use the normal in-player dead end.
+    var anyPlayed = false
     var streamStarted = false
     /// The player asks its view to close (the locked source couldn't play, `sourceLockFailed`).
     var closeRequested = false
+    /// The source Play was held to (Watching from) failed and another one took over: the line over the video
+    /// ("Seeder couldn't play E5 · Playing from Castle instead") with Change.
+    var sourceFailover: SourceFailover?
+    /// The held source that failed; set until something plays, so that running out of streams closes the player and
+    /// opens the sheet ("No source could play E5").
+    var failedHeldSource: String?
 
     var qualities: [PlayerQuality] = []
     var quality: PlayerQuality = .auto
@@ -565,6 +574,7 @@ final class PlayerModel {
             }
             streamStarted = true
             everPlayed = true
+            anyPlayed = true
             // Continue with last source started: from here on (next episodes too) the player behaves as always.
             session.lockedSource = nil
             watchdogTask?.cancel()

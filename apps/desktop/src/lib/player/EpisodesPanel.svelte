@@ -1,26 +1,30 @@
 <script lang="ts">
-  import Check from '@lucide/svelte/icons/check';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import Pause from '@lucide/svelte/icons/pause';
+  import Play from '@lucide/svelte/icons/play';
   import { tick } from 'svelte';
   import type { Episode } from '$lib/media/types';
   import {
-    CHIP_LIMIT,
     episodeProgress,
     episodeRuntime,
+    episodeStatus,
+    episodeSummary,
     openingSeason,
     panelSeasons,
     seasonEpisodes,
   } from './episode-panel';
 
   /**
-   * The player's Episodes panel body: a season selector (chips, or a menu when there are many), then that season's
-   * episodes with a still, runtime, progress or a watched check, and "Playing" on the current one, scrolled into view.
+   * The "Episodes" tab of the player panel: the season picker with "3 episodes · 1 left", then that season's
+   * episodes with a still (or a tinted tile with E<n>), progress, "Now playing" on the current one, and Watched / New /
+   * time left, the playing one scrolled into view.
    */
   let {
     episodes,
     playingId,
+    paused = false,
     onplay,
-  }: { episodes: Episode[]; playingId: number; onplay: (id: number) => void } = $props();
+  }: { episodes: Episode[]; playingId: number; paused?: boolean; onplay: (id: number) => void } = $props();
 
   const seasons = $derived(panelSeasons(episodes));
   let picked = $state<number | null>(null);
@@ -46,31 +50,27 @@
   });
 </script>
 
-{#if seasons.length > CHIP_LIMIT}
-  <label class="pick">
-    <span class="sr">Season</span>
-    <select value={season} onchange={(e) => (picked = Number(e.currentTarget.value))}>
-      {#each seasons as s (s.number)}
-        <option value={s.number}>{s.label} · {s.count}</option>
-      {/each}
-    </select>
-    <ChevronDown size={15} strokeWidth={2.4} />
-  </label>
-{:else if seasons.length}
-  <div class="chips" role="tablist" aria-label="Season">
-    {#each seasons as s (s.number)}
-      <button role="tab" class="chip" aria-selected={s.number === season} onclick={() => (picked = s.number)}>
-        {s.label}
-      </button>
-    {/each}
-  </div>
-{/if}
+<div class="head">
+  {#if seasons.length}
+    <label class="pick">
+      <span class="sr">Season</span>
+      <select value={season} onchange={(e) => (picked = Number(e.currentTarget.value))}>
+        {#each seasons as s (s.number)}
+          <option value={s.number}>{s.label}</option>
+        {/each}
+      </select>
+      <ChevronDown size={16} strokeWidth={2.4} />
+    </label>
+  {/if}
+  <span class="count">{episodeSummary(list)}</span>
+</div>
 
 <div class="list" bind:this={listEl}>
   {#each list as e (e.id)}
     {@const playing = e.id === playingId}
     {@const progress = episodeProgress(e)}
     {@const runtime = episodeRuntime(e)}
+    {@const status = episodeStatus(e)}
     <button
       class="row"
       class:on={playing}
@@ -81,23 +81,28 @@
       <span class="still">
         {#if e.previewUrl && !broken[e.id]}
           <img src={e.previewUrl} alt="" loading="lazy" onerror={() => (broken[e.id] = true)} />
-        {:else}
-          <span class="n big">{num(e.number)}</span>
         {/if}
-        {#if progress !== null}
-          <span class="bar"><span style:width="{progress * 100}%"></span></span>
+        <span class="tag">E{num(e.number)}</span>
+        {#if playing}
+          <span class="state">
+            {#if paused}<Play size={20} fill="currentColor" strokeWidth={0} />{:else}<Pause
+                size={20}
+                fill="currentColor"
+                strokeWidth={0}
+              />{/if}
+          </span>
+        {/if}
+        {#if progress !== null || (playing && e.durationMs > 0)}
+          <span class="bar"><span style:width="{(progress ?? 0) * 100}%"></span></span>
+        {:else if e.seen}
+          <span class="bar"><span style:width="100%"></span></span>
         {/if}
       </span>
       <span class="text">
-        <span class="name"><span class="n">{num(e.number)}</span>{e.name}</span>
-        {#if playing || runtime || e.seen}
-          <span class="meta">
-            {#if playing}<span class="now">Playing</span>{/if}
-            {#if runtime}<span>{runtime}</span>{/if}
-            {#if e.seen && !playing}<span class="seen">
-                <Check size={13} strokeWidth={2.6} /> Watched
-              </span>{/if}
-          </span>
+        {#if playing}<span class="now">Now playing</span>{/if}
+        <span class="name">{num(e.number)} · {e.name}</span>
+        {#if runtime || status}
+          <span class="meta">{[runtime, status].filter(Boolean).join(' · ')}</span>
         {/if}
       </span>
     </button>
@@ -107,53 +112,44 @@
 </div>
 
 <style>
-  .chips {
+  .head {
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 0 6px 10px;
-  }
-  .chip {
-    height: 30px;
-    padding: 0 12px;
-    border: 0;
-    border-radius: 999px;
-    background: rgb(255 255 255 / 0.1);
-    color: #fff;
-    font: 600 13px/1 var(--font-sans);
-    cursor: pointer;
-  }
-  .chip:hover {
-    background: rgb(255 255 255 / 0.18);
-  }
-  .chip[aria-selected='true'] {
-    background: #fff;
-    color: #111;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 0 18px 10px;
   }
   .pick {
     position: relative;
     display: flex;
     align-items: center;
-    margin: 0 6px 10px;
-    color: #fff;
+    color: rgb(235 235 245 / 0.64);
   }
   .pick select {
     appearance: none;
-    width: 100%;
-    height: 34px;
-    padding: 0 34px 0 12px;
-    border: 1px solid rgb(255 255 255 / 0.14);
-    border-radius: 10px;
+    height: 32px;
+    padding: 0 32px 0 12px;
+    border: 0;
+    border-radius: 9px;
     background: rgb(255 255 255 / 0.1);
     color: #fff;
     color-scheme: dark;
-    font: 600 13.5px/1 var(--font-sans);
+    font: 600 15px/1 var(--font-sans);
     cursor: pointer;
+  }
+  .pick select:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
   }
   .pick :global(svg) {
     position: absolute;
-    right: 12px;
+    right: 9px;
     pointer-events: none;
+  }
+  .count {
+    margin-left: auto;
+    font: 500 13px/1 var(--font-sans);
+    color: rgb(235 235 245 / 0.64);
   }
   .sr {
     position: absolute;
@@ -164,65 +160,96 @@
   }
   .list {
     display: grid;
-    gap: 2px;
+    gap: 4px;
+    padding: 0 14px 14px;
+    --accent: var(--mode-accent, #0a84ff);
   }
   .row {
     display: flex;
     align-items: center;
     gap: 12px;
     width: 100%;
-    padding: 7px 8px;
+    padding: 8px;
     border: 0;
     border-radius: 12px;
     background: transparent;
     color: #fff;
     text-align: left;
     cursor: pointer;
-    font: 500 14px/1.3 var(--font-sans);
+    font: 500 15px/1.3 var(--font-sans);
   }
   .row:hover {
-    background: rgb(255 255 255 / 0.08);
+    background: rgb(255 255 255 / 0.07);
+  }
+  .row:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -2px;
   }
   .row.on {
-    background: rgb(255 255 255 / 0.14);
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
     cursor: default;
   }
   .still {
     position: relative;
     flex: none;
-    display: grid;
-    place-items: center;
-    width: 112px;
-    aspect-ratio: 16 / 9;
+    width: 128px;
+    height: 72px;
     border-radius: 8px;
     overflow: hidden;
-    background: rgb(255 255 255 / 0.08);
+    /* The tinted tile when there is no still. */
+    background: linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--accent) 38%, #1d2129),
+      color-mix(in srgb, var(--accent) 12%, #1d2129) 70%,
+      #1d2129
+    );
   }
   .still img {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
   }
+  .tag {
+    position: absolute;
+    left: 8px;
+    top: 6px;
+    font: 700 13px/1 var(--font-sans);
+    text-shadow: 0 1px 3px #000;
+  }
+  .state {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgb(0 0 0 / 0.35);
+  }
   .bar {
     position: absolute;
-    left: 6px;
-    right: 6px;
-    bottom: 5px;
+    left: 0;
+    right: 0;
+    bottom: 0;
     height: 3px;
-    border-radius: 2px;
-    background: rgb(255 255 255 / 0.3);
-    overflow: hidden;
+    background: rgb(0 0 0 / 0.5);
   }
   .bar span {
     display: block;
     height: 100%;
-    background: #fff;
+    background: var(--accent);
   }
   .text {
-    display: grid;
-    gap: 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
     min-width: 0;
     flex: 1;
+  }
+  .now {
+    font: 700 12px/1 var(--font-sans);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--accent) 70%, #fff);
   }
   .name {
     display: -webkit-box;
@@ -230,42 +257,15 @@
     line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-  }
-  .n {
-    margin-right: 7px;
-    font-weight: 700;
-    color: rgb(255 255 255 / 0.6);
-    font-variant-numeric: tabular-nums;
-  }
-  .n.big {
-    margin: 0;
-    font-size: 17px;
-  }
-  .row.on .n {
-    color: #fff;
+    font-weight: 600;
   }
   .meta {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    color: rgb(255 255 255 / 0.6);
-  }
-  .seen {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-  }
-  .now {
-    font: 700 11px/1 var(--font-sans);
-    padding: 4px 8px;
-    border-radius: 8px;
-    background: #fff;
-    color: #111;
+    font-size: 13px;
+    color: rgb(235 235 245 / 0.64);
   }
   .empty {
     padding: 8px 10px;
-    color: rgb(255 255 255 / 0.55);
+    color: rgb(235 235 245 / 0.64);
     font-size: 13px;
   }
 </style>

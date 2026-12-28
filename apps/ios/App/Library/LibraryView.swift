@@ -15,6 +15,7 @@ struct LibraryView: View {
     @Environment(\.palette) private var palette
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.navigate) private var navigate
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.libraryOpener) private var opener
     @State private var model = LibraryModel()
     @AppStorage(LibraryHomeSettings.cardsKey) private var showsCardsButton = true
@@ -124,6 +125,10 @@ struct LibraryView: View {
             .themedBackground()
             .backedTopBar(sticks: sticks)
             .searchable(text: $query, prompt: "Search library")
+            .padSubtitle(
+                "Manga · " + LibraryOverview.summary(model.items),
+                enabled: AdaptiveLayout.isPadRegular(sizeClass) && categoryID == nil
+            )
             .refreshable {
                 // J2K's pull to refresh starts a library update and lets go at once.
                 Haptics.play(.press)
@@ -280,7 +285,11 @@ struct LibraryView: View {
         } else {
             // Narrower than Browse's minimum, as the library's wider margins and gutters would
             // otherwise lose a column on phones.
-            LazyVGrid(columns: gridColumns(size: preferences.gridSize, width: 108, spacing: 12), spacing: 16) {
+            LazyVGrid(columns: gridColumns(
+                size: preferences.gridSize,
+                width: AdaptiveLayout.isPadRegular(sizeClass) ? 98 : 108,
+                spacing: 12
+            ), spacing: 16) {
                 ForEach(items) { item in
                     cell(item, inList: false) {
                         MangaGridCell(

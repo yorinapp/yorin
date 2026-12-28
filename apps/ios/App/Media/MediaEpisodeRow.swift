@@ -12,6 +12,8 @@ struct MediaEpisodeRow: View {
     var selected: Bool?
     var download: () -> Void = {}
     var chooseDownloadSource: (() -> Void)?
+    /// A card in the iPad's two-column grid: tighter margins, drawn on a surface by the grid.
+    var card = false
 
     @Environment(\.palette) private var palette
 
@@ -76,9 +78,9 @@ struct MediaEpisodeRow: View {
                 chooseSource: chooseDownloadSource
             )
         }
-        .padding(.leading, 20)
+        .padding(.leading, card ? 8 : 20)
         .padding(.trailing, 10)
-        .padding(.vertical, 9)
+        .padding(.vertical, card ? 8 : 9)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spokenLabel)

@@ -363,7 +363,7 @@ struct AccountSettingsRow: View {
 
     var body: some View {
         if app.account.isAvailable {
-            NavigationLink(value: SettingsView.Page.account) { label(app.account) }
+            SettingsLink(.page(.account)) { label(app.account) }
                 .accessibilityIdentifier("settings.account.row")
         } else {
             Button { unavailable = true } label: { label(app.account) }
@@ -440,7 +440,7 @@ struct AccountFriendsSettingsRow: View {
 
     var body: some View {
         let account = app.account
-        NavigationLink(value: SettingsView.Page.friends) {
+        SettingsLink(.page(.friends)) {
             HStack {
                 SettingsLabel("Friends", subtitle: detail(account), systemImage: "person.2.fill", color: .pink)
                 Spacer()

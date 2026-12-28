@@ -38,7 +38,7 @@
 <style>
   .overlay {
     position: absolute;
-    inset: 0;
+    inset: 0 var(--panel-space, 0px) 0 0;
     pointer-events: none;
   }
 </style>

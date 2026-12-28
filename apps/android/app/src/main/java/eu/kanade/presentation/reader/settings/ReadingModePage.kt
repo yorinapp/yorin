@@ -7,12 +7,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import eu.kanade.domain.manga.model.readerOrientation
 import eu.kanade.domain.manga.model.readingMode
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
+import eu.kanade.tachiyomi.ui.reader.viewer.PageWidth
 import eu.kanade.tachiyomi.ui.reader.viewer.webgpu.WebGpuViewerSettings
 import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.StripLayout
 import mihon.feature.autoscroll.AutoPageSettings
@@ -60,11 +63,40 @@ internal fun ColumnScope.ReadingModePage(viewModel: ReaderSettingsViewModel) {
         }
     }
 
+    PageWidthSetting(viewModel)
+
     val resolvedReadingMode by viewModel.readingMode.collectAsState()
     if (resolvedReadingMode.type is ReadingMode.ViewerType.Webtoon) {
         WebtoonViewerSettings(viewModel)
     } else {
         PagerViewerSettings(viewModel)
+    }
+}
+
+@Composable
+private fun ColumnScope.PageWidthSetting(viewModel: ReaderSettingsViewModel) {
+    val configuration = LocalConfiguration.current
+    val metrics = LocalContext.current.resources.displayMetrics
+    val isWide = PageWidth.isWide(metrics.widthPixels, metrics.heightPixels, configuration.smallestScreenWidthDp)
+    if (!isWide) return
+    val numberFormat = remember { NumberFormat.getPercentInstance() }
+    val pageWidth by viewModel.preferences.readerPageWidth.collectAsState()
+    SettingsChipRow(MR.strings.pref_reader_page_width) {
+        PageWidth.choices.map {
+            FilterPill(
+                selected = it == pageWidth,
+                onClick = { viewModel.preferences.readerPageWidth.set(it) },
+                label = {
+                    Text(
+                        if (it == PageWidth.FULL) {
+                            stringResource(MR.strings.pref_reader_page_width_full)
+                        } else {
+                            numberFormat.format(it / 100f)
+                        },
+                    )
+                },
+            )
+        }
     }
 }
 
@@ -176,25 +208,6 @@ private fun ColumnScope.WebtoonViewerSettings(viewModel: ReaderSettingsViewModel
         },
         pillColor = MaterialTheme.colorScheme.surfaceContainerHighest,
     )
-
-    val wideSidePadding by viewModel.preferences.webtoonWideSidePadding.collectAsState()
-    SettingsChipRow(MR.strings.pref_webtoon_wide_side_padding) {
-        StripLayout.widePaddings.map {
-            FilterPill(
-                selected = it == wideSidePadding,
-                onClick = { viewModel.preferences.webtoonWideSidePadding.set(it) },
-                label = {
-                    Text(
-                        if (it == StripLayout.SAME_AS_SIDE_PADDING) {
-                            stringResource(MR.strings.pref_webtoon_wide_side_padding_same)
-                        } else {
-                            numberFormat.format(it / 100f)
-                        },
-                    )
-                },
-            )
-        }
-    }
 
     val readingMode by viewModel.readingMode.collectAsState()
     if (readingMode == ReadingMode.WEBTOON) {

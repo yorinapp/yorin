@@ -85,7 +85,7 @@ class PlayerViewModelTest {
         startOffer: (suspend (PlayerEpisode, MediaStream) -> MediaStream)? = null,
         torrentWarningSeen: () -> Boolean = { true },
         onlySource: String? = null,
-        onSourceUnavailable: (PlayerEpisode, String, Boolean) -> Unit = { _, _, _ -> },
+        onSourceChoice: (PlayerEpisode, Boolean) -> Unit = { _, _ -> },
     ): PlayerViewModel {
         val session = PlaybackSession(
             mediaId = "m",
@@ -111,7 +111,7 @@ class PlayerViewModelTest {
             startOffer = startOffer,
             torrentWarningSeen = torrentWarningSeen,
             onlySource = onlySource,
-            onSourceUnavailable = onSourceUnavailable,
+            onSourceChoice = onSourceChoice,
         )
         return PlayerViewModel(
             session = session,
@@ -151,30 +151,45 @@ class PlayerViewModelTest {
     }
 
     @Test
-    fun `play from the last source never switches to another source`() {
-        val left = mutableListOf<Pair<String, Boolean>>()
+    fun `play from a chosen source moves on to the others when it fails, and says so`() {
+        val choices = mutableListOf<Boolean>()
         val vm = viewModel(
             resolve = { listOf(stream("A"), stream("B", quality = "720p"), stream("B", StreamKind.DUB)) },
             onlySource = "B",
-            onSourceUnavailable = { _, source, missing -> left += source to missing },
+            onSourceChoice = { _, allFailed -> choices += allFailed },
         )
         scope.runCurrent()
         assertEquals("B", engine.loaded.last().first.label)
         engine.emit(EngineEvent.Error("HTTP 403"))
         assertEquals("B", engine.loaded.last().first.label)
         engine.emit(EngineEvent.Error("HTTP 403"))
-        assertEquals(listOf("B", "B"), engine.loaded.map { it.first.label })
-        assertEquals(listOf("B" to false), left)
+        assertEquals(listOf("B", "B", "A"), engine.loaded.map { it.first.label })
+        val toast = vm.state.value.toast as PlayerToast.SourceFailed
+        assertEquals("B", toast.failed)
+        assertEquals("A", toast.next)
+        assertEquals(false, vm.sourceUnavailable.value)
+        // Everything failed: Where to watch opens by itself.
+        engine.emit(EngineEvent.Error("HTTP 403"))
+        assertEquals(listOf(true), choices)
         assertEquals(true, vm.sourceUnavailable.value)
     }
 
     @Test
-    fun `play from the last source leaves when it lacks the episode`() {
-        val left = mutableListOf<Pair<String, Boolean>>()
-        val vm = viewModel(onlySource = "Z", onSourceUnavailable = { _, source, missing -> left += source to missing })
+    fun `play from a source that lacks the episode plays the others`() {
+        val vm = viewModel(onlySource = "Z")
         scope.runCurrent()
-        assertEquals(emptyList<String?>(), engine.loaded.map { it.first.label })
-        assertEquals(listOf("Z" to true), left)
+        assertEquals("A", engine.loaded.first().first.label)
+        assertTrue(vm.state.value.toast is PlayerToast.SourceFailed)
+        assertEquals(false, vm.sourceUnavailable.value)
+    }
+
+    @Test
+    fun `Change on the toast opens Where to watch without a note`() {
+        val choices = mutableListOf<Boolean>()
+        val vm = viewModel(onlySource = "Z", onSourceChoice = { _, allFailed -> choices += allFailed })
+        scope.runCurrent()
+        vm.changeSource()
+        assertEquals(listOf(false), choices)
         assertEquals(true, vm.sourceUnavailable.value)
     }
 

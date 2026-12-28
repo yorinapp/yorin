@@ -318,10 +318,15 @@ final class ReaderSettings {
         didSet { defaults.set(webtoonPageGap, forKey: Keys.webtoonPageGap) }
     }
 
-    /// The long strip's side padding on an iPad or in landscape, in percent of the width; -1
-    /// follows the side padding set for portrait phones.
+    /// The old long strip side padding on wide screens (kept readable for backups and sync; the
+    /// page width replaced it and is migrated from it once).
     var webtoonWideSidePadding: Int {
         didSet { defaults.set(webtoonWideSidePadding, forKey: Keys.webtoonWideSidePadding) }
+    }
+
+    /// The page width on an iPad or in landscape, in percent of the screen (`PageWidth.choices`).
+    var pageWidth: Int {
+        didSet { defaults.set(pageWidth, forKey: Keys.pageWidth) }
     }
 
     /// iPad: the reader can keep its controls and chapter list in a panel beside the pages.
@@ -451,6 +456,11 @@ final class ReaderSettings {
         enhancePages = defaults.bool(forKey: Keys.enhancePages)
         webtoonPageGap = StripWidth.clampedGap(number(Keys.webtoonPageGap, 0))
         webtoonWideSidePadding = StripWidth.clampedWidePadding(number(Keys.webtoonWideSidePadding, -1))
+        pageWidth = PageWidth.resolved(
+            stored: defaults.object(forKey: Keys.pageWidth) == nil ? nil : defaults.integer(forKey: Keys.pageWidth),
+            legacyPadding: defaults.object(forKey: Keys.webtoonWideSidePadding) == nil
+                ? nil : defaults.integer(forKey: Keys.webtoonWideSidePadding)
+        )
         sidePanel = defaults.bool(forKey: Keys.sidePanel)
         sidePanelOpen = defaults.object(forKey: Keys.sidePanelOpen) as? Bool ?? true
         sidePanelWidth = defaults.object(forKey: Keys.sidePanelWidth) == nil
@@ -584,6 +594,7 @@ final class ReaderSettings {
         static let enhancePages = "reader_enhance_pages"
         static let webtoonPageGap = "reader_webtoon_page_gap"
         static let webtoonWideSidePadding = "reader_webtoon_wide_side_padding"
+        static let pageWidth = "reader_page_width"
         static let sidePanel = "reader_side_panel"
         static let sidePanelOpen = "reader_side_panel_open"
         static let sidePanelWidth = "reader_side_panel_width"

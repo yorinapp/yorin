@@ -16,6 +16,7 @@ import mihon.feature.media.core.StreamKind
 import mihon.feature.media.core.SubDubChoice
 import mihon.feature.media.torrent.TorrentStatus
 import mihon.feature.media.ui.library.MediaLibraryGrouping
+import mihon.feature.media.ui.library.episodeLabel
 import shiori.domain.media.model.Media
 import shiori.domain.media.model.MediaEpisode
 import shiori.domain.media.model.MediaKind
@@ -111,6 +112,7 @@ object MediaPlayback {
         live: ((episodeUrl: String, category: String?) -> Flow<LiveSources>)? = null,
         onlySource: String? = null,
         onSourceUnavailable: (episodeId: Long, source: String, missing: Boolean) -> Unit = { _, _, _ -> },
+        onSourceChoice: (episodeId: Long, allFailed: Boolean, episodeLabel: String) -> Unit = { _, _, _ -> },
         logoUrl: String? = null,
     ): PlaybackSession {
         val ordered = MediaLibraryGrouping.ordered(episodes)
@@ -208,6 +210,13 @@ object MediaPlayback {
             onlySource = onlySource,
             onSourceUnavailable = { episode, source, missing ->
                 onSourceUnavailable(episode.id.toLong(), source, missing)
+            },
+            onSourceChoice = { episode, allFailed ->
+                onSourceChoice(
+                    episode.id.toLong(),
+                    allFailed,
+                    episodeLabel(episode.season?.toDouble() ?: 0.0, episode.number),
+                )
             },
         )
     }
