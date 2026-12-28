@@ -21,24 +21,37 @@ export type Release = {
 
 export const releases: Release[] = [
   {
-    id: '2026-12-desktop-0.1.24',
-    version: '0.1.24',
-    title: 'Fixes',
+    id: '2026-12-desktop-0.1.25',
+    version: '0.1.25',
+    title: 'A calmer player',
     date: 'December 2026',
     highlights: [
       {
-        icon: 'language',
+        icon: 'play',
         color: 'blue',
-        title: 'More natural translations',
+        title: 'A new player',
         detail:
-          'With your own AI key, translations read more naturally in the target language, and words the text recognition misread are translated instead of left as they were.',
+          'One bottom bar and one right panel for Episodes, Audio & subs and Sources, with a paused screen, an Up next card and a shortcuts sheet.',
       },
       {
         icon: 'refresh',
-        color: 'green',
-        title: 'Right-to-left subtitles',
+        color: 'orange',
+        title: 'Streams that fail over',
         detail:
-          'Each subtitle line follows its own direction, so Arabic lines keep their punctuation on the right side.',
+          'If a stream fails, the player tries the next source, and shows an error only when none work. Your own pick replaces a switch under way.',
+      },
+      {
+        icon: 'list',
+        color: 'green',
+        title: 'Episodes keep their place',
+        detail: 'Switch a title to another source and it keeps the real episode and your progress.',
+      },
+      {
+        icon: 'language',
+        color: 'purple',
+        title: 'Translation and subtitles',
+        detail:
+          'With your own AI key, translations read more naturally, and Arabic subtitle lines keep their punctuation on the right side.',
       },
     ],
   },

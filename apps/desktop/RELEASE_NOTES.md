@@ -1,4 +1,12 @@
-Fixes for subtitles and translation.
+Fixes for subtitles, translation and the player, and episodes that keep their progress when you switch source.
+
+- **Improved · Player:** one bottom bar and one right panel (Episodes, Audio & subs, Sources), a paused screen, clearer connecting and error screens, an Up next card, key feedback and a shortcuts sheet.
+- **Improved · Switching streams:** if a stream fails, the player tries the next source one at a time, starting with your chosen source's own streams, and shows the error only when none work. Your own pick replaces a switch that is still under way.
+- **Fixed · Player panel:** with the panel open, Space, K and the arrow keys move through its rows.
+- **Fixed · Episodes:** a title keeps its real episode when you switch source, including sources that count from 0 or list only part of the episodes.
+- **Fixed · Discover:** a title that appears twice in Because you watched or the airing schedule no longer breaks the page.
+- **Improved · Translation:** with your own AI key, translations read more naturally in the target language, and words the text recognition misread are translated instead of left as they were.
+- **Fixed · Subtitles:** right-to-left lines, like Arabic, keep their punctuation on the correct side.
 
 - **Improved · Translation:** with your own AI key, translations read more naturally in the target language, and words the text recognition misread are translated instead of left as they were.
 - **Fixed · Subtitles:** right-to-left lines, like Arabic, keep their punctuation on the correct side.
