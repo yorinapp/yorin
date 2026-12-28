@@ -75,6 +75,11 @@ class TorBox(private val http: MediaHttp, private val keys: KeyStore) {
         return apply(offer, cached)
     }
 
+    /** [url] was refused as expired: the next link for its file is fetched again. */
+    suspend fun forgetLink(url: String) {
+        client?.second?.forgetLink(url)
+    }
+
     /** A listed TorBox stream, its link fetched now; [episode] (season, number) picks the file of a season pack. */
     suspend fun start(stream: MediaStream, episode: Pair<Int, Int>?): MediaStream {
         val debrid = requireNotNull(stream.debrid) { "Not a TorBox stream" }

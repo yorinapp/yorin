@@ -21,6 +21,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import mihon.feature.media.core.SharedStep
 import mihon.feature.media.core.StreamLane
+import mihon.feature.media.core.StreamLanes
 import mihon.feature.media.core.StreamOffer
 import mihon.feature.media.runtime.MediaBridgeHttp
 import mihon.feature.media.runtime.MediaBridgeRequest
@@ -248,7 +249,12 @@ class NuvioPlugins(
         types.flatMap(::runnable).distinctBy { (repoUrl, entry) -> key(repoUrl, entry.id) }
     }.map { (repoUrl, entry, stored) ->
         val id = key(repoUrl, entry.id)
-        StreamLane(key = "plugin:$id|$keyPrefix", name = entry.name) {
+        StreamLane(
+            key = "plugin:$id|$keyPrefix",
+            name = entry.name,
+            timeoutMs = StreamLanes.PLUGIN_TIMEOUT_MS,
+            prepare = { request.get() },
+        ) {
             val (asked, title) = request.get() ?: return@StreamLane StreamOffer.EMPTY
             if (!entry.supports(asked.mediaType)) return@StreamLane StreamOffer.EMPTY
             val code = withContext(Dispatchers.IO) { scriptFile(repoUrl, entry.id).takeIf(File::isFile)?.readText() }

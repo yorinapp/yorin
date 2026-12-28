@@ -9,9 +9,12 @@ use yorin_media_core::{
     episodes::{EpisodeMapper, EpisodeMapping},
     hls, language,
     models::{MediaStream, SkipSegment, SkipType, StreamContainer, StreamKind},
-    opensubtitles, progress,
-    ranker::{self, StreamPreferences},
+    opensubtitles,
+    playback::{self, Failure, FailureKind, Phase},
+    progress,
+    ranker::{self, SizePreference, StreamPreferences},
     skip::{self, SkipToggles},
+    stream_facts,
     subtitles::{self, CueIndex, SubtitleCue},
 };
 
@@ -191,17 +194,21 @@ fn quality_labels_and_ranking() {
                 m.label = s(&item["label"]).map(str::to_string);
                 m.kind = StreamKind::parse(s(&item["kind"]));
                 m.audio_lang = s(&item["audioLang"]).map(str::to_string);
+                m.debrid = s(&item["debrid"]).map(str::to_string);
+                m.cached = item["cached"].as_bool();
+                m.size_bytes = item["sizeBytes"].as_i64();
                 m
             })
             .collect()
     };
-    let (plain, kinds) = (parse("streams"), parse("kindStreams"));
+    let (plain, kinds, debrid) = (parse("streams"), parse("kindStreams"), parse("debridStreams"));
     let cases = arr(&spec["cases"]);
     assert!(!cases.is_empty());
     for item in cases {
         let streams = match s(&item["streams"]) {
             None | Some("streams") => &plain,
             Some("kinds") => &kinds,
+            Some("debrid") => &debrid,
             Some(other) => panic!("unknown stream list {other:?}"),
         };
         let p = &item["prefs"];
@@ -211,6 +218,7 @@ fn quality_labels_and_ranking() {
             remembered_label: s(&p["rememberedLabel"]).map(str::to_string),
             quality: i(&p["quality"]).map(|q| q as i32),
             supports_mkv: b(&p["supportsMKV"]),
+            size_preference: SizePreference::parse(s(&p["sizePreference"])),
         };
         let ranked = ranker::rank(streams, &prefs);
         let name = s(&item["name"]).unwrap_or("");
@@ -224,6 +232,114 @@ fn quality_labels_and_ranking() {
             .collect();
         let want: Vec<&str> = arr(&item["unsupported"]).iter().filter_map(s).collect();
         assert_eq!(unsupported, want, "{name}");
+        let no_autoplay: Vec<&str> = ranked
+            .iter()
+            .filter(|r| !r.autoplay())
+            .filter_map(|r| r.stream.label.as_deref())
+            .collect();
+        let key = if item.get("noAutoplay").is_some() {
+            "noAutoplay"
+        } else {
+            "unsupported"
+        };
+        let want: Vec<&str> = arr(&item[key]).iter().filter_map(s).collect();
+        assert_eq!(no_autoplay, want, "{name}");
+    }
+}
+
+#[test]
+fn stream_facts_rows() {
+    let f = json("stremio/stream-facts.json");
+    let rows = arr(&f["rows"]);
+    assert!(!rows.is_empty());
+    for row in rows {
+        let st = &row["stream"];
+        let hints = &st["behaviorHints"];
+        let facts = stream_facts::parse(
+            s(&st["name"]),
+            s(&st["title"]),
+            s(&st["description"]),
+            s(&hints["filename"]),
+            hints["videoSize"].as_i64(),
+        );
+        let w = &row["facts"];
+        let name = s(&row["_case"]).unwrap_or("");
+        assert_eq!(facts.debrid, s(&w["debrid"]).unwrap(), "{name}");
+        assert_eq!(facts.cached, w["cached"].as_bool(), "{name}");
+        assert_eq!(facts.size_bytes, w["sizeBytes"].as_i64(), "{name}");
+        assert_eq!(facts.resolution.as_deref(), s(&w["resolution"]), "{name}");
+        assert_eq!(facts.hdr, s(&w["hdr"]).unwrap(), "{name}");
+        assert_eq!(facts.codec, s(&w["codec"]).unwrap(), "{name}");
+        assert_eq!(facts.ten_bit, b(&w["tenBit"]), "{name}");
+        let audio: Vec<&str> = arr(&w["audio"]).iter().filter_map(s).collect();
+        assert_eq!(facts.audio, audio, "{name}");
+        let languages: Vec<&str> = arr(&w["languages"]).iter().filter_map(s).collect();
+        assert_eq!(facts.languages, languages, "{name}");
+    }
+}
+
+#[test]
+fn playback_error_policy() {
+    let f = json("playback/error-policy.json");
+    let kind = |v: &Value| FailureKind::parse(s(v).unwrap()).unwrap();
+    let status = |v: &Value| v.as_u64().map(|x| x as u16);
+    for c in arr(&f["classify"]) {
+        assert_eq!(
+            playback::is_permanent(kind(&c["kind"]), status(&c["status"])),
+            b(&c["permanent"]),
+            "{c}"
+        );
+    }
+    for c in arr(&f["expiringCredentials"]) {
+        let url = s(&c["url"]).unwrap();
+        assert_eq!(playback::has_expiring_credentials(url), b(&c["expiring"]), "{url}");
+    }
+    for c in arr(&f["decide"]) {
+        let input = &c["input"];
+        let d = playback::decide(&Failure {
+            kind: kind(&input["kind"]),
+            status: status(&input["status"]),
+            phase: if s(&input["phase"]) == Some("playing") {
+                Phase::Playing
+            } else {
+                Phase::Starting
+            },
+            retries_used: input["retriesUsed"].as_u64().unwrap() as u32,
+            engine_switch_available: b(&input["engineSwitchAvailable"]),
+            url_has_expiring_credentials: b(&input["urlHasExpiringCredentials"]),
+            link_refreshed: b(&input["linkRefreshed"]),
+        });
+        let (w, name) = (&c["expect"], s(&c["_case"]).unwrap_or(""));
+        assert_eq!(d.action.as_str(), s(&w["action"]).unwrap(), "{name}");
+        assert_eq!(i64::from(d.delay_ms), i(&w["delayMs"]).unwrap(), "{name}");
+        assert_eq!(d.record_mirror_failure, b(&w["recordMirrorFailure"]), "{name}");
+    }
+    for c in arr(&f["watchdog"]) {
+        let name = s(&c["_case"]).unwrap_or("");
+        let cap = playback::start_cap_ms(
+            s(&c["url"]).unwrap(),
+            s(&c["container"]),
+            c["sizeBytes"].as_i64(),
+            c["height"].as_u64().map(|h| h as u32),
+            b(&c["remux"]),
+        );
+        assert_eq!(cap, c["capMs"].as_u64().unwrap(), "{name}");
+        let failed = playback::start_timed_out(
+            c["elapsedMs"].as_u64().unwrap(),
+            c["sinceBufferGrowthMs"].as_u64().unwrap(),
+            cap,
+        );
+        assert_eq!(if failed { "fail" } else { "wait" }, s(&c["result"]).unwrap(), "{name}");
+    }
+    for c in arr(&f["stall"]) {
+        let input = &c["input"];
+        let (action, seek) = playback::stall(
+            input["stallsHandled"].as_u64().unwrap() as u32,
+            input["positionMs"].as_i64().unwrap(),
+            input["bufferedEndMs"].as_i64().unwrap(),
+        );
+        assert_eq!(action.as_str(), s(&c["expect"]["action"]).unwrap(), "{c}");
+        assert_eq!(seek, c["expect"]["seekToMs"].as_i64(), "{c}");
     }
 }
 

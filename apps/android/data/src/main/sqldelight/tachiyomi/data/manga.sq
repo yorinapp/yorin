@@ -198,6 +198,15 @@ AND (
     )
 );
 
+deleteUnusedManga:
+DELETE FROM manga
+WHERE id = :id
+AND user_favorite_at IS NULL
+AND NOT EXISTS (
+    SELECT 1 FROM chapter WHERE chapter.manga_id = manga.id AND (user_read = 1 OR user_last_page_read != 0)
+)
+AND NOT EXISTS (SELECT 1 FROM history WHERE history.manga_id = manga.id);
+
 insertReturningId:
 INSERT INTO manga(
     source_id, remote_url, remote_title, remote_author, remote_artist, remote_description,
@@ -263,6 +272,12 @@ UPDATE manga SET
     state_initialized = :stateInitialized
 WHERE id = :id;
 
+updateRemoteMemo:
+UPDATE manga SET remote_memo = :remoteMemo WHERE id = :id;
+
+updateRemoteLocation:
+UPDATE manga SET remote_url = :remoteUrl, remote_memo = :remoteMemo WHERE id = :id;
+
 insertNetworkManga {
     -- A new entry is inserted as the source reported it. An existing one takes the fresh details
     -- only while it is outside the library, so a library entry keeps what the user already has.
@@ -292,7 +307,7 @@ insertNetworkManga {
             WHEN :updateDetails THEN excluded.remote_update_strategy
             ELSE remote_update_strategy
         END,
-        remote_memo = excluded.remote_memo,
+        -- The memo is merged by the caller: a listing gives a smaller one than the details do
         state_initialized = :updateDetails
     WHERE user_favorite_at IS NULL;
 

@@ -39,6 +39,7 @@ struct ReleaseNotes: Identifiable, Equatable {
     /// Newest first.
     static var all: [ReleaseNotes] {
         [
+            fixes0233_2026,
             ipad0232_2026,
             fixes0231_2026,
             translation2026,
@@ -1296,6 +1297,36 @@ extension ReleaseNotes {
                     color: .green,
                     title: "Play means Play",
                     detail: "A paused video shows Play, not a loading spinner, and never starts by itself."
+                ),
+            ]
+        )
+    }
+}
+
+extension ReleaseNotes {
+    /// 0.23.3: steadier streaming, and source health no longer marks a source broken over one stored series.
+    private static var fixes0233_2026: ReleaseNotes {
+        ReleaseNotes(
+            id: "2026-12-fixes-0233",
+            version: "0.23.3",
+            title: "Fixes",
+            date: DateComponents(year: 2026, month: 12),
+            highlights: [
+                Highlight(
+                    systemImage: "checkmark.seal.fill",
+                    color: .green,
+                    title: "Steadier source health",
+                    detail: "A source is no longer marked broken over one stored series, and a failed check is "
+                        + "ignored when real browsing just worked."
+                ),
+                Highlight(
+                    systemImage: "play.circle.fill",
+                    color: .blue,
+                    title: "Steadier streaming",
+                    detail: "A stream that hiccups is retried, or recovered mid-play, before the player moves to "
+                        + "another one. Add-ons get more time to answer, anime add-ons try another id when one "
+                        + "finds nothing, TorBox picks the right episode in a season pack, and links that aren't "
+                        + "cached yet are never autoplayed."
                 ),
             ]
         )

@@ -347,7 +347,71 @@ public enum TorBoxFilePicker {
         return nil
     }
 
-    /// The TorBox file id to play, or nil when the torrent has no video.
+    /// The absolute episode in an anime-style name ("Show - 02 [1080p].mkv", "Show S2 - 03v2.mkv"): " - ", 1–4 digits,
+    /// an optional `v<digit>`, then the end or a character that is not a letter or digit.
+    public static func animeEpisode(of path: String) -> Int? {
+        let name = Array(baseName(path).lowercased().utf8)
+        func isDigit(_ index: Int) -> Bool {
+            index < name.count && name[index] >= 48 && name[index] <= 57
+        }
+        func isAlnum(_ index: Int) -> Bool {
+            isDigit(index) || (index < name.count && name[index] >= 97 && name[index] <= 122)
+        }
+        var index = 0
+        while index + 3 <= name.count {
+            guard name[index] == 32, name[index + 1] == 45, name[index + 2] == 32 else {
+                index += 1
+                continue
+            }
+            let start = index + 3
+            var end = start
+            while isDigit(end) {
+                end += 1
+            }
+            if (1 ... 4).contains(end - start) {
+                var after = end
+                if after < name.count, name[after] == UInt8(ascii: "v"), isDigit(after + 1) {
+                    after += 2
+                }
+                if after == name.count || !isAlnum(after) {
+                    return Int(String(decoding: name[start ..< end], as: UTF8.self))
+                }
+            }
+            index += 1
+        }
+        return nil
+    }
+
+    /// The season a path names outside an episode tag: a token `s2` / `s02`, or `season 2`, anywhere in the path.
+    public static func seasonMarker(of path: String) -> Int? {
+        let tokens = StreamFacts.tokens(path.lowercased())
+        for (index, token) in tokens.enumerated() {
+            if token.count >= 2, token.count <= 3, token.first == "s", let season = Int(token.dropFirst()),
+               token.dropFirst().allSatisfy(\.isNumber) {
+                return season
+            }
+            if token == "season", index + 1 < tokens.count, (1 ... 2).contains(tokens[index + 1].count),
+               let season = Int(tokens[index + 1]) {
+                return season
+            }
+        }
+        return nil
+    }
+
+    /// Whether a file is that episode: its `S01E02` / `1x02` tag, else an anime-style number whose season marker (when
+    /// the path has one) agrees.
+    public static func isEpisode(_ path: String, season: Int, number: Int) -> Bool {
+        if let tagged = episode(of: path) {
+            return tagged == (season, number)
+        }
+        guard animeEpisode(of: path) == number else { return false }
+        return seasonMarker(of: path).map { $0 == season } ?? true
+    }
+
+    /// The TorBox file id to play (`docs/streaming-reliability.md`, "TorBox file pick"): by the add-on's file name
+    /// (exact path, path ignoring case, name, name with `&` as `and`, name without extension), else the episode
+    /// (largest match). A file name or episode that matches nothing gives nil, so the caller fails over. Else
+    /// `fileIdx` when it names a video, else the largest video; nil when there is none.
     public static func pick(
         _ files: [TorBoxFile],
         fileIdx: Int?,
@@ -355,15 +419,25 @@ public enum TorBoxFilePicker {
         episode: (season: Int, number: Int)?
     ) -> Int64? {
         let videos = files.filter { isVideo($0.name) }
-        if let raw = filename?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty {
-            let name = (raw.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last.map(String.init) ?? raw)
-                .lowercased()
-            if let file = videos.first(where: { $0.shortName.lowercased() == name }) {
-                return file.id
+        let hint = filename?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !hint.isEmpty {
+            let hintName = baseName(hint).lowercased()
+            let hintStem = stem(hint).lowercased()
+            let rules: [(TorBoxFile) -> Bool] = [
+                { $0.name == hint },
+                { $0.name.lowercased() == hint.lowercased() },
+                { baseName($0.name).lowercased() == hintName },
+                {
+                    baseName($0.name).lowercased().replacingOccurrences(of: "&", with: "and")
+                        == hintName.replacingOccurrences(of: "&", with: "and")
+                },
+                { [hintName, hintStem].contains(stem($0.name).lowercased()) },
+            ]
+            for rule in rules {
+                if let file = videos.first(where: rule) {
+                    return file.id
+                }
             }
-        }
-        if let fileIdx, fileIdx >= 0, let file = videos.first(where: { $0.id == Int64(fileIdx) }) {
-            return file.id
         }
         func largest(_ list: [TorBoxFile]) -> Int64? {
             list.reduce(nil as TorBoxFile?) { best, file in
@@ -372,11 +446,28 @@ public enum TorBoxFilePicker {
             }?.id
         }
         if let episode {
-            let matching = videos.filter { self.episode(of: $0.name).map { $0 == episode } ?? false }
-            if let id = largest(matching) {
+            if let id = largest(videos.filter { isEpisode($0.name, season: episode.season, number: episode.number) }) {
                 return id
             }
         }
+        if !hint.isEmpty || episode != nil {
+            return nil
+        }
+        if let fileIdx, fileIdx >= 0, let file = videos.first(where: { $0.id == Int64(fileIdx) }) {
+            return file.id
+        }
         return largest(videos)
+    }
+
+    /// The last path component (`/` or `\\`).
+    static func baseName(_ path: String) -> String {
+        path.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last.map(String.init) ?? path
+    }
+
+    /// The file name without its extension.
+    static func stem(_ path: String) -> String {
+        let name = baseName(path)
+        guard let dot = name.lastIndex(of: ".") else { return name }
+        return String(name[..<dot])
     }
 }

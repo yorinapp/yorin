@@ -126,8 +126,8 @@ Discord's Terms).
    `yorin` (icon), `logo` (fallback cover), `paused`; enable the Social SDK; OAuth2 redirect
    `discord-1577687117272711278:/authorize/callback`; Public Client **on** (PKCE, no server). The client secret is
    never needed, never shared, never committed. Recommendation: do this before step 3.
-2. **Phones in native or only in Flutter** (`apps/flutter`)? Recommendation: wrap the C++ SDK in one small C layer that
-   Swift, Kotlin (JNI) and later `dart:ffi` all call, so step 3–5 carry over.
+2. **Phones:** Recommendation: wrap the C++ SDK in one small C layer that Swift and Kotlin (JNI) both call, so
+   step 3–5 carry over.
 3. **Discord frames the Social SDK for games**, and its RPC page says IPC commands need auth while the SDK page
    documents presence without it. Recommendation: go ahead with the crate; if Discord closes that, use the SDK there.
 4. **Manga activity type:** Playing ("Playing Yorin") or Watching? Recommendation: Playing, with "Reading" in details.

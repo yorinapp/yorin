@@ -7,6 +7,7 @@ import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
+import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.player.OkHttpMediaHttp
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +37,7 @@ object StremioBindings {
         return StremioClient(
             http = if (isDebugBuild) StremioFixtureAddon.wrap(http) else http,
             cache = FileCatalogCache(File(context.cacheDir, "stremio")),
+            userAgent = "Yorin/${BuildConfig.VERSION_NAME}",
         )
     }
 

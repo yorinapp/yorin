@@ -3,6 +3,7 @@ package mihon.feature.media.torbox
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -263,5 +264,38 @@ class TorBoxFixturesTest {
         val error = runCatching { TorBoxClient(down, key).requestDl(1, 2) }.exceptionOrNull()
         (error is TorBoxException.Network) shouldBe true
         (error?.message ?: "") shouldNotContain key
+    }
+
+    @Test
+    fun `a link is kept for 15 minutes, shared while it is fetched, and forgotten when refused`() = runTest {
+        val stub = Stub("mylist.json", ::text)
+        var now = 0L
+        val client = TorBoxClient(stub, key, now = { now })
+        val hash = "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678"
+        fun requestDls() = stub.sent.count { "/requestdl" in it.second }
+        val both = listOf(
+            async { client.link(hash, null, null, 1 to 2) },
+            async { client.link(hash, null, null, 1 to 2) },
+        ).let { it.map { d -> d.await() } }
+        both[0] shouldBe both[1]
+        requestDls() shouldBe 1
+        now = 14 * 60_000L
+        client.link(hash, null, null, 1 to 2)
+        requestDls() shouldBe 1
+        now = 15 * 60_000L
+        client.link(hash, null, null, 1 to 2)
+        requestDls() shouldBe 2
+        client.forgetLink(both[0])
+        client.link(hash, null, null, 1 to 2)
+        requestDls() shouldBe 3
+    }
+
+    @Test
+    fun `a pick with no video file is the named NoVideo error`() = runTest {
+        val stub = Stub("mylist.json", ::text)
+        val error = runCatching {
+            TorBoxClient(stub, key).link("A1B2C3D4E5F60718293A4B5C6D7E8F9012345678", null, "No.Such.File.mkv", null)
+        }.exceptionOrNull()
+        (error is TorBoxException.NoVideo) shouldBe true
     }
 }

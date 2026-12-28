@@ -324,7 +324,10 @@ impl Fetch for NetFetch {
         accept: &'static str,
     ) -> yorin_stremio::BoxFuture<Result<(u16, Vec<u8>), String>> {
         let net = self.0.clone();
-        let mut request = Request::get(url).header("Accept", accept);
+        // Add-ons see which app asks ("Yorin/<version>"), as on iOS.
+        let mut request = Request::get(url)
+            .header("Accept", accept)
+            .header("User-Agent", concat!("Yorin/", env!("CARGO_PKG_VERSION")));
         request.timeout = Some(timeout);
         // The add-ons of the Yorin server this app runs (its origin is trusted while it runs) live on this computer,
         // where the source guard doesn't go; they get the client for servers the user added.
@@ -382,6 +385,11 @@ impl Offer {
 impl Resolved {
     pub fn is_p2p(&self) -> bool {
         matches!(self.offer, Some(Offer::Torrent(_)))
+    }
+
+    /// A debrid stream the service doesn't hold yet: the list shows it, Play and failover never pick it.
+    pub fn is_uncached_debrid(&self) -> bool {
+        self.stream.is_uncached_debrid() || (self.info.debrid.is_some() && self.info.cached == Some(false))
     }
 
     /// A Nuvio or SkyStream plugin's stream (`plugin:…`): plugins scrape by title and can return the wrong video,

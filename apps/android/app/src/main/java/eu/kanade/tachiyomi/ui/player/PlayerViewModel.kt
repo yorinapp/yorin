@@ -17,6 +17,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
 import mihon.feature.media.core.CueIndex
 import mihon.feature.media.core.CustomSubtitleFile
@@ -33,11 +34,14 @@ import mihon.feature.media.core.P2PFailure
 import mihon.feature.media.core.P2PRetryRule
 import mihon.feature.media.core.P2PRetryStep
 import mihon.feature.media.core.P2PStartRule
+import mihon.feature.media.core.PlaybackPolicy
+import mihon.feature.media.core.PlaybackRecovery
 import mihon.feature.media.core.SameSourceRule
 import mihon.feature.media.core.SkipLogic
 import mihon.feature.media.core.SkipMode
 import mihon.feature.media.core.SkipSegment
 import mihon.feature.media.core.SkipType
+import mihon.feature.media.core.StartWatchdog
 import mihon.feature.media.core.StreamFailover
 import mihon.feature.media.core.StreamKind
 import mihon.feature.media.core.StreamPreferences
@@ -94,6 +98,8 @@ class PlayerViewModel(
     ) -> List<SubtitleRef> = { _, _, _, _ -> emptyList() },
     /** subtitlecat.com; null leaves it out of the panel. */
     private val subtitleCat: SubtitleCat? = null,
+    /** The OpenSubtitles hash of a web stream (two range reads); null when it can't be read. */
+    private val streamHash: suspend (MediaStream) -> String? = { null },
     private val clock: () -> Long = System::currentTimeMillis,
     private val mirrors: MirrorHealth = MirrorHealth.shared,
     /** Subtitle translation; null leaves Translate… out. */
@@ -179,6 +185,25 @@ class PlayerViewModel(
     private var playedThisEpisode = false
     private var ranked: List<MediaStream> = emptyList()
     private val tried = mutableSetOf<String>()
+    private val triedList = mutableListOf<MediaStream>()
+
+    /** Transient retries, stalls handled and link refreshes for the stream playing now (`PlaybackPolicy`). */
+    private var retriesUsed = 0
+    private var stallsHandled = 0
+    private val refreshedLinks = mutableSetOf<String>()
+    private var retryJob: Job? = null
+    private var refreshJob: Job? = null
+
+    private fun markTried(stream: MediaStream) {
+        tried += stream.url
+        triedList += stream
+    }
+
+    private fun clearTried() {
+        tried.clear()
+        triedList.clear()
+        refreshedLinks.clear()
+    }
 
     /** Whether [PlaybackSession.fallback] was already asked for this load. */
     private var fallbackAsked = false
@@ -673,7 +698,7 @@ class PlayerViewModel(
         onlySource = null
         failedSource = null
         pickedLabel = stream.label
-        tried.clear()
+        clearTried()
         playStream(stream, currentPositionForSwitch())
     }
 
@@ -919,7 +944,7 @@ class PlayerViewModel(
         prefetched = null
         fallbackAsked = false
         ranked = emptyList()
-        tried.clear()
+        clearTried()
         resolveJob = viewModelScope.launch {
             var fellBackTo: StreamKind? = null
             val streams = try {
@@ -937,7 +962,7 @@ class PlayerViewModel(
                 return@launch askFallback(reason, keepPositionMs ?: resumeTarget(target))
             }
             ranked = sameSourceFirst(order(streams))
-            tried.clear()
+            clearTried()
             _state.update {
                 it.copy(streams = ranked, triedStreams = emptySet(), availableKinds = availableKinds(ranked))
             }
@@ -969,6 +994,7 @@ class PlayerViewModel(
                 quality = settings.defaultQuality,
                 bingeGroup = bingeGroup,
                 supportsMkv = engine.supportsMkv,
+                avoidHi10p = true,
             ),
         ).filter { it.supported }.map { it.stream }
         // A started torrent is here because the user picked it in the source picker: it plays first. Listed torrents
@@ -986,10 +1012,16 @@ class PlayerViewModel(
     }
 
     /** A listed P2P torrent starts on its own only while its add-on isn't done and it fits in free space. */
-    private fun mayStart(stream: MediaStream): Boolean =
-        !stream.isP2pOffer || (!p2pDone && TorrentSpace.fits(stream, session.torrentFreeSpace()))
+    private fun mayStart(stream: MediaStream): Boolean = !stream.isUncachedDebrid &&
+        (!stream.isP2pOffer || (!p2pDone && TorrentSpace.fits(stream, session.torrentFreeSpace())))
 
-    private fun nextToStart(list: List<MediaStream>): MediaStream? = StreamFailover.next(list.filter(::mayStart), tried)
+    /** Failover's next stream: same provider first, never a copy of a torrent file already tried from it. */
+    private fun nextToStart(list: List<MediaStream>): MediaStream? = PlaybackRecovery.next(
+        failed = _state.value.activeStream,
+        pool = list.filter(::mayStart),
+        tried = triedList,
+        provider = { StreamGroups.provider(it) },
+    )
 
     /** Listed torrents after every other stream, also once more streams joined the list. */
     private fun torrentOffersLast(list: List<MediaStream>): List<MediaStream> {
@@ -1005,7 +1037,7 @@ class PlayerViewModel(
         cancelLoadJobs()
         _state.value.activeStream?.takeIf { it.url != offer.url }?.let(::closeStream)
         val generation = ++loadGeneration
-        tried += offer.url
+        markTried(offer)
         readyThisLoad = false
         loadStartMs = startMs
         _state.update {
@@ -1092,8 +1124,10 @@ class PlayerViewModel(
         readyThisLoad = false
         tracksSeenThisLoad = false
         audioAppliedThisLoad = false
+        retriesUsed = 0
+        stallsHandled = 0
         loadStartMs = startMs
-        tried += stream.url
+        markTried(stream)
         pendingResumeMs = startMs.takeIf { it > 0 }
         lastGoodMs = startMs
         lastGoodAt = clock()
@@ -1125,15 +1159,125 @@ class PlayerViewModel(
         if (!_state.value.playRequested) engine.pause()
         setupSubtitles(stream)
         updateSkipSegments(stream, engine.position().durationMs)
-        // A torrent has its own patience (watchTorrent): it may be slow to start and still deliver.
-        if (stream.torrent == null) {
-            watchdogJob = viewModelScope.launch {
-                delay(START_TIMEOUT_MS)
-                if (generation == loadGeneration && !readyThisLoad) failover(TIMED_OUT)
-            }
-        }
+        startWatchdog(stream, generation)
         if (startMs > 0) {
             resumeJob = viewModelScope.launch { verifyResume(generation, startMs) }
+        }
+    }
+
+    /**
+     * A start fails after [START_TIMEOUT_MS] without buffer growth or at the stream's cap ([StartWatchdog]). A torrent
+     * has its own patience (watchTorrent): it may be slow to start and still deliver.
+     */
+    private fun startWatchdog(stream: MediaStream, generation: Int) {
+        if (stream.torrent != null) return
+        val dog = StartWatchdog(clock(), StartWatchdog.capFor(stream))
+        watchdogJob = viewModelScope.launch {
+            while (isActive) {
+                delay(WATCHDOG_POLL_MS)
+                if (generation != loadGeneration || readyThisLoad) return@launch
+                if (dog.timedOut(clock(), engine.position().bufferedMs)) {
+                    failover(TIMED_OUT)
+                    return@launch
+                }
+            }
+        }
+    }
+
+    /** Opens the stream playing now again at [positionMs], on a rebuilt engine when [rebuild]. */
+    private fun restartStream(positionMs: Long, rebuild: Boolean) {
+        val stream = _state.value.activeStream ?: return
+        watchdogJob?.cancel()
+        stallJob?.cancel()
+        resumeJob?.cancel()
+        val generation = ++loadGeneration
+        readyThisLoad = false
+        tracksSeenThisLoad = false
+        audioAppliedThisLoad = false
+        loadStartMs = positionMs
+        pendingResumeMs = positionMs.takeIf { it > 0 }
+        lastGoodMs = positionMs
+        lastGoodAt = clock()
+        _state.update { it.copy(phase = PlayerPhase.LOADING) }
+        if (rebuild) engine.rebuild()
+        engine.load(stream, positionMs)
+        if (!_state.value.playRequested) engine.pause()
+        startWatchdog(stream, generation)
+        if (positionMs > 0) resumeJob = viewModelScope.launch { verifyResume(generation, positionMs) }
+    }
+
+    /** Where the stream playing now is, or was asked to start. */
+    private fun resumePoint(): Long = if (readyThisLoad) engine.position().positionMs else loadStartMs
+
+    private fun onError(event: EngineEvent.Error) {
+        logcat(LogPriority.WARN) { "Player: engine error ${event.message}" }
+        val active = _state.value.activeStream
+        // A torrent that hasn't played keeps its start deadline: the player asks its engine again.
+        if (active?.torrent != null && !readyThisLoad &&
+            clock() - torrentStartedAt < P2PStartRule.deadlineMs(isP2p = true, webMs = START_TIMEOUT_MS)
+        ) {
+            return reloadTorrent(active)
+        }
+        if (active == null || active.torrent != null || active.downloadId != null) return failover(event.message)
+        val (kind, status) = PlaybackRecovery.failureOf(event.message, event.kind, event.status)
+        val decision = PlaybackPolicy.decide(
+            PlaybackPolicy.Failure(
+                kind = kind,
+                status = status,
+                phase = if (readyThisLoad) PlaybackPolicy.Phase.PLAYING else PlaybackPolicy.Phase.STARTING,
+                retriesUsed = retriesUsed,
+                urlHasExpiringCredentials = PlaybackPolicy.hasExpiringCredentials(active.url),
+                linkRefreshed = active.url in refreshedLinks,
+            ),
+        )
+        when (decision.action) {
+            PlaybackPolicy.Action.RETRY, PlaybackPolicy.Action.REBUILD -> {
+                retriesUsed++
+                val rebuild = decision.action == PlaybackPolicy.Action.REBUILD
+                val generation = loadGeneration
+                val at = resumePoint()
+                watchdogJob?.cancel()
+                stallJob?.cancel()
+                _state.update { it.copy(phase = if (readyThisLoad) PlayerPhase.BUFFERING else PlayerPhase.LOADING) }
+                retryJob?.cancel()
+                retryJob = viewModelScope.launch {
+                    delay(decision.delayMs.toLong())
+                    if (generation == loadGeneration) restartStream(at, rebuild)
+                }
+            }
+            PlaybackPolicy.Action.REFRESH_LINK -> refreshLink(active, event.message)
+            else -> failover(event.message, recordMirror = decision.recordMirrorFailure)
+        }
+    }
+
+    /**
+     * A link that expired (403 or 410 on a signed URL): the add-ons are asked again, the same stream in the answer
+     * plays from where this one stopped. Once per stream; no match fails over.
+     */
+    private fun refreshLink(failed: MediaStream, reason: String) {
+        refreshedLinks += failed.url
+        val target = episode
+        val at = resumePoint()
+        val generation = loadGeneration
+        watchdogJob?.cancel()
+        stallJob?.cancel()
+        session.onLinkExpired(failed)
+        _state.update { it.copy(phase = if (readyThisLoad) PlayerPhase.BUFFERING else PlayerPhase.LOADING) }
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
+            val fresh = try {
+                withTimeout(REFRESH_TIMEOUT_MS) { resolveStreams(target).first }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "Player: refreshing the link of ${failed.label} failed" }
+                emptyList()
+            }
+            if (generation != loadGeneration) return@launch
+            val match = PlaybackRecovery.refreshed(failed, fresh, { StreamGroups.provider(it) })
+            if (match == null || match.isUncachedDebrid) return@launch failover(reason)
+            refreshedLinks += match.url
+            playStream(match, at)
         }
     }
 
@@ -1156,10 +1300,10 @@ class PlayerViewModel(
     }
 
     /** [p2pFailure]: why a torrent failed, when [reason] doesn't say it. */
-    private fun failover(reason: String, p2pFailure: P2PFailure? = null) {
-        val resumeAt = if (readyThisLoad) engine.position().positionMs else loadStartMs
+    private fun failover(reason: String, p2pFailure: P2PFailure? = null, recordMirror: Boolean = true) {
+        val resumeAt = resumePoint()
         val active = _state.value.activeStream
-        active?.takeIf { it.downloadId == null && it.torrent == null }?.let { mirrors.failed(it.url) }
+        if (recordMirror) active?.takeIf { it.downloadId == null && it.torrent == null }?.let { mirrors.failed(it.url) }
         if (active?.torrent != null && !p2pDone) {
             if (p2pRetry(active, p2pFailure ?: P2PFailure.classify(reason), resumeAt)) return
         }
@@ -1382,20 +1526,42 @@ class PlayerViewModel(
     private fun cancelLoadJobs() {
         watchdogJob?.cancel()
         stallJob?.cancel()
+        retryJob?.cancel()
+        refreshJob?.cancel()
         resumeJob?.cancel()
         subtitleJob?.cancel()
         cancelSubtitleSync()
     }
 
-    /** A stream that buffers for [STALL_TIMEOUT_MS] mid-play has a dead mirror: move on from where it stopped. */
+    /**
+     * A stream that buffers for [STALL_TIMEOUT_MS] mid-play: first a seek just past the buffered edge, then a rebuild
+     * at the same position, then the next stream ([PlaybackPolicy.stall]).
+     */
     private fun watchStall() {
         if (stallJob?.isActive == true || _state.value.activeStream?.torrent != null) return
         val generation = loadGeneration
         stallJob = viewModelScope.launch {
-            delay(STALL_TIMEOUT_MS)
-            val state = _state.value
-            if (generation == loadGeneration && state.phase == PlayerPhase.BUFFERING && state.playRequested) {
-                failover(STALLED)
+            while (isActive) {
+                delay(STALL_TIMEOUT_MS)
+                val state = _state.value
+                if (generation != loadGeneration || state.phase != PlayerPhase.BUFFERING ||
+                    !state.playRequested
+                ) {
+                    return@launch
+                }
+                val position = engine.position()
+                val (action, at) = PlaybackPolicy.stall(stallsHandled++, position.positionMs, position.bufferedMs)
+                when (action) {
+                    PlaybackPolicy.StallAction.SEEK_PAST_BUFFER -> engine.seekTo(at ?: position.positionMs)
+                    PlaybackPolicy.StallAction.REBUILD -> {
+                        restartStream(at ?: position.positionMs, rebuild = true)
+                        return@launch
+                    }
+                    PlaybackPolicy.StallAction.FAILOVER -> {
+                        failover(STALLED)
+                        return@launch
+                    }
+                }
             }
         }
     }
@@ -1490,17 +1656,7 @@ class PlayerViewModel(
                 }
             }
             EngineEvent.Ended -> onEnded()
-            is EngineEvent.Error -> {
-                logcat(LogPriority.WARN) { "Player: engine error ${event.message}" }
-                val active = _state.value.activeStream
-                // A torrent that hasn't played keeps its start deadline: the player asks its engine again.
-                if (active?.torrent != null && !readyThisLoad &&
-                    clock() - torrentStartedAt < P2PStartRule.deadlineMs(isP2p = true, webMs = START_TIMEOUT_MS)
-                ) {
-                    return reloadTorrent(active)
-                }
-                failover(event.message)
-            }
+            is EngineEvent.Error -> onError(event)
             is EngineEvent.Tracks -> onTracks(event)
             is EngineEvent.VideoSize -> _state.update {
                 it.copy(videoWidth = event.width, videoHeight = event.height, playingHeight = event.height)
@@ -1806,6 +1962,22 @@ class PlayerViewModel(
         fetchOpenSubtitles(auto = true)
     }
 
+    /** The playing stream's file hints for subtitle add-ons: a name from its URL and the OpenSubtitles hash. */
+    private suspend fun subtitleHints(stream: MediaStream): VideoFileHints? {
+        var hints = PlaybackRecovery.withUrlName(stream.file, stream.url)
+        if (hints?.videoHash == null && stream.downloadId == null && stream.torrent == null) {
+            val hash = try {
+                withTimeoutOrNull(HASH_TIMEOUT_MS) { streamHash(stream) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            if (hash != null) hints = (hints ?: VideoFileHints()).copy(videoHash = hash)
+        }
+        return hints
+    }
+
     private fun fetchOpenSubtitles(auto: Boolean) {
         val imdbId = session.imdbId ?: return
         if (openSubtitlesFetchedFor == episode.id && _state.value.openSubtitles != OpenSubtitlesStatus.EMPTY) return
@@ -1819,9 +1991,10 @@ class PlayerViewModel(
         openSubtitlesFetchedFor = target.id
         _state.update { it.copy(openSubtitles = OpenSubtitlesStatus.LOADING) }
         openSubtitlesJob?.cancel()
-        val file = _state.value.activeStream?.file
+        val stream = _state.value.activeStream
         openSubtitlesJob = viewModelScope.launch {
             val refs = try {
+                val file = stream?.let { subtitleHints(it) }
                 if (movie) {
                     openSubtitles(imdbId, null, null, file)
                 } else {
@@ -2000,6 +2173,9 @@ class PlayerViewModel(
         /** A stream that isn't ready by then is treated as dead and the next one is tried. */
         const val START_TIMEOUT_MS = 20_000L
         const val STALL_TIMEOUT_MS = 20_000L
+        const val WATCHDOG_POLL_MS = 1_000L
+        const val HASH_TIMEOUT_MS = 8_000L
+        const val REFRESH_TIMEOUT_MS = 25_000L
 
         /** A torrent the player failed to read before its deadline is loaded again after this. */
         const val TORRENT_RELOAD_MS = 3_000L

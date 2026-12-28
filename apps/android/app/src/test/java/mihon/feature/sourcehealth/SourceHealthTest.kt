@@ -172,4 +172,39 @@ class SourceHealthTest {
             listOf(10L, 20L, 30L, 10L)
         SourceHealthSchedule.series(emptyList<Long>(), 0) { it }.shouldBeNull()
     }
+
+    private fun outcome(hours: Double, operation: SourceOperation, error: SourceErrorKind? = null) =
+        SourceOutcome(hoursAgo(hours), operation, error)
+
+    @Test
+    fun `a failed health check before a working request no longer counts`() {
+        val record = SourceHealthRecord()
+            .appending(outcome(9.0, SourceOperation.HealthCheck, SourceErrorKind.Http(404)))
+            .appending(outcome(1.0, SourceOperation.Browse))
+        status(record) shouldBe SourceHealthStatus.Healthy
+    }
+
+    @Test
+    fun `a failed health check after a working request still counts`() {
+        val record = SourceHealthRecord()
+            .appending(outcome(9.0, SourceOperation.Browse))
+            .appending(outcome(1.0, SourceOperation.HealthCheck, SourceErrorKind.Http(404)))
+        status(record) shouldBe SourceHealthStatus.Degraded
+    }
+
+    @Test
+    fun `a failed real request is never discarded`() {
+        val record = SourceHealthRecord()
+            .appending(outcome(3.0, SourceOperation.Browse))
+            .appending(outcome(2.0, SourceOperation.Details, SourceErrorKind.Http(404)))
+        status(record) shouldBe SourceHealthStatus.Degraded
+    }
+
+    @Test
+    fun `a 404 or 410 says the series is gone`() {
+        SourceHealthLogic.isSeriesGone(HttpException(404)) shouldBe true
+        SourceHealthLogic.isSeriesGone(IOException("x", HttpException(410))) shouldBe true
+        SourceHealthLogic.isSeriesGone(HttpException(500)) shouldBe false
+        SourceHealthLogic.isSeriesGone(IOException("down")) shouldBe false
+    }
 }

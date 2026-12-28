@@ -1,0 +1,567 @@
+{
+  "_comment": "What a stream's text says about it (docs/streaming-reliability.md, \"Stream facts\"). Input: the stream as the add-on sent it (name, title, description, behaviorHints.filename, behaviorHints.videoSize). Output: facts. Every name and URL is invented.",
+  "rows": [
+    {
+      "_case": "cached tag with plus, size and codec in the title",
+      "stream": {
+        "name": "[RD+] Example 4K",
+        "title": "Harbor.Lights.2021.2160p.WEB-DL.DV.HDR10.DDP5.1.Atmos.H.265\n💾 18.4 GB 👤 52",
+        "url": "https://debrid.example.org/a/1.mkv"
+      },
+      "facts": {
+        "debrid": "rd",
+        "cached": true,
+        "sizeBytes": 19756849561,
+        "resolution": "2160p",
+        "hdr": "dv",
+        "codec": "h265",
+        "tenBit": false,
+        "audio": [
+          "eac3",
+          "atmos"
+        ],
+        "languages": []
+      }
+    },
+    {
+      "_case": "lightning marker after the service",
+      "stream": {
+        "name": "TB⚡ Example\n1080p",
+        "title": "Quiet.Valley.S01E02.1080p.WEB.h264\n📦 2.1 GB",
+        "url": "https://debrid.example.org/a/2.mkv"
+      },
+      "facts": {
+        "debrid": "tb",
+        "cached": true,
+        "sizeBytes": 2254857830,
+        "resolution": "1080p",
+        "hdr": "none",
+        "codec": "h264",
+        "tenBit": false,
+        "audio": [],
+        "languages": []
+      }
+    },
+    {
+      "_case": "download tag in brackets",
+      "stream": {
+        "name": "[RD download] Example 1080p",
+        "title": "Quiet.Valley.S01E02.1080p.BluRay.x264.DTS\n💾 6.8 GB",
+        "url": "https://debrid.example.org/a/3"
+      },
+      "facts": {
+        "debrid": "rd",
+        "cached": false,
+        "sizeBytes": 7301444403,
+        "resolution": "1080p",
+        "hdr": "none",
+        "codec": "h264",
+        "tenBit": false,
+        "audio": [
+          "dts"
+        ],
+        "languages": []
+      }
+    },
+    {
+      "_case": "bare service tag without plus is uncached",
+      "stream": {
+        "name": "[TB] Example",
+        "title": "Quiet Valley S01E02 720p HDTV x264 AAC\n1.1 GB",
+        "url": "https://debrid.example.org/a/4"
+      },
+      "facts": {
+        "debrid": "tb",
+        "cached": false,
+        "sizeBytes": 1181116006,
+        "resolution": "720p",
+        "hdr": "none",
+        "codec": "h264",
+        "tenBit": false,
+        "audio": [
+          "aac"
+        ],
+        "languages": []
+      }
+    },
+    {
+      "_case": "bare service code without brackets is uncached",
+      "stream": {
+        "name": "RD Example 720p",
+        "title": "Quiet Valley S01E03 720p WEB x264",
+        "url": "https://debrid.example.org/a/27"
+      },
+      "facts": {
+        "debrid": "rd",
+        "cached": false,
+        "sizeBytes": null,
+        "resolution": "720p",
+        "hdr": "none",
+        "codec": "h264",
+        "tenBit": false,
+        "audio": [],
+        "languages": []
+      }
+    },
+    {
+      "_case": "hourglass marks uncached",
+      "stream": {
+        "name": "Example ⏳ PM",
+        "title": "Paper.Moon.1998.1080p.BluRay.REMUX.AVC.TrueHD.7.1.Atmos\n💾 29.5 GB",
+        "url": "https://debrid.example.org/a/5"
+      },
+      "facts": {
+        "debrid": "pm",
+        "cached": false,
+        "sizeBytes": 31675383808,
+        "resolution": "1080p",
+        "hdr": "none",
+        "codec": "h264",
+        "tenBit": false,
+        "audio": [
+          "truehd",
+          "atmos"
+        ],
+        "languages": []
+      }
+    },
+    {
+      "_case": "download arrow emoji marks uncached",
+      "stream": {
+        "name": "AD ⬇️ Example",
+        "title": "Paper.Moon.1998.2160p.UHD.BluRay.x265.10bit.HDR.DTS-HD.MA",
+        "url": "https://debrid.example.org/a/6"
+      },
+      "facts": {
+        "debrid": "ad",
+        "cached": false,
+        "sizeBytes": null,
+        "resolution": "2160p",
+        "hdr": "hdr10",
+        "codec": "h265",
+        "tenBit": true,
+        "audio": [
+          "dts"
+        ],
+        "languages": []
+      }
+    },
+    {
+      "_case": "Instant word, long service name",
+      "stream": {
+        "name": "Example 1080p",
+        "title": "Harbor Lights 2021 1080p WEB-DL\nInstant · Premiumize · 3.2 GB",
+        "url": "https://debrid.example.org/a/7"
+      },
+      "facts": {
+        "debrid": "pm",
+        "cached": true,
+        "sizeBytes": 3435973836,
+        "resolution": "1080p",
+        "hdr": "none",
+        "codec": "other",
+        "tenBit": false,
+        "audio": [],
+        "languages": []
+      }
+    },
+    {
+      "_case": "Uncached word",
+      "stream": {
+        "name": "Example 4K",
+        "title": "Harbor.Lights.2021.2160p.WEB-DL.HDR10+.DDP5.1.HEVC\nUncached · Real-Debrid",
+        "url": "https://debrid.example.org/a/8"
+      },
+      "facts": {
+        "debrid": "rd",
+        "cached": false,
+        "sizeBytes": null,
+        "resolution": "2160p",
+        "hdr": "hdr10plus",
+        "codec": "h265",
+        "tenBit": false,
+        "audio": [
+          "eac3"
+        ],
+        "languages": []
+      }
+    },
+    {
+      "_case": "not cached spelled out",
+      "stream": {
+        "name": "Example [OC]",
+        "title": "Kaze no Uta - 03 [1080p] not cached",
+        "url": "https://debrid.example.org/a/9"
+      },
+      "facts": {
+        "debrid": "oc",
+        "cached": false,
+        "sizeBytes": null,
+        "resolution": "1080p",
+        "hdr": "none",
+        "codec": "other",
+        "tenBit": false,
+        "audio": [],
+        "languages": []
+      }
+    },
+    {
+      "_case": "cached word, size from videoSize wins over the text",
+      "stream": {
+        "name": "Example DL+",
+        "title": "Kaze no Uta - 04 (BD 1080p HEVC 10-bit FLAC) [Dual Audio]\ncached 1.4 GB",
+        "url": "https://debrid.example.org/a/10",
+        "behaviorHints": {
+          "filename": "[Grp] Kaze no Uta - 04 (BD 1080p HEVC 10-bit FLAC).mkv",
+          "videoSize": 1503238553
+        }
+      },
+      "facts": {
+        "debrid": "dl",
+        "cached": true,
+        "sizeBytes": 1503238553,
+        "resolution": "1080p",
+        "hdr": "none",
+        "codec": "h265",
+        "tenBit": true,
+        "audio": [],
+        "languages": [
+          "mul"
+        ]
+      }
+    },
+    {
+      "_case": "lightning only: a debrid stream of an unknown service",
+      "stream": {
+        "name": "⚡ Example",
+        "title": "North.Shore.S02E05.720p.WEB-DL.AAC2.0.H.264\n🇬🇧 🇯🇵",
+        "url": "https://debrid.example.org/a/11"
+      },
+      "facts": {
+        "debrid": "unknown",
+        "cached": true,
+        "sizeBytes": null,
+        "resolution": "720p",
+        "hdr": "none",
+        "codec": "h264",
+        "tenBit": false,
+        "audio": [
+          "aac"
+        ],
+        "languages": [
+          "en",
+          "ja"
+        ]
+      }
+    },
+    {
+      "_case": "plain web stream: no debrid, cached unknown",
+      "stream": {
+        "name": "Example Web",
+        "title": "North Shore S02E05 1080p",
+        "url": "https://cdn.example.org/v/12.m3u8"
+      },
+      "facts": {
+        "debrid": "none",
+        "cached": "unknown",
+        "sizeBytes": null,
+        "resolution": "1080p",
+        "hdr": "none",
+        "codec": "other",
+        "tenBit": false,
+        "audio": [],
+        "languages": []
+      }
+    },
+    {
+      "_case": "web stream with Hi10p and Japanese audio",
+      "stream": {
+        "name": "Example",
+        "title": "Hoshi - 12 [Hi10p 720p] Japanese",
+        "url": "https://cdn.example.org/v/13.mkv"
+      },
+      "facts": {
+        "debrid": "none",
+        "cached": "unknown",
+        "sizeBytes": null,
+        "resolution": "720p",
+        "hdr": "none",
+        "codec": "other",
+        "tenBit": true,
+        "audio": [],
+        "languages": [
+          "ja"
+        ]
+      }
+    },
+    {
+      "_case": "WEB-DL is not a debrid tag, AV1 codec",
+      "stream": {
+        "name": "Example 1080p",
+        "title": "Long.Road.2023.1080p.WEB-DL.AV1.Opus\n850 MB",
+        "url": "https://cdn.example.org/v/14.mp4"
+      },
+      "facts": {
+        "debrid": "none",
+        "cached": "unknown",
+        "sizeBytes": 891289600,
+        "resolution": "1080p",
+        "hdr": "none",
+        "codec": "av1",
+        "tenBit": false,
+        "audio": [],
+        "languages": []
+      }
+    },
+    {
+      "_case": "size in MiB with a comma decimal",
+      "stream": {
+        "name": "Example",
+        "title": "Long Road 2023 720p\n734,5 MiB",
+        "url": "https://cdn.example.org/v/15.mp4"
+      },
+      "facts": {
+        "debrid": "none",
+        "cached": "unknown",
+        "sizeBytes": 770179072,
+        "resolution": "720p",
+        "hdr": "none",
+        "codec": "other",
+        "tenBit": false,
+        "audio": [],
+        "languages": []
+      }
+    },
+    {
+      "_case": "size in TB, 4K remux, Dolby Vision spelled out",
+      "stream": {
+        "name": "[PM+] Example",
+        "title": "Long.Road.2023.2160p.BluRay.REMUX.Dolby.Vision.TrueHD\n1.2 TB",
+        "url": "https://debrid.example.org/a/16"
+      },
+      "facts": {
+        "debrid": "pm",
+        "cached": true,
+        "sizeBytes": 1319413953331,
+        "resolution": "2160p",
+        "hdr": "dv",
+        "codec": "other",
+        "tenBit": false,
+        "audio": [
+          "truehd"
+        ],
+        "languages": []
+      }
+    },
+    {
+      "_case": "languages from words and flags",
+      "stream": {
+        "name": "[TB+] Example",
+        "title": "Fields.of.Gold.2019.MULTi.1080p.BluRay.x264\nITA ENG · 🇫🇷 🇪🇸",
+        "url": "https://debrid.example.org/a/17"
+      },
+      "facts": {
+        "debrid": "tb",
+        "cached": true,
+        "sizeBytes": null,
+        "resolution": "1080p",
+        "hdr": "none",
+        "codec": "h264",
+        "tenBit": false,
+        "audio": [],
+        "languages": [
+          "en",
+          "fr",
+          "es",
+          "it",
+          "mul"
+        ]
+      }
+    },
+    {
+      "_case": "UHD word means 2160p, DD+ audio",
+      "stream": {
+        "name": "Example UHD",
+        "title": "Fields of Gold 2019 UHD DD+ 5.1 x265",
+        "url": "https://cdn.example.org/v/18.mkv"
+      },
+      "facts": {
+        "debrid": "none",
+        "cached": "unknown",
+        "sizeBytes": null,
+        "resolution": "2160p",
+        "hdr": "none",
+        "codec": "h265",
+        "tenBit": false,
+        "audio": [
+          "eac3"
+        ],
+        "languages": []
+      }
+    },
+    {
+      "_case": "AC3 from DD5.1 and AAC",
+      "stream": {
+        "name": "Example",
+        "title": "Old.House.1987.576p.DVDRip.DD5.1.AAC.XviD",
+        "url": "https://cdn.example.org/v/19.avi"
+      },
+      "facts": {
+        "debrid": "none",
+        "cached": "unknown",
+        "sizeBytes": null,
+        "resolution": "576p",
+        "hdr": "none",
+        "codec": "other",
+        "tenBit": false,
+        "audio": [
+          "aac",
+          "ac3"
+        ],
+        "languages": []
+      }
+    },
+    {
+      "_case": "description carries the release line",
+      "stream": {
+        "name": "[ED+]",
+        "description": "Old.House.1987.1080p.BluRay.EAC3.x264 · 9.9 GB · German",
+        "url": "https://debrid.example.org/a/20"
+      },
+      "facts": {
+        "debrid": "ed",
+        "cached": true,
+        "sizeBytes": 10630044057,
+        "resolution": "1080p",
+        "hdr": "none",
+        "codec": "h264",
+        "tenBit": false,
+        "audio": [
+          "eac3"
+        ],
+        "languages": [
+          "de"
+        ]
+      }
+    },
+    {
+      "_case": "a download word outside the name does not make a cached stream uncached",
+      "stream": {
+        "name": "[RD+] Example",
+        "title": "Old House 1987 480p",
+        "description": "Download speed may vary",
+        "url": "https://debrid.example.org/a/21"
+      },
+      "facts": {
+        "debrid": "rd",
+        "cached": true,
+        "sizeBytes": null,
+        "resolution": "480p",
+        "hdr": "none",
+        "codec": "other",
+        "tenBit": false,
+        "audio": [],
+        "languages": []
+      }
+    },
+    {
+      "_case": "filename only",
+      "stream": {
+        "name": "Example",
+        "url": "https://cdn.example.org/v/22",
+        "behaviorHints": {
+          "filename": "Bright.Lake.S03E01.1440p.WEB.HDR.H.265-GRP.mkv"
+        }
+      },
+      "facts": {
+        "debrid": "none",
+        "cached": "unknown",
+        "sizeBytes": null,
+        "resolution": "1440p",
+        "hdr": "hdr10",
+        "codec": "h265",
+        "tenBit": false,
+        "audio": [],
+        "languages": []
+      }
+    },
+    {
+      "_case": "no facts at all",
+      "stream": {
+        "url": "https://cdn.example.org/v/23.mp4"
+      },
+      "facts": {
+        "debrid": "none",
+        "cached": "unknown",
+        "sizeBytes": null,
+        "resolution": null,
+        "hdr": "none",
+        "codec": "other",
+        "tenBit": false,
+        "audio": [],
+        "languages": []
+      }
+    },
+    {
+      "_case": "lightning with variation selector and plus tag",
+      "stream": {
+        "name": "[AD+] ⚡️ Example 720p",
+        "title": "Bright Lake S03E01 720p 🇰🇷 Korean",
+        "url": "https://debrid.example.org/a/24"
+      },
+      "facts": {
+        "debrid": "ad",
+        "cached": true,
+        "sizeBytes": null,
+        "resolution": "720p",
+        "hdr": "none",
+        "codec": "other",
+        "tenBit": false,
+        "audio": [],
+        "languages": [
+          "ko"
+        ]
+      }
+    },
+    {
+      "_case": "dual audio and 10 bit spelled with a space",
+      "stream": {
+        "name": "Example",
+        "title": "Wind Rider 2004 1080p Dual Audio 10 bit HEVC\n4.4GB",
+        "url": "https://cdn.example.org/v/25.mkv"
+      },
+      "facts": {
+        "debrid": "none",
+        "cached": "unknown",
+        "sizeBytes": 4724464025,
+        "resolution": "1080p",
+        "hdr": "none",
+        "codec": "h265",
+        "tenBit": true,
+        "audio": [],
+        "languages": [
+          "mul"
+        ]
+      }
+    },
+    {
+      "_case": "hourglass wins over a plus tag",
+      "stream": {
+        "name": "[RD+] ⏳ Example",
+        "title": "Wind Rider 2004 2160p",
+        "url": "https://debrid.example.org/a/26"
+      },
+      "facts": {
+        "debrid": "rd",
+        "cached": false,
+        "sizeBytes": null,
+        "resolution": "2160p",
+        "hdr": "none",
+        "codec": "other",
+        "tenBit": false,
+        "audio": [],
+        "languages": []
+      }
+    }
+  ]
+}

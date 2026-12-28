@@ -302,3 +302,63 @@ async fn failures_are_errors_without_the_url() {
     assert!(!err.to_string().contains("synthetic"));
     assert!(!format!("{client:?}").contains("synthetic"));
 }
+
+#[test]
+fn file_picks_by_rule() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../../contracts/fixtures/torbox/pick.json");
+    let fixture: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let cases = fixture["cases"].as_array().unwrap();
+    assert!(!cases.is_empty());
+    for case in cases {
+        let files: Vec<api::TbFile> = fixture["torrents"][s(case, "torrent")]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| api::TbFile {
+                id: f["id"].as_u64().unwrap(),
+                name: s(f, "name").to_string(),
+                size: f["size"].as_u64().unwrap(),
+            })
+            .collect();
+        let episode = case["episode"]
+            .as_array()
+            .map(|a| (a[0].as_u64().unwrap() as u32, a[1].as_u64().unwrap() as u32));
+        assert_eq!(
+            pick_file(&files, case["fileIdx"].as_i64(), case["filename"].as_str(), episode),
+            case["fileId"].as_u64(),
+            "{}",
+            case["_case"]
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_resolved_link_is_kept_by_hash_and_file_and_asked_once_at_a_time() {
+    let e = expected();
+    let stub = Arc::new(Stub {
+        list: "mylist.json",
+        ..Default::default()
+    });
+    let client = TorBoxClient::new(stub.clone(), s(&e, "apiKey"));
+    let hash = "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678";
+    // Two asks at once for one file share one requestdl; a later ask reads the kept link.
+    let (a, b) = tokio::join!(
+        client.link(hash, None, None, Some((1, 2))),
+        client.link(hash, None, None, Some((1, 2)))
+    );
+    assert_eq!(a.unwrap(), b.unwrap());
+    client.link(hash, None, None, Some((1, 2))).await.unwrap();
+    let count = |stub: &Stub| {
+        stub.sent
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|r| r.url.contains("/requestdl"))
+            .count()
+    };
+    assert_eq!(count(&stub), 1);
+    // Forgotten (the player said it failed): fetched again.
+    client.forget_links();
+    client.link(hash, None, None, Some((1, 2))).await.unwrap();
+    assert_eq!(count(&stub), 2);
+}

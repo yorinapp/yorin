@@ -12,6 +12,9 @@ struct StreamProviderJob: Identifiable {
     /// How long this provider may take; nil = the lookup's own (`StreamLookup.providerTimeout`). A slow CloudStream
     /// extension served by the Yorin engine gets `StreamLookup.engineTimeout`.
     var timeout: Duration?
+    /// Work before the provider's timer starts and that doesn't count against it (the anime id lookup has its own
+    /// budget).
+    var warmup: (@MainActor () async -> Void)?
     let run: @MainActor () async throws -> StremioStreamResult
 
     init(
@@ -19,8 +22,10 @@ struct StreamProviderJob: Identifiable {
         name: String,
         isPlugin: Bool = false,
         timeout: Duration? = nil,
+        warmup: (@MainActor () async -> Void)? = nil,
         run: @escaping @MainActor () async throws -> StremioStreamResult
     ) {
+        self.warmup = warmup
         self.id = id
         self.name = name
         self.isPlugin = isPlugin
@@ -36,7 +41,7 @@ struct StreamProviderSkipped: Error {
 }
 
 /// Where to watch without waiting for everyone: every provider is asked at once, each answer is shown the moment it
-/// comes, a provider that takes longer than its timeout (10 s, 60 s for the Yorin engine's add-ons) is "Timed out"
+/// comes, a provider that takes longer than its timeout (25 s, 30 s for plugins, 60 s for the Yorin engine's add-ons) is "Timed out"
 /// (Retry asks it again), and each provider's answer
 /// is remembered for a few minutes so the list opens at once the next time.
 @MainActor
@@ -56,10 +61,10 @@ final class StreamLookup {
     }
 
     /// How long one provider may take.
-    static let providerTimeout: Duration = .seconds(10)
+    static let providerTimeout: Duration = StreamTimeouts.addon
     /// How long a provider served by the Yorin engine may take: an all-in-one CloudStream extension checks dozens of
     /// sites and takes about a minute.
-    static let engineTimeout: Duration = .seconds(60)
+    static let engineTimeout: Duration = StreamTimeouts.engineAddon
     /// How long an answer is remembered.
     static let answerTTL: TimeInterval = 5 * 60
 
@@ -210,7 +215,11 @@ final class StreamLookup {
         guard let job = jobs[id] else { return }
         let generation = (generations[id] ?? 0) + 1
         generations[id] = generation
+        // Warm-up (the anime id lookup) runs first and isn't counted: the provider's timer starts after it.
+        let warmed = Task<Void, Never> { @MainActor in await job.warmup?() }
         let work = Task { @MainActor [weak self] in
+            await warmed.value
+            guard !Task.isCancelled else { return }
             let state: State
             do {
                 state = try await .answered(job.run())
@@ -226,12 +235,13 @@ final class StreamLookup {
         }
         let timeout = job.timeout ?? timeout
         let deadline = Task { @MainActor [weak self] in
+            await warmed.value
             try? await Task.sleep(for: timeout)
             guard !Task.isCancelled else { return }
             work.cancel()
             self?.finish(id, generation, .timedOut)
         }
-        tasks[id] = [work, deadline]
+        tasks[id] = [work, deadline, warmed]
     }
 
     private func finish(_ id: String, _ generation: Int, _ state: State) {

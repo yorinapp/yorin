@@ -2403,6 +2403,12 @@ pub struct StreamOption {
     pub audio_match: String,
     /// Its place in the order Play tries streams (0 is what Play picks).
     pub rank: u32,
+    /// The torrent behind it (P2P, TorBox, a debrid add-on's torrent): failover skips a second stream with the same
+    /// file from the same provider, it fails the same way.
+    pub info_hash: Option<String>,
+    pub file_idx: Option<u32>,
+    /// A debrid stream the service doesn't hold yet: listed, never autoplayed or failed over to.
+    pub uncached_debrid: bool,
 }
 
 /// The parsed release text ([`ReleaseInfo`]) as the stream list shows it.
@@ -2572,6 +2578,9 @@ fn option_of(id: &str, r: &Resolved, prefs: &AudioPrefs, rank: usize, blocked: O
         rank: rank as u32,
         p2p: r.is_p2p(),
         blocked: blocked.filter(|_| r.is_p2p()).map(str::to_string),
+        info_hash: r.torrent().map(|t| t.info_hash.clone()),
+        file_idx: r.torrent().and_then(|t| t.file_idx.and_then(|i| u32::try_from(i).ok())),
+        uncached_debrid: r.is_uncached_debrid(),
     }
 }
 
@@ -2589,7 +2598,11 @@ fn release_info(raw: Option<&str>, filename: Option<&str>, audio_lang: Option<&s
 }
 
 /// How long one provider may take: then its row says "Timed out", with Retry (`docs/LIVE_STREAMS.md`).
-pub const PROVIDER_TIMEOUT: Duration = Duration::from_secs(10);
+pub const PROVIDER_TIMEOUT: Duration = Duration::from_secs(25);
+/// Extension sources and plugins (JavaScript) get a little longer: they fetch a page or two before the video.
+pub const JS_PROVIDER_TIMEOUT: Duration = Duration::from_secs(30);
+/// The anime id lookup (AniList, Kitsu, ani.zip) has its own budget before any provider's timer starts.
+const ANIME_ID_TIMEOUT: Duration = Duration::from_secs(8);
 /// How long one add-on lane may take: an add-on served by the Yorin engine (a CloudStream extension, which can check
 /// dozens of sites) gets `yorin_stremio::client::ENGINE_STREAM_TIMEOUT`, any other [`PROVIDER_TIMEOUT`]. Play still
 /// starts [`PLAY_GRACE`] after the first playable stream, so it never waits for a slow lane.
@@ -2748,7 +2761,8 @@ impl Lookup<'_> {
     where
         F: std::future::Future<Output = Result<Part, String>>,
     {
-        self.ask_within(key, name, icon, order, PROVIDER_TIMEOUT, answer).await
+        self.ask_within(key, name, icon, order, JS_PROVIDER_TIMEOUT, answer)
+            .await
     }
 
     /// [`Self::ask`] under `timeout` (the Yorin engine's add-ons get longer).
@@ -3148,7 +3162,11 @@ async fn ask_providers(l: &Lookup<'_>) {
     // Anime ids (Kitsu, MAL, IMDb, TMDB) for add-ons and plugins, looked up once.
     let anime_ids = async {
         if l.is_anime {
-            lookup_anime_ids(state, &l.external, &l.m).await
+            // Its own 8 s, before any provider's timer starts; without ids the anime lanes say so.
+            tokio::time::timeout(ANIME_ID_TIMEOUT, lookup_anime_ids(state, &l.external, &l.m))
+                .await
+                .ok()
+                .flatten()
         } else {
             None
         }
@@ -3285,6 +3303,8 @@ async fn ask_providers(l: &Lookup<'_>) {
     // anime ids, each with its own id (`docs/stremio-anime.md`).
     let addon_answers = async {
         let addons = state.addons();
+        // Anime: every ref of the entry; an add-on that has nothing for the ref it was asked with gets the next one.
+        let mut anime_refs: Vec<Ref> = vec![];
         let targets: Vec<(AddonRef, Ref)> = match &l.stremio_video {
             Some((kind, id)) => {
                 // An anime switched to a CloudStream extension ("Watching from") asks that extension first, whatever
@@ -3346,6 +3366,7 @@ async fn ask_providers(l: &Lookup<'_>) {
                 }
                 match anime_ids.clone().await {
                     Some(ids) => {
+                        anime_refs = anime_refs_for(&ids, l.e.number);
                         let targets = anime_targets(&addons, &ids, l.e.number);
                         if targets.is_empty() {
                             let _ = l.tx.send(Msg::Answered {
@@ -3383,6 +3404,7 @@ async fn ask_providers(l: &Lookup<'_>) {
             }
             None => vec![],
         };
+        let anime_refs = &anime_refs;
         futures_util::future::join_all(targets.into_iter().enumerate().map(|(i, target)| async move {
             let key = addon_key(&target.0.manifest_url);
             let pid = format!("addon:{key}");
@@ -3392,7 +3414,7 @@ async fn ask_providers(l: &Lookup<'_>) {
             let timeout = provider_timeout(managed);
             let order = lane_order(l, &pid, (3, i + 1));
             l.ask_within(pid.clone(), name.clone(), icon.clone(), order, timeout, async {
-                let result = retry_while_starting(
+                let mut result = retry_while_starting(
                     || managed && crate::yorin_server::engine_starting(),
                     ENGINE_RETRY,
                     || async {
@@ -3409,6 +3431,25 @@ async fn ask_providers(l: &Lookup<'_>) {
                     },
                 )
                 .await?;
+                // Nothing for this ref: the next one of the entry that this add-on answers.
+                if result.playable.is_empty() && result.torrents.is_empty() {
+                    for r in anime_refs.iter().filter(|r| {
+                        (r.kind != target.1.kind || r.id != target.1.id)
+                            && target.0.manifest.answers("stream", &r.kind, Some(&r.id))
+                    }) {
+                        let next = state
+                            .stremio
+                            .streams_for_within(vec![(target.0.clone(), r.clone())], timeout)
+                            .await
+                            .into_iter()
+                            .next()
+                            .and_then(|o| o.value);
+                        if let Some(found) = next.filter(|f| !f.playable.is_empty() || !f.torrents.is_empty()) {
+                            result = found;
+                            break;
+                        }
+                    }
+                }
                 Ok(addon_part(l, &key, &pid, &name, icon, &result).await)
             })
             .await
@@ -3822,7 +3863,7 @@ fn cinemeta_search_imdb(body: &Value, titles: &[String], year: i64) -> Option<St
 
 /// The add-ons to ask for an anime episode and the id each takes: every usable add-on that answers one of the
 /// entry's refs (`docs/stremio-anime.md`).
-fn anime_targets(addons_: &[AddonRef], ids: &anime::AnimeIds, number: f64) -> Vec<(AddonRef, Ref)> {
+fn anime_refs_for(ids: &anime::AnimeIds, number: f64) -> Vec<Ref> {
     // Sources that number episodes absolutely get the entry's own number from ani.zip.
     let n = number.max(1.0) as i64;
     let entry = ids
@@ -3830,7 +3871,11 @@ fn anime_targets(addons_: &[AddonRef], ids: &anime::AnimeIds, number: f64) -> Ve
         .as_ref()
         .and_then(|m| m.resolve_source_number(n))
         .unwrap_or(n);
-    let refs = ids.refs(entry);
+    ids.refs(entry)
+}
+
+fn anime_targets(addons_: &[AddonRef], ids: &anime::AnimeIds, number: f64) -> Vec<(AddonRef, Ref)> {
+    let refs = anime_refs_for(ids, number);
     anime::requests(addons_, &refs, |a| anime::support(&a.manifest) != anime::Support::None)
         .into_iter()
         .map(|(a, r)| (a.clone(), r.clone()))
@@ -4117,6 +4162,93 @@ pub async fn media_play_intro(state: St<'_>, episode_id: u32) -> Result<PlayIntr
     })
 }
 
+#[cfg(test)]
+mod filename_hint_tests {
+    use super::filename_from_url;
+
+    #[test]
+    fn a_stream_url_names_its_video_file() {
+        assert_eq!(
+            filename_from_url("https://cdn.example.org/v/Show%20S01E02.1080p.mkv?sig=abc").as_deref(),
+            Some("Show S01E02.1080p.mkv")
+        );
+        assert_eq!(filename_from_url("https://cdn.example.org/v/master.m3u8"), None);
+        assert_eq!(filename_from_url("https://cdn.example.org/stream"), None);
+    }
+}
+
+/// The video file name a stream URL ends in (`…/Show.S01E02.1080p.mkv?sig=…`), when it has a video extension.
+fn filename_from_url(url: &str) -> Option<String> {
+    let parsed = url::Url::parse(url).ok()?;
+    let name = parsed.path_segments()?.next_back()?;
+    // `%20` and friends: the form decoder also reads `+`, which a path never means as a space.
+    let name = url::form_urlencoded::parse(name.replace('+', "%2B").as_bytes())
+        .next()
+        .map(|(k, _)| k.into_owned())?;
+    yorin_torrent::select::is_video(&name).then_some(name)
+}
+
+/// "Refresh the link": asks the add-on that served `stream_id` again, with its remembered answer dropped, and returns
+/// the id of the same stream in the fresh answer (same torrent file, else same label and quality). `None` when the
+/// add-on no longer has it. A signed link that expired (403/410) plays again from the new id.
+#[tauri::command]
+#[specta::specta]
+pub async fn media_refresh_stream(
+    state: St<'_>,
+    torrents: State<'_, Arc<TorrentService>>,
+    episode_id: u32,
+    stream_id: String,
+    category: Option<String>,
+    audio: Option<AudioPreference>,
+) -> Result<Option<String>, AppError> {
+    let episode_id = episode_id as i64;
+    let old = state
+        .resolved
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&stream_id)
+        .cloned();
+    let Some(old) = old else { return Ok(None) };
+    // A TorBox link in the 15-minute cache is the one that failed.
+    if let Some(client) = state.torbox() {
+        client.forget_links();
+    }
+    let suffix = format!("|{}", old.provider_id);
+    let prefix = format!("{episode_id}|");
+    answers()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|k, _| !(k.starts_with(&prefix) && k.ends_with(&suffix)));
+    let provider = old.provider_id.clone();
+    let (resolved, _, _) = lookup_streams(&state, episode_id, category, audio, Some(&torrents), |list| {
+        // Enough once that provider has answered (the others' answers are remembered, they need no wait).
+        if list.providers.iter().any(|p| p.id == provider) && list.pending.iter().all(|p| p.id != provider) {
+            Next::StopBy(Instant::now())
+        } else {
+            Next::Continue
+        }
+    })
+    .await?;
+    Ok(same_stream(&old, &resolved))
+}
+
+/// The stream in `fresh` that is `old` again: its torrent file, else its label and quality (same provider).
+fn same_stream(old: &Resolved, fresh: &[(String, Resolved)]) -> Option<String> {
+    let of_provider = || fresh.iter().filter(|(_, r)| r.provider_id == old.provider_id);
+    if let Some(t) = old.torrent() {
+        let hit = of_provider().find(|(_, r)| {
+            r.torrent()
+                .is_some_and(|n| n.info_hash.eq_ignore_ascii_case(&t.info_hash) && n.file_idx == t.file_idx)
+        });
+        if let Some((id, _)) = hit {
+            return Some(id.clone());
+        }
+    }
+    of_provider()
+        .find(|(_, r)| r.stream.label == old.stream.label && r.stream.quality == old.stream.quality)
+        .map(|(id, _)| id.clone())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn media_play(
@@ -4188,7 +4320,7 @@ pub async fn media_play(
             audio.clone(),
             Some(&torrents),
             |list| {
-                if stream_id.is_none() && list.streams.iter().any(|s| !s.p2p || can_start) {
+                if stream_id.is_none() && list.streams.iter().any(|s| !s.uncached_debrid && (!s.p2p || can_start)) {
                     Next::StopBy(Instant::now() + PLAY_GRACE)
                 } else {
                     Next::Continue
@@ -4220,7 +4352,11 @@ pub async fn media_play(
     let ordered = play_order(known.clone(), &pref, category.as_deref(), quality, &prefs, &q);
     let chosen = match &stream_id {
         Some(id) => ordered.iter().find(|(k, _)| k == id).cloned(),
-        None => ordered.iter().find(|(_, r)| !r.is_p2p() || blocked.is_none()).cloned(),
+        // Uncached debrid is listed, never autoplayed (`docs/streaming-reliability.md`, "Ranking").
+        None => ordered
+            .iter()
+            .find(|(_, r)| !r.is_uncached_debrid() && (!r.is_p2p() || blocked.is_none()))
+            .cloned(),
     }
     .ok_or_else(|| match blocked {
         Some(why) if known.iter().any(|(_, r)| r.is_p2p()) => {
@@ -4317,7 +4453,14 @@ pub async fn media_play(
                 .or_else(|| shares::origin_of_source(&state, m.source_id))
             {
                 Some(origin) => proxy.register_trusted(headers, &origin),
-                None => proxy.register(headers),
+                None => proxy.register_with_response(
+                    headers,
+                    r.stream
+                        .response_headers
+                        .iter()
+                        .map(|(k, v)| (k.clone(), v.clone()))
+                        .collect(),
+                ),
             };
             let url = proxy.url_for(&token, &r.stream.url, None);
             let subs = subtitle_options(proxy, &token, &r.stream.subtitles, "s");
@@ -4339,9 +4482,15 @@ pub async fn media_play(
     // Stremio titles: subtitle add-ons are asked up front (OpenSubtitles v3 by default).
     if m.source_id == slib::SOURCE_ID && local.is_none() {
         if let Some((kind, id)) = &video {
+            // The add-on gave no file name: the stream URL's last segment names it for the subtitle add-ons.
+            let mut hints = r.hints.clone().unwrap_or_default();
+            if hints.filename.is_none() {
+                hints.filename = filename_from_url(&r.stream.url);
+            }
+            let hints = (!hints.is_empty()).then_some(hints);
             let (refs, _) = state
                 .stremio
-                .subtitles_from(&state.addons(), kind, id, r.hints.as_ref())
+                .subtitles_from(&state.addons(), kind, id, hints.as_ref())
                 .await;
             subtitles.extend(subtitle_options(proxy, &token, &refs, "o"));
         }
@@ -4409,6 +4558,12 @@ pub async fn media_play(
         .filter(|(k, _)| *k != chosen_id)
         .map(|(k, x)| option_of(k, x, &prefs, rank_of(k), blocked))
         .collect();
+    // A stream that names no User-Agent gets a browser's (some hosts refuse "Yorin"); loopback and files don't care.
+    let user_agent = header_value(&r.stream.headers, "user-agent").or_else(|| {
+        mpv_url
+            .starts_with("http")
+            .then(|| yorin_net::default_user_agent().to_string())
+    });
     Ok(PlaybackSession {
         session_id,
         media_id: m.id as u32,
@@ -4419,7 +4574,7 @@ pub async fn media_play(
         stream: option_of(&chosen_id, &r, &prefs, rank_of(&chosen_id), None),
         mpv: MpvTarget {
             url: mpv_url,
-            user_agent: header_value(&r.stream.headers, "user-agent"),
+            user_agent,
             referrer: header_value(&r.stream.headers, "referer"),
             headers: r
                 .stream

@@ -234,21 +234,90 @@ object TorBoxApi {
     }
 
     /**
-     * The TorBox file id to play: the add-on's file name, else its `fileIdx` (TorBox numbers files in the torrent's
-     * order), else the episode in a season pack, else the largest video; null when the torrent has no video.
+     * The absolute episode in an anime-style name ("Show - 02 [1080p].mkv", "Show S2 - 03v2.mkv"): " - ", 1–4 digits,
+     * an optional `v<digit>`, then the end or a character that is not a letter or digit.
+     */
+    fun animeEpisodeOf(path: String): Int? {
+        val name = baseName(path).lowercase()
+        fun digit(i: Int) = i < name.length && name[i] in '0'..'9'
+        fun alnum(i: Int) = i < name.length && (name[i] in '0'..'9' || name[i] in 'a'..'z')
+        var i = 0
+        while (i + 3 <= name.length) {
+            if (!name.startsWith(" - ", i)) {
+                i++
+                continue
+            }
+            val start = i + 3
+            var end = start
+            while (digit(end)) end++
+            if (end - start in 1..4) {
+                var after = end
+                if (after < name.length && name[after] == 'v' && digit(after + 1)) after += 2
+                if (after == name.length || !alnum(after)) return name.substring(start, end).toInt()
+            }
+            i++
+        }
+        return null
+    }
+
+    /** The season a path names outside an episode tag: a token `s2` / `s02`, or `season 2`, anywhere in the path. */
+    fun seasonMarkerOf(path: String): Int? {
+        val tokens = path.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+        fun digits(t: String) = t.length in 1..2 && t.all { it in '0'..'9' }
+        for ((i, token) in tokens.withIndex()) {
+            if (token.startsWith("s") && digits(token.drop(1))) return token.drop(1).toInt()
+            if (token == "season" && tokens.getOrNull(i + 1)?.let(::digits) == true) return tokens[i + 1].toInt()
+        }
+        return null
+    }
+
+    /**
+     * Whether a file is that episode: its `S01E02` / `1x02` tag, else an anime-style number whose season marker (when
+     * the path has one) agrees.
+     */
+    fun isEpisode(path: String, season: Int, number: Int): Boolean {
+        episodeOf(path)?.let { return it == season to number }
+        if (animeEpisodeOf(path) != number) return false
+        return seasonMarkerOf(path)?.let { it == season } ?: true
+    }
+
+    /**
+     * The TorBox file id to play (`docs/streaming-reliability.md`, "TorBox file pick"): by the add-on's file name
+     * (exact path, path ignoring case, name, name with `&` as `and`, name without extension), else the episode
+     * (largest match). A file name or episode that matches nothing gives null, so the caller fails over. Else
+     * `fileIdx` when it names a video (TorBox numbers files in the torrent's order), else the largest video; null
+     * when there is none.
      */
     fun pickFile(files: List<TorBoxFile>, fileIdx: Int?, filename: String?, episode: Pair<Int, Int>?): Long? {
         val videos = files.filter { isVideo(it.name) }
-        filename?.trim()?.takeIf { it.isNotEmpty() }?.let { raw ->
-            val name = raw.substringAfterLast('/').substringAfterLast('\\')
-            videos.firstOrNull { it.shortName.equals(name, ignoreCase = true) }?.let { return it.id }
+        val hint = filename?.trim().orEmpty()
+        if (hint.isNotEmpty()) {
+            val hintName = baseName(hint).lowercase()
+            val hintStem = stem(hint).lowercase()
+            val rules: List<(TorBoxFile) -> Boolean> = listOf(
+                { it.name == hint },
+                { it.name.equals(hint, ignoreCase = true) },
+                { baseName(it.name).lowercase() == hintName },
+                { baseName(it.name).lowercase().replace("&", "and") == hintName.replace("&", "and") },
+                { stem(it.name).lowercase().let { s -> s == hintName || s == hintStem } },
+            )
+            for (rule in rules) videos.firstOrNull(rule)?.let { return it.id }
         }
-        fileIdx?.takeIf { it >= 0 }?.let { idx -> videos.firstOrNull { it.id == idx.toLong() }?.let { return it.id } }
         // Largest; ties keep the first.
         fun largest(list: List<TorBoxFile>) = list.fold(null as TorBoxFile?) { best, f ->
             if (best != null && best.size >= f.size) best else f
         }?.id
-        episode?.let { ep -> largest(videos.filter { episodeOf(it.name) == ep })?.let { return it } }
+        episode?.let { (season, number) ->
+            largest(videos.filter { isEpisode(it.name, season, number) })?.let { return it }
+        }
+        if (hint.isNotEmpty() || episode != null) return null
+        fileIdx?.takeIf { it >= 0 }?.let { idx -> videos.firstOrNull { it.id == idx.toLong() }?.let { return it.id } }
         return largest(videos)
+    }
+
+    private fun baseName(path: String) = path.substringAfterLast('/').substringAfterLast('\\')
+
+    private fun stem(path: String) = baseName(path).let { name ->
+        if ('.' in name) name.substringBeforeLast('.') else name
     }
 }

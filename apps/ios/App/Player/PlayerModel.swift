@@ -76,8 +76,9 @@ final class PlayerModel {
     /// The stream label each title last played on.
     @ObservationIgnored var streamMemory = StreamMemory.shared
     /// Maps a stream URL with headers to the loopback proxy; nil loads directly with the asset header option.
-    @ObservationIgnored var proxyURL: (@Sendable (URL, [String: String]) async throws -> URL)? = { url, headers in
-        try await LoopbackProxy.shared.url(for: url, headers: headers)
+    @ObservationIgnored var proxyURL: (@Sendable (URL, [String: String], [String: String]) async throws -> URL)? = {
+        url, headers, response in
+        try await LoopbackProxy.shared.url(for: url, headers: headers, responseHeaders: response)
     }
 
     /// Fetches subtitles and playlists with the stream's headers.
@@ -87,9 +88,11 @@ final class PlayerModel {
     }
 
     /// Every subtitle add-on (OpenSubtitles v3 built in) by IMDb id, season and episode.
-    @ObservationIgnored var onlineSubtitleSearch: @Sendable (String, Int?, Int?) async -> [SubtitleRef] = {
-        await StremioHub.playerSubtitles(imdb: $0, season: $1, episode: $2)
-    }
+    /// `hints` describe the file being played (name, size, OpenSubtitles hash) for add-ons that match by file.
+    @ObservationIgnored var onlineSubtitleSearch: @Sendable (String, Int?, Int?, StremioFileHints?) async
+        -> [SubtitleRef] = {
+            await StremioHub.playerSubtitles(imdb: $0, season: $1, episode: $2, hints: $3)
+        }
 
     /// Whether the connection is cellular or otherwise expensive (Low Data Mode, a hotspot).
     @ObservationIgnored var isCellular: @MainActor () -> Bool = { NetworkPath.shared.isExpensive }
@@ -121,6 +124,8 @@ final class PlayerModel {
     /// Something played in this player, any episode: the held source ("Watching from") only gives up for the
     /// episode Play started; later episodes use the normal in-player dead end.
     var anyPlayed = false
+    /// Local or torrent files already tried on the other engine (once each).
+    var localEngineSwitched: Set<String> = []
     var streamStarted = false
     /// The player asks its view to close (the locked source couldn't play, `sourceLockFailed`).
     var closeRequested = false
@@ -217,6 +222,21 @@ final class PlayerModel {
     /// Starts a listed offer (a P2P torrent or a TorBox stream); tests replace it.
     @ObservationIgnored var startOffer: @MainActor (String) async throws -> MediaStream = StreamOffers.start(offer:)
 
+    /// What the active stream has used up of retries, an engine switch, a link refresh and stall handling.
+    @ObservationIgnored var recovery = PlaybackRecovery()
+    /// How long before the same stream opens again after a transient failure (`PlaybackPolicy.retryDelayMs`).
+    @ObservationIgnored var retryDelayMs = PlaybackPolicy.retryDelayMs
+    /// Streams already retried with the platform's User-Agent after a 403 or 428.
+    @ObservationIgnored var plainAgentRetried: Set<String> = []
+    /// A retry waiting out its delay.
+    @ObservationIgnored var recoveryTask: Task<Void, Never>?
+    /// The subtitle to show again once a reopened stream is ready (the engine forgot it).
+    @ObservationIgnored var reselectSubtitle: SubtitleRef?
+    /// Start watchdog: when the stream began opening, and when the engine's buffer last grew.
+    @ObservationIgnored var startedOpeningAt = Date()
+    @ObservationIgnored var lastGrowthAt = Date()
+    @ObservationIgnored var lastLoadedMs: Int64 = 0
+
     // MARK: Bookkeeping
 
     @ObservationIgnored var loadToken = 0
@@ -275,6 +295,7 @@ final class PlayerModel {
         fit = settings.fit
         engineKind = engine.kind
         engine.onEvent = { [weak self] event in self?.handle(event) }
+        (engine as? HybridPlaybackEngine)?.fallsBackItself = false
     }
 
     /// Resolves and plays the start episode.
@@ -508,8 +529,9 @@ final class PlayerModel {
     /// than the player's.
     func engineFailed(_ message: String) {
         playerLog.info("Engine failed (torrent \(self.isTorrentActive)): \(message, privacy: .public)")
-        guard isTorrentActive, let url = activeStream?.url else {
-            streamFailed(message)
+        guard isTorrentActive, let url = activeStream?.url, streamStarted || !engine.canSwitchEngine
+            || localEngineSwitched.contains(url) else {
+            recover(from: engine.lastFailureClass ?? PlaybackFailureClassifier.classify(message: message), message: message)
             return
         }
         let token = loadToken
@@ -522,7 +544,12 @@ final class PlayerModel {
 
     func handle(_ event: PlaybackEngineEvent) {
         switch event {
-        case let .ready(duration): engineReady(durationMs: duration)
+        case let .ready(duration):
+            engineReady(durationMs: duration)
+            if let ref = reselectSubtitle {
+                reselectSubtitle = nil
+                selectSubtitle(ref, user: subtitleUserChosen)
+            }
         case let .playing(playing): playingChanged(playing)
         case let .buffering(buffering): bufferingChanged(buffering)
         case let .time(position, buffered): tick(positionMs: position, bufferedMs: buffered)

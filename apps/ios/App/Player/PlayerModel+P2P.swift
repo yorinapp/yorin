@@ -47,10 +47,10 @@ extension PlayerModel {
         return SameSourceRule.order(ordered, previous: trait) { candidate(for: $0.stream) }
     }
 
-    /// Whether `ranked` may be the first stream Play starts: supported, from the locked source when there is one,
+    /// Whether `ranked` may be the first stream Play starts: supported and not an uncached debrid stream, from the locked source when there is one,
     /// and for a P2P torrent, fitting in free space.
     func canStartFirst(_ ranked: RankedStream) -> Bool {
-        guard ranked.supported else { return false }
+        guard ranked.autoplay else { return false }
         if let lock = activeLock, !StreamProvider.matches(ranked.stream.label, provider: lock) {
             return false
         }

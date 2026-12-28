@@ -3,6 +3,7 @@ package mihon.feature.media.stremio
 import mihon.feature.media.core.MediaLanguage
 import mihon.feature.media.core.MediaStream
 import mihon.feature.media.core.StreamContainer
+import mihon.feature.media.core.StreamFacts
 import mihon.feature.media.core.StreamLink
 import mihon.feature.media.core.StreamOffer
 import mihon.feature.media.core.StreamRanker
@@ -87,6 +88,8 @@ object StremioStreams {
 
     private fun play(addonName: String, stream: StremioStream, url: String): MediaStream {
         val text = listOfNotNull(stream.name, stream.title, stream.description, stream.filename).joinToString(" ")
+        val facts =
+            StreamFacts.parse(stream.name, stream.title, stream.description, stream.filename, stream.videoSize)
         return MediaStream(
             url = url,
             quality = quality(text),
@@ -99,6 +102,10 @@ object StremioStreams {
             },
             detail = detail(stream),
             bingeGroup = stream.bingeGroup,
+            debridService = facts.debrid.takeIf { facts.isDebrid },
+            cached = facts.cached,
+            sizeBytes = facts.sizeBytes,
+            responseHeaders = stream.responseHeaders,
         )
     }
 
@@ -125,7 +132,7 @@ object StremioStreams {
     }
 
     fun subtitleRef(subtitle: StremioSubtitle): SubtitleRef =
-        SubtitleRef(subtitle.url, MediaLanguage.displayName(subtitle.lang), subtitle.lang)
+        SubtitleRef(subtitle.url, subtitle.label ?: MediaLanguage.displayName(subtitle.lang), subtitle.lang)
 
     /**
      * For the next episode: the stream of the same binge group goes first, so autoplay stays on the same release

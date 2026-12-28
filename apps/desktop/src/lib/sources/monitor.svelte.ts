@@ -5,6 +5,7 @@ import {
   append,
   classify,
   isDue,
+  isSeriesGone,
   networkAllows,
   pickSeries,
   shouldAlert,
@@ -123,7 +124,13 @@ class HealthMonitor {
         if (!item) continue;
         this.checking = { ...this.checking, [id]: true };
         try {
-          await withTimeout(api.remoteChapters(item.id), CHECK_TIMEOUT);
+          try {
+            await withTimeout(api.remoteChapters(item.id), CHECK_TIMEOUT);
+          } catch (e) {
+            // The series may be gone from the site; the source is judged by its popular list then
+            if (!isSeriesGone(e)) throw e;
+            await withTimeout(api.popular(id, 1), CHECK_TIMEOUT);
+          }
           this.record(id, 'healthCheck');
         } catch (e) {
           this.record(id, 'healthCheck', e);

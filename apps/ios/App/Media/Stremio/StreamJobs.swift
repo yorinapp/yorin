@@ -99,7 +99,7 @@ enum StreamJobs {
             )
         }
         jobs += providers.map { provider in
-            StreamProviderJob(id: provider.key, name: provider.name, isPlugin: true) {
+            StreamProviderJob(id: provider.key, name: provider.name, isPlugin: true, timeout: StreamTimeouts.provider) {
                 switch await request.value {
                 case nil:
                     StremioStreamResult()
@@ -133,32 +133,53 @@ enum StreamJobs {
         let plugins = app.media.plugins
         let pluginProviders = plugins.providers(.movie) + plugins.providers(.tv)
         guard !addons.isEmpty || !pluginProviders.isEmpty else { return [] }
+        // The ids have their own budget (8 s); each provider's timer starts once they are known (`warmup`).
         let lookup = Task { @MainActor in
-            await MediaPlaybackBuilder.animeIDs(
-                app: app,
-                mediaID: mediaID,
-                episode: episode,
-                movie: movie,
-                anilistID: anilistID,
-                seasonEpisode: seasonEpisode,
-                title: title
-            )
+            await AnimeIDRace().run(timeout: StreamTimeouts.animeIDLookup) {
+                await MediaPlaybackBuilder.animeIDs(
+                    app: app,
+                    mediaID: mediaID,
+                    episode: episode,
+                    movie: movie,
+                    anilistID: anilistID,
+                    seasonEpisode: seasonEpisode,
+                    title: title
+                )
+            }
         }
+        let warmup: @MainActor () async -> Void = { _ = await lookup.value }
         var jobs = addons.map { addon in
-            StreamProviderJob(id: addon.manifestURL, name: addon.name, timeout: hub.lookupTimeout(for: addon)) {
+            StreamProviderJob(
+                id: addon.manifestURL, name: addon.name, timeout: hub.lookupTimeout(for: addon), warmup: warmup
+            ) {
                 guard let ids = await lookup.value else {
                     throw StreamProviderSkipped(reason: "no anime ids for this title")
                 }
-                guard let ask = AnimeStremioBridge.requests([addon], refs: ids.refs).first else {
-                    return StremioStreamResult()
+                // Every id the add-on answers, kitsu first, then mal, then IMDb: the next one when a ref has no streams.
+                let asks = ids.refs.filter {
+                    addon.isUsable && addon.manifest.answers(resource: "stream", type: $0.type, id: $0.id)
                 }
-                let result = try await hub.streams(from: addon, type: ask.ref.type, videoID: ask.ref.id)
+                guard !asks.isEmpty else { return StremioStreamResult() }
+                var firstByID: [String: StremioRef] = [:]
+                for ref in asks where firstByID[ref.id] == nil {
+                    firstByID[ref.id] = ref
+                }
+                let byID = firstByID
+                let result = try await AnimeRefFallback.firstAnswer(
+                    asks.map(\.id),
+                    isEmpty: { $0.playable.isEmpty && $0.torrents.isEmpty }
+                ) { id in
+                    guard let ref = byID[id] else { return StremioStreamResult() }
+                    return try await hub.streams(from: addon, type: ref.type, videoID: ref.id)
+                } ?? StremioStreamResult()
                 return AnimeStremio.classified(result, title: title, asked: asked)
             }
         }
         var seen = Set<String>()
         jobs += pluginProviders.filter { seen.insert($0.key).inserted }.map { provider in
-            StreamProviderJob(id: provider.key, name: provider.name, isPlugin: true) {
+            StreamProviderJob(
+                id: provider.key, name: provider.name, isPlugin: true, timeout: StreamTimeouts.provider, warmup: warmup
+            ) {
                 guard let ids = await lookup.value, let request = ids.pluginRequest else {
                     throw StreamProviderSkipped(reason: "This anime has no TMDB id on ani.zip")
                 }
@@ -173,5 +194,27 @@ enum StreamJobs {
             }
         }
         return jobs
+    }
+}
+
+/// Runs `work` and gives up after `timeout` with nil (the anime id lookup's own budget, before any provider's timer).
+@MainActor
+final class AnimeIDRace {
+    private var continuation: CheckedContinuation<AnimeLookupIDs?, Never>?
+
+    func run(timeout: Duration, work: @escaping @MainActor () async -> AnimeLookupIDs?) async -> AnimeLookupIDs? {
+        await withCheckedContinuation { continuation in
+            self.continuation = continuation
+            Task { @MainActor in finish(await work()) }
+            Task { @MainActor in
+                try? await Task.sleep(for: timeout)
+                finish(nil)
+            }
+        }
+    }
+
+    private func finish(_ ids: AnimeLookupIDs?) {
+        continuation?.resume(returning: ids)
+        continuation = nil
     }
 }

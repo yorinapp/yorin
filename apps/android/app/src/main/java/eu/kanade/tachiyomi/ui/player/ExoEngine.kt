@@ -35,6 +35,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import mihon.feature.media.core.AudioTrackRef
 import mihon.feature.media.core.MediaStream
+import mihon.feature.media.core.PlaybackPolicy
+import mihon.feature.media.core.PlaybackRecovery
 import mihon.feature.media.core.StreamContainer
 import mihon.feature.media.core.StreamSniffer
 import mihon.feature.media.core.SubtitleCue
@@ -49,9 +51,11 @@ import okhttp3.OkHttpClient
 @OptIn(UnstableApi::class)
 class ExoEngine(
     private val context: Context,
-    private val client: OkHttpClient,
+    client: OkHttpClient,
     private val offline: OfflineMedia? = null,
 ) : PlayerEngine {
+
+    private val client: OkHttpClient = StreamUserAgents.wrap(client)
 
     val player: ExoPlayer = ExoPlayer.Builder(context)
         .setAudioAttributes(
@@ -118,7 +122,7 @@ class ExoEngine(
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            listener?.invoke(EngineEvent.Error(describe(error)))
+            listener?.invoke(errorEvent(error))
         }
 
         override fun onTracksChanged(tracks: Tracks) {
@@ -161,8 +165,12 @@ class ExoEngine(
                 main.post {
                     if (!isActive) return@post
                     when (found) {
-                        is StreamSniffer.Verdict.Html -> listener?.invoke(EngineEvent.Error(NOT_A_VIDEO))
-                        is StreamSniffer.Verdict.Refused -> listener?.invoke(EngineEvent.Error("HTTP ${found.code}"))
+                        is StreamSniffer.Verdict.Html -> listener?.invoke(
+                            EngineEvent.Error(NOT_A_VIDEO, PlaybackPolicy.FailureKind.UNSUPPORTED),
+                        )
+                        is StreamSniffer.Verdict.Refused -> listener?.invoke(
+                            EngineEvent.Error("HTTP ${found.code}", PlaybackPolicy.FailureKind.HTTP, found.code),
+                        )
                         is StreamSniffer.Verdict.Container -> start(stream, found.container, startPositionMs)
                         else -> start(stream, stream.container, startPositionMs)
                     }
@@ -188,7 +196,11 @@ class ExoEngine(
                     source.buffer.readByteArray(minOf(source.buffer.size, PROBE_BYTES))
                 }
             }
-            StreamSniffer.verdict(response.code, response.header("Content-Type"), head)
+            StreamSniffer.verdict(
+                response.code,
+                PlaybackRecovery.contentType(response.header("Content-Type"), stream.responseHeaders),
+                head,
+            )
         }
     } catch (e: java.io.IOException) {
         StreamSniffer.Verdict.Unknown
@@ -325,6 +337,12 @@ class ExoEngine(
         player.stop()
     }
 
+    override fun rebuild() {
+        probe?.cancel()
+        player.stop()
+        player.clearMediaItems()
+    }
+
     override fun release() {
         probe?.cancel()
         probeScope.cancel()
@@ -391,13 +409,11 @@ class ExoEngine(
         return SubtitleCue(0, 0, text, top)
     }
 
-    private fun describe(error: PlaybackException): String {
-        val cause = error.cause
-        val http = cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
-        return when {
-            http != null -> "HTTP ${http.responseCode}"
-            else -> error.errorCodeName
-        }
+    private fun errorEvent(error: PlaybackException): EngineEvent.Error {
+        val http = error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
+        val (kind, status) = ExoErrors.classify(error.errorCode, http?.responseCode)
+        val message = if (http != null) "HTTP ${http.responseCode}" else error.errorCodeName
+        return EngineEvent.Error(message, kind, status)
     }
 }
 
@@ -419,5 +435,30 @@ interface OfflineMedia {
          */
         fun cacheKeys(downloadId: String): CacheKeyFactory =
             CacheKeyFactory { spec -> "$downloadId|${CacheKeyFactory.DEFAULT.buildCacheKey(spec)}" }
+    }
+}
+
+/** Maps Media3 error codes to the failure kinds of [PlaybackPolicy]. */
+object ExoErrors {
+    fun classify(errorCode: Int, httpStatus: Int?): Pair<PlaybackPolicy.FailureKind, Int?> {
+        if (httpStatus != null) return PlaybackPolicy.FailureKind.HTTP to httpStatus
+        val kind = when (errorCode) {
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+            PlaybackException.ERROR_CODE_TIMEOUT,
+            -> PlaybackPolicy.FailureKind.TIMEOUT
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+            PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+            PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW,
+            -> PlaybackPolicy.FailureKind.NETWORK
+            PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> PlaybackPolicy.FailureKind.HTTP
+            PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+            PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
+            PlaybackException.ERROR_CODE_DECODING_FAILED,
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+            -> PlaybackPolicy.FailureKind.DECODER
+            else -> PlaybackPolicy.FailureKind.UNSUPPORTED
+        }
+        return kind to null
     }
 }

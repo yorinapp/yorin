@@ -194,7 +194,7 @@
       "fileId": 2
     },
     {
-      "_case": "an unknown filename: fileIdx",
+      "_case": "an unknown filename: the episode",
       "file": "mylist.json",
       "hash": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
       "fileIdx": 0,
@@ -203,7 +203,7 @@
         1,
         3
       ],
-      "fileId": 0
+      "fileId": 2
     },
     {
       "_case": "the episode in a season pack",
@@ -230,7 +230,7 @@
       "fileId": 2
     },
     {
-      "_case": "no such episode: the largest video",
+      "_case": "no such episode: no file (the caller fails over)",
       "file": "mylist.json",
       "hash": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
       "fileIdx": null,
@@ -239,7 +239,7 @@
         1,
         9
       ],
-      "fileId": 1
+      "fileId": null
     },
     {
       "_case": "a movie: the largest video",

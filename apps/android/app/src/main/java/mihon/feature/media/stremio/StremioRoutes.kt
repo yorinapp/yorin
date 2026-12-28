@@ -7,7 +7,7 @@ import java.net.URLEncoder
 /** Thrown when pasted text can't be an add-on URL. */
 class StremioUrlException(message: String) : Exception(message)
 
-/** Add-on URLs and request paths: `<base>/<resource>/<type>/<id>[/<extra>].json`. */
+/** Add-on URLs and request paths: `<base>/<resource>/<type>/<id>[/<extra>].json?<query>`. */
 object StremioRoutes {
 
     private const val MANIFEST = "/manifest.json"
@@ -37,15 +37,40 @@ object StremioRoutes {
         return path + query
     }
 
-    /** The base every resource hangs off: the manifest URL without `/manifest.json` (and without its query). */
-    fun baseUrl(manifestUrl: String): String =
-        manifestUrl.substringBefore('?').removeSuffix(MANIFEST).trimEnd('/')
+    /**
+     * The base every resource hangs off: the manifest URL without its fragment, query, `/manifest.json` (any case)
+     * and trailing slashes, with `stremio://` read as `https://`. Idempotent.
+     */
+    fun baseUrl(manifestUrl: String): String {
+        val path = split(manifestUrl).first
+        val base = if (path.endsWith(MANIFEST, ignoreCase = true)) path.dropLast(MANIFEST.length) else path
+        return base.trimEnd('/')
+    }
+
+    /**
+     * The manifest URL's query with its `?` ("?key=x"), empty when it has none. Every resource URL keeps it: add-ons
+     * keep the user's key there (`docs/streaming-reliability.md`, "Routes").
+     */
+    fun query(manifestUrl: String): String = split(manifestUrl).second
+
+    /** (`stremio://` read as `https://`, fragment dropped) → the part before `?` and the query with its `?`. */
+    private fun split(url: String): Pair<String, String> {
+        val https = if (url.startsWith("stremio://", ignoreCase = true)) {
+            "https://" + url.substring("stremio://".length)
+        } else {
+            url
+        }
+        val text = https.substringBefore('#')
+        val query = text.substringAfter('?', "")
+        return text.substringBefore('?') to (if (query.isEmpty()) "" else "?$query")
+    }
 
     /** `<base>/configure`, the add-on's own settings page. */
     fun configureUrl(manifestUrl: String): String = baseUrl(manifestUrl) + "/configure"
 
     /**
-     * A resource request. [id] and every extra value are URL-encoded (`:` stays, as Stremio ids use it); extras go
+     * A resource request, `<base>/<resource>/<type>/<id>[/<extras>].json?<query>` (the manifest URL's query kept).
+     * [id] and every extra value are URL-encoded (`:` stays, as Stremio ids use it); extras go
      * in one path segment as `name=value&name=value`.
      */
     fun resource(
@@ -59,7 +84,7 @@ object StremioRoutes {
         val extraSegment = extra.filter { it.second.isNotEmpty() }
             .joinToString("&") { (name, value) -> encode(name) + "=" + encode(value) }
         val tail = if (extraSegment.isEmpty()) "" else "/$extraSegment"
-        return "$base/$resource/${encode(type)}/${encode(id)}$tail.json"
+        return "$base/$resource/${encode(type)}/${encode(id)}$tail.json" + query(manifestUrl)
     }
 
     fun catalog(manifestUrl: String, catalog: StremioCatalog, extra: List<Pair<String, String>> = emptyList()) =

@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.player
 
 import mihon.feature.media.core.MediaStream
+import mihon.feature.media.core.PlaybackPolicy
 import mihon.feature.media.core.SubtitleCue
 
 /** What the view model needs from a playback engine; [ExoEngine] in the app, a fake in tests. */
@@ -37,6 +38,9 @@ interface PlayerEngine {
 
     fun stop()
 
+    /** Drops the decoders and buffers before the same stream is loaded again; the instance stays. */
+    fun rebuild() = Unit
+
     fun release()
 
     /** Title, subtitle and artwork for the media session (lock screen, notification). */
@@ -53,7 +57,12 @@ sealed interface EngineEvent {
 
     data object Ended : EngineEvent
 
-    data class Error(val message: String) : EngineEvent
+    /** [kind] and [status] are what the engine knows about the failure; without them the message is read ("HTTP 403"). */
+    data class Error(
+        val message: String,
+        val kind: PlaybackPolicy.FailureKind? = null,
+        val status: Int? = null,
+    ) : EngineEvent
 
     data class Tracks(
         val qualities: List<QualityOption>,

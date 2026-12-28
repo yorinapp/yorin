@@ -26,7 +26,10 @@ public enum TorBoxStreams {
             url: placeholderURL(torrent),
             quality: torrent.quality,
             label: label(addonName: torrent.addonName),
-            container: torrent.container
+            container: torrent.container,
+            sizeBytes: torrent.videoSize,
+            infoHash: torrent.infoHash,
+            fileIdx: torrent.fileIdx
         )
     }
 

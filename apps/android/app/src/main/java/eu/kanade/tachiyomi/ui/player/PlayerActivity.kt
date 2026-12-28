@@ -108,6 +108,7 @@ class PlayerActivity : BaseActivity() {
                 skipTimes = aniSkip::skipTimes,
                 openSubtitles = { imdbId, season, episode, file -> stremio.subtitles(imdbId, season, episode, file) },
                 subtitleCat = subtitleCat(http),
+                streamHash = StreamHasher(client)::hash,
                 translations = SubtitleTranslations(graph.translationService.engine, filesDir),
                 translateSettings = PlayerViewModel.TranslateSettings(
                     selectWhenReady = graph.translationPreferences.subtitlesSelectWhenReady::get,

@@ -192,7 +192,7 @@ object NuvioStreams {
             filename = s.filename,
             videoSize = bytes,
             videoHash = null,
-            subtitles = s.subtitles.map { StremioSubtitle(id = null, url = it.url, lang = it.lang) },
+            subtitles = s.subtitles.map { StremioSubtitle(id = null, url = it.url, lang = it.lang, label = it.label) },
             fileIdx = s.fileIdx?.toInt(),
             sources = s.sources,
         )

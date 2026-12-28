@@ -17,6 +17,11 @@ struct PlaybackItem: Equatable, Sendable {
     var originalURL: URL?
     /// A torrent: the first bytes come only after the magnet resolves and peers are found.
     var waitsForPeers = false
+    /// `behaviorHints.proxyHeaders.response`: headers the add-on wants on the answer the player sees. The loopback
+    /// proxy applies them; an engine that loads directly can't.
+    var responseHeaders: [String: String] = [:]
+    /// The User-Agent a direct load sends when the stream names none (a browser's).
+    var agent: String?
 }
 
 /// An audio rendition of the current item.
@@ -104,6 +109,18 @@ protocol PlaybackEngine: AnyObject {
     func seek(toMs: Int64)
     func stop()
 
+    /// How much of the stream is loaded from the start of the item, in ms (0 when the engine can't say): the start
+    /// watchdog fails a stream whose buffer stopped growing, not one that is merely slow.
+    var loadedMs: Int64 { get }
+    /// Why the last item failed, in the policy's terms; nil when the engine can't tell (the message is read).
+    var lastFailureClass: EngineFailureClass? { get }
+    /// Another engine can open the current item (Automatic, both engines available).
+    var canSwitchEngine: Bool { get }
+    /// Opens the current item in the other engine at `startMs`; false when it can't.
+    func switchEngine(startMs: Int64) -> Bool
+    /// Drops what the engine holds of the current item so the next `load` starts clean.
+    func rebuild()
+
     var audioOptions: [PlayerAudioOption] { get }
     var selectedAudioID: Int? { get }
     func selectAudio(_ id: Int)
@@ -130,6 +147,26 @@ protocol PlaybackEngine: AnyObject {
 
 /// Engines without embedded subtitles, a volume boost or their own video view.
 extension PlaybackEngine {
+    var loadedMs: Int64 {
+        0
+    }
+
+    var lastFailureClass: EngineFailureClass? {
+        nil
+    }
+
+    var canSwitchEngine: Bool {
+        false
+    }
+
+    func switchEngine(startMs _: Int64) -> Bool {
+        false
+    }
+
+    func rebuild() {
+        stop()
+    }
+
     var kind: PlaybackEngineKind {
         .avPlayer
     }

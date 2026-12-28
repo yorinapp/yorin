@@ -88,8 +88,17 @@ class DownloadStore(
         return download.chapter.id.toString()
     }
 
+    /** Whether the last [restore] left downloads in the store because their source wasn't there (yet). */
+    @Volatile
+    var hasUnresolved = false
+        private set
+
     /**
      * Returns the list of downloads to restore. It should be called in a background thread.
+     *
+     * A download whose source isn't loaded yet (an extension still starting, a server not connected, an extension
+     * being updated) stays in the store, so it comes back once the source does. Only the ones whose manga or
+     * chapter no longer exist are removed.
      */
     suspend fun restore(): List<Download> {
         val objs = preferences.all
@@ -98,20 +107,36 @@ class DownloadStore(
             .sortedBy { it.order }
 
         val downloads = mutableListOf<Download>()
+        val gone = mutableListOf<DownloadObject>()
+        var unresolved = false
         if (objs.isNotEmpty()) {
             val cachedManga = mutableMapOf<Long, Manga?>()
-            for ((mangaId, chapterId) in objs) {
-                val manga = cachedManga.getOrPut(mangaId) {
-                    getManga.await(mangaId)
-                } ?: continue
-                val source = sourceManager.get(manga.source) as? HttpSource ?: continue
-                val chapter = getChapter.await(chapterId) ?: continue
+            for (obj in objs) {
+                val manga = cachedManga.getOrPut(obj.mangaId) {
+                    getManga.await(obj.mangaId)
+                }
+                if (manga == null) {
+                    gone += obj
+                    continue
+                }
+                val chapter = getChapter.await(obj.chapterId)
+                if (chapter == null) {
+                    gone += obj
+                    continue
+                }
+                val source = sourceManager.get(manga.source) as? HttpSource
+                if (source == null) {
+                    unresolved = true
+                    continue
+                }
                 downloads.add(Download(source, manga, chapter))
             }
         }
 
-        // Clear the store, downloads will be added again immediately.
-        clear()
+        hasUnresolved = unresolved
+        preferences.edit {
+            gone.forEach { remove(it.chapterId.toString()) }
+        }
         return downloads
     }
 
@@ -147,4 +172,4 @@ class DownloadStore(
  * @param order the order of the download in the queue.
  */
 @Serializable
-private data class DownloadObject(val mangaId: Long, val chapterId: Long, val order: Int)
+internal data class DownloadObject(val mangaId: Long, val chapterId: Long, val order: Int)

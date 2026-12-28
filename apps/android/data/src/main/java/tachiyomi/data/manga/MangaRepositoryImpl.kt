@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.json.JsonObject
 import logcat.LogPriority
 import shiori.domain.library.LibraryPins
 import tachiyomi.core.common.util.lang.toLong
@@ -225,7 +226,40 @@ class MangaRepositoryImpl(
                     mapper = MangaMapper::mapManga,
                 )
                     .awaitAsOne()
+                    .let { stored ->
+                        // Only the memo is merged here: a library entry keeps what the user has, but the memo is
+                        // the source's own pointer to the series, and a smaller listing memo must not replace it
+                        val memo = MangaMemoRefresh.merge(stored.memo, it.memo)
+                        if (memo != stored.memo) {
+                            database.mangaQueries.updateRemoteMemo(remoteMemo = memo, id = stored.id)
+                            stored.copy(memo = memo)
+                        } else {
+                            stored
+                        }
+                    }
             }
+        }
+    }
+
+    override suspend fun deleteIfUnused(id: Long): Boolean {
+        return try {
+            database.transactionWithResult {
+                database.mangaQueries.deleteUnusedManga(id)
+                database.mangaQueries.getMangaById(id).awaitAsOneOrNull() == null
+            }
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e)
+            false
+        }
+    }
+
+    override suspend fun updateRemoteLocation(id: Long, url: String, memo: JsonObject): Boolean {
+        return try {
+            database.mangaQueries.updateRemoteLocation(remoteUrl = url, remoteMemo = memo, id = id)
+            true
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e)
+            false
         }
     }
 

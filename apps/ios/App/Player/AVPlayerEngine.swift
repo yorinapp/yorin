@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import MediaCore
 
 /// AVPlayer behind `PlaybackEngine`: HLS and MP4, headers through the asset options (and the loopback proxy, which
 /// the model picks), a 4 Hz time observer, buffering and failure reporting.
@@ -81,6 +82,9 @@ final class AVPlayerEngine: PlaybackEngine {
             if let agent = item.headers.first(where: { $0.key.lowercased() == "user-agent" })?.value {
                 options[AVURLAssetHTTPUserAgentKey] = agent
             }
+        }
+        if !item.proxied, options[AVURLAssetHTTPUserAgentKey] == nil, let agent = item.agent {
+            options[AVURLAssetHTTPUserAgentKey] = agent
         }
         let asset = AVURLAsset(url: item.url, options: options)
         let playerItem = AVPlayerItem(asset: asset)
@@ -289,6 +293,28 @@ final class AVPlayerEngine: PlaybackEngine {
 }
 
 extension AVPlayerEngine {
+    /// The first error in the chain the policy has a class for (a CoreMedia HTTP status, a URL loading error).
+    var lastFailureClass: EngineFailureClass? {
+        var error = lastError.map { $0 as NSError }
+        var fallback: EngineFailureClass?
+        while let current = error {
+            if let found = PlaybackFailureClassifier.classify(domain: current.domain, code: current.code) {
+                if found.kind != .unsupported {
+                    return found
+                }
+                fallback = fallback ?? found
+            }
+            error = current.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return fallback ?? lastError.map { PlaybackFailureClassifier.classify(message: $0.localizedDescription) }
+    }
+
+    /// The end of the loaded ranges, from the start of the item.
+    var loadedMs: Int64 {
+        guard let item = avPlayer.currentItem else { return 0 }
+        return item.loadedTimeRanges.map { Self.ms(CMTimeRangeGetEnd($0.timeRangeValue)) }.max() ?? 0
+    }
+
     /// The last failure came from the network (or the HTTP status), not from the media: mpv wouldn't do better.
     var lastFailureIsNetwork: Bool {
         var error = lastError.map { $0 as NSError }

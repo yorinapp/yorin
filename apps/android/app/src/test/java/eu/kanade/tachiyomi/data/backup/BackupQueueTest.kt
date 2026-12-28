@@ -28,4 +28,11 @@ class BackupQueueTest {
         val bytes = parser.encodeToByteArray(Backup(backupManga = emptyList()))
         assertEquals(emptyList<BackupQueueEntry>(), parser.decodeFromByteArray<Backup>(bytes).backupQueue)
     }
+
+    @Test
+    fun `an entry missing its url or source takes the defaults`() {
+        // only the daily count, field 3
+        val entry = parser.decodeFromByteArray<BackupQueueEntry>(byteArrayOf(0x18, 0x05))
+        assertEquals(BackupQueueEntry(0, "", 5), entry)
+    }
 }

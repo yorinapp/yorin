@@ -194,7 +194,13 @@ class SourceHealthMonitor(
                     .sortedBy { it.sourceOrder }
                     .map(Chapter::toSChapter)
                 withCheckTimeout {
-                    source.getMangaUpdate(item.toSManga(), chapters, fetchDetails = false, fetchChapters = true)
+                    try {
+                        source.getMangaUpdate(item.toSManga(), chapters, fetchDetails = false, fetchChapters = true)
+                    } catch (e: Exception) {
+                        // The series itself may be gone from the site; the source is judged by its popular list then
+                        if (e is CancellationException || !SourceHealthLogic.isSeriesGone(e)) throw e
+                        source.getPopularManga(1)
+                    }
                 }
             }
         } catch (e: Exception) {

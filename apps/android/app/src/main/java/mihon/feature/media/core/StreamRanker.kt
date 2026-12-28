@@ -14,17 +14,28 @@ data class StreamPreferences(
     val quality: Int? = null,
     val supportsMkv: Boolean,
     val bingeGroup: String? = null,
+    val sizePreference: SizePreference = SizePreference.LARGER,
+    /** Rank Hi10p (H.264 10-bit) down: ExoPlayer can't decode it on most phones. */
+    val avoidHi10p: Boolean = false,
 )
+
+/** Which file size comes first among streams of the same quality and cache state. */
+enum class SizePreference { LARGER, SMALLER }
 
 data class RankedStream(
     val stream: MediaStream,
     val supported: Boolean,
-)
+) {
+    /** Autoplay and failover may pick it: supported and not an uncached debrid stream. */
+    val autoplay: Boolean get() = supported && !stream.isUncachedDebrid
+}
 
 /**
- * Orders streams for autoplay and failover. Keys, most important first: engine support, plugin streams after every
- * other one (unless remembered or of the binge group), preferred kind (the title's Sub / Dub choice beats a remembered server or release of the other kind), same binge group as the previous episode,
- * remembered label, preferred audio language, quality, container (HLS, MP4, MKV, unknown), then source order.
+ * Orders streams for autoplay and failover. Keys, most important first: uncached debrid last, engine support, plugin
+ * streams after every other one (unless remembered or of the binge group), preferred kind (the title's Sub / Dub
+ * choice beats a remembered server or release of the other kind), same binge group as the previous episode,
+ * remembered label, preferred audio language, quality, cached debrid first, size ([StreamPreferences.sizePreference],
+ * unknown last), container (HLS, MP4, MKV, unknown), then source order (`docs/streaming-reliability.md`, "Ranking").
  * The plugin and binge-group keys are Android-only (iOS and desktop order those outside their rankers) and change
  * nothing for streams without them, so the shared `logic-cases.json` cases hold here too.
  */
@@ -56,11 +67,11 @@ object StreamRanker {
     }
 
     fun rank(streams: List<MediaStream>, preferences: StreamPreferences): List<RankedStream> = streams
-        .mapIndexed { index, stream -> sortKey(stream, preferences) + index to stream }
+        .mapIndexed { index, stream -> sortKey(stream, preferences) + index.toLong() to stream }
         .sortedWith { lhs, rhs -> compareKeys(lhs.first, rhs.first) }
         .map { (_, stream) -> RankedStream(stream, isSupported(stream.container, preferences.supportsMkv)) }
 
-    internal fun sortKey(stream: MediaStream, prefs: StreamPreferences): List<Int> {
+    internal fun sortKey(stream: MediaStream, prefs: StreamPreferences): List<Long> {
         val supported = isSupported(stream.container, prefs.supportsMkv)
         val sameGroup = prefs.bingeGroup != null && stream.bingeGroup == prefs.bingeGroup
         val remembered = prefs.rememberedLabel != null && stream.label == prefs.rememberedLabel
@@ -75,16 +86,26 @@ object StreamRanker {
         }
         // Plugin streams follow every add-on, source and server stream unless the user is already watching from one.
         val pluginLast = stream.plugin && !remembered && !sameGroup
+        val hi10p = prefs.avoidHi10p && isHi10p(stream)
+        val size = stream.sizeBytes
+        val sizeKey = when {
+            size == null -> listOf(1L, 0L)
+            prefs.sizePreference == SizePreference.SMALLER -> listOf(0L, size)
+            else -> listOf(0L, -size)
+        }
         return listOf(
+            (!stream.isUncachedDebrid).rank(),
             supported.rank(),
+            (!hi10p).rank(),
             (!pluginLast).rank(),
             kind,
             (!raw).rank(),
             sameGroup.rank(),
             remembered.rank(),
             lang.rank(),
-        ) +
-            qualityKey(stream.quality, prefs.quality) + containerRank
+        ).map(Int::toLong) +
+            qualityKey(stream.quality, prefs.quality).map(Int::toLong) +
+            (stream.cached == true).rank().toLong() + sizeKey + containerRank.toLong()
     }
 
     /**
@@ -108,9 +129,15 @@ object StreamRanker {
         }
     }
 
+    /** H.264 at 10 bits, from the stream's own text ([StreamFacts]). */
+    fun isHi10p(stream: MediaStream): Boolean {
+        val facts = StreamFacts.parse(null, stream.label, stream.detail, stream.file?.filename, null)
+        return facts.tenBit && facts.codec == "h264"
+    }
+
     private fun Boolean.rank() = if (this) 0 else 1
 
-    private fun compareKeys(lhs: List<Int>, rhs: List<Int>): Int {
+    private fun compareKeys(lhs: List<Long>, rhs: List<Long>): Int {
         for (i in 0 until minOf(lhs.size, rhs.size)) {
             val diff = lhs[i].compareTo(rhs[i])
             if (diff != 0) return diff

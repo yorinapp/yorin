@@ -19,7 +19,7 @@
 use std::{
     collections::HashMap,
     net::SocketAddr,
-    sync::{Arc, RwLock},
+    sync::{Arc, Mutex, RwLock},
     time::Duration,
 };
 
@@ -51,6 +51,8 @@ const SOURCE_HEAD_TIMEOUT: Duration = Duration::from_secs(90);
 #[derive(Clone, Default)]
 struct Session {
     headers: Vec<(String, String)>,
+    /// Headers the add-on wants on what the player sees (`behaviorHints.proxyHeaders.response`).
+    response_headers: Vec<(String, String)>,
     /// A download folder served by `/f/<token>/…` (never remote).
     root: Option<std::path::PathBuf>,
     /// A core stream served by `/t/<token>/…`.
@@ -65,6 +67,11 @@ struct Inner {
     http: reqwest::Client,
     /// For [`Proxy::register_trusted`] tokens: no guard, same-origin redirects only.
     user_http: reqwest::Client,
+    /// Where a redirect ended, by token and target: later range requests go straight there (a redirect that mints a
+    /// new link per request would restart the file).
+    pins: Mutex<HashMap<(String, String), Url>>,
+    /// Hosts that answered 403/428 to the browser User-Agent: asked with the plain one for the rest of the run.
+    plain_ua_hosts: Mutex<std::collections::HashSet<String>>,
 }
 
 /// A running proxy. Cheap to clone.
@@ -75,6 +82,13 @@ pub struct Proxy {
 }
 
 const MAX_HEAD: usize = 16 * 1024;
+/// An upstream that sends nothing for this long is dead (the retry below asks once more).
+const UPSTREAM_READ_TIMEOUT: Duration = Duration::from_secs(30);
+/// The pause before the one upstream retry.
+const UPSTREAM_RETRY_PAUSE: Duration = Duration::from_millis(300);
+/// The User-Agent for streams that name none (a browser's: some hosts refuse anything else) and the plain one a host
+/// that refused it is asked with.
+const PLAIN_USER_AGENT: &str = "Yorin";
 const MAX_REWRITE: usize = 8 * 1024 * 1024;
 
 impl Proxy {
@@ -87,6 +101,7 @@ impl Proxy {
             .dns_resolver(Arc::new(guard::GuardedResolver))
             .no_proxy()
             .connect_timeout(Duration::from_secs(15))
+            .read_timeout(UPSTREAM_READ_TIMEOUT)
             .redirect(reqwest::redirect::Policy::custom(|attempt| {
                 if attempt.previous().len() > 10 || guard::check_url(attempt.url()).is_err() {
                     attempt.stop()
@@ -107,6 +122,8 @@ impl Proxy {
             converters: RwLock::new(HashMap::new()),
             http,
             user_http,
+            pins: Mutex::new(HashMap::new()),
+            plain_ua_hosts: Mutex::new(Default::default()),
         });
         let serving = inner.clone();
         tokio::spawn(async move {
@@ -142,6 +159,26 @@ impl Proxy {
                 token.clone(),
                 Session {
                     headers,
+                    ..Default::default()
+                },
+            );
+        }
+        token
+    }
+
+    /// [`Proxy::register`] with the add-on's `proxyHeaders.response`, added to every answer the player gets.
+    pub fn register_with_response(
+        &self,
+        headers: Vec<(String, String)>,
+        response_headers: Vec<(String, String)>,
+    ) -> String {
+        let token = new_token();
+        if let Ok(mut s) = self.inner.sessions.write() {
+            s.insert(
+                token.clone(),
+                Session {
+                    headers,
+                    response_headers,
                     ..Default::default()
                 },
             );
@@ -371,25 +408,88 @@ async fn handle(mut socket: TcpStream, addr: SocketAddr, inner: Arc<Inner>) -> s
         return respond(&mut socket, 403, "Forbidden", "", b"").await;
     }
     let client = if trusted { &inner.user_http } else { &inner.http };
-    let mut request = client.get(target.clone());
-    let mut has_ua = false;
-    for (k, v) in &session.headers {
-        has_ua |= k.eq_ignore_ascii_case("user-agent");
-        request = request.header(k.as_str(), v.as_str());
-    }
-    if !has_ua {
-        request = request.header("User-Agent", crate::default_user_agent());
-    }
+    let explicit_ua = session
+        .headers
+        .iter()
+        .any(|(k, _)| k.eq_ignore_ascii_case("user-agent"));
+    let host = target.host_str().unwrap_or("").to_ascii_lowercase();
+    let mut plain_ua = !explicit_ua && inner.plain_ua_hosts.lock().is_ok_and(|h| h.contains(&host));
     let convert = query.get("as").cloned();
-    if convert.is_none() {
-        if let Some((_, range)) = head.headers.iter().find(|(k, _)| k == "range") {
+    let range = if convert.is_none() {
+        head.headers.iter().find(|(k, _)| k == "range").map(|(_, v)| v.clone())
+    } else {
+        None
+    };
+    let pin_key = (token.to_string(), target.to_string());
+    let build = |url: &Url, plain: bool| {
+        let mut request = client.get(url.clone());
+        for (k, v) in &session.headers {
+            request = request.header(k.as_str(), v.as_str());
+        }
+        if !explicit_ua {
+            request = request.header(
+                "User-Agent",
+                if plain {
+                    PLAIN_USER_AGENT
+                } else {
+                    crate::default_user_agent()
+                },
+            );
+        }
+        if let Some(range) = &range {
             request = request.header("Range", range.as_str());
         }
-    }
-    let mut upstream = match request.send().await {
-        Ok(r) => r,
-        Err(e) => return respond(&mut socket, 502, "Bad Gateway", "", e.to_string().as_bytes()).await,
+        request
     };
+    // Where an earlier request of this stream ended up after its redirects (checked by the guard like any target).
+    let pinned = inner
+        .pins
+        .lock()
+        .ok()
+        .and_then(|p| p.get(&pin_key).cloned())
+        .filter(|u| trusted || guard::check_url(u).is_ok());
+    let mut first = pinned.clone().unwrap_or_else(|| target.clone());
+    let mut retried = false;
+    let mut upstream = loop {
+        let result = build(&first, plain_ua).send().await;
+        let status = result.as_ref().map(|r| r.status().as_u16()).ok();
+        // A pin that no longer works is dropped: the original link is asked again.
+        if first != target && (result.is_err() || status.is_some_and(|s| s >= 400)) {
+            if let Ok(mut p) = inner.pins.lock() {
+                p.remove(&pin_key);
+            }
+            first = target.clone();
+            continue;
+        }
+        // 403/428 to the browser User-Agent: once with the plain one, and the host remembered.
+        if !explicit_ua && !plain_ua && matches!(status, Some(403 | 428)) {
+            plain_ua = true;
+            if let Ok(mut h) = inner.plain_ua_hosts.lock() {
+                h.insert(host.clone());
+            }
+            continue;
+        }
+        // One more try for a timeout, a reset or a 5xx.
+        let transient = match &result {
+            Ok(r) => r.status().is_server_error(),
+            Err(e) => e.is_timeout() || e.is_connect() || e.is_request() || e.is_body(),
+        };
+        if transient && !retried {
+            retried = true;
+            tokio::time::sleep(UPSTREAM_RETRY_PAUSE).await;
+            continue;
+        }
+        match result {
+            Ok(r) => break r,
+            Err(e) => return respond(&mut socket, 502, "Bad Gateway", "", e.to_string().as_bytes()).await,
+        }
+    };
+    if upstream.url() != &first && upstream.status().is_success() {
+        if let Ok(mut p) = inner.pins.lock() {
+            p.insert(pin_key, upstream.url().clone());
+        }
+    }
+    let added = response_header_lines(&session.response_headers);
     let status = upstream.status().as_u16();
     let final_url = upstream.url().clone();
     let content_type = upstream
@@ -407,7 +507,7 @@ async fn handle(mut socket: TcpStream, addr: SocketAddr, inner: Arc<Inner>) -> s
             Some(c) if (200..300).contains(&status) => c(&body, &query),
             _ => (body, content_type.clone()),
         };
-        let extra = format!("Content-Type: {kind}\r\n");
+        let extra = format!("Content-Type: {kind}\r\n{added}");
         return respond(&mut socket, status, "OK", &extra, &out).await;
     }
     if looks_playlist && (200..300).contains(&status) {
@@ -415,15 +515,15 @@ async fn handle(mut socket: TcpStream, addr: SocketAddr, inner: Arc<Inner>) -> s
         if body.starts_with(b"#EXTM3U") || body.starts_with(b"\xEF\xBB\xBF#EXTM3U") {
             let text = String::from_utf8_lossy(&body);
             let rewritten = rewrite_playlist(&text, &final_url, |u| proxy_url(addr, token, u, None));
-            let extra = "Content-Type: application/vnd.apple.mpegurl\r\nCache-Control: no-store\r\n";
-            return respond(&mut socket, 200, "OK", extra, rewritten.as_bytes()).await;
+            let extra = format!("Content-Type: application/vnd.apple.mpegurl\r\nCache-Control: no-store\r\n{added}");
+            return respond(&mut socket, 200, "OK", &extra, rewritten.as_bytes()).await;
         }
-        let extra = format!("Content-Type: {content_type}\r\n");
+        let extra = format!("Content-Type: {content_type}\r\n{added}");
         return respond(&mut socket, status, "OK", &extra, &body).await;
     }
 
     // Stream the body through.
-    let mut extra = String::new();
+    let mut extra = added;
     for name in ["content-type", "content-range", "accept-ranges", "content-length"] {
         if let Some(v) = upstream.headers().get(name).and_then(|v| v.to_str().ok()) {
             extra.push_str(&format!("{name}: {v}\r\n"));
@@ -441,6 +541,29 @@ async fn handle(mut socket: TcpStream, addr: SocketAddr, inner: Arc<Inner>) -> s
         }
     }
     socket.flush().await
+}
+
+/// The add-on's response headers as header lines: names are plain tokens, values hold no line break, and nothing may
+/// replace what the proxy itself decides (length, range, connection).
+fn response_header_lines(headers: &[(String, String)]) -> String {
+    headers
+        .iter()
+        .filter(|(k, v)| {
+            !k.is_empty()
+                && k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+                && !v.contains(['\r', '\n'])
+                && ![
+                    "content-type",
+                    "content-length",
+                    "content-range",
+                    "accept-ranges",
+                    "connection",
+                    "transfer-encoding",
+                ]
+                .contains(&k.to_ascii_lowercase().as_str())
+        })
+        .map(|(k, v)| format!("{k}: {v}\r\n"))
+        .collect()
 }
 
 /// The file under `root` at the percent-encoded `relative` path; `..`, absolute paths and links out of `root` are
@@ -792,6 +915,55 @@ mod tests {
         let plain = proxy.register(vec![]);
         let refused = get(proxy.url_for(&plain, &format!("{origin}/x.vtt"), None)).await;
         assert!(refused.starts_with("HTTP/1.1 403"), "{refused}");
+    }
+
+    #[test]
+    fn response_headers_are_plain_and_cannot_replace_the_proxys_own() {
+        let lines = response_header_lines(&[
+            ("X-Example".into(), "1".into()),
+            ("Content-Length".into(), "5".into()),
+            ("Bad Name".into(), "x".into()),
+            ("X-Split".into(), "a\r\nSet-Cookie: b".into()),
+        ]);
+        assert_eq!(lines, "X-Example: 1\r\n");
+    }
+
+    #[tokio::test]
+    async fn one_upstream_5xx_is_retried_and_the_add_ons_response_headers_are_added() {
+        let server = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let origin = format!("http://127.0.0.1:{}", server.local_addr().unwrap().port());
+        let hits = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counted = hits.clone();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = server.accept().await {
+                let mut buf = vec![0u8; 4096];
+                let _ = s.read(&mut buf).await;
+                let first = counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0;
+                let reply: &[u8] = if first {
+                    b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n"
+                } else {
+                    b"HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nContent-Length: 2\r\n\r\nok"
+                };
+                let _ = s.write_all(reply).await;
+            }
+        });
+        let proxy = Proxy::start().await.unwrap();
+        let token = proxy.register_trusted(vec![], &origin);
+        // register_trusted has no response headers: use the same session plus them.
+        if let Ok(mut sessions) = proxy.inner.sessions.write() {
+            sessions.get_mut(&token).unwrap().response_headers = vec![("X-Example".into(), "1".into())];
+        }
+        let mut s = TcpStream::connect(("127.0.0.1", proxy.port())).await.unwrap();
+        let url = proxy.url_for(&token, &format!("{origin}/v.mp4"), None);
+        let path = &url[url.find("/s/").unwrap()..];
+        s.write_all(format!("GET {path} HTTP/1.1\r\nHost: x\r\n\r\n").as_bytes())
+            .await
+            .unwrap();
+        let mut out = String::new();
+        s.read_to_string(&mut out).await.unwrap();
+        assert!(out.starts_with("HTTP/1.1 200") && out.ends_with("ok"), "{out}");
+        assert!(out.to_lowercase().contains("x-example: 1"), "{out}");
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 2);
     }
 
     /// A body whose data never comes (a piece no peer sends); its readers say when they are dropped.

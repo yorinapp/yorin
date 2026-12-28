@@ -168,12 +168,19 @@ class BackupReader(
         return try {
             parser.decodeFromByteArray(deserializer, bytes)
         } catch (e: SerializationException) {
-            throw IOException(e)
+            // A fork can reuse one of our field numbers for another type; decode again without such fields
+            val cleaned = dropMismatchedFields(deserializer.descriptor, bytes)
+            if (cleaned === bytes) throw IOException(e)
+            try {
+                parser.decodeFromByteArray(deserializer, cleaned)
+            } catch (_: SerializationException) {
+                throw IOException(e)
+            }
         }
     }
 }
 
-private fun BufferedSource.readVarint(): Long {
+internal fun BufferedSource.readVarint(): Long {
     var result = 0L
     for (shift in 0 until Long.SIZE_BITS step 7) {
         val byte = readByte().toInt()
@@ -183,13 +190,13 @@ private fun BufferedSource.readVarint(): Long {
     throw IOException("Malformed varint")
 }
 
-private fun BufferedSource.readLength(): Long {
+internal fun BufferedSource.readLength(): Long {
     val length = readVarint()
     if (length !in 0..Int.MAX_VALUE) throw IOException("Invalid length $length")
     return length
 }
 
-private fun BufferedSink.writeVarint(value: Long) {
+internal fun BufferedSink.writeVarint(value: Long) {
     var remaining = value
     while ((remaining and 0x7FL.inv()) != 0L) {
         writeByte((remaining and 0x7F).toInt() or 0x80)

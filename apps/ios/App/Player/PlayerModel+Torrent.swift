@@ -14,11 +14,47 @@ extension PlayerModel {
     /// the device and, once P2P gave up this episode (its add-on's torrents done, `continueP2P`), every other P2P
     /// torrent.
     var nextCandidate: RankedStream? {
-        streams.first { canFailOver(to: $0) }
+        let failed = activeStream.map(failoverCandidate) ?? FailoverCandidates.Candidate(id: "", provider: "")
+        let tried = streams.filter { triedStreams.contains($0.stream.url) }.map { failoverCandidate($0.stream) }
+        let order = FailoverCandidates.next(
+            failed: failed,
+            candidates: streams.map { failoverCandidate($0.stream) },
+            tried: tried
+        )
+        for candidate in order {
+            if let ranked = streams.first(where: { $0.stream.url == candidate.id }), canFailOver(to: ranked) {
+                return ranked
+            }
+        }
+        return nil
+    }
+
+    /// A stream as `FailoverCandidates` sees it: the failed provider's streams first, then extension sources, add-ons
+    /// and torrents last.
+    func failoverCandidate(_ stream: MediaStream) -> FailoverCandidates.Candidate {
+        let provider = StreamProvider.name(stream.label) ?? stream.label ?? ""
+        let kind: FailoverCandidates.Candidate.Kind
+        if TorrentStreaming.isOffer(stream.url) || TorrentStreaming.shared.isTorrent(stream.url) {
+            kind = .torrent
+        } else {
+            let source = session.knownSources.first { StreamProvider.matches(stream.label, provider: $0.name) }
+            switch source?.kind {
+            case .aniyomi, .cloudStream, .extensionSource: kind = .extensionSource
+            case .stremio, nil: kind = .addon
+            }
+        }
+        return FailoverCandidates.Candidate(
+            id: stream.url,
+            provider: provider,
+            infoHash: stream.infoHash,
+            fileIdx: stream.fileIdx,
+            uncachedDebrid: stream.isUncachedDebrid,
+            kind: kind
+        )
     }
 
     func canFailOver(to ranked: RankedStream) -> Bool {
-        guard ranked.supported, !triedStreams.contains(ranked.stream.url) else { return false }
+        guard ranked.autoplay, !triedStreams.contains(ranked.stream.url) else { return false }
         // Continue with last source: nothing from another source until something played.
         if let locked = activeLock, !StreamProvider.matches(ranked.stream.label, provider: locked) { return false }
         guard TorrentStreaming.isOffer(ranked.stream.url) else { return true }

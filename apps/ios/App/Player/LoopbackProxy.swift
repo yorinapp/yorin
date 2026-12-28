@@ -1,4 +1,5 @@
 import Foundation
+import MediaCore
 import Network
 
 /// A tiny HTTP server on 127.0.0.1 that fetches streams for AVPlayer with the source's headers.
@@ -19,6 +20,8 @@ final class LoopbackProxy: @unchecked Sendable {
     /// so URLs already handed to AVPlayer keep working.
     private var lastPort: UInt16 = 0
     private var routes: [String: [String: String]] = [:]
+    /// The add-on's `proxyHeaders.response` per route.
+    private var responseRoutes: [String: [String: String]] = [:]
     /// Route ids, oldest first, so the table stays small over a long session.
     private var routeOrder: [String] = []
     static let maxRoutes = 64
@@ -26,9 +29,9 @@ final class LoopbackProxy: @unchecked Sendable {
     lazy var upstream = ProxyUpstream(queue: queue)
 
     /// The proxied URL for `url`, sending `headers` upstream for it and for everything its playlists reference.
-    func url(for url: URL, headers: [String: String]) async throws -> URL {
+    func url(for url: URL, headers: [String: String], responseHeaders: [String: String] = [:]) async throws -> URL {
         let port = try await start()
-        let route = queue.sync { register(headers) }
+        let route = queue.sync { register(headers, responseHeaders: responseHeaders) }
         return LoopbackProxyURL.make(upstream: url, route: route, port: port)
     }
 
@@ -53,6 +56,11 @@ final class LoopbackProxy: @unchecked Sendable {
         return routes[route]
     }
 
+    func responseHeaders(route: String) -> [String: String] {
+        dispatchPrecondition(condition: .onQueue(queue))
+        return responseRoutes[route] ?? [:]
+    }
+
     func stop() {
         queue.async { [self] in
             listener?.cancel()
@@ -61,17 +69,20 @@ final class LoopbackProxy: @unchecked Sendable {
         }
     }
 
-    private func register(_ headers: [String: String]) -> String {
-        if let existing = routes.first(where: { $0.value == headers })?.key {
+    private func register(_ headers: [String: String], responseHeaders: [String: String]) -> String {
+        if let existing = routes.first(where: { $0.value == headers && responseRoutes[$0.key, default: [:]] == responseHeaders })?.key {
             routeOrder.removeAll { $0 == existing }
             routeOrder.append(existing)
             return existing
         }
         let route = String(UUID().uuidString.prefix(8)).lowercased()
         routes[route] = headers
+        responseRoutes[route] = responseHeaders.isEmpty ? nil : responseHeaders
         routeOrder.append(route)
         while routeOrder.count > Self.maxRoutes {
-            routes[routeOrder.removeFirst()] = nil
+            let old = routeOrder.removeFirst()
+            routes[old] = nil
+            responseRoutes[old] = nil
         }
         return route
     }
@@ -178,7 +189,11 @@ final class ProxyConnection: @unchecked Sendable {
         }
         var urlRequest = URLRequest(url: upstreamURL, timeoutInterval: 20)
         urlRequest.httpMethod = request.method == "HEAD" ? "HEAD" : "GET"
-        for (name, value) in headers {
+        // A stream with no User-Agent gets a browser's, unless its host refused that this session.
+        let hasAgent = headers.keys.contains { $0.lowercased() == "user-agent" }
+        let sendHeaders = PlainAgentHosts.shared.headers(for: headers, host: upstreamURL.host)
+        let browserAgent = !hasAgent && sendHeaders.keys.contains { $0.lowercased() == "user-agent" }
+        for (name, value) in sendHeaders {
             urlRequest.setValue(value, forHTTPHeaderField: name)
         }
         if let range = request.header("Range") {
@@ -186,7 +201,10 @@ final class ProxyConnection: @unchecked Sendable {
         }
         // Lengths must match what is sent on; a compressed body would be decoded by URLSession.
         urlRequest.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
-        proxy.upstream.start(urlRequest, connection: self) { [proxy] url in
+        let responseHeaders = proxy.responseHeaders(route: route)
+        proxy.upstream.start(
+            urlRequest, connection: self, responseHeaders: responseHeaders, browserAgent: browserAgent
+        ) { [proxy] url in
             LoopbackProxyURL.make(upstream: url, route: route, port: proxy.listenerPort)
         }
     }

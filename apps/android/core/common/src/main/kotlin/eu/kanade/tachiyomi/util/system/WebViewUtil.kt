@@ -23,6 +23,31 @@ object WebViewUtil {
 
     const val MINIMUM_WEBVIEW_VERSION = 118
 
+    /** The oldest Chrome version the default user agent claims, whatever WebView is installed. */
+    const val MINIMUM_USER_AGENT_CHROME_VERSION = 149
+
+    /**
+     * What sources send as their user agent unless the user set one: Chrome on Android, at the major version of the
+     * installed WebView (never below [MINIMUM_USER_AGENT_CHROME_VERSION]). A fixed old version is what sites behind
+     * bot protection turn away, often as a plain 404, while the same source works in apps that follow the WebView.
+     */
+    fun getDefaultUserAgent(): String {
+        val webViewVersion = try {
+            WebView.getCurrentWebViewPackage()?.versionName
+        } catch (e: Throwable) {
+            logcat(LogPriority.ERROR, e)
+            null
+        }
+        return userAgentFor(webViewVersion)
+    }
+
+    internal fun userAgentFor(webViewVersionName: String?): String {
+        val webViewVersion = webViewVersionName?.substringBefore('.')?.toIntOrNull()
+        val chromeVersion = maxOf(webViewVersion ?: 0, MINIMUM_USER_AGENT_CHROME_VERSION)
+        return "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) " +
+            "Chrome/$chromeVersion.0.0.0 Mobile Safari/537.36"
+    }
+
     /**
      * Uses the WebView's user agent string to create something similar to what Chrome on Android
      * would return.

@@ -6,9 +6,9 @@ import os
 /// The sandbox limits for Nuvio-format providers (`docs/NUVIO_PLUGINS.md`, "Sandbox and limits").
 public struct NuvioLimits: Sendable, Hashable {
     /// One provider run, from loading the script to the answer (synchronous code is interrupted there too).
-    public var providerTimeout: Duration = .seconds(15)
+    public var providerTimeout: Duration = StreamTimeouts.provider
     /// Every provider of one stream list together.
-    public var overallTimeout: Duration = .seconds(16)
+    public var overallTimeout: Duration = StreamTimeouts.provider + .seconds(1)
     /// `fetch` calls per run.
     public var maxRequests = 50
     /// One request (also never longer than the run has left).

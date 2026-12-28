@@ -1,0 +1,603 @@
+{
+  "_comment": "What the player does when a stream fails (docs/streaming-reliability.md, \"Playback errors\"). classify: permanent or transient. expiringCredentials: whether a URL carries a signed, expiring query (token, sig, signature, expires, exp, X-Amz-*; names ignore case). decide: the action for one failure; every action but failover keeps the playback position; recordMirrorFailure is true only for failover. watchdog: the start watchdog (fail after 20000 ms without buffer growth or at the cap: 60000 ms, 90000 ms for MPEG-TS, files of 15 GiB or more, and 4K remuxes). stall: what a stall during playback does (seek just past the buffered edge, then rebuild at the same position, then fail over).",
+  "classify": [
+    {
+      "kind": "network",
+      "status": null,
+      "permanent": false
+    },
+    {
+      "kind": "timeout",
+      "status": null,
+      "permanent": false
+    },
+    {
+      "kind": "reset",
+      "status": null,
+      "permanent": false
+    },
+    {
+      "kind": "http",
+      "status": 500,
+      "permanent": false
+    },
+    {
+      "kind": "http",
+      "status": 502,
+      "permanent": false
+    },
+    {
+      "kind": "http",
+      "status": 503,
+      "permanent": false
+    },
+    {
+      "kind": "http",
+      "status": 429,
+      "permanent": false
+    },
+    {
+      "kind": "http",
+      "status": 408,
+      "permanent": false
+    },
+    {
+      "kind": "http",
+      "status": 401,
+      "permanent": true
+    },
+    {
+      "kind": "http",
+      "status": 403,
+      "permanent": true
+    },
+    {
+      "kind": "http",
+      "status": 404,
+      "permanent": true
+    },
+    {
+      "kind": "http",
+      "status": 410,
+      "permanent": true
+    },
+    {
+      "kind": "http",
+      "status": 426,
+      "permanent": true
+    },
+    {
+      "kind": "http",
+      "status": 400,
+      "permanent": true
+    },
+    {
+      "kind": "http",
+      "status": null,
+      "permanent": false
+    },
+    {
+      "kind": "decoder",
+      "status": null,
+      "permanent": true
+    },
+    {
+      "kind": "unsupported",
+      "status": null,
+      "permanent": true
+    }
+  ],
+  "expiringCredentials": [
+    {
+      "url": "https://cdn.example.org/v/1.mp4",
+      "expiring": false
+    },
+    {
+      "url": "https://cdn.example.org/v/1.mp4?token=abc",
+      "expiring": true
+    },
+    {
+      "url": "https://cdn.example.org/v/1.mp4?a=1&Expires=1700000000&Signature=xyz",
+      "expiring": true
+    },
+    {
+      "url": "https://bucket.example.org/v.mkv?X-Amz-Algorithm=AWS4&X-Amz-Credential=k",
+      "expiring": true
+    },
+    {
+      "url": "https://cdn.example.org/hls/master.m3u8?sig=1&exp=2",
+      "expiring": true
+    },
+    {
+      "url": "https://cdn.example.org/v/1.mp4?quality=1080&lang=en",
+      "expiring": false
+    },
+    {
+      "url": "https://cdn.example.org/v/token/1.mp4",
+      "expiring": false
+    },
+    {
+      "url": "https://cdn.example.org/v/1.mp4#token=abc",
+      "expiring": false
+    },
+    {
+      "url": "https://cdn.example.org/v/1.mp4?tokens=1",
+      "expiring": false
+    }
+  ],
+  "decide": [
+    {
+      "_case": "network error: first retry",
+      "input": {
+        "kind": "network",
+        "status": null,
+        "phase": "starting",
+        "retriesUsed": 0,
+        "engineSwitchAvailable": false,
+        "urlHasExpiringCredentials": false,
+        "linkRefreshed": false
+      },
+      "expect": {
+        "action": "retry",
+        "delayMs": 1500,
+        "recordMirrorFailure": false
+      }
+    },
+    {
+      "_case": "timeout: second retry rebuilds the engine",
+      "input": {
+        "kind": "timeout",
+        "status": null,
+        "phase": "playing",
+        "retriesUsed": 1,
+        "engineSwitchAvailable": false,
+        "urlHasExpiringCredentials": false,
+        "linkRefreshed": false
+      },
+      "expect": {
+        "action": "rebuild",
+        "delayMs": 1500,
+        "recordMirrorFailure": false
+      }
+    },
+    {
+      "_case": "reset after two retries: fail over",
+      "input": {
+        "kind": "reset",
+        "status": null,
+        "phase": "playing",
+        "retriesUsed": 2,
+        "engineSwitchAvailable": false,
+        "urlHasExpiringCredentials": false,
+        "linkRefreshed": false
+      },
+      "expect": {
+        "action": "failover",
+        "delayMs": 0,
+        "recordMirrorFailure": true
+      }
+    },
+    {
+      "_case": "503 while starting: retry",
+      "input": {
+        "kind": "http",
+        "status": 503,
+        "phase": "starting",
+        "retriesUsed": 0,
+        "engineSwitchAvailable": false,
+        "urlHasExpiringCredentials": false,
+        "linkRefreshed": false
+      },
+      "expect": {
+        "action": "retry",
+        "delayMs": 1500,
+        "recordMirrorFailure": false
+      }
+    },
+    {
+      "_case": "429: retry even with an engine switch available",
+      "input": {
+        "kind": "http",
+        "status": 429,
+        "phase": "starting",
+        "retriesUsed": 0,
+        "engineSwitchAvailable": true,
+        "urlHasExpiringCredentials": false,
+        "linkRefreshed": false
+      },
+      "expect": {
+        "action": "retry",
+        "delayMs": 1500,
+        "recordMirrorFailure": false
+      }
+    },
+    {
+      "_case": "404 while starting: fail over, an engine switch cannot help",
+      "input": {
+        "kind": "http",
+        "status": 404,
+        "phase": "starting",
+        "retriesUsed": 0,
+        "engineSwitchAvailable": true,
+        "urlHasExpiringCredentials": false,
+        "linkRefreshed": false
+      },
+      "expect": {
+        "action": "failover",
+        "delayMs": 0,
+        "recordMirrorFailure": true
+      }
+    },
+    {
+      "_case": "410 with expiring credentials: refresh the link",
+      "input": {
+        "kind": "http",
+        "status": 410,
+        "phase": "starting",
+        "retriesUsed": 0,
+        "engineSwitchAvailable": true,
+        "urlHasExpiringCredentials": true,
+        "linkRefreshed": false
+      },
+      "expect": {
+        "action": "refreshLink",
+        "delayMs": 0,
+        "recordMirrorFailure": false
+      }
+    },
+    {
+      "_case": "403 with expiring credentials: refresh the link",
+      "input": {
+        "kind": "http",
+        "status": 403,
+        "phase": "playing",
+        "retriesUsed": 0,
+        "engineSwitchAvailable": false,
+        "urlHasExpiringCredentials": true,
+        "linkRefreshed": false
+      },
+      "expect": {
+        "action": "refreshLink",
+        "delayMs": 0,
+        "recordMirrorFailure": false
+      }
+    },
+    {
+      "_case": "403 after the link was refreshed, starting: switch engine",
+      "input": {
+        "kind": "http",
+        "status": 403,
+        "phase": "starting",
+        "retriesUsed": 0,
+        "engineSwitchAvailable": true,
+        "urlHasExpiringCredentials": true,
+        "linkRefreshed": true
+      },
+      "expect": {
+        "action": "switchEngine",
+        "delayMs": 0,
+        "recordMirrorFailure": false
+      }
+    },
+    {
+      "_case": "403 after the link was refreshed, playing: fail over",
+      "input": {
+        "kind": "http",
+        "status": 403,
+        "phase": "playing",
+        "retriesUsed": 0,
+        "engineSwitchAvailable": true,
+        "urlHasExpiringCredentials": true,
+        "linkRefreshed": true
+      },
+      "expect": {
+        "action": "failover",
+        "delayMs": 0,
+        "recordMirrorFailure": true
+      }
+    },
+    {
+      "_case": "403 without credentials while starting: switch engine",
+      "input": {
+        "kind": "http",
+        "status": 403,
+        "phase": "starting",
+        "retriesUsed": 0,
+        "engineSwitchAvailable": true,
+        "urlHasExpiringCredentials": false,
+        "linkRefreshed": false
+      },
+      "expect": {
+        "action": "switchEngine",
+        "delayMs": 0,
+        "recordMirrorFailure": false
+      }
+    },
+    {
+      "_case": "401 without an engine switch: fail over",
+      "input": {
+        "kind": "http",
+        "status": 401,
+        "phase": "starting",
+        "retriesUsed": 0,
+        "engineSwitchAvailable": false,
+        "urlHasExpiringCredentials": false,
+        "linkRefreshed": false
+      },
+      "expect": {
+        "action": "failover",
+        "delayMs": 0,
+        "recordMirrorFailure": true
+      }
+    },
+    {
+      "_case": "decoder error while starting: switch engine",
+      "input": {
+        "kind": "decoder",
+        "status": null,
+        "phase": "starting",
+        "retriesUsed": 0,
+        "engineSwitchAvailable": true,
+        "urlHasExpiringCredentials": false,
+        "linkRefreshed": false
+      },
+      "expect": {
+        "action": "switchEngine",
+        "delayMs": 0,
+        "recordMirrorFailure": false
+      }
+    },
+    {
+      "_case": "decoder error while playing: fail over",
+      "input": {
+        "kind": "decoder",
+        "status": null,
+        "phase": "playing",
+        "retriesUsed": 0,
+        "engineSwitchAvailable": true,
+        "urlHasExpiringCredentials": false,
+        "linkRefreshed": false
+      },
+      "expect": {
+        "action": "failover",
+        "delayMs": 0,
+        "recordMirrorFailure": true
+      }
+    },
+    {
+      "_case": "unsupported format, engine already switched: fail over",
+      "input": {
+        "kind": "unsupported",
+        "status": null,
+        "phase": "starting",
+        "retriesUsed": 0,
+        "engineSwitchAvailable": false,
+        "urlHasExpiringCredentials": false,
+        "linkRefreshed": false
+      },
+      "expect": {
+        "action": "failover",
+        "delayMs": 0,
+        "recordMirrorFailure": true
+      }
+    },
+    {
+      "_case": "426 while starting: switch engine",
+      "input": {
+        "kind": "http",
+        "status": 426,
+        "phase": "starting",
+        "retriesUsed": 0,
+        "engineSwitchAvailable": true,
+        "urlHasExpiringCredentials": false,
+        "linkRefreshed": false
+      },
+      "expect": {
+        "action": "switchEngine",
+        "delayMs": 0,
+        "recordMirrorFailure": false
+      }
+    },
+    {
+      "_case": "transient never refreshes the link",
+      "input": {
+        "kind": "http",
+        "status": 500,
+        "phase": "starting",
+        "retriesUsed": 0,
+        "engineSwitchAvailable": false,
+        "urlHasExpiringCredentials": true,
+        "linkRefreshed": false
+      },
+      "expect": {
+        "action": "retry",
+        "delayMs": 1500,
+        "recordMirrorFailure": false
+      }
+    }
+  ],
+  "watchdog": [
+    {
+      "_case": "buffer still growing at 30 s",
+      "url": "https://cdn.example.org/v/1.mp4",
+      "container": null,
+      "sizeBytes": 2000000000,
+      "height": 1080,
+      "remux": false,
+      "elapsedMs": 30000,
+      "sinceBufferGrowthMs": 1500,
+      "capMs": 60000,
+      "result": "wait"
+    },
+    {
+      "_case": "20 s without buffer growth",
+      "url": "https://cdn.example.org/v/1.mp4",
+      "container": null,
+      "sizeBytes": null,
+      "height": null,
+      "remux": false,
+      "elapsedMs": 21000,
+      "sinceBufferGrowthMs": 20000,
+      "capMs": 60000,
+      "result": "fail"
+    },
+    {
+      "_case": "19.9 s without buffer growth",
+      "url": "https://cdn.example.org/v/1.mp4",
+      "container": null,
+      "sizeBytes": null,
+      "height": null,
+      "remux": false,
+      "elapsedMs": 19900,
+      "sinceBufferGrowthMs": 19900,
+      "capMs": 60000,
+      "result": "wait"
+    },
+    {
+      "_case": "hard cap at 60 s",
+      "url": "https://cdn.example.org/v/1.mp4",
+      "container": null,
+      "sizeBytes": null,
+      "height": 1080,
+      "remux": false,
+      "elapsedMs": 60000,
+      "sinceBufferGrowthMs": 0,
+      "capMs": 60000,
+      "result": "fail"
+    },
+    {
+      "_case": "MPEG-TS by extension waits to 90 s",
+      "url": "https://cdn.example.org/live/seg.TS?x=1",
+      "container": null,
+      "sizeBytes": null,
+      "height": null,
+      "remux": false,
+      "elapsedMs": 75000,
+      "sinceBufferGrowthMs": 500,
+      "capMs": 90000,
+      "result": "wait"
+    },
+    {
+      "_case": "MPEG-TS by container fails at 90 s",
+      "url": "https://cdn.example.org/live/stream",
+      "container": "mpegts",
+      "sizeBytes": null,
+      "height": null,
+      "remux": false,
+      "elapsedMs": 90000,
+      "sinceBufferGrowthMs": 500,
+      "capMs": 90000,
+      "result": "fail"
+    },
+    {
+      "_case": "15 GiB file waits to 90 s",
+      "url": "https://debrid.example.org/a/1",
+      "container": null,
+      "sizeBytes": 16106127360,
+      "height": 1080,
+      "remux": false,
+      "elapsedMs": 70000,
+      "sinceBufferGrowthMs": 800,
+      "capMs": 90000,
+      "result": "wait"
+    },
+    {
+      "_case": "just under 15 GiB: 60 s",
+      "url": "https://debrid.example.org/a/1",
+      "container": null,
+      "sizeBytes": 16106127359,
+      "height": 1080,
+      "remux": false,
+      "elapsedMs": 70000,
+      "sinceBufferGrowthMs": 800,
+      "capMs": 60000,
+      "result": "fail"
+    },
+    {
+      "_case": "4K remux of unknown size waits to 90 s",
+      "url": "https://debrid.example.org/a/2.mkv",
+      "container": null,
+      "sizeBytes": null,
+      "height": 2160,
+      "remux": true,
+      "elapsedMs": 61000,
+      "sinceBufferGrowthMs": 100,
+      "capMs": 90000,
+      "result": "wait"
+    },
+    {
+      "_case": "4K that is not a remux: 60 s",
+      "url": "https://debrid.example.org/a/3.mkv",
+      "container": null,
+      "sizeBytes": null,
+      "height": 2160,
+      "remux": false,
+      "elapsedMs": 61000,
+      "sinceBufferGrowthMs": 100,
+      "capMs": 60000,
+      "result": "fail"
+    },
+    {
+      "_case": "long cap still fails on 20 s without growth",
+      "url": "https://cdn.example.org/live/seg.ts",
+      "container": null,
+      "sizeBytes": null,
+      "height": null,
+      "remux": false,
+      "elapsedMs": 25000,
+      "sinceBufferGrowthMs": 20000,
+      "capMs": 90000,
+      "result": "fail"
+    }
+  ],
+  "stall": [
+    {
+      "_case": "first stall: seek just past the buffered edge",
+      "input": {
+        "stallsHandled": 0,
+        "positionMs": 61000,
+        "bufferedEndMs": 61200
+      },
+      "expect": {
+        "action": "seekPastBuffer",
+        "seekToMs": 61700
+      }
+    },
+    {
+      "_case": "first stall with nothing buffered ahead",
+      "input": {
+        "stallsHandled": 0,
+        "positionMs": 61000,
+        "bufferedEndMs": 40000
+      },
+      "expect": {
+        "action": "seekPastBuffer",
+        "seekToMs": 61500
+      }
+    },
+    {
+      "_case": "second stall: rebuild at the same position",
+      "input": {
+        "stallsHandled": 1,
+        "positionMs": 62000,
+        "bufferedEndMs": 62100
+      },
+      "expect": {
+        "action": "rebuild",
+        "seekToMs": 62000
+      }
+    },
+    {
+      "_case": "third stall: fail over",
+      "input": {
+        "stallsHandled": 2,
+        "positionMs": 63000,
+        "bufferedEndMs": 63000
+      },
+      "expect": {
+        "action": "failover",
+        "seekToMs": null
+      }
+    }
+  ]
+}

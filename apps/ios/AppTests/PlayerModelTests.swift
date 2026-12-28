@@ -37,6 +37,29 @@ final class FakePlaybackEngine: PlaybackEngine {
         playing = false
     }
 
+    var canSwitch = false
+    var switches: [Int64] = []
+    var rebuilds = 0
+    var loaded: Int64 = 0
+
+    var canSwitchEngine: Bool {
+        canSwitch
+    }
+
+    var loadedMs: Int64 {
+        loaded
+    }
+
+    func switchEngine(startMs: Int64) -> Bool {
+        guard canSwitch else { return false }
+        switches.append(startMs)
+        return true
+    }
+
+    func rebuild() {
+        rebuilds += 1
+    }
+
     func play() {
         playing = true
         onEvent?(.playing(true))
@@ -155,6 +178,12 @@ struct PlayerModelTests {
         let settings = PlayerSettings(defaults: UserDefaults(suiteName: "player-tests-\(UUID().uuidString)")!)
         let model = PlayerModel(session: session, engine: engine, settings: settings)
         model.autoTimers = false
+        // Recovery (docs/streaming-reliability.md) retries the same stream first: no delay, and the hosts here have
+        // already refused the browser agent, so a 403 goes straight to the next stream.
+        model.retryDelayMs = 0
+        for host in ["a.test", "b.test"] {
+            PlainAgentHosts.shared.remember(host: host)
+        }
         model.proxyURL = nil
         model.fetch = { _, _ in Data() }
         model.skipTimes = nil
@@ -306,7 +335,7 @@ struct PlayerModelTests {
         engine.emit(.ready(durationMs: 1_440_000))
         #expect(model.session.lockedSource == nil)
         engine.positionMs = 200_000
-        engine.emit(.failed("stalled"))
+        engine.emit(.failed("HTTP error 404 Not Found"))
         await settle { engine.loads.count == 2 }
         #expect(engine.loads.last?.url == "https://b.test/one.m3u8")
         #expect(!model.closeRequested)
@@ -321,7 +350,7 @@ struct PlayerModelTests {
         await model.start()
         engine.emit(.ready(durationMs: 1_440_000))
         engine.positionMs = 200_000
-        engine.emit(.failed("stalled"))
+        engine.emit(.failed("HTTP error 404 Not Found"))
         await settle { engine.loads.count == 2 }
         #expect(engine.loads.last == .init(url: "https://a.test/two.m3u8", startMs: 200_000))
 

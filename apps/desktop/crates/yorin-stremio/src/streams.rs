@@ -357,11 +357,25 @@ fn play(s: &Stream, url: &str, addon_name: &str) -> Playable {
     stream.label = Some(addon_name.into());
     stream.container = container;
     stream.headers = s.headers.clone();
+    stream.response_headers = s.response_headers.clone();
     stream.subtitles = s
         .subtitles
         .iter()
-        .map(|sub| SubtitleRef::new(sub.url.clone(), display_name(sub.lang.as_deref()), sub.lang.clone()))
+        .map(|sub| {
+            let label = sub.label.clone().unwrap_or_else(|| display_name(sub.lang.as_deref()));
+            SubtitleRef::new(sub.url.clone(), label, sub.lang.clone())
+        })
         .collect();
+    let facts = yorin_media_core::stream_facts::parse(
+        s.name.as_deref(),
+        s.title.as_deref(),
+        s.description.as_deref(),
+        s.filename.as_deref(),
+        s.video_size,
+    );
+    stream.debrid = facts.is_debrid().then(|| facts.debrid.clone());
+    stream.cached = facts.cached;
+    stream.size_bytes = facts.size_bytes;
     let detail = detail(s);
     let mut container_name = (container != StreamContainer::Unknown).then(|| container.as_str().to_uppercase());
     if let (Some(name), Some(d)) = (&container_name, &detail) {

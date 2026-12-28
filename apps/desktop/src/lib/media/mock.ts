@@ -1096,7 +1096,17 @@ function streamsFor(
   return keyed.map(({ d, match }, i) => {
     const id = `${d.providerId}|${e.id}|${d.quality}|${d.kind}|${i}`;
     const rank = order.findIndex((x) => x.d === d);
-    const full: MockStream = { ...d, id, audioMatch: match, rank, p2p: false, blocked: null };
+    const full: MockStream = {
+      ...d,
+      id,
+      audioMatch: match,
+      rank,
+      p2p: false,
+      blocked: null,
+      infoHash: null,
+      fileIdx: null,
+      uncachedDebrid: d.tags.cached === false,
+    };
     streamsById.set(id, full);
     return full;
   });
@@ -1772,6 +1782,9 @@ export const mockMediaApi: MediaApi = {
       logoUrl: null,
       backdropUrl: coverUrl(`${row.seed.key}-bg`, '', 640, 360),
     };
+  },
+  async refreshStream(_episodeId, streamId) {
+    return streamId;
   },
   async play(episodeId, streamId, category, _online, audio) {
     await latency(300);

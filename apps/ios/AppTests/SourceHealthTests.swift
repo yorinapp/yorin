@@ -185,4 +185,29 @@ struct SourceHealthTests {
         #expect(record.lastSuccess == start)
         #expect(record.failingSince == start.addingTimeInterval(3600))
     }
+
+    private func outcome(_ hoursAgo: Double, _ operation: SourceOperation, _ error: SourceErrorKind? = nil) -> SourceOutcome {
+        SourceOutcome(date: now.addingTimeInterval(-hoursAgo * 3600), operation: operation, error: error)
+    }
+
+    @Test func aFailedCheckBeforeAWorkingRequestNoLongerCounts() {
+        var record = SourceHealthRecord()
+        record.append(outcome(9, .healthCheck, .http(404)))
+        record.append(outcome(1, .browse))
+        #expect(SourceHealthLogic.status(of: record, now: now) == .healthy)
+    }
+
+    @Test func aFailedCheckAfterAWorkingRequestStillCounts() {
+        var record = SourceHealthRecord()
+        record.append(outcome(9, .browse))
+        record.append(outcome(1, .healthCheck, .http(404)))
+        #expect(SourceHealthLogic.status(of: record, now: now) == .degraded)
+    }
+
+    @Test func aFailedRealRequestIsNeverDiscarded() {
+        var record = SourceHealthRecord()
+        record.append(outcome(3, .browse))
+        record.append(outcome(2, .details, .http(404)))
+        #expect(SourceHealthLogic.status(of: record, now: now) == .degraded)
+    }
 }

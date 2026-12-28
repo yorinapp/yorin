@@ -97,7 +97,16 @@ export class HlsJsEngine implements Engine {
     on('playing', () => emit({ kind: 'buffering', buffering: false }));
     on('canplay', () => emit({ kind: 'buffering', buffering: false }));
     on('ended', () => emit({ kind: 'ended' }));
-    on('error', () => emit({ kind: 'ended', error: v.error?.message || 'the video could not be played' }));
+    // The element's own codes, as words the playback policy reads (2 network, 3 decode, 4 not supported).
+    on('error', () => {
+      const code = v.error?.code;
+      const named =
+        code === 2 ? 'network error' : code === 3 ? 'decode error' : code === 4 ? 'source not supported' : '';
+      emit({
+        kind: 'ended',
+        error: [named, v.error?.message].filter(Boolean).join(': ') || 'the video could not be played',
+      });
+    });
 
     for (const [i, s] of (request.subtitles ?? []).entries()) {
       // <track> takes WebVTT only: SRT/ASS reach this engine converted by the core's proxy (or are skipped).
@@ -128,7 +137,10 @@ export class HlsJsEngine implements Engine {
         hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => this.#publishTracks());
         hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, () => this.#publishTracks());
         hls.on(Hls.Events.ERROR, (_e, data) => {
-          if (data.fatal) emit({ kind: 'ended', error: `hls.js: ${data.details}` });
+          if (!data.fatal) return;
+          // The HTTP status of a failed request lets the policy tell a gone file from a blip.
+          const code = data.response?.code;
+          emit({ kind: 'ended', error: `hls.js: ${data.details}${code ? ` (HTTP ${code})` : ''}` });
         });
         hls.loadSource(request.url);
         hls.attachMedia(v);

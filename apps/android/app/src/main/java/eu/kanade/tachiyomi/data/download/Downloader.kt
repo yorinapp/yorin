@@ -56,6 +56,7 @@ import mihon.domain.source.health.recording
 import nl.adaptivity.xmlutil.serialization.XML
 import okhttp3.Response
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.core.common.storage.displayablePath
 import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.core.metadata.comicinfo.COMIC_INFO_FILE
@@ -122,6 +123,15 @@ class Downloader(
     init {
         scope.launch(Dispatchers.Main, CoroutineStart.UNDISPATCHED) {
             addAllToQueue(withContext(Dispatchers.IO) { store.restore() })
+            // Downloads of sources that hadn't loaded yet are restored when the sources change. This starts
+            // after the first restore, so hasUnresolved is already set when the first emission is checked.
+            launch(Dispatchers.IO) {
+                sourceManager.sources.collect {
+                    if (!store.hasUnresolved) return@collect
+                    val restored = store.restore()
+                    if (restored.isNotEmpty()) withContext(Dispatchers.Main) { addAllToQueue(restored) }
+                }
+            }
         }
     }
 
@@ -446,7 +456,21 @@ class Downloader(
             return
         }
 
-        val tmpDir = mangaDir.createDirectory(chapterDirname + TMP_DIR_SUFFIX)!!
+        val tmpDir = mangaDir.createDirectory(chapterDirname + TMP_DIR_SUFFIX)
+        if (tmpDir == null) {
+            // Saving to a folder the app can no longer write to must fail this chapter, not stop the whole queue
+            download.status = Download.State.ERROR
+            notifier.onError(
+                context.stringResource(
+                    MR.strings.storage_failed_to_create_directory,
+                    mangaDir.displayablePath + "/" + chapterDirname + TMP_DIR_SUFFIX,
+                ),
+                download.chapter.name,
+                download.manga.title,
+                download.manga.id,
+            )
+            return
+        }
 
         try {
             // If the page list already exists, start from the file
@@ -494,6 +518,15 @@ class Downloader(
 
             if (!isDownloadSuccessful(download, tmpDir)) {
                 download.status = Download.State.ERROR
+                // A page that failed has already been reported; this covers the ones that ended without a page
+                if (download.pages.orEmpty().none { it.status is Page.State.Error }) {
+                    notifier.onError(
+                        context.stringResource(MR.strings.page_list_empty_error),
+                        download.chapter.name,
+                        download.manga.title,
+                        download.manga.id,
+                    )
+                }
                 return
             }
 
@@ -801,7 +834,8 @@ class Downloader(
                     download.status = Download.State.NOT_DOWNLOADED
                 }
             }
-            store.clear()
+            // Entries of sources that haven't loaded yet aren't in the queue, so they stay in the store
+            store.removeAll(it)
             emptyList()
         }
     }
@@ -823,7 +857,7 @@ class Downloader(
                 }
             }
             downloads.forEach { it.status = Download.State.QUEUE }
-            store.clear()
+            store.removeAll(queue.filter { it.chapter.id !in kept })
             store.addAll(downloads)
             downloads
         }

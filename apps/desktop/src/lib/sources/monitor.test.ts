@@ -7,6 +7,7 @@ import {
   classify,
   errorSummary,
   isDue,
+  isSeriesGone,
   networkAllows,
   pickSeries,
   shouldAlert,
@@ -96,5 +97,33 @@ describe('rules', () => {
     ];
     expect(sortWorstFirst(rows, 3).map((r) => r.name)).toEqual(['C', 'A', 'B']);
     expect(ago(0, 3 * DAY)).toBe('3 days ago');
+  });
+});
+
+describe('health checks and real requests', () => {
+  const check = (date: number, error?: Outcome['error']): Outcome => ({
+    date,
+    operation: 'healthCheck',
+    error,
+  });
+  const real = (date: number, error?: Outcome['error']): Outcome => ({ date, operation: 'browse', error });
+
+  it('a failed check before a working request no longer counts', () => {
+    expect(statusOf(rec(check(1, 'http'), real(2)), 3)).toBe('healthy');
+  });
+
+  it('a failed check after a working request still counts', () => {
+    expect(statusOf(rec(real(1), check(2, 'http')), 3)).toBe('degraded');
+  });
+
+  it('a failed real request is never discarded', () => {
+    expect(statusOf(rec(real(1), real(2, 'http')), 3)).toBe('degraded');
+  });
+
+  it('404 and 410 say the series is gone', () => {
+    expect(isSeriesGone(new Error('HTTP 404'))).toBe(true);
+    expect(isSeriesGone(new Error('HTTP 410'))).toBe(true);
+    expect(isSeriesGone(new Error('HTTP 500'))).toBe(false);
+    expect(isSeriesGone(new Error('timed out'))).toBe(false);
   });
 });

@@ -6,6 +6,24 @@ use crate::{
     sub_dub,
 };
 
+/// Which file size comes first among streams of the same quality and cache state.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SizePreference {
+    #[default]
+    Larger,
+    Smaller,
+}
+
+impl SizePreference {
+    pub fn parse(raw: Option<&str>) -> Self {
+        if raw == Some("smaller") {
+            Self::Smaller
+        } else {
+            Self::Larger
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct StreamPreferences {
     pub kind: Option<StreamKind>,
@@ -16,12 +34,20 @@ pub struct StreamPreferences {
     pub quality: Option<i32>,
     /// Whether the playback engine can open MKV (mpv can; hls.js cannot).
     pub supports_mkv: bool,
+    pub size_preference: SizePreference,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RankedStream {
     pub stream: MediaStream,
     pub supported: bool,
+}
+
+impl RankedStream {
+    /// Autoplay and failover may pick it: supported and not an uncached debrid stream.
+    pub fn autoplay(&self) -> bool {
+        self.supported && !self.stream.is_uncached_debrid()
+    }
 }
 
 pub fn is_supported(container: StreamContainer, supports_mkv: bool) -> bool {
@@ -59,10 +85,10 @@ pub fn is_auto(quality: Option<&str>) -> bool {
     })
 }
 
-/// Keys, most important first: engine support, preferred kind (the title's Sub / Dub choice beats a remembered server
+/// Keys, most important first: uncached debrid last, engine support, preferred kind (the title's Sub / Dub choice beats a remembered server
 /// of the other kind; multi-audio, then unknown kind, between a match and the other kind; Raw wanted puts raw streams
-/// first), remembered label, preferred audio language, quality, container (HLS, MP4, MKV, unknown), then source
-/// order. Plugin streams and binge groups are ordered by the callers (`play_order`, the picker).
+/// first), remembered label, preferred audio language, quality, cached debrid first, size (`size_preference`, unknown
+/// last), container (HLS, MP4, MKV, unknown), then source order (`docs/streaming-reliability.md`, "Ranking"). Plugin streams and binge groups are ordered by the callers (`play_order`, the picker).
 pub fn rank(streams: &[MediaStream], prefs: &StreamPreferences) -> Vec<RankedStream> {
     let mut keyed: Vec<(Vec<i64>, &MediaStream)> = streams
         .iter()
@@ -97,8 +123,21 @@ fn sort_key(s: &MediaStream, prefs: &StreamPreferences) -> Vec<i64> {
         StreamContainer::Unknown => 3,
     };
     let b = |v: bool| if v { 0 } else { 1 };
-    let mut key = vec![b(supported), kind, i64::from(raw), b(remembered), b(lang)];
+    let mut key = vec![
+        i64::from(s.is_uncached_debrid()),
+        b(supported),
+        kind,
+        i64::from(raw),
+        b(remembered),
+        b(lang),
+    ];
     key.extend(quality_key(s.quality.as_deref(), prefs.quality));
+    key.push(b(s.cached == Some(true)));
+    key.extend(match (s.size_bytes, prefs.size_preference) {
+        (Some(size), SizePreference::Larger) => [0, -size],
+        (Some(size), SizePreference::Smaller) => [0, size],
+        (None, _) => [1, 0],
+    });
     key.push(container);
     key
 }

@@ -14,10 +14,13 @@ final class HybridPlaybackEngine: PlaybackEngine {
     private(set) var active: any PlaybackEngine
     var preference: @MainActor () -> PlayerEnginePreference = { PlayerEnginePreference.current }
     /// Remote items for mpv go through the loopback proxy: URLSession does the TLS checks and the headers.
-    var proxy: (@Sendable (URL, [String: String]) async throws -> URL)? = { url, headers in
-        try await LoopbackProxy.shared.url(for: url, headers: headers)
+    var proxy: (@Sendable (URL, [String: String], [String: String]) async throws -> URL)? = { url, headers, response in
+        try await LoopbackProxy.shared.url(for: url, headers: headers, responseHeaders: response)
     }
 
+    /// An item AVPlayer can't open (not for the network) gets mpv on its own. The player model turns this off: it
+    /// decides through `PlaybackPolicy` and calls `switchEngine` itself.
+    var fallsBackItself = true
     private var mpvEngine: MPVEngine?
     private var mpvUnavailable = false
     private var item: PlaybackItem?
@@ -28,6 +31,8 @@ final class HybridPlaybackEngine: PlaybackEngine {
     private var boost: Float = 1
     /// Streams AVPlayer couldn't open this session: they go straight to mpv next time.
     private var needsMPV: Set<String> = []
+    /// Streams mpv couldn't open: they go to AVPlayer next time.
+    private var needsAV: Set<String> = []
 
     init(av: AVPlayerEngine = AVPlayerEngine()) {
         self.av = av
@@ -56,6 +61,9 @@ final class HybridPlaybackEngine: PlaybackEngine {
         if preference == .automatic, needsMPV.contains(Self.key(item)) {
             kind = .mpv
         }
+        if preference == .automatic, needsAV.contains(Self.key(item)) {
+            kind = .avPlayer
+        }
         open(item, on: kind, startMs: startMs)
     }
 
@@ -77,7 +85,7 @@ final class HybridPlaybackEngine: PlaybackEngine {
         }
         let token = generation
         Task { [weak self] in
-            let proxied = try? await proxy(item.url, item.headers)
+            let proxied = try? await proxy(item.url, item.headers, item.responseHeaders)
             guard let self, token == generation else { return }
             var through = item
             if let proxied {
@@ -102,7 +110,7 @@ final class HybridPlaybackEngine: PlaybackEngine {
         switch event {
         case .ready:
             readyReported = true
-        case .failed where kind == .avPlayer && !readyReported:
+        case .failed where kind == .avPlayer && !readyReported && fallsBackItself:
             if let item, PlaybackEngineRouter.fallsBackToMPV(
                 preference: preference(),
                 failedBeforeReady: true,
@@ -116,6 +124,46 @@ final class HybridPlaybackEngine: PlaybackEngine {
             break
         }
         onEvent?(event)
+    }
+
+    // MARK: Recovery
+
+    var canSwitchEngine: Bool {
+        guard item != nil, preference() == .automatic else { return false }
+        return active.kind == .mpv || mpv != nil
+    }
+
+    /// Opens the current item in the other engine; later loads of it stay there this session.
+    func switchEngine(startMs: Int64) -> Bool {
+        guard canSwitchEngine, let item else { return false }
+        let key = Self.key(item)
+        let target: PlaybackEngineKind = active.kind == .avPlayer ? .mpv : .avPlayer
+        if target == .mpv {
+            needsMPV.insert(key)
+            needsAV.remove(key)
+        } else {
+            needsAV.insert(key)
+            needsMPV.remove(key)
+        }
+        readyReported = false
+        self.startMs = startMs
+        open(item, on: target, startMs: startMs)
+        return true
+    }
+
+    /// Stops the current item so the next load starts clean (the AVPlayer and mpv instances stay: the video surface
+    /// and Picture in Picture hold them).
+    func rebuild() {
+        generation += 1
+        active.stop()
+    }
+
+    var loadedMs: Int64 {
+        active.loadedMs
+    }
+
+    var lastFailureClass: EngineFailureClass? {
+        active.lastFailureClass
     }
 
     private static func key(_ item: PlaybackItem) -> String {

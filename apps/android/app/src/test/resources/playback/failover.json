@@ -1,0 +1,288 @@
+{
+  "_comment": "The streams automatic failover tries next (docs/streaming-reliability.md, \"Failover\"). candidates are in rank order. Left out: the failed stream, every stream already tried (by id), uncached debrid streams, and a stream with the same infoHash (case-insensitive) and fileIdx (a missing fileIdx only equals a missing one) as a stream already tried from the same provider. The rest: the failed stream's provider first, then the others, each in rank order. The failed stream counts as tried.",
+  "candidates": [
+    {
+      "id": "a1",
+      "provider": "A",
+      "infoHash": "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678",
+      "fileIdx": 1
+    },
+    {
+      "id": "a2",
+      "provider": "A",
+      "infoHash": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+      "fileIdx": 1
+    },
+    {
+      "id": "a3",
+      "provider": "A",
+      "infoHash": "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678",
+      "fileIdx": 2
+    },
+    {
+      "id": "a4",
+      "provider": "A",
+      "infoHash": null,
+      "fileIdx": null
+    },
+    {
+      "id": "a5",
+      "provider": "A",
+      "infoHash": "0123456789abcdef0123456789abcdef01234567",
+      "fileIdx": null,
+      "uncachedDebrid": true
+    },
+    {
+      "id": "b1",
+      "provider": "B",
+      "infoHash": "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678",
+      "fileIdx": 1
+    },
+    {
+      "id": "b2",
+      "provider": "B",
+      "infoHash": "0123456789abcdef0123456789abcdef01234567",
+      "fileIdx": null
+    },
+    {
+      "id": "c1",
+      "provider": "C",
+      "infoHash": null,
+      "fileIdx": null
+    },
+    {
+      "id": "a6",
+      "provider": "A",
+      "infoHash": "0123456789abcdef0123456789abcdef01234567",
+      "fileIdx": null
+    }
+  ],
+  "cases": [
+    {
+      "_case": "same provider first; the same torrent file from the same provider is skipped",
+      "failed": {
+        "id": "a1",
+        "provider": "A",
+        "infoHash": "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678",
+        "fileIdx": 1
+      },
+      "tried": [],
+      "order": [
+        "a3",
+        "a4",
+        "a6",
+        "b1",
+        "b2",
+        "c1"
+      ]
+    },
+    {
+      "_case": "another provider's copy of the same torrent is still tried",
+      "failed": {
+        "id": "b1",
+        "provider": "B",
+        "infoHash": "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678",
+        "fileIdx": 1
+      },
+      "tried": [],
+      "order": [
+        "b2",
+        "a1",
+        "a2",
+        "a3",
+        "a4",
+        "c1",
+        "a6"
+      ]
+    },
+    {
+      "_case": "earlier tries count, by id and by torrent",
+      "failed": {
+        "id": "a4",
+        "provider": "A",
+        "infoHash": null,
+        "fileIdx": null
+      },
+      "tried": [
+        {
+          "id": "b2",
+          "provider": "B",
+          "infoHash": "0123456789abcdef0123456789abcdef01234567",
+          "fileIdx": null
+        },
+        {
+          "id": "z1",
+          "provider": "A",
+          "infoHash": "0123456789abcdef0123456789abcdef01234567",
+          "fileIdx": null
+        }
+      ],
+      "order": [
+        "a1",
+        "a2",
+        "a3",
+        "b1",
+        "c1"
+      ]
+    },
+    {
+      "_case": "a missing fileIdx is not the same file as fileIdx 1",
+      "failed": {
+        "id": "c1",
+        "provider": "C",
+        "infoHash": null,
+        "fileIdx": null
+      },
+      "tried": [
+        {
+          "id": "x9",
+          "provider": "A",
+          "infoHash": "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678",
+          "fileIdx": null
+        }
+      ],
+      "order": [
+        "a1",
+        "a2",
+        "a3",
+        "a4",
+        "b1",
+        "b2",
+        "a6"
+      ]
+    },
+    {
+      "_case": "a web stream failed: nothing is skipped by torrent",
+      "failed": {
+        "id": "c1",
+        "provider": "C",
+        "infoHash": null,
+        "fileIdx": null
+      },
+      "tried": [],
+      "order": [
+        "a1",
+        "a2",
+        "a3",
+        "a4",
+        "b1",
+        "b2",
+        "a6"
+      ]
+    }
+  ],
+  "byKind": {
+    "_comment": "After the failed stream's provider, the other providers go by kind: extension sources (CloudStream, Aniyomi, mediaApi extensions) first, then add-on streams (web and debrid), then torrents (P2P) last; rank order within each kind. A candidate without kind counts as addon. candidates are in rank order.",
+    "candidates": [
+      {
+        "id": "t1",
+        "provider": "T",
+        "kind": "torrent",
+        "infoHash": null,
+        "fileIdx": null
+      },
+      {
+        "id": "w1",
+        "provider": "W",
+        "kind": "addon",
+        "infoHash": null,
+        "fileIdx": null
+      },
+      {
+        "id": "e1",
+        "provider": "E",
+        "kind": "extension",
+        "infoHash": null,
+        "fileIdx": null
+      },
+      {
+        "id": "x1",
+        "provider": "X",
+        "kind": "extension",
+        "infoHash": null,
+        "fileIdx": null
+      },
+      {
+        "id": "t2",
+        "provider": "T",
+        "kind": "torrent",
+        "infoHash": null,
+        "fileIdx": null
+      },
+      {
+        "id": "w2",
+        "provider": "W",
+        "kind": "addon",
+        "infoHash": null,
+        "fileIdx": null
+      },
+      {
+        "id": "e2",
+        "provider": "E",
+        "kind": "extension",
+        "infoHash": null,
+        "fileIdx": null
+      }
+    ],
+    "cases": [
+      {
+        "_case": "a failed add-on stream goes to extension sources first, torrents last",
+        "failed": {
+          "id": "w1",
+          "provider": "W",
+          "kind": "addon",
+          "infoHash": null,
+          "fileIdx": null
+        },
+        "tried": [],
+        "order": [
+          "w2",
+          "e1",
+          "x1",
+          "e2",
+          "t1",
+          "t2"
+        ]
+      },
+      {
+        "_case": "a failed extension source tries its own servers, then the other extensions, then add-ons, then torrents",
+        "failed": {
+          "id": "e1",
+          "provider": "E",
+          "kind": "extension",
+          "infoHash": null,
+          "fileIdx": null
+        },
+        "tried": [],
+        "order": [
+          "e2",
+          "x1",
+          "w1",
+          "w2",
+          "t1",
+          "t2"
+        ]
+      },
+      {
+        "_case": "a failed torrent: its own provider first as always, then extensions, then add-ons; tried ones left out",
+        "failed": {
+          "id": "t1",
+          "provider": "T",
+          "kind": "torrent",
+          "infoHash": null,
+          "fileIdx": null
+        },
+        "tried": [
+          "x1"
+        ],
+        "order": [
+          "t2",
+          "e1",
+          "e2",
+          "w1",
+          "w2"
+        ]
+      }
+    ]
+  }
+}

@@ -109,17 +109,34 @@ export const operationTitle = (o: Operation): string =>
  * - otherwise healthy (unknown without outcomes).
  */
 export function statusOf(rec: HealthRecord | undefined, now: number = Date.now()): CheckStatus {
-  const last = rec?.outcomes[rec.outcomes.length - 1];
+  const outcomes = rec ? withoutOutdatedChecks(rec.outcomes) : [];
+  const last = outcomes[outcomes.length - 1];
   if (!rec || !last) return 'unknown';
   if (last.error === 'cloudflare') return 'needsCloudflare';
   let streak = 0;
-  for (let i = rec.outcomes.length - 1; i >= 0 && rec.outcomes[i]!.error; i--) streak++;
+  for (let i = outcomes.length - 1; i >= 0 && outcomes[i]!.error; i--) streak++;
   if (streak >= FAILING_STREAK)
     return rec.failingSince !== null && now - rec.failingSince > DEAD_AFTER ? 'dead' : 'failing';
   if (streak === 1) return 'degraded';
-  const recent = rec.outcomes.slice(-10);
+  const recent = outcomes.slice(-10);
   const failures = recent.filter((o) => o.error).length;
   return failures * 3 >= recent.length && failures > 0 ? 'degraded' : 'healthy';
+}
+
+/**
+ * A health check loads one stored series, which says little about the site: a failed check followed by a real
+ * request that worked (browsing, an update, reading) is outdated, so it no longer counts against the source.
+ */
+function withoutOutdatedChecks(outcomes: Outcome[]): Outcome[] {
+  let lastRealSuccess = -Infinity;
+  for (const o of outcomes) if (!o.error && o.operation !== 'healthCheck') lastRealSuccess = o.date;
+  return outcomes.filter((o) => !(o.error && o.operation === 'healthCheck' && o.date <= lastRealSuccess));
+}
+
+/** Whether `e` says the one series asked for is gone (404, 410), not that the site is down. */
+export function isSeriesGone(e: unknown): boolean {
+  const c = classify(e);
+  return c?.kind === 'http' && (c.code === 404 || c.code === 410);
 }
 
 export const statusLabel = (s: CheckStatus): string =>

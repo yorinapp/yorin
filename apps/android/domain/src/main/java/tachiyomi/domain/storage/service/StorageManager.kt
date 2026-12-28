@@ -24,13 +24,27 @@ import java.util.concurrent.ConcurrentHashMap
 class StorageManager(
     @AppCoroutineScope private val scope: CoroutineScope,
     private val context: Context,
-    storagePreferences: StoragePreferences,
+    private val storagePreferences: StoragePreferences,
 ) {
 
+    // Only a folder that was found is kept: one that wasn't there (storage access not granted yet, a drive not
+    // mounted, access being re-granted) is looked for again on the next use, not for the rest of the process
     @Volatile
-    private var baseDirLazy: Lazy<UniFile?> = lazy { getBaseDir(storagePreferences.baseStorageDirectory.get()) }
+    private var resolvedBaseDir: UniFile? = null
+    private val baseDirLock = Any()
     private val baseDir: UniFile?
-        get() = baseDirLazy.value
+        get() {
+            resolvedBaseDir?.let { return it }
+            val uri = storagePreferences.baseStorageDirectory.get()
+            val resolved = getBaseDir(uri)
+            // The resolve can be slow: only keep it if the folder wasn't changed meanwhile
+            if (resolved != null) {
+                synchronized(baseDirLock) {
+                    if (storagePreferences.baseStorageDirectory.get() == uri) resolvedBaseDir = resolved
+                }
+            }
+            return resolved
+        }
 
     // On SAF, createDirectory lists the whole base directory to find an existing child, so a resolved child
     // is reused while it's under the current base directory and still exists; it can be deleted outside the app
@@ -45,7 +59,8 @@ class StorageManager(
             .drop(1)
             .distinctUntilChanged()
             .onEach { uri ->
-                baseDirLazy = lazyOf(getBaseDir(uri))
+                val resolved = getBaseDir(uri)
+                synchronized(baseDirLock) { resolvedBaseDir = resolved }
                 baseDir?.let { parent ->
                     parent.createDirectory(AUTOMATIC_BACKUPS_PATH)
                     parent.createDirectory(LOCAL_SOURCE_PATH)

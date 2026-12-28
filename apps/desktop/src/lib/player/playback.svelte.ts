@@ -38,13 +38,20 @@ import { HlsJsEngine, MpvEngine, mpvSupport } from './engines';
 import {
   autoSkipAt,
   classify,
+  classifyEngineError,
+  decidePlayback,
   endingStart,
   failoverOrder,
+  hasExpiringCredentials,
   pillSegment,
   ProgressThrottle,
   sanitize,
   skipLabel,
+  stallPolicy,
+  startCapMs,
+  startTimedOut,
   WatchProgress,
+  type FailureKind,
   type Segment,
 } from './logic';
 import { knownDuration, PlayerModel, type Engine } from './model.svelte';
@@ -55,6 +62,7 @@ import {
   newAttempts,
   p2pLoadingLine,
   p2pRetryStep,
+  heightOf,
   p2pStartCheck,
   P2P_STALL_MS,
   retryNotice,
@@ -139,6 +147,10 @@ function watchModel(on: UserChoices): PlayerModel {
 
 /** How long after a load a remembered subtitle may still turn up (external subtitles are added asynchronously). */
 const SUB_WAIT_MS = 15_000;
+/** Playing, waiting with no picture this long: a stall (seek past the buffer, rebuild, then fail over). */
+const STALL_MS = 10_000;
+/** Playing this far past a recovery clears the stream's retry and stall counts. */
+const RECOVERED_AFTER_S = 15;
 
 export type StartOptions = {
   episodeId: number;
@@ -192,6 +204,27 @@ class Playback {
   /** Started on the title's last source by "Continue with last source": failing to start asks, never moves on. */
   /** Bumped by every stream switch, so only the newest one's answer is used. */
   #switchSeq = 0;
+  /** Transient retries of the playing stream so far (`decidePlayback`: 2, the second rebuilds the engine). */
+  #retries = 0;
+  /** The stream's link was re-fetched from its add-on once already. */
+  #linkRefreshed = false;
+  /** The stream was opened in the other engine once already. */
+  #engineSwitched = false;
+  /** Stalls of the playing stream handled so far (`stallPolicy`). */
+  #stalls = 0;
+  /** Where the last recovery reopened the stream (counts clear 15 s past it). */
+  #recoverFrom: number | null = null;
+  /** Where the stream started in this session (a resume), seconds. */
+  #startAt: number | null = null;
+  /** This attempt's start watchdog: when it opened, the most buffer and position seen, when that last grew. */
+  #openedAt = 0;
+  #growth = -1;
+  #growthAt = 0;
+  #stallSince: number | null = null;
+  /** mpv could play here (libmpv loaded, a surface): hls.js streams may switch to it. */
+  #mpvOk = false;
+  /** A recovery (retry, rebuild, engine switch, link refresh) is under way (the connecting screen stays up). */
+  #retrying = $state(false);
   #lastSource: (RememberedSource & { mediaId: number }) | null = null;
   engineKind = $state<'mpv' | 'hls.js'>('hls.js');
   episodes = $state<Episode[]>([]);
@@ -427,6 +460,8 @@ class Playback {
         untrack(() => this.#nowPlaying());
       });
     });
+    // The start watchdog and the stall rule (web streams; torrents have their own watch).
+    setInterval(() => untrack(() => this.#watch()), 1000);
     if (typeof window !== 'undefined') {
       window.addEventListener('pagehide', () => this.active && void this.report('close'));
       // Hidden (minimised, another space, the window closed to the tray): save now, timers may stop.
@@ -456,7 +491,8 @@ class Playback {
     }
     if (token !== this.#token) return;
     const support = isTauri ? await mpvSupport() : null;
-    this.engineKind = support?.mpv && support.surface && o.engine !== 'hls.js' ? 'mpv' : 'hls.js';
+    this.#mpvOk = !!(support?.mpv && support.surface);
+    this.engineKind = this.#mpvOk && o.engine !== 'hls.js' ? 'mpv' : 'hls.js';
     this.category = o.category ?? null;
     this.episodes = [];
     this.mode = 'full';
@@ -581,9 +617,15 @@ class Playback {
   async #begin(s: PlaybackSession, start: number | null, fresh: boolean) {
     this.session = s;
     this.fatal = null;
+    // Every stream starts over: it is not yet played, and its recoveries are its own.
+    this.#everPlayed = false;
+    this.#retries = 0;
+    this.#linkRefreshed = false;
+    this.#engineSwitched = false;
+    this.#stalls = 0;
+    this.#recoverFrom = null;
     if (fresh) {
       this.#fired = new Set();
-      this.#everPlayed = false;
       this.#tried = new Set([s.stream.id]);
       this.#attempts = newAttempts();
       this.extraSubs = [];
@@ -612,6 +654,7 @@ class Playback {
         this.resumedAt = null;
       }, 6000);
     }
+    this.#startAt = at;
     this.#throttle.mark(Date.now());
     // Watched starts over with a new episode; a new stream of the same one keeps it. Starting anywhere but 0 (a
     // resume, a hand-over, a stream switch) is a seek for the jump guard.
@@ -635,7 +678,17 @@ class Playback {
     clearTimeout(this.#langNoticeTimer);
     this.langNotice = s.languageNotice ?? null;
     if (this.langNotice) this.#langNoticeTimer = setTimeout(() => (this.langNotice = null), 9000);
+    this.#markOpen();
     await this.model.open(this.#engine(), this.#request(s, at));
+  }
+
+  /** A new attempt starts its watchdog clock. */
+  #markOpen() {
+    const now = Date.now();
+    this.#openedAt = now;
+    this.#growth = -1;
+    this.#growthAt = now;
+    this.#stallSince = null;
   }
 
   /** Asks for the loading screen of an episode; the screen shows the title until (and unless) it arrives. */
@@ -758,6 +811,11 @@ class Playback {
       // Playing: Continue on shows it on the other devices without waiting for the first 10 s write.
       void this.report('play');
     }
+    // Past the last recovery for a while: the stream is healthy again, its retries and stalls start over.
+    if ((this.#retries || this.#stalls) && pos > (this.#recoverFrom ?? 0) + RECOVERED_AFTER_S) {
+      this.#retries = 0;
+      this.#stalls = 0;
+    }
     const toggles = {
       op: this.prefs.autoSkipOpening,
       ed: this.prefs.autoSkipEnding,
@@ -785,10 +843,23 @@ class Playback {
     }, ms);
   }
 
-  /** Nothing ever played → the next stream we haven't tried (best first); a dead end only when none is left. */
-  #failover() {
+  /**
+   * A stream failed, at the start or mid-play (`docs/streaming-reliability.md`, "Playback errors"; `decidePlayback`):
+   * a transient error reopens the same stream at the same position (twice; the second rebuilds the engine), a
+   * permanent one at the start tries the other engine once, an expired signed link is fetched from its add-on once,
+   * and only then the next stream (keeping the position) is tried.
+   */
+  #failover(forced?: { kind: FailureKind; status: number | null }) {
     const s = this.session;
-    if (!s || this.#everPlayed || this.switching) return;
+    if (!s || this.switching || this.#retrying) return;
+    // A torrent that plays has the torrent watch (`#p2pWatch`).
+    if (this.#everPlayed && s.stream.p2p && !s.offline) return;
+    const failure = forced ?? classifyEngineError(this.model.error);
+    // The reason, for the log: never the link (user add-on URLs stay private).
+    const reason = forced ? forced.kind : (this.model.error ?? '?');
+    console.warn(
+      `[player] ${s.stream.providerId} ${s.stream.quality ?? ''} ${this.#everPlayed ? 'failed' : "didn't start"}: ${reason.replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, '<link>')}`,
+    );
     // A torrent: the player may give up while the torrent still starts. It keeps its deadline (opened again once
     // data arrives); past it, or when the engine failed, the retry rule decides.
     if (s.stream.p2p && !s.offline) {
@@ -800,25 +871,136 @@ class Playback {
       void this.#p2pFail(this.#p2pFailure());
       return;
     }
-    // "Continue with last source" never moves to another source: Where to watch says it couldn't play.
-    if (this.#lastSource) {
-      this.#askInstead();
-      return;
-    }
     // The downloaded copy didn't play: ask the source once (iOS batch 5), then the usual failover.
     if (s.offline) {
+      // Under "Continue with last source" the user's source is the only one allowed: never another in its place.
+      if (this.#lastSource) {
+        this.#askInstead();
+        return;
+      }
       this.flash("The download didn't play. Trying online…");
       const token = this.#token;
+      const at = this.#resumeAt();
       void (async () => {
         try {
           const next = await mediaApi.play(this.episodeId, null, this.category, true, this.audioPref);
           if (this.#stale(token, next)) return;
           void mediaApi.endSession(s.sessionId);
-          await this.#begin(next, null, false);
+          await this.#begin(next, at, false);
         } catch (e) {
           this.fatal = errorText(e);
         }
       })();
+      return;
+    }
+    const decision = decidePlayback({
+      ...failure,
+      phase: this.#everPlayed ? 'playing' : 'starting',
+      retriesUsed: this.#retries,
+      engineSwitchAvailable: this.#engineAvailable(),
+      urlHasExpiringCredentials: hasExpiringCredentials(s.mpv.url),
+      linkRefreshed: this.#linkRefreshed,
+    });
+    if (decision.action !== 'failover') {
+      this.#recover(s, decision.action, decision.delayMs);
+      return;
+    }
+    this.#moveOn(s);
+  }
+
+  /** The position a recovery reopens at: where playback was, or where this stream started (a resume). */
+  #resumeAt(): number | null {
+    return this.#everPlayed ? this.model.position : this.#startAt;
+  }
+
+  /** The other engine can open this stream (once per stream). */
+  #engineAvailable(): boolean {
+    if (this.#engineSwitched) return false;
+    return this.engineKind === 'mpv' ? !!this.video : this.#mpvOk;
+  }
+
+  /**
+   * Reopens the failed stream: `retry` as it is, `rebuild` with a new engine, `switchEngine` in the other engine
+   * (the audio and subtitle choice carry over: they are the title's memory), `refreshLink` with a fresh link from
+   * its add-on. Any failure on the way goes on to the next stream.
+   */
+  #recover(
+    s: PlaybackSession,
+    action: 'retry' | 'rebuild' | 'switchEngine' | 'refreshLink',
+    delayMs: number,
+  ) {
+    const token = this.#token;
+    const at = this.#resumeAt();
+    if (action === 'retry' || action === 'rebuild') {
+      this.#retries++;
+      this.flash(`${s.stream.providerName} didn't answer. Trying again…`);
+    }
+    this.#recoverFrom = at;
+    this.#retrying = true;
+    const run = async () => {
+      try {
+        if (token !== this.#token || this.session !== s || this.switching) return;
+        if (action === 'refreshLink') {
+          this.#linkRefreshed = true;
+          const fresh = await mediaApi.refreshStream(
+            this.episodeId,
+            s.stream.id,
+            this.category,
+            this.audioPref,
+          );
+          if (token !== this.#token || this.session !== s) return;
+          if (!fresh) throw new Error('the add-on no longer has this stream');
+          const next = await mediaApi.play(this.episodeId, fresh, this.category, undefined, this.audioPref);
+          if (this.#stale(token, next)) return;
+          void mediaApi.endSession(s.sessionId);
+          const keep = this.#tried;
+          await this.#begin(next, at, false);
+          this.#tried = new Set([...keep, next.stream.id]);
+          this.#linkRefreshed = true;
+          return;
+        }
+        if (action === 'rebuild') {
+          await this.model.close();
+          this.#mpv = null;
+          this.#web = null;
+        }
+        if (action === 'switchEngine') {
+          this.#engineSwitched = true;
+          this.engineKind = this.engineKind === 'mpv' ? 'hls.js' : 'mpv';
+        }
+        // Tracks come again: the remembered audio and subtitle apply to the new open.
+        this.#audioChosen = false;
+        this.#subChosen = false;
+        this.#markOpen();
+        await this.model.open(this.#engine(), this.#request(s, at));
+      } catch {
+        this.#retrying = false;
+        if (token === this.#token && this.session === s) this.#moveOn(s);
+        return;
+      } finally {
+        this.#retrying = false;
+      }
+      if (token === this.#token && this.session === s && this.model.phase === 'error' && !this.fatal)
+        this.#failover();
+    };
+    if (delayMs > 0) setTimeout(() => void run(), delayMs);
+    else void run();
+  }
+
+  /** The recoveries are spent: the next stream, keeping the position when playback had started. */
+  #moveOn(s: PlaybackSession) {
+    // "Continue with last source" stays on that source: its other servers first, then Where to watch says it
+    // couldn't play. Never another source in its place.
+    const lock = this.#lastSource;
+    if (lock) {
+      const same = this.#order(s).find((a) => a.providerId === lock.id);
+      if (!same) {
+        this.#askInstead();
+        return;
+      }
+      this.#tried.add(same.id);
+      this.flash(this.#tryingText(s.stream, same));
+      void this.switchStream(same, true, true, true);
       return;
     }
     const next = this.#nextStream(s);
@@ -828,7 +1010,62 @@ class Playback {
     }
     this.#tried.add(next.id);
     this.flash(this.#tryingText(s.stream, next));
-    void this.switchStream(next, false, false, true);
+    void this.switchStream(next, true, false, true);
+  }
+
+  /** The start watchdog (20 s without buffer growth, capped) and the stall rule, once a second, for web streams. */
+  #watch() {
+    const s = this.session;
+    if (!s || !this.active || this.fatal || this.switching || this.#retrying || s.offline || s.stream.p2p)
+      return;
+    const m = this.model;
+    const now = Date.now();
+    if (
+      m.phase === 'error' ||
+      m.phase === 'idle' ||
+      m.phase === 'ended' ||
+      (m.paused && (this.#everPlayed || m.phase === 'ready'))
+    ) {
+      this.#growthAt = now;
+      this.#stallSince = null;
+      return;
+    }
+    if (!this.#everPlayed) {
+      const sig = m.buffered + m.position + (m.phase === 'ready' ? 1 : 0);
+      if (sig > this.#growth) {
+        this.#growth = sig;
+        this.#growthAt = now;
+      }
+      const cap = startCapMs(
+        s.mpv.url,
+        s.stream.container,
+        s.stream.tags.sizeBytes,
+        heightOf(s.stream),
+        /remux/i.test(`${s.stream.raw ?? ''} ${s.stream.label ?? ''}`),
+      );
+      if (startTimedOut(now - this.#openedAt, now - this.#growthAt, cap)) {
+        this.#failover({ kind: 'timeout', status: null });
+      }
+      return;
+    }
+    if (!m.waiting) {
+      this.#stallSince = null;
+      return;
+    }
+    this.#stallSince ??= now;
+    if (now - this.#stallSince < STALL_MS) return;
+    this.#stallSince = null;
+    const step = stallPolicy(this.#stalls, m.position * 1000, m.buffered * 1000);
+    this.#stalls++;
+    this.#recoverFrom = m.position;
+    if (step.action === 'seekPastBuffer') {
+      this.#progress.seeked();
+      void PlayerModel.prototype.seek.call(m, (step.seekToMs ?? 0) / 1000);
+    } else if (step.action === 'rebuild') {
+      this.#recover(s, 'rebuild', 0);
+    } else {
+      this.#moveOn(s);
+    }
   }
 
   /**
@@ -836,7 +1073,13 @@ class Playback {
    * failed, no other torrent starts on its own (`noP2P`).
    */
   #nextStream(s: PlaybackSession, noP2P = false): StreamOption | undefined {
-    return failoverOrder(s.stream, s.alternatives, this.#tried, noP2P)[0];
+    return this.#order(s, noP2P)[0];
+  }
+
+  /** `failoverOrder` for a session: its tried streams count by id and by torrent file. */
+  #order(s: PlaybackSession, noP2P = false): StreamOption[] {
+    const triedStreams = [s.stream, ...s.alternatives].filter((a) => this.#tried.has(a.id));
+    return failoverOrder(s.stream, s.alternatives, this.#tried, noP2P, triedStreams);
   }
 
   /** "Home server server 1 didn't play. Trying server 2…" within one provider, else the next provider. */
@@ -855,7 +1098,7 @@ class Playback {
     return (
       this.model.phase === 'error' &&
       !this.fatal &&
-      (this.switching || (!this.#everPlayed && this.sourcesLeft > 0))
+      (this.switching || this.#retrying || this.sourcesLeft > 0)
     );
   }
 
@@ -863,7 +1106,7 @@ class Playback {
   get sourcesLeft(): number {
     const s = this.session;
     if (!s) return 0;
-    return failoverOrder(s.stream, s.alternatives, this.#tried).length;
+    return this.#order(s).length;
   }
 
   /** The playing source's place among the episode's, best first: "source 2 of 4". */
@@ -1050,8 +1293,9 @@ class Playback {
     if (!s || (auto && this.switching)) return;
     const seq = ++this.#switchSeq;
     this.switching = true;
+    let opened: boolean;
     try {
-      await this.#switchStream(s, stream, keepPosition, keepLock, seq);
+      opened = await this.#switchStream(s, stream, keepPosition, keepLock, seq, auto);
     } finally {
       if (seq === this.#switchSeq) {
         this.switching = false;
@@ -1059,6 +1303,9 @@ class Playback {
         if (this.model.phase === 'error' && !this.fatal) this.#failover();
       }
     }
+    // The core had no playable file for it (a TorBox pack without the episode, a link that wouldn't resolve): the
+    // next candidate, not a dead end.
+    if (!opened && seq === this.#switchSeq && this.session === s && !this.fatal) this.#moveOn(s);
   }
 
   async #switchStream(
@@ -1067,27 +1314,31 @@ class Playback {
     keepPosition: boolean,
     keepLock: boolean,
     seq: number,
-  ) {
-    const pos = keepPosition && this.#everPlayed ? this.model.livePosition() : null;
+    auto: boolean,
+  ): Promise<boolean> {
+    const pos = keepPosition ? (this.#everPlayed ? this.model.livePosition() : this.#startAt) : null;
     const token = this.#token;
     try {
       if (!keepLock) this.#lastSource = null;
       const next = await mediaApi.play(this.episodeId, stream.id, this.category, undefined, this.audioPref);
-      if (this.#stale(token, next)) return;
+      if (this.#stale(token, next)) return true;
       if (seq !== this.#switchSeq) {
         // A newer pick took over while this one was answering.
         void mediaApi.endSession(next.sessionId);
-        return;
+        return true;
       }
       void mediaApi.endSession(s.sessionId);
       void mediaApi.rememberStream(next.mediaId, stream.providerId, stream.quality);
       const keep = this.#tried;
       await this.#begin(next, pos ?? (this.#everPlayed ? 0 : null), false);
       this.#tried = new Set([...keep, stream.id]);
+      return true;
     } catch (e) {
-      if (seq !== this.#switchSeq) return;
+      if (seq !== this.#switchSeq) return true;
       if (keepLock && this.#lastSource) this.#askInstead();
+      else if (auto && this.#order(s).length > 0) return false;
       else this.fatal = errorText(e);
+      return true;
     }
   }
 

@@ -11,6 +11,7 @@ import mihon.feature.media.cloudstream.CloudStreamChoice
 import mihon.feature.media.core.MediaStream
 import mihon.feature.media.core.SharedStep
 import mihon.feature.media.core.StreamLane
+import mihon.feature.media.core.StreamLanes
 import mihon.feature.media.core.StreamOffer
 import mihon.feature.media.core.SubtitleRef
 import mihon.feature.media.core.VideoFileHints
@@ -33,7 +34,7 @@ class StremioNoMetaException(val type: String, val id: String) : IOException("No
 class StremioProvider(
     private val addons: StremioAddonManager,
     private val client: StremioClient,
-    private val streamTimeoutMs: Long = 15_000,
+    private val streamTimeoutMs: Long = StreamLanes.TIMEOUT_MS,
     private val subtitleTimeoutMs: Long = 12_000,
     /** The CloudStream companion is installed and still starting (it hasn't answered its handshake yet). */
     private val engineStarting: () -> Boolean = { false },
@@ -94,14 +95,20 @@ class StremioProvider(
     ): StreamOffer = coroutineScope {
         val asked = addons.enabled().filter { it.manifest.has("stream") && only?.invoke(it) != false }
         val requests = asked.mapNotNull { addon ->
-            refs.firstOrNull { addon.manifest.answers("stream", it.type, it.id) }?.let { addon to it }
+            refs.filter { addon.manifest.answers("stream", it.type, it.id) }.takeIf { it.isNotEmpty() }
+                ?.let { addon to it }
         }
-        requests.map { (addon, ref) ->
+        requests.map { (addon, usable) ->
             async {
                 try {
-                    val streams =
-                        withTimeoutOrNull(laneTimeoutMs(addon)) { client.streams(addon.url, ref.type, ref.id) }
-                            ?: throw IOException("${addon.name} took too long")
+                    val streams = withTimeoutOrNull(laneTimeoutMs(addon)) {
+                        var found = emptyList<StremioStream>()
+                        for (ref in usable) {
+                            found = client.streams(addon.url, ref.type, ref.id)
+                            if (found.isNotEmpty()) break
+                        }
+                        found
+                    } ?: throw IOException("${addon.name} took too long")
                     addons.record(addon, null)
                     StremioStreams.offer(addon.name, streams)
                 } catch (e: CancellationException) {
@@ -136,6 +143,23 @@ class StremioProvider(
     }
 
     /**
+     * [addon]'s streams for the first of [refs] it answers that has any: an anime id the add-on knows nothing about
+     * gives none, and the next id is asked (`docs/streaming-reliability.md`, "Plan" 2).
+     */
+    internal suspend fun streamsForRefs(
+        addon: InstalledAddon,
+        refs: List<StremioRef>,
+    ): Pair<List<StremioStream>, Boolean>? {
+        var last: Pair<List<StremioStream>, Boolean>? = null
+        for (ref in refs.filter { addon.manifest.answers("stream", it.type, it.id) }) {
+            val answer = streamsAnswer(addon, ref)
+            if (answer.first.isNotEmpty()) return answer
+            last = answer
+        }
+        return last
+    }
+
+    /**
      * One lane per add-on that answers one of [refs] (asked for the first it answers), in add-on order; [only] narrows
      * the add-ons asked and [could] drops those that answer none of the ids [refs] can hold. [refs] may be worked out
      * later: the lanes show at once and wait for them.
@@ -148,13 +172,18 @@ class StremioProvider(
     ): List<StreamLane> = addons.enabled()
         .filter { it.manifest.has("stream") && only?.invoke(it) != false && could(it) }
         .map { addon ->
-            StreamLane(key = "addon:${addon.url}|$keyPrefix", name = addon.name, timeoutMs = laneTimeoutMs(addon)) {
-                val ref = refs.get().firstOrNull { addon.manifest.answers("stream", it.type, it.id) }
-                    ?: return@StreamLane StreamOffer.EMPTY
+            StreamLane(
+                key = "addon:${addon.url}|$keyPrefix",
+                name = addon.name,
+                timeoutMs = laneTimeoutMs(addon),
+                prepare = { refs.get() },
+            ) {
                 try {
-                    val (streams, partial) = streamsAnswer(addon, ref)
+                    val (streams, partial) = streamsForRefs(addon, refs.get()) ?: return@StreamLane StreamOffer.EMPTY
                     addons.record(addon, null)
-                    StremioStreams.offer(addon.name, streams).copy(partial = partial)
+                    StremioStreams.offer(addon.name, streams).copy(partial = partial).let {
+                        if (addon.managed) it.fromExtension() else it
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -184,7 +213,9 @@ class StremioProvider(
                 try {
                     val (streams, partial) = streamsAnswer(addon, ref)
                     addons.record(addon, null)
-                    StremioStreams.offer(addon.name, streams).copy(partial = partial)
+                    StremioStreams.offer(addon.name, streams).copy(partial = partial).let {
+                        if (addon.managed) it.fromExtension() else it
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

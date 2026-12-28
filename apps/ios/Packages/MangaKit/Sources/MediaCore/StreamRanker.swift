@@ -1,5 +1,10 @@
 import Foundation
 
+/// Which file size comes first among streams of the same quality and cache state.
+public enum SizePreference: String, Sendable, Hashable {
+    case larger, smaller
+}
+
 public struct StreamPreferences: Sendable, Hashable {
     public var kind: StreamKind?
     public var audioLang: String?
@@ -9,19 +14,22 @@ public struct StreamPreferences: Sendable, Hashable {
     public var quality: Int?
     /// Whether the playback engine can open MKV (iOS without the MPV engine cannot).
     public var supportsMKV: Bool
+    public var sizePreference: SizePreference
 
     public init(
         kind: StreamKind? = nil,
         audioLang: String? = nil,
         rememberedLabel: String? = nil,
         quality: Int? = nil,
-        supportsMKV: Bool
+        supportsMKV: Bool,
+        sizePreference: SizePreference = .larger
     ) {
         self.kind = kind
         self.audioLang = audioLang
         self.rememberedLabel = rememberedLabel
         self.quality = quality
         self.supportsMKV = supportsMKV
+        self.sizePreference = sizePreference
     }
 }
 
@@ -33,11 +41,17 @@ public struct RankedStream: Sendable, Hashable {
         self.stream = stream
         self.supported = supported
     }
+
+    /// Autoplay and failover may pick it: supported and not an uncached debrid stream.
+    public var autoplay: Bool {
+        supported && !stream.isUncachedDebrid
+    }
 }
 
-/// Orders streams for autoplay and failover. Keys, most important first: engine support, preferred kind (the
-/// title's Sub / Dub choice beats a remembered server of the other kind), remembered label, preferred audio language,
-/// quality, container (HLS, MP4, MKV, unknown), then source order.
+/// Orders streams for autoplay and failover. Keys, most important first: uncached debrid last, engine support,
+/// preferred kind (the title's Sub / Dub choice beats a remembered server of the other kind), remembered label,
+/// preferred audio language, quality, cached debrid first, size (`sizePreference`, unknown last), container (HLS,
+/// MP4, MKV, unknown), then source order (`docs/streaming-reliability.md`, "Ranking").
 public enum StreamRanker {
     public static func isSupported(_ container: StreamContainer, supportsMKV: Bool) -> Bool {
         container != .mkv || supportsMKV
@@ -92,8 +106,14 @@ public enum StreamRanker {
         case .mkv: 2
         case .unknown: 3
         }
-        return [supported ? 0 : 1, kind, raw, remembered ? 0 : 1, lang ? 0 : 1]
-            + qualityKey(stream.quality, preferred: prefs.quality) + [containerRank]
+        let sizeKey: [Int] = switch (stream.sizeBytes, prefs.sizePreference) {
+        case let (size?, .larger): [0, -Int(size)]
+        case let (size?, .smaller): [0, Int(size)]
+        case (nil, _): [1, 0]
+        }
+        return [stream.isUncachedDebrid ? 1 : 0, supported ? 0 : 1, kind, raw, remembered ? 0 : 1, lang ? 0 : 1]
+            + qualityKey(stream.quality, preferred: prefs.quality) + [stream.cached == true ? 0 : 1] + sizeKey
+            + [containerRank]
     }
 
     /// Without a preference: auto first, then higher first, unknown last. With one: closest first (higher wins a

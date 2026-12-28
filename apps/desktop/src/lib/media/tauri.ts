@@ -107,6 +107,8 @@ export const tauriMediaApi: MediaApi = {
   },
   play: (episodeId, streamId, category, online, audio) =>
     cast(commands.mediaPlay(episodeId, streamId, category, online ?? null, audio ?? null)),
+  refreshStream: (episodeId, streamId, category, audio) =>
+    cast(commands.mediaRefreshStream(episodeId, streamId, category, audio ?? null)),
   playIntro: (episodeId) => cast(commands.mediaPlayIntro(episodeId)),
   reportProgress: (report) => done(commands.mediaReportProgress(report)),
   moreSubtitles: (sessionId) => cast(commands.mediaMoreSubtitles(sessionId)),

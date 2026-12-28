@@ -1,0 +1,59 @@
+{
+  "_comment": "Whether an add-on answers a resource for an item (docs/streaming-reliability.md, \"Manifest answers\"). A resource is answered when ANY resources entry with that name matches: its types (object form) or the manifest's top-level types (string form, or an object without types; an empty list means any type), and its idPrefixes or the manifest's (missing or empty means any id). A null id (catalog requests) is not matched by prefix.",
+  "cases": [
+    {
+      "_case": "two stream entries: movies and series by IMDb id, anime by Kitsu id",
+      "manifest": {"id": "org.example.two", "name": "Two", "version": "1.0.0", "types": ["movie", "series", "anime"], "idPrefixes": ["tt", "kitsu"], "resources": ["catalog", {"name": "stream", "types": ["movie", "series"], "idPrefixes": ["tt"]}, {"name": "stream", "types": ["anime"], "idPrefixes": ["kitsu"]}]},
+      "queries": [
+        {"resource": "stream", "type": "movie", "id": "tt0000001", "answers": true},
+        {"resource": "stream", "type": "series", "id": "tt0000001:1:2", "answers": true},
+        {"resource": "stream", "type": "anime", "id": "kitsu:1:1", "answers": true},
+        {"resource": "stream", "type": "anime", "id": "mal:1:1", "answers": false},
+        {"resource": "stream", "type": "anime", "id": "tt0000001", "answers": false},
+        {"resource": "stream", "type": "series", "id": "kitsu:1:1", "answers": false},
+        {"resource": "catalog", "type": "movie", "id": null, "answers": true},
+        {"resource": "catalog", "type": "anime", "id": "kitsu:1", "answers": true},
+        {"resource": "meta", "type": "movie", "id": "tt0000001", "answers": false}
+      ]
+    },
+    {
+      "_case": "string-only resources use the manifest's types and prefixes",
+      "manifest": {"id": "org.example.strings", "name": "Strings", "version": "1.0.0", "types": ["movie", "series"], "idPrefixes": ["tt"], "resources": ["stream", "meta"]},
+      "queries": [
+        {"resource": "stream", "type": "movie", "id": "tt0000001", "answers": true},
+        {"resource": "stream", "type": "series", "id": "tt0000001:1:1", "answers": true},
+        {"resource": "stream", "type": "anime", "id": "tt0000001", "answers": false},
+        {"resource": "stream", "type": "movie", "id": "kitsu:1", "answers": false},
+        {"resource": "meta", "type": "series", "id": "tt0000001", "answers": true},
+        {"resource": "subtitles", "type": "movie", "id": "tt0000001", "answers": false}
+      ]
+    },
+    {
+      "_case": "missing idPrefixes means any id",
+      "manifest": {"id": "org.example.any", "name": "Any", "version": "1.0.0", "types": ["movie"], "resources": [{"name": "stream"}, {"name": "subtitles", "types": ["series"]}]},
+      "queries": [
+        {"resource": "stream", "type": "movie", "id": "anything:1", "answers": true},
+        {"resource": "stream", "type": "series", "id": "anything:1", "answers": false},
+        {"resource": "subtitles", "type": "series", "id": "tt0000001:1:1", "answers": true},
+        {"resource": "subtitles", "type": "movie", "id": "tt0000001", "answers": false}
+      ]
+    },
+    {
+      "_case": "empty lists mean any",
+      "manifest": {"id": "org.example.empty", "name": "Empty", "version": "1.0.0", "types": [], "idPrefixes": [], "resources": ["stream", {"name": "meta", "types": [], "idPrefixes": []}]},
+      "queries": [
+        {"resource": "stream", "type": "other", "id": "x:1", "answers": true},
+        {"resource": "meta", "type": "tv", "id": "y", "answers": true}
+      ]
+    },
+    {
+      "_case": "a narrow entry before a wide one",
+      "manifest": {"id": "org.example.order", "name": "Order", "version": "1.0.0", "types": ["movie", "series"], "resources": [{"name": "stream", "types": ["movie"], "idPrefixes": ["tt"]}, {"name": "stream", "types": ["series"]}]},
+      "queries": [
+        {"resource": "stream", "type": "series", "id": "kitsu:1:1", "answers": true},
+        {"resource": "stream", "type": "movie", "id": "kitsu:1", "answers": false},
+        {"resource": "stream", "type": "movie", "id": "tt0000009", "answers": true}
+      ]
+    }
+  ]
+}

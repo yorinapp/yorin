@@ -63,14 +63,14 @@ public final class SharedMirrorHealth: @unchecked Sendable {
 
 /// The order the player tries streams in: the ranker's order (the remembered stream label first, then kind,
 /// language, quality, container) with streams on dead mirrors moved to the end, still tried, just last. Unsupported
-/// streams stay where the ranker put them (after every supported one).
+/// and uncached debrid streams stay where the ranker put them (after every playable one).
 public enum FailoverOrder {
     public static func order(_ ranked: [RankedStream], isDead: (MediaStream) -> Bool) -> [RankedStream] {
-        let supported = ranked.filter(\.supported)
-        let unsupported = ranked.filter { !$0.supported }
-        let alive = supported.filter { !isDead($0.stream) }
-        let dead = supported.filter { isDead($0.stream) }
-        return alive + dead + unsupported
+        let playable = ranked.filter(\.autoplay)
+        let rest = ranked.filter { !$0.autoplay }
+        let alive = playable.filter { !isDead($0.stream) }
+        let dead = playable.filter { isDead($0.stream) }
+        return alive + dead + rest
     }
 
     /// New streams from a fallback lookup, after the ones already listed (by URL), ranked among themselves.

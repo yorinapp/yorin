@@ -28,6 +28,12 @@ data class StreamOffer(
     fun hiddenTorrentCount(listed: Boolean): Int =
         if (listed) (hiddenTorrents - torrents.size).coerceAtLeast(0) else hiddenTorrents
 
+    /** Every stream of the offer marked as an extension source's ([MediaStream.fromExtension]). */
+    fun fromExtension() = copy(
+        streams = streams.map { it.copy(fromExtension = true) },
+        torrents = torrents.map { it.copy(fromExtension = true) },
+    )
+
     companion object {
         val EMPTY = StreamOffer(emptyList())
     }

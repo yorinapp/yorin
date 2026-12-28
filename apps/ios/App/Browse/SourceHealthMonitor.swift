@@ -163,8 +163,14 @@ final class SourceHealthMonitor {
             let stored = try await app.database.chapters(mangaID: item.id)
             let manga = item.manga.sManga
             let chapters = stored.map(\.sChapter)
-            _ = try await Self.withTimeout(Self.checkTimeout) {
-                try await source.mangaUpdate(manga, chapters: chapters, fetchDetails: false, fetchChapters: true)
+            do {
+                _ = try await Self.withTimeout(Self.checkTimeout) {
+                    try await source.mangaUpdate(manga, chapters: chapters, fetchDetails: false, fetchChapters: true)
+                }
+            } catch {
+                // The series may be gone from the site; the source is judged by its popular list then
+                guard SourceHealthLogic.isSeriesGone(error) else { throw error }
+                _ = try await Self.withTimeout(Self.checkTimeout) { try await source.popular(page: 1) }
             }
             record(source.id, .healthCheck)
         } catch {

@@ -10,11 +10,19 @@ public actor TorBoxClient: CustomStringConvertible {
     private let http: any MediaHTTP
     private let key: String
     private var known: [String: TorBoxTorrent] = [:]
+    /// Resolved links by hash and file, kept `linkTTL`, and the lookups running now (one per key).
+    private var knownIDs: [String: Int64] = [:]
+    private var links: [String: (link: String, at: Date)] = [:]
+    private var running: [String: Task<String, any Error>] = [:]
+    private let now: @Sendable () -> Date
+    /// How long a resolved link is reused (`docs/streaming-reliability.md`, "Plan" 4).
+    public static let linkTTL: TimeInterval = 15 * 60
     /// A torrent just added may need a moment before TorBox lists its files.
     static let filesRetries = 3
     static let filesWait: Duration = .milliseconds(1500)
 
-    public init(http: any MediaHTTP, key: String) {
+    public init(http: any MediaHTTP, key: String, now: @escaping @Sendable () -> Date = { Date() }) {
+        self.now = now
         self.http = http
         self.key = key.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -99,7 +107,14 @@ public actor TorBoxClient: CustomStringConvertible {
         if let torrent = known[hash] {
             return torrent
         }
-        let found = try await TorBoxAPI.find(myList(), hash: hash)
+        // A torrent seen before (its id is known): ask for it alone, not the whole list.
+        let knownID = knownIDs[hash]
+        var found: TorBoxTorrent?
+        if let knownID, let single = try? await self.torrent(knownID), single.hash == hash {
+            found = single
+        } else {
+            found = try await TorBoxAPI.find(myList(), hash: hash)
+        }
         var torrent: TorBoxTorrent
         if let found, !found.files.isEmpty {
             torrent = found
@@ -121,11 +136,42 @@ public actor TorBoxClient: CustomStringConvertible {
             }
         }
         known[hash] = torrent
+        knownIDs[hash] = torrent.id
         return torrent
     }
 
     /// The HTTPS link to play for a cached torrent stream: the torrent in the account, the right file, its link.
     public func link(
+        hash: String,
+        fileIdx: Int?,
+        filename: String?,
+        episode: (season: Int, number: Int)?
+    ) async throws -> String {
+        let key = [
+            TorBoxAPI.normalizeHash(hash) ?? hash, fileIdx.map(String.init) ?? "-", filename ?? "-",
+            episode.map { "\($0.season)x\($0.number)" } ?? "-",
+        ].joined(separator: "|")
+        if let hit = links[key], now().timeIntervalSince(hit.at) < Self.linkTTL {
+            return hit.link
+        }
+        if let task = running[key] {
+            return try await task.value
+        }
+        let task = Task { try await self.resolveLink(hash: hash, fileIdx: fileIdx, filename: filename, episode: episode) }
+        running[key] = task
+        defer { running[key] = nil }
+        let link = try await task.value
+        links[key] = (link, now())
+        return link
+    }
+
+    /// Drops a remembered link (the player found it dead) so the next ask resolves a fresh one.
+    public func forgetLink(hash: String) {
+        let prefix = (TorBoxAPI.normalizeHash(hash) ?? hash) + "|"
+        links = links.filter { !$0.key.hasPrefix(prefix) }
+    }
+
+    private func resolveLink(
         hash: String,
         fileIdx: Int?,
         filename: String?,

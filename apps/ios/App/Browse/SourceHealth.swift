@@ -227,11 +227,13 @@ enum SourceHealthLogic {
     /// - the last request failed, or a third of the recent ones did → Degraded;
     /// - otherwise Healthy (Not checked yet without outcomes).
     static func status(of record: SourceHealthRecord?, now: Date = Date()) -> SourceHealthStatus {
-        guard let record, let last = record.outcomes.last else { return .unknown }
+        guard let record else { return .unknown }
+        let outcomes = withoutOutdatedChecks(record.outcomes)
+        guard let last = outcomes.last else { return .unknown }
         if last.error == .cloudflare {
             return .needsCloudflare
         }
-        let streak = record.failureStreak
+        let streak = outcomes.reversed().prefix { !$0.succeeded }.count
         if streak >= failingStreak {
             if let since = record.failingSince, now.timeIntervalSince(since) > deadAfter {
                 return .dead
@@ -241,9 +243,24 @@ enum SourceHealthLogic {
         if streak == 1 {
             return .degraded
         }
-        let recent = record.outcomes.suffix(10)
+        let recent = outcomes.suffix(10)
         let failures = recent.count { !$0.succeeded }
         return failures * 3 >= recent.count && failures > 0 ? .degraded : .healthy
+    }
+
+    /// A health check loads one stored series, which says little about the site: a failed check followed by a real
+    /// request that worked (browsing, an update, reading) is outdated, so it no longer counts against the source.
+    private static func withoutOutdatedChecks(_ outcomes: [SourceOutcome]) -> [SourceOutcome] {
+        guard let lastRealSuccess = outcomes.last(where: { $0.succeeded && $0.operation != .healthCheck })?.date else {
+            return outcomes
+        }
+        return outcomes.filter { !(!$0.succeeded && $0.operation == .healthCheck && $0.date <= lastRealSuccess) }
+    }
+
+    /// Whether `error` says the one series asked for is gone (404, 410), not that the site is down.
+    static func isSeriesGone(_ error: Error) -> Bool {
+        if case let .http(code)? = SourceErrorKind.classify(error) { return code == 404 || code == 410 }
+        return false
     }
 
     /// Whether a change of status is worth a notification: a source newly needing attention, or

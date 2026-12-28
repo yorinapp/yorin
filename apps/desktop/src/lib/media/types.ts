@@ -486,6 +486,11 @@ export interface StreamOption {
   audioMatch: AudioMatch;
   /** Its place in the order Play tries streams (0 is what Play picks). */
   rank: number;
+  /** The torrent behind it, when it is one (failover skips a second copy of the same file from the same provider). */
+  infoHash?: string | null;
+  fileIdx?: number | null;
+  /** A debrid stream the service doesn't hold yet: listed, never autoplayed or failed over to. */
+  uncachedDebrid?: boolean;
 }
 
 /** The core's reading of a stream's text (`yorin_media_core::release`). Empty fields: the text didn't say. */

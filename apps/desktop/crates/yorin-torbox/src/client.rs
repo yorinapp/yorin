@@ -5,7 +5,7 @@ use std::{
     future::Future,
     pin::Pin,
     sync::{Arc, Mutex},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use crate::{
@@ -51,6 +51,10 @@ pub const CHECK_TIMEOUT: Duration = Duration::from_secs(8);
 /// A torrent just added may need a moment before TorBox lists its files.
 const FILES_RETRIES: u32 = 3;
 const FILES_WAIT: Duration = Duration::from_millis(1500);
+/// A resolved CDN link is reused this long (hash + file): a retry or the next failover lap doesn't ask TorBox again.
+const LINK_TTL: Duration = Duration::from_secs(15 * 60);
+
+type LinkKey = (String, u64);
 
 /// A client for one API key, with the torrents it found or added this session (hash → torrent).
 #[derive(Clone)]
@@ -58,6 +62,10 @@ pub struct TorBoxClient {
     http: Arc<dyn Http>,
     key: String,
     known: Arc<Mutex<HashMap<String, TbTorrent>>>,
+    /// Resolved links by hash and file, with when they were fetched.
+    links: Arc<Mutex<HashMap<LinkKey, (Instant, String)>>>,
+    /// One lookup per hash and file at a time: a second caller waits and reads the first one's link.
+    gates: Arc<Mutex<HashMap<LinkKey, Arc<tokio::sync::Mutex<()>>>>>,
 }
 
 impl std::fmt::Debug for TorBoxClient {
@@ -73,6 +81,8 @@ impl TorBoxClient {
             http,
             key: key.into().trim().to_string(),
             known: Arc::new(Mutex::new(HashMap::new())),
+            links: Arc::new(Mutex::new(HashMap::new())),
+            gates: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -211,7 +221,19 @@ impl TorBoxClient {
         Ok(torrent)
     }
 
+    /// Forgets the resolved links (the player says one expired or failed): the next ask fetches fresh ones.
+    pub fn forget_links(&self) {
+        self.links.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+
+    fn fresh_link(&self, key: &LinkKey) -> Option<String> {
+        let mut links = self.links.lock().unwrap_or_else(|e| e.into_inner());
+        links.retain(|_, (at, _)| at.elapsed() < LINK_TTL);
+        links.get(key).map(|(_, url)| url.clone())
+    }
+
     /// The HTTPS link to play for a cached torrent stream: the torrent in the account, the right file, its link.
+    /// Links are kept 15 minutes by hash and file, and concurrent asks for one file share a single request.
     pub async fn link(
         &self,
         hash: &str,
@@ -221,18 +243,43 @@ impl TorBoxClient {
     ) -> Result<String, TorBoxError> {
         let torrent = self.ensure(hash).await?;
         let file = pick_file(&torrent.files, file_idx, filename, episode).ok_or(TorBoxError::NoVideo)?;
-        match self.request_dl(torrent.id, file).await {
-            // Removed from the account since: forget it and add it again once.
-            Err(TorBoxError::Http(404)) => {
-                self.known
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .remove(&torrent.hash);
-                let torrent = self.ensure(hash).await?;
-                let file = pick_file(&torrent.files, file_idx, filename, episode).ok_or(TorBoxError::NoVideo)?;
-                self.request_dl(torrent.id, file).await
-            }
-            other => other,
+        let key = (torrent.hash.clone(), file);
+        if let Some(url) = self.fresh_link(&key) {
+            return Ok(url);
         }
+        let gate = self
+            .gates
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entry(key.clone())
+            .or_default()
+            .clone();
+        let _turn = gate.lock().await;
+        if let Some(url) = self.fresh_link(&key) {
+            return Ok(url);
+        }
+        let url = match self.request_dl(torrent.id, file).await {
+            // Removed from the account since: ask TorBox for it by id, else add it again once.
+            Err(TorBoxError::Http(404)) => {
+                let renewed = match self.torrent(torrent.id).await {
+                    Ok(Some(t)) if !t.files.is_empty() => t,
+                    _ => {
+                        self.known
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .remove(&torrent.hash);
+                        self.ensure(hash).await?
+                    }
+                };
+                let file = pick_file(&renewed.files, file_idx, filename, episode).ok_or(TorBoxError::NoVideo)?;
+                self.request_dl(renewed.id, file).await?
+            }
+            other => other?,
+        };
+        self.links
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(key, (Instant::now(), url.clone()));
+        Ok(url)
     }
 }

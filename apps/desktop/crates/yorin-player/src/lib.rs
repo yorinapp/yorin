@@ -743,6 +743,11 @@ impl Player {
             ("cache", "yes"),
             ("demuxer-max-bytes", "150MiB"),
             ("demuxer-readahead-secs", "60"),
+            // A dropped connection mid-file (or a server that closes a ranged read) reopens where it stopped.
+            (
+                "stream-lavf-o",
+                "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=5",
+            ),
             ("volume-max", "200"),
             ("sub-auto", "no"),
         ]);

@@ -133,7 +133,19 @@ data class MediaStream(
      * so Play from a chosen "Watching from" source matches this ([StreamProvider.fromSource]).
      */
     val origin: String? = null,
-)
+    /** The debrid service an add-on stream comes from ([StreamFacts.debrid]: "rd", "tb" …), null for a web stream. */
+    val debridService: String? = null,
+    /** Whether that service holds the file; null = unknown. */
+    val cached: Boolean? = null,
+    val sizeBytes: Long? = null,
+    /** `behaviorHints.proxyHeaders.response`: what the add-on says the host's answer should carry (Content-Type). */
+    val responseHeaders: Map<String, String> = emptyMap(),
+    /** Found by an extension source (CloudStream, Aniyomi, a JS source), not by a Stremio add-on: failover tries these first. */
+    val fromExtension: Boolean = false,
+) {
+    /** A debrid stream the service doesn't hold yet: the picker lists it, autoplay and failover never pick it. */
+    val isUncachedDebrid: Boolean get() = debridService != null && cached == false
+}
 
 /** A stream's file name, size and OpenSubtitles hash, when its source knows them. */
 data class VideoFileHints(

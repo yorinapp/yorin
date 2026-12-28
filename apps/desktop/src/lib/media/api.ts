@@ -147,6 +147,16 @@ export interface MediaApi {
     online?: boolean,
     audio?: AudioPreference | null,
   ): Promise<PlaybackSession>;
+  /**
+   * Asks the stream's add-on again (its remembered answer dropped) for a fresh link: the new stream's id, or null when
+   * the add-on no longer has it. Play on that id resumes (an expired signed link).
+   */
+  refreshStream(
+    episodeId: number,
+    streamId: string,
+    category: 'sub' | 'dub' | null,
+    audio?: AudioPreference | null,
+  ): Promise<string | null>;
   /** The loading screen for an episode (logo, backdrop), asked for next to `play` so it never holds it up. */
   playIntro(episodeId: number): Promise<PlayIntro>;
   /** Progress writes (ProgressWriteThrottle reasons); applies the watched rule. Incognito skips writes. */

@@ -256,6 +256,10 @@ final class MPVEngine: PlaybackEngine {
         mpv.set("user-agent", "")
         mpv.set("referrer", "")
         guard !item.proxied, !item.url.isFileURL else { return }
+        // No User-Agent from the stream: a browser's (many hosts refuse mpv's own).
+        if !item.headers.keys.contains(where: { $0.lowercased() == "user-agent" }), !item.url.isLoopback {
+            mpv.set("user-agent", item.agent ?? StreamUserAgent.browser)
+        }
         for (name, value) in item.headers {
             switch name.lowercased() {
             case "user-agent": mpv.set("user-agent", value)
@@ -395,6 +399,11 @@ final class MPVEngine: PlaybackEngine {
         onEvent?(.time(positionMs: position, bufferedMs: max(position, cached)))
     }
 
+    /// The demuxer's cache end, once the file is open.
+    var loadedMs: Int64 {
+        loaded ? Self.ms(mpv.double("demuxer-cache-time")) : 0
+    }
+
     static func ms(_ seconds: Double?) -> Int64 {
         guard let seconds, seconds.isFinite, seconds >= 0 else { return 0 }
         return Int64(seconds * 1000)
@@ -422,4 +431,11 @@ final class MPVEngine: PlaybackEngine {
 private func mpvWakeupCallback(_ context: UnsafeMutableRawPointer?) {
     guard let context else { return }
     Unmanaged<MPVWakeup>.fromOpaque(context).takeUnretainedValue().wake()
+}
+
+private extension URL {
+    /// A torrent or the engine served on this device: no User-Agent to add.
+    var isLoopback: Bool {
+        ["127.0.0.1", "localhost"].contains(host()?.lowercased() ?? "")
+    }
 }

@@ -229,6 +229,9 @@ public struct StremioStream: Sendable, Hashable, Codable {
     public var description: String?
     /// `behaviorHints.proxyHeaders.request`.
     public var headers: [String: String]
+    /// `behaviorHints.proxyHeaders.response`: headers the add-on wants on the answer the player sees (its proxy
+    /// applies them).
+    public var responseHeaders: [String: String]
     public var notWebReady: Bool
     public var bingeGroup: String?
     public var filename: String?
@@ -252,7 +255,8 @@ public struct StremioStream: Sendable, Hashable, Codable {
         filename: String? = nil,
         videoSize: Int64? = nil,
         videoHash: String? = nil,
-        subtitles: [StremioSubtitle] = []
+        subtitles: [StremioSubtitle] = [],
+        responseHeaders: [String: String] = [:]
     ) {
         self.url = url
         self.ytId = ytId
@@ -270,6 +274,7 @@ public struct StremioStream: Sendable, Hashable, Codable {
         self.videoSize = videoSize
         self.videoHash = videoHash
         self.subtitles = subtitles
+        self.responseHeaders = responseHeaders
     }
 }
 
@@ -411,13 +416,8 @@ public enum StremioParser {
 
     private static func stream(_ obj: [String: Any]) -> StremioStream? {
         let hints = obj["behaviorHints"] as? [String: Any] ?? [:]
-        let request = (hints["proxyHeaders"] as? [String: Any])?["request"] as? [String: Any] ?? [:]
-        var headers: [String: String] = [:]
-        for (key, value) in request {
-            if let value = value as? String {
-                headers[key] = value
-            }
-        }
+        let proxy = hints["proxyHeaders"] as? [String: Any] ?? [:]
+        let headers = stringMap(proxy["request"])
         let stream = StremioStream(
             url: StremioJSON.text(obj, "url"),
             ytId: StremioJSON.text(obj, "ytId"),
@@ -434,7 +434,8 @@ public enum StremioParser {
             filename: StremioJSON.text(hints, "filename"),
             videoSize: StremioJSON.int64(hints, "videoSize"),
             videoHash: StremioJSON.text(hints, "videoHash"),
-            subtitles: subtitleList(obj["subtitles"])
+            subtitles: subtitleList(obj["subtitles"]),
+            responseHeaders: stringMap(proxy["response"])
         )
         let usable = stream.url != nil || stream.ytId != nil || stream.externalUrl != nil || stream.infoHash != nil
         return usable ? stream : nil
@@ -451,8 +452,23 @@ public enum StremioParser {
             guard let obj = item as? [String: Any], let url = StremioJSON.text(obj, "url"),
                   seen.insert(url).inserted
             else { return nil }
-            return StremioSubtitle(id: StremioJSON.text(obj, "id"), url: url, lang: StremioJSON.text(obj, "lang"))
+            let label = StremioJSON.text(obj, "label")
+            // The language under any of the keys add-ons use, else the label ("English (forced)").
+            let lang = ["lang", "language", "languageCode", "locale"].lazy.compactMap { StremioJSON.text(obj, $0) }
+                .first ?? label
+            return StremioSubtitle(id: StremioJSON.text(obj, "id"), url: url, lang: lang, label: label)
         }
+    }
+
+    /// The string values of a JSON object (others dropped).
+    private static func stringMap(_ value: Any?) -> [String: String] {
+        var map: [String: String] = [:]
+        for (key, value) in value as? [String: Any] ?? [:] {
+            if let value = value as? String {
+                map[key] = value
+            }
+        }
+        return map
     }
 
     /// `tt` followed by digits only.

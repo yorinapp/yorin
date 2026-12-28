@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformWhile
+import kotlinx.coroutines.launch
 import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
 import mihon.domain.source.health.SourceOperation
@@ -202,7 +203,8 @@ class MediaPlaybackLauncher(
                 chosen = preferences.watchExtension(mediaKey(media)).get().ifBlank { null },
                 origin = preferences.originAddon(mediaKey(media)).get().ifBlank { null },
             )
-            MediaSources.ANILIST_ID -> providers.anilist.lanes(url, options)
+            MediaSources.ANILIST_ID ->
+                providers.anilist.lanes(url, options).map { lane -> lane.map { it.fromExtension() } }
             else -> {
                 val host = providers.require(media.sourceId)
                 listOf(
@@ -210,10 +212,12 @@ class MediaPlaybackLauncher(
                         var offer = StreamOffer.EMPTY
                         streamsWithHealth(media.sourceId) { host.offer(url, options).also { offer = it }.streams }
                         // Marked with the source, so Play from "Watching from" matches all its servers.
-                        offer.copy(
-                            streams = offer.streams.map { it.copy(origin = host.name) },
-                            torrents = offer.torrents.map { it.copy(origin = host.name) },
-                        )
+                        offer.fromExtension().let { marked ->
+                            marked.copy(
+                                streams = marked.streams.map { it.copy(origin = host.name) },
+                                torrents = marked.torrents.map { it.copy(origin = host.name) },
+                            )
+                        }
                     },
                 )
             }
@@ -343,7 +347,8 @@ class MediaPlaybackLauncher(
         val anilist = externalIds(media)["anilist"]?.toIntOrNull() ?: return emptyList()
         if (episode.seasonNumber > 1) return emptyList()
         val number = if (movie) 1 else episode.episodeNumber.takeIf { it >= 1 && it == Math.floor(it) }?.toInt()
-        return number?.let { providers.anilist.lanes(AniListAnimeProvider.episodeUrl(anilist, it), options) }.orEmpty()
+        return number?.let { providers.anilist.lanes(AniListAnimeProvider.episodeUrl(anilist, it), options) }
+            ?.map { lane -> lane.map { it.fromExtension() } }.orEmpty()
     }
 
     /** AniList's confident match for the title by its name, saved on it; null when AniList can't say. */
@@ -701,6 +706,7 @@ class MediaPlaybackLauncher(
                 },
                 sourceSwitch = sourceSwitch(media, offersSubAndDub),
                 onStreamClosed = torrents::close,
+                onLinkExpired = { scope.launch { torBox.forgetLink(it.url) } },
                 torrentStatus = torrents::status,
                 torrentFreeSpace = torrents::freeSpace,
                 // The picked torrent, also when the player closed before it played (closing twice is a no-op).

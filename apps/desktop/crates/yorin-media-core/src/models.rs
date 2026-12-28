@@ -195,9 +195,26 @@ pub struct MediaStream {
     pub audio_lang: Option<String>,
     pub subtitles: Vec<SubtitleRef>,
     pub skips: Vec<SkipSegment>,
+    /// The debrid service serving it (stream facts: "rd", "tb" …); `None` for a plain web stream.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub debrid: Option<String>,
+    /// Whether the debrid service holds the file; `None` = unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cached: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size_bytes: Option<i64>,
+    /// `behaviorHints.proxyHeaders.response`: headers the add-on wants on the answer the player sees (the loopback
+    /// proxy adds them).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub response_headers: BTreeMap<String, String>,
 }
 
 impl MediaStream {
+    /// A debrid stream the service doesn't hold yet: the picker lists it, autoplay and failover never pick it.
+    pub fn is_uncached_debrid(&self) -> bool {
+        self.debrid.is_some() && self.cached == Some(false)
+    }
+
     /// A stream whose container is guessed from the URL.
     pub fn new(url: impl Into<String>) -> Self {
         let url = url.into();
@@ -211,6 +228,10 @@ impl MediaStream {
             audio_lang: None,
             subtitles: vec![],
             skips: vec![],
+            debrid: None,
+            cached: None,
+            size_bytes: None,
+            response_headers: BTreeMap::new(),
         }
     }
 }

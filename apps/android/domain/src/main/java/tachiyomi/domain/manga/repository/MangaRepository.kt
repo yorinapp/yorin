@@ -1,6 +1,7 @@
 package tachiyomi.domain.manga.repository
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.json.JsonObject
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaRemoteUpdate
@@ -52,6 +53,15 @@ interface MangaRepository {
     suspend fun update(update: MangaUpdate): Boolean
 
     suspend fun updateRemote(update: MangaRemoteUpdate): Boolean
+
+    /** Deletes the entry only if it isn't a favorite and has no chapter read and no history. */
+    suspend fun deleteIfUnused(id: Long): Boolean
+
+    /**
+     * Points an entry at where its source now keeps it: the [url] and [memo] the source gave for it, which the source
+     * reads to build its pages. Library data stays.
+     */
+    suspend fun updateRemoteLocation(id: Long, url: String, memo: JsonObject): Boolean
 
     suspend fun updateAll(mangaUpdates: List<MangaUpdate>): Boolean
 

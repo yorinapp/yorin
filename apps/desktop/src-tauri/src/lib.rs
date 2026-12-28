@@ -259,6 +259,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         media::commands::media_streams,
         media::commands::media_streams_live,
         media::commands::media_play,
+        media::commands::media_refresh_stream,
         media::commands::media_play_intro,
         media::commands::media_report_progress::<tauri::Wry>,
         media::commands::media_more_subtitles,

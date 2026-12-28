@@ -3499,6 +3499,14 @@
     <string name="whats_new_95_page_width">On tablets and in landscape, set how wide the reader\'s page is, from Full down to 50%, for long strip and paged reading.</string>
     <string name="whats_new_95_play_title">A simpler Play</string>
     <string name="whats_new_95_play">Play uses the source you picked in Watching from. A chip next to Play opens one list with Sub or Dub and each source\'s status. If a source fails, the player says so and plays from another one.</string>
+    <string name="whats_new_96_downloads_title">Downloads stay put</string>
+    <string name="whats_new_96_downloads">Downloads no longer disappear until a reinstall, and queued downloads of a source that hasn\'t loaded yet stay queued after a restart. A chapter whose folder can\'t be created fails alone, and one that ends with missing pages shows an error.</string>
+    <string name="whats_new_96_backup_title">Backups from other apps</string>
+    <string name="whats_new_96_backup">A backup from another Mihon-based app restores even when it uses a field number for other data, instead of saying the file is corrupted.</string>
+    <string name="whats_new_96_sources_title">Steadier sources</string>
+    <string name="whats_new_96_sources">A library series its source can no longer find is looked up again by its title. Sources send a browser version that follows your WebView, and a source is no longer marked broken over one stored series.</string>
+    <string name="whats_new_96_streaming_title">Steadier streaming</string>
+    <string name="whats_new_96_streaming">A stream that hiccups is retried, or recovered mid-play, before the player moves to another one. Add-ons get more time to answer, anime add-ons try another id when one finds nothing, TorBox picks the right episode in a season pack, and links that aren\'t cached yet are never autoplayed.</string>
     <string name="whats_new_83_cloudstream_title">CloudStream extensions</string>
     <string name="whats_new_83_cloudstream">Add a CloudStream repository and Yorin offers to install the Yorin CloudStream add-on. Backups keep your CloudStream repositories and extensions.</string>
     <string name="whats_new_83_stremio_title">Import from Stremio</string>

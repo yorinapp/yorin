@@ -207,7 +207,12 @@ extension PlayerModel {
             return
         }
         let ref = onlineEpisodeRef
-        let results = await onlineSubtitleSearch(imdb, ref.season, ref.episode)
+        var hints: StremioFileHints?
+        if let playing = activeStream {
+            hints = await SubtitleFileHints.hints(for: playing)
+        }
+        guard episode.id == episodeID else { return }
+        let results = await onlineSubtitleSearch(imdb, ref.season, ref.episode, hints)
         guard episode.id == episodeID else { return }
         let languages = SubtitleSelection.onlineLanguages(
             memory: trackMemory.choice(for: memoryKey),

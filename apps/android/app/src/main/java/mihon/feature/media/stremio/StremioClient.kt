@@ -21,6 +21,8 @@ class StremioClient(
     private val now: () -> Long = System::currentTimeMillis,
     private val catalogTtlMs: Long = 6 * HOUR,
     private val metaTtlMs: Long = 24 * HOUR,
+    /** `Yorin/<version>`: add-on hosts see who asks. */
+    private val userAgent: String? = null,
 ) {
 
     suspend fun manifest(manifestUrl: String): StremioManifest = StremioManifest.parse(get(manifestUrl))
@@ -81,7 +83,8 @@ class StremioClient(
     }
 
     private suspend fun get(url: String): String {
-        val response = http.get(url, mapOf("Accept" to "application/json"))
+        val headers = listOfNotNull("Accept" to "application/json", userAgent?.let { "User-Agent" to it }).toMap()
+        val response = http.get(url, headers)
         if (response.status !in 200..299) throw StremioHttpException(response.status, url)
         return response.body
     }

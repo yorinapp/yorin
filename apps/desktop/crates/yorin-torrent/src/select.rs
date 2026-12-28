@@ -1,5 +1,5 @@
-//! Which file of a torrent to play: the add-on's `fileIdx` when it is a video, else the file the add-on named, else
-//! the episode in a season pack (`S01E05`, `1x05`), else the largest video.
+//! Which file of a torrent to play: the file the add-on named, else the episode in a season pack (`S01E05`, `1x05`),
+//! else the add-on's `fileIdx` when it is a video, else the largest video.
 
 /// One file in the torrent, in the torrent's order (the order `fileIdx` counts in).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,7 +33,10 @@ pub fn is_video(path: &str) -> bool {
     VIDEO_EXTENSIONS.contains(&ext) && !name.contains("sample") && !name.starts_with("_____padding")
 }
 
-/// The file to play, or `None` when the torrent has no video.
+/// The file to play, or `None`: the torrent has no video, or the add-on named a file or an episode and nothing matches
+/// (the caller fails over rather than guess). Order, as TorBox's `pick_file` (`docs/streaming-reliability.md`): the
+/// named file (exact path, path ignoring case, name, name with `&` read as `and`, name without extension), the
+/// episode (largest match first), then `fileIdx` when it is a video, then the largest video.
 pub fn select_file(
     files: &[FileEntry],
     file_idx: Option<usize>,
@@ -41,13 +44,29 @@ pub fn select_file(
     episode: Option<(u32, u32)>,
 ) -> Option<usize> {
     let video = |i: &usize| files.get(*i).is_some_and(|f| is_video(&f.path));
-    if let Some(i) = file_idx.filter(video) {
-        return Some(i);
-    }
-    if let Some(name) = filename.map(str::trim).filter(|n| !n.is_empty()) {
-        let name = name.rsplit(['/', '\\']).next().unwrap_or(name);
-        if let Some(i) = (0..files.len()).find(|i| video(i) && files[*i].name().eq_ignore_ascii_case(name)) {
-            return Some(i);
+    let hint = filename.map(str::trim).unwrap_or("");
+    if !hint.is_empty() {
+        let base = |p: &str| p.rsplit(['/', '\\']).next().unwrap_or(p).to_ascii_lowercase();
+        let stem = |p: &str| {
+            let b = base(p);
+            b.rsplit_once('.').map_or(b.clone(), |(s, _)| s.to_string())
+        };
+        let and = |s: String| s.replace('&', "and");
+        let (hint_lower, hint_name, hint_stem) = (hint.to_ascii_lowercase(), base(hint), stem(hint));
+        let rules: [&dyn Fn(&FileEntry) -> bool; 5] = [
+            &|f| f.path == hint,
+            &|f| f.path.to_ascii_lowercase() == hint_lower,
+            &|f| base(&f.path) == hint_name,
+            &|f| and(base(&f.path)) == and(hint_name.clone()),
+            &|f| {
+                let file_stem = stem(&f.path);
+                file_stem == hint_name || file_stem == hint_stem
+            },
+        ];
+        for rule in rules {
+            if let Some(i) = (0..files.len()).find(|i| video(i) && rule(&files[*i])) {
+                return Some(i);
+            }
         }
     }
     if let Some((season, number)) = episode {
@@ -57,6 +76,15 @@ pub fn select_file(
         if let Some(i) = matches.into_iter().max_by_key(|i| files[*i].len) {
             return Some(i);
         }
+    }
+    // Nothing matched what was named: no file. An episode only fails when the pack numbers its episodes (a single
+    // file without `S01E05` in its name, an anime batch, is the add-on's `fileIdx` or the largest video).
+    let numbered = (0..files.len()).any(|i| video(&i) && episode_of(&files[i].path).is_some());
+    if !hint.is_empty() || (episode.is_some() && numbered) {
+        return None;
+    }
+    if let Some(i) = file_idx.filter(video) {
+        return Some(i);
     }
     // Largest video; ties keep the first.
     (0..files.len())
@@ -145,8 +173,9 @@ mod tests {
         assert_eq!(select_file(&files, None, Some("show.s01e03.1080P.MKV"), None), Some(2));
         assert_eq!(select_file(&files, None, Some("missing.mkv"), Some((1, 1))), Some(0));
         assert_eq!(select_file(&files, None, None, Some((1, 3))), Some(2));
-        // The sample of E03 never counts.
-        assert_eq!(select_file(&files, None, None, Some((1, 9))), Some(1));
+        // The sample of E03 never counts; an episode the pack lacks is no file (the caller fails over).
+        assert_eq!(select_file(&files, None, None, Some((1, 9))), None);
+        assert_eq!(select_file(&files, None, Some("missing.mkv"), None), None);
     }
 
     #[test]

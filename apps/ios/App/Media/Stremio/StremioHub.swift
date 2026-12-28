@@ -94,8 +94,11 @@ final class StremioHub {
         self.database = database
         self.defaults = defaults
         defer { Self.current = self }
-        var transport: any MediaHTTP =
-            LocalAniyomiHTTP(inner: http ?? URLSessionMediaHTTP(session: TrackerHTTP.session))
+        let agent = StreamUserAgent.addon(version: Self.appVersion)
+        var transport: any MediaHTTP = UserAgentMediaHTTP(
+            inner: LocalAniyomiHTTP(inner: http ?? URLSessionMediaHTTP(session: TrackerHTTP.session)),
+            userAgent: agent
+        )
         #if DEBUG
             transport = StremioFixture.wrap(transport)
         #endif
@@ -104,14 +107,16 @@ final class StremioHub {
         if let cache {
             try? FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
         }
-        client = StremioClient(http: transport, cacheDirectory: cache)
+        client = StremioClient(http: transport, cacheDirectory: cache, streamTimeout: StreamTimeouts.addon)
         let engineConfiguration = URLSessionConfiguration.ephemeral
         engineConfiguration.timeoutIntervalForRequest = 90
         engineConfiguration.timeoutIntervalForResource = 90
         engineConfiguration.waitsForConnectivity = false
-        var engineTransport: any MediaHTTP =
-            LocalAniyomiHTTP(inner: http ??
-                URLSessionMediaHTTP(session: URLSession(configuration: engineConfiguration)))
+        var engineTransport: any MediaHTTP = UserAgentMediaHTTP(
+            inner: LocalAniyomiHTTP(inner: http ??
+                URLSessionMediaHTTP(session: URLSession(configuration: engineConfiguration))),
+            userAgent: agent
+        )
         #if DEBUG
             engineTransport = StremioFixture.wrap(engineTransport)
         #endif
@@ -120,6 +125,11 @@ final class StremioHub {
             cacheDirectory: nil,
             streamTimeout: StreamLookup.engineTimeout + .seconds(10)
         )
+    }
+
+    /// "Yorin/<version>" goes on every add-on call.
+    static var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
     }
 
     /// Every add-on as the client sees it, in order.
@@ -429,11 +439,16 @@ final class StremioHub {
 
     /// The player's online subtitles: every subtitle add-on that answers, else OpenSubtitles v3 directly when the
     /// hub isn't there (it always is in the app).
-    nonisolated static func playerSubtitles(imdb: String, season: Int?, episode: Int?) async -> [SubtitleRef] {
+    nonisolated static func playerSubtitles(
+        imdb: String,
+        season: Int?,
+        episode: Int?,
+        hints: StremioFileHints? = nil
+    ) async -> [SubtitleRef] {
         if let hub = await current {
             let type = season == nil ? "movie" : "series"
             let videoID = season.map { "\(imdb):\($0):\(episode ?? 1)" } ?? imdb
-            return await hub.subtitles(type: type, videoID: videoID)
+            return await hub.subtitles(type: type, videoID: videoID, hints: hints)
         }
         return await OpenSubtitlesAddon(http: URLSessionMediaHTTP())
             .subtitles(imdbId: imdb, season: season, episode: episode)

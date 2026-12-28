@@ -3,7 +3,14 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   autoSkipAt,
+  classifyEngineError,
+  decidePlayback,
   failoverOrder,
+  hasExpiringCredentials,
+  isPermanent,
+  startCapMs,
+  startTimedOut,
+  stallPolicy,
   classify,
   isEnding,
   isWatched,
@@ -172,5 +179,89 @@ describe('failover order', () => {
     ];
     expect(failoverOrder({ providerId: 'cloud' }, list, new Set()).map((a) => a.id)).toEqual(['t', 'h']);
     expect(failoverOrder({ providerId: 'cloud' }, list, new Set(), true).map((a) => a.id)).toEqual(['h']);
+  });
+});
+
+describe('playback policy (contracts/fixtures/playback/error-policy.json)', () => {
+  const policy = JSON.parse(
+    readFileSync(resolve(process.cwd(), '../../contracts/fixtures/playback/error-policy.json'), 'utf8'),
+  ) as Record<string, any[]>;
+
+  it('classifies permanent and transient failures', () => {
+    for (const c of policy.classify!)
+      expect(isPermanent(c.kind, c.status), JSON.stringify(c)).toBe(c.permanent);
+  });
+  it('knows signed links', () => {
+    for (const c of policy.expiringCredentials!)
+      expect(hasExpiringCredentials(c.url), c.url).toBe(c.expiring);
+  });
+  it('decides what to do with a failure', () => {
+    for (const c of policy.decide!) {
+      const d = decidePlayback(c.input);
+      expect(d, c._case).toEqual(c.expect);
+    }
+  });
+  it('watches a start by buffer growth and the cap', () => {
+    for (const c of policy.watchdog!) {
+      const cap = startCapMs(c.url, c.container, c.sizeBytes, c.height, c.remux);
+      expect(cap, c._case).toBe(c.capMs);
+      const failed = startTimedOut(c.elapsedMs, c.sinceBufferGrowthMs, cap);
+      expect(failed ? 'fail' : 'wait', c._case).toBe(c.result);
+    }
+  });
+  it('handles a stall during playback', () => {
+    for (const c of policy.stall!) {
+      const { stallsHandled, positionMs, bufferedEndMs } = c.input;
+      const r = stallPolicy(stallsHandled, positionMs, bufferedEndMs);
+      expect(r, c._case).toEqual({ action: c.expect.action, seekToMs: c.expect.seekToMs ?? null });
+    }
+  });
+  it('reads an engine error text', () => {
+    expect(classifyEngineError('HTTP error 403 Forbidden')).toEqual({ kind: 'http', status: 403 });
+    expect(classifyEngineError('hls.js: manifestLoadError (response 404)')).toEqual({
+      kind: 'http',
+      status: 404,
+    });
+    expect(classifyEngineError('Connection timed out').kind).toBe('timeout');
+    expect(classifyEngineError('Connection reset by peer').kind).toBe('reset');
+    expect(classifyEngineError('Unrecognized file format').kind).toBe('unsupported');
+    expect(classifyEngineError('loading failed')).toEqual({ kind: 'network', status: null });
+    expect(classifyEngineError(null)).toEqual({ kind: 'network', status: null });
+  });
+});
+
+describe('failover candidates (contracts/fixtures/playback/failover.json)', () => {
+  const fx = JSON.parse(
+    readFileSync(resolve(process.cwd(), '../../contracts/fixtures/playback/failover.json'), 'utf8'),
+  ) as { candidates: any[]; cases: any[]; byKind: { candidates: any[]; cases: any[] } };
+  const stream = (c: any, rank: number) => ({
+    id: c.id,
+    providerId: c.provider,
+    rank,
+    blocked: null,
+    p2p: false,
+    infoHash: c.infoHash,
+    fileIdx: c.fileIdx,
+    uncachedDebrid: !!c.uncachedDebrid,
+    sourceKind: c.kind as 'extension' | 'addon' | 'torrent' | undefined,
+  });
+  it('orders the next streams', () => {
+    const list = fx.candidates.map(stream);
+    list.forEach((s, i) => (s.rank = i));
+    for (const c of fx.cases) {
+      const triedStreams = (c.tried as any[]).map((t) => stream(t, 0));
+      const tried = new Set<string>([c.failed.id, ...triedStreams.map((t) => t.id)]);
+      const order = failoverOrder(stream(c.failed, 0), list, tried, false, triedStreams).map((a) => a.id);
+      expect(order, c._case).toEqual(c.order);
+    }
+  });
+  it('sends other providers to extensions, then add-ons, then torrents', () => {
+    const list = fx.byKind.candidates.map(stream);
+    list.forEach((x, i) => (x.rank = i));
+    for (const c of fx.byKind.cases) {
+      const tried = new Set<string>([c.failed.id, ...(c.tried as string[])]);
+      const order = failoverOrder(stream(c.failed, 0), list, tried).map((a) => a.id);
+      expect(order, c._case).toEqual(c.order);
+    }
   });
 });

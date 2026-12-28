@@ -102,6 +102,17 @@ public struct MediaStream: Sendable, Hashable, Codable {
     public var audioLang: String?
     public var subtitles: [SubtitleRef]
     public var skips: [SkipSegment]
+    /// The debrid service serving it (`StreamFacts.debrid`: "rd", "tb" …), nil for a plain web stream.
+    public var debrid: String?
+    /// Whether the debrid service holds the file: nil = unknown.
+    public var cached: Bool?
+    public var sizeBytes: Int64?
+    /// The torrent a debrid or add-on stream serves and its file, for failover (the same file from the same
+    /// provider fails the same way).
+    public var infoHash: String?
+    public var fileIdx: Int?
+    /// `behaviorHints.proxyHeaders.response`: headers the add-on wants on the answer the player sees.
+    public var responseHeaders: [String: String]?
 
     /// `container` defaults to a guess from the URL.
     public init(
@@ -113,7 +124,13 @@ public struct MediaStream: Sendable, Hashable, Codable {
         kind: StreamKind = .unknown,
         audioLang: String? = nil,
         subtitles: [SubtitleRef] = [],
-        skips: [SkipSegment] = []
+        skips: [SkipSegment] = [],
+        debrid: String? = nil,
+        cached: Bool? = nil,
+        sizeBytes: Int64? = nil,
+        infoHash: String? = nil,
+        fileIdx: Int? = nil,
+        responseHeaders: [String: String]? = nil
     ) {
         self.url = url
         self.quality = quality
@@ -124,5 +141,16 @@ public struct MediaStream: Sendable, Hashable, Codable {
         self.audioLang = audioLang
         self.subtitles = subtitles
         self.skips = skips
+        self.debrid = debrid
+        self.cached = cached
+        self.sizeBytes = sizeBytes
+        self.infoHash = infoHash
+        self.fileIdx = fileIdx
+        self.responseHeaders = responseHeaders
+    }
+
+    /// A debrid stream the service doesn't hold yet: the picker lists it, autoplay and failover never pick it.
+    public var isUncachedDebrid: Bool {
+        debrid != nil && cached == false
     }
 }

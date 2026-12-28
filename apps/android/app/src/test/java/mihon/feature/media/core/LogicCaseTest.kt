@@ -1,6 +1,7 @@
 package mihon.feature.media.core
 
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -137,9 +138,16 @@ class LogicCaseTest {
                 label = it["label"].string(),
                 kind = StreamKind.from(it["kind"].string()),
                 audioLang = it["audioLang"].string(),
+                debridService = it["debrid"].string(),
+                cached = it["cached"].primitive()?.booleanOrNull,
+                sizeBytes = it["sizeBytes"].long(),
             )
         }
-        val lists = mapOf("streams" to parse("streams"), "kinds" to parse("kindStreams"))
+        val lists = mapOf(
+            "streams" to parse("streams"),
+            "kinds" to parse("kindStreams"),
+            "debrid" to parse("debridStreams"),
+        )
         for (item in spec["cases"].objects()) {
             val prefs = item["prefs"].obj()!!
             val streams = lists.getValue(item["streams"].string() ?: "streams")
@@ -151,6 +159,11 @@ class LogicCaseTest {
                     rememberedLabel = prefs["rememberedLabel"].string(),
                     quality = prefs["quality"].int(),
                     supportsMkv = prefs["supportsMKV"].bool(),
+                    sizePreference = if (prefs["sizePreference"].string() == "smaller") {
+                        SizePreference.SMALLER
+                    } else {
+                        SizePreference.LARGER
+                    },
                 ),
             )
             val name = item["name"].string()
@@ -158,6 +171,11 @@ class LogicCaseTest {
             assertEquals(
                 item["unsupported"].list().map { it.string() },
                 ranked.filter { !it.supported }.map { it.stream.label },
+                name,
+            )
+            assertEquals(
+                (item["noAutoplay"] ?: item["unsupported"]).list().map { it.string() },
+                ranked.filter { !it.autoplay }.map { it.stream.label },
                 name,
             )
         }

@@ -124,6 +124,9 @@ pub struct Subtitle {
     pub id: Option<String>,
     pub url: String,
     pub lang: Option<String>,
+    /// A name to show for it ("English (forced)"), when the add-on gave one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
 }
 
 /// A stream as an add-on returned it; `streams::map` decides what the app can do with it.
@@ -143,6 +146,9 @@ pub struct Stream {
     pub description: Option<String>,
     /// `behaviorHints.proxyHeaders.request`.
     pub headers: BTreeMap<String, String>,
+    /// `behaviorHints.proxyHeaders.response`: headers the add-on wants on the answer the player sees.
+    #[serde(default)]
+    pub response_headers: BTreeMap<String, String>,
     pub not_web_ready: bool,
     pub binge_group: Option<String>,
     pub filename: Option<String>,
@@ -338,15 +344,17 @@ pub fn streams_partial(data: &[u8]) -> bool {
 fn stream(obj: &Obj) -> Option<Stream> {
     let hints = json::child(obj, "behaviorHints");
     let hint_text = |k: &str| hints.and_then(|h| json::text(h, k));
-    let headers: BTreeMap<String, String> = hints
-        .and_then(|h| json::child(h, "proxyHeaders"))
-        .and_then(|p| json::child(p, "request"))
-        .map(|r| {
-            r.iter()
-                .filter_map(|(k, v)| v.as_str().map(|v| (k.clone(), v.to_string())))
-                .collect()
-        })
-        .unwrap_or_default();
+    let proxy = hints.and_then(|h| json::child(h, "proxyHeaders"));
+    let string_map = |key: &str| -> BTreeMap<String, String> {
+        proxy
+            .and_then(|p| json::child(p, key))
+            .map(|r| {
+                r.iter()
+                    .filter_map(|(k, v)| v.as_str().map(|v| (k.clone(), v.to_string())))
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
     let s = Stream {
         url: json::text(obj, "url"),
         yt_id: json::text(obj, "ytId"),
@@ -357,7 +365,8 @@ fn stream(obj: &Obj) -> Option<Stream> {
         name: json::text(obj, "name"),
         title: json::text(obj, "title"),
         description: json::text(obj, "description"),
-        headers,
+        headers: string_map("request"),
+        response_headers: string_map("response"),
         not_web_ready: hints.and_then(|h| json::boolean(h, "notWebReady")).unwrap_or(false),
         binge_group: hint_text("bingeGroup"),
         filename: hint_text("filename"),
@@ -383,10 +392,17 @@ fn subtitle_list(value: Option<&Value>) -> Vec<Subtitle> {
                 .filter_map(Value::as_object)
                 .filter_map(|o| {
                     let url = json::text(o, "url")?;
+                    let label = json::text(o, "label");
+                    // The language under any of the keys add-ons use, else the label.
+                    let lang = ["lang", "language", "languageCode", "locale"]
+                        .iter()
+                        .find_map(|k| json::text(o, k))
+                        .or_else(|| label.clone());
                     seen.insert(url.clone()).then(|| Subtitle {
                         id: json::text(o, "id"),
                         url,
-                        lang: json::text(o, "lang"),
+                        lang,
+                        label,
                     })
                 })
                 .collect()

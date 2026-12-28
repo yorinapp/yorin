@@ -1,4 +1,4 @@
-//! Add-on URLs (iOS `StremioRoutes.swift`): `<base>/<resource>/<type>/<id>[/<extra>].json`, the configure page and
+//! Add-on URLs (iOS `StremioRoutes.swift`): `<base>/<resource>/<type>/<id>[/<extra>].json?<query>`, the configure page and
 //! install-link normalisation.
 
 use serde::{Deserialize, Serialize};
@@ -20,13 +20,10 @@ impl FileHints {
     }
 }
 
-/// The base every resource hangs off: the manifest URL without its query and `/manifest.json`. Idempotent.
+/// The base every resource hangs off: the manifest URL without its fragment, query, `/manifest.json` (any case) and
+/// trailing slashes, with `stremio://` read as `https://`. Idempotent.
 pub fn transport_base(manifest_url: &str) -> String {
-    let mut base = match manifest_url.find('?') {
-        Some(q) => &manifest_url[..q],
-        None => manifest_url,
-    }
-    .to_string();
+    let mut base = split(manifest_url).0;
     if base.to_lowercase().ends_with(MANIFEST_SUFFIX) {
         base.truncate(base.len() - MANIFEST_SUFFIX.len());
     }
@@ -34,6 +31,34 @@ pub fn transport_base(manifest_url: &str) -> String {
         base.pop();
     }
     base
+}
+
+/// The manifest URL's query with its `?` ("?key=x"), empty when it has none. Every resource URL keeps it: add-ons
+/// keep the user's key there (`docs/streaming-reliability.md`, "Routes").
+pub fn query(manifest_url: &str) -> String {
+    split(manifest_url).1
+}
+
+/// (`stremio://` read as `https://`, fragment dropped) → the part before `?` and the query with its `?` (empty for
+/// none or a bare `?`).
+fn split(url: &str) -> (String, String) {
+    let mut text = if url.get(..10).is_some_and(|p| p.eq_ignore_ascii_case("stremio://")) {
+        format!("https://{}", &url[10..])
+    } else {
+        url.to_string()
+    };
+    if let Some(hash) = text.find('#') {
+        text.truncate(hash);
+    }
+    match text.find('?') {
+        Some(mark) => {
+            let query = text[mark..].to_string();
+            text.truncate(mark);
+            let query = if query == "?" { String::new() } else { query };
+            (text, query)
+        }
+        None => (text, String::new()),
+    }
 }
 
 /// `<base>/configure`, the add-on's own settings page.
@@ -54,8 +79,8 @@ pub fn encode(value: &str) -> String {
     out
 }
 
-/// A resource request. Extras with an empty value are dropped; the rest go in one path segment as
-/// `name=value&name=value`.
+/// A resource request, `<base>/<resource>/<type>/<id>[/<extras>].json?<query>` (the manifest URL's query kept).
+/// Extras with an empty value are dropped; the rest go in one path segment as `name=value&name=value`.
 pub fn url(base: &str, resource: &str, kind: &str, id: &str, extras: &[(&str, &str)]) -> String {
     let segment = extras
         .iter()
@@ -69,10 +94,11 @@ pub fn url(base: &str, resource: &str, kind: &str, id: &str, extras: &[(&str, &s
         format!("/{segment}")
     };
     format!(
-        "{}/{resource}/{}/{}{tail}.json",
+        "{}/{resource}/{}/{}{tail}.json{}",
         transport_base(base),
         encode(kind),
-        encode(id)
+        encode(id),
+        query(base)
     )
 }
 

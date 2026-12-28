@@ -999,6 +999,32 @@ internal val notesByVersion: List<Pair<Int, List<Highlight>>> = listOf(
             MR.strings.whats_new_95_play,
         ),
     ),
+    96 to listOf(
+        Highlight(
+            MaterialSymbols.Rounded.Download,
+            Color(0xFF34C759),
+            MR.strings.whats_new_96_downloads_title,
+            MR.strings.whats_new_96_downloads,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.Storage,
+            Color(0xFF007AFF),
+            MR.strings.whats_new_96_backup_title,
+            MR.strings.whats_new_96_backup,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.Search,
+            Color(0xFFFF9500),
+            MR.strings.whats_new_96_sources_title,
+            MR.strings.whats_new_96_sources,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.SmartDisplay,
+            Color(0xFFAF52DE),
+            MR.strings.whats_new_96_streaming_title,
+            MR.strings.whats_new_96_streaming,
+        ),
+    ),
 )
 
 /** The notes to show: every release after [sinceVersion] (so a skipped update isn't missed), else the latest. */

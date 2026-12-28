@@ -250,22 +250,196 @@ export class ProgressThrottle {
   }
 }
 
-type Failover = { id: string; providerId: string; rank: number; blocked: string | null; p2p: boolean };
+type Failover = {
+  id: string;
+  providerId: string;
+  rank: number;
+  blocked: string | null;
+  p2p: boolean;
+  /** The torrent behind it (add-on torrents, TorBox); a failed file fails the same way from the same provider. */
+  infoHash?: string | null;
+  fileIdx?: number | null;
+  /** A debrid stream the service doesn't hold yet: never failed over to. */
+  uncachedDebrid?: boolean;
+  /** Other providers go by kind: extension sources, then add-on streams, then torrents. */
+  sourceKind?: 'extension' | 'addon' | 'torrent';
+};
+
+const KIND_ORDER = { extension: 0, addon: 1, torrent: 2 } as const;
+
+/** A torrent is P2P; a `source:` provider is an installed extension (Aniyomi, CloudStream, …); the rest are add-ons. */
+const kindOf = (a: Pick<Failover, 'p2p' | 'providerId' | 'sourceKind'>) =>
+  a.sourceKind ?? (a.p2p ? 'torrent' : a.providerId.startsWith('source:') ? 'extension' : 'addon');
+
+/** A stream already tried: by id, and by torrent file for the same-provider rule. */
+export type TriedStream = Pick<Failover, 'providerId' | 'infoHash' | 'fileIdx'>;
+
+const sameTorrentFile = (a: TriedStream, b: TriedStream) =>
+  !!a.infoHash &&
+  !!b.infoHash &&
+  a.providerId === b.providerId &&
+  a.infoHash.toLowerCase() === b.infoHash.toLowerCase() &&
+  (a.fileIdx ?? null) === (b.fileIdx ?? null);
 
 /**
  * The streams automatic failover tries after `failed`, in order: first the rest of the same provider (the title's
- * chosen source), best ranked first, then the other providers by rank. Streams already tried, blocked ones and (after
- * a torrent failed, `noP2P`) other torrents are left out. iOS `FailoverOrder`.
+ * chosen source), best ranked first, then the other providers by kind (extension sources, add-on streams, torrents last), each by rank. Streams already tried, blocked ones, uncached
+ * debrid, a stream with the same torrent file as one already tried from the same provider (it would fail the same
+ * way) and (after a torrent failed, `noP2P`) other torrents are left out. iOS `FailoverOrder`,
+ * `contracts/fixtures/playback/failover.json`. `triedStreams` are the tried ones' torrent facts (the failed stream
+ * counts as tried).
  */
 export function failoverOrder<T extends Failover>(
-  failed: Pick<Failover, 'providerId'>,
+  failed: Pick<Failover, 'providerId'> & Partial<Pick<Failover, 'infoHash' | 'fileIdx'>>,
   alternatives: T[],
   tried: ReadonlySet<string>,
   noP2P = false,
+  triedStreams: readonly TriedStream[] = [],
 ): T[] {
+  const already: TriedStream[] = [failed, ...triedStreams];
   const usable = alternatives
-    .filter((a) => !tried.has(a.id) && !a.blocked && !(noP2P && a.p2p))
+    .filter(
+      (a) =>
+        !tried.has(a.id) &&
+        !a.blocked &&
+        !a.uncachedDebrid &&
+        !(noP2P && a.p2p) &&
+        !already.some((t) => sameTorrentFile(t, a)),
+    )
     .sort((a, b) => a.rank - b.rank);
   const same = usable.filter((a) => a.providerId === failed.providerId);
-  return [...same, ...usable.filter((a) => a.providerId !== failed.providerId)];
+  const others = usable
+    .filter((a) => a.providerId !== failed.providerId)
+    .map((a, i) => [a, i] as const)
+    .sort((x, y) => KIND_ORDER[kindOf(x[0])] - KIND_ORDER[kindOf(y[0])] || x[1] - y[1])
+    .map((x) => x[0]);
+  return [...same, ...others];
+}
+
+// ── PlaybackPolicy (docs/streaming-reliability.md, "Playback errors"; fixture playback/error-policy.json) ──
+
+export type FailureKind = 'network' | 'timeout' | 'reset' | 'http' | 'decoder' | 'unsupported';
+export type PolicyAction = 'retry' | 'rebuild' | 'switchEngine' | 'refreshLink' | 'failover';
+
+export const MAX_RETRIES = 2;
+export const RETRY_DELAY_MS = 1500;
+export const NO_GROWTH_LIMIT_MS = 20_000;
+export const START_CAP_MS = 60_000;
+export const LONG_START_CAP_MS = 90_000;
+export const LARGE_FILE_BYTES = 15 * 1_073_741_824;
+export const STALL_SEEK_AHEAD_MS = 500;
+
+export type Failure = {
+  kind: FailureKind;
+  status: number | null;
+  phase: 'starting' | 'playing';
+  /** Transient retries already made for this stream. */
+  retriesUsed: number;
+  engineSwitchAvailable: boolean;
+  urlHasExpiringCredentials: boolean;
+  /** The link was refreshed from the add-on once already. */
+  linkRefreshed: boolean;
+};
+
+/** Permanent: decoder and unsupported-format errors, HTTP 4xx but 408 and 429. The rest is transient. */
+export function isPermanent(kind: FailureKind, status: number | null): boolean {
+  if (kind === 'decoder' || kind === 'unsupported') return true;
+  if (kind === 'http')
+    return status != null && status >= 400 && status < 500 && status !== 408 && status !== 429;
+  return false;
+}
+
+/** A signed, expiring link: a query parameter named token, sig, signature, expires, exp or X-Amz-* (any case). */
+export function hasExpiringCredentials(url: string): boolean {
+  const q = url.split('#')[0]!.split('?')[1];
+  if (q == null) return false;
+  return q.split('&').some((part) => {
+    const name = part.split('=')[0]!.toLowerCase();
+    return ['token', 'sig', 'signature', 'expires', 'exp'].includes(name) || name.startsWith('x-amz-');
+  });
+}
+
+export function decidePlayback(f: Failure): {
+  action: PolicyAction;
+  delayMs: number;
+  recordMirrorFailure: boolean;
+} {
+  const failover = { action: 'failover' as const, delayMs: 0, recordMirrorFailure: true };
+  const now = (action: PolicyAction) => ({ action, delayMs: 0, recordMirrorFailure: false });
+  if (!isPermanent(f.kind, f.status)) {
+    if (f.retriesUsed < MAX_RETRIES)
+      return {
+        action: f.retriesUsed === 0 ? 'retry' : 'rebuild',
+        delayMs: RETRY_DELAY_MS,
+        recordMirrorFailure: false,
+      };
+    return failover;
+  }
+  const status = f.kind === 'http' ? f.status : null;
+  if ((status === 403 || status === 410) && f.urlHasExpiringCredentials && !f.linkRefreshed)
+    return now('refreshLink');
+  // A 404 or 410 means the file is gone: another engine can't help.
+  if (f.phase === 'starting' && f.engineSwitchAvailable && status !== 404 && status !== 410)
+    return now('switchEngine');
+  return failover;
+}
+
+/**
+ * What an engine's error text says: an HTTP status ("HTTP error 403", "(HTTP 404)", hls.js `response 410`), a timeout,
+ * a reset, a decoder or unsupported-format error; anything else (mpv's bare "loading failed", no text) is a network
+ * error, which is transient.
+ */
+export function classifyEngineError(text: string | null | undefined): {
+  kind: FailureKind;
+  status: number | null;
+} {
+  const t = (text ?? '').toLowerCase();
+  const http = /\b(?:http(?: error)?|status(?: code)?|response|code)\D{0,3}([1-5]\d\d)\b/.exec(t);
+  if (http) return { kind: 'http', status: Number(http[1]) };
+  if (/\b(403|404|410|401|426)\b.*(forbidden|not found|gone|unauthori|upgrade)/.test(t))
+    return { kind: 'http', status: Number(/\b(403|404|410|401|426)\b/.exec(t)![1]) };
+  if (/time(?:d)? ?out|etimedout/.test(t)) return { kind: 'timeout', status: null };
+  if (/reset|broken pipe|connection (?:closed|aborted)|econnreset|eof/.test(t))
+    return { kind: 'reset', status: null };
+  if (/unsupported|unrecognized file format|no decoder|not supported|demuxer/.test(t))
+    return { kind: 'unsupported', status: null };
+  if (/decode|decoder|codec|media_err|corrupt|fragparsing/.test(t)) return { kind: 'decoder', status: null };
+  return { kind: 'network', status: null };
+}
+
+/** MPEG-TS: the container says so or the URL path ends in `.ts`. */
+export function isMpegTs(url: string, container?: string | null): boolean {
+  if (container === 'mpegts') return true;
+  return url.split('#')[0]!.split('?')[0]!.toLowerCase().endsWith('.ts');
+}
+
+/** How long a start may take: 90 s for MPEG-TS, files of 15 GiB or more and 4K remuxes, else 60 s. */
+export function startCapMs(
+  url: string,
+  container: string | null,
+  sizeBytes: number | null,
+  height: number | null,
+  remux: boolean,
+): number {
+  const long =
+    isMpegTs(url, container) || (sizeBytes ?? 0) >= LARGE_FILE_BYTES || ((height ?? 0) >= 2160 && remux);
+  return long ? LONG_START_CAP_MS : START_CAP_MS;
+}
+
+/** The start watchdog: fail after 20 s without buffer growth or at the cap. */
+export const startTimedOut = (elapsedMs: number, sinceGrowthMs: number, capMs: number) =>
+  sinceGrowthMs >= NO_GROWTH_LIMIT_MS || elapsedMs >= capMs;
+
+export type StallAction = 'seekPastBuffer' | 'rebuild' | 'failover';
+
+/** A stall during playback: seek just past the buffered edge, then rebuild once at the same position, then fail over. */
+export function stallPolicy(
+  stallsHandled: number,
+  positionMs: number,
+  bufferedEndMs: number,
+): { action: StallAction; seekToMs: number | null } {
+  if (stallsHandled === 0)
+    return { action: 'seekPastBuffer', seekToMs: Math.max(positionMs, bufferedEndMs) + STALL_SEEK_AHEAD_MS };
+  if (stallsHandled === 1) return { action: 'rebuild', seekToMs: positionMs };
+  return { action: 'failover', seekToMs: null };
 }

@@ -29,13 +29,18 @@ class StreamLane(
     val key: String,
     val name: String,
     val timeoutMs: Long = StreamLanes.TIMEOUT_MS,
+    /**
+     * Work [ask] needs first (a title's anime ids): it has [StreamLanes.PREPARE_MS] of its own, spent before the
+     * [timeoutMs] timer starts, so a slow id lookup doesn't eat the provider's time.
+     */
+    val prepare: (suspend () -> Unit)? = null,
     val ask: suspend () -> StreamOffer,
 )
 
 /** The same lane, its answer changed by [transform] (which is remembered with it). */
 fun StreamLane.map(
     transform: suspend (StreamOffer) -> StreamOffer,
-) = StreamLane(key, name, timeoutMs) { transform(ask()) }
+) = StreamLane(key, name, timeoutMs, prepare) { transform(ask()) }
 
 sealed interface LaneState {
     data object Loading : LaneState
@@ -57,7 +62,10 @@ data class LiveOffer(val lanes: List<Pair<StreamLane, LaneState>>) {
 
 /** The answers every lookup shares: a provider asked twice (the picker, then Play) runs once, and is remembered. */
 object StreamLanes {
-    const val TIMEOUT_MS = 10_000L
+    /** Add-ons answer within 25 s, JS providers get 30 s (`docs/streaming-reliability.md`, "Plan" 2). */
+    const val TIMEOUT_MS = 25_000L
+    const val PLUGIN_TIMEOUT_MS = 30_000L
+    const val PREPARE_MS = 8_000L
     const val REMEMBER_MS = 5 * 60_000L
 
     private class Entry(val answer: Deferred<StreamOffer>, val startedAt: Long)
@@ -67,6 +75,14 @@ object StreamLanes {
 
     /** [lane]'s answer: a remembered one, the one already on its way, or a new one. Throws on failure or timeout. */
     suspend fun answer(lane: StreamLane, now: () -> Long = System::currentTimeMillis): StreamOffer {
+        val known = synchronized(entries) { entries[lane.key] != null }
+        if (!known) {
+            try {
+                lane.prepare?.let { prepare -> withTimeout(PREPARE_MS) { prepare() } }
+            } catch (e: TimeoutCancellationException) {
+                throw LaneTimeout()
+            }
+        }
         val entry = synchronized(entries) {
             val at = now()
             entries.values.removeAll { it.answer.isCompleted && at - it.startedAt >= REMEMBER_MS }

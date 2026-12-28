@@ -148,11 +148,14 @@ struct LogicCaseTests {
                     quality: JSONValue.string(item["quality"]),
                     label: JSONValue.string(item["label"]),
                     kind: StreamKind(raw: JSONValue.string(item["kind"])),
-                    audioLang: JSONValue.string(item["audioLang"])
+                    audioLang: JSONValue.string(item["audioLang"]),
+                    debrid: JSONValue.string(item["debrid"]),
+                    cached: item["cached"] as? Bool,
+                    sizeBytes: JSONValue.int64(item["sizeBytes"])
                 )
             }
         }
-        let lists = ["streams": parse("streams"), "kinds": parse("kindStreams")]
+        let lists = ["streams": parse("streams"), "kinds": parse("kindStreams"), "debrid": parse("debridStreams")]
         for case let item as [String: Any] in JSONValue.array(spec["cases"]) {
             let prefs = try #require(JSONValue.object(item["prefs"]))
             let streams = try #require(lists[JSONValue.string(item["streams"]) ?? "streams"])
@@ -161,7 +164,8 @@ struct LogicCaseTests {
                 audioLang: JSONValue.string(prefs["audioLang"]),
                 rememberedLabel: JSONValue.string(prefs["rememberedLabel"]),
                 quality: JSONValue.int(prefs["quality"]),
-                supportsMKV: JSONValue.bool(prefs["supportsMKV"])
+                supportsMKV: JSONValue.bool(prefs["supportsMKV"]),
+                sizePreference: SizePreference(rawValue: JSONValue.string(prefs["sizePreference"]) ?? "") ?? .larger
             ))
             let name = JSONValue.string(item["name"]) ?? ""
             #expect(
@@ -171,6 +175,11 @@ struct LogicCaseTests {
             #expect(
                 ranked.filter { !$0.supported }.compactMap(\.stream.label)
                     == JSONValue.array(item["unsupported"]).compactMap(JSONValue.string),
+                "\(name)"
+            )
+            #expect(
+                ranked.filter { !$0.autoplay }.compactMap(\.stream.label)
+                    == JSONValue.array(item["noAutoplay"] ?? item["unsupported"]).compactMap(JSONValue.string),
                 "\(name)"
             )
         }

@@ -815,6 +815,7 @@ pub fn to_stremio(s: &PluginStream) -> yorin_stremio::models::Stream {
                 id: None,
                 url: t.url.clone(),
                 lang: t.lang.clone(),
+                label: t.label.clone(),
             })
             .collect(),
         ..Default::default()

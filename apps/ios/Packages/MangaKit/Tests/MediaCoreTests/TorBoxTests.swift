@@ -180,6 +180,27 @@ struct TorBoxTests {
         }
     }
 
+    @Test func aResolvedLinkIsReusedFor15MinutesAndLookupsAreDeduped() async throws {
+        let http = TorBoxStubHTTP(list: "mylist.json")
+        let clock = ClockBox()
+        let client = TorBoxClient(http: http, key: e["apiKey"] as? String ?? "", now: { clock.date })
+        let hash = "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678"
+        async let first = client.link(hash: hash, fileIdx: nil, filename: nil, episode: (1, 2))
+        async let second = client.link(hash: hash, fileIdx: nil, filename: nil, episode: (1, 2))
+        let both = try await [first, second]
+        #expect(both[0] == both[1])
+        let downloads = { http.sent.filter { $0.url.contains("/requestdl") }.count }
+        #expect(downloads() == 1)
+        _ = try await client.link(hash: hash, fileIdx: nil, filename: nil, episode: (1, 2))
+        #expect(downloads() == 1, "the link is reused")
+        clock.date.addTimeInterval(TorBoxClient.linkTTL + 1)
+        _ = try await client.link(hash: hash, fileIdx: nil, filename: nil, episode: (1, 2))
+        #expect(downloads() == 2, "after 15 minutes it is asked again")
+        await client.forgetLink(hash: hash)
+        _ = try await client.link(hash: hash, fileIdx: nil, filename: nil, episode: (1, 2))
+        #expect(downloads() == 3)
+    }
+
     @Test func failuresAreErrorsWithoutTheURL() async {
         let client = TorBoxClient(http: TorBoxStubHTTP(list: "", down: true), key: "synthetic-torbox-key-0000")
         do {
@@ -283,5 +304,14 @@ private final class TorBoxStubHTTP: MediaHTTP, @unchecked Sendable {
             "requestdl.json"
         }
         return try MediaHTTPResponse(status: 200, body: Fixtures.data("torbox/\(file)"))
+    }
+}
+
+private final class ClockBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = Date(timeIntervalSince1970: 1_000_000)
+    var date: Date {
+        get { lock.withLock { value } }
+        set { lock.withLock { value = newValue } }
     }
 }

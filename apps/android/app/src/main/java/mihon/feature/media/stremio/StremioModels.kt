@@ -84,7 +84,13 @@ data class StremioMeta(
 }
 
 /** A subtitle track from a subtitles add-on or a stream. */
-data class StremioSubtitle(val id: String?, val url: String, val lang: String?)
+data class StremioSubtitle(
+    val id: String?,
+    val url: String,
+    val lang: String?,
+    /** A name to show for it ("English (forced)"), when the add-on gave one. */
+    val label: String? = null,
+)
 
 /** A stream as an add-on returned it; [StremioStreams] decides what the player can do with it. */
 data class StremioStream(
@@ -105,6 +111,8 @@ data class StremioStream(
     /** A torrent's file index (`fileIdx`) and its `sources` (`tracker:<url>`, `dht:<hash>`). */
     val fileIdx: Int? = null,
     val sources: List<String> = emptyList(),
+    /** `behaviorHints.proxyHeaders.response`: headers the add-on wants on the answer the player sees. */
+    val responseHeaders: Map<String, String> = emptyMap(),
 )
 
 /** `type/id`, how Stremio entries are stored in the library (`media.url`). */
@@ -224,7 +232,9 @@ object StremioParser {
     private fun stream(element: JsonElement): StremioStream? {
         val obj = element as? JsonObject ?: return null
         val hints = obj["behaviorHints"] as? JsonObject
-        val request = ((hints?.get("proxyHeaders") as? JsonObject)?.get("request") as? JsonObject).orEmpty()
+        val proxy = hints?.get("proxyHeaders") as? JsonObject
+        val request = (proxy?.get("request") as? JsonObject).orEmpty()
+        val response = (proxy?.get("response") as? JsonObject).orEmpty()
         return StremioStream(
             url = obj.text("url"),
             ytId = obj.text("ytId"),
@@ -243,6 +253,9 @@ object StremioParser {
             subtitles = subtitleList(obj["subtitles"]),
             fileIdx = obj.int("fileIdx"),
             sources = obj.strings("sources"),
+            responseHeaders = response.mapNotNull { (key, value) ->
+                (value as? JsonPrimitive)?.takeIf { it.isString }?.content?.let { key to it }
+            }.toMap(),
         ).takeIf { it.url != null || it.ytId != null || it.externalUrl != null || it.infoHash != null }
     }
 
@@ -251,7 +264,11 @@ object StremioParser {
     private fun subtitleList(element: JsonElement?): List<StremioSubtitle> =
         (element as? JsonArray).orEmpty().mapNotNull { item ->
             val obj = item as? JsonObject ?: return@mapNotNull null
-            StremioSubtitle(obj.text("id"), obj.text("url") ?: return@mapNotNull null, obj.text("lang"))
+            val label = obj.text("label")
+            // The language under any of the keys add-ons use, else the label.
+            val lang = listOf("lang", "language", "languageCode", "locale")
+                .firstNotNullOfOrNull { obj.text(it) } ?: label
+            StremioSubtitle(obj.text("id"), obj.text("url") ?: return@mapNotNull null, lang, label)
         }.distinctBy { it.url }
 
     private val IMDB = Regex("^tt\\d+$")

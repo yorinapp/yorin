@@ -234,6 +234,7 @@ public enum StremioStreams {
         let text = [stream.name, stream.title, stream.description, stream.filename].compactMap(\.self)
             .joined(separator: " ")
         let container = container(url: url, filename: stream.filename)
+        let facts = StreamFacts.parse(stream)
         let media = MediaStream(
             url: url,
             quality: quality(text),
@@ -242,7 +243,13 @@ public enum StremioStreams {
             headers: stream.headers,
             subtitles: stream.subtitles.map {
                 SubtitleRef(url: $0.url, label: $0.label ?? MediaLanguage.displayName($0.lang), lang: $0.lang)
-            }
+            },
+            debrid: facts.isDebrid ? facts.debrid : nil,
+            cached: facts.cached,
+            sizeBytes: facts.sizeBytes,
+            infoHash: stream.infoHash.flatMap(TorrentMagnet.normalizeInfoHash),
+            fileIdx: stream.fileIdx.flatMap { $0 >= 0 ? $0 : nil },
+            responseHeaders: stream.responseHeaders.isEmpty ? nil : stream.responseHeaders
         )
         let detail = detail(stream)
         // The container once: "Tears of Steel · MP4" stays as it is.

@@ -75,14 +75,25 @@ extension PlayerModelTests {
         engine.emit(.ready(durationMs: 1_440_000))
         engine.emit(.playing(true))
         engine.positionMs = 300_000
+        engine.emit(.time(positionMs: 300_000, bufferedMs: 302_000))
         engine.emit(.buffering(true))
+        // The same stream first: a seek past the buffer, then a rebuild; only then the next stream.
+        model.stallExpired()
+        #expect(engine.seeks.last == 302_500)
         model.stallExpired()
         await settle { engine.loads.count == 2 }
-        #expect(engine.loads.last == .init(url: "https://b.test/two.m3u8", startMs: 300_000))
+        #expect(engine.rebuilds == 1)
+        #expect(engine.loads.last?.url == "https://a.test/one.m3u8")
+        engine.emit(.ready(durationMs: 1_440_000))
+        engine.emit(.playing(true))
+        engine.emit(.buffering(true))
+        model.stallExpired()
+        await settle { engine.loads.count == 3 }
+        #expect(engine.loads.last == .init(url: "https://b.test/two.m3u8", startMs: 302_500))
         // Buffering that ended is no stall.
         engine.emit(.buffering(false))
         model.stallExpired()
-        #expect(engine.loads.count == 2)
+        #expect(engine.loads.count == 3)
     }
 
     @Test func deadMirrorsGoLastAndThePlayedStreamIsRemembered() async {

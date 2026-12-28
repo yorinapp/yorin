@@ -23,6 +23,7 @@ import mihon.feature.media.core.TorrentRef
 import mihon.feature.media.torrent.TorrentStatus
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -212,7 +213,7 @@ class PlayerViewModelTest {
             torrentStatus = { flowOf(noPeers) },
         )
         scope.runCurrent()
-        engine.emit(EngineEvent.Error("HTTP 503"))
+        engine.emit(EngineEvent.Error("HTTP 404"))
         scope.runCurrent()
         assertEquals(listOf("a", "a", "b", "c"), started)
     }
@@ -783,7 +784,7 @@ class PlayerViewModelTest {
     }
 
     @Test
-    fun `a stream that stalls mid-play moves on from where it stopped`() {
+    fun `a stream that stalls mid-play is seeked past the edge, rebuilt, then moved on from where it stopped`() {
         viewModel()
         scope.runCurrent()
         engine.ready()
@@ -792,8 +793,87 @@ class PlayerViewModelTest {
         advance(PlayerViewModel.STALL_TIMEOUT_MS - 1_000)
         assertEquals(1, engine.loaded.size)
         advance(2_000)
+        assertEquals(600_500L, engine.seeks.last())
+        assertEquals(1, engine.loaded.size)
+        advance(PlayerViewModel.STALL_TIMEOUT_MS)
+        assertEquals(1, engine.rebuilds)
+        assertEquals("A", engine.loaded.last().first.label)
+        assertEquals(600_500L, engine.loaded.last().second)
+        engine.ready()
+        engine.positionMs = 600_000
+        engine.emit(EngineEvent.Buffering(true))
+        advance(PlayerViewModel.STALL_TIMEOUT_MS + 1_000)
         assertEquals("B", engine.loaded.last().first.label)
         assertEquals(600_000L, engine.loaded.last().second)
+    }
+
+    @Test
+    fun `a transient error retries the same stream twice, the second time on a rebuilt engine, then fails over`() {
+        viewModel()
+        scope.runCurrent()
+        engine.ready()
+        engine.positionMs = 90_000
+        engine.emit(EngineEvent.Error("HTTP 503"))
+        advance(1_499)
+        assertEquals(1, engine.loaded.size)
+        advance(2)
+        assertEquals(listOf("A", "A"), engine.loaded.map { it.first.label })
+        assertEquals(90_000L, engine.loaded.last().second)
+        assertEquals(0, engine.rebuilds)
+        engine.ready()
+        engine.positionMs = 90_000
+        engine.emit(EngineEvent.Error("HTTP 503"))
+        advance(1_501)
+        assertEquals(1, engine.rebuilds)
+        assertEquals(listOf("A", "A", "A"), engine.loaded.map { it.first.label })
+        engine.emit(EngineEvent.Error("HTTP 503"))
+        scope.runCurrent()
+        assertEquals("B", engine.loaded.last().first.label)
+    }
+
+    @Test
+    fun `a transient failure is not held against the mirror, a failover is`() {
+        val mirrors = MirrorHealth(threshold = 1)
+        viewModel(mirrors = mirrors)
+        scope.runCurrent()
+        val url = engine.loaded.first().first.url
+        engine.emit(EngineEvent.Error("HTTP 503"))
+        scope.runCurrent()
+        assertFalse(mirrors.isDead(url))
+        engine.emit(EngineEvent.Error("HTTP 404"))
+        scope.runCurrent()
+        assertTrue(mirrors.isDead(url))
+    }
+
+    @Test
+    fun `an expired signed link is fetched again once and resumes where it stopped`() {
+        var resolves = 0
+        val expired = stream("A").copy(url = "https://cdn.example/a/v.mp4?token=old")
+        val fresh = expired.copy(url = "https://cdn.example/a/v.mp4?token=new")
+        viewModel(resolve = { if (resolves++ == 0) listOf(expired, stream("B")) else listOf(fresh, stream("B")) })
+        scope.runCurrent()
+        engine.ready()
+        engine.positionMs = 120_000
+        engine.emit(EngineEvent.Error("HTTP 403"))
+        scope.runCurrent()
+        assertEquals("https://cdn.example/a/v.mp4?token=new", engine.loaded.last().first.url)
+        assertEquals(120_000L, engine.loaded.last().second)
+        engine.emit(EngineEvent.Error("HTTP 403"))
+        scope.runCurrent()
+        assertEquals("B", engine.loaded.last().first.label)
+    }
+
+    @Test
+    fun `a start without buffer growth fails over after 20 s`() {
+        viewModel()
+        scope.runCurrent()
+        engine.bufferedMs = 1_000
+        advance(10_000)
+        engine.bufferedMs = 2_000
+        advance(15_000)
+        assertEquals(1, engine.loaded.size)
+        advance(7_000)
+        assertEquals("B", engine.loaded.last().first.label)
     }
 
     @Test
@@ -876,7 +956,14 @@ class PlayerViewModelTest {
         override fun selectText(id: String?) {
             text = id
         }
-        override fun position() = PlayerPosition(positionMs, durationMs, positionMs)
+        var bufferedMs: Long? = null
+        var rebuilds = 0
+
+        override fun rebuild() {
+            rebuilds++
+        }
+
+        override fun position() = PlayerPosition(positionMs, durationMs, bufferedMs ?: positionMs)
         override fun isPlaying() = playing
         override fun stop() {
             playing = false

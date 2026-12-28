@@ -114,4 +114,13 @@ class StreamLookupTest {
         done.lanes.first().second.shouldBeInstanceOf<LaneState.Failed>()
         scope.cancel()
     }
+
+    @Test
+    fun `a lane's preparation has its own budget before the provider's timer starts`(): Unit = runBlocking {
+        val lane = StreamLane("$prefix:ids", "ids", timeoutMs = 400, prepare = { delay(300) }) {
+            delay(300)
+            StreamOffer(listOf(stream("https://ids.test/v.m3u8")))
+        }
+        StreamLookup.run(listOf(lane)) { it.all() }.streams.size shouldBe 1
+    }
 }

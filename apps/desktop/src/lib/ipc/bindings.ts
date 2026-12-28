@@ -397,6 +397,12 @@ export const commands = {
 	mediaStreamsLive: (episodeId: number, category: string | null, audio: AudioPreference_Deserialize | null, onList: Channel<StreamList_Deserialize>, options?: InvokeOptions) => __TAURI_INVOKE<null>("media_streams_live", { episodeId, category, audio, onList }, options),
 	mediaPlay: (episodeId: number, streamId: string | null, category: string | null, online: boolean | null, audio: AudioPreference_Deserialize | null, options?: InvokeOptions) => __TAURI_INVOKE<PlaybackSession_Serialize>("media_play", { episodeId, streamId, category, online, audio }, options),
 	/**
+	 *  "Refresh the link": asks the add-on that served `stream_id` again, with its remembered answer dropped, and returns
+	 *  the id of the same stream in the fresh answer (same torrent file, else same label and quality). `None` when the
+	 *  add-on no longer has it. A signed link that expired (403/410) plays again from the new id.
+	 */
+	mediaRefreshStream: (episodeId: number, streamId: string, category: string | null, audio: AudioPreference_Deserialize | null, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("media_refresh_stream", { episodeId, streamId, category, audio }, options),
+	/**
 	 *  The logo screen for an episode, asked for alongside `media_play` so it never holds playback up. The meta comes
 	 *  from the add-ons' cache when the title page was opened before.
 	 */
@@ -5581,6 +5587,14 @@ export type StreamOption_Deserialize = {
 	audioMatch: string,
 	/**  Its place in the order Play tries streams (0 is what Play picks). */
 	rank: number,
+	/**
+	 *  The torrent behind it (P2P, TorBox, a debrid add-on's torrent): failover skips a second stream with the same
+	 *  file from the same provider, it fails the same way.
+	 */
+	infoHash?: string | null,
+	fileIdx?: number | null,
+	/**  A debrid stream the service doesn't hold yet: listed, never autoplayed or failed over to. */
+	uncachedDebrid: boolean,
 };
 
 export type StreamOption_Serialize = {
@@ -5606,6 +5620,14 @@ export type StreamOption_Serialize = {
 	audioMatch: string,
 	/**  Its place in the order Play tries streams (0 is what Play picks). */
 	rank: number,
+	/**
+	 *  The torrent behind it (P2P, TorBox, a debrid add-on's torrent): failover skips a second stream with the same
+	 *  file from the same provider, it fails the same way.
+	 */
+	infoHash: string | null,
+	fileIdx: number | null,
+	/**  A debrid stream the service doesn't hold yet: listed, never autoplayed or failed over to. */
+	uncachedDebrid: boolean,
 };
 
 export type StreamProvider = StreamProvider_Serialize | StreamProvider_Deserialize;

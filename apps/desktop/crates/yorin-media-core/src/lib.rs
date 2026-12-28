@@ -18,6 +18,8 @@
 //! - [`anime_match`]: picking a source's result for the title AniList identifies (`docs/anime-match.md`).
 //! - [`episode_seasons`]: season numbers for an anime source's flat episode list.
 //! - [`cloudstream_anime`]: CloudStream extensions' Browse modes and the strict "Watching from" match.
+//! - [`stream_facts`]: the shared stream facts (debrid and cache state, size, codec …) ranking and failover use.
+//! - [`playback`]: the playback error policy, start watchdog and stall rule (`docs/streaming-reliability.md`).
 
 pub mod anime_detect;
 pub mod anime_match;
@@ -30,10 +32,12 @@ pub mod hls;
 pub mod language;
 pub mod models;
 pub mod opensubtitles;
+pub mod playback;
 pub mod progress;
 pub mod ranker;
 pub mod release;
 pub mod skip;
+pub mod stream_facts;
 pub mod sub_dub;
 pub mod subtitles;
 pub mod titles;

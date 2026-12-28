@@ -58,7 +58,8 @@ object StreamFailover {
 
     /**
      * Downloaded copies first, then the stream the user last ended up on for this title ([rememberedLabel]) unless its
-     * mirror is dead, then [ranked]'s order with dead mirrors moved to the end (still tried, just last).
+     * mirror is dead, then [ranked]'s order with dead mirrors moved to the end (still tried, just last). Uncached
+     * debrid streams come after everything (listed, never picked on their own: `docs/streaming-reliability.md`).
      */
     fun order(
         ranked: List<MediaStream>,
@@ -66,14 +67,15 @@ object StreamFailover {
         kind: StreamKind? = null,
         isDead: (MediaStream) -> Boolean,
     ): List<MediaStream> {
-        val (local, online) = ranked.partition { it.downloadId != null }
+        val (local, rest) = ranked.partition { it.downloadId != null }
+        val (uncached, online) = rest.partition { it.isUncachedDebrid }
         val (dead, alive) = online.partition(isDead)
         // A remembered server of the other kind doesn't jump the title's Sub / Dub choice.
         val best = alive.minOfOrNull { SubDubChoice.matchRank(it, kind) } ?: 0
         val remembered = rememberedLabel?.let { label ->
             alive.firstOrNull { it.label == label && SubDubChoice.matchRank(it, kind) <= best }
         }
-        return local + listOfNotNull(remembered) + alive.filter { it !== remembered } + dead
+        return local + listOfNotNull(remembered) + alive.filter { it !== remembered } + dead + uncached
     }
 
     /** The first stream of [ordered] whose URL is not in [tried]. */

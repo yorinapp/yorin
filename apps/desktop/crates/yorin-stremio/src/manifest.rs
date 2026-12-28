@@ -128,19 +128,22 @@ impl Manifest {
         r.id_prefixes.as_deref().or(self.id_prefixes.as_deref())
     }
 
-    /// Whether this add-on answers `resource` for an item of `kind` with `id` (a `None` id, as for catalogs, isn't
-    /// matched by prefix).
+    /// Whether this add-on answers `resource` for an item of `kind` with `id`: **any** resources entry with that name
+    /// matches, by its own types (else the manifest's; empty = any) and id prefixes (else the manifest's; missing or
+    /// empty = any). A `None` id, as for catalogs, isn't matched by prefix (`docs/streaming-reliability.md`).
     pub fn answers(&self, resource: &str, kind: &str, id: Option<&str>) -> bool {
-        let Some(types) = self.types_for(resource) else {
-            return false;
-        };
-        if !types.is_empty() && !types.iter().any(|t| t == kind) {
-            return false;
-        }
-        match (id, self.id_prefixes_for(resource)) {
-            (Some(id), Some(prefixes)) if !prefixes.is_empty() => prefixes.iter().any(|p| id.starts_with(p.as_str())),
-            _ => true,
-        }
+        self.resources.iter().filter(|r| r.name == resource).any(|r| {
+            let types = r.types.as_deref().unwrap_or(&self.types);
+            if !types.is_empty() && !types.iter().any(|t| t == kind) {
+                return false;
+            }
+            match (id, r.id_prefixes.as_deref().or(self.id_prefixes.as_deref())) {
+                (Some(id), Some(prefixes)) if !prefixes.is_empty() => {
+                    prefixes.iter().any(|p| id.starts_with(p.as_str()))
+                }
+                _ => true,
+            }
+        })
     }
 
     /// The manifest in `data`, or `None` when it isn't one (not JSON, or without `id`, `name` or any resource).

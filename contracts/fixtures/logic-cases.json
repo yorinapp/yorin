@@ -185,6 +185,38 @@
         "prefs": { "kind": null, "audioLang": "en", "rememberedLabel": "Server X", "quality": null, "supportsMKV": true },
         "order": ["Server X", "Dub B", "Sub A", "Dual Audio", "Raw R", "Server Dub"],
         "unsupported": []
+      },
+      {
+        "name": "debrid: uncached last, cached before unknown, larger first",
+        "streams": "debrid",
+        "prefs": { "kind": null, "audioLang": null, "rememberedLabel": null, "quality": null, "supportsMKV": true },
+        "order": ["Web 2160", "Cached 1080 big", "Cached 1080 small", "Unknown 1080", "Web 1080", "Cached 720", "Uncached 2160"],
+        "unsupported": [],
+        "noAutoplay": ["Uncached 2160"]
+      },
+      {
+        "name": "debrid: smaller first",
+        "streams": "debrid",
+        "prefs": { "kind": null, "audioLang": null, "rememberedLabel": null, "quality": null, "supportsMKV": true, "sizePreference": "smaller" },
+        "order": ["Web 2160", "Cached 1080 small", "Cached 1080 big", "Unknown 1080", "Web 1080", "Cached 720", "Uncached 2160"],
+        "unsupported": [],
+        "noAutoplay": ["Uncached 2160"]
+      },
+      {
+        "name": "debrid: uncached stays last even when remembered, after unsupported streams",
+        "streams": "debrid",
+        "prefs": { "kind": null, "audioLang": null, "rememberedLabel": "Uncached 2160", "quality": null, "supportsMKV": false },
+        "order": ["Web 2160", "Web 1080", "Cached 720", "Cached 1080 big", "Cached 1080 small", "Unknown 1080", "Uncached 2160"],
+        "unsupported": ["Cached 1080 big", "Cached 1080 small", "Unknown 1080", "Uncached 2160"],
+        "noAutoplay": ["Cached 1080 big", "Cached 1080 small", "Unknown 1080", "Uncached 2160"]
+      },
+      {
+        "name": "debrid: preferred 1080p",
+        "streams": "debrid",
+        "prefs": { "kind": null, "audioLang": null, "rememberedLabel": null, "quality": 1080, "supportsMKV": true },
+        "order": ["Cached 1080 big", "Cached 1080 small", "Unknown 1080", "Web 1080", "Cached 720", "Web 2160", "Uncached 2160"],
+        "unsupported": [],
+        "noAutoplay": ["Uncached 2160"]
       }
     ],
     "_kindsDoc": "Cases with \"streams\": \"kinds\" rank kindStreams instead of streams. Plugin streams and binge groups are ordered outside the ranker on iOS and desktop; Android's ranker has keys for both, which change nothing here (no stream carries either).",
@@ -195,6 +227,16 @@
       { "label": "Server X", "url": "https://k.example/d.m3u8", "quality": "720p", "kind": "unknown", "audioLang": null },
       { "label": "Raw R", "url": "https://k.example/e.m3u8", "quality": "480p", "kind": "raw", "audioLang": null },
       { "label": "Server Dub", "url": "https://k.example/f.m3u8", "quality": "360p", "kind": null, "audioLang": null }
+    ],
+    "_debridDoc": "Cases with \"streams\": \"debrid\" rank debridStreams. debrid names the debrid service (absent = not a debrid stream); cached is true, false or absent (unknown); sizeBytes is the file size. An uncached debrid stream (debrid set, cached false) sorts after every other stream, even unsupported ones, and is never autoplayed or failed over to. After quality: cached streams ahead of the rest, then size (prefs.sizePreference \"larger\", the default, or \"smaller\"; unknown size last), then container. noAutoplay lists, in ranked order, the streams autoplay and failover never pick (unsupported plus uncached debrid); a case without it expects the unsupported list.",
+    "debridStreams": [
+      { "label": "Web 2160", "url": "https://d.example/1.m3u8", "quality": "2160p", "kind": "unknown", "audioLang": null },
+      { "label": "Cached 1080 big", "url": "https://d.example/2.mkv", "quality": "1080p", "kind": "unknown", "audioLang": null, "debrid": "tb", "cached": true, "sizeBytes": 8589934592 },
+      { "label": "Cached 1080 small", "url": "https://d.example/3.mkv", "quality": "1080p", "kind": "unknown", "audioLang": null, "debrid": "tb", "cached": true, "sizeBytes": 2147483648 },
+      { "label": "Unknown 1080", "url": "https://d.example/4.mkv", "quality": "1080p", "kind": "unknown", "audioLang": null, "debrid": "rd", "sizeBytes": 4294967296 },
+      { "label": "Web 1080", "url": "https://d.example/5.m3u8", "quality": "1080p", "kind": "unknown", "audioLang": null },
+      { "label": "Uncached 2160", "url": "https://d.example/6.mkv", "quality": "2160p", "kind": "unknown", "audioLang": null, "debrid": "rd", "cached": false, "sizeBytes": 32212254720 },
+      { "label": "Cached 720", "url": "https://d.example/7.mp4", "quality": "720p", "kind": "unknown", "audioLang": null, "debrid": "rd", "cached": true, "sizeBytes": 1073741824 }
     ]
   },
   "continueOn": {

@@ -1,8 +1,11 @@
 package mihon.feature.media.torbox
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
@@ -14,10 +17,20 @@ import mihon.feature.media.core.MediaHttpResponse
  * `Authorization` header, except for `requestdl`, which TorBox only accepts as `token=` in the query; transport
  * errors never carry the URL. Its `toString` never shows the key.
  */
-class TorBoxClient(private val http: MediaHttp, key: String) {
+class TorBoxClient(
+    private val http: MediaHttp,
+    key: String,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
     private val key = key.trim()
     private val lock = Mutex()
     private val known = mutableMapOf<String, TorBoxTorrent>()
+
+    /** The account id of each hash seen this session: asking for one torrent beats listing the account. */
+    private val ids = mutableMapOf<String, Long>()
+    private class Link(val url: String, val at: Long)
+    private val links = mutableMapOf<String, Link>()
+    private val inFlight = mutableMapOf<String, CompletableDeferred<String>>()
 
     override fun toString() = "TorBoxClient"
 
@@ -74,7 +87,14 @@ class TorBoxClient(private val http: MediaHttp, key: String) {
     suspend fun ensure(hash: String): TorBoxTorrent {
         val wanted = TorBoxApi.normalizeHash(hash) ?: throw TorBoxException.InvalidHash()
         lock.withLock { known[wanted] }?.let { return it }
-        val found = TorBoxApi.find(myList(), wanted)
+        val byId = lock.withLock { ids[wanted] }?.let { id ->
+            try {
+                torrent(id)?.takeIf { it.files.isNotEmpty() }
+            } catch (e: TorBoxException.Http) {
+                null
+            }
+        }
+        val found = byId ?: TorBoxApi.find(myList(), wanted)
         val torrent = if (found != null && found.files.isNotEmpty()) {
             found
         } else {
@@ -89,12 +109,49 @@ class TorBoxClient(private val http: MediaHttp, key: String) {
             }
             listed!!
         }
-        lock.withLock { known[wanted] = torrent }
+        lock.withLock {
+            known[wanted] = torrent
+            ids[wanted] = torrent.id
+        }
         return torrent
     }
 
-    /** The HTTPS link to play for a cached torrent: the torrent in the account, the right file, its link. */
+    /**
+     * The HTTPS link to play for a cached torrent: the torrent in the account, the right file, its link. A link is
+     * kept [LINK_TTL_MS] by hash and file, and asks for the same one at the same time share one request.
+     */
     suspend fun link(hash: String, fileIdx: Int?, filename: String?, episode: Pair<Int, Int>?): String {
+        val wanted = TorBoxApi.normalizeHash(hash) ?: throw TorBoxException.InvalidHash()
+        val key = "$wanted|$fileIdx|$filename|$episode"
+        val (pending, mine) = lock.withLock {
+            links[key]?.takeIf { now() - it.at < LINK_TTL_MS }?.let { return it.url }
+            inFlight[key]?.let { it to false } ?: (CompletableDeferred<String>().also { inFlight[key] = it } to true)
+        }
+        if (!mine) {
+            return try {
+                pending.await()
+            } catch (e: CancellationException) {
+                currentCoroutineContext().ensureActive()
+                link(hash, fileIdx, filename, episode)
+            }
+        }
+        try {
+            val url = fetchLink(hash, fileIdx, filename, episode)
+            lock.withLock { links[key] = Link(url, now()) }
+            pending.complete(url)
+            return url
+        } catch (e: Throwable) {
+            pending.completeExceptionally(e)
+            throw e
+        } finally {
+            lock.withLock { inFlight.remove(key) }
+        }
+    }
+
+    /** Forgets [url] (it was refused as expired), so the next [link] for its file asks TorBox again. */
+    suspend fun forgetLink(url: String) = lock.withLock { links.values.removeAll { it.url == url } }
+
+    private suspend fun fetchLink(hash: String, fileIdx: Int?, filename: String?, episode: Pair<Int, Int>?): String {
         suspend fun once(): String {
             val torrent = ensure(hash)
             val file = TorBoxApi.pickFile(torrent.files, fileIdx, filename, episode) ?: throw TorBoxException.NoVideo()
@@ -105,13 +162,19 @@ class TorBoxClient(private val http: MediaHttp, key: String) {
         } catch (e: TorBoxException.Http) {
             if (e.status != 404) throw e
             // Removed from the account since: forget it and add it again once.
-            TorBoxApi.normalizeHash(hash)?.let { lock.withLock { known.remove(it) } }
+            TorBoxApi.normalizeHash(hash)?.let {
+                lock.withLock {
+                    known.remove(it)
+                    ids.remove(it)
+                }
+            }
             once()
         }
     }
 
     companion object {
         const val TIMEOUT_MS = 20_000L
+        const val LINK_TTL_MS = 15 * 60_000L
 
         /** The cache check runs while the stream list waits; a slow TorBox just means no TorBox streams this time. */
         const val CHECK_TIMEOUT_MS = 8_000L

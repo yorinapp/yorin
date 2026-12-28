@@ -83,6 +83,7 @@ class DownloadCache(
      * issues, as the cache is only used for UI feedback.
      */
     private val renewInterval = 1.hours.inWholeMilliseconds
+    private val retryUnreadableMs = 30.seconds.inWholeMilliseconds
 
     /**
      * The last time the cache was refreshed.
@@ -93,6 +94,14 @@ class DownloadCache(
     /** The last scan ran before the sources had loaded, so it couldn't tell which folder is which source's. */
     @Volatile
     private var scannedWithoutSources = false
+
+    /** The last scan couldn't list the downloads folder, so the index it kept may be out of date. */
+    @Volatile
+    private var unreadableRoot = false
+
+    /** Consecutive scans that couldn't list the folder; the retry delay doubles with it. */
+    @Volatile
+    private var unreadableAttempts = 0
     private val initJob: Job
 
     private val _isInitializing = MutableStateFlow(false)
@@ -377,6 +386,7 @@ class DownloadCache(
     }
 
     fun invalidateCache() {
+        unreadableAttempts = 0
         lastRenew = 0L
         renewalJob?.cancel()
         renewCache(deleteDiskCache = true)
@@ -416,7 +426,21 @@ class DownloadCache(
             rootDownloadsDirMutex.withLock {
                 val updatedRootDir = RootDirectory(storageManager.getDownloadsDirectory())
 
-                updatedRootDir.sourceDirs = updatedRootDir.dir?.listFiles().orEmpty()
+                // A folder that can't be listed right now (storage not ready, access being re-granted) isn't an
+                // empty one: keep the index and look again soon instead of hiding every download for an hour
+                val rootFiles = updatedRootDir.dir?.listFiles()
+                if (rootFiles == null) {
+                    // The index only stays if it was built from this same folder; after a storage change (or
+                    // with no folder at all) it would show downloads that aren't there
+                    val sameFolder = updatedRootDir.dir != null &&
+                        rootDownloadsDir.dir?.uri == updatedRootDir.dir?.uri
+                    if (!sameFolder) rootDownloadsDir = RootDirectory(updatedRootDir.dir)
+                    unreadableRoot = true
+                    _isInitializing.emit(false)
+                    return@launch
+                }
+
+                updatedRootDir.sourceDirs = rootFiles.orEmpty()
                     .filter { it.isDirectory && !it.name.isNullOrBlank() }
                     .flatMap { dir ->
                         val sourceDir = SourceDirectory(dir)
@@ -462,7 +486,20 @@ class DownloadCache(
                     logcat(LogPriority.ERROR, exception) { "DownloadCache: failed to create cache" }
                 }
                 // A cancelled renewal (e.g. from invalidateCache) must not hold off the one replacing it
-                if (exception !is CancellationException) lastRenew = System.currentTimeMillis()
+                if (exception !is CancellationException) {
+                    if (unreadableRoot) {
+                        // 30 s, 1 min, 2 min ... up to the normal interval, so a folder that stays unreadable
+                        // isn't scanned every 30 s forever
+                        val delay = (retryUnreadableMs shl unreadableAttempts.coerceAtMost(7))
+                            .coerceAtMost(renewInterval)
+                        unreadableAttempts++
+                        lastRenew = System.currentTimeMillis() - renewInterval + delay
+                    } else {
+                        unreadableAttempts = 0
+                        lastRenew = System.currentTimeMillis()
+                    }
+                    unreadableRoot = false
+                }
                 if (exception == null && scannedWithoutSources) {
                     // Without the sources no folder could be matched: scan again as soon as they have loaded
                     lastRenew = 0L

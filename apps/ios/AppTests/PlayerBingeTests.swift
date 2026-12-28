@@ -94,7 +94,7 @@ struct PlayerBingeTests {
         let model = harness.makeModel(streams: streams) { $0.imdbID = "tt0000001" }
         model.trackMemory = TitleTrackMemory(defaults: Self.defaults())
         let online = SubtitleRef(url: "https://os.test/en.srt", label: "English", lang: "eng")
-        model.onlineSubtitleSearch = { imdb, season, episode in
+        model.onlineSubtitleSearch = { imdb, season, episode, _ in
             imdb == "tt0000001" && season == 1 && episode == 1 ? [online] : []
         }
         await model.start()

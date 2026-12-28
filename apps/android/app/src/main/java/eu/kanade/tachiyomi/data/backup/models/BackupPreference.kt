@@ -1,37 +1,41 @@
+@file:OptIn(ExperimentalSerializationApi::class)
+
 package eu.kanade.tachiyomi.data.backup.models
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
 
 @Serializable
 data class BackupPreference(
-    @ProtoNumber(1) val key: String,
+    @EncodeDefault @ProtoNumber(1) val key: String = "",
     @ProtoNumber(2) val value: PreferenceValue,
 )
 
 @Serializable
 data class BackupSourcePreferences(
-    @ProtoNumber(1) val sourceKey: String,
-    @ProtoNumber(2) val prefs: List<BackupPreference>,
+    @EncodeDefault @ProtoNumber(1) val sourceKey: String = "",
+    @EncodeDefault @ProtoNumber(2) val prefs: List<BackupPreference> = emptyList(),
 )
 
 @Serializable
 sealed class PreferenceValue
 
 @Serializable
-data class IntPreferenceValue(val value: Int) : PreferenceValue()
+data class IntPreferenceValue(@EncodeDefault val value: Int = 0) : PreferenceValue()
 
 @Serializable
-data class LongPreferenceValue(val value: Long) : PreferenceValue()
+data class LongPreferenceValue(@EncodeDefault val value: Long = 0L) : PreferenceValue()
 
 @Serializable
-data class FloatPreferenceValue(val value: Float) : PreferenceValue()
+data class FloatPreferenceValue(@EncodeDefault val value: Float = 0f) : PreferenceValue()
 
 @Serializable
-data class StringPreferenceValue(val value: String) : PreferenceValue()
+data class StringPreferenceValue(@EncodeDefault val value: String = "") : PreferenceValue()
 
 @Serializable
-data class BooleanPreferenceValue(val value: Boolean) : PreferenceValue()
+data class BooleanPreferenceValue(@EncodeDefault val value: Boolean = false) : PreferenceValue()
 
 @Serializable
-data class StringSetPreferenceValue(val value: Set<String>) : PreferenceValue()
+data class StringSetPreferenceValue(@EncodeDefault val value: Set<String> = emptySet()) : PreferenceValue()

@@ -151,9 +151,10 @@ object SourceHealthLogic {
      * - otherwise Healthy (Not checked yet without outcomes).
      */
     fun status(record: SourceHealthRecord?, now: Long): SourceHealthStatus {
-        val last = record?.outcomes?.lastOrNull() ?: return SourceHealthStatus.Unknown
+        val outcomes = record?.outcomes?.let(::withoutOutdatedProbes)
+        val last = outcomes?.lastOrNull() ?: return SourceHealthStatus.Unknown
         if (last.error == SourceErrorKind.Cloudflare) return SourceHealthStatus.NeedsCloudflare
-        val streak = record.failureStreak
+        val streak = outcomes.takeLastWhile { !it.succeeded }.size
         if (streak >= FAILING_STREAK) {
             val since = record.failingSince
             return if (since != null && now - since > DEAD_AFTER.inWholeMilliseconds) {
@@ -163,7 +164,7 @@ object SourceHealthLogic {
             }
         }
         if (streak == 1) return SourceHealthStatus.Degraded
-        val recent = record.outcomes.takeLast(10)
+        val recent = outcomes.takeLast(10)
         val failures = recent.count { !it.succeeded }
         return if (failures > 0 &&
             failures * 3 >= recent.size
@@ -173,6 +174,24 @@ object SourceHealthLogic {
             SourceHealthStatus.Healthy
         }
     }
+
+    /**
+     * A health check fetches one stored series, which says little about the site: a failed check followed by a real
+     * request that worked (browsing, an update, reading) is outdated, so it no longer counts against the source.
+     */
+    private fun withoutOutdatedProbes(outcomes: List<SourceOutcome>): List<SourceOutcome> {
+        val lastRealSuccess = outcomes.lastOrNull { it.succeeded && it.operation != SourceOperation.HealthCheck }?.at
+            ?: return outcomes
+        return outcomes.filterNot {
+            !it.succeeded && it.operation == SourceOperation.HealthCheck && it.at <= lastRealSuccess
+        }
+    }
+
+    /** Whether [error] says the one series asked for is gone (404, 410), not that the site is down. */
+    fun isSeriesGone(error: Throwable): Boolean = generateSequence(error) { it.cause }
+        .take(8)
+        .filterIsInstance<HttpException>()
+        .any { it.code == 404 || it.code == 410 }
 
     /**
      * Whether a change of status is worth a notification: a source newly needing attention, or one getting worse in

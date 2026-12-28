@@ -3,17 +3,16 @@ import Foundation
 /// A catalog or subtitles extra (`search`, `genre`, `skip`, `videoHash`, ...).
 public typealias StremioExtraValue = (name: String, value: String)
 
-/// Add-on URLs and request paths: `<base>/<resource>/<type>/<id>[/<extra>].json`.
+/// Add-on URLs and request paths: `<base>/<resource>/<type>/<id>[/<extra>].json?<query>`
+/// (`docs/streaming-reliability.md`, "Routes").
 public enum StremioRoutes {
     static let manifestSuffix = "/manifest.json"
 
-    /// The base every resource hangs off: the manifest URL without its query and `/manifest.json`. Idempotent, so a
-    /// base passed in comes back unchanged.
+    /// The base every resource hangs off: the manifest URL without its fragment, query, `/manifest.json` (any case)
+    /// and trailing slashes, with `stremio://` read as `https://`. Idempotent, so a base passed in comes back
+    /// unchanged.
     public static func transportBase(manifestURL: String) -> String {
-        var base = manifestURL
-        if let query = base.firstIndex(of: "?") {
-            base = String(base[..<query])
-        }
+        var base = split(manifestURL).path
         if base.lowercased().hasSuffix(manifestSuffix) {
             base = String(base.dropLast(manifestSuffix.count))
         }
@@ -23,14 +22,35 @@ public enum StremioRoutes {
         return base
     }
 
+    /// The manifest URL's query with its `?` ("?key=x"), empty when it has none. Every resource URL keeps it: add-ons
+    /// keep the user's key there.
+    public static func query(manifestURL: String) -> String {
+        split(manifestURL).query
+    }
+
+    /// (`stremio://` read as `https://`, fragment dropped) → the part before `?` and the query with its `?` (empty for
+    /// none or a bare `?`).
+    private static func split(_ url: String) -> (path: String, query: String) {
+        var text = url
+        if text.lowercased().hasPrefix("stremio://") {
+            text = "https://" + text.dropFirst("stremio://".count)
+        }
+        if let hash = text.firstIndex(of: "#") {
+            text = String(text[..<hash])
+        }
+        guard let mark = text.firstIndex(of: "?") else { return (text, "") }
+        let query = String(text[mark...])
+        return (String(text[..<mark]), query == "?" ? "" : query)
+    }
+
     /// `<base>/configure`, the add-on's own settings page.
     public static func configureURL(manifestURL: String) -> String {
         transportBase(manifestURL: manifestURL) + "/configure"
     }
 
-    /// A resource request. `base` may be the manifest URL or its transport base. `id` and every extra are encoded
-    /// (`:` stays, as Stremio ids use it); extras with an empty value are dropped, the rest go in one path segment as
-    /// `name=value&name=value`.
+    /// A resource request, `<base>/<resource>/<type>/<id>[/<extras>].json?<query>`. `base` may be the manifest URL
+    /// (its query is kept) or its transport base. `id` and every extra are encoded (`:` stays, as Stremio ids use it);
+    /// extras with an empty value are dropped, the rest go in one path segment as `name=value&name=value`.
     public static func url(
         base: String,
         resource: String,
@@ -42,7 +62,8 @@ public enum StremioRoutes {
             .map { encode($0.name) + "=" + encode($0.value) }
             .joined(separator: "&")
         let tail = segment.isEmpty ? "" : "/" + segment
-        return "\(transportBase(manifestURL: base))/\(resource)/\(encode(type))/\(encode(id))\(tail).json"
+        let path = "\(transportBase(manifestURL: base))/\(resource)/\(encode(type))/\(encode(id))\(tail).json"
+        return path + query(manifestURL: base)
     }
 
     public static func catalog(

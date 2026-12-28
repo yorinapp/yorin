@@ -26,12 +26,44 @@ final class ProxyUpstream: NSObject, URLSessionDataDelegate, @unchecked Sendable
         session = URLSession(configuration: configuration, delegate: self, delegateQueue: operations)
     }
 
+    /// Redirected addresses by the address asked for: later Range requests go to the final URL directly instead of
+    /// walking the redirect chain again (a debrid link redirects to its CDN on every request). Dropped when the pinned
+    /// address fails, so the original resolves again.
+    private var pins: [URL: URL] = [:]
+
     /// Forwards `request` for `connection`; `proxy` maps an upstream URL found in a playlist to a proxied one.
-    func start(_ request: URLRequest, connection: ProxyConnection, proxy: @escaping (URL) -> URL) {
-        let task = session.dataTask(with: request)
-        let exchange = ProxyExchange(task: task, connection: connection, requestURL: request.url, proxy: proxy)
+    /// `responseHeaders` are the add-on's `proxyHeaders.response`, added to the answer.
+    func start(
+        _ request: URLRequest,
+        connection: ProxyConnection,
+        responseHeaders: [String: String] = [:],
+        browserAgent: Bool = false,
+        proxy: @escaping (URL) -> URL
+    ) {
+        begin(
+            ProxyAttempt(
+                request: request, connection: connection, responseHeaders: responseHeaders, browserAgent: browserAgent,
+                proxy: proxy
+            )
+        )
+    }
+
+    private func begin(_ attempt: ProxyAttempt) {
+        var asked = attempt.request
+        var usedPin = false
+        if !attempt.skipPin, let url = asked.url, url.fragment == nil, let pinned = pins[url] {
+            asked.url = pinned
+            usedPin = true
+        }
+        let task = session.dataTask(with: asked)
+        let exchange = ProxyExchange(
+            task: task, connection: attempt.connection, requestURL: attempt.request.url, proxy: attempt.proxy
+        )
+        exchange.attempt = attempt
+        exchange.usedPin = usedPin
+        exchange.extraHeaders = attempt.responseHeaders
         exchanges[task.taskIdentifier] = exchange
-        connection.onClose = { [weak self, weak task] in
+        attempt.connection.onClose = { [weak self, weak task] in
             guard let self, let task else { return }
             queue.async {
                 task.cancel()
@@ -41,13 +73,61 @@ final class ProxyUpstream: NSObject, URLSessionDataDelegate, @unchecked Sendable
         task.resume()
     }
 
+    /// Asks again for an exchange that had not answered yet.
+    private func restart(_ exchange: ProxyExchange, change: (inout ProxyAttempt) -> Void) {
+        guard var attempt = exchange.attempt else { return }
+        change(&attempt)
+        begin(attempt)
+    }
+
     func urlSession(
         _: URLSession,
         dataTask: URLSessionDataTask,
         didReceive response: URLResponse,
         completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void
     ) {
-        exchanges[dataTask.taskIdentifier]?.received(response, url: dataTask.originalRequest?.url)
+        guard let exchange = exchanges[dataTask.taskIdentifier] else {
+            completionHandler(.cancel)
+            return
+        }
+        if let http = response as? HTTPURLResponse, !exchange.headSent, let attempt = exchange.attempt {
+            let status = http.statusCode
+            let original = attempt.request.url
+            if exchange.usedPin, status >= 400 {
+                // The pinned address went bad: resolve the original again.
+                if let original { pins[original] = nil }
+                exchanges[dataTask.taskIdentifier] = nil
+                completionHandler(.cancel)
+                restart(exchange) { $0.skipPin = true }
+                return
+            }
+            if StreamUserAgent.retriesWithPlainAgent(status: status), attempt.browserAgent, !attempt.plainAgent {
+                if let host = original?.host {
+                    PlainAgentHosts.shared.remember(host: host)
+                }
+                exchanges[dataTask.taskIdentifier] = nil
+                completionHandler(.cancel)
+                restart(exchange) {
+                    $0.plainAgent = true
+                    $0.request.setValue(nil, forHTTPHeaderField: "User-Agent")
+                }
+                return
+            }
+            if UpstreamRetry.shouldRetry(status: status, urlErrorCode: nil), !attempt.retried {
+                exchanges[dataTask.taskIdentifier] = nil
+                completionHandler(.cancel)
+                restart(exchange) { $0.retried = true }
+                return
+            }
+            if (200 ..< 300).contains(status), let original, original.fragment == nil, let final = http.url,
+               final != original, final.scheme?.hasPrefix("http") == true {
+                pins[original] = final
+                if pins.count > 64 {
+                    pins.removeValue(forKey: pins.keys.first ?? original)
+                }
+            }
+        }
+        exchange.received(response, url: dataTask.originalRequest?.url)
         completionHandler(.allow)
     }
 
@@ -57,8 +137,34 @@ final class ProxyUpstream: NSObject, URLSessionDataDelegate, @unchecked Sendable
 
     func urlSession(_: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         guard let exchange = exchanges.removeValue(forKey: task.taskIdentifier) else { return }
+        if let error, !exchange.headSent, let attempt = exchange.attempt {
+            let code = (error as? URLError)?.errorCode ?? (error as NSError).code
+            if exchange.usedPin, code != NSURLErrorCancelled {
+                if let original = attempt.request.url { pins[original] = nil }
+                restart(exchange) { $0.skipPin = true }
+                return
+            }
+            if !attempt.retried, UpstreamRetry.shouldRetry(status: nil, urlErrorCode: code) {
+                restart(exchange) { $0.retried = true }
+                return
+            }
+        }
         exchange.finished(error: error)
     }
+}
+
+/// What an upstream request needs to be asked again: one retry on a timeout, a reset or a 5xx, one with the platform's
+/// own User-Agent after a 403 or 428 on the browser one, and the original address after a pinned one failed.
+struct ProxyAttempt {
+    var request: URLRequest
+    let connection: ProxyConnection
+    var responseHeaders: [String: String]
+    /// The request carries the browser User-Agent the proxy added.
+    var browserAgent: Bool
+    let proxy: (URL) -> URL
+    var skipPin = false
+    var retried = false
+    var plainAgent = false
 }
 
 /// One forwarded request.
@@ -70,7 +176,11 @@ final class ProxyExchange: @unchecked Sendable {
     let requestURL: URL?
     private var playlistURL: URL?
     private var playlistBody = Data()
-    private var headSent = false
+    fileprivate(set) var headSent = false
+    var attempt: ProxyAttempt?
+    var usedPin = false
+    /// The add-on's `proxyHeaders.response`, added to the answer's head (never the framing headers).
+    var extraHeaders: [String: String] = [:]
     private var pending = 0
     private var suspended = false
     private var status = 502
@@ -202,6 +312,10 @@ final class ProxyExchange: @unchecked Sendable {
         guard !headSent else { return }
         headSent = true
         var headers = headers
+        let framing: Set = ["content-length", "content-range", "connection", "transfer-encoding", "content-encoding"]
+        for (name, value) in extraHeaders where !framing.contains(name.lowercased()) {
+            headers[name] = value
+        }
         if let length {
             headers["Content-Length"] = String(length)
             headers["Content-Range"] = nil

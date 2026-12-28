@@ -141,8 +141,16 @@ final class TorBoxService {
             url: link,
             quality: torrent.quality,
             label: TorBoxStreams.label(addonName: torrent.addonName),
-            container: torrent.container
+            container: torrent.container,
+            infoHash: torrent.infoHash,
+            fileIdx: torrent.fileIdx
         )
+    }
+
+    /// The remembered link for a torrent turned out dead: the next start asks TorBox for a fresh one.
+    func forgetLink(forStarted url: String) async {
+        guard let hash = started[url]?.infoHash, let client else { return }
+        await client.forgetLink(hash: hash)
     }
 }
 

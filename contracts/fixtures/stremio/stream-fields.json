@@ -1,0 +1,54 @@
+{
+  "_comment": "Stream fields the players need beyond url and title (docs/streaming-reliability.md, \"Stream fields\"). behaviorHints.proxyHeaders.request become request headers, proxyHeaders.response are kept as responseHeaders (non-string values dropped). An embedded subtitle's lang is the first non-empty of lang, language, languageCode, locale, label; its label is label (null when absent). Subtitles without a url and repeated urls are dropped.",
+  "response": {
+    "streams": [
+      {
+        "name": "Example",
+        "url": "https://cdn.example.org/v/1.m3u8",
+        "behaviorHints": {
+          "proxyHeaders": {
+            "request": {"User-Agent": "ExamplePlayer/1.0", "Referer": "https://site.example.org/"},
+            "response": {"Content-Type": "application/vnd.apple.mpegurl", "Access-Control-Allow-Origin": "*", "X-Bad": 3}
+          }
+        },
+        "subtitles": [
+          {"id": "1", "url": "https://subs.example.org/1.vtt", "lang": "eng"},
+          {"id": "2", "url": "https://subs.example.org/2.vtt", "language": "fre", "label": "Français"},
+          {"id": "3", "url": "https://subs.example.org/3.srt", "languageCode": "es"},
+          {"id": "4", "url": "https://subs.example.org/4.srt", "locale": "pt-BR"},
+          {"id": "5", "url": "https://subs.example.org/5.srt", "label": "English (forced)"},
+          {"id": "6", "url": "https://subs.example.org/6.srt", "lang": "", "language": "ger"},
+          {"id": "7", "url": "https://subs.example.org/1.vtt", "lang": "ita"},
+          {"id": "8", "lang": "jpn"},
+          {"id": "9", "url": "https://subs.example.org/9.srt"}
+        ]
+      },
+      {
+        "name": "Example",
+        "url": "https://cdn.example.org/v/2.mp4",
+        "behaviorHints": {"proxyHeaders": {"request": {"Cookie": "a=b"}}}
+      },
+      {
+        "name": "Example",
+        "url": "https://cdn.example.org/v/3.mp4"
+      }
+    ]
+  },
+  "expected": [
+    {
+      "requestHeaders": {"User-Agent": "ExamplePlayer/1.0", "Referer": "https://site.example.org/"},
+      "responseHeaders": {"Content-Type": "application/vnd.apple.mpegurl", "Access-Control-Allow-Origin": "*"},
+      "subtitles": [
+        {"url": "https://subs.example.org/1.vtt", "lang": "eng", "label": null},
+        {"url": "https://subs.example.org/2.vtt", "lang": "fre", "label": "Français"},
+        {"url": "https://subs.example.org/3.srt", "lang": "es", "label": null},
+        {"url": "https://subs.example.org/4.srt", "lang": "pt-BR", "label": null},
+        {"url": "https://subs.example.org/5.srt", "lang": "English (forced)", "label": "English (forced)"},
+        {"url": "https://subs.example.org/6.srt", "lang": "ger", "label": null},
+        {"url": "https://subs.example.org/9.srt", "lang": null, "label": null}
+      ]
+    },
+    {"requestHeaders": {"Cookie": "a=b"}, "responseHeaders": {}, "subtitles": []},
+    {"requestHeaders": {}, "responseHeaders": {}, "subtitles": []}
+  ]
+}

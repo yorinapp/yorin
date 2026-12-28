@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.SManga
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
@@ -68,9 +69,34 @@ class UpdateMangaFromRemote(
         operation: SourceOperation = SourceOperation.Details,
     ): Result<RemoteMangaUpdate> = withContext(Dispatchers.IO) {
         try {
-            val chapters = chapterRepository.getChapterByMangaId(manga.id)
-                .sortedBy { it.sourceOrder }
-            val update = sourceHealth.recording(source.id, operation) {
+            try {
+                update(source, manga, fetchDetails, fetchChapters, manualFetch, fetchWindow, operation)
+            } catch (e: StaleLinkException) {
+                // The source can't find the series from what is stored: ask it where the series is now
+                val relinked = relink(source, manga) ?: throw e.cause
+                update(source, relinked, fetchDetails, fetchChapters, manualFetch, fetchWindow, operation)
+            }.let(Result.Companion::success)
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e)
+            Result.failure(e)
+        }
+    }
+
+    private suspend fun update(
+        source: Source,
+        manga: Manga,
+        fetchDetails: Boolean,
+        fetchChapters: Boolean,
+        manualFetch: Boolean,
+        fetchWindow: ClosedRange<Instant>?,
+        operation: SourceOperation,
+    ): RemoteMangaUpdate {
+        val chapters = chapterRepository.getChapterByMangaId(manga.id)
+            .sortedBy { it.sourceOrder }
+        // Only an error of the source's own call can mean a stale link; one from our code (an NPE in the database
+        // layer, say) must not trigger a relink
+        val update = try {
+            sourceHealth.recording(source.id, operation) {
                 source.getMangaUpdate(
                     manga = manga.toSManga(),
                     chapters = chapters.map(Chapter::toSChapter),
@@ -78,21 +104,43 @@ class UpdateMangaFromRemote(
                     fetchChapters = fetchChapters,
                 )
             }
-            awaitUpdateFromSource(manga, update.manga, manualFetch)
-            val newChapters = syncChaptersWithSource.await(
-                rawSourceChapters = update.chapters,
-                manga = manga,
-                source = source,
-                manualFetch = manualFetch,
-                fetchWindow = fetchWindow,
-            )
-            val updatedManga = mangaRepository.getMangaById(manga.id)
-
-            Result.success(RemoteMangaUpdate(manga = updatedManga, newChapters = newChapters))
         } catch (e: Exception) {
-            logcat(LogPriority.ERROR, e)
-            Result.failure(e)
+            if (e !is CancellationException && SeriesRelink.isStaleLink(e)) throw StaleLinkException(e)
+            throw e
         }
+        awaitUpdateFromSource(manga, update.manga, manualFetch)
+        val newChapters = syncChaptersWithSource.await(
+            rawSourceChapters = update.chapters,
+            manga = manga,
+            source = source,
+            manualFetch = manualFetch,
+            fetchWindow = fetchWindow,
+        )
+        val updatedManga = mangaRepository.getMangaById(manga.id)
+        return RemoteMangaUpdate(manga = updatedManga, newChapters = newChapters)
+    }
+
+    /**
+     * The entry as the source lists it now: found by an exact title, it takes the url and memo the source gives, so
+     * a series saved before the source changed how it addresses series (or before it wrote a memo) works again. Null
+     * when the source doesn't list it, lists the title twice, or another entry already has that url.
+     */
+    private suspend fun relink(source: Source, manga: Manga): Manga? {
+        val found = try {
+            source.getSearchManga(1, manga.title, source.getFilterList()).mangas
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            return null
+        }
+        val match = SeriesRelink.match(manga.title, found, manga.author) ?: return null
+        if (match.url == manga.url && match.memo == manga.memo) return null
+        if (match.url != manga.url) {
+            val other = mangaRepository.getMangaByUrlAndSourceId(match.url, source.id)
+            // An entry nobody uses (not in the library, nothing read, no history) is taken over by this one
+            if (other != null && other.id != manga.id && !mangaRepository.deleteIfUnused(other.id)) return null
+        }
+        if (!mangaRepository.updateRemoteLocation(manga.id, match.url, match.memo)) return null
+        return manga.copy(url = match.url, memo = match.memo)
     }
 
     private suspend fun awaitUpdateFromSource(
@@ -153,3 +201,6 @@ class UpdateMangaFromRemote(
         return success
     }
 }
+
+/** The source's own call failed in a way that says the stored link is stale; [cause] is the original error. */
+private class StaleLinkException(override val cause: Exception) : Exception(cause)

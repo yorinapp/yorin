@@ -72,17 +72,18 @@ data class StremioManifest(
     fun has(resource: String): Boolean = resources.any { it.name == resource }
 
     /**
-     * Whether this add-on answers [resource] for an item of [type] with [id]: it lists the resource, the type (the
-     * resource's own types, else the manifest's), and, when id prefixes are given, [id] starts with one of them.
-     * `catalog` requests aren't matched by id.
+     * Whether this add-on answers [resource] for an item of [type] with [id]: **any** resources entry with that name
+     * matches, by its own types (else the manifest's; empty = any) and, when id prefixes are given (its own, else the
+     * manifest's), [id] starting with one of them. One add-on may list `stream` twice (movies by IMDb id, anime by
+     * Kitsu id). `catalog` requests aren't matched by id (`docs/streaming-reliability.md`).
      */
-    fun answers(resource: String, type: String, id: String?): Boolean {
-        val entry = resources.firstOrNull { it.name == resource } ?: return false
+    fun answers(resource: String, type: String, id: String?): Boolean = resources.any { entry ->
+        if (entry.name != resource) return@any false
         val types = entry.types ?: this.types
-        if (types.isNotEmpty() && type !in types) return false
-        if (id == null) return true
-        val prefixes = entry.idPrefixes ?: idPrefixes ?: return true
-        return prefixes.isEmpty() || prefixes.any { id.startsWith(it) }
+        if (types.isNotEmpty() && type !in types) return@any false
+        if (id == null) return@any true
+        val prefixes = entry.idPrefixes ?: idPrefixes ?: return@any true
+        prefixes.isEmpty() || prefixes.any { id.startsWith(it) }
     }
 
     companion object {

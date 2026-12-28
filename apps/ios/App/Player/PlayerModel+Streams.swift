@@ -149,6 +149,8 @@ extension PlayerModel {
         }
         loadToken += 1
         let token = loadToken
+        recovery = PlaybackRecovery()
+        recoveryTask?.cancel()
         playerLog.info("Load \(Self.logName(stream.url), privacy: .public) (\(stream.label ?? "", privacy: .public))")
         triedStreams.insert(stream.url)
         if !StreamOffers.isStarted(stream.url) {
@@ -229,27 +231,41 @@ extension PlayerModel {
     func makeItem(_ stream: MediaStream) async -> PlaybackItem? {
         guard let url = URL(string: stream.url) else { return nil }
         let styled = PlaybackEngineRouter.hasStyledSubtitles(stream)
+        let remote = ["http", "https"].contains(url.scheme?.lowercased() ?? "")
+        let loopback = ["127.0.0.1", "localhost"].contains(url.host()?.lowercased() ?? "")
+        // A stream with no User-Agent gets a browser's (unless its host refused that this session): the proxy adds
+        // it itself; a direct load gets it as `agent`.
+        let sendsAgent = remote && !loopback && PlainAgentHosts.shared.headers(for: stream.headers, host: url.host())
+            .keys.contains { $0.lowercased() == "user-agent" }
         var direct = PlaybackItem(
             url: url,
             headers: stream.headers,
             container: stream.container,
             proxied: false,
             styledSubtitles: styled,
-            originalURL: url
+            originalURL: url,
+            responseHeaders: stream.responseHeaders ?? [:]
         )
         direct.waitsForPeers = TorrentStreaming.shared.isTorrent(stream.url)
+        if sendsAgent, !stream.headers.keys.contains(where: { $0.lowercased() == "user-agent" }) {
+            direct.agent = StreamUserAgent.browser
+        }
         // A downloaded HLS copy is served by the proxy from disk (AVPlayer doesn't open file playlists reliably).
+        // The add-on's response headers (`proxyHeaders.response`) only the proxy can apply.
         let localPlaylist = url.isFileURL && stream.container == .hls
         let dash = url.pathExtension.lowercased() == "mpd"
-        guard !stream.headers.isEmpty || localPlaylist || dash, let proxyURL,
-              let proxied = try? await proxyURL(url, stream.headers) else { return direct }
+        let wantsResponseHeaders = !(stream.responseHeaders ?? [:]).isEmpty && remote && !loopback
+        guard !stream.headers.isEmpty || localPlaylist || dash || wantsResponseHeaders, let proxyURL,
+              let proxied = try? await proxyURL(url, stream.headers, stream.responseHeaders ?? [:])
+        else { return direct }
         return PlaybackItem(
             url: proxied,
             headers: stream.headers,
             container: stream.container,
             proxied: true,
             styledSubtitles: styled,
-            originalURL: url
+            originalURL: url,
+            responseHeaders: stream.responseHeaders ?? [:]
         )
     }
 
@@ -406,6 +422,11 @@ extension PlayerModel {
         watchdogTask?.cancel()
         let seconds = startDeadline(for: activeStream)
         lastStartDeadline = seconds
+        // A web stream is judged by its buffer growing; a torrent keeps its own, longer deadline.
+        guard isP2P(activeStream) else {
+            pollStart(token: token, stream: activeStream)
+            return
+        }
         guard autoTimers else { return }
         watchdogTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
@@ -440,10 +461,11 @@ extension PlayerModel {
     /// The active stream failed (or never started): the next untried stream takes over at the same position.
     /// When every stream failed, the fallback is asked once for more; with nothing left, the dead-end card shows
     /// only when nothing played this episode.
-    func streamFailed(_ message: String) {
+    func streamFailed(_ message: String, recordMirror: Bool = true) {
         watchdogTask?.cancel()
         stallTask?.cancel()
-        if let active = activeStream, !MediaDownloadCenter.isLocal(active) {
+        recoveryTask?.cancel()
+        if recordMirror, let active = activeStream, !MediaDownloadCenter.isLocal(active) {
             mirrorHealth.recordFailure(url: active.url, at: now())
         }
         torrentStatusTask?.cancel()
@@ -621,21 +643,12 @@ extension PlayerModel {
 
     func bufferingChanged(_ buffering: Bool) {
         isBuffering = buffering
-        stallTask?.cancel()
-        guard buffering, streamStarted, autoTimers else { return }
-        let token = loadToken
-        let seconds = isTorrentActive ? max(stallSeconds, Self.torrentStallSeconds) : stallSeconds
-        stallTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(seconds))
-            guard let self, !Task.isCancelled, token == loadToken else { return }
-            stallExpired()
-        }
+        armStall()
     }
 
     /// Still buffering after `stallSeconds`: the stream counts as failed, and the next one continues here.
     func stallExpired() {
-        guard isBuffering, streamStarted else { return }
-        streamFailed("The stream stalled")
+        handleStall()
     }
 
     private func exhausted(_ message: String) {

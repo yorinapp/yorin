@@ -118,16 +118,20 @@ public struct StremioManifest: Sendable, Hashable {
         return entry.idPrefixes ?? idPrefixes
     }
 
-    /// Whether this add-on answers `resource` for an item of `type` with `id`: it lists the resource, the type (the
-    /// resource's own types, else the manifest's; empty = any), and, when id prefixes are given, `id` starts with
-    /// one of them. A nil `id` (catalog requests) isn't matched by prefix.
+    /// Whether this add-on answers `resource` for an item of `type` with `id`: **any** resources entry with that name
+    /// matches, by its own types (else the manifest's; empty = any) and, when id prefixes are given (its own, else the
+    /// manifest's), `id` starting with one of them. One add-on may list `stream` twice (movies by IMDb id, anime by
+    /// Kitsu id). A nil `id` (catalog requests) isn't matched by prefix (`docs/streaming-reliability.md`).
     public func answers(resource: String, type: String, id: String?) -> Bool {
-        guard let types = types(for: resource) else { return false }
-        if !types.isEmpty, !types.contains(type) {
-            return false
+        resources.contains { entry in
+            guard entry.name == resource else { return false }
+            let types = entry.types ?? self.types
+            if !types.isEmpty, !types.contains(type) {
+                return false
+            }
+            guard let id, let prefixes = entry.idPrefixes ?? idPrefixes, !prefixes.isEmpty else { return true }
+            return prefixes.contains { id.hasPrefix($0) }
         }
-        guard let id, let prefixes = idPrefixes(for: resource), !prefixes.isEmpty else { return true }
-        return prefixes.contains { id.hasPrefix($0) }
     }
 
     /// The manifest in `data`, or nil when it isn't one (not JSON, or without `id`, `name` or any resource).

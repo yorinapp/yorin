@@ -137,7 +137,7 @@ final class TVPlayerModel {
         }
         guard token == loadToken else { return }
         streams = rank(resolved)
-        guard let first = streams.first(where: \.supported) else {
+        guard let first = streams.first(where: \.autoplay) else {
             await askFallback(token: token, reason: nil)
             return
         }
@@ -179,7 +179,7 @@ final class TVPlayerModel {
             guard token == loadToken else { return }
             if !extra.isEmpty {
                 streams = rank(extra)
-                if let first = streams.first(where: \.supported) {
+                if let first = streams.first(where: \.autoplay) {
                     await load(first.stream, atMs: resumePosition(for: episode))
                     return
                 }
@@ -251,7 +251,7 @@ final class TVPlayerModel {
             SharedMirrorHealth.shared.recordFailure(url: failed.url)
         }
         Self.logger.error("Stream failed: \(message, privacy: .public)")
-        if let next = streams.first(where: { $0.supported && !tried.contains($0.stream.url) }) {
+        if let next = streams.first(where: { $0.autoplay && !tried.contains($0.stream.url) }) {
             notice = "That stream failed, trying \(next.stream.label ?? "another")…"
             let position = max(engine.positionMs, pendingStartMs)
             loadToken += 1

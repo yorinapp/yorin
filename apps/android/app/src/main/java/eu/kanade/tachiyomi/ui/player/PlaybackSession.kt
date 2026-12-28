@@ -98,6 +98,8 @@ class PlaybackSession(
     /** "Switch source for this show" in the Sources panel (anime); null when the title can't switch. */
     val sourceSwitch: SourceSwitch? = null,
     val onStreamClosed: (MediaStream) -> Unit = {},
+    /** A stream's link was refused as expired: drop what the caller remembers for it so the next ask fetches a new one. */
+    val onLinkExpired: (MediaStream) -> Unit = {},
     val torrentStatus: (MediaStream) -> Flow<TorrentStatus?> = { flowOf(null) },
     /** Bytes free for torrent data: a P2P torrent that can't fit is never started on its own; null when unknown. */
     val torrentFreeSpace: () -> Long? = { null },
