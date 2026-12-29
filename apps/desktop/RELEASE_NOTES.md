@@ -1,13 +1,18 @@
-Fixes for subtitles, translation and the player, and episodes that keep their progress when you switch source.
+Steadier streaming, a calmer player, and fixes for subtitles, translation and episodes.
 
+- **Improved · Streaming:** a stream that hiccups is retried, then rebuilt, then switched to another, and one that keeps freezing moves on by itself.
+- **Improved · Slow add-ons:** add-ons get more time to answer before Yorin gives up on them.
+- **Improved · Season packs:** Yorin picks the right episode from a season pack more reliably.
+- **Fixed · Debrid:** links that are not cached yet are never played automatically.
+- **Fixed · Switching streams:** your place is kept when the player moves to another stream.
+- **Fixed · Continue with last source:** it asks before it uses a different source.
+- **Fixed · Loading:** pausing while a stream loads no longer switches to another one.
+- **Fixed · Source health:** a source is judged by its popular list when a saved title is gone, and an outdated failed check no longer counts against it.
 - **Improved · Player:** one bottom bar and one right panel (Episodes, Audio & subs, Sources), a paused screen, clearer connecting and error screens, an Up next card, key feedback and a shortcuts sheet.
 - **Improved · Switching streams:** if a stream fails, the player tries the next source one at a time, starting with your chosen source's own streams, and shows the error only when none work. Your own pick replaces a switch that is still under way.
 - **Fixed · Player panel:** with the panel open, Space, K and the arrow keys move through its rows.
 - **Fixed · Episodes:** a title keeps its real episode when you switch source, including sources that count from 0 or list only part of the episodes.
 - **Fixed · Discover:** a title that appears twice in Because you watched or the airing schedule no longer breaks the page.
-- **Improved · Translation:** with your own AI key, translations read more naturally in the target language, and words the text recognition misread are translated instead of left as they were.
-- **Fixed · Subtitles:** right-to-left lines, like Arabic, keep their punctuation on the correct side.
-
 - **Improved · Translation:** with your own AI key, translations read more naturally in the target language, and words the text recognition misread are translated instead of left as they were.
 - **Fixed · Subtitles:** right-to-left lines, like Arabic, keep their punctuation on the correct side.
 

@@ -21,9 +21,9 @@ export type Release = {
 
 export const releases: Release[] = [
   {
-    id: '2026-12-desktop-0.1.25',
-    version: '0.1.25',
-    title: 'A calmer player',
+    id: '2026-12-desktop-0.1.26',
+    version: '0.1.26',
+    title: 'Steadier streaming',
     date: 'December 2026',
     highlights: [
       {
@@ -36,9 +36,16 @@ export const releases: Release[] = [
       {
         icon: 'refresh',
         color: 'orange',
-        title: 'Streams that fail over',
+        title: 'Streams that keep going',
         detail:
-          'If a stream fails, the player tries the next source, and shows an error only when none work. Your own pick replaces a switch under way.',
+          'A stream that hiccups is retried, rebuilt, then switched, and you keep your place. The player shows an error only when none work.',
+      },
+      {
+        icon: 'sparkles',
+        color: 'teal',
+        title: 'Smarter picks',
+        detail:
+          'Slow add-ons get more time, season packs give the right episode, and links that are not cached yet are never played automatically.',
       },
       {
         icon: 'list',
