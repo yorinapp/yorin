@@ -95,13 +95,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Cross-compiled on GitHub's Intel Macs: in Dec 2026 hosted Apple-silicon runners were so short that
+          # macOS jobs on them were cancelled unstarted, while the Intel pool picked jobs up at once.
           - name: macOS arm64
-            os: macos-26
+            os: macos-15-intel
             target: aarch64-apple-darwin
             bundles: app,dmg
             libmpv: arm64
-          # Built natively on GitHub's Intel Macs, a separate runner pool: Apple-silicon runners were so short in
-          # Dec 2026 that a second arm64 job (macos-26, then macos-15) was never picked up and got cancelled.
           - name: macOS x64
             os: macos-15-intel
             target: x86_64-apple-darwin
