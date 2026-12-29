@@ -100,10 +100,10 @@ jobs:
             target: aarch64-apple-darwin
             bundles: app,dmg
             libmpv: arm64
-          # Cross-compiled on Apple silicon, as on the self-hosted Mac; fetch-libmpv.sh only needs macOS tools.
-          # macos-15, not macos-26: two macos-26 jobs at once left this one waiting until it was cancelled (Dec 2026).
+          # Built natively on GitHub's Intel Macs, a separate runner pool: Apple-silicon runners were so short in
+          # Dec 2026 that a second arm64 job (macos-26, then macos-15) was never picked up and got cancelled.
           - name: macOS x64
-            os: macos-15
+            os: macos-15-intel
             target: x86_64-apple-darwin
             bundles: app,dmg
             libmpv: amd64
