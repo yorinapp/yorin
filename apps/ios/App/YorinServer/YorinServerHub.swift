@@ -90,6 +90,11 @@ final class YorinServerHub {
     private(set) var progress: [String: CloudStreamRepoLogic.Progress] = [:]
     /// Servers being checked now, for "Starting extensions on this iPhone…".
     private(set) var checking: Set<Int64> = []
+    /// A server that runs the Mihon engine answered a check: read the hosted extensions it has installed (set by the
+    /// app).
+    @ObservationIgnored var onMihonChecked: (@MainActor () async -> Void)?
+    /// A connection was removed (set by the app).
+    @ObservationIgnored var onDisconnected: (@MainActor (Int64) async -> Void)?
     /// Debug seeds show a state without asking a server.
     @ObservationIgnored var frozen = false
 
@@ -385,6 +390,9 @@ final class YorinServerHub {
     }
 
     private func syncEngines(_ serverID: Int64, urls: YorinServerRules.Urls, ready: [String]) async {
+        if ready.contains(YorinServerRules.mihon) {
+            await onMihonChecked?()
+        }
         if ready.contains(YorinServerRules.suwayomi) {
             await syncSuwayomi(serverID, urls: urls)
         }
@@ -469,6 +477,7 @@ final class YorinServerHub {
         servers.removeAll { $0.serverID == serverID }
         setRepos(serverID, nil)
         save()
+        await onDisconnected?(serverID)
     }
 
     // MARK: Repositories and extensions (the CloudStream engine's Bridge)
@@ -908,13 +917,18 @@ final class YorinServerHub {
 
     /// A repository index as text; nil when it can't be fetched.
     nonisolated static func fetch(_ link: String) async -> String? {
+        await fetchData(link).flatMap { String(data: $0, encoding: .utf8) }
+    }
+
+    /// What a repository address answers, as bytes (a protobuf `index.pb` is not text); nil when it fails.
+    nonisolated static func fetchData(_ link: String) async -> Data? {
         guard let url = URL(string: link) else { return nil }
         var request = URLRequest(url: url, timeoutInterval: 12)
         request.setValue("application/json, */*", forHTTPHeaderField: "Accept")
         guard let (data, response) = try? await RepositoryRedirects.data(for: request),
               (response as? HTTPURLResponse).map({ (200 ..< 300).contains($0.statusCode) }) ?? true,
               data.count < 8_000_000 else { return nil }
-        return String(data: data, encoding: .utf8)
+        return data
     }
 
     #if DEBUG

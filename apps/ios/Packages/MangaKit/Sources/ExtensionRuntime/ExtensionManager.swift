@@ -263,6 +263,10 @@ public actor ExtensionManager {
     }
 
     public func uninstall(pkg: String) throws {
+        // A shim source's secure state (Keychain) goes with it.
+        for source in installed[pkg]?.sources ?? [] {
+            environment.secrets.removeAll(source: source.id)
+        }
         let folder = directory.appendingPathComponent(pkg, isDirectory: true)
         if FileManager.default.fileExists(atPath: folder.path) {
             try FileManager.default.removeItem(at: folder)

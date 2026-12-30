@@ -3,6 +3,7 @@ import Foundation
 import MangaCore
 import MangaData
 import Observation
+import SourceRuntime
 
 /// One manga in a source listing, linked to its database row so the library badge and the
 /// details page work. Mirrors J2K's `BrowseSourceItem`.
@@ -35,6 +36,8 @@ final class BrowseSourceModel {
     /// The page showing a Cloudflare check when that is why loading failed; the user passes it
     /// in the in-app browser.
     private(set) var challengeURL: URL?
+    /// The site blocks the app's network (no check can pass it): no WebView offered.
+    private(set) var blocked = false
     /// The source's filters with the user's current states.
     var filters: [Filter] = []
     private(set) var defaultFilters: [Filter] = []
@@ -64,6 +67,7 @@ final class BrowseSourceModel {
         hasNextPage = true
         error = nil
         challengeURL = nil
+        blocked = false
         await loadNextPage(app: app)
     }
 
@@ -129,6 +133,13 @@ final class BrowseSourceModel {
             guard current == generation else { return }
             self.error = error.localizedDescription
             challengeURL = WebPage.challenge(in: error)?.url
+            blocked = (error as? HTTPError).map {
+                if case .blocked = $0 {
+                    true
+                } else {
+                    false
+                }
+            } ?? false
             hasNextPage = false
         }
     }

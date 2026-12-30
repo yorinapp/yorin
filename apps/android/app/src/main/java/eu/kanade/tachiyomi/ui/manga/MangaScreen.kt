@@ -203,7 +203,6 @@ class MangaScreen(
                     onOpenPage = { chapterId, page ->
                         context.startActivity(ReaderActivity.newIntent(context, successState.manga.id, chapterId, page))
                     },
-                    onSearch = { navigator.push(GlobalSearchScreen(it)) },
                     onManageTopLists = { navigator.push(TopListsScreen()) },
                 )
             },

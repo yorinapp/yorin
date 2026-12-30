@@ -84,6 +84,9 @@ import mihon.feature.media.ui.detail.seasonLabel
 import mihon.feature.media.ui.library.episodeLabel
 import mihon.feature.media.ui.library.formatNumber
 import mihon.feature.media.ui.library.remainingText
+import mihon.feature.suggestions.SuggestionsSection
+import mihon.feature.suggestions.SuggestionsSeries
+import mihon.feature.suggestions.SuggestionsTarget
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredroundedfilled.ViewList
 import mihon.icons.materialsymbols.rounded.Add
@@ -467,6 +470,22 @@ fun TvTitlePage(
                         ),
                         onFocus = {},
                         modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+                val animeMedia = state.media
+                if (state.kind == MediaKind.ANIME && animeMedia != null && !state.fromStremio) {
+                    SuggestionsSection(
+                        SuggestionsTarget.Anime(
+                            sourceId = animeMedia.sourceId,
+                            url = animeMedia.url,
+                            series = SuggestionsSeries(
+                                title = animeMedia.title,
+                                sourceName = state.sourceName.orEmpty(),
+                                anilistId = state.currentAnilistId,
+                                malId = anilist?.malId,
+                                synonyms = anilist?.synonyms.orEmpty(),
+                            ),
+                        ),
                     )
                 }
                 if (relations.isNotEmpty()) {

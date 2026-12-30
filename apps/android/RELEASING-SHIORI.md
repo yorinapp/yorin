@@ -66,6 +66,19 @@ Never upload the Friends build under the plain name: `Yorin-arm64.apk` is always
 build ever needs a release of its own, tag it `v<versionName>-<versionCode>-plain` with only the plain APKs;
 Friends skips it because its asset is missing.
 
+## Discord Social SDK (presence)
+
+Discord Rich Presence on phones links the proprietary Discord Social SDK (1.11.25595, `discord_partner_sdk.aar`). It is
+**never committed** (the repo is public; `.gitignore` lists it), so a release build must provide it, or the APK ships
+without Discord presence (the Settings › Discord page is then absent). Gradle looks for
+`lib/release/discord_partner_sdk.aar` in, in this order, `-Pyorin.discordSdk=<dir>`, the `YORIN_DISCORD_SDK`
+environment variable, and `~/Library/Caches/yorin-discord-sdk/1.11.25595/discord_social_sdk`; `<dir>` is the extracted
+`discord_social_sdk` folder. A configured directory without the AAR fails the build; `-Pyorin.discordSdk=none` builds
+without it on purpose. With the AAR the build adds it as a dependency, sets `BuildConfig.DISCORD_SDK`, adds the source
+set `src/discordOn` and compiles `src/discordOn/cpp` (a small JNI layer; needs the NDK and CMake 3.22.1). The release
+workflow must therefore download the SDK from a private location (a secret or private artifact) into a folder and set
+`YORIN_DISCORD_SDK` before `scripts/build-shiori.sh`. The SDK's `License-Notices.txt` goes with the app's licences.
+
 ## Steps
 
 **Primary:** `.github/workflows/release-android.yml` in the public `yorinapp/yorin` (`docs/RELEASING.md` section 0).

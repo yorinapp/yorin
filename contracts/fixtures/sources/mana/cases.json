@@ -1,0 +1,782 @@
+{
+  "about": "Mana shim cases (contracts/source-shims/mana). Each case: a fresh manga context (`__host`, host API 2) with shim-base.js, manga-base.js and mana-shim.js (the runner also loads the novel prelude and vendor.js, which Mana sources do not need), then `__manaShim.load(entry, code)` with `entry = {source, repoUrl}` from sources.json; `call` goes through `__extension.default.invoke(0, method, argsJSON)` (or `describe`, or `load` alone). `prefs` are stored values before the case. HTTP is answered only from `routes`; the fake WebView runs the poll script in its own context. Synthetic hosts only.",
+  "shim": "mana/mana-shim.js",
+  "loader": "__manaShim",
+  "logHeaders": [
+    "Referer"
+  ],
+  "sources": {
+    "example": {
+      "list": "sources.json",
+      "id": "app.yorin.tests.mana",
+      "code": "sources/example.mana",
+      "repoUrl": "https://example.test/mana/sources.json"
+    },
+    "tracker": {
+      "list": "sources.json",
+      "id": "app.yorin.tests.mana-tracker",
+      "code": "sources/example.mana",
+      "repoUrl": "https://example.test/mana/sources.json"
+    },
+    "global": {
+      "list": "sources.json",
+      "id": "app.yorin.tests.mana",
+      "code": "sources/global-target.mana",
+      "repoUrl": "https://example.test/mana/sources.json"
+    },
+    "exports": {
+      "list": "sources.json",
+      "id": "app.yorin.tests.mana",
+      "code": "sources/exports.mana",
+      "repoUrl": "https://example.test/mana/sources.json"
+    }
+  },
+  "routes": [
+    {
+      "url": "https://mana.example.test/api/titles?sort=views&page=1",
+      "file": "pages/titles-views-1.json"
+    },
+    {
+      "url": "https://mana.example.test/api/titles?sort=updated&page=1",
+      "file": "pages/titles-updated-1.json"
+    },
+    {
+      "url": "https://mana.example.test/api/titles?q=lantern&sort=updated&status=done&colored=1&inc=action&exc=romance&page=1",
+      "file": "pages/titles-search.json"
+    },
+    {
+      "url": "https://mana.example.test/api/titles?q=lantern&page=1",
+      "file": "pages/titles-search.json"
+    },
+    {
+      "url": "https://mana.example.test/api/title/t1",
+      "file": "pages/title-t1.json"
+    },
+    {
+      "url": "https://mana.example.test/api/title/t1/chapters",
+      "file": "pages/chapters-t1.json"
+    },
+    {
+      "url": "https://mana.example.test/api/chapter/sealed",
+      "file": "pages/chapter-sealed.bin"
+    },
+    {
+      "url": "https://mana.example.test/api/chapter/k2",
+      "file": "pages/chapter-k2.json"
+    }
+  ],
+  "cases": [
+    {
+      "name": "describe: a content source with settings and a Cloudflare page",
+      "source": "example",
+      "call": "describe",
+      "expect": {
+        "equals": {
+          "name": "Example Mana",
+          "lang": "en",
+          "baseUrl": "https://mana.example.test",
+          "supportsLatest": true,
+          "versionId": 1,
+          "id": "3924820096297422167",
+          "client": {
+            "userAgent": null,
+            "headers": {},
+            "rateLimits": []
+          },
+          "preferences": [],
+          "hasImageTransform": false,
+          "shim": "mana",
+          "shimVersion": 1,
+          "version": "0.4.0",
+          "nsfw": false,
+          "settingsForm": true,
+          "cloudflare": true
+        }
+      }
+    },
+    {
+      "name": "trackers are refused in words",
+      "source": "tracker",
+      "call": "load",
+      "expect": {
+        "error": {
+          "contains": "Mana trackers are not supported in Yorin yet"
+        }
+      }
+    },
+    {
+      "name": "popular: the sort option that names popularity",
+      "source": "example",
+      "call": "getPopularManga",
+      "args": [
+        1
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [
+            {
+              "url": "t1",
+              "title": "Example Lantern",
+              "thumbnail_url": "https://mana.example.test/c/t1.jpg",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            },
+            {
+              "url": "t2",
+              "title": "Example River",
+              "thumbnail_url": "https://mana.example.test/c/t2.jpg",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            }
+          ],
+          "hasNextPage": true
+        },
+        "requests": [
+          "GET https://mana.example.test/api/titles?sort=views&page=1 Referer=https://mana.example.test/"
+        ]
+      }
+    },
+    {
+      "name": "latest: the sort option that names updates",
+      "source": "example",
+      "call": "getLatestUpdates",
+      "args": [
+        1
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [
+            {
+              "url": "t2",
+              "title": "Example River",
+              "thumbnail_url": "https://mana.example.test/c/t2.jpg",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            }
+          ],
+          "hasNextPage": false
+        }
+      }
+    },
+    {
+      "name": "filters: sort, select, toggle, include/exclude tags; a date picker says it is not supported",
+      "source": "example",
+      "call": "getFilterList",
+      "args": [],
+      "expect": {
+        "equals": [
+          {
+            "type": "sort",
+            "name": "Sort",
+            "values": [
+              "Most viewed",
+              "Recently updated"
+            ],
+            "state": {
+              "index": 0,
+              "ascending": false
+            }
+          },
+          {
+            "type": "select",
+            "name": "Status",
+            "values": [
+              "Any",
+              "Ongoing",
+              "Completed"
+            ],
+            "state": 0
+          },
+          {
+            "type": "checkbox",
+            "name": "Colored only",
+            "state": false
+          },
+          {
+            "type": "group",
+            "name": "Genres",
+            "state": [
+              {
+                "type": "tristate",
+                "name": "Action",
+                "state": 0
+              },
+              {
+                "type": "tristate",
+                "name": "Romance",
+                "state": 0
+              }
+            ]
+          },
+          {
+            "type": "header",
+            "name": "Published after: Not supported in Yorin yet"
+          }
+        ]
+      }
+    },
+    {
+      "name": "search with every filter kind maps back to the search request",
+      "source": "example",
+      "call": "getSearchManga",
+      "args": [
+        1,
+        " lantern ",
+        [
+          {
+            "type": "sort",
+            "name": "Sort",
+            "values": [
+              "Most viewed",
+              "Recently updated"
+            ],
+            "state": {
+              "index": 1,
+              "ascending": false
+            }
+          },
+          {
+            "type": "select",
+            "name": "Status",
+            "values": [
+              "Any",
+              "Ongoing",
+              "Completed"
+            ],
+            "state": 2
+          },
+          {
+            "type": "checkbox",
+            "name": "Colored only",
+            "state": true
+          },
+          {
+            "type": "group",
+            "name": "Genres",
+            "state": [
+              {
+                "type": "tristate",
+                "name": "Action",
+                "state": 1
+              },
+              {
+                "type": "tristate",
+                "name": "Romance",
+                "state": 2
+              }
+            ]
+          }
+        ]
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [
+            {
+              "url": "t1",
+              "title": "Example Lantern",
+              "thumbnail_url": "https://mana.example.test/c/t1.jpg",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            }
+          ],
+          "hasNextPage": false
+        },
+        "requests": [
+          "GET https://mana.example.test/api/titles?q=lantern&sort=updated&status=done&colored=1&inc=action&exc=romance&page=1 Referer=https://mana.example.test/"
+        ]
+      }
+    },
+    {
+      "name": "search without filters sends only the query",
+      "source": "example",
+      "call": "getSearchManga",
+      "args": [
+        1,
+        "lantern",
+        []
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [
+            {
+              "url": "t1",
+              "title": "Example Lantern",
+              "thumbnail_url": "https://mana.example.test/c/t1.jpg",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            }
+          ],
+          "hasNextPage": false
+        }
+      }
+    },
+    {
+      "name": "details and chapters (newest first by index, hiatus status, team as scanlator)",
+      "source": "example",
+      "call": "getMangaUpdate",
+      "args": [
+        {
+          "url": "t1",
+          "title": "Example Lantern"
+        },
+        [],
+        true,
+        true
+      ],
+      "expect": {
+        "equals": {
+          "manga": {
+            "url": "t1",
+            "title": "Example Lantern",
+            "artist": null,
+            "author": null,
+            "description": "A placeholder lantern story.",
+            "genre": "Action, Mystery",
+            "status": 6,
+            "thumbnail_url": "https://mana.example.test/c/t1.jpg",
+            "update_strategy": 0,
+            "initialized": true,
+            "web_url": "https://mana.example.test/t/t1"
+          },
+          "chapters": [
+            {
+              "url": "t1\tk2",
+              "name": "Chapter 2",
+              "date_upload": 1780272000000,
+              "chapter_number": 2,
+              "scanlator": null
+            },
+            {
+              "url": "t1\tk1",
+              "name": "Chapter 1: Spark",
+              "date_upload": 1777593600000,
+              "chapter_number": 1,
+              "scanlator": "Example Team"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "pages",
+      "source": "example",
+      "call": "getPageList",
+      "args": [
+        {
+          "url": "t1\tk2",
+          "name": "Chapter 2"
+        }
+      ],
+      "expect": {
+        "equals": [
+          {
+            "index": 0,
+            "url": "",
+            "imageUrl": "https://mana.example.test/img/k2-1.jpg"
+          },
+          {
+            "index": 1,
+            "url": "",
+            "imageUrl": "https://mana.example.test/img/k2-2.jpg"
+          }
+        ]
+      }
+    },
+    {
+      "name": "WebViewPage: goto then evaluate runs on the hidden WebView",
+      "source": "example",
+      "call": "getPageList",
+      "args": [
+        {
+          "url": "t1\tweb",
+          "name": "Web"
+        }
+      ],
+      "expect": {
+        "equals": [
+          {
+            "index": 0,
+            "url": "",
+            "imageUrl": "https://mana.example.test/img/web-1.webp"
+          },
+          {
+            "index": 1,
+            "url": "",
+            "imageUrl": "https://mana.example.test/img/web-2.webp"
+          }
+        ],
+        "requests": [
+          "WEBVIEW https://mana.example.test/read/t1/web"
+        ]
+      }
+    },
+    {
+      "name": "a binary answer arrives byte for byte (read as base64)",
+      "source": "example",
+      "call": "getPageList",
+      "args": [
+        {
+          "url": "t1\tsealed",
+          "name": "Sealed"
+        }
+      ],
+      "expect": {
+        "equals": [
+          {
+            "index": 0,
+            "url": "",
+            "imageUrl": "https://mana.example.test/img/sealed-1.webp"
+          }
+        ]
+      }
+    },
+    {
+      "name": "raw image pages say so in words",
+      "source": "example",
+      "call": "getPageList",
+      "args": [
+        {
+          "url": "t1\traw",
+          "name": "Raw"
+        }
+      ],
+      "expect": {
+        "error": {
+          "contains": "Pages sent as raw image data are not supported in Yorin yet"
+        }
+      }
+    },
+    {
+      "name": "settings form: select, multi-select, stepper, toggle, secure text; date picker and button unsupported",
+      "source": "example",
+      "call": "getSettingsForm",
+      "args": [],
+      "expect": {
+        "equals": {
+          "sections": [
+            {
+              "title": "Reading",
+              "footer": "Used for every request",
+              "rows": [
+                {
+                  "type": "select",
+                  "key": "quality",
+                  "title": "Image quality",
+                  "value": "hq",
+                  "options": [
+                    {
+                      "value": "hq",
+                      "label": "High"
+                    },
+                    {
+                      "value": "sd",
+                      "label": "Standard"
+                    }
+                  ]
+                },
+                {
+                  "type": "multiSelect",
+                  "key": "langs",
+                  "title": "Languages",
+                  "value": [
+                    "en"
+                  ],
+                  "options": [
+                    {
+                      "value": "en",
+                      "label": "English"
+                    },
+                    {
+                      "value": "de",
+                      "label": "German"
+                    }
+                  ],
+                  "minCount": 1,
+                  "maxCount": 2
+                },
+                {
+                  "type": "stepper",
+                  "key": "pages",
+                  "title": "Pages to preload",
+                  "value": 3,
+                  "min": 1,
+                  "max": 10,
+                  "step": 1
+                },
+                {
+                  "type": "toggle",
+                  "key": "nsfw",
+                  "title": "Show suggestive titles",
+                  "value": false
+                },
+                {
+                  "type": "text",
+                  "key": "token",
+                  "title": "API key",
+                  "value": "",
+                  "secret": true,
+                  "placeholder": "Paste the key"
+                },
+                {
+                  "type": "unsupported",
+                  "key": "since",
+                  "title": "Hide before",
+                  "message": "Not supported in Yorin yet"
+                },
+                {
+                  "type": "unsupported",
+                  "key": "logout",
+                  "title": "Sign out",
+                  "message": "Not supported in Yorin yet"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "setSetting goes to didChange and ObjectStore",
+      "source": "example",
+      "call": "setSetting",
+      "args": [
+        "pages",
+        7
+      ],
+      "expect": {
+        "equals": {
+          "sections": [
+            {
+              "title": "Reading",
+              "footer": "Used for every request",
+              "rows": [
+                {
+                  "type": "select",
+                  "key": "quality",
+                  "title": "Image quality",
+                  "value": "hq",
+                  "options": [
+                    {
+                      "value": "hq",
+                      "label": "High"
+                    },
+                    {
+                      "value": "sd",
+                      "label": "Standard"
+                    }
+                  ]
+                },
+                {
+                  "type": "multiSelect",
+                  "key": "langs",
+                  "title": "Languages",
+                  "value": [
+                    "en"
+                  ],
+                  "options": [
+                    {
+                      "value": "en",
+                      "label": "English"
+                    },
+                    {
+                      "value": "de",
+                      "label": "German"
+                    }
+                  ],
+                  "minCount": 1,
+                  "maxCount": 2
+                },
+                {
+                  "type": "stepper",
+                  "key": "pages",
+                  "title": "Pages to preload",
+                  "value": 7,
+                  "min": 1,
+                  "max": 10,
+                  "step": 1
+                },
+                {
+                  "type": "toggle",
+                  "key": "nsfw",
+                  "title": "Show suggestive titles",
+                  "value": false
+                },
+                {
+                  "type": "text",
+                  "key": "token",
+                  "title": "API key",
+                  "value": "",
+                  "secret": true,
+                  "placeholder": "Paste the key"
+                },
+                {
+                  "type": "unsupported",
+                  "key": "since",
+                  "title": "Hide before",
+                  "message": "Not supported in Yorin yet"
+                },
+                {
+                  "type": "unsupported",
+                  "key": "logout",
+                  "title": "Sign out",
+                  "message": "Not supported in Yorin yet"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "stored values are read back",
+      "source": "example",
+      "call": "getSettingsForm",
+      "args": [],
+      "prefs": {
+        "shim.mana.quality": "sd",
+        "shim.mana.nsfw": true,
+        "shim.manasecure.token": "k"
+      },
+      "expect": {
+        "equals": {
+          "sections": [
+            {
+              "title": "Reading",
+              "footer": "Used for every request",
+              "rows": [
+                {
+                  "type": "select",
+                  "key": "quality",
+                  "title": "Image quality",
+                  "value": "sd",
+                  "options": [
+                    {
+                      "value": "hq",
+                      "label": "High"
+                    },
+                    {
+                      "value": "sd",
+                      "label": "Standard"
+                    }
+                  ]
+                },
+                {
+                  "type": "multiSelect",
+                  "key": "langs",
+                  "title": "Languages",
+                  "value": [
+                    "en"
+                  ],
+                  "options": [
+                    {
+                      "value": "en",
+                      "label": "English"
+                    },
+                    {
+                      "value": "de",
+                      "label": "German"
+                    }
+                  ],
+                  "minCount": 1,
+                  "maxCount": 2
+                },
+                {
+                  "type": "stepper",
+                  "key": "pages",
+                  "title": "Pages to preload",
+                  "value": 3,
+                  "min": 1,
+                  "max": 10,
+                  "step": 1
+                },
+                {
+                  "type": "toggle",
+                  "key": "nsfw",
+                  "title": "Show suggestive titles",
+                  "value": true
+                },
+                {
+                  "type": "text",
+                  "key": "token",
+                  "title": "API key",
+                  "value": "k",
+                  "secret": true,
+                  "placeholder": "Paste the key"
+                },
+                {
+                  "type": "unsupported",
+                  "key": "since",
+                  "title": "Hide before",
+                  "message": "Not supported in Yorin yet"
+                },
+                {
+                  "type": "unsupported",
+                  "key": "logout",
+                  "title": "Sign out",
+                  "message": "Not supported in Yorin yet"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "getCloudflareRequest is the source's resolution page",
+      "source": "example",
+      "call": "getCloudflareRequest",
+      "args": [],
+      "expect": {
+        "equals": {
+          "url": "https://mana.example.test/cf",
+          "headers": {}
+        }
+      }
+    },
+    {
+      "name": "a bundle that only sets globalThis.Target loads",
+      "source": "global",
+      "call": "load",
+      "expect": {}
+    },
+    {
+      "name": "a bundle that sets globalThis.Target loads and reads",
+      "source": "exports",
+      "call": "getPopularManga",
+      "args": [
+        1
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [
+            {
+              "url": "t1",
+              "title": "Example Lantern",
+              "thumbnail_url": "https://mana.example.test/c/t1.jpg",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            },
+            {
+              "url": "t2",
+              "title": "Example River",
+              "thumbnail_url": "https://mana.example.test/c/t2.jpg",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            }
+          ],
+          "hasNextPage": true
+        },
+        "requests": [
+          "GET https://mana.example.test/api/titles?sort=views&page=1 Referer=https://mana.example.test/"
+        ]
+      }
+    }
+  ]
+}

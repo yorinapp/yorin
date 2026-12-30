@@ -19,7 +19,11 @@ use tokio::sync::oneshot;
 use yorin_html::Document;
 use yorin_net::{FetchKind, NetError, RateLimiter};
 
-use crate::{generate_source_id, HostEnv, JsError, LoadedSource, SourceInfo, HOST_API_LEVEL};
+use crate::{
+    generate_source_id, is_secure_key,
+    shims::{self, ShimBundle},
+    HostEnv, JsError, LoadedSource, SourceInfo, HOST_API_LEVEL,
+};
 
 /// Where a call's result goes, taken once.
 type ReplySlot = Rc<RefCell<Option<oneshot::Sender<Result<String, JsError>>>>>;
@@ -42,6 +46,8 @@ enum Msg {
         result: Result<String, String>,
         challenge: Option<(String, String)>,
     },
+    /// A timer the shim set through `__host.setTimer` is due.
+    Timer(u64),
     Shutdown,
 }
 
@@ -139,6 +145,8 @@ struct Shared {
     env: HostEnv,
     docs: RefCell<Docs>,
     http_callbacks: RefCell<HashMap<u64, Persistent<Function<'static>>>>,
+    /// Timers set through `__host.setTimer` (the shims' `setTimeout`), by id, until they fire or are cleared.
+    timers: RefCell<HashMap<u64, Persistent<Function<'static>>>>,
     next_id: Cell<u64>,
     tx: mpsc::Sender<Msg>,
     sources: RefCell<Vec<SourceSlot>>,
@@ -181,6 +189,7 @@ fn run_thread(
             map: HashMap::new(),
         }),
         http_callbacks: RefCell::new(HashMap::new()),
+        timers: RefCell::new(HashMap::new()),
         next_id: Cell::new(1),
         tx,
         sources: RefCell::new(Vec::new()),
@@ -272,6 +281,21 @@ fn run_thread(
                     deadline.set(Instant::now() + FAR);
                 }
             }
+            Some(Msg::Timer(id)) => {
+                let function = shared.timers.borrow_mut().remove(&id);
+                if let Some(function) = function {
+                    deadline.set(Instant::now() + Duration::from_secs(60));
+                    context.with(|ctx| {
+                        if let Ok(f) = function.restore(&ctx) {
+                            if f.call::<_, ()>(()).is_err() {
+                                let message = describe_exception(&ctx);
+                                (shared.env.log)(&shared.name, "error", &message);
+                            }
+                        }
+                    });
+                    deadline.set(Instant::now() + FAR);
+                }
+            }
             None => {}
         }
         // Drain promise jobs (a job that throws is logged; the rest continue).
@@ -305,6 +329,7 @@ fn run_thread(
     }
     // Drop callbacks before the context goes away.
     shared.http_callbacks.borrow_mut().clear();
+    shared.timers.borrow_mut().clear();
     drop(context);
     drop(rt);
 }
@@ -360,8 +385,25 @@ fn load_script(
     install_bridge(ctx, shared).map_err(|e| JsError::Load(format!("bridge: {e}")))?;
     ctx.eval::<(), _>(PRELUDE)
         .map_err(|_| JsError::Load(describe_exception(ctx)))?;
-    ctx.eval::<(), _>(script.as_bytes().to_vec())
-        .map_err(|_| JsError::Load(describe_exception(ctx)))?;
+    if let Some(bundle) = ShimBundle::parse(script) {
+        for (file, text) in shims::preamble(bundle.format)? {
+            ctx.eval::<(), _>(text.as_bytes().to_vec())
+                .map_err(|_| JsError::Load(format!("{file}: {}", describe_exception(ctx))))?;
+        }
+        ctx.globals()
+            .set("__shimEntry", bundle.entry_json.as_str())
+            .and_then(|()| ctx.globals().set("__shimCode", bundle.code.as_str()))
+            .map_err(|e| JsError::Load(e.to_string()))?;
+        let load = format!(
+            "{}.load(__shimEntry, __shimCode); delete globalThis.__shimEntry; delete globalThis.__shimCode;",
+            bundle.format.loader()
+        );
+        ctx.eval::<(), _>(load.into_bytes())
+            .map_err(|_| JsError::Load(describe_exception(ctx)))?;
+    } else {
+        ctx.eval::<(), _>(script.as_bytes().to_vec())
+            .map_err(|_| JsError::Load(describe_exception(ctx)))?;
+    }
     let ext: Object = ctx
         .globals()
         .get::<_, Object>("__extension")
@@ -402,7 +444,12 @@ fn load_script(
             vec![]
         };
         shared.sources.borrow_mut().push((id, info.base_url.clone(), limiters));
-        sources.push(LoadedSource { index, id, info });
+        sources.push(LoadedSource {
+            index,
+            id,
+            info,
+            raw: json,
+        });
     }
     let _ = name;
     Ok((api, sources))
@@ -560,7 +607,10 @@ fn install_bridge(ctx: &Ctx<'_>, shared: &Rc<Shared>) -> rquickjs::Result<()> {
             "prefGet",
             Func::from(move |index: f64, key: String| -> Option<String> {
                 let id = s.sources.borrow().get(index as usize).map(|(id, _, _)| *id)?;
-                s.env.prefs.get(id, &key)
+                match (&s.env.secure_prefs, is_secure_key(&key)) {
+                    (Some(secure), true) => secure.get(id, &key),
+                    _ => s.env.prefs.get(id, &key),
+                }
             }),
         )?;
     }
@@ -573,7 +623,10 @@ fn install_bridge(ctx: &Ctx<'_>, shared: &Rc<Shared>) -> rquickjs::Result<()> {
                     return;
                 };
                 let value = (json != "null" && json != "undefined").then_some(json.as_str());
-                s.env.prefs.set(id, &key, value);
+                match (&s.env.secure_prefs, is_secure_key(&key)) {
+                    (Some(secure), true) => secure.set(id, &key, value),
+                    _ => s.env.prefs.set(id, &key, value),
+                }
             }),
         )?;
     }
@@ -620,6 +673,35 @@ fn install_bridge(ctx: &Ctx<'_>, shared: &Rc<Shared>) -> rquickjs::Result<()> {
         n.set(
             "log",
             Func::from(move |level: String, message: String| (s.env.log)(&s.name, &level, &message)),
+        )?;
+    }
+
+    // Timers for the shims (`setTimeout`): one-shot, fired on this thread by the loop.
+    {
+        let s = shared.clone();
+        n.set(
+            "setTimer",
+            Func::from(move |ms: f64, callback: Persistent<Function<'static>>| -> f64 {
+                let id = s.next_id.get();
+                s.next_id.set(id + 1);
+                s.timers.borrow_mut().insert(id, callback);
+                let tx = s.tx.clone();
+                let delay = Duration::from_micros((if ms.is_finite() { ms.max(0.0) } else { 0.0 } * 1000.0) as u64);
+                s.env.runtime.spawn(async move {
+                    tokio::time::sleep(delay).await;
+                    let _ = tx.send(Msg::Timer(id));
+                });
+                id as f64
+            }),
+        )?;
+    }
+    {
+        let s = shared.clone();
+        n.set(
+            "clearTimer",
+            Func::from(move |id: f64| {
+                s.timers.borrow_mut().remove(&(id as u64));
+            }),
         )?;
     }
 
@@ -785,6 +867,7 @@ fn start_http(shared: &Rc<Shared>, id: u64, payload: String) {
             ensure_success: false,
             max_redirects: None,
             cookie_scope: None,
+            patient: false,
         };
         let mut challenge = None;
         let result = match transport.send(request).await {
@@ -815,9 +898,9 @@ fn start_http(shared: &Rc<Shared>, id: u64, payload: String) {
                     )
                 }
             }
-            Err(e @ NetError::Challenge { .. }) => {
+            Err(e @ (NetError::Challenge { .. } | NetError::ChallengeDismissed { .. })) => {
                 let message = e.to_string();
-                if let NetError::Challenge { host, url } = &e {
+                if let NetError::Challenge { host, url } | NetError::ChallengeDismissed { host, url } = &e {
                     challenge = Some((host.clone(), url.clone()));
                 }
                 Err(message)

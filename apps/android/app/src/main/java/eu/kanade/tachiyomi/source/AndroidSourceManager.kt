@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import mihon.app.LaunchGate
 import mihon.core.metro.AppCoroutineScope
+import mihon.feature.aidoku.AidokuManager
+import mihon.feature.hosts.KotatsuManager
 import mihon.feature.jssources.JsExtensionManager
 import mihon.feature.suwayomi.SuwayomiServers
 import mihon.feature.yorinserver.YorinServerConnections
@@ -34,6 +36,8 @@ class AndroidSourceManager(
     @AppCoroutineScope private val scope: CoroutineScope,
     private val extensionManager: ExtensionManager,
     private val jsExtensionManager: JsExtensionManager,
+    private val aidokuManager: AidokuManager,
+    private val kotatsuManager: KotatsuManager,
     private val suwayomiServers: SuwayomiServers,
     private val yorinServers: YorinServerConnections,
     private val sourceRepository: StubSourceRepository,
@@ -61,11 +65,12 @@ class AndroidSourceManager(
                     suwayomiServers.sources,
                     ::Triple,
                 ),
-                yorinServers.sources,
+                combine(yorinServers.sources, aidokuManager.sources, kotatsuManager.sources, ::Triple),
                 ::Pair,
             )
-                .collectLatest { (local, yorinSources) ->
+                .collectLatest { (local, others) ->
                     val (extensions, jsSources, suwayomiSources) = local
+                    val (yorinSources, aidokuSources, kotatsuSources) = others
                     val mutableMap = ConcurrentHashMap<Long, Source>(
                         mapOf(LocalSource.ID to localSource),
                     )
@@ -83,6 +88,16 @@ class AndroidSourceManager(
                     // Our JS sources share IDs with their upstream APKs, so backups match; when both are installed
                     // the JS one, which the user added on purpose, wins
                     jsSources.forEach {
+                        mutableMap[it.id] = it
+                        registerStubSource(StubSource.from(it))
+                    }
+                    // Aidoku sources have ids of their own (from the package id), so they never collide
+                    aidokuSources.forEach {
+                        mutableMap[it.id] = it
+                        registerStubSource(StubSource.from(it))
+                    }
+                    // Kotatsu parsers have ids of their own (from the parser's name), so they never collide
+                    kotatsuSources.forEach {
                         mutableMap[it.id] = it
                         registerStubSource(StubSource.from(it))
                     }

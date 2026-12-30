@@ -277,10 +277,35 @@ test("fetch: POST bodies, redirects, headers and bodies as bytes", async () => {
         return { json: await r1.json(), redirected: r1.redirected, url: r1.url, ok: r1.ok, ct: r1.headers.get("Content-Type") };`);
     assert.deepEqual(out, { json: { ok: true }, redirected: true, url: "https://novels.example/a/final", ok: true, ct: "application/json" });
     assert.equal(seen[0].method, "POST");
-    assert.deepEqual(seen[0].headers, { "x-t": "1" });
+    assert.deepEqual(seen[0].headers, { "x-t": "1", accept: "*/*", "accept-language": "*", "sec-fetch-mode": "cors" });
+    assert.deepEqual(seen[1].headers, {});
     assert.equal(seen[1].bodyBase64, "AQID");
     assert.match(seen[2].headers["content-type"], /^multipart\/form-data; boundary=/);
     assert.match(seen[2].body, /name="k"\r\n\r\nv\r\n/);
+});
+
+test("@libs/fetch adds LNReader's default headers; the plugin's own win and global fetch adds none", async () => {
+    const seen = [];
+    const rt = createRuntime({ http: (json, cb) => {
+        seen.push(JSON.parse(json).headers);
+        setImmediate(() => cb({ status: 200, url: "https://novels.example/x", headers: {}, body: "{}" }));
+    } });
+    await probe(rt, `
+        const { fetchApi, fetchText, fetchFile } = require("@libs/fetch");
+        await fetchApi("https://novels.example/1");
+        await fetchApi("https://novels.example/2", { headers: { "Accept-Language": "de", "X-A": "1" } });
+        await fetchApi("https://novels.example/3", { headers: new Headers({ Accept: "application/json" }) });
+        await fetchText("https://novels.example/4");
+        await fetchFile("https://novels.example/5");
+        await fetch("https://novels.example/6");
+        return 1;`);
+    const defaults = { accept: "*/*", "accept-language": "*", "sec-fetch-mode": "cors" };
+    assert.deepEqual(seen[0], defaults);
+    assert.deepEqual(seen[1], { ...defaults, "accept-language": "de", "x-a": "1" });
+    assert.deepEqual(seen[2], { ...defaults, accept: "application/json" });
+    assert.deepEqual(seen[3], defaults);
+    assert.deepEqual(seen[4], defaults);
+    assert.deepEqual(seen[5], {});
 });
 
 test("resolveUrl, describe and logs", async () => {

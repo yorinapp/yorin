@@ -196,11 +196,11 @@ struct ExtensionsView: View {
 
     /// Sources offered by the lists and repositories that aren't installed, in enabled languages.
     private var totalAvailable: Int {
-        model.notInstalled(languages: preferences.enabledLanguages).count
+        model.notInstalled(languages: preferences.filterLanguages).count
     }
 
     private var availableSections: some View {
-        let available = model.notInstalled(languages: preferences.enabledLanguages).filter(matches)
+        let available = model.notInstalled(languages: preferences.filterLanguages).filter(matches)
         // Our sources first, then Aidoku's, each grouped by language.
         let groups = [SourceRuntimeKind.javaScript, .aidoku].flatMap { runtime in
             let byLanguage = Dictionary(grouping: available.filter { $0.runtime == runtime }, by: \.lang)

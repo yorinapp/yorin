@@ -5,8 +5,12 @@ enum Route: Hashable {
     /// A source's listing.
     case source(id: Int64, listing: BrowseSourceModel.Listing)
     case sourceSettings(id: Int64)
+    /// Settings › Source languages.
+    case sourceLanguages
     case globalSearch(query: String)
     case manga(id: Int64)
+    /// A series' Suggestions in full, opened on the row it was tapped from.
+    case suggestionsSeeAll(SuggestionsContext, SuggestionsRow)
     case reader(mangaID: Int64, chapterID: Int64)
     case webView(URL)
     #if SHIORI_SOCIAL
@@ -73,6 +77,8 @@ enum Route: Hashable {
     case schedule
     /// Movies & TV: an add-on catalog's See-all grid, and one installed Stremio add-on's page.
     case tvCatalog(TVCatalogQuery)
+    /// Modern Browse's search field: the section's own search, opened on the query.
+    case mediaSearch(MediaMode, query: String)
     case stremioAddon(key: String)
     case stremioAddonBrowse(key: String)
     /// A personal media server (Jellyfin, Emby): its Home, libraries and search.
@@ -126,10 +132,12 @@ struct RouteDestination: View {
 
     var body: some View {
         switch route {
-        case let .source(id, listing): BrowseSourceView(sourceID: id, listing: listing)
+        case let .source(id, listing):
+            SwitchingSource(id) { BrowseSourceView(sourceID: $0, listing: listing) }
         case let .sourceSettings(id): SourceSettingsView(sourceID: id)
         case let .globalSearch(query): GlobalSearchView(initialQuery: query)
         case let .manga(id): MangaDetailsView(mangaID: id)
+        case let .suggestionsSeeAll(context, row): SuggestionsSeeAllView(context: context, row: row)
         case let .reader(mangaID, chapterID): ReaderView(mangaID: mangaID, chapterID: chapterID)
         case let .webView(url): WebViewScreen(url: url)
         #if SHIORI_SOCIAL
@@ -166,7 +174,8 @@ struct RouteDestination: View {
         case .topLists: TopListsView()
         case let .topList(id): TopListView(listID: id)
         case .mediaDetail, .mediaSource, .mediaSourceRow, .mediaSourceSettings, .mediaAniList, .catalogInfo,
-             .discoverGrid, .schedule, .tvCatalog, .stremioAddon, .stremioAddonBrowse, .mediaServer, .mediaShare:
+             .discoverGrid, .schedule, .tvCatalog, .mediaSearch, .stremioAddon, .stremioAddonBrowse, .mediaServer,
+             .mediaShare:
             MediaRouteDestination(route: route)
         case .watchingSettings: WatchingSettingsView()
         case .discordSettings: DiscordSettingsView()
@@ -188,8 +197,9 @@ struct RouteDestination: View {
         case let .yorinServer(id): YorinServerPage(serverID: id)
         case let .manageSources(mode): SettingsSourcesPage(jump: ExtensionsTab(mode: mode))
         case let .novel(id): NovelDetailView(novelID: id)
-        case let .novelSource(id): NovelSourceBrowseView(sourceID: id)
+        case let .novelSource(id): SwitchingSource(id) { NovelSourceBrowseView(sourceID: $0) }
         case let .novelReader(novelID, chapterID): NovelReaderView(novelID: novelID, chapterID: chapterID)
+        case .sourceLanguages: SourceLanguagesView()
         case .novelSources: SettingsSourcesPage(jump: .novels)
         case let .extensions(tab): SettingsSourcesPage(jump: tab)
         case let .bookServer(sourceID): BookServerPage(sourceID: sourceID)

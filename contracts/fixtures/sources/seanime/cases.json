@@ -1,0 +1,855 @@
+{
+  "about": "Seanime shim cases (contracts/source-shims/seanime). `context` says where a case runs: `manga` (a manga context: the novel runtime's prelude.js and vendor.js, shim-base.js, manga-base.js, seanime-shim.js; calls through `__extension.default.invoke(0, ...)`), `media` (media-prelude.js, the novel prelude.js and vendor.js, shim-base.js, seanime-shim.js; calls through `__mediaRuntime`, or `__seanimeRuntime` when `runtime` is `torrent`), or `manifest` (`__seanimeShim.parseManifest(text, manifestUrl)`). Each source is loaded with `__seanimeShim.load({manifest, manifestUrl, transpiled?}, code)`. `settings` are the media source's stored values, `prefs` the manga source's. HTTP is answered only from `routes`. Synthetic hosts only.",
+  "shim": "seanime/seanime-shim.js",
+  "loader": "__seanimeShim",
+  "logHeaders": [
+    "Referer"
+  ],
+  "sources": {
+    "manga": {
+      "manifest": "manga.json",
+      "manifestUrl": "https://example.test/seanime/manga.json",
+      "code": "manga.js"
+    },
+    "crypto": {
+      "manifest": "manga.json",
+      "manifestUrl": "https://example.test/seanime/manga.json",
+      "code": "crypto.js"
+    },
+    "typescript": {
+      "manifest": "typescript.json",
+      "manifestUrl": "https://example.test/seanime/ts.json"
+    },
+    "plugin": {
+      "manifest": "plugin.json",
+      "manifestUrl": "https://example.test/seanime/plugin.json"
+    },
+    "stream": {
+      "manifest": "stream.json",
+      "manifestUrl": "https://example.test/seanime/stream.json",
+      "code": "stream.js",
+      "sourceId": "seanime.example-stream"
+    },
+    "torrent": {
+      "manifest": "torrent.json",
+      "manifestUrl": "https://example.test/seanime/torrent.json",
+      "code": "torrent.js",
+      "sourceId": "seanime.example-torrents"
+    }
+  },
+  "routes": [
+    {
+      "url": "https://seanime.example.test/manga/search?q=example%20compass",
+      "file": "pages/search.html"
+    },
+    {
+      "url": "https://seanime.example.test/manga/sm1/chapters",
+      "file": "pages/chapters.json"
+    },
+    {
+      "url": "https://seanime.example.test/pages/sc2?server=main",
+      "file": "pages/pages-sc2.json"
+    },
+    {
+      "url": "https://seanime.example.test/pages/sc2?server=mirror",
+      "file": "pages/pages-sc2.json"
+    },
+    {
+      "url": "https://stream.seanime.example.test/search?q=example%20show&dub=false",
+      "file": "pages/stream-search.json"
+    },
+    {
+      "url": "https://stream.seanime.example.test/search?q=example%20show&dub=true",
+      "file": "pages/stream-search.json"
+    },
+    {
+      "url": "https://stream.seanime.example.test/a/ex-show/episodes",
+      "file": "pages/stream-episodes.json"
+    },
+    {
+      "url": "https://stream.seanime.example.test/w/ex-show-1?server=alpha",
+      "file": "pages/stream-alpha.json"
+    },
+    {
+      "url": "https://torrents.seanime.example.test/smart?q=Example%20Show&ep=3&batch=false&res=1080&aid=777&id=4242",
+      "file": "pages/smart-single.json"
+    },
+    {
+      "url": "https://torrents.seanime.example.test/smart?q=Example%20Show&ep=0&batch=true&res=1080&aid=0&id=4242",
+      "file": "pages/smart-batch.json"
+    }
+  ],
+  "cases": [
+    {
+      "name": "manifest: a manga provider runs in the manga context; payloadURI resolved",
+      "context": "manifest",
+      "manifest": "manga.json",
+      "manifestUrl": "https://example.test/seanime/manga.json",
+      "expect": {
+        "equals": {
+          "id": "example-manga",
+          "name": "Example Seanime Manga",
+          "version": "1.0.0",
+          "type": "manga-provider",
+          "kind": "manga",
+          "context": "manga",
+          "language": "javascript",
+          "lang": "en",
+          "author": "Yorin tests",
+          "icon": "https://seanime.example.test/icon.png",
+          "website": "https://seanime.example.test",
+          "nsfw": false,
+          "supported": true,
+          "reason": null,
+          "hasPayload": false,
+          "payloadUrl": "https://example.test/seanime/manga.js",
+          "settings": [
+            {
+              "key": "server",
+              "label": "Image server",
+              "type": "enum",
+              "default": "main",
+              "options": [
+                {
+                  "value": "main",
+                  "label": "Main"
+                },
+                {
+                  "value": "mirror",
+                  "label": "Mirror"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "manifest: an online-streaming provider runs in the media context, with settings rows",
+      "context": "manifest",
+      "manifest": "stream.json",
+      "manifestUrl": "https://example.test/seanime/stream.json",
+      "expect": {
+        "equals": {
+          "id": "example-stream",
+          "name": "Example Seanime Stream",
+          "version": "2.1.0",
+          "type": "onlinestream-provider",
+          "kind": "stream",
+          "context": "media",
+          "language": "javascript",
+          "lang": "en",
+          "author": "Yorin tests",
+          "icon": null,
+          "website": "https://stream.seanime.example.test",
+          "nsfw": false,
+          "supported": true,
+          "reason": null,
+          "hasPayload": false,
+          "payloadUrl": null,
+          "settings": [
+            {
+              "key": "preferHls",
+              "label": "Prefer HLS",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "token",
+              "label": "Token",
+              "type": "text",
+              "default": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "manifest: TypeScript is refused in words",
+      "context": "manifest",
+      "manifest": "typescript.json",
+      "manifestUrl": "https://example.test/seanime/ts.json",
+      "expect": {
+        "equals": {
+          "id": "example-ts",
+          "name": "Example TypeScript",
+          "version": "1.0.0",
+          "type": "manga-provider",
+          "kind": "manga",
+          "context": "manga",
+          "language": "typescript",
+          "lang": "en",
+          "author": null,
+          "icon": null,
+          "website": null,
+          "nsfw": false,
+          "supported": false,
+          "reason": "TypeScript extensions need converting to JavaScript, which Yorin can't do yet",
+          "hasPayload": true,
+          "payloadUrl": null,
+          "settings": []
+        }
+      }
+    },
+    {
+      "name": "manifest: plugins are refused in words",
+      "context": "manifest",
+      "manifest": "plugin.json",
+      "manifestUrl": "https://example.test/seanime/plugin.json",
+      "expect": {
+        "equals": {
+          "id": "example-plugin",
+          "name": "Example Plugin",
+          "version": "1.0.0",
+          "type": "plugin",
+          "kind": "plugin",
+          "context": null,
+          "language": "javascript",
+          "lang": "en",
+          "author": null,
+          "icon": null,
+          "website": null,
+          "nsfw": false,
+          "supported": false,
+          "reason": "Seanime plugins are not supported in Yorin",
+          "hasPayload": true,
+          "payloadUrl": null,
+          "settings": []
+        }
+      }
+    },
+    {
+      "name": "load: a TypeScript extension says why it cannot load",
+      "context": "manga",
+      "source": "typescript",
+      "call": "load",
+      "expect": {
+        "error": {
+          "contains": "TypeScript extensions need converting to JavaScript"
+        }
+      }
+    },
+    {
+      "name": "manga describe: search only, with a settings form",
+      "context": "manga",
+      "source": "manga",
+      "call": "describe",
+      "expect": {
+        "equals": {
+          "name": "Example Seanime Manga",
+          "lang": "en",
+          "baseUrl": "https://seanime.example.test",
+          "supportsLatest": false,
+          "versionId": 1,
+          "id": "5623453736371588480",
+          "client": {
+            "userAgent": null,
+            "headers": {},
+            "rateLimits": []
+          },
+          "preferences": [],
+          "hasImageTransform": false,
+          "shim": "seanime",
+          "shimVersion": 1,
+          "version": "1.0.0",
+          "nsfw": false,
+          "settingsForm": true,
+          "cloudflare": false
+        }
+      }
+    },
+    {
+      "name": "manga popular says to search instead",
+      "context": "manga",
+      "source": "manga",
+      "call": "getPopularManga",
+      "args": [
+        1
+      ],
+      "expect": {
+        "error": {
+          "contains": "This source has no Popular list; search it instead"
+        }
+      }
+    },
+    {
+      "name": "manga search through fetch and LoadDoc",
+      "context": "manga",
+      "source": "manga",
+      "call": "getSearchManga",
+      "args": [
+        1,
+        "example compass",
+        []
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [
+            {
+              "url": "sm1",
+              "title": "Example Compass",
+              "thumbnail_url": "https://seanime.example.test/c/sm1.jpg",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            },
+            {
+              "url": "sm2",
+              "title": "Example Kettle",
+              "thumbnail_url": "https://seanime.example.test/c/sm2.jpg",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            }
+          ],
+          "hasNextPage": false
+        },
+        "requests": [
+          "GET https://seanime.example.test/manga/search?q=example%20compass"
+        ]
+      }
+    },
+    {
+      "name": "manga search page 2 is empty without a request",
+      "context": "manga",
+      "source": "manga",
+      "call": "getSearchManga",
+      "args": [
+        2,
+        "example compass",
+        []
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [],
+          "hasNextPage": false
+        },
+        "requests": []
+      }
+    },
+    {
+      "name": "manga details from search, chapters newest first by index",
+      "context": "manga",
+      "source": "manga",
+      "call": "getMangaUpdate",
+      "args": [
+        {
+          "url": "sm1",
+          "title": "Example Compass"
+        },
+        [],
+        true,
+        true
+      ],
+      "before": [
+        {
+          "call": "getSearchManga",
+          "args": [
+            1,
+            "example compass",
+            []
+          ]
+        }
+      ],
+      "expect": {
+        "equals": {
+          "manga": {
+            "url": "sm1",
+            "title": "Example Compass",
+            "artist": null,
+            "author": null,
+            "description": null,
+            "genre": null,
+            "status": 0,
+            "thumbnail_url": "https://seanime.example.test/c/sm1.jpg",
+            "update_strategy": 0,
+            "initialized": true
+          },
+          "chapters": [
+            {
+              "url": "sm1\tsc2b",
+              "name": "Chapter 2.5",
+              "date_upload": 1786752000000,
+              "chapter_number": 2.5,
+              "scanlator": "Example Scans"
+            },
+            {
+              "url": "sm1\tsc2",
+              "name": "Chapter 2",
+              "date_upload": 1785542400000,
+              "chapter_number": 2,
+              "scanlator": null
+            },
+            {
+              "url": "sm1\tsc1",
+              "name": "Chapter 1",
+              "date_upload": 1782864000000,
+              "chapter_number": 1,
+              "scanlator": "Example Scans"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "manga pages in index order, with their headers kept for the image request",
+      "context": "manga",
+      "source": "manga",
+      "call": "getPageList",
+      "args": [
+        {
+          "url": "sm1\tsc2",
+          "name": "Chapter 2"
+        }
+      ],
+      "expect": {
+        "equals": [
+          {
+            "index": 0,
+            "url": "{\"headers\":{\"Referer\":\"https://seanime.example.test/\"}}",
+            "imageUrl": "https://img.seanime.example.test/sc2/1.png"
+          },
+          {
+            "index": 1,
+            "url": "{\"headers\":{\"Referer\":\"https://seanime.example.test/\"}}",
+            "imageUrl": "https://img.seanime.example.test/sc2/2.png"
+          }
+        ],
+        "requests": [
+          "GET https://seanime.example.test/pages/sc2?server=main Referer=https://seanime.example.test/"
+        ]
+      }
+    },
+    {
+      "name": "manga image request carries the page's headers",
+      "context": "manga",
+      "source": "manga",
+      "call": "getImageRequest",
+      "args": [
+        {
+          "index": 0,
+          "url": "{\"headers\":{\"Referer\":\"https://seanime.example.test/\"}}",
+          "imageUrl": "https://img.seanime.example.test/sc2/1.png"
+        }
+      ],
+      "expect": {
+        "equals": {
+          "url": "https://img.seanime.example.test/sc2/1.png",
+          "headers": {
+            "Referer": "https://seanime.example.test/"
+          }
+        }
+      }
+    },
+    {
+      "name": "manga $getUserPreference reads the stored setting",
+      "context": "manga",
+      "source": "manga",
+      "call": "getPageList",
+      "args": [
+        {
+          "url": "sm1\tsc2",
+          "name": "Chapter 2"
+        }
+      ],
+      "prefs": {
+        "shim.seanime.pref.server": "mirror"
+      },
+      "expect": {
+        "requests": [
+          "GET https://seanime.example.test/pages/sc2?server=mirror Referer=https://seanime.example.test/"
+        ]
+      }
+    },
+    {
+      "name": "manga settings form from userConfig",
+      "context": "manga",
+      "source": "manga",
+      "call": "setSetting",
+      "args": [
+        "server",
+        "mirror"
+      ],
+      "expect": {
+        "equals": {
+          "sections": [
+            {
+              "title": null,
+              "footer": null,
+              "rows": [
+                {
+                  "type": "select",
+                  "key": "server",
+                  "title": "Image server",
+                  "value": "mirror",
+                  "options": [
+                    {
+                      "value": "main",
+                      "label": "Main"
+                    },
+                    {
+                      "value": "mirror",
+                      "label": "Mirror"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a helper Yorin does not have says so in words",
+      "context": "manga",
+      "source": "crypto",
+      "call": "getSearchManga",
+      "args": [
+        1,
+        "x",
+        []
+      ],
+      "expect": {
+        "error": {
+          "contains": "This extension needs CryptoJS, which Yorin does not have yet"
+        }
+      }
+    },
+    {
+      "name": "stream describe: a mediaApi 1 anime source with a dub setting and userConfig rows",
+      "context": "media",
+      "source": "stream",
+      "call": "describe",
+      "expect": {
+        "equals": {
+          "mediaApi": 1,
+          "format": "sdk",
+          "info": {
+            "name": "Example Seanime Stream",
+            "lang": "en",
+            "baseUrl": "https://stream.seanime.example.test",
+            "logo": null,
+            "type": "anime",
+            "version": "2.1.0",
+            "shim": "seanime",
+            "shimVersion": 1,
+            "author": "Yorin tests",
+            "servers": [
+              "alpha",
+              "beta"
+            ],
+            "dub": true
+          },
+          "settings": [
+            {
+              "key": "dub",
+              "label": "Dubbed episodes",
+              "type": "bool",
+              "default": false
+            },
+            {
+              "key": "preferHls",
+              "label": "Prefer HLS",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "key": "token",
+              "label": "Token",
+              "type": "text",
+              "default": ""
+            }
+          ],
+          "methods": [
+            "getInfo",
+            "search",
+            "getDetail",
+            "getEpisodes",
+            "getVideoSources",
+            "getSettings"
+          ]
+        }
+      }
+    },
+    {
+      "name": "stream search sends the dub setting",
+      "context": "media",
+      "source": "stream",
+      "call": "search",
+      "args": [
+        "example show",
+        1
+      ],
+      "settings": {
+        "dub": true
+      },
+      "expect": {
+        "equals": [
+          {
+            "id": "ex-show",
+            "url": "ex-show",
+            "title": "Example Show",
+            "cover": null,
+            "type": "anime",
+            "sourceId": "seanime.example-stream",
+            "subOrDub": "dub"
+          }
+        ],
+        "requests": [
+          "GET https://stream.seanime.example.test/search?q=example%20show&dub=true"
+        ]
+      }
+    },
+    {
+      "name": "stream detail lists episodes",
+      "context": "media",
+      "source": "stream",
+      "call": "getDetail",
+      "args": [
+        "ex-show"
+      ],
+      "before": [
+        {
+          "call": "search",
+          "args": [
+            "example show",
+            1
+          ]
+        }
+      ],
+      "expect": {
+        "equals": {
+          "title": "Example Show",
+          "url": "ex-show",
+          "cover": null,
+          "description": "",
+          "altTitles": [],
+          "episodes": [
+            {
+              "url": "seanime-episode:{\"id\":\"ex-show-1\",\"number\":1,\"url\":\"https://stream.seanime.example.test/w/ex-show-1\",\"title\":\"Arrival\"}",
+              "number": 1,
+              "title": "Arrival"
+            },
+            {
+              "url": "seanime-episode:{\"id\":\"ex-show-2\",\"number\":2,\"url\":\"https://stream.seanime.example.test/w/ex-show-2\"}",
+              "number": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "stream video sources from every server; a failing server is left out",
+      "context": "media",
+      "source": "stream",
+      "call": "getVideoSources",
+      "args": [
+        "seanime-episode:{\"id\":\"ex-show-1\",\"number\":1,\"url\":\"https://stream.seanime.example.test/w/ex-show-1\",\"title\":\"Arrival\"}"
+      ],
+      "expect": {
+        "equals": [
+          {
+            "url": "https://cdn.seanime.example.test/ex-show-1/master.m3u8",
+            "quality": "1080p",
+            "kind": "sub",
+            "label": "alpha 1080p",
+            "headers": {
+              "Referer": "https://stream.seanime.example.test/"
+            },
+            "subtitles": [
+              {
+                "url": "https://cdn.seanime.example.test/ex-show-1/en.vtt",
+                "lang": "en",
+                "label": "English",
+                "format": "vtt",
+                "default": true
+              },
+              {
+                "url": "https://cdn.seanime.example.test/ex-show-1/de.vtt",
+                "lang": "de",
+                "label": "German",
+                "format": "vtt",
+                "default": false
+              }
+            ],
+            "container": "hls",
+            "audioLang": null
+          },
+          {
+            "url": "https://cdn.seanime.example.test/ex-show-1/480.mp4",
+            "quality": "480p",
+            "kind": "sub",
+            "label": "alpha 480p",
+            "headers": {
+              "Referer": "https://stream.seanime.example.test/"
+            },
+            "subtitles": [],
+            "container": "mp4",
+            "audioLang": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "torrent describe",
+      "context": "media",
+      "runtime": "torrent",
+      "source": "torrent",
+      "call": "describe",
+      "expect": {
+        "equals": {
+          "shim": "seanime",
+          "shimVersion": 1,
+          "info": {
+            "id": "example-torrents",
+            "name": "Example Seanime Torrents",
+            "version": "0.3.0",
+            "kind": "torrent",
+            "type": "main",
+            "canSmartSearch": true,
+            "smartSearchFilters": [
+              "batch",
+              "episodeNumber",
+              "resolution"
+            ],
+            "supportsAdult": false,
+            "lang": "en"
+          },
+          "methods": [
+            "test",
+            "single",
+            "batch",
+            "movie",
+            "latest"
+          ],
+          "settings": []
+        }
+      }
+    },
+    {
+      "name": "torrent single: smart search, hashes from magnets, the provider and base32, duplicates and exclusions dropped",
+      "context": "media",
+      "runtime": "torrent",
+      "source": "torrent",
+      "call": "single",
+      "args": [
+        {
+          "anilistId": 4242,
+          "anidbAid": 777,
+          "titles": [
+            "Example Show",
+            "Example Show EN"
+          ],
+          "episode": 3,
+          "resolution": "1080p",
+          "exclusions": [
+            "CAM"
+          ]
+        }
+      ],
+      "expect": {
+        "equals": {
+          "offers": [
+            {
+              "title": "[Example] Show - 03 (1080p)",
+              "url": "magnet:?xt=urn:btih:0123456789ABCDEF0123456789ABCDEF01234567&tr=udp%3A%2F%2Ftracker.example.test%3A1337",
+              "infoHash": "0123456789abcdef0123456789abcdef01234567",
+              "fileIdx": null,
+              "sources": [
+                "tracker:udp://tracker.example.test:1337"
+              ],
+              "webSeeds": [],
+              "torrentUrl": "https://torrents.seanime.example.test/d/1.torrent",
+              "seeders": 120,
+              "leechers": 4,
+              "downloads": 900,
+              "size": 1400000000,
+              "date": "2026-10-03T12:00:00.000Z",
+              "accuracy": "high",
+              "batch": false,
+              "best": true,
+              "sourceId": "seanime.example-torrents"
+            },
+            {
+              "title": "[Example] Show - 03 (needs hash)",
+              "url": "magnet:?xt=urn:btih:abcdefabcdefabcdefabcdefabcdefabcdefabcd",
+              "infoHash": "abcdefabcdefabcdefabcdefabcdefabcdefabcd",
+              "fileIdx": null,
+              "sources": [],
+              "webSeeds": [],
+              "torrentUrl": null,
+              "seeders": 10,
+              "leechers": 2,
+              "downloads": 30,
+              "size": 1300000000,
+              "date": "2026-10-04T00:00:00.000Z",
+              "accuracy": "medium",
+              "batch": false,
+              "best": false,
+              "sourceId": "seanime.example-torrents"
+            }
+          ],
+          "skipped": [
+            {
+              "title": "[Example] Show - 03 (no hash)",
+              "reason": "no info hash"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "torrent batch",
+      "context": "media",
+      "runtime": "torrent",
+      "source": "torrent",
+      "call": "batch",
+      "args": [
+        {
+          "anilistId": 4242,
+          "titles": [
+            "Example Show"
+          ],
+          "resolution": "1080",
+          "exclusions": []
+        }
+      ],
+      "expect": {
+        "equals": {
+          "offers": [
+            {
+              "title": "[Example] Show (01-12) (1080p)",
+              "url": "magnet:?xt=urn:btih:AEBAGBAFAYDQQCIKBMGA2DQPCAIREEYU",
+              "infoHash": "0102030405060708090a0b0c0d0e0f1011121314",
+              "fileIdx": null,
+              "sources": [],
+              "webSeeds": [],
+              "torrentUrl": null,
+              "seeders": 50,
+              "leechers": 5,
+              "downloads": 400,
+              "size": 16000000000,
+              "date": "2026-12-01T00:00:00.000Z",
+              "accuracy": "medium",
+              "batch": true,
+              "best": false,
+              "sourceId": "seanime.example-torrents"
+            }
+          ],
+          "skipped": []
+        }
+      }
+    },
+    {
+      "name": "torrent test",
+      "context": "media",
+      "runtime": "torrent",
+      "source": "torrent",
+      "call": "test",
+      "args": [],
+      "expect": {
+        "equals": true
+      }
+    }
+  ]
+}

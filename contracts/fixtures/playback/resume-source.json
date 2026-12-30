@@ -1,0 +1,36 @@
+{
+  "_comment": "Which source a Continue (a Continue watching card, Recents, Continue on, a title page's Play) plays from. Inputs: origin (the name of the title's own source: an extension, a media server, Stremio, or a metadata provider when the title was added from Discover, an import or a tracker), played (the source the title last played from: the player's stream memory or watch history label), picked (the add-on picked for it in Where to watch). A name's provider is the part before the first \" · \", trimmed; it is metadata-only when, lowercased with everything but a-z and 0-9 removed, it is one of metadataProviders. Metadata providers give titles, art and episode lists, never streams. Rule: the first of played, picked that is not blank and not metadata-only is the source -> playFrom. With none: a metadata-only origin -> ask (the source picker for the episode, never an error); any other origin -> playBest (the title's own source, as before).",
+  "metadataProviders": ["anilist", "myanimelist", "mal", "tmdb", "themoviedb", "trakt", "simkl", "kitsu", "cinemeta"],
+  "isMetadataOnly": [
+    { "name": "AniList", "metadataOnly": true },
+    { "name": " anilist ", "metadataOnly": true },
+    { "name": "AniList · 1080p", "metadataOnly": true },
+    { "name": "MyAnimeList", "metadataOnly": true },
+    { "name": "MAL", "metadataOnly": true },
+    { "name": "TMDB", "metadataOnly": true },
+    { "name": "The Movie DB", "metadataOnly": true },
+    { "name": "Trakt", "metadataOnly": true },
+    { "name": "Simkl", "metadataOnly": true },
+    { "name": "Kitsu", "metadataOnly": true },
+    { "name": "Cinemeta", "metadataOnly": true },
+    { "name": "Seeder", "metadataOnly": false },
+    { "name": "Seeder · P2P", "metadataOnly": false },
+    { "name": "Anime Example", "metadataOnly": false },
+    { "name": "Kitsunebi", "metadataOnly": false },
+    { "name": "", "metadataOnly": false }
+  ],
+  "decide": [
+    { "name": "played source wins", "origin": "Example Source", "played": "Seeder", "picked": "Other", "action": "playFrom", "source": "Seeder" },
+    { "name": "played label with a server", "origin": "AniList", "played": "Seeder · Server 2", "picked": null, "action": "playFrom", "source": "Seeder · Server 2" },
+    { "name": "picked add-on when nothing played", "origin": "AniList", "played": null, "picked": "Example Add-on", "action": "playFrom", "source": "Example Add-on" },
+    { "name": "blank played falls through", "origin": "AniList", "played": "  ", "picked": "Example Add-on", "action": "playFrom", "source": "Example Add-on" },
+    { "name": "metadata provider remembered is skipped", "origin": "Example Source", "played": "AniList", "picked": "Example Add-on", "action": "playFrom", "source": "Example Add-on" },
+    { "name": "AniList title never played: picker, not an error", "origin": "AniList", "played": null, "picked": null, "action": "ask" },
+    { "name": "AniList title with only metadata remembered", "origin": "AniList", "played": "AniList", "picked": "TMDB", "action": "ask" },
+    { "name": "TMDB origin never played", "origin": "TMDB", "played": null, "picked": null, "action": "ask" },
+    { "name": "Trakt origin never played", "origin": "Trakt", "played": "", "picked": null, "action": "ask" },
+    { "name": "extension title never played: its own source", "origin": "Example Source", "played": null, "picked": null, "action": "playBest" },
+    { "name": "extension title, metadata remembered: its own source", "origin": "Example Source", "played": "MyAnimeList", "picked": null, "action": "playBest" },
+    { "name": "Stremio library title never played", "origin": "Stremio", "played": null, "picked": null, "action": "playBest" }
+  ]
+}

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Static shortcuts with the native Android app's ids, so pinned shortcuts keep working after the in-place update.
+     The quick_actions plugin reads the extra and hands the type to QuickActionsController. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/sc_play_48dp"
+        android:shortcutDisabledMessage="@string/shortcut_not_available"
+        android:shortcutId="continue_reading"
+        android:shortcutLongLabel="@string/shortcut_continue_reading"
+        android:shortcutShortLabel="@string/shortcut_continue_reading">
+        <intent
+            android:action="app.yorin.CONTINUE_READING"
+            android:targetClass="app.yorin.flutter.MainActivity"
+            android:targetPackage="app.yorin.friends">
+            <extra android:name="some unique action key" android:value="quick-action.continue" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/sc_today_48dp"
+        android:shortcutDisabledMessage="@string/shortcut_not_available"
+        android:shortcutId="today"
+        android:shortcutLongLabel="@string/shortcut_today"
+        android:shortcutShortLabel="@string/shortcut_today">
+        <intent
+            android:action="app.yorin.TODAY"
+            android:targetClass="app.yorin.flutter.MainActivity"
+            android:targetPackage="app.yorin.friends">
+            <extra android:name="some unique action key" android:value="quick-action.today" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/sc_cards_48dp"
+        android:shortcutDisabledMessage="@string/shortcut_not_available"
+        android:shortcutId="shiori_cards"
+        android:shortcutLongLabel="@string/shortcut_cards"
+        android:shortcutShortLabel="@string/shortcut_cards">
+        <intent
+            android:action="app.yorin.CARDS"
+            android:targetClass="app.yorin.flutter.MainActivity"
+            android:targetPackage="app.yorin.friends">
+            <extra android:name="some unique action key" android:value="quick-action.cards" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/sc_collections_bookmark_48dp"
+        android:shortcutDisabledMessage="@string/shortcut_not_available"
+        android:shortcutId="show_library"
+        android:shortcutLongLabel="@string/shortcut_library"
+        android:shortcutShortLabel="@string/shortcut_library">
+        <intent
+            android:action="eu.kanade.tachiyomi.SHOW_LIBRARY"
+            android:targetClass="app.yorin.flutter.MainActivity"
+            android:targetPackage="app.yorin.friends">
+            <extra android:name="some unique action key" android:value="quick-action.library" />
+        </intent>
+    </shortcut>
+</shortcuts>

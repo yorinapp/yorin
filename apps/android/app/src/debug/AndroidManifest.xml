@@ -21,6 +21,10 @@
             android:name="mihon.feature.translation.TranslationDebugActivity"
             android:exported="true"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <!-- Debug only: the Suggestions section on made-up data -->
+        <activity
+            android:name="mihon.feature.suggestions.SuggestionsPreviewActivity"
+            android:exported="true" />
         <activity
             android:name="mihon.feature.translation.BookDebugActivity"
             android:exported="true"

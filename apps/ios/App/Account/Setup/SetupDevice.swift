@@ -237,8 +237,13 @@ final class AppSetupDevice: SetupSyncDevice {
     /// Written only for what the user chose: a new device's default languages must not overwrite the account's.
     private func collectChoices(_ app: AppModel, _ preferences: AppPreferences, _ gather: inout Gather) async {
         let defaults = UserDefaults.standard
-        if defaults.object(forKey: AppPreferences.Keys.enabledLanguages) != nil {
-            gather.add(.langs, ["codes": .array(preferences.enabledLanguages.sorted().map(CloudJSON.string))])
+        let choseEvery = defaults.object(forKey: AppPreferences.Keys.showEveryLanguage) != nil
+        if choseEvery || defaults.object(forKey: AppPreferences.Keys.enabledLanguages) != nil {
+            var data: [String: CloudJSON] = ["codes": .array(preferences.languageOrder.map(CloudJSON.string))]
+            if choseEvery {
+                data["show_every"] = .bool(preferences.showEveryLanguage)
+            }
+            gather.add(.langs, data)
         }
         let installed = await installedSourceKinds()
         let known = await app.setup.mirror.entries.keys.compactMap { key -> String? in

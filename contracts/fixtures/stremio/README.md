@@ -5,9 +5,9 @@ Rules: `docs/streaming-reliability.md`. Every add-on name, title and URL here is
 | File | What | Readers |
 | --- | --- | --- |
 | `cinemeta_*.json`, `opensubtitles_*.json` | Recorded catalog, meta, manifest and subtitles answers | each platform's Stremio parser tests |
-| `routes.json` | Resource URLs keep the manifest's query; `base` per manifest URL | `StremioRoutes` (iOS, Android), `routes.rs` |
+| `routes.json` | Resource URLs keep the manifest's query; `base` per manifest URL | `StremioRoutes` (iOS, Android, Flutter), `routes.rs` |
 | `manifest-answers.json` | `answers(resource, type, id)` over every matching resources entry | `StremioManifest` / `manifest.rs` |
-| `stream-facts.json` | Facts read from a stream's text | `StreamFacts` (iOS, Android), `yorin_media_core::stream_facts` |
+| `stream-facts.json` | Facts read from a stream's text | `StreamFacts` (iOS, Android), `StremioStreamFacts` (Flutter), `yorin_media_core::stream_facts` |
 | `stream-fields.json` | `proxyHeaders.response`, embedded subtitle `label` and language keys | the stream parsers |
 
 ## Stream facts, exactly

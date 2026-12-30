@@ -1,11 +1,11 @@
 #if DEBUG
     import ExtensionRuntime
     import Foundation
-    import NovelRuntime
+    import SourceRuntime
 
     /// For the simulator and screenshots (debug builds only, no network): `-uitest-sources <scene>` fills the Sources
     /// page with the approved boards' sample data. Scenes: `home` (the page), `add` (the Add sheet with a repo),
-    /// `big` (a 412-source repo), `detail` (a source's sheet) and `empty` (first run); `-uitest-sources-tab
+    /// `detail` (a source's sheet) and `empty` (first run); `-uitest-sources-tab
     /// <all|manga|anime|moviesTV|novels|books>` picks the kind chip. Open the page with `-uitest-novels
     /// -uitest-novels-route extensions`.
     enum SourcesDebugSample {
@@ -196,68 +196,45 @@
             ]
         }
 
-        /// The Add sheet's repo: 142 sources in English and Japanese, more in other languages.
+        /// The Add sheet's repo, as the boards: a Mihon repository with sources in one and in many languages.
         static var addItems: [AvailableItem] {
-            let repo = "https://example.org/manga/index.min.json"
-            let names = [
-                ("Moonlit Manga", "en"), ("Kumo Reader", "ja"), ("Paper Lantern", "en"), ("Tidewater Comics", "en"),
-                ("Yoru Scans", "ja"), ("Blue Hour", "en"),
-            ]
-            var items = names.enumerated().map { index, pair in
-                var item = entry(pair.0, lang: pair.1, repository: repo, index: index)
-                item.popular = index < 3
+            let repo = "https://example.org/repo/index.min.json"
+            func item(_ name: String, _ languages: [String], _ version: String, nsfw: Bool = false) -> AvailableItem {
+                let slug = name.lowercased().filter(\.isLetter)
+                // `LocalAvailableExtension` is only ever decoded, so the sample is too.
+                let object: [String: Any] = [
+                    "name": name, "pkg": "example.\(slug)", "apkUrl": "\(slug).apk", "libVersion": 1.4,
+                    "versionCode": 1, "versionName": version, "lang": languages.count == 1 ? languages[0] : "all",
+                    "contentWarning": nsfw ? "NSFW" : "SAFE",
+                    "sources": languages.enumerated().map {
+                        ["id": "\(slug)\($0.offset)", "name": name, "lang": $0.element]
+                    },
+                ]
+                // swiftlint:disable:next force_try
+                let ext = try! JSONDecoder().decode(
+                    LocalAvailableExtension.self, from: JSONSerialization.data(withJSONObject: object)
+                )
+                var item = AvailableItem(ext, repository: repo, installed: false, hasUpdate: false)
+                item.popular = name == "Moonlit Scans" || name == "Paper Lantern"
                 return item
             }
-            for index in 0 ..< 12 {
-                items.append(entry(
-                    "Sample \(index + 1)",
-                    lang: index % 2 == 0 ? "en" : "ja",
-                    repository: repo,
-                    index: 20 + index
-                ))
-            }
+            var items = [
+                item(
+                    "Moonlit Scans", ["en", "ja", "es", "fr", "id", "de", "it", "ko", "pt", "ru", "th", "vi"],
+                    "1.4.12"
+                ),
+                item("Paper Lantern", ["en"], "2.0.3"),
+                item("Kumo Reader", ["ja"], "1.1.0"),
+                item("Tidewater Comics", ["en", "ja"], "1.0.8"),
+                item("Blue Hour", ["en", "es", "fr", "de", "it", "ko", "pt", "zh"], "1.3.1", nsfw: true),
+                item("Yoru Library", ["ja"], "0.9.2"),
+                item("Lotus Tales", ["en"], "1.2.0"),
+                item("Quiet Pages", ["en"], "1.0.1"),
+                item("Harbor Ink", ["en"], "1.0.0"),
+            ]
             for (index, lang) in ["de", "fr", "es", "it", "ko", "pt", "ru", "tr", "id", "vi", "th", "pl", "ar", "zh"]
                 .enumerated() {
-                items.append(entry("World \(lang.uppercased())", lang: lang, repository: repo, index: 40 + index))
-            }
-            return items
-        }
-
-        @MainActor static var bigState: SourcePickState {
-            let state = SourcePickState()
-            state.ticked = Set(bigItems.filter(\.popular).map(\.id))
-            return state
-        }
-
-        /// The big repo of the board: 412 novel plugins.
-        static var bigItems: [AvailableItem] {
-            let repo = URL(string: "https://example.org/novels/plugins.json") ?? URL(fileURLWithPath: "/")
-            let names = ["Lantern Novels", "Quiet Pages", "Dawn Library", "Fable Archive", "Ink Harbor"]
-            let langs = [
-                ("en", 134),
-                ("ja", 61),
-                ("zh", 58),
-                ("es", 40),
-                ("de", 30),
-                ("fr", 28),
-                ("ko", 24),
-                ("pt", 20),
-                ("ru", 17),
-            ]
-            var items: [AvailableItem] = []
-            var number = 0
-            for (lang, count) in langs {
-                for index in 0 ..< count {
-                    let name = index < names.count && lang == "en" ? names[index] : "Plugin \(number + 1)"
-                    let entry = NovelRepoEntry(
-                        repository: repo, pluginID: "p\(number)", name: name, site: "", lang: lang, version: "1.0",
-                        scriptURL: repo, iconURL: nil
-                    )
-                    var item = AvailableItem(entry, installed: lang == "en" && index > 130, hasUpdate: false)
-                    item.popular = lang == "en" && index < 3
-                    items.append(item)
-                    number += 1
-                }
+                items.append(item("World Shelf \(index + 1)", [lang], "1.0"))
             }
             return items
         }

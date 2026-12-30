@@ -13,6 +13,15 @@ public struct JSSource: ConfigurableSource {
     public let preferenceDefinitions: [SourcePreference]
     /// The script unscrambles this source's images.
     let hasImageTransform: Bool
+    /// The shim format this source runs through, or nil for a Yorin JS extension.
+    public let shim: ShimFormat?
+    /// The source offers a settings form (`getSettingsForm`).
+    public let hasSettingsForm: Bool
+    /// A Cloudflare error can be passed in a WebView step (`getCloudflareRequest`).
+    public let hasCloudflareStep: Bool
+    /// The version the source's own repository gave it.
+    public let sourceVersion: String?
+    public let isNSFW: Bool
     /// Package of the extension this source comes from.
     public let pkg: String
     /// The extension's icon: the copy saved on install, else the repository's, else nil.
@@ -20,6 +29,8 @@ public struct JSSource: ConfigurableSource {
 
     let context: ExtensionContext
     let index: Int
+    /// Title pages the source reported while this app ran (`web_url`), by the title's url.
+    private let webLinks = WebLinks()
 
     init(context: ExtensionContext, source: ExtensionContext.LoadedSource, pkg: String, iconURL: URL? = nil) {
         self.context = context
@@ -31,6 +42,11 @@ public struct JSSource: ConfigurableSource {
         supportsLatest = source.info.supportsLatest
         preferenceDefinitions = source.info.preferences.compactMap(\.model)
         hasImageTransform = source.info.hasImageTransform ?? false
+        shim = source.info.shim.flatMap(ShimFormat.init(rawValue:))
+        hasSettingsForm = source.info.settingsForm ?? false
+        hasCloudflareStep = source.info.cloudflare ?? false
+        sourceVersion = source.info.version
+        isNSFW = source.info.nsfw ?? false
         self.pkg = pkg
         self.iconURL = iconURL
     }
@@ -51,20 +67,93 @@ public struct JSSource: ConfigurableSource {
         context.environment.preferences(for: id)
     }
 
+    public func webURL(forMangaURL url: String) -> String? {
+        webLinks.get(url)
+    }
+
+    // MARK: Shim settings and Cloudflare
+
+    /// The settings form (`getSettingsForm`); empty when the source has none.
+    public func settingsForm() async throws -> ShimForm {
+        guard hasSettingsForm else { return .empty }
+        return try await context.invoke("getSettingsForm", source: index, arguments: [], as: ShimForm.self)
+    }
+
+    /// Changes one row and returns the refreshed form (values can change other rows).
+    public func setSetting(key: String, value: ShimValue) async throws -> ShimForm {
+        try await context.invoke(
+            "setSetting", source: index, arguments: [key, value], as: ShimForm.self
+        )
+    }
+
+    /// The page to open in the visible WebView after a Cloudflare error, or nil.
+    public func cloudflareRequest() async throws -> ShimCloudflareRequest? {
+        guard hasCloudflareStep else { return nil }
+        return try await context.invoke(
+            "getCloudflareRequest", source: index, arguments: [], as: ShimCloudflareRequest?.self
+        )
+    }
+
+    /// Gives the source the cookies the WebView ended with.
+    public func saveCloudflareCookies(_ cookies: [ShimCookie]) async throws {
+        guard hasCloudflareStep else { return }
+        _ = try await context.invoke(
+            "saveCloudflareCookies", source: index, arguments: [cookies], as: ShimValue.self
+        )
+    }
+
+    // MARK: Calling the script
+
+    /// `context.invoke`, with the Cloudflare step of a shim source: a call that failed with a Cloudflare error asks the
+    /// source for the page to pass (`getCloudflareRequest`) and fails as a browser check at that address, which the app
+    /// shows as its usual "Open in WebView" step. When the page is passed, the next call first hands the WebView's
+    /// cookies to the source (`saveCloudflareCookies`).
+    private func call<Result: Decodable>(
+        _ method: String,
+        source index: Int,
+        arguments: [any Encodable],
+        as type: Result.Type
+    ) async throws -> Result {
+        await deliverCloudflareCookies()
+        do {
+            return try await context.invoke(method, source: index, arguments: arguments, as: type)
+        } catch let ExtensionError.script(message) where hasCloudflareStep && Self.isCloudflare(message) {
+            if let request = try? await cloudflareRequest(), let url = URL(string: request.url) {
+                context.setPendingCloudflare(url, source: index)
+                throw HTTPError.challenge(url: url)
+            }
+            throw ExtensionError.script(message)
+        }
+    }
+
+    private static func isCloudflare(_ message: String) -> Bool {
+        let lower = message.lowercased()
+        return lower.contains("cloudflare") || lower.contains("just a moment") || lower.contains("cf-chl")
+    }
+
+    private func deliverCloudflareCookies() async {
+        guard hasCloudflareStep, let url = context.takePendingCloudflare(source: index) else { return }
+        let cookies = context.environment.cookieStorage.cookies(for: url) ?? []
+        guard !cookies.isEmpty else { return }
+        try? await saveCloudflareCookies(cookies.map {
+            ShimCookie(name: $0.name, value: $0.value, domain: $0.domain, path: $0.path)
+        })
+    }
+
     // MARK: Source
 
     public func popular(page: Int) async throws -> MangaPage {
-        try await context.invoke("getPopularManga", source: index, arguments: [page], as: JSMangasPage.self).model
+        try await call("getPopularManga", source: index, arguments: [page], as: JSMangasPage.self).model
     }
 
     public func latest(page: Int) async throws -> MangaPage {
         guard supportsLatest else { throw SourceError.unsupported("Latest updates") }
-        return try await context.invoke("getLatestUpdates", source: index, arguments: [page], as: JSMangasPage.self)
+        return try await call("getLatestUpdates", source: index, arguments: [page], as: JSMangasPage.self)
             .model
     }
 
     public func search(page: Int, query: String, filters: [Filter]) async throws -> MangaPage {
-        try await context.invoke(
+        try await call(
             "getSearchManga",
             source: index,
             arguments: [page, query, filters.map(JSFilter.init)],
@@ -80,7 +169,7 @@ public struct JSSource: ConfigurableSource {
 
     /// The source's filters in their default state.
     public func loadFilterList() async throws -> [Filter] {
-        try await context.invoke("getFilterList", source: index, arguments: [], as: [JSFilter].self).compactMap(\.model)
+        try await call("getFilterList", source: index, arguments: [], as: [JSFilter].self).compactMap(\.model)
     }
 
     public func mangaUpdate(
@@ -89,22 +178,25 @@ public struct JSSource: ConfigurableSource {
         fetchDetails: Bool,
         fetchChapters: Bool
     ) async throws -> MangaUpdate {
-        let update = try await context.invoke(
+        let update = try await call(
             "getMangaUpdate",
             source: index,
             arguments: [JSManga(manga), chapters.map(JSChapter.init), fetchDetails, fetchChapters],
             as: JSMangaUpdate.self
         )
+        if let link = update.manga.webURL {
+            webLinks.set(link, for: manga.url)
+        }
         return MangaUpdate(manga: update.manga.model, chapters: update.chapters.map(\.model))
     }
 
     public func pages(_ chapter: SChapter) async throws -> [Page] {
-        try await context.invoke("getPageList", source: index, arguments: [JSChapter(chapter)], as: [JSPage].self)
+        try await call("getPageList", source: index, arguments: [JSChapter(chapter)], as: [JSPage].self)
             .map(\.model)
     }
 
     public func imageURL(_ page: Page) async throws -> String {
-        try await context.invoke("getImageUrl", source: index, arguments: [JSPage(page)], as: String.self)
+        try await call("getImageUrl", source: index, arguments: [JSPage(page)], as: String.self)
     }
 
     public func imageRequest(_ page: Page) async throws -> URLRequest {
@@ -112,13 +204,13 @@ public struct JSSource: ConfigurableSource {
         if page.imageURL == nil {
             page.imageURL = try await imageURL(page)
         }
-        let spec = try await context.invoke(
+        let spec = try await call(
             "getImageRequest",
             source: index,
             arguments: [JSPage(page)],
             as: JSImageRequest.self
         )
-        guard let url = URL(string: spec.url) else { throw SourceError.invalidURL(spec.url) }
+        guard let url = URL.fromSource(spec.url) else { throw SourceError.invalidURL(spec.url) }
         var request = URLRequest(url: url)
         for (name, value) in spec.headers {
             request.setValue(value, forHTTPHeaderField: name)
@@ -141,7 +233,7 @@ public struct JSSource: ConfigurableSource {
     /// image's size, and the app draws them. Images it leaves alone come back unchanged.
     public func transformImage(_ data: Data, page: Page) async throws -> Data {
         guard hasImageTransform, let size = ImageTools.size(of: data) else { return data }
-        let transform = try await context.invoke(
+        let transform = try await call(
             "getImageTransform",
             source: index,
             arguments: [JSPage(page), size.width, size.height],
@@ -155,5 +247,22 @@ public struct JSSource: ConfigurableSource {
 extension JSSource: InstalledSource {
     public var runtimeName: String {
         "JavaScript"
+    }
+}
+
+private final class WebLinks: @unchecked Sendable {
+    private let lock = NSLock()
+    private var links: [String: String] = [:]
+
+    func set(_ link: String, for url: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        links[url] = link
+    }
+
+    func get(_ url: String) -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return links[url]
     }
 }

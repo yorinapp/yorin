@@ -28,6 +28,13 @@ const INDEX_FAILED_TTL: Duration = Duration::from_secs(300);
 pub struct RepoRecord {
     pub url: String,
     pub name: String,
+    /// `lnreader` (a `plugins.json`) or `ireader` (an IReader index); backups write an `ireader` one in `mangaRepos`.
+    #[serde(default = "lnreader_kind")]
+    pub kind: String,
+}
+
+fn lnreader_kind() -> String {
+    "lnreader".to_string()
 }
 
 /// Where the repo list is kept (the app's database).
@@ -178,6 +185,7 @@ impl Manager {
                 self.store.save_repo(&RepoRecord {
                     url: url.to_string(),
                     name: String::new(),
+                    kind: self.kind_of(url),
                 });
                 return Err(e);
             }
@@ -186,8 +194,34 @@ impl Manager {
         self.store.save_repo(&RepoRecord {
             url: url.to_string(),
             name: index.name.clone(),
+            kind: if index.ireader {
+                "ireader".to_string()
+            } else {
+                lnreader_kind()
+            },
         });
         Ok(index)
+    }
+
+    /// What a repository offers, without saving it: its name and the plugins merged with what is installed.
+    pub async fn preview_repository(&self, url: &str) -> Result<(String, Catalog), NovelError> {
+        let index = self.fetch_index(url, true).await?;
+        let name = index.name.clone();
+        let record = RepoRecord {
+            url: url.to_string(),
+            name: name.clone(),
+            kind: lnreader_kind(),
+        };
+        Ok((name, self.assemble(&[record], vec![Some(Ok(index))])))
+    }
+
+    /// The kind saved for `url`, or `lnreader` for a new one.
+    fn kind_of(&self, url: &str) -> String {
+        self.store
+            .repos()
+            .into_iter()
+            .find(|r| r.url == url)
+            .map_or_else(lnreader_kind, |r| r.kind)
     }
 
     /// Forgets the repo; its installed plugins stay.
@@ -203,7 +237,18 @@ impl Manager {
             url.to_string()
         };
         let data = self.download(&target, url).await?;
-        repo::parse(&data, url)
+        let index = repo::parse(&data, url)?;
+        // An IReader index restored with the LNReader repos (an older backup's field 6) is kept as one from now on, so
+        // the next backup writes it in `mangaRepos` (`contracts/fixtures/backup/repo_layout_cases.json`).
+        if index.ireader {
+            if let Some(mut saved) = self.store.repos().into_iter().find(|r| r.url == url) {
+                if saved.kind != "ireader" {
+                    saved.kind = "ireader".to_string();
+                    self.store.save_repo(&saved);
+                }
+            }
+        }
+        Ok(index)
     }
 
     async fn listed_index(&self, url: &str, reload: bool) -> Result<RepoIndex, IndexFailure> {
@@ -283,11 +328,13 @@ impl Manager {
         request.timeout = Some(Duration::from_secs(30));
         let response = self.env.transport.send(request).await.map_err(|e| match e {
             // A browser check at the address: the app offers its window, then asks again.
-            yorin_net::NetError::Challenge { url, .. } => NovelError::Call {
-                kind: ErrorKind::Challenge,
-                message: format!("Blocked by a browser check at {url}"),
-                url: Some(url),
-            },
+            yorin_net::NetError::Challenge { url, .. } | yorin_net::NetError::ChallengeDismissed { url, .. } => {
+                NovelError::Call {
+                    kind: ErrorKind::Challenge,
+                    message: format!("Blocked by a browser check at {url}"),
+                    url: Some(url),
+                }
+            }
             e => NovelError::Repository(format!("{shown}: {e}")),
         })?;
         if !(200..300).contains(&response.status) {
@@ -394,6 +441,21 @@ impl Manager {
         let data = self
             .download(&cache_busting(&entry.url, &entry.version), &entry.url)
             .await?;
+        if let Some(entry_json) = &entry.ireader_entry {
+            // An IReader JS source: the list's shared runtime comes with it, and one script is stored.
+            let runtime = match &entry.runtime_url {
+                Some(url) => {
+                    String::from_utf8_lossy(&self.download(&cache_busting(url, &entry.version), url).await?).to_string()
+                }
+                None => String::new(),
+            };
+            let bundle = crate::ireader::IReaderBundle {
+                entry_json: entry_json.clone(),
+                runtime,
+                code: String::from_utf8_lossy(&data).to_string(),
+            };
+            return self.install_script(bundle.script().as_bytes(), entry);
+        }
         self.install_script(&data, entry)
     }
 

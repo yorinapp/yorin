@@ -59,6 +59,12 @@ internal data class JsSourceInfo(
     val client: JsClientConfig = JsClientConfig(),
     val preferences: List<JsonObject> = emptyList(),
     val hasImageTransform: Boolean? = null,
+    /** Shim sources (`describe()`): the format, its form and Cloudflare support (`contracts/source-shims/README.md`). */
+    val shim: String? = null,
+    val settingsForm: Boolean? = null,
+    val cloudflare: Boolean? = null,
+    val nsfw: Boolean? = null,
+    val version: String? = null,
 )
 
 @Serializable
@@ -84,6 +90,8 @@ internal data class JsManga(
     @SerialName("thumbnail_url") val thumbnailUrl: String? = null,
     @SerialName("update_strategy") val updateStrategy: Int = 0,
     val initialized: Boolean = false,
+    /** The title's own page on the site (a shim's `web_url`), when the source says one. */
+    @SerialName("web_url") val webUrl: String? = null,
 ) {
     fun toSManga(): SManga = SManga.create().also {
         it.url = url
@@ -190,6 +198,8 @@ data class JsWebViewRequest(
     val timeoutMs: Long = 30_000,
     val loadImages: Boolean? = null,
     val visible: Boolean? = null,
+    /** HTML to load at [url] instead of fetching it (Paperback's `executeInWebView`). */
+    val html: String? = null,
 )
 
 @Serializable

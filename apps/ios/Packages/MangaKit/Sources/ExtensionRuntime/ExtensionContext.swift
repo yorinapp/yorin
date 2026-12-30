@@ -32,6 +32,10 @@ public final class ExtensionContext: @unchecked Sendable {
     private let queue: DispatchQueue
     private let context: JSContext
     private var pendingException: String?
+    private var timers: [Int: DispatchWorkItem] = [:]
+    /// Pages a shim source asked the WebView to pass, by source index, until the next call hands its cookies back.
+    private let pendingCloudflare = PendingCloudflare()
+    private var nextTimer = 1
     private(set) var sources: [LoadedSource] = []
     private let logger: Logger
     /// Messages of Cloudflare challenges handed to the script, so an error the script rethrows
@@ -54,7 +58,11 @@ public final class ExtensionContext: @unchecked Sendable {
                 self?.pendingException = Self.describe(exception)
             }
             installHostAPI()
-            try evaluate(script, file: "\(name).js")
+            if let bundle = ShimBundle(script: script) {
+                try evaluateShim(bundle)
+            } else {
+                try evaluate(script, file: "\(name).js")
+            }
             try loadSources()
         }
     }
@@ -113,6 +121,13 @@ public final class ExtensionContext: @unchecked Sendable {
         }
     }
 
+    /// `describe(index)` as the script wrote it (JSON text), for tests and diagnostics.
+    func rawDescription(source index: Int) async -> String {
+        await onQueue { [self] in
+            extensionObject?.invokeMethod("describe", withArguments: [index])?.toString() ?? ""
+        }
+    }
+
     /// Index of the rate-limit rule the script applies to `url`, or `nil`.
     func rateLimitRule(source index: Int, url: URL) async -> Int? {
         await onQueue { [self] in
@@ -149,6 +164,19 @@ public final class ExtensionContext: @unchecked Sendable {
         if let message = pendingException {
             throw ExtensionError.load(message)
         }
+    }
+
+    /// Runs the shim's preamble and its `load(entry, code)`, which registers `__extension.default`.
+    private func evaluateShim(_ bundle: ShimBundle) throws {
+        for (file, text) in try bundle.preamble() {
+            try evaluate(text, file: file)
+        }
+        context.setObject(bundle.entryJSON, forKeyedSubscript: "__shimEntry" as NSString)
+        context.setObject(bundle.code, forKeyedSubscript: "__shimCode" as NSString)
+        try evaluate(
+            "\(bundle.format.loader).load(__shimEntry, __shimCode); delete globalThis.__shimEntry; delete globalThis.__shimCode;",
+            file: "shim-load.js"
+        )
     }
 
     private func loadSources() throws {
@@ -234,7 +262,42 @@ public final class ExtensionContext: @unchecked Sendable {
         let webview: @convention(block) (String, JSValue) -> Void = { [weak self] payload, callback in
             self?.performWebView(payload: payload, callback: callback)
         }
-        return ["http": http, "parseHtml": parseHtml, "prefGet": prefGet, "prefSet": prefSet, "webview": webview]
+        // Timers for the shims (`setTimeout` in the format's code); one-shot, fired on the extension's queue.
+        let setTimer: @convention(block) (Double, JSValue) -> Int = { [weak self] ms, function in
+            self?.addTimer(ms: ms, function: function) ?? 0
+        }
+        let clearTimer: @convention(block) (JSValue) -> Void = { [weak self] id in
+            self?.removeTimer(id.isNumber ? Int(id.toInt32()) : 0)
+        }
+        return [
+            "http": http, "parseHtml": parseHtml, "prefGet": prefGet, "prefSet": prefSet, "webview": webview,
+            "setTimer": setTimer, "clearTimer": clearTimer,
+        ]
+    }
+
+    func setPendingCloudflare(_ url: URL, source index: Int) {
+        pendingCloudflare.set(url, for: index)
+    }
+
+    func takePendingCloudflare(source index: Int) -> URL? {
+        pendingCloudflare.take(index)
+    }
+
+    private func addTimer(ms: Double, function: JSValue) -> Int {
+        let id = nextTimer
+        nextTimer += 1
+        let box = UncheckedBox(function)
+        let item = DispatchWorkItem { [weak self] in
+            guard let self, timers.removeValue(forKey: id) != nil else { return }
+            box.value.call(withArguments: [])
+        }
+        timers[id] = item
+        queue.asyncAfter(deadline: .now() + .microseconds(Int((ms.isFinite ? max(0, ms) : 0) * 1000)), execute: item)
+        return id
+    }
+
+    private func removeTimer(_ id: Int) {
+        timers.removeValue(forKey: id)?.cancel()
     }
 
     /// Bindings with no source state: isolated evaluation, hashing, Base64 and logging.
@@ -277,6 +340,9 @@ public final class ExtensionContext: @unchecked Sendable {
 
     private func preferenceJSON(source index: Int, key: String) -> String? {
         guard sources.indices.contains(index) else { return nil }
+        if ShimSecretKeys.isSecure(key) {
+            return environment.secrets.value(source: sources[index].id, key: key)
+        }
         let storageKey = sources[index].preferences.storageKey(key)
         guard let value = environment.defaults.object(forKey: storageKey),
               JSONSerialization.isValidJSONObject([value]),
@@ -287,6 +353,10 @@ public final class ExtensionContext: @unchecked Sendable {
 
     private func setPreference(source index: Int, key: String, json: String) {
         guard sources.indices.contains(index) else { return }
+        if ShimSecretKeys.isSecure(key) {
+            environment.secrets.setValue(json == "null" ? nil : json, source: sources[index].id, key: key)
+            return
+        }
         let preferences = sources[index].preferences
         let value = try? JSONSerialization.jsonObject(with: Data(json.utf8), options: .fragmentsAllowed)
         switch value {
@@ -321,7 +391,7 @@ public final class ExtensionContext: @unchecked Sendable {
     /// The message handed to the script for `error`, remembered when it is a Cloudflare check.
     private func recordingChallenge(_ error: Error) -> String {
         let message = Self.message(for: error)
-        if case let HTTPError.challenge(url) = error {
+        if let url = (error as? HTTPError)?.challengeURL {
             challenges.record(message, url: url)
         }
         return message
@@ -380,7 +450,7 @@ public final class ExtensionContext: @unchecked Sendable {
     }
 
     private func send(_ payload: HTTPPayload, with source: LoadedSource) async throws -> HTTPResult {
-        guard let url = URL(string: payload.url), url.scheme != nil else { throw HTTPError.invalidURL(payload.url) }
+        guard let url = URL.fromSource(payload.url), url.scheme != nil else { throw HTTPError.invalidURL(payload.url) }
         var request = URLRequest(url: url)
         request.httpMethod = payload.method
         for (name, value) in payload.headers {
@@ -525,5 +595,18 @@ private struct AnyEncodable: Encodable {
 
     func encode(to encoder: Encoder) throws {
         try value.encode(to: encoder)
+    }
+}
+
+private final class PendingCloudflare: @unchecked Sendable {
+    private let lock = NSLock()
+    private var urls: [Int: URL] = [:]
+
+    func set(_ url: URL, for index: Int) {
+        lock.withLock { urls[index] = url }
+    }
+
+    func take(_ index: Int) -> URL? {
+        lock.withLock { urls.removeValue(forKey: index) }
     }
 }

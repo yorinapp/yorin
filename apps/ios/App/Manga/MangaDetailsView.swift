@@ -9,7 +9,7 @@ import YorinAccount
 struct MangaDetailsView: View {
     let mangaID: Int64
 
-    @Environment(AppModel.self) private var app
+    @Environment(AppModel.self) var app
     @Environment(AppPreferences.self) private var preferences
     @Environment(\.palette) private var palette
     @Environment(\.navigate) private var navigate
@@ -26,7 +26,6 @@ struct MangaDetailsView: View {
     @State private var socialSheet: SocialSheet? // Friends builds: suggest to a friend
     @State private var recommending: RecommendTarget? // Yorin account: recommend to a friend
     @State private var duplicates = DuplicateCheck()
-    @State var recommendations = RecommendationsModel()
     /// The manga as the source has it while the edit sheet is open.
     @State private var editing: MangaRecord?
     /// The categories a just-removed manga was in, while the "Removed from library" undo shows.
@@ -34,7 +33,6 @@ struct MangaDetailsView: View {
     /// Where the header row is on screen, for the backdrop behind it.
     @State private var headerTop: CGFloat = 0
     @State private var headerHeight: CGFloat = 470
-    @AppStorage(DetailsExtras.moreLikeThisKey) var showMoreLikeThis = true
     @AppStorage(DetailsExtras.personalKey) var showPersonalRows = false
     @State private var width: CGFloat = 0
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -53,7 +51,7 @@ struct MangaDetailsView: View {
                 ScrollViewReader { proxy in
                     detailsList {
                         headerSection(manga)
-                        moreLikeThisSection(manga)
+                        suggestionsSection(manga)
                         chapterSection(card: card, proxy: proxy)
                         extrasSection(manga)
                     }
@@ -79,7 +77,7 @@ struct MangaDetailsView: View {
                 detailsList {
                     if let manga = model.manga {
                         headerSection(manga)
-                        moreLikeThisSection(manga)
+                        suggestionsSection(manga)
                         chapterSection(card: card, proxy: nil)
                         extrasSection(manga)
                     } else if model.error == nil {
@@ -670,8 +668,11 @@ struct MangaDetailsView: View {
     }
 
     private func webURL(for manga: MangaRecord) -> URL? {
-        guard let base = app.source(id: manga.source)?.baseURL else { return nil }
-        return URL(string: manga.url.hasPrefix("http") ? manga.url : base + manga.url)
+        guard let source = app.source(id: manga.source) else { return nil }
+        if manga.url.hasPrefix("http") { return URL(string: manga.url) }
+        // A shim source reports the title's own page; else the site plus the url, and nothing when no site is known.
+        if let link = source.webURL(forMangaURL: manga.url) { return URL(string: link) }
+        return ReaderModel.webURL(chapterURL: manga.url, baseURL: source.baseURL)
     }
 }
 

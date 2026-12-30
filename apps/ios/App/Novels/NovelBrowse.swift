@@ -136,6 +136,7 @@ struct NovelSourceBrowseView: View {
         }
         .onAppear { BrowseLastUsed.recordNovel(sourceID) }
         .navigationTitle(app.novels.sourceName(id: sourceID))
+        .sourceLanguageTitle(sourceID, kind: .novel)
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $model.query, prompt: "Search")
         .onSubmit(of: .search) {
@@ -407,11 +408,26 @@ struct NovelBrowseView: View {
         @State private var debugBook: CatalogBook?
     #endif
 
-    /// The installed plugins not hidden from Browse, pinned ones first.
-    private var browseSources: [InstalledNovelPlugin] {
-        let shown = app.novels.installed.filter { !preferences.hiddenSources.contains(String($0.id)) }
-        let pinned = shown.filter { preferences.pinnedSources.contains(String($0.id)) }
-        return pinned + shown.filter { !preferences.pinnedSources.contains(String($0.id)) }
+    /// The installed plugins not hidden from Browse in your languages, one per source, pinned ones first.
+    private var browseSources: [(group: SourceGroupRow, plugin: InstalledNovelPlugin)] {
+        let shown = SourceGroupRow.make(
+            sources: app.novels.installed.map {
+                SourceItem(
+                    id: $0.id, name: $0.name, lang: $0.lang, supportsLatest: false,
+                    iconURL: $0.iconURL.flatMap(URL.init(string:))
+                )
+            },
+            origins: SourceGroupRow.origins(app: app),
+            hidden: preferences.hiddenSources,
+            languages: preferences.languageOrder,
+            showEvery: preferences.showEveryLanguage,
+            remembered: SourceLanguageMemory.shared.code
+        )
+        .compactMap { group in
+            app.novels.installed.first { $0.id == group.open.id }.map { (group: group, plugin: $0) }
+        }
+        let pinned = shown.filter { $0.group.isPinned(preferences.pinnedSources) }
+        return pinned + shown.filter { !$0.group.isPinned(preferences.pinnedSources) }
     }
 
     var body: some View {
@@ -433,20 +449,27 @@ struct NovelBrowseView: View {
                 }
             } else {
                 Section("Sources") {
-                    ForEach(browseSources) { plugin in
-                        NovelPluginRow(
-                            name: plugin.name,
-                            detail: "\(SourceSections.languageName(plugin.lang)) · v\(plugin.version)",
-                            iconURL: plugin.iconURL,
-                            bookFiles: app.novels.offersBookFiles(sourceID: plugin.id),
-                            action: nil,
-                            busy: false,
-                            openValue: .novelSource(id: plugin.id),
-                            settings: { settingsFor = plugin.id },
-                            perform: {}
-                        )
-                        .contextMenu { SourceBrowseChoices(keys: [String(plugin.id)]) }
-                        .task { _ = await app.novels.settingDefinitions(sourceID: plugin.id) }
+                    ForEach(browseSources, id: \.group.id) { group, plugin in
+                        HStack(spacing: 8) {
+                            NovelPluginRow(
+                                name: group.name,
+                                detail: "\(group.languageLine) · v\(plugin.version)",
+                                iconURL: plugin.iconURL,
+                                bookFiles: app.novels.offersBookFiles(sourceID: plugin.id),
+                                action: nil,
+                                busy: false,
+                                openValue: .novelSource(id: plugin.id),
+                                settings: { settingsFor = plugin.id },
+                                perform: {}
+                            )
+                            if group.members.count > 1 {
+                                SourceLanguageMenu(row: group, selected: group.open) { member in
+                                    SourceLanguageMemory.shared.remember(group.id, lang: member.lang)
+                                }
+                            }
+                        }
+                        .contextMenu { SourceBrowseChoices(keys: group.keys) }
+                        .task(id: plugin.id) { _ = await app.novels.settingDefinitions(sourceID: plugin.id) }
                     }
                 }
                 .themedRows()

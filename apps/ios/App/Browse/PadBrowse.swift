@@ -8,12 +8,28 @@ struct PadBrowse: View {
     let mode: MediaMode
 
     /// One row of the source list.
-    private struct Row: Identifiable, Hashable {
-        let id: Int64
-        let name: String
+    private struct Row: Identifiable {
+        let group: SourceGroupRow
         let subtitle: String
-        let iconURL: URL?
         let pinned: Bool
+
+        /// The source the row opens.
+        var id: Int64 {
+            group.open.id
+        }
+
+        var name: String {
+            group.name
+        }
+
+        var iconURL: URL? {
+            group.open.iconURL
+        }
+
+        /// Whether `source` is one of its languages.
+        func contains(_ source: Int64?) -> Bool {
+            source.map(group.contains) ?? false
+        }
     }
 
     @Environment(AppModel.self) private var app
@@ -38,7 +54,7 @@ struct PadBrowse: View {
         HStack(spacing: 0) {
             if sourcesOpen {
                 sourceList
-                    .frame(width: 240)
+                    .frame(width: 272)
                     .background(palette.background)
                     .overlay(alignment: .trailing) {
                         Rectangle().fill(.primary.opacity(0.1)).frame(width: 0.5).ignoresSafeArea()
@@ -80,57 +96,54 @@ struct PadBrowse: View {
     // MARK: Sources
 
     private var rows: [Row] {
-        let pinned = preferences.pinnedSources
-        let hidden = preferences.hiddenSources
-        let all: [Row] = switch mode {
+        let installed: [SourceItem] = switch mode {
         case .manga:
-            app.sources.map { installed in
-                let source = SourceItem(installed)
-                return Row(
-                    id: source.id,
-                    name: source.name,
-                    subtitle: [SourceSections.languageName(source.lang), source.runtime]
-                        .compactMap(\.self).joined(separator: " · "),
-                    iconURL: source.iconURL,
-                    pinned: pinned.contains(String(source.id))
-                )
-            }
+            app.sources.map(SourceItem.init)
         case .anime, .moviesTV:
             app.media.sources(for: mode).map { source in
-                Row(
-                    id: source.id,
-                    name: source.name,
-                    subtitle: [
+                SourceItem(
+                    id: source.id, name: source.name, lang: source.lang, supportsLatest: false,
+                    iconURL: source.iconURL,
+                    runtime: [
                         source.isAniyomi ? "Aniyomi" : "Extension",
                         repoNames[source.repository.absoluteString].flatMap { $0.isEmpty ? nil : $0 } ?? source
                             .repository.host,
                     ]
-                    .compactMap(\.self).joined(separator: " · "),
-                    iconURL: source.iconURL,
-                    pinned: pinned.contains(String(source.id))
+                    .compactMap(\.self).joined(separator: " · ")
                 )
             }
         case .novels:
-            app.novels.installed.filter { !hidden.contains(String($0.id)) }.map {
-                Row(
-                    id: $0.id,
-                    name: $0.name,
-                    subtitle: SourceSections.languageName($0.lang),
-                    iconURL: $0.iconURL.flatMap(URL.init(string:)),
-                    pinned: pinned.contains(String($0.id))
+            app.novels.installed.map {
+                SourceItem(
+                    id: $0.id, name: $0.name, lang: $0.lang, supportsLatest: false,
+                    iconURL: $0.iconURL.flatMap(URL.init(string:))
                 )
             }
         }
         let text = query.trimmingCharacters(in: .whitespaces)
-        return all
-            .filter { !hidden.contains(String($0.id)) }
-            .filter { text.isEmpty || $0.name.localizedCaseInsensitiveContains(text) }
-            .sorted { lhs, rhs in
-                if lhs.pinned != rhs.pinned {
-                    return lhs.pinned
-                }
-                return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+        return SourceGroupRow.make(
+            sources: installed,
+            origins: SourceGroupRow.origins(app: app),
+            hidden: preferences.hiddenSources,
+            languages: preferences.languageOrder,
+            showEvery: preferences.showEveryLanguage,
+            always: [app.localSource.id],
+            remembered: SourceLanguageMemory.shared.code
+        )
+        .filter { text.isEmpty || $0.name.localizedCaseInsensitiveContains(text) }
+        .map { group in
+            Row(
+                group: group,
+                subtitle: [group.languageLine, group.open.runtime].compactMap(\.self).joined(separator: " · "),
+                pinned: group.isPinned(preferences.pinnedSources)
+            )
+        }
+        .sorted { lhs, rhs in
+            if lhs.pinned != rhs.pinned {
+                return lhs.pinned
             }
+            return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+        }
     }
 
     /// The source picker while the column is collapsed: Discover and the sources, the one on show ticked.
@@ -149,7 +162,7 @@ struct PadBrowse: View {
                     selected = row.id
                     discoverSelected = false
                 } label: {
-                    if selected == row.id {
+                    if row.contains(selected) {
                         Label(row.name, systemImage: "checkmark")
                     } else {
                         Text(row.name)
@@ -164,7 +177,7 @@ struct PadBrowse: View {
     }
 
     private var currentSourceName: String {
-        if let selected, let row = rows.first(where: { $0.id == selected }) {
+        if let selected, let row = rows.first(where: { $0.contains(selected) }) {
             return row.name
         }
         return hasDiscover ? "Discover" : "Sources"
@@ -261,6 +274,24 @@ struct PadBrowse: View {
     }
 
     private func sourceRow(_ row: Row) -> some View {
+        HStack(spacing: 4) {
+            sourceButton(row)
+            if row.group.members.count > 1 {
+                SourceLanguageMenu(row: row.group, selected: row.group.open) { member in
+                    SourceLanguageMemory.shared.remember(row.group.id, lang: member.lang)
+                    if row.contains(selected) {
+                        selected = member.id
+                    }
+                }
+            }
+        }
+        .background(
+            row.contains(selected) ? palette.onSurface.opacity(0.1) : .clear,
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+        )
+    }
+
+    private func sourceButton(_ row: Row) -> some View {
         Button {
             selected = row.id
             discoverSelected = false
@@ -268,7 +299,8 @@ struct PadBrowse: View {
             HStack(spacing: 12) {
                 SourceIcon(name: row.name, url: row.iconURL, size: 40)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(row.name).font(.headline).lineLimit(1)
+                    Text(row.name).font(.headline).lineLimit(2)
+                        .multilineTextAlignment(.leading)
                     if !row.subtitle.isEmpty {
                         Text(row.subtitle).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                     }
@@ -276,14 +308,10 @@ struct PadBrowse: View {
                 Spacer()
             }
             .padding(8)
-            .background(
-                selected == row.id ? palette.onSurface.opacity(0.1) : .clear,
-                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-            )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(selected == row.id ? .isSelected : [])
+        .accessibilityAddTraits(row.contains(selected) ? .isSelected : [])
     }
 
     // MARK: Catalogue

@@ -1,0 +1,1365 @@
+{
+  "about": "Paperback shim cases (contracts/source-shims/paperback). Each case: a fresh manga context (`__host`, host API 2) with the novel runtime's prelude.js and vendor.js, shim-base.js, manga-base.js and paperback-shim.js, then `__paperbackShim.load(entry, code)` with `entry = {source, builtWith, repoUrl}` from the source's versioning.json; `call` goes through `__extension.default.invoke(0, method, argsJSON)` (or `describe`). `prefs` are stored values before the case (shim state keys). HTTP is answered only from `routes` (anything else is a 404); `logHeaders` adds those request headers to `requests`. The fake WebView runs the poll script in its own context. Synthetic hosts only.",
+  "shim": "paperback/paperback-shim.js",
+  "loader": "__paperbackShim",
+  "logHeaders": [
+    "Referer"
+  ],
+  "sources": {
+    "v09": {
+      "versioning": "v09/versioning.json",
+      "id": "ExampleExtension",
+      "code": "v09/index.js",
+      "repoUrl": "https://example.test/paperback/0.9/stable"
+    },
+    "v08": {
+      "versioning": "v08/versioning.json",
+      "id": "ExampleOld",
+      "code": "v08/source.js",
+      "repoUrl": "https://example.test/paperback/0.8"
+    },
+    "v09nosite": {
+      "versioning": "v09/versioning-nosite.json",
+      "id": "ExampleNoSite",
+      "code": "v09/index.js",
+      "repoUrl": "https://example.test/paperback/0.9/stable"
+    }
+  },
+  "routes": [
+    {
+      "url": "https://paperback.example.test/api/list/featured?page=1",
+      "file": "pages/list-featured-1.json"
+    },
+    {
+      "url": "https://paperback.example.test/api/list/featured?page=2",
+      "file": "pages/list-featured-2.json"
+    },
+    {
+      "url": "https://paperback.example.test/api/list/updates?page=1",
+      "file": "pages/list-updates-1.json"
+    },
+    {
+      "url": "https://paperback.example.test/api/search?q=moon&sort=relevance&page=1",
+      "file": "pages/search.json"
+    },
+    {
+      "url": "https://paperback.example.test/api/search?q=moon&sort=newest&page=1",
+      "file": "pages/search.json"
+    },
+    {
+      "url": "https://paperback.example.test/api/search?q=moon&sort=relevance&adult=1&page=1",
+      "file": "pages/search-adult.json"
+    },
+    {
+      "url": "https://paperback.example.test/api/search?q=moon&sort=relevance&cf=cf_clearance&page=1",
+      "file": "pages/search.json"
+    },
+    {
+      "url": "https://paperback.example.test/api/manga/m1",
+      "file": "pages/manga-m1.json"
+    },
+    {
+      "url": "https://paperback.example.test/api/manga/m1/chapters",
+      "file": "pages/chapters-m1.json"
+    },
+    {
+      "url": "https://paperback.example.test/api/chapter/c2",
+      "file": "pages/chapter-c2.json"
+    },
+    {
+      "url": "https://paperback.example.test/api/chapter/c-text",
+      "file": "pages/chapter-text.json"
+    },
+    {
+      "url": "https://paperback.example.test/api/chapter/c-cf",
+      "status": 503,
+      "body": "Just a moment..."
+    },
+    {
+      "url": "https://paperback08.example.test/home",
+      "file": "pages/home08.html"
+    },
+    {
+      "url": "https://paperback08.example.test/list/popular?page=1",
+      "file": "pages/list08-1.html"
+    },
+    {
+      "url": "https://paperback08.example.test/search?q=one&inc=action&exc=drama&page=1",
+      "file": "pages/search08.html"
+    },
+    {
+      "url": "https://paperback08.example.test/manga/o1",
+      "file": "pages/manga08.html"
+    },
+    {
+      "url": "https://paperback08.example.test/chapter/o1/k2",
+      "file": "pages/chapter08.html"
+    },
+    {
+      "url": "https://nosite.example.test/read/k1",
+      "status": 503,
+      "body": "Just a moment..."
+    }
+  ],
+  "cases": [
+    {
+      "name": "0.9 describe: a manga source with settings and the Cloudflare step",
+      "source": "v09",
+      "call": "describe",
+      "expect": {
+        "equals": {
+          "name": "Example Paperback",
+          "lang": "en",
+          "baseUrl": "https://paperback.example.test",
+          "supportsLatest": true,
+          "versionId": 1,
+          "id": "7173823804571165538",
+          "client": {
+            "userAgent": null,
+            "headers": {},
+            "rateLimits": []
+          },
+          "preferences": [],
+          "hasImageTransform": false,
+          "shim": "paperback",
+          "shimVersion": 1,
+          "version": "1.2.0",
+          "nsfw": false,
+          "settingsForm": true,
+          "cloudflare": true
+        }
+      }
+    },
+    {
+      "name": "0.9 popular: the first non-genre discover section, with its cursor",
+      "source": "v09",
+      "call": "getPopularManga",
+      "args": [
+        1
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [
+            {
+              "url": "m1",
+              "title": "Example Moon",
+              "thumbnail_url": "https://paperback.example.test/covers/m1.jpg",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            },
+            {
+              "url": "m2",
+              "title": "Example Sun",
+              "thumbnail_url": "https://paperback.example.test/covers/m2.jpg",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            }
+          ],
+          "hasNextPage": true
+        },
+        "requests": [
+          "GET https://paperback.example.test/api/list/featured?page=1 Referer=https://paperback.example.test/"
+        ]
+      }
+    },
+    {
+      "name": "0.9 popular page 2 follows the metadata cursor",
+      "source": "v09",
+      "call": "getPopularManga",
+      "args": [
+        2
+      ],
+      "before": [
+        {
+          "call": "getPopularManga",
+          "args": [
+            1
+          ]
+        }
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [
+            {
+              "url": "m3",
+              "title": "Example Star",
+              "thumbnail_url": "https://paperback.example.test/covers/m3.jpg",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            }
+          ],
+          "hasNextPage": false
+        }
+      }
+    },
+    {
+      "name": "0.9 popular page 2 without page 1 is empty, without a request",
+      "source": "v09",
+      "call": "getPopularManga",
+      "args": [
+        2
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [],
+          "hasNextPage": false
+        },
+        "requests": []
+      }
+    },
+    {
+      "name": "0.9 latest: the chapter-updates section",
+      "source": "v09",
+      "call": "getLatestUpdates",
+      "args": [
+        1
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [
+            {
+              "url": "m2",
+              "title": "Example Sun",
+              "thumbnail_url": "https://paperback.example.test/covers/m2.jpg",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            }
+          ],
+          "hasNextPage": false
+        }
+      }
+    },
+    {
+      "name": "0.9 filters: sorting options become a Sort by select",
+      "source": "v09",
+      "call": "getFilterList",
+      "args": [],
+      "expect": {
+        "equals": [
+          {
+            "type": "select",
+            "name": "Sort by",
+            "values": [
+              "Relevance",
+              "Newest"
+            ],
+            "state": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "0.9 search with the second sort option",
+      "source": "v09",
+      "call": "getSearchManga",
+      "args": [
+        1,
+        "moon",
+        [
+          {
+            "type": "select",
+            "name": "Sort by",
+            "values": [
+              "Relevance",
+              "Newest"
+            ],
+            "state": 1
+          }
+        ]
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [
+            {
+              "url": "m1",
+              "title": "Example Moon",
+              "thumbnail_url": "https://paperback.example.test/covers/m1.jpg",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            }
+          ],
+          "hasNextPage": false
+        },
+        "requests": [
+          "GET https://paperback.example.test/api/search?q=moon&sort=newest&page=1 Referer=https://paperback.example.test/"
+        ]
+      }
+    },
+    {
+      "name": "0.9 details and chapters (newest first by sortingIndex, Mihon status and dates)",
+      "source": "v09",
+      "call": "getMangaUpdate",
+      "args": [
+        {
+          "url": "m1",
+          "title": "Example Moon"
+        },
+        [],
+        true,
+        true
+      ],
+      "expect": {
+        "equals": {
+          "manga": {
+            "url": "m1",
+            "title": "Example Moon",
+            "artist": "Example Artist",
+            "author": "Example Author",
+            "description": "A placeholder story.",
+            "genre": "Action, Comedy",
+            "status": 1,
+            "thumbnail_url": "https://paperback.example.test/covers/m1.jpg",
+            "update_strategy": 0,
+            "initialized": true
+          },
+          "chapters": [
+            {
+              "url": "m1\tc-web",
+              "name": "Chapter 2.5: Extra",
+              "date_upload": 1772582400000,
+              "chapter_number": 2.5,
+              "scanlator": null
+            },
+            {
+              "url": "m1\tc2",
+              "name": "Vol. 1 Chapter 2",
+              "date_upload": 1770076800000,
+              "chapter_number": 2,
+              "scanlator": "Example Group"
+            },
+            {
+              "url": "m1\tc1",
+              "name": "Vol. 1 Chapter 1: Start",
+              "date_upload": 1767312000000,
+              "chapter_number": 1,
+              "scanlator": "Example Group"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "0.9 pages of a chapter",
+      "source": "v09",
+      "call": "getPageList",
+      "args": [
+        {
+          "url": "m1\tc2",
+          "name": "Chapter 2"
+        }
+      ],
+      "expect": {
+        "equals": [
+          {
+            "index": 0,
+            "url": "",
+            "imageUrl": "https://paperback.example.test/img/c2-1.jpg"
+          },
+          {
+            "index": 1,
+            "url": "",
+            "imageUrl": "https://paperback.example.test/img/c2-2.jpg"
+          }
+        ]
+      }
+    },
+    {
+      "name": "0.9 image requests go through the source's interceptor",
+      "source": "v09",
+      "call": "getImageRequest",
+      "args": [
+        {
+          "index": 0,
+          "url": "",
+          "imageUrl": "https://paperback.example.test/img/c2-1.jpg"
+        }
+      ],
+      "before": [
+        {
+          "call": "getPopularManga",
+          "args": [
+            1
+          ]
+        }
+      ],
+      "expect": {
+        "equals": {
+          "url": "https://paperback.example.test/img/c2-1.jpg",
+          "headers": {
+            "Referer": "https://paperback.example.test/"
+          }
+        }
+      }
+    },
+    {
+      "name": "0.9 executeInWebView: the page loads the HTML with its base and the injected script's result comes back",
+      "source": "v09",
+      "call": "getPageList",
+      "args": [
+        {
+          "url": "m1\tc-web",
+          "name": "Extra"
+        }
+      ],
+      "expect": {
+        "equals": [
+          {
+            "index": 0,
+            "url": "",
+            "imageUrl": "https://paperback.example.test/img/abc3.jpg"
+          }
+        ],
+        "requests": [
+          "GET https://paperback.example.test/api/manga/m1 Referer=https://paperback.example.test/",
+          "WEBVIEW https://paperback.example.test/ (html)"
+        ]
+      }
+    },
+    {
+      "name": "0.9 text chapters say so in words",
+      "source": "v09",
+      "call": "getPageList",
+      "args": [
+        {
+          "url": "m1\tc-text",
+          "name": "Text"
+        }
+      ],
+      "expect": {
+        "error": {
+          "contains": "Text chapters from Paperback are not supported in Yorin yet"
+        }
+      }
+    },
+    {
+      "name": "0.9 a CloudflareError names the check",
+      "source": "v09",
+      "call": "getPageList",
+      "args": [
+        {
+          "url": "m1\tc-cf",
+          "name": "CF"
+        }
+      ],
+      "expect": {
+        "error": {
+          "contains": "Cloudflare check"
+        }
+      }
+    },
+    {
+      "name": "0.9 after a CloudflareError, getCloudflareRequest is its resolution request",
+      "source": "v09",
+      "call": "getCloudflareRequest",
+      "args": [],
+      "before": [
+        {
+          "call": "getPageList",
+          "args": [
+            {
+              "url": "m1\tc-cf",
+              "name": "CF"
+            }
+          ],
+          "expectError": true
+        }
+      ],
+      "expect": {
+        "equals": {
+          "url": "https://paperback.example.test/challenge",
+          "headers": {
+            "X-Example": "1"
+          }
+        }
+      }
+    },
+    {
+      "name": "0.9 no website in the index: baseUrl is empty, never the repository address",
+      "source": "v09nosite",
+      "call": "describe",
+      "expect": {
+        "equals": {
+          "name": "Example Paperback No Site",
+          "lang": "en",
+          "baseUrl": "",
+          "supportsLatest": false,
+          "versionId": 1,
+          "id": "5892158521849497296",
+          "client": {
+            "userAgent": null,
+            "headers": {},
+            "rateLimits": []
+          },
+          "preferences": [],
+          "hasImageTransform": false,
+          "shim": "paperback",
+          "shimVersion": 1,
+          "version": "1.0.0",
+          "nsfw": false,
+          "settingsForm": false,
+          "cloudflare": true
+        }
+      }
+    },
+    {
+      "name": "0.9 shareUrl becomes the manga's web_url",
+      "source": "v09nosite",
+      "call": "getMangaUpdate",
+      "args": [
+        {
+          "url": "m9",
+          "title": "Nosite m9"
+        },
+        [],
+        true,
+        false
+      ],
+      "expect": {
+        "equals": {
+          "manga": {
+            "url": "m9",
+            "title": "Nosite m9",
+            "artist": null,
+            "author": null,
+            "description": null,
+            "genre": null,
+            "status": 1,
+            "thumbnail_url": null,
+            "update_strategy": 0,
+            "initialized": true,
+            "web_url": "https://nosite.example.test/title/m9"
+          },
+          "chapters": []
+        }
+      }
+    },
+    {
+      "name": "0.9 a Cloudflare check on a page request: the Cloudflare request is the page that failed",
+      "source": "v09nosite",
+      "call": "getCloudflareRequest",
+      "args": [],
+      "before": [
+        {
+          "call": "getPageList",
+          "args": [
+            {
+              "url": "m9\tk1",
+              "name": "One"
+            }
+          ],
+          "expectError": true
+        }
+      ],
+      "expect": {
+        "equals": {
+          "url": "https://nosite.example.test/read/k1",
+          "headers": {}
+        }
+      }
+    },
+    {
+      "name": "0.9 with no website and no failed request, the Cloudflare request is the share URL's site",
+      "source": "v09nosite",
+      "call": "getCloudflareRequest",
+      "args": [],
+      "before": [
+        {
+          "call": "getMangaUpdate",
+          "args": [
+            {
+              "url": "m9",
+              "title": "x"
+            },
+            [],
+            true,
+            false
+          ]
+        }
+      ],
+      "expect": {
+        "equals": {
+          "url": "https://nosite.example.test",
+          "headers": {}
+        }
+      }
+    },
+    {
+      "name": "0.9 saveCloudflareCookies reaches the source",
+      "source": "v09",
+      "call": "getSearchManga",
+      "args": [
+        1,
+        "moon",
+        []
+      ],
+      "before": [
+        {
+          "call": "saveCloudflareCookies",
+          "args": [
+            [
+              {
+                "name": "cf_clearance",
+                "value": "x",
+                "domain": "paperback.example.test"
+              }
+            ]
+          ]
+        }
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [
+            {
+              "url": "m1",
+              "title": "Example Moon",
+              "thumbnail_url": "https://paperback.example.test/covers/m1.jpg",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            }
+          ],
+          "hasNextPage": false
+        },
+        "requests": [
+          "GET https://paperback.example.test/api/search?q=moon&sort=relevance&cf=cf_clearance&page=1 Referer=https://paperback.example.test/"
+        ]
+      }
+    },
+    {
+      "name": "0.9 settings form: toggle, stepper, select, multi-select, secure text, label, unsupported button; hidden rows left out",
+      "source": "v09",
+      "call": "getSettingsForm",
+      "args": [],
+      "expect": {
+        "equals": {
+          "sections": [
+            {
+              "title": "Content",
+              "footer": "Applies to search",
+              "rows": [
+                {
+                  "type": "toggle",
+                  "key": "adult",
+                  "title": "Show adult titles",
+                  "value": false
+                },
+                {
+                  "type": "stepper",
+                  "key": "perPage",
+                  "title": "Results per page",
+                  "value": 20,
+                  "min": 10,
+                  "max": 50,
+                  "step": 10
+                },
+                {
+                  "type": "select",
+                  "key": "quality",
+                  "title": "Image quality",
+                  "value": "high",
+                  "options": [
+                    {
+                      "value": "high",
+                      "label": "High"
+                    },
+                    {
+                      "value": "low",
+                      "label": "Data saver"
+                    }
+                  ]
+                },
+                {
+                  "type": "multiSelect",
+                  "key": "langs",
+                  "title": "Languages",
+                  "value": [
+                    "en"
+                  ],
+                  "options": [
+                    {
+                      "value": "en",
+                      "label": "English"
+                    },
+                    {
+                      "value": "fr",
+                      "label": "French"
+                    },
+                    {
+                      "value": "es",
+                      "label": "Spanish"
+                    }
+                  ],
+                  "minCount": 1,
+                  "maxCount": 3
+                },
+                {
+                  "type": "text",
+                  "key": "token",
+                  "title": "Access token",
+                  "value": "",
+                  "secret": true
+                },
+                {
+                  "type": "label",
+                  "key": "about",
+                  "title": "Version",
+                  "value": "1.2.0"
+                },
+                {
+                  "type": "unsupported",
+                  "key": "clear",
+                  "title": "Clear cookies",
+                  "message": "Not supported in Yorin yet"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "0.9 setSetting calls the row's selector and returns the refreshed form",
+      "source": "v09",
+      "call": "setSetting",
+      "args": [
+        "perPage",
+        99
+      ],
+      "expect": {
+        "equals": {
+          "sections": [
+            {
+              "title": "Content",
+              "footer": "Applies to search",
+              "rows": [
+                {
+                  "type": "toggle",
+                  "key": "adult",
+                  "title": "Show adult titles",
+                  "value": false
+                },
+                {
+                  "type": "stepper",
+                  "key": "perPage",
+                  "title": "Results per page",
+                  "value": 50,
+                  "min": 10,
+                  "max": 50,
+                  "step": 10
+                },
+                {
+                  "type": "select",
+                  "key": "quality",
+                  "title": "Image quality",
+                  "value": "high",
+                  "options": [
+                    {
+                      "value": "high",
+                      "label": "High"
+                    },
+                    {
+                      "value": "low",
+                      "label": "Data saver"
+                    }
+                  ]
+                },
+                {
+                  "type": "multiSelect",
+                  "key": "langs",
+                  "title": "Languages",
+                  "value": [
+                    "en"
+                  ],
+                  "options": [
+                    {
+                      "value": "en",
+                      "label": "English"
+                    },
+                    {
+                      "value": "fr",
+                      "label": "French"
+                    },
+                    {
+                      "value": "es",
+                      "label": "Spanish"
+                    }
+                  ],
+                  "minCount": 1,
+                  "maxCount": 3
+                },
+                {
+                  "type": "text",
+                  "key": "token",
+                  "title": "Access token",
+                  "value": "",
+                  "secret": true
+                },
+                {
+                  "type": "label",
+                  "key": "about",
+                  "title": "Version",
+                  "value": "1.2.0"
+                },
+                {
+                  "type": "unsupported",
+                  "key": "clear",
+                  "title": "Clear cookies",
+                  "message": "Not supported in Yorin yet"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "0.9 a toggle change reaches the source's next request",
+      "source": "v09",
+      "call": "getSearchManga",
+      "args": [
+        1,
+        "moon",
+        []
+      ],
+      "before": [
+        {
+          "call": "setSetting",
+          "args": [
+            "adult",
+            true
+          ]
+        }
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [
+            {
+              "url": "m1",
+              "title": "Example Moon",
+              "thumbnail_url": "https://paperback.example.test/covers/m1.jpg",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            },
+            {
+              "url": "m9",
+              "title": "Example Night",
+              "thumbnail_url": "https://paperback.example.test/covers/m9.jpg",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            }
+          ],
+          "hasNextPage": false
+        },
+        "requests": [
+          "GET https://paperback.example.test/api/search?q=moon&sort=relevance&adult=1&page=1 Referer=https://paperback.example.test/"
+        ]
+      }
+    },
+    {
+      "name": "0.9 a stored state value is read back (single select)",
+      "source": "v09",
+      "call": "getSettingsForm",
+      "args": [],
+      "prefs": {
+        "shim.pb.quality": "low"
+      },
+      "expect": {
+        "equals": {
+          "sections": [
+            {
+              "title": "Content",
+              "footer": "Applies to search",
+              "rows": [
+                {
+                  "type": "toggle",
+                  "key": "adult",
+                  "title": "Show adult titles",
+                  "value": false
+                },
+                {
+                  "type": "stepper",
+                  "key": "perPage",
+                  "title": "Results per page",
+                  "value": 20,
+                  "min": 10,
+                  "max": 50,
+                  "step": 10
+                },
+                {
+                  "type": "select",
+                  "key": "quality",
+                  "title": "Image quality",
+                  "value": "low",
+                  "options": [
+                    {
+                      "value": "high",
+                      "label": "High"
+                    },
+                    {
+                      "value": "low",
+                      "label": "Data saver"
+                    }
+                  ]
+                },
+                {
+                  "type": "multiSelect",
+                  "key": "langs",
+                  "title": "Languages",
+                  "value": [
+                    "en"
+                  ],
+                  "options": [
+                    {
+                      "value": "en",
+                      "label": "English"
+                    },
+                    {
+                      "value": "fr",
+                      "label": "French"
+                    },
+                    {
+                      "value": "es",
+                      "label": "Spanish"
+                    }
+                  ],
+                  "minCount": 1,
+                  "maxCount": 3
+                },
+                {
+                  "type": "text",
+                  "key": "token",
+                  "title": "Access token",
+                  "value": "",
+                  "secret": true
+                },
+                {
+                  "type": "label",
+                  "key": "about",
+                  "title": "Version",
+                  "value": "1.2.0"
+                },
+                {
+                  "type": "unsupported",
+                  "key": "clear",
+                  "title": "Clear cookies",
+                  "message": "Not supported in Yorin yet"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "0.9 an unsupported row refuses a change in words",
+      "source": "v09",
+      "call": "setSetting",
+      "args": [
+        "clear",
+        true
+      ],
+      "expect": {
+        "error": {
+          "contains": "Not supported in Yorin yet"
+        }
+      }
+    },
+    {
+      "name": "0.8 describe",
+      "source": "v08",
+      "call": "describe",
+      "expect": {
+        "equals": {
+          "name": "Example Old",
+          "lang": "en",
+          "baseUrl": "https://paperback08.example.test",
+          "supportsLatest": true,
+          "versionId": 1,
+          "id": "3914531416167499041",
+          "client": {
+            "userAgent": null,
+            "headers": {},
+            "rateLimits": []
+          },
+          "preferences": [],
+          "hasImageTransform": false,
+          "shim": "paperback",
+          "shimVersion": 1,
+          "version": "3.1.0",
+          "nsfw": false,
+          "settingsForm": true,
+          "cloudflare": true
+        }
+      }
+    },
+    {
+      "name": "0.8 popular: the view-more list of the popular home section",
+      "source": "v08",
+      "call": "getPopularManga",
+      "args": [
+        1
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [
+            {
+              "url": "o3",
+              "title": "Old Example Three",
+              "thumbnail_url": "https://paperback08.example.test/covers/o3.jpg",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            }
+          ],
+          "hasNextPage": true
+        },
+        "requests": [
+          "GET https://paperback08.example.test/home Referer=https://paperback08.example.test/",
+          "GET https://paperback08.example.test/list/popular?page=1 Referer=https://paperback08.example.test/"
+        ]
+      }
+    },
+    {
+      "name": "0.8 latest: a home section without more items is one page",
+      "source": "v08",
+      "call": "getLatestUpdates",
+      "args": [
+        1
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [
+            {
+              "url": "o1",
+              "title": "Old Example One",
+              "thumbnail_url": "https://paperback08.example.test/covers/o1.jpg",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            },
+            {
+              "url": "o2",
+              "title": "Old Example Two",
+              "thumbnail_url": "https://paperback08.example.test/covers/o2.jpg",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            }
+          ],
+          "hasNextPage": false
+        }
+      }
+    },
+    {
+      "name": "0.8 filters: tag sections become tristate groups (the source allows exclusion)",
+      "source": "v08",
+      "call": "getFilterList",
+      "args": [],
+      "expect": {
+        "equals": [
+          {
+            "type": "group",
+            "name": "Genres",
+            "state": [
+              {
+                "type": "tristate",
+                "name": "Action",
+                "state": 0
+              },
+              {
+                "type": "tristate",
+                "name": "Drama",
+                "state": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "0.8 search with an included and an excluded tag",
+      "source": "v08",
+      "call": "getSearchManga",
+      "args": [
+        1,
+        "one",
+        [
+          {
+            "type": "group",
+            "name": "Genres",
+            "state": [
+              {
+                "type": "tristate",
+                "name": "Action",
+                "state": 1
+              },
+              {
+                "type": "tristate",
+                "name": "Drama",
+                "state": 2
+              }
+            ]
+          }
+        ]
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [
+            {
+              "url": "o1",
+              "title": "Old Example One",
+              "thumbnail_url": "https://paperback08.example.test/covers/o1.jpg",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            }
+          ],
+          "hasNextPage": false
+        }
+      }
+    },
+    {
+      "name": "0.8 details and chapters through cheerio",
+      "source": "v08",
+      "call": "getMangaUpdate",
+      "args": [
+        {
+          "url": "o1",
+          "title": "Old Example One"
+        },
+        [],
+        true,
+        true
+      ],
+      "expect": {
+        "equals": {
+          "manga": {
+            "url": "o1",
+            "title": "Old Example One",
+            "artist": "Old Artist",
+            "author": "Old Author",
+            "description": "An old placeholder.",
+            "genre": "Drama, Action",
+            "status": 2,
+            "thumbnail_url": "https://paperback08.example.test/covers/o1.jpg",
+            "update_strategy": 0,
+            "initialized": true
+          },
+          "chapters": [
+            {
+              "url": "o1\tk2",
+              "name": "Chapter 2",
+              "date_upload": 1746489600000,
+              "chapter_number": 2,
+              "scanlator": "Old Group"
+            },
+            {
+              "url": "o1\tk1",
+              "name": "Chapter 1",
+              "date_upload": 1743811200000,
+              "chapter_number": 1,
+              "scanlator": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "0.8 pages",
+      "source": "v08",
+      "call": "getPageList",
+      "args": [
+        {
+          "url": "o1\tk2",
+          "name": "Chapter 2"
+        }
+      ],
+      "expect": {
+        "equals": [
+          {
+            "index": 0,
+            "url": "",
+            "imageUrl": "https://paperback08.example.test/img/k2-1.png"
+          },
+          {
+            "index": 1,
+            "url": "",
+            "imageUrl": "https://paperback08.example.test/img/k2-2.png"
+          }
+        ]
+      }
+    },
+    {
+      "name": "0.8 settings form: DUI rows, a navigation form flattened into its own section, unsupported OAuth and button rows",
+      "source": "v08",
+      "call": "getSettingsForm",
+      "args": [],
+      "expect": {
+        "equals": {
+          "sections": [
+            {
+              "title": "Source Settings",
+              "footer": null,
+              "rows": [
+                {
+                  "type": "toggle",
+                  "key": "dataSaver",
+                  "title": "Data saver",
+                  "value": false
+                },
+                {
+                  "type": "select",
+                  "key": "lang",
+                  "title": "Language",
+                  "value": "en",
+                  "options": [
+                    {
+                      "value": "en",
+                      "label": "English"
+                    },
+                    {
+                      "value": "fr",
+                      "label": "French"
+                    }
+                  ]
+                },
+                {
+                  "type": "stepper",
+                  "key": "delay",
+                  "title": "Delay",
+                  "value": 1,
+                  "min": 0,
+                  "max": 5,
+                  "step": 1
+                },
+                {
+                  "type": "unsupported",
+                  "key": "reset",
+                  "title": "Reset",
+                  "message": "Not supported in Yorin yet"
+                }
+              ]
+            },
+            {
+              "title": "Account",
+              "footer": null,
+              "rows": [
+                {
+                  "type": "text",
+                  "key": "account/user",
+                  "title": "User name",
+                  "value": "",
+                  "secret": false
+                },
+                {
+                  "type": "unsupported",
+                  "key": "account/oauth",
+                  "title": "Sign in",
+                  "message": "Not supported in Yorin yet"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "0.8 a select change is stored through the binding",
+      "source": "v08",
+      "call": "setSetting",
+      "args": [
+        "lang",
+        "fr"
+      ],
+      "expect": {
+        "equals": {
+          "sections": [
+            {
+              "title": "Source Settings",
+              "footer": null,
+              "rows": [
+                {
+                  "type": "toggle",
+                  "key": "dataSaver",
+                  "title": "Data saver",
+                  "value": false
+                },
+                {
+                  "type": "select",
+                  "key": "lang",
+                  "title": "Language",
+                  "value": "fr",
+                  "options": [
+                    {
+                      "value": "en",
+                      "label": "English"
+                    },
+                    {
+                      "value": "fr",
+                      "label": "French"
+                    }
+                  ]
+                },
+                {
+                  "type": "stepper",
+                  "key": "delay",
+                  "title": "Delay",
+                  "value": 1,
+                  "min": 0,
+                  "max": 5,
+                  "step": 1
+                },
+                {
+                  "type": "unsupported",
+                  "key": "reset",
+                  "title": "Reset",
+                  "message": "Not supported in Yorin yet"
+                }
+              ]
+            },
+            {
+              "title": "Account",
+              "footer": null,
+              "rows": [
+                {
+                  "type": "text",
+                  "key": "account/user",
+                  "title": "User name",
+                  "value": "",
+                  "secret": false
+                },
+                {
+                  "type": "unsupported",
+                  "key": "account/oauth",
+                  "title": "Sign in",
+                  "message": "Not supported in Yorin yet"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "0.8 getCloudflareRequest is the source's bypass request",
+      "source": "v08",
+      "call": "getCloudflareRequest",
+      "args": [],
+      "expect": {
+        "equals": {
+          "url": "https://paperback08.example.test/cf",
+          "headers": {
+            "X-Old": "1"
+          }
+        }
+      }
+    }
+  ]
+}

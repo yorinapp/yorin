@@ -142,3 +142,21 @@ nightly-feeds:
 # `--confirm`; `--dry-run` prints the commands. Run by the maintainer or on request.
 nightly-publish *args:
     tools/nightly/publish.sh {{args}}
+
+# The Flutter app's git-ignored dart-define files (Yorin account, TMDB, League) from the iOS app's git-ignored
+# xcconfigs, read from the main checkout when this one has none; values are never printed.
+flutter-defines:
+    apps/flutter/tool/build_defines.sh
+
+# The Flutter app with the build config: just flutter-run [plain|friends] [flutter run args, e.g. -d <device>].
+# On Android add `--flavor plain|friends` (apps/flutter/README.md).
+flutter-run flavor="plain" *args: flutter-defines
+    cd apps/flutter && if [ "{{flavor}}" = friends ]; then \
+      flutter run -t lib/main_friends.dart --dart-define-from-file=dart_defines.friends.local.json {{args}}; \
+    else flutter run --dart-define-from-file=dart_defines.local.json {{args}}; fi
+
+# Extensions on this iPhone in the Flutter iOS build: links the Java VM (tools/ios-runtime/dev-build-settings.sh) into
+# Runner, as tools/ios-dev-device.sh does for Yorin Dev. `just flutter-ios-runtime [--download|--off]`, then
+# `just flutter-run plain -d <simulator or iPhone>`.
+flutter-ios-runtime *args:
+    apps/flutter/tool/ios-runtime-dev.sh {{args}}

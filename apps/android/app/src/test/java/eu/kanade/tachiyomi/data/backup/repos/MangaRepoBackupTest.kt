@@ -4,6 +4,7 @@ import eu.kanade.tachiyomi.data.backup.MangaRepoBackup
 import eu.kanade.tachiyomi.data.backup.media.MediaFixtureSummary
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupMangaRepo
+import eu.kanade.tachiyomi.data.backup.models.BackupMediaSourceRepo
 import io.kotest.matchers.shouldBe
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -11,6 +12,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.protobuf.ProtoBuf
+import mihon.feature.novels.runtime.NovelSourceManager
 import okio.buffer
 import okio.gzip
 import okio.source
@@ -69,7 +71,7 @@ class MangaRepoBackupTest {
     fun `restore cases`() {
         val root = Json.parseToJsonElement(File(dir, "manga_repos_cases.json").readText()).jsonObject
         val cases = root["cases"]!!.jsonArray.map { it.jsonObject }
-        (cases.size >= 5) shouldBe true
+        (cases.size >= 10) shouldBe true
         fun pairs(value: JsonObject, key: String) =
             value[key]!!.jsonArray.map { it.jsonObject.text("url") to it.jsonObject.text("kind") }
         for (case in cases) {
@@ -78,20 +80,26 @@ class MangaRepoBackupTest {
                 val repo = it.jsonObject
                 BackupMangaRepo(url = repo.text("url"), name = repo.text("name"), kind = repo.text("kind"))
             }
-            val added = MangaRepoBackup.toRestore(
+            val merged = MangaRepoBackup.merge(
                 backup = backup,
                 local = local,
                 runs = case["runs"]!!.jsonArray.map { it.jsonPrimitive.content }.toSet(),
                 key = { SetupKeys.normalize(it) ?: it.trim() },
             )
+            val added = merged.added
             val name = case.text("name")
             (name to added.map { it.url to it.kind }) shouldBe (name to pairs(case, "added"))
+            val kept = case["kept"]!!.jsonArray.map {
+                val repo = it.jsonObject
+                BackupMangaRepo(url = repo.text("url"), name = repo.text("name"), kind = repo.text("kind"))
+            }
+            (name to merged.kept) shouldBe (name to kept)
             (name to local + added.map { it.url to it.kind }) shouldBe (name to pairs(case, "result"))
         }
     }
 
     @Test
-    fun `Android runs only yorin-js`() {
+    fun `Android runs yorin-js and aidoku lists`() {
         val backup = parser.decodeFromByteArray(Backup.serializer(), bytes)
         val added = MangaRepoBackup.toRestore(
             backup.shioriExtras!!.mangaRepos,
@@ -99,6 +107,57 @@ class MangaRepoBackupTest {
             runs = MangaRepoBackup.RUNS,
             key = { SetupKeys.normalize(it) ?: it.trim() },
         )
-        added.map { it.kind } shouldBe listOf("yorin-js")
+        added.map { it.kind } shouldBe listOf("yorin-js", "aidoku")
+    }
+
+    @Test
+    fun `Android runs the step 3 and step 4 kinds and keeps a kind it does not know`() {
+        val kinds = listOf("paperback", "mana", "suwatte", "seanime", "ireader", "kotatsu", "shosetsu")
+        val backup = (kinds + "example-future").map {
+            BackupMangaRepo(url = "https://example.test/$it/repo", name = "", kind = it)
+        }
+        val merged = MangaRepoBackup.merge(backup, emptyList(), MangaRepoBackup.RUNS) { it }
+        merged.added.map { it.kind } shouldBe kinds
+        merged.kept.map { it.kind } shouldBe listOf("example-future")
+    }
+
+    @Test
+    fun `an IReader repository in the shim list and the JVM list is written once`() {
+        val repos = listOf(
+            BackupMangaRepo(url = "https://example.test/ireader/index.min.json", kind = MangaRepoBackup.IREADER),
+            BackupMangaRepo(url = "https://EXAMPLE.test/ireader/index.min.json", kind = MangaRepoBackup.IREADER),
+        )
+        MangaRepoBackup.distinct(repos) { SetupKeys.normalize(it) ?: it.trim() } shouldBe repos.take(1)
+    }
+
+    @Test
+    fun `older layouts still read`() {
+        val root = Json.parseToJsonElement(File(dir, "repo_layout_cases.json").readText()).jsonObject
+        fun manga(value: JsonObject, key: String) = value[key]!!.jsonArray.map {
+            val repo = it.jsonObject
+            BackupMangaRepo(url = repo.text("url"), name = repo.text("name"), kind = repo.text("kind"))
+        }
+        for (case in root["lift"]!!.jsonArray.map { it.jsonObject }) {
+            val name = case.text("name")
+            val extras = case["extras"]!!.jsonObject
+            val media = extras["mediaSourceRepos"]!!.jsonArray.map {
+                val repo = it.jsonObject
+                BackupMediaSourceRepo(url = repo.text("url"), name = repo.text("name"), kind = repo.text("kind"))
+            }
+            val (mangaRepos, mediaRepos) = MangaRepoBackup.lift(manga(extras, "mangaRepos"), media)
+            val expect = case["expect"]!!.jsonObject
+            (name to mangaRepos) shouldBe (name to manga(expect, "mangaRepos"))
+            (name to mediaRepos.map { it.url to it.kind }) shouldBe
+                (
+                    name to
+                        expect["mediaSourceRepos"]!!.jsonArray.map {
+                            it.jsonObject.text("url") to it.jsonObject.text("kind")
+                        }
+                    )
+        }
+        for (case in root["novelIndex"]!!.jsonArray.map { it.jsonObject }) {
+            val ireader = NovelSourceManager.isIReaderIndex("https://example.org/index.json", case.text("body"))
+            (case.text("name") to ireader) shouldBe (case.text("name") to (case.text("expect") == "ireader"))
+        }
     }
 }

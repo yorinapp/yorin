@@ -7,6 +7,8 @@ import type {
   CastMember,
   ContinueItem,
   Episode,
+  HayaseEntry,
+  HayaseManifest,
   MediaCard,
   MediaCategory,
   MediaDetails,
@@ -1176,10 +1178,58 @@ function makeSession(row: Row, e: Episode, stream: MockStream, all: MockStream[]
 
 // ── The API ──
 
+let hayaseInstalled: HayaseEntry[] = [];
+/** Demo manifest (example host, example names): one torrent, one subtitle and one Usenet extension. */
+function hayaseDemo(url: string, installed: boolean): HayaseManifest {
+  const entry = (
+    id: string,
+    name: string,
+    kind: string,
+    supported: boolean,
+    reason: string | null,
+  ): HayaseEntry => ({
+    id,
+    sourceId: `h-${id}`,
+    name,
+    version: '1.0.0',
+    kind,
+    supported,
+    reason,
+    iconUrl: null,
+    installed: installed && supported,
+    problem: null,
+  });
+  return {
+    url,
+    name: 'Example Extensions',
+    entries: [
+      entry('example-torrents', 'Example Torrents', 'torrent', true, null),
+      entry('example-subtitles', 'Example Subtitles', 'subtitle', true, null),
+      entry(
+        'example-usenet',
+        'Example Usenet',
+        'nzb',
+        false,
+        'Usenet (NZB) sources are not supported in Yorin',
+      ),
+    ],
+  };
+}
+
 export const mockMediaApi: MediaApi = {
   async repos() {
     await latency();
     return [...repos];
+  },
+  async previewRepo(url) {
+    await latency(300);
+    if (!/^https?:\/\//.test(url)) fail({ kind: 'Source', message: 'That is not a repository link' });
+    return {
+      url,
+      name: new URL(url).host,
+      kind: url.endsWith('media.json') ? 'shiori' : 'zangetsu',
+      extensions: extensions.filter((e) => e.repoUrl === url).map((e) => ({ ...e })),
+    };
   },
   async addRepo(url) {
     await latency(300);
@@ -1215,6 +1265,53 @@ export const mockMediaApi: MediaApi = {
     extensions = extensions.map((x) =>
       x.sourceId === sourceId ? { ...x, installed: false, hasUpdate: false } : x,
     );
+  },
+  async addSora(url) {
+    await latency(300);
+    return {
+      id: 'sora.example',
+      sourceId: '7001',
+      repoUrl: url,
+      name: 'Example Sora',
+      lang: 'en',
+      types: ['anime'],
+      versionName: '1.2.0',
+      iconUrl: null,
+      nsfw: false,
+      verified: false,
+      supported: true,
+      installed: true,
+      hasUpdate: false,
+      broken: null,
+      hasSettings: false,
+    };
+  },
+  async hayasePreview(url) {
+    await latency(300);
+    return hayaseDemo(url, false);
+  },
+  async hayaseAdd(url) {
+    await latency(400);
+    hayaseInstalled = hayaseDemo(url, true).entries.filter((e) => e.supported);
+    return hayaseDemo(url, true);
+  },
+  async marketplaces() {
+    await latency();
+    return [];
+  },
+  async keepMarketplace() {
+    await latency();
+  },
+  async installMarketplace() {
+    await latency();
+  },
+  async hayaseInstalled() {
+    await latency();
+    return hayaseInstalled.map((e) => ({ ...e }));
+  },
+  async hayaseRemove(sourceId) {
+    await latency();
+    hayaseInstalled = hayaseInstalled.filter((e) => e.sourceId !== sourceId);
   },
   async sourceSettings(sourceId) {
     await latency();
@@ -1364,6 +1461,10 @@ export const mockMediaApi: MediaApi = {
     if (url === 'https://big-repo.example/media.json')
       return JSON.stringify([1, 2, 3].map((n) => ({ kind: 'media', id: `m${n}`, name: `Media ${n}` })));
     return '';
+  },
+  async mihonStorePeek() {
+    await latency(80);
+    return null;
   },
   async previewPluginRepo(link) {
     await latency(300);

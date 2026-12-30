@@ -1,0 +1,458 @@
+{
+  "about": "Sora shim cases (contracts/source-shims/sora). Each case: a fresh context with media-prelude.js, `__soraModule` = the module JSON, the module script, then sora-shim.js; `call` goes through `__mediaRuntime.invoke` (or `describe`). HTTP is answered only from `routes` (anything else is a 404). `expect.equals` is the exact result JSON; `expect.error.contains` a part of the error text; `expect.requests` the requests made, in order (`METHOD url`). Synthetic hosts only.",
+  "modules": {
+    "normal": {
+      "manifest": "normal/module.json",
+      "script": "normal/module.js",
+      "sourceId": "sora.example"
+    },
+    "async": {
+      "manifest": "async/module.json",
+      "script": "async/module.js",
+      "sourceId": "sora.example-async"
+    }
+  },
+  "routes": [
+    {
+      "url": "https://sora.example.test/search?q=example%20show",
+      "file": "pages/search.html"
+    },
+    {
+      "url": "https://sora.example.test/anime/example-show",
+      "file": "pages/show.html"
+    },
+    {
+      "url": "https://sora.example.test/watch/example-show-1",
+      "file": "pages/watch-1.html"
+    },
+    {
+      "url": "https://sora.example.test/watch/example-show-2",
+      "file": "pages/watch-2.html"
+    },
+    {
+      "url": "https://api.sora.example.test/search?q=example%20series",
+      "method": "GET",
+      "file": "pages/api-search.json"
+    },
+    {
+      "url": "https://api.sora.example.test/info/501",
+      "file": "pages/api-info-501.json"
+    },
+    {
+      "url": "https://api.sora.example.test/episodes/501",
+      "file": "pages/api-episodes-501.json"
+    },
+    {
+      "url": "https://api.sora.example.test/streams/501-1",
+      "method": "POST",
+      "file": "pages/api-streams-501-1.json"
+    },
+    {
+      "url": "https://api.sora.example.test/streams/501-2",
+      "method": "POST",
+      "file": "pages/api-streams-501-2.json"
+    }
+  ],
+  "cases": [
+    {
+      "name": "describe: a normal module is a mediaApi 1 anime source",
+      "module": "normal",
+      "call": "describe",
+      "expect": {
+        "equals": {
+          "mediaApi": 1,
+          "format": "sdk",
+          "info": {
+            "name": "Example Sora",
+            "lang": "en",
+            "baseUrl": "https://sora.example.test/",
+            "logo": "https://sora.example.test/icon.png",
+            "type": "anime",
+            "version": "1.2.0",
+            "shim": "sora",
+            "shimVersion": 1,
+            "author": "Yorin tests",
+            "quality": "1080p",
+            "downloads": true
+          },
+          "settings": [],
+          "methods": [
+            "getInfo",
+            "search",
+            "getDetail",
+            "getEpisodes",
+            "getVideoSources"
+          ]
+        }
+      }
+    },
+    {
+      "name": "describe: an async module for shows and movies",
+      "module": "async",
+      "call": "describe",
+      "expect": {
+        "equals": {
+          "mediaApi": 1,
+          "format": "sdk",
+          "info": {
+            "name": "Example Sora Async",
+            "lang": "ja",
+            "baseUrl": "https://api.sora.example.test/",
+            "logo": "https://api.sora.example.test/icon.png",
+            "type": [
+              "movie",
+              "tv"
+            ],
+            "version": "2.0.0",
+            "shim": "sora",
+            "shimVersion": 1,
+            "author": "Yorin tests",
+            "quality": "720p",
+            "downloads": false
+          },
+          "settings": [],
+          "methods": [
+            "getInfo",
+            "search",
+            "getDetail",
+            "getEpisodes",
+            "getVideoSources"
+          ]
+        }
+      }
+    },
+    {
+      "name": "normal search: the shim fetches searchBaseUrl and passes the HTML",
+      "module": "normal",
+      "call": "search",
+      "args": [
+        "example show",
+        1
+      ],
+      "expect": {
+        "equals": [
+          {
+            "id": "https://sora.example.test/anime/example-show",
+            "url": "https://sora.example.test/anime/example-show",
+            "title": "Example Show",
+            "cover": "https://sora.example.test/img/example-show.jpg",
+            "type": "anime",
+            "sourceId": "sora.example"
+          },
+          {
+            "id": "https://sora.example.test/anime/example-movie",
+            "url": "https://sora.example.test/anime/example-movie",
+            "title": "Example Movie",
+            "cover": "https://sora.example.test/img/example-movie.jpg",
+            "type": "anime",
+            "sourceId": "sora.example"
+          }
+        ],
+        "requests": [
+          "GET https://sora.example.test/search?q=example%20show"
+        ]
+      }
+    },
+    {
+      "name": "normal search: page 2 is empty without a request",
+      "module": "normal",
+      "call": "search",
+      "args": [
+        "example show",
+        2
+      ],
+      "expect": {
+        "equals": [],
+        "requests": []
+      }
+    },
+    {
+      "name": "normal detail after search: title and cover from the search, details and episodes from one page",
+      "module": "normal",
+      "call": "getDetail",
+      "args": [
+        "https://sora.example.test/anime/example-show"
+      ],
+      "before": [
+        {
+          "call": "search",
+          "args": [
+            "example show",
+            1
+          ]
+        }
+      ],
+      "expect": {
+        "equals": {
+          "title": "Example Show",
+          "url": "https://sora.example.test/anime/example-show",
+          "cover": "https://sora.example.test/img/example-show.jpg",
+          "description": "A show made up for Yorin's tests.",
+          "altTitles": [
+            "Ekusanpuru",
+            "Example TV"
+          ],
+          "aired": "Apr 2024",
+          "year": "2024",
+          "episodes": [
+            {
+              "url": "https://sora.example.test/watch/example-show-1",
+              "number": 1
+            },
+            {
+              "url": "https://sora.example.test/watch/example-show-2",
+              "number": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "normal detail without search: the page title stands in",
+      "module": "normal",
+      "call": "getDetail",
+      "args": [
+        "/anime/example-show"
+      ],
+      "expect": {
+        "equals": {
+          "title": "Example Show - Watch",
+          "url": "https://sora.example.test/anime/example-show",
+          "cover": null,
+          "description": "A show made up for Yorin's tests.",
+          "altTitles": [
+            "Ekusanpuru",
+            "Example TV"
+          ],
+          "aired": "Apr 2024",
+          "year": "2024",
+          "episodes": [
+            {
+              "url": "https://sora.example.test/watch/example-show-1",
+              "number": 1
+            },
+            {
+              "url": "https://sora.example.test/watch/example-show-2",
+              "number": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "normal episodes",
+      "module": "normal",
+      "call": "getEpisodes",
+      "args": [
+        "https://sora.example.test/anime/example-show"
+      ],
+      "expect": {
+        "equals": [
+          {
+            "url": "https://sora.example.test/watch/example-show-1",
+            "number": 1
+          },
+          {
+            "url": "https://sora.example.test/watch/example-show-2",
+            "number": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "normal stream: a bare URL becomes one HLS source of the module's language and quality",
+      "module": "normal",
+      "call": "getVideoSources",
+      "args": [
+        "https://sora.example.test/watch/example-show-1"
+      ],
+      "expect": {
+        "equals": [
+          {
+            "url": "https://cdn.sora.example.test/hls/example-show-1/master.m3u8",
+            "quality": "1080p",
+            "kind": "sub",
+            "label": "Example Sora",
+            "subtitles": [],
+            "container": "hls",
+            "headers": {},
+            "audioLang": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "normal stream: no URL is no sources",
+      "module": "normal",
+      "call": "getVideoSources",
+      "args": [
+        "https://sora.example.test/watch/example-show-2"
+      ],
+      "expect": {
+        "equals": []
+      }
+    },
+    {
+      "name": "async search: fetchv2 with headers, JSON text back",
+      "module": "async",
+      "call": "search",
+      "args": [
+        "example series",
+        1
+      ],
+      "expect": {
+        "equals": [
+          {
+            "id": "https://api.sora.example.test/show/501",
+            "url": "https://api.sora.example.test/show/501",
+            "title": "Example Series",
+            "cover": "https://img.sora.example.test/501.jpg",
+            "type": "movie",
+            "sourceId": "sora.example-async"
+          }
+        ]
+      }
+    },
+    {
+      "name": "async detail: the older fetch resolves to text",
+      "module": "async",
+      "call": "getDetail",
+      "args": [
+        "https://api.sora.example.test/show/501"
+      ],
+      "expect": {
+        "equals": {
+          "title": "",
+          "url": "https://api.sora.example.test/show/501",
+          "cover": null,
+          "description": "A series made up for Yorin's tests.",
+          "altTitles": [
+            "Series One",
+            "S1"
+          ],
+          "aired": "Aired: 2023-10-01",
+          "year": "2023",
+          "episodes": [
+            {
+              "url": "https://api.sora.example.test/watch/501-1",
+              "number": 1
+            },
+            {
+              "url": "https://api.sora.example.test/watch/501-2",
+              "number": 2
+            },
+            {
+              "url": "https://api.sora.example.test/watch/501-3",
+              "number": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "async stream: multi-stream label/URL pairs and objects, softsub label/URL pairs",
+      "module": "async",
+      "call": "getVideoSources",
+      "args": [
+        "https://api.sora.example.test/watch/501-1"
+      ],
+      "expect": {
+        "equals": [
+          {
+            "url": "https://cdn.sora.example.test/501-1/dub.m3u8",
+            "quality": "720p",
+            "kind": "dub",
+            "label": "DUB",
+            "headers": {},
+            "subtitles": [
+              {
+                "url": "https://cdn.sora.example.test/501-1/en.vtt",
+                "lang": "en",
+                "label": "English",
+                "format": "vtt",
+                "default": true
+              },
+              {
+                "url": "https://cdn.sora.example.test/501-1/es.srt",
+                "lang": "es",
+                "label": "Spanish",
+                "format": "srt",
+                "default": false
+              }
+            ],
+            "container": "hls",
+            "audioLang": null
+          },
+          {
+            "url": "https://cdn.sora.example.test/501-1/sub.m3u8",
+            "quality": "720p",
+            "kind": "sub",
+            "label": "SUB",
+            "headers": {},
+            "subtitles": [
+              {
+                "url": "https://cdn.sora.example.test/501-1/en.vtt",
+                "lang": "en",
+                "label": "English",
+                "format": "vtt",
+                "default": true
+              },
+              {
+                "url": "https://cdn.sora.example.test/501-1/es.srt",
+                "lang": "es",
+                "label": "Spanish",
+                "format": "srt",
+                "default": false
+              }
+            ],
+            "container": "hls",
+            "audioLang": null
+          },
+          {
+            "url": "https://cdn.sora.example.test/501-1/backup.mp4",
+            "quality": "720p",
+            "kind": "dub",
+            "label": "Backup",
+            "headers": {
+              "Referer": "https://api.sora.example.test/"
+            },
+            "subtitles": [
+              {
+                "url": "https://cdn.sora.example.test/501-1/en.vtt",
+                "lang": "en",
+                "label": "English",
+                "format": "vtt",
+                "default": true
+              },
+              {
+                "url": "https://cdn.sora.example.test/501-1/es.srt",
+                "lang": "es",
+                "label": "Spanish",
+                "format": "srt",
+                "default": false
+              }
+            ],
+            "container": "mp4",
+            "audioLang": null
+          }
+        ],
+        "requests": [
+          "POST https://api.sora.example.test/streams/501-1"
+        ]
+      }
+    },
+    {
+      "name": "async stream: a thrown error is the source's error",
+      "module": "async",
+      "call": "getVideoSources",
+      "args": [
+        "https://api.sora.example.test/watch/501-2"
+      ],
+      "expect": {
+        "error": {
+          "contains": "episode not released"
+        }
+      }
+    }
+  ]
+}

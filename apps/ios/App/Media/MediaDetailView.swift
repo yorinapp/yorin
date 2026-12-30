@@ -725,6 +725,10 @@ struct MediaDetailPage: View {
         case .relations:
             ShowRelationsTab(relations: model.info?.relations ?? [], resolving: resolving, open: open)
         case .details:
+            // Anime: Suggestions under the facts (on the iPad they live in the side panel).
+            if kind.isAnime, !padSplit {
+                suggestions
+            }
             ShowDetailsTab(details: ShowDetails(info: model.info, source: ShowDetails.SourceFacts(
                 name: model.isStremio ? nil : app.media.sourceName(id: model.target.sourceID),
                 status: model.detail?.status,
@@ -1252,6 +1256,30 @@ extension MediaDetailPage {
             actionBar(available: barAvailable.subtracting([.webView]))
         } extra: {
             padWatchFrom
+            if kind.isAnime {
+                suggestions
+            }
+        }
+    }
+
+    /// Suggestions (anime): From <source> and Recommended, under the details or in the iPad's side panel.
+    @ViewBuilder
+    private var suggestions: some View {
+        if let media = model.media, let id = media.id {
+            SuggestionsSection(
+                context: SuggestionsContext(
+                    mode: .anime,
+                    title: model.title,
+                    altTitles: model.anilist?.synonyms ?? [],
+                    sourceID: model.target.sourceID,
+                    sourceName: app.media.sourceName(id: model.target.sourceID),
+                    url: model.target.url,
+                    libraryID: id,
+                    anilistID: model.anilist.map { Int($0.id) },
+                    searchesSource: !model.isStremio && model.target.sourceID != MediaRecord.stremioSourceID
+                ),
+                inList: false
+            )
         }
     }
 

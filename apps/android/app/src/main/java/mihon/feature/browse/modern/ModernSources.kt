@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -44,9 +45,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import cafe.adriel.voyager.navigator.LocalNavigator
 import coil3.compose.AsyncImage
 import dev.icerock.moko.resources.StringResource
+import eu.kanade.tachiyomi.ui.browse.extension.ExtensionFilterScreen
+import mihon.app.di.appGraph
 import mihon.feature.sourcehealth.SourceHealthStatus
+import mihon.feature.sources.browse.BrowseEntry
+import mihon.feature.sources.browse.LanguageButton
+import mihon.feature.sources.browse.choiceId
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Add
 import mihon.icons.materialsymbols.roundedfilled.Keep
@@ -70,8 +77,35 @@ data class SourceTileItem(
     val health: SourceHealthStatus? = null,
     /** Manga Customize: the source has a shelf. */
     val shelf: Boolean = false,
+    /** The source in all its languages, when tiles are grouped. */
+    val group: BrowseEntry? = null,
 ) {
     val tile: SourceTile get() = SourceTile(id, name, lang)
+
+    val languages: List<String>
+        get() = group?.variants?.takeIf { it.size > 1 }?.map { it.lang } ?: listOfNotNull(lang?.ifBlank { null })
+
+    /** This tile as the source of [language], or null when it has none. */
+    fun inLanguage(language: String): SourceTileItem? = when {
+        language == (lang ?: "") -> this
+        language !in languages -> null
+        else -> group?.variants?.firstOrNull { it.lang == language }?.let { variant ->
+            copy(id = variant.choiceId.toString(), lang = language)
+        }
+    }
+}
+
+/** "EN ▾" on a grouped tile with more than one language. */
+@Composable
+private fun TileLanguage(tile: SourceTileItem) {
+    val group = tile.group?.takeIf { it.variants.size > 1 } ?: return
+    val preferences = LocalContext.current.appGraph.sourcePreferences
+    val navigator = LocalNavigator.current
+    LanguageButton(
+        group,
+        onPick = { preferences.chooseLanguage(it.groupId, it.lang) },
+        onLanguages = { navigator?.push(ExtensionFilterScreen()) },
+    )
 }
 
 /** Draws a tile's icon; manga, anime sources and add-ons each load theirs differently. */
@@ -145,6 +179,7 @@ fun PinnedStrip(
                         maxLines = 1,
                     )
                 }
+                TileLanguage(tile)
             }
         }
         item(key = "more") {
@@ -254,7 +289,7 @@ fun LazyListScope.sourcesGrid(
             Spacer(Modifier.height(10.dp))
         }
     }
-    val shown = if (selectedLanguage == null) tiles else tiles.filter { (it.lang ?: "") == selectedLanguage }
+    val shown = if (selectedLanguage == null) tiles else tiles.mapNotNull { it.inLanguage(selectedLanguage) }
     shown.chunked(columns).forEach { row ->
         item(key = "$key:${row.first().id}", contentType = "sourceRow") {
             Row(
@@ -316,7 +351,13 @@ private fun SourceCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            (tile.caption ?: tile.lang?.let { languageName(it) })?.let {
+            val count = tile.group?.variants?.size ?: 0
+            val caption = if (count > 1) {
+                pluralStringResource(MR.plurals.src_lang_count, count, count)
+            } else {
+                tile.caption ?: tile.lang?.let { languageName(it) }
+            }
+            caption?.let {
                 Text(
                     it,
                     style = MaterialTheme.typography.bodySmall,
@@ -329,6 +370,7 @@ private fun SourceCard(
         if (tile.pinned) {
             Icon(MaterialSymbols.RoundedFilled.Keep, null, tint = accent, modifier = Modifier.size(16.dp))
         }
+        TileLanguage(tile)
     }
 }
 

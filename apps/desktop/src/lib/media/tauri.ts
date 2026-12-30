@@ -23,10 +23,19 @@ function parse(json: string): unknown {
 export const tauriMediaApi: MediaApi = {
   repos: () => cast(commands.mediaRepos()),
   addRepo: (url) => cast(commands.mediaRepoAdd(url)),
+  previewRepo: (url) => cast(commands.mediaRepoPreview(url)),
   removeRepo: (url) => done(commands.mediaRepoRemove(url)),
   extensions: (refresh) => cast(commands.mediaExtensions(refresh)),
   installExtension: (repoUrl, id) => cast(commands.mediaExtensionInstall(repoUrl, id)),
   uninstallExtension: (sourceId) => done(commands.mediaExtensionUninstall(sourceId)),
+  addSora: (url) => cast(commands.mediaSoraAdd(url)),
+  hayasePreview: (url) => cast(commands.hayasePreview(url)),
+  hayaseAdd: (url) => cast(commands.hayaseAdd(url)),
+  marketplaces: () => cast(commands.seanimeRepos()),
+  keepMarketplace: (url) => done(commands.seanimeRepoAdd(url)),
+  installMarketplace: (url, sourceId) => done(commands.shimAdd('seanime', url, [sourceId])),
+  hayaseInstalled: () => cast(commands.hayaseInstalled()),
+  hayaseRemove: (sourceId) => done(commands.hayaseRemove(sourceId)),
   sourceSettings: async (sourceId): Promise<MediaSourceSettings> => {
     const s = await commands.mediaSourceSettings(sourceId);
     return {
@@ -61,6 +70,7 @@ export const tauriMediaApi: MediaApi = {
 
   pluginRepos: () => cast(commands.pluginRepos()),
   linkText: (link) => cast(commands.linkText(link)),
+  mihonStorePeek: (link) => cast(commands.mihonStorePeek(link)),
   previewPluginRepo: (link) => cast(commands.pluginPreview(link)),
   addPluginRepo: (link) => cast(commands.pluginAdd(link)),
   updatePluginRepo: (url) => cast(commands.pluginUpdate(url)),

@@ -4,13 +4,18 @@
   import Skeleton from '$lib/ds/components/Skeleton.svelte';
   import { gridNav } from '$lib/ds/components/gridnav';
   import SourceIcon from '$lib/manga/SourceIcon.svelte';
-  import { langName } from '$lib/manga/format';
   import { sources } from '$lib/manga/stores.svelte';
   import { mediaApi } from '$lib/media';
   import { addonHref, addonsFor } from '$lib/media/addon-browse';
   import type { ModeId } from '$lib/ds/tokens/tokens.ts';
   import { novelsApi } from '$lib/novels';
-  import { forBrowse, sourcePrefs } from '$lib/sources/prefs.svelte';
+  import { sourcePrefs } from '$lib/sources/prefs.svelte';
+  import { goto } from '$app/navigation';
+  import { langLabel } from './builders';
+  import { rowDetail, type ShownGroup } from './languageGroups';
+  import LanguageSwitch from './LanguageSwitch.svelte';
+  import { sourceLanguages } from './languages.svelte';
+  import { mangaLangSources } from './mangaSources';
 
   /**
    * Browse › Sources, as on the phones: the installed sources of the section you are in (Manga, Anime, Movies & TV,
@@ -20,9 +25,12 @@
   let { mode }: { mode: ModeId } = $props();
 
   type Row = {
-    key: string;
+    /** The source ID (or add-on key). */
+    id: string;
     name: string;
-    lang: string | null;
+    lang: string;
+    pkg?: string | null;
+    repo?: string | null;
     icon: string | null;
     href: string;
     local?: boolean;
@@ -40,12 +48,11 @@
     const done = (r: Row[]) => alive && (rows = r);
     if (m === 'manga')
       void (sources.loaded ? Promise.resolve(sources.list) : sources.load())
+        .then(mangaLangSources)
         .then((list) =>
           done(
-            list.map((s) => ({
-              key: s.id,
-              name: s.name,
-              lang: s.isLocal ? null : s.lang,
+            list.map(({ source: s, ...g }) => ({
+              ...g,
               icon: s.iconUrl,
               href: `/sources/${s.id}`,
               local: s.isLocal,
@@ -54,14 +61,14 @@
         )
         .catch(() => done([]));
     else if (m === 'novels')
-      void novelsApi
-        .sources()
-        .then((r) =>
+      void Promise.all([novelsApi.sources(), novelsApi.catalog(false).catch(() => null)])
+        .then(([r, catalog]) =>
           done(
             r.installed.map((s) => ({
-              key: s.sourceId,
+              id: s.sourceId,
               name: s.name,
               lang: s.lang,
+              repo: catalog?.plugins.find((p) => p.pluginId === s.pluginId)?.repository ?? s.site,
               icon: s.iconUrl,
               href: `/sources/novel/${s.sourceId}`,
             })),
@@ -74,9 +81,10 @@
         .then((all) =>
           done(
             addonsFor(all, m).map((a) => ({
-              key: a.key,
+              id: a.key,
               name: a.name,
-              lang: null,
+              lang: '',
+              repo: a.key,
               icon: a.logo ?? null,
               href: addonHref(a.key),
             })),
@@ -88,10 +96,25 @@
     };
   });
 
+  // One row per source, in the languages you chose; pinned ones first, hidden ones left out.
+  const ids = (g: ShownGroup<Row>) => g.all.map((r) => r.id);
+  const pinnedOf = (g: ShownGroup<Row>) => g.all.some((r) => sourcePrefs.isPinned(r.id));
+  const groups = $derived.by(() => {
+    const listed = sourceLanguages.group(rows ?? []).filter((g) => !sourcePrefs.allHidden(ids(g)));
+    return [...listed.filter(pinnedOf), ...listed.filter((g) => !pinnedOf(g))];
+  });
   const shown = $derived.by(() => {
     const q = filter.trim().toLowerCase();
-    return forBrowse(rows ?? [], (r) => r.key).filter((r) => !q || r.name.toLowerCase().includes(q));
+    return groups.filter((g) => !q || g.name.toLowerCase().includes(q));
   });
+
+  function openIn(g: ShownGroup<Row>, lang: string) {
+    const row = g.visible.find((r) => r.lang === lang);
+    if (!row) return;
+    sourceLanguages.remember(g.key, lang);
+    sourcePrefs.use(row.href);
+    void goto(row.href);
+  }
 
   function onWindowKey(e: KeyboardEvent) {
     const t = e.target as HTMLElement | null;
@@ -108,7 +131,7 @@
   <section class="sources" aria-label="Sources">
     <header>
       <h2 class="t-title3">Sources</h2>
-      {#if rows && rows.length > 6}
+      {#if groups.length > 6}
         <div class="find">
           <SearchField bind:value={filter} bind:el={field} placeholder="Filter sources  /" />
         </div>
@@ -120,22 +143,40 @@
       </div>
     {:else}
       <div class="grid" role="list" use:gridNav>
-        {#each shown as r (r.key)}
-          {@const pinned = sourcePrefs.isPinned(r.key)}
+        {#each shown as g (g.key)}
+          {@const r = sourceLanguages.open(g)}
+          {@const pinned = pinnedOf(g)}
           <div class="row" role="listitem">
             <a class="open" href={r.href} data-grid-item onclick={() => sourcePrefs.use(r.href)}>
-              <SourceIcon src={r.icon} name={r.name} local={r.local} size={36} />
+              <SourceIcon src={r.icon} name={g.name} local={r.local} size={36} />
               <span class="text">
-                <span class="name">{r.name}</span>
-                {#if r.lang}<span class="lang t-3">{langName(r.lang)}</span>{/if}
+                <span class="name">{g.name}</span>
+                {#if r.lang}
+                  <span class="lang t-3">
+                    {rowDetail(g.visible, langLabel)}
+                  </span>
+                {/if}
               </span>
             </a>
+            {#if g.visible.length > 1}
+              <LanguageSwitch
+                name={g.name}
+                current={r.lang}
+                languages={g.visible.map((x) => x.lang)}
+                onpick={(l) => openIn(g, l)}
+              />
+            {/if}
             <IconButton
               icon={pinned ? 'pin-off' : 'pin'}
-              label={pinned ? `Unpin ${r.name}` : `Pin ${r.name}`}
+              label={pinned ? `Unpin ${g.name}` : `Pin ${g.name}`}
               size="sm"
               class={pinned ? 'pin on' : 'pin'}
-              onclick={() => sourcePrefs.setPinned([r.key], !pinned, [r.href])}
+              onclick={() =>
+                sourcePrefs.setPinned(
+                  ids(g),
+                  !pinned,
+                  g.all.map((x) => x.href),
+                )}
             />
           </div>
         {:else}

@@ -67,6 +67,7 @@ object SourceGrouping {
         languages: List<String>,
         order: SourceOrder = SourceOrder.POPULAR,
         keepInstalled: Boolean = false,
+        showEvery: Boolean = false,
     ): GroupedSources<T> {
         val offered = if (keepInstalled) sources else sources.filterNot { it.installed }
         val runnable = offered.filter { it.runnable }
@@ -88,7 +89,7 @@ object SourceGrouping {
         }
         byLang.entries.filter { it.key !in taken }
             .sortedWith(compareBy<Map.Entry<String, List<T>>>({ -it.value.size }, { it.key }))
-            .forEach { sections += make(it.key, it.value, open = false) }
+            .forEach { sections += make(it.key, it.value, open = showEvery) }
         return GroupedSources(sections, offered.size - runnable.size, runnable.size)
     }
 }

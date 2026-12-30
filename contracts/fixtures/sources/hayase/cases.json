@@ -1,0 +1,603 @@
+{
+  "about": "Hayase shim cases (contracts/source-shims/hayase). Each case: a fresh context with media-prelude.js and hayase-shim.js. `parseManifest` cases call `__hayaseShim.parseManifest(text, manifestUrl)`. The others parse `manifest`, pick the entry `extension`, call `__hayaseShim.load(entryJSON, code)` with the file in `code`, then `__hayaseRuntime.describe()` or `invoke(call, args)`. HTTP is answered only from `routes`. `expect.equals` is the exact result JSON; `expect.error.contains` a part of the error text. Synthetic hosts only.",
+  "manifest": {
+    "file": "manifest.json",
+    "url": "https://hayase.example.test/repo/manifest.json"
+  },
+  "code": {
+    "example-torrents": "example-torrents.js",
+    "example-subtitles": "example-subtitles.js",
+    "example-webseeds": "example-webseeds.js",
+    "example-usenet": "example-usenet.js"
+  },
+  "routes": [
+    {
+      "url": "https://tracker.example.test/api/ping",
+      "body": "pong"
+    },
+    {
+      "url": "https://tracker.example.test/api/single?q=Example%20Show&ep=3&res=1080",
+      "file": "tracker-single.json"
+    },
+    {
+      "url": "https://tracker.example.test/api/single?q=Example%20Show&ep=3&res=1080&trusted=1",
+      "body": []
+    },
+    {
+      "url": "https://tracker.example.test/api/batch?q=Example%20Show&res=1080",
+      "file": "tracker-batch.json"
+    },
+    {
+      "url": "https://tracker.example.test/api/movie?q=Broken",
+      "status": 500,
+      "body": "oops"
+    },
+    {
+      "url": "https://subs.example.test/find?anilist=1001&ep=3",
+      "file": "subs-find.json"
+    }
+  ],
+  "cases": [
+    {
+      "name": "manifest v2: entries, kinds, support, settings rows and addresses resolved against the manifest",
+      "call": "parseManifest",
+      "manifest": "manifest.json",
+      "manifestUrl": "https://hayase.example.test/repo/manifest.json",
+      "expect": {
+        "equals": {
+          "manifestVersion": 2,
+          "name": "Example Hayase Extensions",
+          "extensions": [
+            {
+              "id": "example-torrents",
+              "name": "Example Torrents",
+              "version": "1.0.0",
+              "kind": "torrent",
+              "supported": true,
+              "reason": null,
+              "code": "https://hayase.example.test/repo/example-torrents.js",
+              "icon": "https://hayase.example.test/repo/icons/torrents.png",
+              "update": "https://hayase.example.test/repo/manifest.json",
+              "languages": [
+                "en",
+                "ja"
+              ],
+              "media": "sub",
+              "accuracy": "high",
+              "nsfw": false,
+              "settings": [
+                {
+                  "key": "trusted",
+                  "label": "Trusted uploads only",
+                  "type": "bool",
+                  "default": false
+                },
+                {
+                  "key": "mirror",
+                  "label": "Mirror address",
+                  "type": "text",
+                  "default": ""
+                }
+              ]
+            },
+            {
+              "id": "example-subtitles",
+              "name": "Example Subtitles",
+              "version": "0.3.0",
+              "kind": "subtitle",
+              "supported": true,
+              "reason": null,
+              "code": "https://hayase.example.test/ext/example-subtitles.js",
+              "icon": "https://hayase.example.test/icons/subs.png",
+              "update": null,
+              "languages": [
+                "en",
+                "es"
+              ],
+              "media": "both",
+              "accuracy": "medium",
+              "nsfw": false,
+              "settings": []
+            },
+            {
+              "id": "example-webseeds",
+              "name": "Example Web Seeds",
+              "version": "0.1.0",
+              "kind": "webseed",
+              "supported": true,
+              "reason": null,
+              "code": "https://hayase.example.test/repo/example-webseeds.js",
+              "icon": null,
+              "update": null,
+              "languages": [],
+              "media": "both",
+              "accuracy": "medium",
+              "nsfw": false,
+              "settings": []
+            },
+            {
+              "id": "example-usenet",
+              "name": "Example Usenet",
+              "version": "1.0.0",
+              "kind": "nzb",
+              "supported": false,
+              "reason": "Usenet (NZB) sources are not supported in Yorin",
+              "code": "https://hayase.example.test/repo/example-usenet.js",
+              "icon": null,
+              "update": null,
+              "languages": [],
+              "media": "both",
+              "accuracy": "medium",
+              "nsfw": false,
+              "settings": []
+            },
+            {
+              "id": "example-mystery",
+              "name": "Example Mystery",
+              "version": "1.0.0",
+              "kind": "unknown",
+              "supported": false,
+              "reason": "This Hayase source type (music) is not supported in Yorin",
+              "code": "https://hayase.example.test/repo/example-mystery.js",
+              "icon": null,
+              "update": null,
+              "languages": [],
+              "media": "both",
+              "accuracy": "medium",
+              "nsfw": false,
+              "settings": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "manifest v1: a bare array; an entry without code is not supported",
+      "call": "parseManifest",
+      "manifest": "manifest-v1.json",
+      "manifestUrl": "https://hayase.example.test/v1/index.json",
+      "expect": {
+        "equals": {
+          "manifestVersion": 1,
+          "name": null,
+          "extensions": [
+            {
+              "id": "example-torrents",
+              "name": "Example Torrents",
+              "version": "0.9.0",
+              "kind": "torrent",
+              "supported": true,
+              "reason": null,
+              "code": "https://hayase.example.test/v1/example-torrents.js",
+              "icon": null,
+              "update": null,
+              "languages": [],
+              "media": "both",
+              "accuracy": "low",
+              "nsfw": false,
+              "settings": []
+            },
+            {
+              "id": "No Code",
+              "name": "No Code",
+              "version": "",
+              "kind": "torrent",
+              "supported": false,
+              "reason": "The manifest entry has no code",
+              "code": null,
+              "icon": null,
+              "update": null,
+              "languages": [],
+              "media": "both",
+              "accuracy": "medium",
+              "nsfw": false,
+              "settings": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "describe: a torrent source",
+      "extension": "example-torrents",
+      "call": "describe",
+      "expect": {
+        "equals": {
+          "shim": "hayase",
+          "shimVersion": 1,
+          "info": {
+            "id": "example-torrents",
+            "name": "Example Torrents",
+            "version": "1.0.0",
+            "kind": "torrent",
+            "supported": true,
+            "reason": null,
+            "code": "https://hayase.example.test/repo/example-torrents.js",
+            "icon": "https://hayase.example.test/repo/icons/torrents.png",
+            "update": "https://hayase.example.test/repo/manifest.json",
+            "languages": [
+              "en",
+              "ja"
+            ],
+            "media": "sub",
+            "accuracy": "high",
+            "nsfw": false,
+            "settings": [
+              {
+                "key": "trusted",
+                "label": "Trusted uploads only",
+                "type": "bool",
+                "default": false
+              },
+              {
+                "key": "mirror",
+                "label": "Mirror address",
+                "type": "text",
+                "default": ""
+              }
+            ]
+          },
+          "methods": [
+            "test",
+            "single",
+            "batch",
+            "movie"
+          ],
+          "settings": [
+            {
+              "key": "trusted",
+              "label": "Trusted uploads only",
+              "type": "bool",
+              "default": false
+            },
+            {
+              "key": "mirror",
+              "label": "Mirror address",
+              "type": "text",
+              "default": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "test: the source's own check",
+      "extension": "example-torrents",
+      "call": "test",
+      "args": [],
+      "expect": {
+        "equals": true
+      }
+    },
+    {
+      "name": "single: results become torrent offers (hex and base32 hashes, trackers, dedupe, exclusions, no-hash skipped)",
+      "extension": "example-torrents",
+      "call": "single",
+      "args": [
+        {
+          "anilistId": 1001,
+          "titles": [
+            "Example Show",
+            "Ekusanpuru"
+          ],
+          "episode": 3,
+          "episodeCount": 12,
+          "resolution": "1080p",
+          "exclusions": [
+            "x265"
+          ]
+        }
+      ],
+      "expect": {
+        "equals": {
+          "offers": [
+            {
+              "title": "[Example] Example Show - 03 [1080p].mkv",
+              "url": "magnet:?xt=urn:btih:ABCDEFABCDEFABCDEFABCDEFABCDEFABCDEFABCD&dn=Example&tr=udp%3A%2F%2Ftracker.example.test%3A1337%2Fannounce&tr=https%3A%2F%2Ftracker.example.test%2Fannounce",
+              "infoHash": "abcdefabcdefabcdefabcdefabcdefabcdefabcd",
+              "fileIdx": null,
+              "sources": [
+                "tracker:udp://tracker.example.test:1337/announce",
+                "tracker:https://tracker.example.test/announce"
+              ],
+              "webSeeds": [],
+              "torrentUrl": null,
+              "seeders": 120,
+              "leechers": 8,
+              "downloads": 900,
+              "size": 1468006400,
+              "date": "2024-04-05T12:00:00.000Z",
+              "accuracy": "high",
+              "batch": false,
+              "best": true,
+              "sourceId": "hayase.example"
+            },
+            {
+              "title": "[Other] Example Show - 03 [1080p][HEVC].mkv",
+              "url": "magnet:?xt=urn:btih:abd3b6866fbcad1ae918113a311ef8c058a638f9",
+              "infoHash": "abd3b6866fbcad1ae918113a311ef8c058a638f9",
+              "fileIdx": null,
+              "sources": [],
+              "webSeeds": [],
+              "torrentUrl": "https://tracker.example.test/dl/2.torrent",
+              "seeders": 40,
+              "leechers": 2,
+              "downloads": 10,
+              "size": 734003200,
+              "date": "2024-04-05T13:00:00.000Z",
+              "accuracy": "high",
+              "batch": false,
+              "best": false,
+              "sourceId": "hayase.example"
+            }
+          ],
+          "skipped": [
+            {
+              "title": "[NoHash] Example Show - 03 [1080p].mkv",
+              "reason": "no info hash"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "single: settings reach the query",
+      "extension": "example-torrents",
+      "call": "single",
+      "settings": {
+        "trusted": true
+      },
+      "args": [
+        {
+          "anilistId": 1001,
+          "titles": [
+            "Example Show"
+          ],
+          "episode": 3,
+          "resolution": "1080"
+        }
+      ],
+      "expect": {
+        "equals": {
+          "offers": [],
+          "skipped": []
+        }
+      }
+    },
+    {
+      "name": "batch: offers are marked batch",
+      "extension": "example-torrents",
+      "call": "batch",
+      "args": [
+        {
+          "anilistId": 1001,
+          "titles": [
+            "Example Show"
+          ],
+          "episodeCount": 12,
+          "resolution": "1080"
+        }
+      ],
+      "expect": {
+        "equals": {
+          "offers": [
+            {
+              "title": "[Example] Example Show (01-12) [1080p][Batch]",
+              "url": "magnet:?xt=urn:btih:3333333333333333333333333333333333333333",
+              "infoHash": "3333333333333333333333333333333333333333",
+              "fileIdx": null,
+              "sources": [],
+              "webSeeds": [],
+              "torrentUrl": null,
+              "seeders": 55,
+              "leechers": 4,
+              "downloads": 300,
+              "size": 17616076800,
+              "date": "2024-04-24T23:06:40.000Z",
+              "accuracy": "high",
+              "batch": true,
+              "best": false,
+              "sourceId": "hayase.example"
+            }
+          ],
+          "skipped": []
+        }
+      }
+    },
+    {
+      "name": "movie: an HTTP error is the source's error",
+      "extension": "example-torrents",
+      "call": "movie",
+      "args": [
+        {
+          "anilistId": 2002,
+          "titles": [
+            "Broken"
+          ]
+        }
+      ],
+      "expect": {
+        "error": {
+          "contains": "Example Torrents movie failed: tracker answered 500"
+        }
+      }
+    },
+    {
+      "name": "describe: a subtitle source",
+      "extension": "example-subtitles",
+      "call": "describe",
+      "expect": {
+        "equals": {
+          "shim": "hayase",
+          "shimVersion": 1,
+          "info": {
+            "id": "example-subtitles",
+            "name": "Example Subtitles",
+            "version": "0.3.0",
+            "kind": "subtitle",
+            "supported": true,
+            "reason": null,
+            "code": "https://hayase.example.test/ext/example-subtitles.js",
+            "icon": "https://hayase.example.test/icons/subs.png",
+            "update": null,
+            "languages": [
+              "en",
+              "es"
+            ],
+            "media": "both",
+            "accuracy": "medium",
+            "nsfw": false,
+            "settings": []
+          },
+          "methods": [
+            "test",
+            "subtitles"
+          ],
+          "settings": []
+        }
+      }
+    },
+    {
+      "name": "subtitles: results become subtitle tracks (non-http dropped)",
+      "extension": "example-subtitles",
+      "call": "subtitles",
+      "args": [
+        {
+          "anilistId": 1001,
+          "titles": [
+            "Example Show"
+          ],
+          "episode": 3
+        }
+      ],
+      "expect": {
+        "equals": [
+          {
+            "url": "https://subs.example.test/files/example-03.en.ass",
+            "lang": "en",
+            "label": "Example Subs",
+            "format": "ass",
+            "default": false
+          },
+          {
+            "url": "https://subs.example.test/files/example-03.es.srt",
+            "lang": "es",
+            "label": "Ejemplo",
+            "format": "srt",
+            "default": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "torrent methods are not on a subtitle source",
+      "extension": "example-subtitles",
+      "call": "single",
+      "args": [
+        {
+          "anilistId": 1001
+        }
+      ],
+      "expect": {
+        "error": {
+          "contains": "single is not supported by this source"
+        }
+      }
+    },
+    {
+      "name": "web seeds: a hash and a URL become an offer with webSeeds; a URL alone is a direct offer",
+      "extension": "example-webseeds",
+      "call": "single",
+      "args": [
+        {
+          "anilistId": 1001,
+          "titles": [
+            "Example Show"
+          ],
+          "episode": 3
+        }
+      ],
+      "expect": {
+        "equals": {
+          "offers": [
+            {
+              "title": "Example Show - 3 [1080p]",
+              "url": "magnet:?xt=urn:btih:1111111111111111111111111111111111111111",
+              "infoHash": "1111111111111111111111111111111111111111",
+              "fileIdx": null,
+              "sources": [],
+              "webSeeds": [
+                "https://seed.example.test/files/example-show-3.mkv"
+              ],
+              "torrentUrl": null,
+              "seeders": 0,
+              "leechers": 0,
+              "downloads": 0,
+              "size": 1073741824,
+              "date": "2024-04-05T12:00:00.000Z",
+              "accuracy": "medium",
+              "batch": false,
+              "best": false,
+              "sourceId": "hayase.example"
+            },
+            {
+              "title": "Example Show - 3 (direct)",
+              "url": "https://seed.example.test/direct/example-show-3.mp4",
+              "infoHash": null,
+              "direct": true,
+              "size": 536870912,
+              "date": "2024-04-05T12:00:00.000Z",
+              "accuracy": "low",
+              "sourceId": "hayase.example"
+            }
+          ],
+          "skipped": []
+        }
+      }
+    },
+    {
+      "name": "describe: a Usenet source is listed but not supported",
+      "extension": "example-usenet",
+      "call": "describe",
+      "expect": {
+        "equals": {
+          "shim": "hayase",
+          "shimVersion": 1,
+          "info": {
+            "id": "example-usenet",
+            "name": "Example Usenet",
+            "version": "1.0.0",
+            "kind": "nzb",
+            "supported": false,
+            "reason": "Usenet (NZB) sources are not supported in Yorin",
+            "code": "https://hayase.example.test/repo/example-usenet.js",
+            "icon": null,
+            "update": null,
+            "languages": [],
+            "media": "both",
+            "accuracy": "medium",
+            "nsfw": false,
+            "settings": []
+          },
+          "methods": [],
+          "settings": []
+        }
+      }
+    },
+    {
+      "name": "invoke on a Usenet source says why in words",
+      "extension": "example-usenet",
+      "call": "single",
+      "args": [
+        {
+          "anilistId": 1001
+        }
+      ],
+      "expect": {
+        "error": {
+          "contains": "Usenet (NZB) sources are not supported in Yorin"
+        }
+      }
+    }
+  ]
+}

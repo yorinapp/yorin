@@ -17,6 +17,9 @@
   import type { NovelCard, NovelFilterDef, NovelFilterValues, NovelSource } from './api';
   import { activeCount } from './filters';
   import { novelsApi } from './index';
+  import { groupSources } from '$lib/sources/languageGroups';
+  import LanguageSwitch from '$lib/sources/LanguageSwitch.svelte';
+  import { sourceLanguages } from '$lib/sources/languages.svelte';
   import NovelFilterSheet from './NovelFilterSheet.svelte';
   import NovelSettingsSheet from './NovelSettingsSheet.svelte';
 
@@ -94,12 +97,36 @@
     }
   }
 
+  // The same source in its other languages (same repo, same name); opening one remembers the choice for its row.
+  let siblings = $state<{ id: string; lang: string }[]>([]);
+  const offered = $derived(
+    siblings.filter((s) => s.id === sourceId || sourceLanguages.shows(s.lang)).map((s) => s.lang),
+  );
+  function switchLanguage(lang: string) {
+    const other = siblings.find((s) => s.lang === lang);
+    if (other) void goto(`/sources/novel/${other.id}`);
+  }
+
   $effect(() => {
     void sourceId;
     void (async () => {
       try {
-        const s = await novelsApi.sources();
+        const [s, catalog] = await Promise.all([
+          novelsApi.sources(),
+          novelsApi.catalog(false).catch(() => null),
+        ]);
         source = s.installed.find((x) => x.sourceId === sourceId) ?? null;
+        const own = groupSources(
+          s.installed.map((x) => ({
+            id: x.sourceId,
+            name: x.name,
+            lang: x.lang,
+            repo: catalog?.plugins.find((p) => p.pluginId === x.pluginId)?.repository ?? x.site,
+          })),
+        ).find((g) => g.all.some((x) => x.id === sourceId));
+        siblings = own?.all ?? [];
+        const lang = own?.all.find((x) => x.id === sourceId)?.lang;
+        if (own && lang) untrack(() => sourceLanguages.remember(own.key, lang));
         if (source?.hasFilters) defs = await novelsApi.sourceFilters(sourceId);
       } catch {
         /* the listing below shows the failure */
@@ -146,6 +173,11 @@
   eyebrow="Books"
   subtitle={source ? [source.site, source.lang].filter(Boolean).join(' · ') : undefined}
 >
+  {#snippet titleExtra()}
+    {#if source && offered.length > 1}
+      <LanguageSwitch name={source.name} current={source.lang} languages={offered} onpick={switchLanguage} />
+    {/if}
+  {/snippet}
   {#snippet actions()}
     <form
       class="search"

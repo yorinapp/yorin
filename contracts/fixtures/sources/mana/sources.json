@@ -1,0 +1,27 @@
+{
+  "sources": [
+    {
+      "id": "app.yorin.tests.mana",
+      "name": "Example Mana",
+      "version": "0.4.0",
+      "website": "https://mana.example.test",
+      "supportedLanguages": ["en_US"],
+      "rating": 0,
+      "thumbnail": "icon.png",
+      "path": "Example Mana",
+      "environment": "source",
+      "intents": { "preferenceMenuBuilder": true },
+      "hash": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "id": "app.yorin.tests.mana-tracker",
+      "name": "Example Mana Tracker",
+      "version": "0.1.0",
+      "path": "Example Mana Tracker",
+      "environment": "tracker",
+      "hash": "1111111111111111111111111111111111111111111111111111111111111111"
+    }
+  ],
+  "repositoryName": "Example Mana Repository",
+  "thumbnail": ""
+}

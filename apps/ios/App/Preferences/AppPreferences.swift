@@ -1,4 +1,5 @@
 import Foundation
+import MangaCore
 import Observation
 import SwiftUI
 
@@ -77,8 +78,32 @@ final class AppPreferences {
     }
 
     /// Languages whose sources and extensions are shown.
+    var languageOrder: [String] {
+        didSet { defaults.set(languageOrder, forKey: Keys.enabledLanguages) }
+    }
+
+    /// Source languages without their order. Setting it keeps the order of the ones that stay; new ones go last.
     var enabledLanguages: Set<String> {
-        didSet { defaults.set(enabledLanguages.sorted(), forKey: Keys.enabledLanguages) }
+        get { Set(languageOrder) }
+        set {
+            languageOrder = languageOrder.filter(newValue.contains)
+                + newValue.subtracting(languageOrder).sorted()
+        }
+    }
+
+    /// "Show every language": nothing is filtered by language (contracts/fixtures/sources/language-groups.json).
+    var showEveryLanguage: Bool {
+        didSet { defaults.set(showEveryLanguage, forKey: Keys.showEveryLanguage) }
+    }
+
+    /// Whether a source in `lang` shows.
+    func showsLanguage(_ lang: String) -> Bool {
+        SourceLanguageGroups.isVisible(lang, languages: languageOrder, showEvery: showEveryLanguage)
+    }
+
+    /// The languages that filter lists; empty means no filter.
+    var filterLanguages: Set<String> {
+        showEveryLanguage ? [] : enabledLanguages
     }
 
     /// Show source listings as a list instead of a grid.
@@ -349,7 +374,8 @@ final class AppPreferences {
         pinnedSources = set(Keys.pinnedSources) ?? []
         hiddenSources = set(Keys.hiddenSources) ?? []
         lastUsedSource = defaults.object(forKey: Keys.lastUsedSource) as? Int64 ?? -1
-        enabledLanguages = set(Keys.enabledLanguages) ?? Self.defaultLanguages()
+        languageOrder = defaults.stringArray(forKey: Keys.enabledLanguages) ?? Self.defaultLanguages()
+        showEveryLanguage = defaults.bool(forKey: Keys.showEveryLanguage)
         browseAsList = defaults.bool(forKey: Keys.browseAsList)
         onlySearchPinned = defaults.bool(forKey: Keys.onlySearchPinned)
         // No repository is built in; `adoptImplicitRepositories` keeps the old built-in one for those using it.
@@ -423,12 +449,15 @@ final class AppPreferences {
     }
 
     /// J2K enables "all" plus the device language by default.
-    static func defaultLanguages(_ preferred: [String] = Locale.preferredLanguages) -> Set<String> {
-        var languages: Set = ["all", "en"]
+    static func defaultLanguages(_ preferred: [String] = Locale.preferredLanguages) -> [String] {
+        var languages: [String] = []
         if let first = preferred.first?.split(separator: "-").first {
-            languages.insert(String(first))
+            languages.append(String(first))
         }
-        return languages
+        if !languages.contains("en") {
+            languages.append("en")
+        }
+        return languages + ["all"]
     }
 
     func togglePinned(_ sourceID: Int64) {
@@ -485,6 +514,7 @@ final class AppPreferences {
         static let legacyNovelHidden = "novels.hiddenSources"
         static let lastUsedSource = "last_catalogue_source"
         static let enabledLanguages = "source_languages"
+        static let showEveryLanguage = "sources_show_every_language"
         static let browseAsList = "pref_display_catalogue_as_list"
         static let onlySearchPinned = "only_search_pinned"
         static let extensionRepositories = "extension_repos"

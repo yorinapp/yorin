@@ -1,5 +1,6 @@
 package mihon.feature.media.ui.browse
 
+import android.webkit.WebSettings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,13 +31,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.network.resilience.SourceResilience
 import eu.kanade.tachiyomi.ui.browse.source.browse.SourceFilterDialog
+import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import mihon.app.di.appGraph
 import mihon.feature.media.aniyomi.AniyomiSourceHost
 import mihon.feature.media.aniyomi.AniyomiSourcePreferencesScreen
@@ -44,17 +50,23 @@ import mihon.feature.media.runtime.MediaHomeRow
 import mihon.feature.media.runtime.MediaItem
 import mihon.feature.media.ui.MediaCarouselPoster
 import mihon.feature.media.ui.MediaErrorState
+import mihon.feature.media.ui.MediaMode
 import mihon.feature.media.ui.MediaPosterCell
 import mihon.feature.media.ui.detail.MediaDetailScreen
 import mihon.feature.media.ui.extensions.MediaSourceSettingsScreen
+import mihon.feature.sources.LanguageGroups
+import mihon.feature.sources.browse.SourceLanguageSwitch
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.FilterList
+import mihon.icons.materialsymbols.rounded.Public
+import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.Settings
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.IosSearchField
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
+import tachiyomi.presentation.core.screens.EmptyScreenAction
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.theme.GroupedSectionHeader
 
@@ -77,16 +89,47 @@ class MediaSourceScreen(private val sourceId: Long) : Screen() {
         LaunchedEffect(aniyomiHost) { aniyomiHost?.let(viewModel::loadFilters) }
         val filters by viewModel.filters.collectAsStateWithLifecycle()
         var showFilters by rememberSaveable { mutableStateOf(false) }
+        val context = LocalContext.current
+        val baseUrl = source?.host?.info?.baseUrl?.takeIf { it.startsWith("http") }
+        var webViewHost by rememberSaveable { mutableStateOf<String?>(null) }
+
+        // Back from the WebView: the cookies are in the shared jar; send its User-Agent too, and retry a failed load.
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+            webViewHost?.let { passed ->
+                webViewHost = null
+                val userAgent = runCatching { WebSettings.getDefaultUserAgent(context) }.getOrNull()
+                viewModel.host?.challengePassed(passed, userAgent)
+                if (state.error != null || pager?.state?.value?.error != null) viewModel.retry()
+            }
+        }
 
         Scaffold(
             topBar = {
                 AppBar(
-                    title = source?.entry?.name ?: "",
+                    title = source?.entry?.name?.let { LanguageGroups.strip(it, source.entry.lang) } ?: "",
                     navigateUp = navigator::pop,
+                    titleExtra = {
+                        val anime = source?.entry?.type.orEmpty().let { types ->
+                            types.isEmpty() || types.any { it.equals("anime", ignoreCase = true) }
+                        }
+                        SourceLanguageSwitch(if (anime) MediaMode.ANIME else MediaMode.MOVIES_TV, sourceId) {
+                            navigator.replace(MediaSourceScreen(it))
+                        }
+                    },
                     actions = {
                         if (filters != null) {
                             IconButton(onClick = { showFilters = true }) {
                                 Icon(MaterialSymbols.Rounded.FilterList, stringResource(MR.strings.action_filter))
+                            }
+                        }
+                        if (baseUrl != null) {
+                            IconButton(
+                                onClick = {
+                                    webViewHost = baseUrl.toUri().host
+                                    navigator.push(WebViewScreen(baseUrl, source?.entry?.name))
+                                },
+                            ) {
+                                Icon(MaterialSymbols.Rounded.Public, stringResource(MR.strings.action_open_in_web_view))
                             }
                         }
                         if (source?.entry?.hasSettings == true ||
@@ -190,7 +233,30 @@ internal fun PagedGrid(pager: MediaPager, viewModel: MediaSourceViewModel, onOpe
         when {
             state.loading || (state.page == 0 && state.error == null) -> LoadingScreen()
             state.error != null -> MediaErrorState(state.error!!, viewModel.host, viewModel::retry)
-            else -> EmptyScreen(stringResource(MR.strings.no_results_found))
+            else -> {
+                val navigator = LocalNavigator.currentOrThrow
+                val baseUrl = viewModel.host?.info?.baseUrl?.takeIf { it.startsWith("http") }
+                val listState = SourceResilience.listState(if (state.page > 1) 2 else 1, 0, baseUrl != null)
+                if (listState.kind == SourceResilience.ListKind.EmptyFirstPage && baseUrl != null) {
+                    EmptyScreen(
+                        message = stringResource(MR.strings.source_empty_check_in_webview),
+                        actions = listOf(
+                            EmptyScreenAction(
+                                stringRes = MR.strings.action_retry,
+                                icon = MaterialSymbols.Rounded.Refresh,
+                                onClick = viewModel::retry,
+                            ),
+                            EmptyScreenAction(
+                                stringRes = MR.strings.action_open_in_web_view,
+                                icon = MaterialSymbols.Rounded.Public,
+                                onClick = { navigator.push(WebViewScreen(baseUrl, viewModel.host?.info?.name)) },
+                            ),
+                        ),
+                    )
+                } else {
+                    EmptyScreen(stringResource(MR.strings.no_results_found))
+                }
+            }
         }
         return
     }

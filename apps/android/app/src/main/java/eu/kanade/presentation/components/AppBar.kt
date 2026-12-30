@@ -2,6 +2,7 @@ package eu.kanade.presentation.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -105,6 +106,8 @@ fun AppBar(
     largeTitle: Boolean = false,
     bottomContent: (@Composable () -> Unit)? = null,
     startTitle: Boolean = false,
+    /** Drawn right after the title, such as a source's language button. */
+    titleExtra: (@Composable () -> Unit)? = null,
 ) {
     val isActionMode by remember(actionModeCounter) {
         derivedStateOf { actionModeCounter > 0 }
@@ -117,7 +120,7 @@ fun AppBar(
             if (isActionMode) {
                 AppBarTitle(actionModeCounter.toString(), centered = !startTitle)
             } else {
-                AppBarTitle(title, subtitle = subtitle, centered = !startTitle)
+                TitleWithExtra(titleExtra) { AppBarTitle(title, it, subtitle, centered = !startTitle) }
             }
         },
         navigateUp = navigateUp,
@@ -296,6 +299,19 @@ fun tabRootScrollBehavior(): TopAppBarScrollBehavior =
 
 /** Height of a tab root's bar with its iOS large title. */
 private val LargeTitleExpandedHeight = 116.dp
+
+/** [title] with [extra] after it; the title gives up the room first. */
+@Composable
+fun TitleWithExtra(extra: (@Composable () -> Unit)?, title: @Composable (Modifier) -> Unit) {
+    if (extra == null) {
+        title(Modifier)
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            title(Modifier.weight(1f, fill = false))
+            extra()
+        }
+    }
+}
 
 @Composable
 fun AppBarTitle(

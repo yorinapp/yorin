@@ -448,6 +448,7 @@ checksum = "31b698c5f9a010f6573133b09e0de5408834d0c82f8d7475a89fc1867a71cd90"
 dependencies = [
  "axum-core",
  "bytes",
+ "form_urlencoded",
  "futures-util",
  "http",
  "http-body",
@@ -461,6 +462,9 @@ dependencies = [
  "percent-encoding",
  "pin-project-lite",
  "serde_core",
+ "serde_json",
+ "serde_path_to_error",
+ "serde_urlencoded",
  "sync_wrapper",
  "tokio",
  "tower",
@@ -1430,6 +1434,7 @@ checksum = "9ed9a281f7bc9b7576e61468ba615a66a5c8cfdff42420a70aa82701a3b1e292"
 dependencies = [
  "block-buffer 0.10.4",
  "crypto-common 0.1.7",
+ "subtle",
 ]
 
 [[package]]
@@ -1523,7 +1528,7 @@ version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ab8ecd87370524b461f8557c119c405552c396ed91fc0a8eec68679eab26f94a"
 dependencies = [
- "libloading 0.7.4",
+ "libloading 0.8.9",
 ]
 
 [[package]]
@@ -2531,6 +2536,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
+name = "hmac"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6c49c37c09c17a53d937dfbb742eb3a961d65a994e6bcdcf37e7399d0cc8ab5e"
+dependencies = [
+ "digest 0.10.7",
+]
+
+[[package]]
 name = "html5ever"
 version = "0.40.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2573,6 +2587,12 @@ dependencies = [
  "http-body",
  "pin-project-lite",
 ]
+
+[[package]]
+name = "http-range-header"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9171a2ea8a68358193d15dd5d70c1c10a2afc3e7e4c5bc92bc9f025cebd7359c"
 
 [[package]]
 name = "httparse"
@@ -3331,16 +3351,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "328c4789d42200f1eeec05bd86c9c13c7f091d2ba9a6ea35acdf51f31bc0f043"
 dependencies = [
  "pkg-config",
-]
-
-[[package]]
-name = "libloading"
-version = "0.7.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b67380fd3b2fbe7527a606e18729d21c6f3951633d0500574c4dc22d2d638b9f"
-dependencies = [
- "cfg-if",
- "winapi",
 ]
 
 [[package]]
@@ -7430,6 +7440,7 @@ dependencies = [
  "tokio",
  "tower-layer",
  "tower-service",
+ "tracing",
 ]
 
 [[package]]
@@ -7446,6 +7457,11 @@ dependencies = [
  "http",
  "http-body",
  "http-body-util",
+ "http-range-header",
+ "httpdate",
+ "mime",
+ "mime_guess",
+ "percent-encoding",
  "pin-project-lite",
  "tokio",
  "tokio-util",
@@ -7473,6 +7489,7 @@ version = "0.1.44"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "63e71662fa4b2a2c3a26f570f037eb95bb1f85397f3cd8076caed2f026a6d100"
 dependencies = [
+ "log",
  "pin-project-lite",
  "tracing-attributes",
  "tracing-core",
@@ -8791,7 +8808,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-account"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
@@ -8809,7 +8826,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-aidoku"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -8831,7 +8848,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-backup"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "flate2",
  "md-5",
@@ -8846,7 +8863,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-browser-bridge"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "tauri",
  "tauri-plugin",
@@ -8855,7 +8872,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-core"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "chrono",
  "fancy-regex",
@@ -8865,7 +8882,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-db"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "chrono",
  "rusqlite",
@@ -8878,7 +8895,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-desktop"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
@@ -8948,7 +8965,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-downloads"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "bytes",
  "futures-util",
@@ -8965,7 +8982,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-html"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "fancy-regex",
  "html5ever",
@@ -8976,7 +8993,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-jellyfin"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "md-5",
  "serde",
@@ -8987,7 +9004,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-js"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -9004,8 +9021,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "yorin-live-check"
+version = "0.1.27"
+dependencies = [
+ "base64 0.22.1",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+ "yorin-aidoku",
+ "yorin-js",
+ "yorin-media-src",
+ "yorin-net",
+ "yorin-novel",
+ "yorin-nuvio",
+ "yorin-server-host",
+]
+
+[[package]]
 name = "yorin-llm"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "llama-cpp-2",
  "serde",
@@ -9018,7 +9053,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-media-core"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "regex",
  "serde",
@@ -9029,7 +9064,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-media-src"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "aes",
  "base64 0.22.1",
@@ -9051,7 +9086,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-net"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -9069,7 +9104,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-novel"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -9093,7 +9128,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-nuvio"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "base64 0.22.1",
  "futures-util",
@@ -9112,7 +9147,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-ocr"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "image",
  "ocrs",
@@ -9126,7 +9161,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-player"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "libloading 0.9.1",
  "objc2",
@@ -9146,7 +9181,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-presence"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "serde",
  "serde_json",
@@ -9154,7 +9189,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-server-host"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "base64 0.22.1",
  "flate2",
@@ -9179,7 +9214,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-shares"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "base64 0.22.1",
  "md-5",
@@ -9191,7 +9226,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-stremio"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "base64 0.22.1",
  "flate2",
@@ -9207,7 +9242,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-suwayomi"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "base64 0.22.1",
  "serde",
@@ -9218,7 +9253,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-sync"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "flate2",
  "serde",
@@ -9229,7 +9264,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-torbox"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "serde",
  "serde_json",
@@ -9239,7 +9274,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-torrent"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "anyhow",
  "libc",
@@ -9252,7 +9287,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-track"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
@@ -9271,7 +9306,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-translate"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "serde_json",
  "sha2 0.10.9",
@@ -9279,7 +9314,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-translator"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "futures",
  "reqwest 0.12.28",
@@ -9291,6 +9326,27 @@ dependencies = [
  "yorin-html",
  "yorin-net",
  "yorin-translate",
+]
+
+[[package]]
+name = "yorin-web"
+version = "0.1.27"
+dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "getrandom 0.3.4",
+ "hmac",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "tower",
+ "tower-http",
+ "url",
+ "yorin-media-core",
+ "yorin-media-src",
+ "yorin-net",
 ]
 
 [[package]]

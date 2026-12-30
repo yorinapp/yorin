@@ -1,0 +1,89 @@
+"use httpclient";
+// The same example runner as example.stt in the shape @suwatte/toolchain 1.x emits (`bootstrap` and metadata).
+// Example Suwatte runner written for Yorin's tests (not a real runner): browserify's standalone
+// wrapper (`STTPackage` with `Target`), cheerio required from the app, talking only to
+// https://suwatte.example.test.
+var global = globalThis, SourcePackage = (() => {
+  "use strict";
+  var cheerio = require("cheerio");
+  var he = require("he");
+  var BASE = "https://suwatte.example.test";
+
+  function Target() {
+    this.client = new NetworkClient({ headers: { Referer: BASE + "/" } });
+  }
+  Target.prototype.getDirectoryConfig = function () {
+    return Promise.resolve({
+      searchable: true,
+      sort: { options: [{ id: "popular", title: "Popular" }, { id: "latest", title: "Latest" }], default: { id: "popular" }, canChangeOrder: true },
+      filters: [
+        { id: "type", title: "Type", type: 1, options: [{ id: "manga", title: "Manga" }, { id: "manhwa", title: "Manhwa" }] },
+        { id: "tags", title: "Tags", type: 2, options: [{ id: "isekai", title: "Isekai" }, { id: "school", title: "School" }] },
+        { id: "note", title: "Filters apply to search only", type: 5 },
+      ],
+    });
+  };
+  Target.prototype.getDirectory = function (request) {
+    var params = { page: request.page };
+    if (request.query) params.q = request.query;
+    if (request.sort) { params.sort = request.sort.id; if (request.sort.ascending) params.asc = 1; }
+    var f = request.filters || {};
+    if (f.type) params.type = f.type;
+    if (f.tags) params.tags = f.tags.join(",");
+    return this.client.get(BASE + "/directory", { params: params }).then(function (res) {
+      var $ = cheerio.load(res.data);
+      return {
+        results: $("div.item").toArray().map(function (el) {
+          var a = $("a", el);
+          return { id: a.attr("href").replace("/series/", ""), title: he.decode(a.text().trim()), cover: $("img", el).attr("src") };
+        }),
+        isLastPage: $("a.next").length === 0,
+      };
+    });
+  };
+  Target.prototype.getContent = function (id) {
+    return this.client.get(BASE + "/series/" + id).then(function (res) {
+      var $ = cheerio.load(res.data);
+      return {
+        title: $("h1").text().trim(),
+        cover: $("img.cover").attr("src"),
+        summary: $(".summary").text().trim(),
+        creators: $(".creator").toArray().map(function (e) { return $(e).text().trim(); }),
+        status: 2,
+        properties: [{ id: "genres", title: "Genres", tags: $(".tag").toArray().map(function (e) { return { id: $(e).text().toLowerCase(), title: $(e).text() }; }) }],
+      };
+    });
+  };
+  Target.prototype.getChapters = function (id) {
+    return this.client.get(BASE + "/api/series/" + id + "/chapters").then(function (res) {
+      return JSON.parse(res.data).map(function (c, i) {
+        return { chapterId: c.id, number: c.number, volume: c.volume, index: i, date: new Date(c.date), language: "en_US", title: c.title, providers: c.groups.map(function (g) { return { id: g, name: g }; }) };
+      });
+    });
+  };
+  Target.prototype.getChapterData = function (contentId, chapterId) {
+    return this.client.post(BASE + "/api/pages", { body: { series: contentId, chapter: chapterId } }).then(function (res) {
+      return { pages: JSON.parse(res.data).map(function (u) { return { url: u }; }) };
+    });
+  };
+  Target.prototype.willRequestImage = function (url) {
+    return Promise.resolve({ url: url, headers: { Referer: BASE + "/", "X-Runner": "example" } });
+  };
+  Target.prototype.getPreferenceMenu = function () {
+    return Promise.all([ObjectStore.boolean("hd"), ObjectStore.string("server")]).then(function (v) {
+      return {
+        sections: [
+          {
+            header: "Images",
+            children: [
+              { id: "hd", title: "HD images", type: 3, value: v[0] === true, didChange: function (x) { return ObjectStore.set("hd", x); } },
+              { id: "server", title: "Server", type: 0, options: [{ id: "a", title: "Server A" }, { id: "b", title: "Server B" }], value: v[1] || "a", didChange: function (x) { return ObjectStore.set("server", x); } },
+              { id: "since", title: "Since", type: 6, value: null },
+            ],
+          },
+        ],
+      };
+    });
+  };
+  return { SourceMetadata: { id: "app.yorin.tests.suwatte", name: "Example Suwatte", version: 1.3, website: "https://suwatte.example.test", supportedLanguages: ["en_US"], rating: 0 }, SourceConfiguration: null, bootstrap: function () { return new Target(); } };
+})();

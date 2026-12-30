@@ -3,6 +3,7 @@ import Foundation
 import MangaCore
 import MangaData
 import Observation
+import SourceRuntime
 
 /// Where downloads live. Mirrors J2K's `DownloadProvider`: `Downloads/<Source (LANG)>/<manga>/<chapter>/`
 /// with names cleaned as J2K's `DiskUtil.buildValidFilename`.
@@ -242,7 +243,11 @@ final class DownloadManager {
                 try await withThrowingTaskGroup(of: Void.self) { group in
                     for (position, page) in batch {
                         group.addTask {
-                            let data = try await source.fetchImage(page)
+                            // A download waits out a host's rate-limit pause and retries once (browsing fails fast
+                            // instead).
+                            let data = try await SourceRequestKind.$current.withValue(.download) {
+                                try await source.fetchImage(page)
+                            }
                             let name = Self.pageFileName(position: position, of: pages.count, data: data)
                             try data.write(to: temporary.appendingPathComponent(name), options: .atomic)
                         }

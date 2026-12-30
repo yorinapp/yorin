@@ -1,0 +1,4 @@
+[
+  { "id": "example-torrents", "name": "Example Torrents", "version": "0.9.0", "type": "torrent", "accuracy": "low", "code": "https://hayase.example.test/v1/example-torrents.js" },
+  { "name": "No Code", "type": "torrent" }
+]

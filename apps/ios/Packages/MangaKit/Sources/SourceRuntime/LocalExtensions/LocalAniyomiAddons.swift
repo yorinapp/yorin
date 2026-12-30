@@ -166,13 +166,12 @@ public final class LocalAniyomiAddons: Sendable {
             return try Self.json(["metas": [Any]()])
         }
         let skip = max(0, Int(extra["skip"] ?? "") ?? 0)
-        let host = host
         func fetch(_ page: Int) async throws -> [[String: Any]] {
             var args: [String: Any] = ["source": sourceID, "page": page]
             if kind == "search" {
                 args["query"] = query ?? ""
             }
-            let result = try await Self.object(host.call("anime.\(kind)", json: Self.data(args)))
+            let result = try await Self.object(gated(ext, sourceID: sourceID, "anime.\(kind)", Self.data(args)))
             return result["animes"] as? [[String: Any]] ?? []
         }
         let sizeKey = "\(ext.pkgName)/\(catalogID)/\(query ?? "")"
@@ -207,15 +206,22 @@ public final class LocalAniyomiAddons: Sendable {
         return try Self.json(["metas": metas])
     }
 
+    /// A host call through the check gate and rate-limit pause, for the site of the extension's source.
+    private func gated(_ ext: LocalInstalledExtension, sourceID: String, _ method: String, _ json: Data) async throws
+        -> Data {
+        let site = ext.sources.first { $0.id == sourceID }?.baseUrl.flatMap(URL.init(string:))
+        return try await LocalHostGate.call(host: host, site: site, method: method, json: json)
+    }
+
     // MARK: Meta
 
     private func meta(_ ext: LocalInstalledExtension, id: String) async throws -> Reply {
         guard let (sourceID, url) = decode(ext, id) else { return Self.notFound("unknown id") }
-        let details = try await Self.object(host.call(
-            "anime.details", json: Self.data(["source": sourceID, "anime": ["url": url]])
+        let details = try await Self.object(gated(
+            ext, sourceID: sourceID, "anime.details", Self.data(["source": sourceID, "anime": ["url": url]])
         ))
-        let episodes = try await Self.array(host.call(
-            "anime.episodes", json: Self.data(["source": sourceID, "anime": details])
+        let episodes = try await Self.array(gated(
+            ext, sourceID: sourceID, "anime.episodes", Self.data(["source": sourceID, "anime": details])
         ))
         let seasonNumber = (details["seasonNumber"] as? NSNumber)?.doubleValue ?? 0
         let season = seasonNumber > 0 ? Int(seasonNumber) : 1
@@ -276,8 +282,8 @@ public final class LocalAniyomiAddons: Sendable {
         if let hit = videoCache.value[key], Date().timeIntervalSince(hit.at) < 120 {
             return hit.videos
         }
-        let videos = try await Self.array(host.call(
-            "anime.videos", json: Self.data(["source": sourceID, "episode": ["url": episodeURL]])
+        let videos = try await Self.array(gated(
+            ext, sourceID: sourceID, "anime.videos", Self.data(["source": sourceID, "episode": ["url": episodeURL]])
         ))
         videoCache.update { $0[key] = (Date(), videos) }
         return videos

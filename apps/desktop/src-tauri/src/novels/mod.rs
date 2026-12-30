@@ -140,6 +140,8 @@ pub struct NovelsState {
     pub transport: yorin_novel::browser::RoutingTransport,
     /// The hidden web views (set once the app exists).
     pub web: std::sync::OnceLock<Arc<browser::WebFetcher<tauri::Wry>>>,
+    /// The manga side, which holds the Yorin server's host sources (Shosetsu, IReader and Tsundoku run there).
+    pub hosted: std::sync::OnceLock<Arc<crate::manga::MangaState>>,
 }
 
 /// How many catalog pages are kept.
@@ -172,6 +174,7 @@ impl NovelsState {
             book_files: bookfiles::BookFileState::default(),
             transport,
             web: std::sync::OnceLock::new(),
+            hosted: std::sync::OnceLock::new(),
         }
     }
 
@@ -344,7 +347,17 @@ impl NovelsState {
     }
 
     /// [`effective_site_from`] for an installed source (its declared site and the hosts it has requested).
+    /// The manga side when `source_id` is a novel source of the Yorin server's host.
+    pub(super) fn host_of(&self, source_id: i64) -> Option<&Arc<crate::manga::MangaState>> {
+        self.hosted
+            .get()
+            .filter(|m| crate::manga::mihon::is_novel_source(m, source_id))
+    }
+
     pub(super) fn effective_site(&self, source_id: i64, known: &[&str]) -> String {
+        if let Some(host) = self.host_of(source_id) {
+            return host.mihon.get(source_id).and_then(|s| s.base_url).unwrap_or_default();
+        }
         let Some(p) = self.manager.get(source_id) else {
             return String::new();
         };
@@ -367,6 +380,9 @@ impl NovelsState {
         }
         if let Some(server) = self.opds_server(source_id) {
             return Some(server.name);
+        }
+        if let Some(host) = self.host_of(source_id) {
+            return host.mihon.get(source_id).map(|s| s.name);
         }
         self.manager.get(source_id).map(|p| p.entry.name.clone())
     }
@@ -411,11 +427,90 @@ impl NovelsState {
         let source = db::novel(&self.conn(), novel_id)?
             .map(|n| n.source_id)
             .unwrap_or_default();
-        service::refresh(&self.db, &self.manager, novel_id, yorin_db::manga::now_ms())
+        self.refresh(novel_id, yorin_db::manga::now_ms())
             .await
             .map(|r| r.added)
-            .map_err(|e| self.error(source, e))
+            .map_err(|e| match e {
+                RefreshError::Plugin(e) => self.error(source, e),
+                RefreshError::App(e) => e,
+            })
     }
+
+    /// [`service::refresh`], or the Yorin server's host for a novel of one of its sources.
+    pub async fn refresh(&self, novel_id: i64, now: i64) -> Result<service::Refreshed, RefreshError> {
+        let novel = db::novel(&self.conn(), novel_id)
+            .map_err(|e| RefreshError::App(e.into()))?
+            .ok_or_else(|| RefreshError::App(AppError::NotFound("This novel is not in the database.".into())))?;
+        let Some(host) = self.host_of(novel.source_id) else {
+            return service::refresh(&self.db, &self.manager, novel_id, now)
+                .await
+                .map_err(RefreshError::Plugin);
+        };
+        let (details, chapters) = crate::manga::mihon::novel_update(host, novel.source_id, &novel.url, &novel.title)
+            .await
+            .map_err(RefreshError::App)?;
+        let genres = db::split_genres(details.genre.as_deref());
+        let text = |s: &Option<String>| s.as_ref().map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+        let details = db::NovelDetails {
+            title: text(&details.title),
+            author: text(&details.author),
+            artist: text(&details.artist),
+            description: text(&details.description),
+            genres: (!genres.is_empty()).then_some(genres),
+            status: Some(i64::from(details.status)).filter(|s| *s != 0),
+            cover_url: text(&details.thumbnail_url),
+        };
+        let rows: Vec<db::NewChapter> = chapters
+            .iter()
+            .map(|c| db::NewChapter {
+                url: c.url.clone(),
+                name: c.name.clone(),
+                number: if c.chapter_number > 0.0 {
+                    f64::from(c.chapter_number)
+                } else {
+                    -1.0
+                },
+                volume: -1.0,
+                date_upload: c.date_upload,
+            })
+            .collect();
+        let mut conn = self.conn();
+        let updated = db::update_details(&conn, novel_id, &details, now)
+            .map_err(|e| RefreshError::App(e.into()))?
+            .unwrap_or(novel);
+        let added = db::sync_chapters(&mut conn, novel_id, &rows, now).map_err(|e| RefreshError::App(e.into()))?;
+        Ok(service::Refreshed { novel: updated, added })
+    }
+
+    /// A hosted novel chapter's text (the pages' texts joined).
+    pub async fn hosted_text(
+        &self,
+        source_id: i64,
+        chapter_url: &str,
+        name: &str,
+    ) -> Result<service::ChapterText, AppError> {
+        let host = self
+            .host_of(source_id)
+            .ok_or_else(|| AppError::NotFound("This source is not installed.".into()))?;
+        let chapter = yorin_server_host::mihon::HostChapter {
+            url: chapter_url.to_string(),
+            name: name.to_string(),
+            ..Default::default()
+        };
+        let html = crate::manga::mihon::novel_chapter_html(host, source_id, &chapter).await?;
+        Ok(service::ChapterText {
+            html,
+            source: service::TextSource::Plugin,
+            page_url: None,
+            css: String::new(),
+        })
+    }
+}
+
+/// What a refresh can fail with: a plugin's error (kept for [`NovelsState::error`]) or the app's.
+pub enum RefreshError {
+    Plugin(NovelError),
+    App(AppError),
 }
 
 #[cfg(test)]

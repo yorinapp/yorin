@@ -259,6 +259,62 @@ class MediaSourceManagerTest {
         runBlocking { manager.install(newer) }.entry.version shouldBe "1.2.3"
     }
 
+    // Sora modules
+
+    private val sora = File(System.getProperty("yorin.sourcesFixtures")!!, "sora")
+    private val soraShim = File(System.getProperty("yorin.sourceShims")!!, "sora/sora-shim.js").readText()
+    private val moduleUrl = "https://example.test/sora/example.json"
+
+    private fun soraManager(): MediaSourceManager {
+        files[moduleUrl] = File(sora, "normal/module.json").readBytes()
+        files["https://sora.example.test/module.js"] = File(sora, "normal/module.js").readBytes()
+        files["https://sora.example.test/icon.png"] = byteArrayOf(1, 2, 3)
+        return MediaSourceManager(
+            directory = directory,
+            repos = repos,
+            fetcher = fetcher,
+            environment = MediaTestSupport.environment(OkHttpClient()),
+            prelude = { MediaTestSupport.prelude },
+            settings = { InMemoryMediaSettingsStore() },
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            autoLoad = false,
+            soraShim = { soraShim },
+        ).also {
+            managers += it
+            runBlocking { it.start() }
+        }
+    }
+
+    @Test
+    fun `a Sora module installs from its address, reloads from disk and uninstalls`(): Unit = runBlocking {
+        val manager = soraManager()
+        val installed = manager.installSora(moduleUrl)
+        installed.id shouldBe mediaSourceId(moduleUrl, "sora")
+        installed.entry.name shouldBe "Example Sora"
+        installed.entry.lang shouldBe "en"
+        installed.entry.type shouldBe listOf("anime")
+        installed.verified shouldBe false
+        installed.host.description.info.raw["shim"].toString() shouldBe "\"sora\""
+        manager.source(installed.id) shouldBe installed.host
+        installed.host.close()
+
+        val again = soraManager()
+        again.installed.value!!.keys shouldBe setOf(installed.id)
+        again.broken.value shouldBe emptyMap()
+
+        again.uninstall(installed.id)
+        again.installed.value!!.keys shouldBe emptySet()
+        File(directory, "sources/${installed.id}").exists() shouldBe false
+    }
+
+    @Test
+    fun `a Sora module without a script address is refused`(): Unit = runBlocking {
+        val manager = soraManager()
+        files["https://example.test/sora/bad.json"] = """{"sourceName":"Bad"}""".toByteArray()
+        shouldThrow<MediaRepoFormatException> { manager.installSora("https://example.test/sora/bad.json") }
+        Unit
+    }
+
     private class MemoryRepos : MediaSourceRepoRepository {
         private val map = linkedMapOf<String, MediaSourceRepo>()
         override suspend fun getAll() = synchronized(map) { map.values.sortedBy { it.name } }

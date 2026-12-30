@@ -538,7 +538,9 @@ fn restore_media_part(tx: &Transaction, backup: &Backup, now: i64, summary: &mut
                 ],
             )? as u32;
         }
-        for repo in extras.media_source_repos.iter().filter(|r| !r.url.is_empty()) {
+        // Shim repos an older Flutter build wrote here are manga repos (`manga_repos::lift`).
+        let (_, media_repos) = crate::manga_repos::lift(&[], &extras.media_source_repos);
+        for repo in media_repos.iter().filter(|r| !r.url.is_empty()) {
             let kind = if repo.kind.is_empty() {
                 "shiori"
             } else {

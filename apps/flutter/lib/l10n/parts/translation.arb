@@ -1,0 +1,1002 @@
+{
+  "@@locale": "en",
+  "translationTitle": "Translation",
+  "@translationTitle": {
+    "description": "Settings and sheets: the title of the translation feature."
+  },
+  "translationTranslate": "Translate",
+  "@translationTranslate": {
+    "description": "Translate sheet: the button that starts translating."
+  },
+  "translationTranslateEllipsis": "Translate…",
+  "@translationTranslateEllipsis": {
+    "description": "Player subtitle menu: the row that opens the Translate sheet."
+  },
+  "translationFrom": "From",
+  "@translationFrom": {
+    "description": "Translate sheet: label of the source language."
+  },
+  "translationTo": "To",
+  "@translationTo": {
+    "description": "Translate sheet: label of the target language."
+  },
+  "translationDetect": "Detect",
+  "@translationDetect": {
+    "description": "Translate sheet: the source language choice that detects the language."
+  },
+  "translationTranslateWith": "Translate with",
+  "@translationTranslateWith": {
+    "description": "Translate sheet: label of the engine choice."
+  },
+  "translationModeOnline": "Online",
+  "@translationModeOnline": {
+    "description": "Translation engine choice: the free online engine."
+  },
+  "translationModeDevice": "On device",
+  "@translationModeDevice": {
+    "description": "Translation engine choice: the engine that runs on this device."
+  },
+  "translationModeKey": "My AI key",
+  "@translationModeKey": {
+    "description": "Translation engine choice: the user's own AI provider key."
+  },
+  "translationOnlineNote": "The text goes to Google; nothing else.",
+  "@translationOnlineNote": {
+    "description": "Translate sheet: what the Online engine sends."
+  },
+  "translationDeviceNote": "Runs on this device. Nothing leaves it.",
+  "@translationDeviceNote": {
+    "description": "Translate sheet: what the On device engine does."
+  },
+  "translationKeyNote": "The text goes to {provider} with your key.",
+  "@translationKeyNote": {
+    "description": "Translate sheet: what My AI key sends. {provider} is the provider's name.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "translationChange": "Change",
+  "@translationChange": {
+    "description": "Translate sheet: button that opens Settings > Translation."
+  },
+  "translationAddKey": "Add a key",
+  "@translationAddKey": {
+    "description": "Translate sheet: shown when My AI key has no key yet."
+  },
+  "translationDefaults": "Defaults",
+  "@translationDefaults": {
+    "description": "Settings > Translation: header of the default languages and engine."
+  },
+  "translationTranslateInto": "Translate into",
+  "@translationTranslateInto": {
+    "description": "Settings > Translation: row of the default target language."
+  },
+  "translationSourceLanguage": "Translate from",
+  "@translationSourceLanguage": {
+    "description": "Settings > Translation: row of the default source language."
+  },
+  "translationMyKeys": "My AI keys",
+  "@translationMyKeys": {
+    "description": "Settings > Translation: header of the list of providers."
+  },
+  "translationKeysFooter": "Keys stay in secure storage on this device. They are never in backups or synced.",
+  "@translationKeysFooter": {
+    "description": "Settings > Translation: footer under the keys."
+  },
+  "translationAdd": "Add",
+  "@translationAdd": {
+    "description": "Settings > Translation: button that adds a key."
+  },
+  "translationOtherProvider": "Other (OpenAI-compatible)",
+  "@translationOtherProvider": {
+    "description": "Name of the provider choice for any OpenAI-compatible service."
+  },
+  "translationOtherHint": "OpenRouter, Groq, DeepSeek, Ollama, LM Studio",
+  "@translationOtherHint": {
+    "description": "Settings > Translation: what the Other provider covers."
+  },
+  "translationFreeKeyHint": "Free keys are available",
+  "@translationFreeKeyHint": {
+    "description": "Settings > Translation: hint that the provider offers a free tier."
+  },
+  "translationKeyTitle": "{provider} key",
+  "@translationKeyTitle": {
+    "description": "Key sheet: title. {provider} is the provider's name.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "translationApiKey": "API key",
+  "@translationApiKey": {
+    "description": "Key sheet: label of the key field."
+  },
+  "translationModel": "Model",
+  "@translationModel": {
+    "description": "Key sheet: label of the model field."
+  },
+  "translationBaseUrl": "Base URL",
+  "@translationBaseUrl": {
+    "description": "Key sheet: label of the server address field."
+  },
+  "translationPickModel": "Pick from the provider's list",
+  "@translationPickModel": {
+    "description": "Key sheet: button that loads the provider's models."
+  },
+  "translationGetKey": "Get a key",
+  "@translationGetKey": {
+    "description": "Key sheet: link to the provider's page for keys."
+  },
+  "translationRemoveKey": "Remove key",
+  "@translationRemoveKey": {
+    "description": "Key sheet: button that deletes the saved key."
+  },
+  "translationKeySaved": "Key saved ({last})",
+  "@translationKeySaved": {
+    "description": "Message after a key is saved. {last} shows its last characters.",
+    "placeholders": {
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "translationOnDeviceHeader": "On device",
+  "@translationOnDeviceHeader": {
+    "description": "Settings > Translation: header of the downloaded language models."
+  },
+  "translationNoModels": "No languages downloaded yet. They download the first time you translate.",
+  "@translationNoModels": {
+    "description": "Settings > Translation: empty list of on-device models."
+  },
+  "translationModelsFooter": "Bigger models translate better but take more space, use more memory and run slower. A model uses about its own size in memory while translating.",
+  "@translationModelsFooter": {
+    "description": "On device: footer under the AI models."
+  },
+  "translationDownloadLanguage": "Download a language",
+  "@translationDownloadLanguage": {
+    "description": "Settings > Translation: button that downloads an on-device model."
+  },
+  "translationDownloading": "Downloading {language}…",
+  "@translationDownloading": {
+    "description": "Shown while an on-device language model downloads.",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "translationCacheHeader": "Cache",
+  "@translationCacheHeader": {
+    "description": "Settings > Translation: header of the cache."
+  },
+  "translationClearCache": "Clear translations",
+  "@translationClearCache": {
+    "description": "Settings > Translation: button that clears the cache."
+  },
+  "translationClearCacheConfirm": "Clear all translations?",
+  "@translationClearCacheConfirm": {
+    "description": "Settings > Translation: title of the confirmation shown before the translation cache is cleared."
+  },
+  "translationCacheSize": "{size} · subtitles, chapters and pages",
+  "@translationCacheSize": {
+    "description": "Settings > Translation: the cache size under Clear.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "translationSubtitlesHeader": "Subtitles",
+  "@translationSubtitlesHeader": {
+    "description": "Settings > Translation: header of the subtitle options."
+  },
+  "translationSelectWhenReady": "Show the translation when the first minutes are ready",
+  "@translationSelectWhenReady": {
+    "description": "Settings > Translation: switch for selecting a translated subtitle track early."
+  },
+  "translationSaveWithDownloads": "Keep translated subtitles with downloads",
+  "@translationSaveWithDownloads": {
+    "description": "Settings > Translation: switch that saves translated subtitles next to the downloaded video."
+  },
+  "translationBooksHeader": "Books",
+  "@translationBooksHeader": {
+    "description": "Settings > Translation: header of the book options."
+  },
+  "translationBooksShow": "Show",
+  "@translationBooksShow": {
+    "description": "Settings > Translation: row that picks the original, the translation or both in books."
+  },
+  "translationBooksTranslated": "Translated",
+  "@translationBooksTranslated": {
+    "description": "Books: show only the translation."
+  },
+  "translationBooksOriginal": "Original",
+  "@translationBooksOriginal": {
+    "description": "Books: show only the original text."
+  },
+  "translationBooksBoth": "Side by side",
+  "@translationBooksBoth": {
+    "description": "Books: show each paragraph with its translation under it."
+  },
+  "translationBooksAhead": "Paragraphs ahead",
+  "@translationBooksAhead": {
+    "description": "Settings > Translation: how many paragraphs are translated ahead of the reader."
+  },
+  "translationMangaHeader": "Pictures",
+  "@translationMangaHeader": {
+    "description": "Settings > Translation: header of the comic and manga options."
+  },
+  "translationMangaOcr": "Reading quality",
+  "@translationMangaOcr": {
+    "description": "Settings > Translation: speed or accuracy of text recognition."
+  },
+  "translationMangaOcrFast": "Fast",
+  "@translationMangaOcrFast": {
+    "description": "Reading quality choice: faster, less careful."
+  },
+  "translationMangaOcrAccurate": "Accurate",
+  "@translationMangaOcrAccurate": {
+    "description": "Reading quality choice: slower, more careful."
+  },
+  "translationMangaMinConfidence": "Minimum confidence",
+  "@translationMangaMinConfidence": {
+    "description": "Settings > Translation: how sure the text recognition must be."
+  },
+  "translationMangaFont": "Font",
+  "@translationMangaFont": {
+    "description": "Settings > Translation: font used to letter translations on pages."
+  },
+  "translationMangaFontDefault": "Default",
+  "@translationMangaFontDefault": {
+    "description": "Font choice: the app's default font."
+  },
+  "translationMangaTextCase": "Letter case",
+  "@translationMangaTextCase": {
+    "description": "Settings > Translation: letter case of translated page text."
+  },
+  "translationMangaCaseAuto": "Automatic",
+  "@translationMangaCaseAuto": {
+    "description": "Letter case choice: follow the language."
+  },
+  "translationMangaCaseUpper": "UPPERCASE",
+  "@translationMangaCaseUpper": {
+    "description": "Letter case choice: all capitals."
+  },
+  "translationMangaCaseNormal": "Normal",
+  "@translationMangaCaseNormal": {
+    "description": "Letter case choice: as written."
+  },
+  "translationMangaAhead": "Pages ahead",
+  "@translationMangaAhead": {
+    "description": "Settings > Translation: how many pages are translated ahead of the reader."
+  },
+  "translationMangaShowOriginal": "Show the original page",
+  "@translationMangaShowOriginal": {
+    "description": "Settings > Translation: switch that shows pages without the translation."
+  },
+  "translationMangaBlur": "Blur until translated",
+  "@translationMangaBlur": {
+    "description": "Reader: switch that blurs a page until its translation is ready."
+  },
+  "translationTranslating": "Translating…",
+  "@translationTranslating": {
+    "description": "Shown while a translation is running."
+  },
+  "translationProgress": "{done} of {total}",
+  "@translationProgress": {
+    "description": "Progress of a translation: how many items of the total are done.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "translationStartAtPosition": "Start at the current position",
+  "@translationStartAtPosition": {
+    "description": "Translate sheet: translates from where the video is now first."
+  },
+  "translationTrackName": "{language} (translated)",
+  "@translationTrackName": {
+    "description": "Name of a translated subtitle track. {language} is the target language's name.",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "translationUpTo": "Translated up to {time}",
+  "@translationUpTo": {
+    "description": "Banner when a subtitle translation stopped part way. {time} is a position like 12:40.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "translationUpToParagraph": "Translated up to paragraph {n}",
+  "@translationUpToParagraph": {
+    "description": "Banner when a book translation stopped part way.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "translationUpToPage": "Translated up to page {n}",
+  "@translationUpToPage": {
+    "description": "Banner when a chapter's page translation stopped part way.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "translationErrorNetwork": "Couldn't reach the translation service. Check your connection.",
+  "@translationErrorNetwork": {
+    "description": "Error: no network or the service is down."
+  },
+  "translationErrorRateLimited": "The translation service says too many requests. Wait a moment, or try another way.",
+  "@translationErrorRateLimited": {
+    "description": "Error: the service rate limited the app."
+  },
+  "translationErrorAuth": "The key was refused. Check it in Settings > Translation.",
+  "@translationErrorAuth": {
+    "description": "Error: the AI provider rejected the key."
+  },
+  "translationErrorBadReply": "The translation service sent a reply that couldn't be read.",
+  "@translationErrorBadReply": {
+    "description": "Error: unreadable reply."
+  },
+  "translationErrorUnsupported": "This way of translating doesn't support the chosen languages.",
+  "@translationErrorUnsupported": {
+    "description": "Error: the engine has no model or code for the language."
+  },
+  "translationErrorUnavailable": "The language model couldn't be downloaded.",
+  "@translationErrorUnavailable": {
+    "description": "Error: on-device model download failed."
+  },
+  "translationTryAnother": "Try another way",
+  "@translationTryAnother": {
+    "description": "Banner button: opens the Translate sheet to pick another engine."
+  },
+  "translationTranslateChapter": "Translate chapter",
+  "@translationTranslateChapter": {
+    "description": "Book reader: menu row that translates the chapter."
+  },
+  "translationStopTranslating": "Stop translating",
+  "@translationStopTranslating": {
+    "description": "Menu row that stops a running translation."
+  },
+  "translationShowOriginalRow": "Show original",
+  "@translationShowOriginalRow": {
+    "description": "Menu row that switches back to the original text or page."
+  },
+  "translationShowTranslation": "Show translation",
+  "@translationShowTranslation": {
+    "description": "Menu row that switches to the translated text or page."
+  },
+  "translationTranslatePage": "Translate this page",
+  "@translationTranslatePage": {
+    "description": "Comic reader: menu row that translates the visible page."
+  },
+  "translationTranslateChapterPages": "Translate chapter pages",
+  "@translationTranslateChapterPages": {
+    "description": "Comic reader: menu row that translates all pages of the chapter."
+  },
+  "translationRetranslatePage": "Retranslate page",
+  "@translationRetranslatePage": {
+    "description": "Comic reader: menu row that redoes the translation of the page."
+  },
+  "translationRetranslateChapter": "Retranslate chapter",
+  "@translationRetranslateChapter": {
+    "description": "Comic reader: menu row that redoes the translation of the chapter."
+  },
+  "translationNoTextFound": "No text found on this page",
+  "@translationNoTextFound": {
+    "description": "Comic reader: message when text recognition found nothing."
+  },
+  "translationSubtitleSaved": "Translated subtitles saved with the download",
+  "@translationSubtitleSaved": {
+    "description": "Message after a translated subtitle file was saved next to a download."
+  },
+  "translationDoneMessage": "Translation ready",
+  "@translationDoneMessage": {
+    "description": "Message when a translation finished."
+  },
+  "translationLanguageSearch": "Search languages",
+  "@translationLanguageSearch": {
+    "description": "Language picker: search field placeholder."
+  },
+  "translationNeedsFile": "Load or pick a subtitle file first. Embedded tracks can't be translated yet.",
+  "@translationNeedsFile": {
+    "description": "Message when Translate has no text subtitle track to start from."
+  },
+  "translationNeedsKeyFirst": "Add a key for {provider} first",
+  "@translationNeedsKeyFirst": {
+    "description": "Message when My AI key has no key. {provider} is the provider's name.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "translationTvTitle": "Translate subtitles",
+  "@translationTvTitle": {
+    "description": "TV player: title of the side panel that translates the subtitles."
+  },
+  "translationTvFooter": "My AI key and On device are set up in Settings on the TV or synced from your phone · Back closes",
+  "@translationTvFooter": {
+    "description": "TV player: hint at the bottom of the Translate panel."
+  },
+  "translationTvDetectHint": "Subtitle track: {track}",
+  "@translationTvDetectHint": {
+    "description": "TV player: what the From row reads the text from. {track} is the subtitle track's name.",
+    "placeholders": {
+      "track": {
+        "type": "String"
+      }
+    }
+  },
+  "translationEngineOnline": "Free, with Google. Only the text you translate is sent.",
+  "@translationEngineOnline": {
+    "description": "Settings > Translation: the line under the engine control when Online is picked."
+  },
+  "translationEngineDevice": "Nothing leaves this device. Quality depends on the language pair.",
+  "@translationEngineDevice": {
+    "description": "Settings > Translation: the line under the engine control when On device is picked."
+  },
+  "translationEngineKey": "Uses your own key. Billed by your provider.",
+  "@translationEngineKey": {
+    "description": "Settings > Translation: the line under the engine control when My AI key is picked."
+  },
+  "translationWhatToTranslate": "What to translate",
+  "@translationWhatToTranslate": {
+    "description": "Settings > Translation: section header over Subtitles, Books and Manga & comics."
+  },
+  "translationSubtitlesRow": "Subtitles",
+  "@translationSubtitlesRow": {
+    "description": "Settings > Translation: row that opens the subtitle options."
+  },
+  "translationSubtitlesRowHint": "Translated track in the player",
+  "@translationSubtitlesRowHint": {
+    "description": "Settings > Translation: subtitle of the Subtitles row."
+  },
+  "translationBooksRow": "Books",
+  "@translationBooksRow": {
+    "description": "Settings > Translation: row that opens the book options."
+  },
+  "translationBooksRowHint": "Show translation, original or both",
+  "@translationBooksRowHint": {
+    "description": "Settings > Translation: subtitle of the Books row."
+  },
+  "translationMangaRow": "Manga & comics",
+  "@translationMangaRow": {
+    "description": "Settings > Translation: row and page title for the manga and comics options."
+  },
+  "translationMangaRowHint": "Lettering, colours and reading",
+  "@translationMangaRowHint": {
+    "description": "Settings > Translation: subtitle of the Manga & comics row."
+  },
+  "translationEngines": "Engines",
+  "@translationEngines": {
+    "description": "Settings > Translation: section header over My AI keys and On-device languages."
+  },
+  "translationKeysRowHint": "Claude, Gemini, OpenAI and more",
+  "@translationKeysRowHint": {
+    "description": "Settings > Translation: subtitle of the My AI keys row."
+  },
+  "translationKeysAdded": "{count} added",
+  "@translationKeysAdded": {
+    "description": "Settings > Translation: value of the My AI keys row.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "translationOnDeviceRow": "On-device languages",
+  "@translationOnDeviceRow": {
+    "description": "Settings > Translation: row that opens the on-device languages."
+  },
+  "translationOnDeviceRowHint": "Work offline once downloaded",
+  "@translationOnDeviceRowHint": {
+    "description": "Settings > Translation: subtitle of the On-device languages row."
+  },
+  "translationOnDeviceCount": "{count} · {size}",
+  "@translationOnDeviceCount": {
+    "description": "Settings > Translation: value of the On-device languages row: how many are downloaded and about how much space.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "translationStorage": "Storage",
+  "@translationStorage": {
+    "description": "Settings > Translation: section header over Clear translations."
+  },
+  "translationNothingUntilAsked": "Nothing is translated until you ask, from the player, a book or a page.",
+  "@translationNothingUntilAsked": {
+    "description": "Settings > Translation: footer at the bottom of the page."
+  },
+  "translationBooksAheadCount": "Translate {count} paragraphs ahead",
+  "@translationBooksAheadCount": {
+    "description": "Settings > Translation > Books: how many paragraphs are translated ahead.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "translationMangaAheadCount": "Translate {count} pages ahead",
+  "@translationMangaAheadCount": {
+    "description": "Settings > Translation > Manga & comics: how many pages are translated ahead.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "translationKeysIntro": "Use your own key: translations follow the story better. Keys stay on this device, never in backups or sync.",
+  "@translationKeysIntro": {
+    "description": "My AI keys: text under the title."
+  },
+  "translationKeysAddedHeader": "Added",
+  "@translationKeysAddedHeader": {
+    "description": "My AI keys: section of providers with a key, and the mark on each."
+  },
+  "translationKeysAddHeader": "Add a key",
+  "@translationKeysAddHeader": {
+    "description": "My AI keys: section of providers without a key."
+  },
+  "translationKeyFreeTier": "Has a free tier",
+  "@translationKeyFreeTier": {
+    "description": "My AI keys: description of a provider with a free tier."
+  },
+  "translationKeyGoogleFree": "Google · has a free tier",
+  "@translationKeyGoogleFree": {
+    "description": "My AI keys: description of Gemini."
+  },
+  "translationKeyGroq": "Has a free tier, very fast",
+  "@translationKeyGroq": {
+    "description": "My AI keys: description of Groq."
+  },
+  "translationKeyOpenRouter": "Many models, one key",
+  "@translationKeyOpenRouter": {
+    "description": "My AI keys: description of OpenRouter."
+  },
+  "translationKeyLocal": "A model on your computer, no key needed",
+  "@translationKeyLocal": {
+    "description": "My AI keys: description of Ollama and LM Studio."
+  },
+  "translationKeyOther": "Any OpenAI-compatible server",
+  "@translationKeyOther": {
+    "description": "My AI keys: description of the Other provider."
+  },
+  "translationKeyOtherName": "Other",
+  "@translationKeyOtherName": {
+    "description": "My AI keys: name of the Other (OpenAI-compatible) provider."
+  },
+  "translationPreviewOriginal": "Original",
+  "@translationPreviewOriginal": {
+    "description": "Manga & comics: label under the original sample balloon in the preview."
+  },
+  "translationPreviewLettered": "Preview",
+  "@translationPreviewLettered": {
+    "description": "Manga & comics: label under the lettered sample balloon in the preview."
+  },
+  "translationPreviewSample": "Nice weather today, isn't it?",
+  "@translationPreviewSample": {
+    "description": "Manga & comics: the sample translation lettered in the preview balloon."
+  },
+  "translationLettering": "Lettering",
+  "@translationLettering": {
+    "description": "Manga & comics: section header over the font tiles; Translate sheet: the row that opens the lettering options."
+  },
+  "translationFontComic": "Comic",
+  "@translationFontComic": {
+    "description": "Manga & comics: font tile."
+  },
+  "translationFontClean": "Clean",
+  "@translationFontClean": {
+    "description": "Manga & comics: font tile."
+  },
+  "translationFontNarrow": "Narrow",
+  "@translationFontNarrow": {
+    "description": "Manga & comics: font tile."
+  },
+  "translationFontSerif": "Serif",
+  "@translationFontSerif": {
+    "description": "Manga & comics: font tile."
+  },
+  "translationSize": "Size",
+  "@translationSize": {
+    "description": "Manga & comics: row for the lettering size."
+  },
+  "translationLikeOriginal": "Like the original",
+  "@translationLikeOriginal": {
+    "description": "Manga & comics: Size and Capitals value that follows the original lettering."
+  },
+  "translationSizeSmall": "Small",
+  "@translationSizeSmall": {
+    "description": "Manga & comics: Size value."
+  },
+  "translationSizeMedium": "Medium",
+  "@translationSizeMedium": {
+    "description": "Manga & comics: Size value."
+  },
+  "translationSizeLarge": "Large",
+  "@translationSizeLarge": {
+    "description": "Manga & comics: Size value."
+  },
+  "translationCapitals": "Capitals",
+  "@translationCapitals": {
+    "description": "Manga & comics: row for the letter case."
+  },
+  "translationCapitalsAlways": "Always",
+  "@translationCapitalsAlways": {
+    "description": "Manga & comics: Capitals value."
+  },
+  "translationCapitalsNever": "Never",
+  "@translationCapitalsNever": {
+    "description": "Manga & comics: Capitals value."
+  },
+  "translationColours": "Colours",
+  "@translationColours": {
+    "description": "Manga & comics: row for the lettering colours."
+  },
+  "translationColoursPage": "Match the page",
+  "@translationColoursPage": {
+    "description": "Manga & comics: Colours value: the original's colours and outline."
+  },
+  "translationColoursPageHint": "Text, outline and balloon from the page",
+  "@translationColoursPageHint": {
+    "description": "Manga & comics: subtitle of the Colours row when Match the page is picked."
+  },
+  "translationColoursPlain": "Black and white",
+  "@translationColoursPlain": {
+    "description": "Manga & comics: Colours value."
+  },
+  "translationColoursPlainHint": "Black or white text by the balloon's brightness, no outline",
+  "@translationColoursPlainHint": {
+    "description": "Manga & comics: subtitle of the Colours row when Black and white is picked."
+  },
+  "translationReading": "Reading",
+  "@translationReading": {
+    "description": "Manga & comics: section header over Accuracy and the reading switches."
+  },
+  "translationAccuracy": "Accuracy",
+  "@translationAccuracy": {
+    "description": "Manga & comics: row for how carefully text is read."
+  },
+  "translationAccuracyBest": "Best",
+  "@translationAccuracyBest": {
+    "description": "Manga & comics: Accuracy value."
+  },
+  "translationAccuracyFaster": "Faster",
+  "@translationAccuracyFaster": {
+    "description": "Manga & comics: Accuracy value."
+  },
+  "translationSkipUnsure": "Skip text it isn't sure about",
+  "@translationSkipUnsure": {
+    "description": "Manga & comics: switch."
+  },
+  "translationSkipUnsureHint": "Leaves sound effects and signs alone",
+  "@translationSkipUnsureHint": {
+    "description": "Manga & comics: subtitle of the Skip switch."
+  },
+  "translationBlurPages": "Blur pages until translated",
+  "@translationBlurPages": {
+    "description": "Manga & comics: switch."
+  },
+  "translationLetteringSummary": "{font} · {size} · {colours}",
+  "@translationLetteringSummary": {
+    "description": "Translate sheet: summary on the Lettering row, such as \"Comic · like the original · page colours\".",
+    "placeholders": {
+      "font": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      },
+      "colours": {
+        "type": "String"
+      }
+    }
+  },
+  "translationLetteringLikeOriginal": "like the original",
+  "@translationLetteringLikeOriginal": {
+    "description": "Translate sheet: Lettering summary part for the size that follows the original."
+  },
+  "translationLetteringPageColours": "page colours",
+  "@translationLetteringPageColours": {
+    "description": "Translate sheet: Lettering summary part for Match the page."
+  },
+  "translationLetteringPlain": "black and white",
+  "@translationLetteringPlain": {
+    "description": "Translate sheet: Lettering summary part for Black and white."
+  },
+  "translationThisPage": "This page",
+  "@translationThisPage": {
+    "description": "Translate sheet in the reader: button that translates the page in view."
+  },
+  "translationWholeChapter": "Whole chapter",
+  "@translationWholeChapter": {
+    "description": "Translate sheet in the reader: button that translates the chapter."
+  },
+  "translationOnDeviceTitle": "On device",
+  "@translationOnDeviceTitle": {
+    "description": "On device: page title."
+  },
+  "translationOnDeviceIntro": "Downloaded languages work without internet. Nothing leaves this device.",
+  "@translationOnDeviceIntro": {
+    "description": "On device: text under the title."
+  },
+  "translationLanguagesHeader": "Languages",
+  "@translationLanguagesHeader": {
+    "description": "On device: section header over the languages."
+  },
+  "translationDownloadedSize": "Downloaded · {size}",
+  "@translationDownloadedSize": {
+    "description": "On device: status of a downloaded language.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "translationDownloadSize": "Download · {size}",
+  "@translationDownloadSize": {
+    "description": "On device: status line of a language that is not downloaded.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "translationDownloadButton": "Download",
+  "@translationDownloadButton": {
+    "description": "On device: pill that downloads a language."
+  },
+  "translationDownloadingShort": "Downloading…",
+  "@translationDownloadingShort": {
+    "description": "On device: status while a language downloads."
+  },
+  "translationAboutSize": "about {size}",
+  "@translationAboutSize": {
+    "description": "On device: an approximate download size.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "translationOnDeviceFooterAndroid": "Google ML Kit keeps these, shared by the apps on this device that use it. Tap a downloaded language to delete it.",
+  "@translationOnDeviceFooterAndroid": {
+    "description": "On device: footer on Android."
+  },
+  "translationOnDeviceFooterIos": "Tap a downloaded language to delete it.",
+  "@translationOnDeviceFooterIos": {
+    "description": "On device: footer on iPhone and iPad."
+  },
+  "translationDeleteLanguage": "Delete {language}",
+  "@translationDeleteLanguage": {
+    "description": "On device: action that deletes a downloaded language.",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "translationModelsHeader": "AI model: best quality offline",
+  "@translationModelsHeader": {
+    "description": "On device: header of the AI models section."
+  },
+  "translationLanguagesQuickHeader": "Languages: quick, small",
+  "@translationLanguagesQuickHeader": {
+    "description": "On device: header of the language models section, under the AI models."
+  },
+  "translationModelInUse": "In use",
+  "@translationModelInUse": {
+    "description": "On device: an AI model that translates now."
+  },
+  "translationModelUse": "Use",
+  "@translationModelUse": {
+    "description": "On device: button that makes a downloaded AI model the one that translates."
+  },
+  "translationModelDownloadingName": "Downloading {name}",
+  "@translationModelDownloadingName": {
+    "description": "On device: the line above the progress bar of an AI model download.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "translationModelProgress": "{done} of {total}",
+  "@translationModelProgress": {
+    "description": "On device: how much of an AI model has downloaded, e.g. 412 MB of 1.1 GB.",
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "translationModelChecking": "Checking the download…",
+  "@translationModelChecking": {
+    "description": "On device: shown while a downloaded AI model's checksum is verified."
+  },
+  "translationModelFailedNetwork": "The download stopped. Check the connection and try again.",
+  "@translationModelFailedNetwork": {
+    "description": "On device: an AI model download failed for a network reason."
+  },
+  "translationModelFailedServer": "The server did not send the model. Try again later.",
+  "@translationModelFailedServer": {
+    "description": "On device: an AI model download failed because the server answered with an error."
+  },
+  "translationModelFailedCheck": "The downloaded file was damaged, so it was deleted. Try again.",
+  "@translationModelFailedCheck": {
+    "description": "On device: an AI model download failed its size or checksum check."
+  },
+  "translationModelFailedStorage": "There is not enough space for the model.",
+  "@translationModelFailedStorage": {
+    "description": "On device: an AI model download failed while writing the file."
+  },
+  "translationModelCellularTitle": "Download over mobile data?",
+  "@translationModelCellularTitle": {
+    "description": "On device: title of the warning before downloading an AI model without Wi-Fi."
+  },
+  "translationModelCellularMessage": "{name} is {size}. Downloading it over mobile data may use your plan's data.",
+  "@translationModelCellularMessage": {
+    "description": "On device: message of the mobile data warning.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "translationModelDelete": "Delete {name}",
+  "@translationModelDelete": {
+    "description": "On device: action that deletes a downloaded AI model.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "translationModelDeleteTitle": "Delete this model?",
+  "@translationModelDeleteTitle": {
+    "description": "On device: title of the confirmation before a downloaded AI model is deleted."
+  },
+  "translationModelDeleteMessage": "This frees {size}. You can download it again later.",
+  "@translationModelDeleteMessage": {
+    "description": "On device: message of the confirmation before a downloaded AI model is deleted; size is like 1.2 GB.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "translationTranslatingPage": "Translating page {page}…",
+  "@translationTranslatingPage": {
+    "description": "Manga reader: pill while a page is being translated.",
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "translationNotTranslated": "Not translated",
+  "@translationNotTranslated": {
+    "description": "Manga reader: failure pill title when the first page could not be translated."
+  },
+  "translationStop": "Stop",
+  "@translationStop": {
+    "description": "Manga reader: failure pill button that stops translating."
+  },
+  "translationModelUseAction": "Use {name}",
+  "@translationModelUseAction": {
+    "description": "On device: action that makes a downloaded AI model the one that translates.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "translationModelSystemAction": "Use the system languages instead",
+  "@translationModelSystemAction": {
+    "description": "On device: action that stops using the AI model and goes back to the language models."
+  },
+  "translationOnDeviceIntroModels": "Downloaded languages and models work without internet. Nothing leaves this device.",
+  "@translationOnDeviceIntroModels": {
+    "description": "On device: text under the title when AI models are offered."
+  },
+  "translationModelNeedsMemory": "Needs a device with {gb} GB of memory",
+  "@translationModelNeedsMemory": {
+    "description": "On device: shown instead of Download on an AI model this device has too little memory for.",
+    "placeholders": {
+      "gb": {
+        "type": "int"
+      }
+    }
+  },
+  "translationModelsUnavailable": "This device can't run AI models. The languages below still work offline.",
+  "@translationModelsUnavailable": {
+    "description": "On device: footer under the AI models when this device or build cannot run them at all."
+  },
+  "translationSettingsMenu": "Translation settings",
+  "@translationSettingsMenu": {
+    "description": "Reader Translate menu: opens the Translate sheet to change languages or the way of translating."
+  },
+  "translationEngineTitle": "Engine",
+  "@translationEngineTitle": {
+    "description": "Translate sheet (iPhone, On device): title of the engine choice."
+  },
+  "translationAppleTranslation": "Apple Translation",
+  "@translationAppleTranslation": {
+    "description": "On device (iPhone): the iOS system translation engine, a proper name."
+  },
+  "translationAppleIntelligence": "Apple Intelligence",
+  "@translationAppleIntelligence": {
+    "description": "On device (iPhone): the iOS 26 on-device language model, a proper name."
+  },
+  "translationAppleTranslationNote": "Runs on this iPhone. Languages download once.",
+  "@translationAppleTranslationNote": {
+    "description": "Translate sheet (iPhone): what Apple Translation does."
+  },
+  "translationAppleModelNote": "Runs on this iPhone. Nothing leaves it.",
+  "@translationAppleModelNote": {
+    "description": "Translate sheet (iPhone): what Apple Intelligence or an AI model does."
+  },
+  "translationAppleReady": "Ready",
+  "@translationAppleReady": {
+    "description": "On device (iPhone): the engine can translate now."
+  },
+  "translationAppleDownloadNeeded": "Download needed",
+  "@translationAppleDownloadNeeded": {
+    "description": "On device (iPhone): the language pair downloads on first use."
+  },
+  "translationAppleNeedsIos18": "Needs iOS 18",
+  "@translationAppleNeedsIos18": {
+    "description": "On device (iPhone): Apple Translation is not on this iOS version."
+  },
+  "translationAppleNeedsIos26": "Needs iOS 26",
+  "@translationAppleNeedsIos26": {
+    "description": "On device (iPhone): Apple Intelligence is not on this iOS version."
+  },
+  "translationApplePairUnsupported": "This language pair isn't offered",
+  "@translationApplePairUnsupported": {
+    "description": "On device (iPhone): Apple Translation has no model for the pair."
+  },
+  "translationAppleDeviceNotEligible": "This device can't run Apple Intelligence",
+  "@translationAppleDeviceNotEligible": {
+    "description": "On device (iPhone): the device is too old for Apple Intelligence."
+  },
+  "translationAppleIntelligenceOff": "Turn on Apple Intelligence in Settings",
+  "@translationAppleIntelligenceOff": {
+    "description": "On device (iPhone): Apple Intelligence is switched off."
+  },
+  "translationAppleModelNotReady": "The model is still downloading",
+  "@translationAppleModelNotReady": {
+    "description": "On device (iPhone): Apple Intelligence is still fetching its model."
+  },
+  "translationAppleUnavailable": "Apple Intelligence isn't available",
+  "@translationAppleUnavailable": {
+    "description": "On device (iPhone): Apple Intelligence cannot be used for another reason."
+  }
+}

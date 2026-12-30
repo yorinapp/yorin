@@ -1,62 +1,120 @@
-//! Manga source repos in backups (`ShioriExtras.mangaRepos`, field 7): desktop's `desktop_repo` rows, Yorin JS
-//! repos and Aidoku source lists in one table. APK repos never go here (Android writes Mihon's in top-level 106).
+//! Manga source repos in backups (`ShioriExtras.mangaRepos`, field 7): desktop's `desktop_repo` rows (Yorin JS repos,
+//! Aidoku source lists and the shim repos in one table), its IReader indexes (`novel_source_repo.kind = 'ireader'`,
+//! where their JS sources run) and the rows of kinds it doesn't run (`desktop_kept_repo`: Kotatsu files, Shosetsu
+//! repositories, kinds from newer apps), kept as they came and written back. APK repos never go here (Android writes
+//! Mihon's in top-level 106). Kinds: `docs/media-backup-format.md`, "ShioriExtras".
 //!
 //! A restore merges (`contracts/fixtures/backup/manga_repos_cases.json`): a repo whose URL, normalised as the setup
-//! keys, matches one already here is skipped; the others are added; nothing is removed. Kinds desktop doesn't run
-//! are skipped and not kept.
+//! keys, matches one already here (kept rows included) is skipped; the others are added, or kept when desktop
+//! doesn't run their kind; nothing is removed.
 
 use std::collections::{HashMap, HashSet};
 
 use yorin_db::rusqlite::{params, Connection, Transaction};
 
-use crate::model::{Backup, BackupMangaRepo};
+use crate::model::{Backup, BackupMangaRepo, BackupMediaSourceRepo};
 use crate::{Error, ExportContext, RestoreSummary, DESKTOP_APP_ID};
 
 /// A Yorin JS `index.json`.
 pub const YORIN_JS: &str = "yorin-js";
 /// An Aidoku source list.
 pub const AIDOKU: &str = "aidoku";
+/// A Paperback repository (the folder of its `versioning.json`).
+pub const PAPERBACK: &str = "paperback";
+/// A Mana source list.
+pub const MANA: &str = "mana";
+/// A Suwatte runner list.
+pub const SUWATTE: &str = "suwatte";
+/// A Seanime extension manifest.
+pub const SEANIME: &str = "seanime";
+/// An IReader index, for its JS and APK/JAR entries alike; desktop keeps it with the novel repos and runs its JS ones.
+pub const IREADER: &str = "ireader";
+/// A Kotatsu parsers file (its address); runs only where the JVM host does (Android).
+pub const KOTATSU: &str = "kotatsu";
+/// A Shosetsu repository; runs only where the JVM host does (Android).
+pub const SHOSETSU: &str = "shosetsu";
 /// The kinds desktop runs.
-pub const RUNS: [&str; 2] = [YORIN_JS, AIDOKU];
+pub const RUNS: [&str; 7] = [YORIN_JS, AIDOKU, PAPERBACK, MANA, SUWATTE, SEANIME, IREADER];
+/// The kinds that go in `desktop_repo` (the others it runs live elsewhere).
+const MANGA_TABLE: [&str; 6] = [YORIN_JS, AIDOKU, PAPERBACK, MANA, SUWATTE, SEANIME];
 
 /// The setup URL normalisation (`setup-keys.json`), or the trimmed text when it isn't a URL.
 pub fn key(url: &str) -> String {
     yorin_account::setup::normalize(url).unwrap_or_else(|| url.trim().to_string())
 }
 
-/// The repos of `backup` to add to a device that has the repos at `local` and runs `runs`, in backup order, with
-/// their URL trimmed. A repo is skipped when its kind isn't run, its URL is empty, or its `key` (the normalised URL)
-/// matches one already there under any kind, or one added before it: one address is one repo.
+/// The kinds an older Flutter build wrote in `mediaSourceRepos` (field 4); they are manga repos.
+pub const LEGACY_MEDIA_KINDS: [&str; 4] = [PAPERBACK, MANA, SUWATTE, SEANIME];
+
+/// An older backup's layout read as today's (`contracts/fixtures/backup/repo_layout_cases.json`, `lift`): field 4
+/// rows of [`LEGACY_MEDIA_KINDS`] follow the field 7 rows as manga repos and are no media repos.
+pub fn lift(
+    manga_repos: &[BackupMangaRepo],
+    media_source_repos: &[BackupMediaSourceRepo],
+) -> (Vec<BackupMangaRepo>, Vec<BackupMediaSourceRepo>) {
+    let (shims, media): (Vec<_>, Vec<_>) = media_source_repos
+        .iter()
+        .cloned()
+        .partition(|r| LEGACY_MEDIA_KINDS.contains(&r.kind.as_str()));
+    let manga = manga_repos
+        .iter()
+        .cloned()
+        .chain(shims.into_iter().map(|r| BackupMangaRepo::new(r.url, r.name, r.kind)))
+        .collect();
+    (manga, media)
+}
+
+/// What a restore does with a backup's repos: `added` go to the lists of their kinds, `kept` are kept unrun.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Merged {
+    pub added: Vec<BackupMangaRepo>,
+    pub kept: Vec<BackupMangaRepo>,
+}
+
+/// The repos of `backup` for a device that has the repos at `local` (kept ones included) and runs `runs`, in backup
+/// order, with their URL trimmed. A repo is skipped when its URL is empty or its `key` (the normalised URL) matches
+/// one already there under any kind, or one before it: one address is one repo, the first row wins. The rest are
+/// `added` when their kind is run, else `kept`.
+pub fn merge(backup: &[BackupMangaRepo], local: &[&str], runs: &[&str], key: impl Fn(&str) -> String) -> Merged {
+    let mut seen: HashSet<String> = local.iter().map(|u| key(u)).collect();
+    let mut merged = Merged::default();
+    for repo in backup {
+        let url = repo.url.trim();
+        if url.is_empty() || !seen.insert(key(url)) {
+            continue;
+        }
+        let row = BackupMangaRepo::new(url, repo.name.clone(), repo.kind.clone());
+        if runs.contains(&repo.kind.as_str()) {
+            merged.added.push(row);
+        } else {
+            merged.kept.push(row);
+        }
+    }
+    merged
+}
+
+/// The repos of `backup` to add to the lists desktop runs ([`merge`]'s `added`).
 pub fn to_restore(
     backup: &[BackupMangaRepo],
     local: &[&str],
     runs: &[&str],
     key: impl Fn(&str) -> String,
 ) -> Vec<BackupMangaRepo> {
-    let mut seen: HashSet<String> = local.iter().map(|u| key(u)).collect();
-    let mut added = Vec::new();
-    for repo in backup.iter().filter(|r| runs.contains(&r.kind.as_str())) {
-        let url = repo.url.trim();
-        if url.is_empty() || !seen.insert(key(url)) {
-            continue;
-        }
-        added.push(BackupMangaRepo::new(url, repo.name.clone(), repo.kind.clone()));
-    }
-    added
+    merge(backup, local, runs, key).added
 }
 
 /// The kind to export for a repo: the stored one when it is a kind desktop runs; else (a row from before the column)
 /// `aidoku` for an `index.min.json` address, else what the app read this session, else `aidoku` when an Aidoku
 /// package was installed from it, else `yorin-js`.
 pub fn choose_kind(stored: Option<&str>, url: &str, session: Option<&str>, aidoku_installed: bool) -> String {
-    if let Some(kind) = stored.filter(|k| RUNS.contains(k)) {
+    if let Some(kind) = stored.filter(|k| MANGA_TABLE.contains(k)) {
         return kind.to_string();
     }
     let path = url.split(['?', '#']).next().unwrap_or(url);
     if path.ends_with("/index.min.json") {
         return AIDOKU.to_string();
     }
-    if let Some(kind) = session.filter(|k| RUNS.contains(k)) {
+    if let Some(kind) = session.filter(|k| MANGA_TABLE.contains(k)) {
         return kind.to_string();
     }
     if aidoku_installed { AIDOKU } else { YORIN_JS }.to_string()
@@ -96,6 +154,22 @@ pub(crate) fn add_manga_repos(conn: &Connection, backup: &mut Backup, context: &
             })
             .collect()
     };
+    let ireader = rows(
+        conn,
+        "SELECT url, name, kind FROM novel_source_repo WHERE kind = 'ireader' ORDER BY position, url",
+    )?;
+    let kept = rows(
+        conn,
+        "SELECT url, name, kind FROM desktop_kept_repo ORDER BY added_at, url",
+    )?;
+    // One address is one row, the first one written.
+    let mut seen = HashSet::new();
+    let repos: Vec<BackupMangaRepo> = repos
+        .into_iter()
+        .chain(ireader)
+        .chain(kept)
+        .filter(|r| seen.insert(key(&r.url)))
+        .collect();
     if !repos.is_empty() {
         let extras = backup
             .extras
@@ -105,7 +179,20 @@ pub(crate) fn add_manga_repos(conn: &Connection, backup: &mut Backup, context: &
     Ok(())
 }
 
-/// Merges the backup's manga repos into `desktop_repo`.
+fn rows(conn: &Connection, sql: &str) -> Result<Vec<BackupMangaRepo>, Error> {
+    let mut stmt = conn.prepare(sql)?;
+    let rows = stmt.query_map([], |r| {
+        Ok(BackupMangaRepo {
+            url: r.get(0)?,
+            name: r.get(1)?,
+            kind: r.get(2)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Merges the backup's manga repos into `desktop_repo`, IReader indexes into `novel_source_repo` and the kinds
+/// desktop doesn't run into `desktop_kept_repo`.
 pub(crate) fn restore_manga_repos(
     tx: &Transaction,
     backup: &Backup,
@@ -116,21 +203,40 @@ pub(crate) fn restore_manga_repos(
         return Ok(());
     };
     let local: Vec<String> = {
-        let mut stmt = tx.prepare("SELECT url FROM desktop_repo")?;
+        let mut stmt = tx.prepare(
+            "SELECT url FROM desktop_repo UNION ALL SELECT url FROM novel_source_repo WHERE kind = 'ireader' \
+             UNION ALL SELECT url FROM desktop_kept_repo",
+        )?;
         let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
         rows.collect::<Result<_, _>>()?
     };
     let local: Vec<&str> = local.iter().map(String::as_str).collect();
-    for repo in to_restore(&extras.manga_repos, &local, &RUNS, key) {
+    let (repos, _) = lift(&extras.manga_repos, &extras.media_source_repos);
+    let merged = merge(&repos, &local, &RUNS, key);
+    for repo in merged.added {
         let name = if repo.name.is_empty() {
             host(&repo.url)
         } else {
             repo.name.clone()
         };
-        summary.manga_repos_added += tx.execute(
-            "INSERT OR IGNORE INTO desktop_repo (url, name, added_at, kind) VALUES (?1, ?2, ?3, ?4)",
-            params![repo.url, name, now, repo.kind],
-        )? as u32;
+        summary.manga_repos_added += if repo.kind == IREADER {
+            tx.execute(
+                "INSERT OR IGNORE INTO novel_source_repo (url, name, kind, added_at, position) \
+                 VALUES (?1, ?2, 'ireader', ?3, (SELECT COALESCE(MAX(position), -1) + 1 FROM novel_source_repo))",
+                params![repo.url, name, now],
+            )?
+        } else {
+            tx.execute(
+                "INSERT OR IGNORE INTO desktop_repo (url, name, added_at, kind) VALUES (?1, ?2, ?3, ?4)",
+                params![repo.url, name, now, repo.kind],
+            )?
+        } as u32;
+    }
+    for repo in merged.kept {
+        tx.execute(
+            "INSERT OR IGNORE INTO desktop_kept_repo (url, name, kind, added_at) VALUES (?1, ?2, ?3, ?4)",
+            params![repo.url, repo.name, repo.kind, now],
+        )?;
     }
     Ok(())
 }

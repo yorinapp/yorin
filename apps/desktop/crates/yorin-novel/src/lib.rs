@@ -26,6 +26,7 @@ pub mod epub;
 pub mod font;
 pub mod gutenberg;
 pub mod ids;
+pub mod ireader;
 pub mod manager;
 pub mod opds;
 pub mod place;

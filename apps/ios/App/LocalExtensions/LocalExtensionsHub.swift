@@ -2,6 +2,7 @@ import Foundation
 import MangaCore
 import MediaCore
 import MediaRuntime
+import NovelRuntime
 import Observation
 import os
 import SourceRuntime
@@ -265,10 +266,38 @@ final class LocalExtensionsHub {
         // Anime extensions are Anime sources instead (animeSources).
         return installed.filter { !$0.info.isAnime }.flatMap { record in
             let icon = iconURL(pkg: record.info.pkgName)
-            return record.info.sources.map {
+            // Tsundoku novel sources belong to Novels, not to the manga list.
+            return record.info.sources.filter { !$0.isNovel }.map {
                 LocalExtensionSource(info: $0, host: TrackedHost(hub: self, jvm: jvm), iconURL: icon)
             }
         }
+    }
+
+    /// Tsundoku novel sources the host reported (`"novel": true`). Nothing lists them until the shared extension host
+    /// (outside this repository) reports the flag and answers `pageText`; then Novels reads chapters with it.
+    func novelSources() -> [LocalSourceInfo] {
+        guard enabled, isInBuild else { return [] }
+        return installed.filter { !$0.info.isAnime }.flatMap(\.info.sources).filter(\.isNovel)
+    }
+
+    /// The novel sources of Shosetsu, IReader and Tsundoku extensions as Novels sources, with the extension's version
+    /// and format (Novels lists and runs them like plugins: `NovelPlugin(hosted:)`).
+    func novelHostSources() -> [(backend: HostedNovelBackend, version: String, format: String)] {
+        guard enabled, isInBuild else { return [] }
+        return installed.filter { !$0.info.isAnime }.flatMap { record in
+            record.info.sources.filter(\.isNovel).map {
+                (
+                    HostedNovelBackend(info: $0, host: TrackedHost(hub: self, jvm: jvm)),
+                    record.info.versionName,
+                    $0.format ?? record.info.format ?? "tsundoku"
+                )
+            }
+        }
+    }
+
+    /// The package of the extension that has the source `id`.
+    func pkg(owningSource id: Int64) -> String? {
+        installed.first { $0.info.sources.contains { Int64($0.id) == id } }?.info.pkgName
     }
 
     /// The icon its repository lists for an extension.
@@ -426,24 +455,30 @@ final class LocalExtensionsHub {
 
     // MARK: Repositories
 
-    @discardableResult
-    func addRepository(_ link: String) async throws -> LocalRepositoryRecord {
+    /// Reads a repository without adding it (the Add sheet's pick list).
+    func previewRepository(_ link: String) async throws -> LocalRepositoryRecord {
         let url = link.trimmingCharacters(in: .whitespacesAndNewlines)
         guard URL(string: url)?.scheme?.hasPrefix("http") == true else {
             throw LocalExtensionError(code: "badRequest", message: "That isn't a repository link.")
         }
         await start()
         let repo: LocalRepository = try await jvm.call("repo", ["url": url], as: LocalRepository.self)
-        let record = LocalRepositoryRecord(
+        return LocalRepositoryRecord(
             url: url, name: repo.store.name, signingKey: repo.store.signingKey, extensions: repo.extensions
         )
+    }
+
+    @discardableResult
+    func addRepository(_ link: String) async throws -> LocalRepositoryRecord {
+        let record = try await previewRepository(link)
+        let url = record.url
         if let index = repositories.firstIndex(where: { $0.url == url }) {
             repositories[index] = record
         } else {
             repositories.append(record)
         }
         save()
-        Self.logger.info("Added a Mihon repository with \(repo.extensions.count) extensions")
+        Self.logger.info("Added a Mihon repository with \(record.extensions.count) extensions")
         return record
     }
 
@@ -458,6 +493,32 @@ final class LocalExtensionsHub {
 
     func repository(_ url: String) -> LocalRepositoryRecord? {
         repositories.first { $0.url == url }
+    }
+
+    // MARK: Kotatsu, Shosetsu and IReader (APK or JAR)
+
+    /// Reads a Shosetsu or IReader repository on this iPhone's runtime (`hosted.repo`).
+    func hostedRepo(format: HostedFormat, url: String) async throws -> HostedRepo {
+        await start()
+        return try await TrackedHost(hub: self, jvm: jvm).hostedRepo(format: format, url: url)
+    }
+
+    /// Installs one Kotatsu parsers file, Shosetsu script or IReader extension (`hosted.install`); its sources join
+    /// Manga (Kotatsu) or Novels (Shosetsu, IReader).
+    @discardableResult
+    func installHosted(_ args: [String: any Sendable], repository: String) async throws -> LocalInstalledExtension {
+        await start()
+        do {
+            let info = try await TrackedHost(hub: self, jvm: jvm).hostedInstall(args)
+            installed.removeAll { $0.info.pkgName == info.pkgName }
+            installed.append(LocalInstalledRecord(info: info, repository: repository))
+            unsupported[info.pkgName] = nil
+            save()
+            await onChange?()
+            return info
+        } catch let error as LocalExtensionError {
+            throw LocalExtensionError(code: error.code, message: HostedCalls.message(for: error))
+        }
     }
 
     // MARK: Extensions

@@ -8,6 +8,10 @@ public enum MediaRepoFormat: String, Sendable, Hashable, Codable {
     /// A Zangetsu provider repo: `{sources: […]}`. Scripts are trusted on first use and shown as
     /// unverified.
     case zangetsu
+    /// One Sora module (contracts/source-shims/sora): trusted on first use like Zangetsu, shown as unverified.
+    case sora
+    /// One Seanime online-streaming provider (contracts/source-shims/seanime): trusted on first use, shown as unverified.
+    case seanime
 }
 
 /// One source a repository offers.

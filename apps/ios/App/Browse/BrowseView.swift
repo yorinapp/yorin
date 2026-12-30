@@ -38,9 +38,9 @@ struct SourceItem: Hashable, Identifiable {
         self.server = server
     }
 
-    /// Shown whatever the enabled languages when it is on the user's own server (installed there on purpose).
+    /// Whether it is for one of `languages` (`all` and `multi` always; no languages means no filter).
     func isVisible(languages: Set<String>) -> Bool {
-        server != nil || languages.contains(lang)
+        SourcesLogic.isInLanguages(lang, languages)
     }
 
     init(_ source: any Source) {
@@ -65,30 +65,26 @@ struct SourceServer: Hashable {
     let name: String
 }
 
-/// J2K's Browse grouping (`SourcePresenter`): last used, pinned, then one section per language.
-/// What a Browse section groups by.
+/// Browse's sections: last used, pinned, your Suwayomi servers, then the installed sources A to Z, one row per
+/// source whatever its languages.
 enum SourceSectionKind: Equatable {
     case lastUsed, pinned
-    /// Every installed source in one A to Z list ("Group by language" is off).
-    case all
-    /// One Suwayomi server's sources, all languages.
+    case installed
+    /// One Suwayomi server's sources.
     case server(SourceServer)
-    /// One language of one runtime: our JavaScript sources and Aidoku's are listed apart.
-    case language(String, runtime: SourceRuntimeKind?)
 }
 
 enum SourceSections {
     struct Section: Identifiable, Equatable {
         let kind: SourceSectionKind
-        let sources: [SourceItem]
+        let rows: [SourceGroupRow]
 
         var id: String {
             switch kind {
             case .lastUsed: "last-used"
             case .pinned: "pinned"
-            case .all: "all"
+            case .installed: "installed"
             case let .server(server): "server-\(server.id)"
-            case let .language(code, runtime): "lang-\(runtime?.rawValue ?? "")-\(code)"
             }
         }
 
@@ -96,9 +92,8 @@ enum SourceSections {
             switch kind {
             case .lastUsed: "Last used"
             case .pinned: "Pinned"
-            case .all: "Sources · \(sources.count)"
+            case .installed: "Installed · \(rows.count)"
             case let .server(server): SourceSections.title(server: server)
-            case let .language(code, runtime): SourceSections.title(language: code, runtime: runtime)
             }
         }
     }
@@ -126,49 +121,36 @@ enum SourceSections {
         }
     }
 
-    /// Last used, Pinned, your Suwayomi servers, then the installed sources by language (or one A to Z list). A
-    /// source in Last used is not repeated in the list below while that section shows; pinned ones never are.
+    /// A source in Last used is not repeated in the list below while that section shows; pinned ones never are.
     static func make(
-        sources: [SourceItem],
+        rows: [SourceGroupRow],
         pinned: Set<String>,
-        hidden: Set<String>,
-        languages: Set<String>,
         lastUsed: Int64,
         options: BrowseSourcesOptions = BrowseSourcesOptions()
     ) -> [Section] {
-        let visible = sources
-            .filter { !hidden.contains(String($0.id)) && $0.isVisible(languages: languages) }
-            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         var sections: [Section] = []
-        var shownLast: Int64?
-        if options.showLastUsed, let last = visible.first(where: { $0.id == lastUsed }) {
-            sections.append(Section(kind: .lastUsed, sources: [last]))
+        var shownLast: String?
+        if options.showLastUsed, let last = rows.first(where: { $0.contains(lastUsed) }) {
+            sections.append(Section(kind: .lastUsed, rows: [last]))
             shownLast = last.id
         }
         if options.showPinned {
-            let pinnedSources = visible.filter { pinned.contains(String($0.id)) }
-            if !pinnedSources.isEmpty {
-                sections.append(Section(kind: .pinned, sources: pinnedSources))
+            let pinnedRows = rows.filter { $0.isPinned(pinned) }
+            if !pinnedRows.isEmpty {
+                sections.append(Section(kind: .pinned, rows: pinnedRows))
             }
         }
-        let unpinned = visible.filter {
-            !(options.showPinned && pinned.contains(String($0.id))) && $0.id != shownLast
+        let rest = rows.filter { !(options.showPinned && $0.isPinned(pinned)) && $0.id != shownLast }
+        var servers: [SourceServer] = []
+        for case let server? in rest.map(\.open.server) where !servers.contains(server) {
+            servers.append(server)
         }
-        // Your own Suwayomi servers first, each under its name, then the installed sources by language.
-        sections += servers(unpinned).map { Section(kind: .server($0.server), sources: $0.sources) }
-        let rest = unpinned.filter { $0.server == nil }
-        if !options.groupByLanguage {
-            if !rest.isEmpty {
-                sections.append(Section(kind: .all, sources: rest))
-            }
-            return sections
+        sections += servers.sorted { $0.id < $1.id }.map { server in
+            Section(kind: .server(server), rows: rest.filter { $0.open.server == server })
         }
-        // Our sources first, then Aidoku's, each grouped by language.
-        for runtime in [nil, SourceRuntimeKind.javaScript, .aidoku] {
-            let byLanguage = Dictionary(grouping: rest.filter { runtimeKind($0) == runtime }, by: \.lang)
-            sections += sortedLanguages(byLanguage.keys).map {
-                Section(kind: .language($0, runtime: runtime), sources: byLanguage[$0] ?? [])
-            }
+        let installed = rest.filter { $0.open.server == nil }
+        if !installed.isEmpty {
+            sections.append(Section(kind: .installed, rows: installed))
         }
         return sections
     }

@@ -15,76 +15,49 @@ struct BrowseSourcesTests {
         SourceItem(id: 5, name: "Yoru TV", lang: "ja", supportsLatest: true),
     ]
 
-    private func titles(_ options: BrowseSourcesOptions, pinned: Set<String> = ["2"]) -> [SourceSections.Section] {
-        SourceSections.make(
-            sources: sources, pinned: pinned, hidden: [], languages: ["en", "ja"], lastUsed: 1, options: options
+    private func sections(
+        _ options: BrowseSourcesOptions, sources list: [SourceItem]? = nil, pinned: Set<String> = ["2"],
+        lastUsed: Int64 = 1
+    ) -> [SourceSections.Section] {
+        let rows = SourceGroupRow.make(
+            sources: list ?? sources, origins: [:], languages: ["en", "ja"], showEvery: false
         )
+        return SourceSections.make(rows: rows, pinned: pinned, lastUsed: lastUsed, options: options)
     }
 
-    @Test func defaultOrderIsLastUsedPinnedThenLanguages() {
-        let sections = titles(BrowseSourcesOptions())
-        #expect(sections.map(\.title) == [
-            "Last used",
-            "Pinned",
-            SourceSections.languageName("en"),
-            SourceSections.languageName("ja"),
-        ])
-        #expect(sections[0].sources.map(\.id) == [1])
-        #expect(sections[1].sources.map(\.id) == [2])
-        // Neither is repeated under its language.
-        #expect(sections[2].sources.map(\.id) == [3, 4])
-        #expect(sections[3].sources.map(\.id) == [5])
+    private func ids(_ section: SourceSections.Section) -> [Int64] {
+        section.rows.map(\.open.id)
     }
 
-    @Test func hidingLastUsedPutsItBackInItsLanguage() {
-        var options = BrowseSourcesOptions()
-        options.showLastUsed = false
-        let sections = titles(options)
-        #expect(sections.map(\.title).first == "Pinned")
-        #expect(sections[1].sources.map(\.id) == [3, 1, 4])
+    @Test func defaultOrderIsLastUsedPinnedThenInstalled() {
+        let found = sections(BrowseSourcesOptions())
+        #expect(found.map(\.title) == ["Last used", "Pinned", "Installed · 3"])
+        #expect(ids(found[0]) == [1])
+        #expect(ids(found[1]) == [2])
+        #expect(ids(found[2]) == [3, 4, 5])
     }
 
-    @Test func hidingPinnedPutsThemBackInTheirLanguage() {
-        var options = BrowseSourcesOptions()
-        options.showPinned = false
-        let sections = titles(options)
-        #expect(sections.map(\.title).first == "Last used")
-        #expect(sections.contains { $0.kind == .pinned } == false)
-        #expect(sections[1].sources.map(\.id) == [3, 2, 4])
+    @Test func hidingLastUsedPutsItBackInTheList() {
+        let found = sections(BrowseSourcesOptions(showLastUsed: false))
+        #expect(found.first?.title == "Pinned")
+        #expect(ids(found[1]) == [3, 1, 4, 5])
     }
 
-    @Test func oneListIsAToZWithACount() {
-        var options = BrowseSourcesOptions()
-        options.groupByLanguage = false
-        let sections = titles(options)
-        #expect(sections.map(\.title) == ["Last used", "Pinned", "Sources · 3"])
-        #expect(sections[2].sources.map(\.name) == ["Aozora", "Sakura Subs", "Yoru TV"])
-        #expect(sections[2].id == "all")
+    @Test func hidingPinnedPutsThemBackInTheList() {
+        let found = sections(BrowseSourcesOptions(showPinned: false))
+        #expect(found.contains { $0.kind == .pinned } == false)
+        #expect(ids(found[1]) == [3, 2, 4, 5])
     }
 
-    @Test func oneListWithEverySectionOffIsEverySource() {
-        let options = BrowseSourcesOptions(showLastUsed: false, showPinned: false, groupByLanguage: false)
-        let sections = titles(options)
-        #expect(sections.count == 1)
-        #expect(sections[0].title == "Sources · 5")
-        #expect(sections[0].sources.map(\.name) == ["Aozora", "Hikari Stream", "Kumo Anime", "Sakura Subs", "Yoru TV"])
-    }
-
-    @Test func serversStayInTheirOwnSectionInOneList() {
+    @Test func serversStayInTheirOwnSection() {
         let mac = SourceServer(id: 9, name: "Mac")
         let list = sources + [SourceItem(id: 6, name: "Lantern", lang: "en", supportsLatest: true, server: mac)]
-        var options = BrowseSourcesOptions()
-        options.groupByLanguage = false
-        let sections = SourceSections.make(
-            sources: list, pinned: [], hidden: [], languages: ["en", "ja"], lastUsed: -1, options: options
-        )
-        #expect(sections.map(\.title) == ["Mac · Suwayomi", "Sources · 5"])
+        let found = sections(BrowseSourcesOptions(), sources: list, pinned: [], lastUsed: -1)
+        #expect(found.map(\.title) == ["Mac · Suwayomi", "Installed · 5"])
     }
 
     @Test func aNothingToShowListHasNoSections() {
-        let options = BrowseSourcesOptions(groupByLanguage: false)
-        #expect(SourceSections.make(sources: [], pinned: [], hidden: [], languages: [], lastUsed: -1, options: options)
-            .isEmpty)
+        #expect(sections(BrowseSourcesOptions(), sources: [], lastUsed: -1).isEmpty)
     }
 
     // MARK: Languages
@@ -280,11 +253,11 @@ struct BrowseSourcesTests {
 
     @Test func theViewOptionsAreAllOnByDefault() {
         let options = BrowseSourcesOptions()
-        #expect(options.showLastUsed && options.showPinned && options.groupByLanguage && options.showGetMore)
+        #expect(options.showLastUsed && options.showPinned && options.showGetMore)
         #expect(Set([
-            BrowseSourcesKeys.lastUsed, BrowseSourcesKeys.pinned, BrowseSourcesKeys.groupByLanguage,
+            BrowseSourcesKeys.lastUsed, BrowseSourcesKeys.pinned,
             BrowseSourcesKeys.getMore, BrowseSourcesKeys.everyTypeAsTabs,
             BrowseSourcesKeys.traditionalSegment, BrowseSourcesKeys.modernSegment,
-        ]).count == 7)
+        ]).count == 6)
     }
 }

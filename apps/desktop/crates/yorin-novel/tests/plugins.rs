@@ -562,6 +562,8 @@ fn entry(version: &str) -> PluginEntry {
         icon_url: None,
         custom_js: None,
         custom_css: None,
+        runtime_url: None,
+        ireader_entry: None,
     }
 }
 

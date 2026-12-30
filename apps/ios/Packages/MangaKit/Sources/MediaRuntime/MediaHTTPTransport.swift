@@ -122,14 +122,17 @@ public final class URLSessionMediaTransport: MediaHTTPTransport {
     private let networkGuard: MediaNetworkGuard
     private let userAgents: WebViewUserAgents?
     private let maxBodyBytes: Int
+    private let resilience: SourceResilienceCoordinator?
 
     public init(
         session: URLSession = URLSessionMediaTransport.sharedSession,
         cookieStorage: HTTPCookieStorage = .shared,
         networkGuard: MediaNetworkGuard = MediaNetworkGuard(),
         userAgents: WebViewUserAgents? = .shared,
-        maxBodyBytes: Int = URLSessionMediaTransport.maxBodyBytes
+        maxBodyBytes: Int = URLSessionMediaTransport.maxBodyBytes,
+        resilience: SourceResilienceCoordinator? = .shared
     ) {
+        self.resilience = resilience
         self.session = session
         self.cookieStorage = cookieStorage
         self.networkGuard = networkGuard
@@ -138,8 +141,44 @@ public final class URLSessionMediaTransport: MediaHTTPTransport {
     }
 
     public func send(_ request: MediaHTTPRequest) async throws -> MediaHTTPExchange {
-        guard let url = URL(string: request.url) else { throw URLError(.badURL) }
+        guard let url = URL.fromSource(request.url) else { throw URLError(.badURL) }
         try await networkGuard.check(url)
+        try await resilience?.beforeRequest(url: url, kind: SourceRequestKind.current)
+        var exchange = try await perform(request, url: url)
+        guard let resilience else { return exchange }
+        var outcome = try await resilience.inspect(
+            url: url,
+            status: exchange.status,
+            headers: exchange.headers,
+            body: exchange.body
+        )
+        if case .rateLimited = outcome {
+            // A download waited out the host's pause: once more.
+            exchange = try await perform(request, url: url)
+            outcome = try await resilience.inspect(
+                url: url,
+                status: exchange.status,
+                headers: exchange.headers,
+                body: exchange.body,
+                attempt: 2
+            )
+        }
+        if outcome == .challenge {
+            let userAgent = userAgents?.userAgent(forHost: url.host ?? "") ?? request.header("User-Agent")
+                ?? HTTPClient.defaultUserAgent
+            let before = (cookieStorage.cookies(for: url) ?? []).first { $0.name == "cf_clearance" }?.value
+            // A check the user dismissed is left to the source's own check handling: its answer goes through.
+            do {
+                try await resilience.resolve(url: url, userAgent: userAgent, before: before, retried: false)
+                exchange = try await perform(request, url: url)
+            } catch is HTTPError {
+                return exchange
+            }
+        }
+        return exchange
+    }
+
+    private func perform(_ request: MediaHTTPRequest, url: URL) async throws -> MediaHTTPExchange {
         let prepared = prepare(request, url: url)
         let delegate = MediaRedirectDelegate(
             followRedirects: request.followRedirects,

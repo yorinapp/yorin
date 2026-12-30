@@ -12,6 +12,8 @@ struct BrowseSectionCatalog {
         /// A source's icon, for source shelves.
         var iconURL: URL?
         var isShelf = false
+        /// A source shelf's source in every language.
+        var keys: [String] = []
     }
 
     let mode: MediaMode
@@ -33,35 +35,43 @@ struct BrowseSectionCatalog {
         }
         switch mode {
         case .manga:
-            let sources = app.sources.map(SourceItem.init)
-                .filter {
-                    !preferences.hiddenSources.contains(String($0.id)) && preferences.enabledLanguages.contains($0.lang)
-                }
-                .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            let layout = BrowseStyleStore.shared.layout(for: .manga)
+            let groups = SourceGroupRow.make(
+                sources: app.sources.map(SourceItem.init),
+                origins: SourceGroupRow.origins(app: app),
+                hidden: preferences.hiddenSources,
+                languages: preferences.languageOrder,
+                showEvery: preferences.showEveryLanguage,
+                remembered: SourceLanguageMemory.shared.code
+            )
             let auto = Set(BrowseLayoutLogic.defaultMangaShelves(
-                sources: sources.map(\.id),
-                pinned: preferences.pinnedSources,
-                lastUsed: preferences.lastUsedSource
+                sources: groups.map { $0.shelfAnchor(in: layout) },
+                pinned: Set(groups.filter { $0.isPinned(preferences.pinnedSources) }
+                    .map { String($0.shelfAnchor(in: layout)) }),
+                lastUsed: groups.first { $0.contains(preferences.lastUsedSource) }?.shelfAnchor(in: layout)
+                    ?? preferences.lastUsedSource
             ).map(BrowseSection.sourceShelf))
-            let shelves = sources.map {
+            let shelves = groups.map {
                 Entry(
-                    id: BrowseSection.sourceShelf($0.id),
+                    id: BrowseSection.sourceShelf($0.shelfAnchor(in: layout)),
                     title: $0.name,
                     systemImage: "rectangle.stack",
-                    iconURL: $0.iconURL,
-                    isShelf: true
+                    iconURL: $0.open.iconURL,
+                    isShelf: true,
+                    keys: $0.keys
                 )
             }
             return BrowseSectionCatalog(mode: mode, entries: fixed + shelves) { id in
                 BrowseSection.sourceID(of: id) == nil || auto.contains(id)
             }
         case .anime:
-            let shelves = app.media.sources(for: .anime).map {
+            let layout = BrowseStyleStore.shared.layout(for: .anime)
+            let shelves = SourceGroupRow.media(mode: .anime, app: app, preferences: preferences).map {
                 Entry(
-                    id: BrowseSection.sourceShelf($0.id),
+                    id: BrowseSection.sourceShelf($0.shelfAnchor(in: layout)),
                     title: "Latest on \($0.name)",
                     systemImage: "rectangle.stack",
-                    iconURL: $0.iconURL,
+                    iconURL: $0.open.iconURL,
                     isShelf: true
                 )
             }
@@ -342,13 +352,13 @@ struct CustomizeBrowseForm: View {
             if !shelves.isEmpty {
                 Section {
                     ForEach(shelves) { entry in
-                        let sourceID = BrowseSection.sourceID(of: entry.id) ?? 0
-                        let pinned = preferences.pinnedSources.contains(String(sourceID))
+                        let keys = entry.keys
+                        let pinned = keys.contains(where: preferences.pinnedSources.contains)
                         HStack(spacing: 12) {
                             SourceIcon(name: entry.title, url: entry.iconURL, size: 30)
                             Text(entry.title).lineLimit(1)
                             Spacer(minLength: 8)
-                            pinButton(pinned: pinned, name: entry.title) { preferences.togglePinned(sourceID) }
+                            pinButton(pinned: pinned, name: entry.title) { togglePinned(keys) }
                             shelfButton(on: isOn(entry.id, catalog), name: entry.title) { on in
                                 store.update(mode) { $0.visibility[entry.id] = on }
                             }
@@ -367,7 +377,8 @@ struct CustomizeBrowseForm: View {
             }
         case .anime:
             pinsSection(
-                app.media.sources(for: .anime).map(ModernMediaSources.tile)
+                SourceGroupRow.media(mode: .anime, app: app, preferences: preferences)
+                    .map { ModernMediaSources.tile($0, pinned: []) }
                     + ModernMediaSources.cloudStreamTiles(app, pinned: [])
             )
         case .moviesTV:
@@ -382,17 +393,26 @@ struct CustomizeBrowseForm: View {
         }
     }
 
+    /// Pins or unpins a source in every language it has.
+    private func togglePinned(_ keys: [String]) {
+        let pinned = keys.contains(where: preferences.pinnedSources.contains)
+        for key in keys where preferences.pinnedSources.contains(key) == pinned {
+            preferences.togglePinned(key: key)
+        }
+    }
+
     @ViewBuilder
     private func pinsSection(_ sources: [SourceTileItem]) -> some View {
         if !sources.isEmpty {
             Section {
                 ForEach(sources, id: \.id) { source in
-                    let pinned = preferences.pinnedSources.contains(source.id)
+                    let keys = source.group?.keys ?? [source.id]
+                    let pinned = keys.contains(where: preferences.pinnedSources.contains)
                     HStack(spacing: 12) {
                         SourceIcon(name: source.name, url: source.iconURL, size: 30)
                         Text(source.name).lineLimit(1)
                         Spacer(minLength: 8)
-                        pinButton(pinned: pinned, name: source.name) { preferences.togglePinned(key: source.id) }
+                        pinButton(pinned: pinned, name: source.name) { togglePinned(keys) }
                     }
                 }
             } header: {

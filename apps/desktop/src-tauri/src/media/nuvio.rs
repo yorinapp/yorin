@@ -386,6 +386,42 @@ pub async fn link_text(state: St<'_>, link: String) -> Result<String, AppError> 
         .map_err(AppError::Network)
 }
 
+/// A Mihon protobuf store index (`index.pb`) as the Add dialog shows it: its name and, when the list is inline, how
+/// many extensions it has.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MihonStorePeek {
+    pub name: String,
+    pub count: Option<u32>,
+}
+
+/// Reads `link` as Mihon's protobuf store index (`yorin_server_host::mihon_index`), for links the text reader can't
+/// tell apart (the file is binary, often gzipped); `None` when it answers anything else. Mihon repositories still run
+/// on the Yorin server; this only recognises and names one before it is added.
+#[tauri::command]
+#[specta::specta]
+pub async fn mihon_store_peek(state: St<'_>, link: String) -> Result<Option<MihonStorePeek>, AppError> {
+    let link = link.trim();
+    if !(link.starts_with("https://") || link.starts_with("http://")) {
+        return Err(AppError::Source("Only web addresses can be read".into()));
+    }
+    let Ok(bytes) = fetch_bytes(&state, link, MAX_STORE_INDEX_BYTES).await else {
+        return Ok(None);
+    };
+    Ok(yorin_server_host::mihon_index::decode(&bytes)
+        .ok()
+        .filter(|store| !store.signing_key.is_empty())
+        .map(|store| MihonStorePeek {
+            name: store.name,
+            count: store
+                .extensions
+                .map(|list| u32::try_from(list.len()).unwrap_or(u32::MAX)),
+        }))
+}
+
+/// The largest store index read (a big repository's gzipped `index.pb` is a few hundred KB).
+const MAX_STORE_INDEX_BYTES: usize = 16 * 1024 * 1024;
+
 /// The repository behind a link, before adding it.
 #[tauri::command]
 #[specta::specta]

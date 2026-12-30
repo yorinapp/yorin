@@ -287,6 +287,15 @@ const HABIT_KEYS: &[(&str, &[&str], Kind, &str)] = &[
     ("habits_reading_lock", &["habits", "readingLock"], Kind::Bool, "false"),
     ("habits_goal_mode", &["habits", "goalMode"], Kind::Str, "\"number\""),
     ("habits_met_days", &["habits", "metDays"], Kind::Strs, "[]"),
+    // Source languages, in your order (`contracts/fixtures/sources/language-groups.json`); empty is never chosen.
+    ("source_languages", &["sourceLanguages"], Kind::Strs, "[]"),
+    // Source languages › Show every language (`contracts/fixtures/sources/language-groups.json`).
+    (
+        "sources_show_every_language",
+        &["showEveryLanguage"],
+        Kind::Bool,
+        "false",
+    ),
 ];
 
 /// Lists of strings that only grow: every device's values merge as a union.
@@ -573,13 +582,65 @@ fn save_ledger(dir: &Path, ledger: &Ledger) -> Result<(), AppError> {
     write_atomic(&dir.join("settings-sync.json"), &text)
 }
 
-/// After the webview saved its settings: stamps the shared keys that changed.
+/// The source languages (empty: never chosen) and "Show every language", as the settings hold them.
+fn languages_of(settings: &Value) -> (Vec<String>, bool) {
+    let codes = settings
+        .get("sourceLanguages")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(|c| c.as_str().map(String::from)).collect())
+        .unwrap_or_default();
+    let every = settings.get("showEveryLanguage").and_then(Value::as_bool);
+    (codes, every.unwrap_or(false))
+}
+
+pub fn source_languages<R: Runtime>(app: &AppHandle<R>) -> (Vec<String>, bool) {
+    data_dir(app)
+        .map(|d| languages_of(&read_json(&d.join("settings.json"))))
+        .unwrap_or_default()
+}
+
+/// The account's `langs` row applied: written into the settings (stamped, so folder sync carries it too).
+pub fn set_source_languages<R: Runtime>(app: &AppHandle<R>, codes: &[String], every: Option<bool>, now: i64) {
+    let Ok(dir) = data_dir(app) else { return };
+    let changed = {
+        let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let mut incoming = BTreeMap::new();
+        if !codes.is_empty() {
+            incoming.insert("source_languages".to_string(), json!(codes).to_string());
+        }
+        if let Some(every) = every {
+            incoming.insert("sources_show_every_language".to_string(), every.to_string());
+        }
+        let changed = write_into_settings(&dir, &incoming);
+        let mut ledger = load_ledger(&dir);
+        if changed && stamp_all(&mut ledger, &read_json(&dir.join("settings.json")), now) {
+            let _ = save_ledger(&dir, &ledger);
+        }
+        changed
+    };
+    if changed {
+        let _ = app.emit(EVENT_SETTINGS, ());
+    }
+}
+
+/// After the webview saved its settings: stamps the shared keys that changed. A change of the source languages also
+/// goes to the account.
 pub fn on_saved<R: Runtime>(app: &AppHandle<R>, now: i64) {
     let Ok(dir) = data_dir(app) else { return };
-    let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let mut ledger = load_ledger(&dir);
-    if stamp_all(&mut ledger, &read_json(&dir.join("settings.json")), now) {
-        let _ = save_ledger(&dir, &ledger);
+    let languages_changed = {
+        let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let mut ledger = load_ledger(&dir);
+        let of = |l: &Ledger| {
+            ["source_languages", "sources_show_every_language"].map(|k| l.0.get(k).map(|(v, _)| v.clone()))
+        };
+        let before = of(&ledger);
+        if stamp_all(&mut ledger, &read_json(&dir.join("settings.json")), now) {
+            let _ = save_ledger(&dir, &ledger);
+        }
+        before != of(&ledger)
+    };
+    if languages_changed {
+        crate::account::nudge(app);
     }
 }
 

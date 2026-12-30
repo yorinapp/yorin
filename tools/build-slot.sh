@@ -24,6 +24,8 @@
 # YORIN_SLOT_SHARE=0 turns this off for one job.
 set -euo pipefail
 dir="${YORIN_SLOT_DIR:-$(git rev-parse --path-format=absolute --git-common-dir)}"
+# Free disk space first when it runs low (tools/disk-guard.sh, installed as <common-dir>/yorin-disk-guard).
+[ -x "$dir/yorin-disk-guard" ] && { "$dir/yorin-disk-guard" || true; }
 py=""
 for c in python3 python; do
   if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; sys.exit(sys.version_info[0] < 3)' 2>/dev/null; then py="$c"; break; fi

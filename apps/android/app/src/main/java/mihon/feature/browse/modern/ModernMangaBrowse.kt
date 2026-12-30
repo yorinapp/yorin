@@ -49,7 +49,14 @@ import mihon.feature.media.servers.ServerScope
 import mihon.feature.media.ui.MediaMode
 import mihon.feature.media.ui.browse.DiscoverSourcesPicker
 import mihon.feature.sourcehealth.SourceHealthScreen
+import mihon.feature.sources.SourceChoices
+import mihon.feature.sources.browse.BrowseEntry
 import mihon.feature.sources.browse.BrowseSourcesBody
+import mihon.feature.sources.browse.choiceId
+import mihon.feature.sources.browse.choiceIds
+import mihon.feature.sources.browse.groupSections
+import mihon.feature.sources.browse.groupTiles
+import mihon.feature.sources.browse.rememberGroupedEntries
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Add
 import mihon.icons.materialsymbols.rounded.Check
@@ -118,7 +125,19 @@ fun ModernMangaBrowse() {
 private fun ModernMangaContent(padding: PaddingValues, onCustomize: () -> Unit) {
     val navigator = LocalNavigator.currentOrThrow
     val viewModel = metroViewModel<ModernMangaViewModel>()
-    val page by viewModel.page.collectAsStateWithLifecycle()
+    val raw by viewModel.page.collectAsStateWithLifecycle()
+    val entries = rememberGroupedEntries(MediaMode.MANGA)
+    val page = remember(raw, entries) {
+        if (!entries.loaded) return@remember raw.copy(loaded = false)
+        val grid = groupTiles(raw.grid, entries.sources)
+        raw.copy(
+            sections = groupSections(raw.sections, entries.sources),
+            strip = groupTiles(raw.strip, entries.sources),
+            grid = grid,
+            languages = grid.flatMap { it.languages }.distinct().sorted(),
+        )
+    }
+    val preferences = LocalContext.current.appGraph.sourcePreferences
     val language by viewModel.selectedLanguage.collectAsStateWithLifecycle()
     val accent = browseAccent(MediaMode.MANGA)
     val look = remember(page.layout.cardStyle, page.layout.coverSize, accent) {
@@ -131,6 +150,10 @@ private fun ModernMangaContent(padding: PaddingValues, onCustomize: () -> Unit) 
         page.sources[tile.id.toLong()]?.let { SourceIcon(it, modifier) }
     }
     val openSource: (Long, Boolean) -> Unit = { id, latest ->
+        entries.sources.firstOrNull { id in it.choiceIds }?.let { group ->
+            val variant = group.variants.firstOrNull { it.choiceId == id }
+            if (variant != null && group.variants.size > 1) preferences.chooseLanguage(group.groupId, variant.lang)
+        }
         navigator.push(
             BrowseSourceScreen(id, if (latest) GetRemoteManga.QUERY_LATEST else GetRemoteManga.QUERY_POPULAR),
         )
@@ -183,6 +206,11 @@ private fun ModernMangaContent(padding: PaddingValues, onCustomize: () -> Unit) 
                         columns = columns,
                         icon = icon,
                         openSource = openSource,
+                        onPin = { group ->
+                            preferences.pinnedSources.set(
+                                SourceChoices.pinned(preferences.pinnedSources.get(), group.choiceIds, !group.pinned),
+                            )
+                        },
                         onCustomize = onCustomize,
                     )
                 }
@@ -208,6 +236,7 @@ private fun LazyListScope.mangaSection(
     columns: Int,
     icon: SourceIconSlot,
     openSource: (Long, Boolean) -> Unit,
+    onPin: (BrowseEntry) -> Unit,
     onCustomize: () -> Unit,
 ) {
     val sourceId = BrowseSection.sourceIdOf(id)
@@ -241,7 +270,7 @@ private fun LazyListScope.mangaSection(
                 icon = icon,
                 onLanguage = viewModel::selectLanguage,
                 onOpen = { openSource(it.id.toLong(), false) },
-                onLongClick = { viewModel.togglePin(it.id.toLong()) },
+                onLongClick = { tile -> tile.group?.let(onPin) },
             )
         }
         sourceId != null -> page.sources[sourceId]?.let { source ->

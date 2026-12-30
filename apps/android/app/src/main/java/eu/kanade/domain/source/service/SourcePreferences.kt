@@ -5,6 +5,8 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.domain.source.interactor.SetMigrateSorting
 import eu.kanade.tachiyomi.util.system.LocaleHelper
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import mihon.domain.extension.model.ContentWarning
 import mihon.domain.migration.models.MigrationFlag
 import tachiyomi.core.common.preference.Preference
@@ -31,6 +33,25 @@ class SourcePreferences(
         "source_languages",
         LocaleHelper.getDefaultEnabledLanguages(),
     )
+
+    val showEveryLanguage: Preference<Boolean> = preferenceStore.getBoolean("sources_show_every_language", false)
+
+    /** The order `source_languages` arrived in from another device, comma separated: a string set keeps none. */
+    val languageOrder: Preference<String> = preferenceStore.getString("source_languages_order", "")
+
+    /** The language each source group was last used in, one `lang|group` per group. */
+    private val languageChoices: Preference<Set<String>> = preferenceStore.getStringSet(
+        Preference.appStateKey("source_language_choices"),
+        emptySet(),
+    )
+
+    fun languageChoices(): Flow<Map<String, String>> = languageChoices.changes().map(::parseChoices)
+
+    fun chooseLanguage(group: String, lang: String) = languageChoices.set(
+        languageChoices.get().filterNot { it.substringAfter('|') == group }.toSet() + "$lang|$group",
+    )
+
+    private fun parseChoices(set: Set<String>) = set.associate { it.substringAfter('|') to it.substringBefore('|') }
 
     val disabledSources: Preference<Set<String>> = preferenceStore.getStringSet("hidden_catalogues", emptySet())
 

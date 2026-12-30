@@ -32,8 +32,6 @@ use crate::{
     prefs::Prefs,
 };
 
-/// The language list changed (Settings › Account applied it): the webview shows it.
-pub const EVENT_LANGUAGES: &str = "setup-languages";
 /// The pinned or hidden sources changed (the account's were applied): the webview shows them.
 pub const EVENT_SOURCE_CHOICES: &str = "setup-source-choices";
 /// A sync set something up: `{changed, total, needYou, failed}`, for the toast.
@@ -134,14 +132,18 @@ impl<Rt: Runtime> Desktop<Rt> {
             )
         };
         let mut out = vec![];
-        for r in &repos {
+        // Shim repositories (Seanime marketplaces) and their sources are not part of the account's setup.
+        let shim_repo = |url: &str| {
+            mdb::repo_kind(&state.conn(), url).is_some_and(|k| yorin_js::shims::ShimFormat::parse(&k).is_some())
+        };
+        for r in repos.iter().filter(|r| !shim_repo(&r.url)) {
             let format = repo_format(&state, &r.url, &installed).await;
             out.push(row(
                 format!("repo:{format}:{}", norm(&r.url)),
                 json!({ "url": clean_url(&r.url), "name": r.name, "kind": "manga" }),
             ));
         }
-        for e in &installed {
+        for e in installed.iter().filter(|e| !manga::shims::is_package(&e.pkg)) {
             let (format, pkg) = match e.pkg.strip_prefix(aidoku::PKG_PREFIX) {
                 Some(id) => ("aidoku", id),
                 None => ("yorin-js", e.pkg.as_str()),
@@ -382,11 +384,28 @@ impl<Rt: Runtime> Desktop<Rt> {
     }
 
     fn collect_langs(&self) -> Vec<SetupLocal> {
-        let codes = self.app.state::<Arc<Prefs>>().get().account.source_languages;
+        let account = self.app.state::<Arc<Prefs>>().get().account;
+        let (chosen, every) = crate::desktop_settings::source_languages(&self.app);
+        let codes = if chosen.is_empty() {
+            account.source_languages
+        } else {
+            chosen
+        };
         if codes.is_empty() {
             return vec![];
         }
-        vec![row("langs".into(), json!({ "codes": codes }))]
+        let mut data = json!({ "codes": codes });
+        // Off is the default: it is only carried once it has been on.
+        if every || account.show_every_language.is_some() {
+            data["show_every"] = every.into();
+            if account.show_every_language != Some(every) {
+                let _ = self
+                    .app
+                    .state::<Arc<Prefs>>()
+                    .update(|p| p.account.show_every_language = Some(every));
+            }
+        }
+        vec![row("langs".into(), data)]
     }
 
     // ── apply ───────────────────────────────────────────────────────────────────────────────
@@ -808,16 +827,17 @@ impl<Rt: Runtime> Desktop<Rt> {
             .and_then(Value::as_array)
             .map(|a| a.iter().filter_map(|c| c.as_str().map(String::from)).collect())
             .unwrap_or_default();
-        if codes.is_empty() {
-            return Ok(());
-        }
-        let prefs = self.app.state::<Arc<Prefs>>();
-        if prefs.get().account.source_languages != codes {
-            prefs
-                .update(|p| p.account.source_languages = codes.clone())
-                .map_err(app_err)?;
-            let _ = self.app.emit(EVENT_LANGUAGES, codes);
-        }
+        let every = d.get("show_every").and_then(Value::as_bool);
+        self.app
+            .state::<Arc<Prefs>>()
+            .update(|p| {
+                if !codes.is_empty() {
+                    p.account.source_languages = codes.clone();
+                }
+                p.account.show_every_language = every.or(p.account.show_every_language);
+            })
+            .map_err(app_err)?;
+        crate::desktop_settings::set_source_languages(&self.app, &codes, every, yorin_db::manga::now_ms());
         Ok(())
     }
 
@@ -1001,23 +1021,11 @@ pub async fn setup_skip<Rt: Runtime>(app: AppHandle<Rt>, key: String, skip: bool
     Ok(status(&app).await)
 }
 
-/// The webview's language list for Get more and the big-repo view: what the account carries as `langs`.
+/// The source languages the account carried before the settings held them: the webview takes them over once.
 #[tauri::command]
 #[specta::specta]
-pub async fn setup_languages<Rt: Runtime>(
-    app: AppHandle<Rt>,
-    codes: Option<Vec<String>>,
-) -> Result<Vec<String>, AppError> {
-    let prefs = app.state::<Arc<Prefs>>();
-    if let Some(codes) = codes {
-        if prefs.get().account.source_languages != codes {
-            prefs.update(|p| p.account.source_languages = codes.clone())?;
-            if prefs.get().account.sync_setup {
-                account::nudge(&app);
-            }
-        }
-    }
-    Ok(prefs.get().account.source_languages)
+pub async fn setup_languages<Rt: Runtime>(app: AppHandle<Rt>) -> Result<Vec<String>, AppError> {
+    Ok(app.state::<Arc<Prefs>>().get().account.source_languages)
 }
 
 /// Browse's pinned and hidden sources, as decimal source IDs (pins in pin order).

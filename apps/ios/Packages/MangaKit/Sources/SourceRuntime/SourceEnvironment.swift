@@ -25,6 +25,10 @@ public struct SourceEnvironment: @unchecked Sendable {
     public let browserTransport: (any BrowserTransport)?
     /// Hosts whose requests go through `browserTransport`.
     public let browserRouting: BrowserRouting?
+    /// The per-host check gate and rate-limit pause; nil in tests and previews.
+    public let resilience: SourceResilienceCoordinator?
+    /// Where shim sources keep their secure state (the Keychain; memory in tests).
+    public let secrets: any ShimSecretStore
 
     public init(
         session: URLSession = HTTPClient.sharedSession,
@@ -36,8 +40,12 @@ public struct SourceEnvironment: @unchecked Sendable {
         webViewRunner: (any WebViewRunner)? = nil,
         browserUserAgents: WebViewUserAgents? = nil,
         browserTransport: (any BrowserTransport)? = nil,
-        browserRouting: BrowserRouting? = nil
+        browserRouting: BrowserRouting? = nil,
+        secrets: any ShimSecretStore = KeychainShimSecrets(),
+        resilience: SourceResilienceCoordinator? = nil
     ) {
+        self.resilience = resilience
+        self.secrets = secrets
         self.browserUserAgents = browserUserAgents
         self.browserTransport = browserTransport
         self.browserRouting = browserRouting
@@ -76,7 +84,8 @@ public struct SourceEnvironment: @unchecked Sendable {
             challengeSolver: challengeSolver,
             browserUserAgents: browserUserAgents,
             browserTransport: browserTransport,
-            browserRouting: browserRouting
+            browserRouting: browserRouting,
+            resilience: resilience
         )
     }
 

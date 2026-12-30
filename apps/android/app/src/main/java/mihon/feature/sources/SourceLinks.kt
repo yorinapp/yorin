@@ -54,9 +54,24 @@ enum class SourceLinkKind {
 /** Whose APK extensions an [SourceLinkKind.UNSUPPORTED] link has. */
 enum class ApkFamily { MIHON, ANIYOMI }
 
+/**
+ * What [SourceLinks.detectFormat] found: [format] is the id used by `contracts/fixtures/sources/format-links.json`
+ * (null when the link is none of them), [repoUrl] the address to read, [via] is `detectLink` when the older kind
+ * detection answered.
+ */
+data class FormatLink(val format: String?, val repoUrl: String?, val via: String? = null)
+
 object SourceLinks {
 
-    private val linkPattern = Regex("^(https?|stremios?|cloudstreamrepo)://\\S+$", RegexOption.IGNORE_CASE)
+    private val linkSchemes = listOf(
+        "https?", "stremios?", "cloudstreamrepo", "lnreader", "aidoku", "hayase", "paperback", "mana", "suwatte",
+        "shosetsu", "aniyomi", "tachiyomi", "mihon",
+    ).joinToString("|")
+    private val linkPattern = Regex("^($linkSchemes)://\\S+$", RegexOption.IGNORE_CASE)
+    private val aidokuDeepLink =
+        Regex("^aidoku://addSourceList\\?(?:\\S*&)?url=([^&\\s]+)\\S*$", RegexOption.IGNORE_CASE)
+    private val repoDeepLink =
+        Regex("^(hayase|paperback|mana|suwatte|shosetsu|aniyomi|tachiyomi|mihon)://", RegexOption.IGNORE_CASE)
     private val stremio = Regex("^stremios?://", RegexOption.IGNORE_CASE)
     private val skystream = Regex("^cloudstreamrepo:", RegexOption.IGNORE_CASE)
     private val feed = Regex("<feed[\\s>]", RegexOption.IGNORE_CASE)
@@ -66,12 +81,138 @@ object SourceLinks {
     private val script = Regex("script", RegexOption.IGNORE_CASE)
     private val json = Json
 
+    /**
+     * The https address inside an `lnreader://` deep link (`lnreader://repo/add?url=<address>`, or the address with
+     * the scheme swapped), so the link reads like a pasted plugin repository. Any other text comes back trimmed.
+     */
+    fun normalize(text: String): String {
+        val raw = unwrap(text.trim())
+        if (repoDeepLink.containsMatchIn(raw)) {
+            detectFormat(raw).repoUrl?.takeIf {
+                it.startsWith("http", true)
+            }?.let { return it }
+        }
+        if (!raw.startsWith("lnreader://", ignoreCase = true)) return raw
+        val rest = raw.substring("lnreader://".length)
+        val query = rest.substringAfter('?', "")
+        val param = query.split('&').firstOrNull { it.startsWith("url=") }?.removePrefix("url=")
+        if (param != null) {
+            val decoded = java.net.URLDecoder.decode(param, "UTF-8")
+            if (decoded.startsWith("http", ignoreCase = true)) return decoded
+        }
+        return if (rest.startsWith("http", ignoreCase = true)) rest else "https://$rest"
+    }
+
     /** True when the text is an address to look at (http(s), add-on or CloudStream scheme), not a search. */
     fun looksLikeLink(text: String): Boolean = linkPattern.matches(text.trim())
 
+    /** `aidoku://addSourceList?url=<list>` is the list's own address; any other text is returned as it is. */
+    fun unwrap(link: String): String {
+        val encoded = aidokuDeepLink.matchEntire(link.trim())?.groupValues?.get(1) ?: return link
+        return runCatching { java.net.URLDecoder.decode(encoded, Charsets.UTF_8) }.getOrDefault(link)
+    }
+
+    private val formatSchemes =
+        setOf("aidoku", "paperback", "mana", "suwatte", "hayase", "shosetsu", "lnreader", "aniyomi")
+    private val unwrapSchemes = setOf("tachiyomi", "mihon", "yorin")
+    private val schemePattern = Regex("^([a-zA-Z][a-zA-Z0-9+.-]*):")
+
+    /**
+     * The format a pasted link or deep link is (`contracts/fixtures/sources/format-links.json`, rules 1 to 5). Its
+     * rules run before [detect] and fall back to it.
+     */
+    fun detectFormat(url: String, fetched: String? = null): FormatLink {
+        val scheme = schemePattern.find(url)?.groupValues?.get(1)?.lowercase()
+        if (scheme != null && scheme in formatSchemes) return FormatLink(scheme, urlParameter(url))
+        var link = url
+        if (scheme != null && scheme in unwrapSchemes) {
+            link = urlParameter(url) ?: url
+        } else {
+            val path = url.substringBefore('?').substringBefore('#')
+            when {
+                path.endsWith(".jar", ignoreCase = true) -> return FormatLink("kotatsu", url)
+                path.endsWith(".eapk", ignoreCase = true) -> return FormatLink("echo", url)
+                path.endsWith("/versioning.json", ignoreCase = true) ->
+                    return FormatLink("paperback", path.dropLast("/versioning.json".length))
+            }
+            fetched?.let { formatByBody(it) }?.let { return FormatLink(it, url) }
+        }
+        val kind = detect(link, fetched)
+        val format = when (kind) {
+            SourceLinkKind.UNSUPPORTED -> apkFamily(link, fetched).name.lowercase()
+            SourceLinkKind.AIDOKU_LIST -> "aidoku"
+            SourceLinkKind.NOVEL_REPO -> "lnreader"
+            SourceLinkKind.NUVIO_REPO -> "nuvio"
+            SourceLinkKind.STREMIO_ADDON -> "stremio"
+            SourceLinkKind.SKYSTREAM_REPO -> "cloudstream"
+            SourceLinkKind.MANGA_REPO, SourceLinkKind.MEDIA_REPO -> "yorin-js"
+            SourceLinkKind.JELLYFIN_SERVER, SourceLinkKind.OPDS_SERVER, SourceLinkKind.SUWAYOMI_SERVER -> "server"
+            SourceLinkKind.UNKNOWN -> null
+        }
+        return FormatLink(format, if (format != null) link else null, "detectLink")
+    }
+
+    /** The `url` query parameter, decoded; null when there is none. */
+    private fun urlParameter(url: String): String? {
+        val query = url.substringAfter('?', "").takeIf { it.isNotEmpty() } ?: return null
+        val part = query.split('&').firstOrNull { it.startsWith("url=") || it.startsWith("list=") }
+            ?: return null
+        return runCatching { java.net.URLDecoder.decode(part.substringAfter('='), "UTF-8") }.getOrNull()
+    }
+
+    private fun formatByBody(body: String): String? {
+        val root = try {
+            json.parseToJsonElement(body.trim())
+        } catch (_: Exception) {
+            return null
+        }
+        if (root is JsonArray) {
+            val list = root.filterIsInstance<JsonObject>()
+            if (list.isNotEmpty() && list.size == root.size &&
+                list.all { "type" in it && "code" in it }
+            ) {
+                return "hayase"
+            }
+            // A Seanime marketplace: a list of manifests (`id`, `type` and `manifestURI` or `payloadURI`).
+            if (list.isNotEmpty() && list.size == root.size &&
+                list.all { "id" in it && "type" in it } && list.any { "manifestURI" in it || "payloadURI" in it }
+            ) {
+                return "seanime"
+            }
+            val mihon = list.filter { "pkg" in it && "apk" in it }
+            if (mihon.isEmpty()) return null
+            fun name(o: JsonObject) = o.string("name").orEmpty()
+            if (mihon.any {
+                    "jar" in it || name(it).startsWith("IReader:") || it.string("pkg").orEmpty().startsWith("ireader.")
+                }
+            ) {
+                return "ireader"
+            }
+            val novel = mihon.any { o ->
+                name(o).startsWith("Tsundoku:") ||
+                    (o["sources"] as? JsonArray).orEmpty().any {
+                        ((it as? JsonObject)?.get("isNovelSource") as? JsonPrimitive)?.contentOrNull == "true"
+                    }
+            }
+            return if (novel) "tsundoku" else null
+        }
+        val o = root as? JsonObject ?: return null
+        return when {
+            "sourceName" in o && ("scriptUrl" in o || "searchBaseUrl" in o) -> "sora"
+            o["extensions"] is JsonArray && "manifestVersion" in o -> "hayase"
+            "builtWith" in o && o["sources"] is JsonArray -> "paperback"
+            "repositoryName" in o && o["sources"] is JsonArray -> "mana"
+            "manifestURI" in o && o.string("type").orEmpty().endsWith("-provider") -> "seanime"
+            o["runners"] is JsonArray -> "suwatte"
+            o["sources"] is JsonArray && ("listName" in o || "catalogVersion" in o) -> "suwatte"
+            o["scripts"] is JsonArray && o["libraries"] is JsonArray -> "shosetsu"
+            else -> null
+        }
+    }
+
     /** [fetched] is the response text of the address (JSON or XML), when the caller has it. */
     fun detect(url: String, fetched: String? = null): SourceLinkKind {
-        val raw = url.trim()
+        val raw = unwrap(url)
         if (stremio.containsMatchIn(raw)) return SourceLinkKind.STREMIO_ADDON
         if (skystream.containsMatchIn(raw)) return SourceLinkKind.SKYSTREAM_REPO
         val parsed = raw.toHttpUrlOrNull() ?: return SourceLinkKind.UNKNOWN

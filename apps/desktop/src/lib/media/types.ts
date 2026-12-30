@@ -20,6 +20,26 @@ export interface MediaRepo {
   kind: 'shiori' | 'zangetsu';
 }
 
+/** One extension of a Hayase manifest (torrent, subtitle, web-seed; Usenet ones are listed and refused in words). */
+export interface HayaseEntry {
+  id: string;
+  sourceId: string;
+  name: string;
+  version: string;
+  kind: string;
+  supported: boolean;
+  reason: string | null;
+  iconUrl: string | null;
+  installed: boolean;
+  problem: string | null;
+}
+
+export interface HayaseManifest {
+  url: string;
+  name: string | null;
+  entries: HayaseEntry[];
+}
+
 export interface MediaExtension {
   /** The script id inside its repo (`testmedia`). */
   id: string;

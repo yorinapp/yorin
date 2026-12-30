@@ -1,0 +1,707 @@
+{
+  "about": "Suwatte shim cases (contracts/source-shims/suwatte). Each case: a fresh manga context (`__host`, host API 2) with the novel runtime's prelude.js and vendor.js (cheerio), shim-base.js, manga-base.js and suwatte-shim.js, then `__suwatteShim.load(entry, code)` with `entry = {runner, listUrl}` from runners.json; `call` goes through `__extension.default.invoke(0, method, argsJSON)` (or `describe`, or `load` alone). `prefs` are stored values before the case. HTTP is answered only from `routes`. Synthetic hosts only.",
+  "shim": "suwatte/suwatte-shim.js",
+  "loader": "__suwatteShim",
+  "logHeaders": [
+    "Referer"
+  ],
+  "sources": {
+    "example": {
+      "list": "runners.json",
+      "id": "app.yorin.tests.suwatte",
+      "code": "runners/example.stt",
+      "repoUrl": "https://example.test/suwatte/runners.json"
+    },
+    "tracker": {
+      "list": "runners.json",
+      "id": "app.yorin.tests.suwatte-tracker",
+      "code": "runners/example.stt",
+      "repoUrl": "https://example.test/suwatte/runners.json"
+    },
+    "lodash": {
+      "list": "runners.json",
+      "id": "app.yorin.tests.suwatte",
+      "code": "runners/needs-lodash.stt",
+      "repoUrl": "https://example.test/suwatte/runners.json"
+    },
+    "catalog": {
+      "list": "runners.json",
+      "id": "en.example",
+      "code": "runners/catalog.stt",
+      "repoUrl": "https://example.test/suwatte/runners.json"
+    },
+    "modern": {
+      "list": "runners.json",
+      "id": "app.yorin.tests.suwatte",
+      "code": "runners/modern.stt",
+      "repoUrl": "https://example.test/suwatte/runners.json"
+    },
+    "toolchain": {
+      "list": "runners.json",
+      "id": "app.yorin.tests.suwatte",
+      "code": "runners/toolchain.stt",
+      "repoUrl": "https://example.test/suwatte/runners.json"
+    }
+  },
+  "routes": [
+    {
+      "url": "https://suwatte.example.test/directory?page=1&sort=popular",
+      "file": "pages/directory-popular.html"
+    },
+    {
+      "url": "https://suwatte.example.test/directory?page=1&sort=latest",
+      "file": "pages/directory-latest.html"
+    },
+    {
+      "url": "https://suwatte.example.test/directory?page=1&q=bell&sort=latest&asc=1&type=manhwa&tags=school",
+      "file": "pages/directory-search.html"
+    },
+    {
+      "url": "https://suwatte.example.test/series/s1",
+      "file": "pages/series-s1.html"
+    },
+    {
+      "url": "https://suwatte.example.test/api/series/s1/chapters",
+      "file": "pages/chapters-s1.json"
+    },
+    {
+      "url": "https://suwatte.example.test/api/pages",
+      "method": "POST",
+      "requestBody": "{\"series\":\"s1\",\"chapter\":\"x2\"}",
+      "file": "pages/pages-x2.json"
+    },
+    {
+      "url": "https://suwatte.example.test/api/series?page=1&sort=popular",
+      "file": "pages/catalog-popular.json"
+    },
+    {
+      "url": "https://suwatte.example.test/api/chapters/c1",
+      "file": "pages/catalog-pages.json"
+    },
+    {
+      "url": "https://suwatte.example.test/api/series/k1",
+      "file": "pages/catalog-series.json"
+    },
+    {
+      "url": "https://suwatte.example.test/api/series/k1/chapters",
+      "file": "pages/catalog-chapters.json"
+    },
+    {
+      "url": "https://suwatte.example.test/api/list/popular?page=1",
+      "body": "{\"items\":[{\"id\":\"s1\",\"name\":\"Lantern\",\"cover\":\"/c/s1.jpg\"}]}"
+    }
+  ],
+  "cases": [
+    {
+      "name": "describe",
+      "source": "example",
+      "call": "describe",
+      "expect": {
+        "equals": {
+          "name": "Example Suwatte",
+          "lang": "en",
+          "baseUrl": "https://suwatte.example.test",
+          "supportsLatest": true,
+          "versionId": 1,
+          "id": "8729178097911726189",
+          "client": {
+            "userAgent": null,
+            "headers": {},
+            "rateLimits": []
+          },
+          "preferences": [],
+          "hasImageTransform": false,
+          "shim": "suwatte",
+          "shimVersion": 1,
+          "version": "1.3",
+          "nsfw": false,
+          "settingsForm": true,
+          "cloudflare": false
+        }
+      }
+    },
+    {
+      "name": "trackers are refused in words",
+      "source": "tracker",
+      "call": "load",
+      "expect": {
+        "error": {
+          "contains": "Suwatte trackers are not supported in Yorin yet"
+        }
+      }
+    },
+    {
+      "name": "a module Yorin does not provide is named",
+      "source": "lodash",
+      "call": "load",
+      "expect": {
+        "error": {
+          "contains": "This runner needs lodash, which Yorin does not provide yet"
+        }
+      }
+    },
+    {
+      "name": "popular: the directory's popular sort, through cheerio and he",
+      "source": "example",
+      "call": "getPopularManga",
+      "args": [
+        1
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [
+            {
+              "url": "s1",
+              "title": "Example Bell & Book",
+              "thumbnail_url": "https://suwatte.example.test/c/s1.png",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            },
+            {
+              "url": "s2",
+              "title": "Example Cloud",
+              "thumbnail_url": "https://suwatte.example.test/c/s2.png",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            }
+          ],
+          "hasNextPage": true
+        },
+        "requests": [
+          "GET https://suwatte.example.test/directory?page=1&sort=popular Referer=https://suwatte.example.test/"
+        ]
+      }
+    },
+    {
+      "name": "latest: the directory's latest sort",
+      "source": "example",
+      "call": "getLatestUpdates",
+      "args": [
+        1
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [
+            {
+              "url": "s2",
+              "title": "Example Cloud",
+              "thumbnail_url": "https://suwatte.example.test/c/s2.png",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            }
+          ],
+          "hasNextPage": false
+        }
+      }
+    },
+    {
+      "name": "filters: sort, select, multi-select, an info row as a header",
+      "source": "example",
+      "call": "getFilterList",
+      "args": [],
+      "expect": {
+        "equals": [
+          {
+            "type": "sort",
+            "name": "Sort",
+            "values": [
+              "Popular",
+              "Latest"
+            ],
+            "state": {
+              "index": 0,
+              "ascending": false
+            }
+          },
+          {
+            "type": "select",
+            "name": "Type",
+            "values": [
+              "Any",
+              "Manga",
+              "Manhwa"
+            ],
+            "state": 0
+          },
+          {
+            "type": "group",
+            "name": "Tags",
+            "state": [
+              {
+                "type": "checkbox",
+                "name": "Isekai",
+                "state": false
+              },
+              {
+                "type": "checkbox",
+                "name": "School",
+                "state": false
+              }
+            ]
+          },
+          {
+            "type": "header",
+            "name": "Filters apply to search only"
+          }
+        ]
+      }
+    },
+    {
+      "name": "search maps sort (ascending), select and multi-select back to the directory request",
+      "source": "example",
+      "call": "getSearchManga",
+      "args": [
+        1,
+        "bell",
+        [
+          {
+            "type": "sort",
+            "name": "Sort",
+            "values": [
+              "Popular",
+              "Latest"
+            ],
+            "state": {
+              "index": 1,
+              "ascending": true
+            }
+          },
+          {
+            "type": "select",
+            "name": "Type",
+            "values": [
+              "Any",
+              "Manga",
+              "Manhwa"
+            ],
+            "state": 2
+          },
+          {
+            "type": "group",
+            "name": "Tags",
+            "state": [
+              {
+                "type": "checkbox",
+                "name": "Isekai",
+                "state": false
+              },
+              {
+                "type": "checkbox",
+                "name": "School",
+                "state": true
+              }
+            ]
+          }
+        ]
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [
+            {
+              "url": "s1",
+              "title": "Example Bell & Book",
+              "thumbnail_url": "https://suwatte.example.test/c/s1.png",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            }
+          ],
+          "hasNextPage": false
+        }
+      }
+    },
+    {
+      "name": "details (creators as author, properties as genres) and chapters (providers as scanlators)",
+      "source": "example",
+      "call": "getMangaUpdate",
+      "args": [
+        {
+          "url": "s1",
+          "title": "Example Bell & Book"
+        },
+        [],
+        true,
+        true
+      ],
+      "expect": {
+        "equals": {
+          "manga": {
+            "url": "s1",
+            "title": "Example Bell & Book",
+            "artist": null,
+            "author": "Writer One, Artist Two",
+            "description": "A placeholder about a bell.",
+            "genre": "Fantasy, School",
+            "status": 2,
+            "thumbnail_url": "https://suwatte.example.test/c/s1.png",
+            "update_strategy": 0,
+            "initialized": true
+          },
+          "chapters": [
+            {
+              "url": "s1\tx2",
+              "name": "Vol. 1 Chapter 2",
+              "date_upload": 1739145600000,
+              "chapter_number": 2,
+              "scanlator": "Example Scans, Second Team"
+            },
+            {
+              "url": "s1\tx1",
+              "name": "Vol. 1 Chapter 1: Ring",
+              "date_upload": 1736467200000,
+              "chapter_number": 1,
+              "scanlator": "Example Scans"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "pages through a JSON POST",
+      "source": "example",
+      "call": "getPageList",
+      "args": [
+        {
+          "url": "s1\tx2",
+          "name": "Chapter 2"
+        }
+      ],
+      "expect": {
+        "equals": [
+          {
+            "index": 0,
+            "url": "",
+            "imageUrl": "https://suwatte.example.test/p/x2-1.jpg"
+          },
+          {
+            "index": 1,
+            "url": "",
+            "imageUrl": "https://suwatte.example.test/p/x2-2.jpg"
+          }
+        ],
+        "requests": [
+          "POST https://suwatte.example.test/api/pages Referer=https://suwatte.example.test/ body={\"series\":\"s1\",\"chapter\":\"x2\"}"
+        ]
+      }
+    },
+    {
+      "name": "image requests come from willRequestImage",
+      "source": "example",
+      "call": "getImageRequest",
+      "args": [
+        {
+          "index": 0,
+          "url": "",
+          "imageUrl": "https://suwatte.example.test/p/x2-1.jpg"
+        }
+      ],
+      "expect": {
+        "equals": {
+          "url": "https://suwatte.example.test/p/x2-1.jpg",
+          "headers": {
+            "Referer": "https://suwatte.example.test/",
+            "X-Runner": "example"
+          }
+        }
+      }
+    },
+    {
+      "name": "settings form: toggle, select; a date picker is unsupported",
+      "source": "example",
+      "call": "getSettingsForm",
+      "args": [],
+      "expect": {
+        "equals": {
+          "sections": [
+            {
+              "title": "Images",
+              "footer": null,
+              "rows": [
+                {
+                  "type": "toggle",
+                  "key": "hd",
+                  "title": "HD images",
+                  "value": false
+                },
+                {
+                  "type": "select",
+                  "key": "server",
+                  "title": "Server",
+                  "value": "a",
+                  "options": [
+                    {
+                      "value": "a",
+                      "label": "Server A"
+                    },
+                    {
+                      "value": "b",
+                      "label": "Server B"
+                    }
+                  ]
+                },
+                {
+                  "type": "unsupported",
+                  "key": "since",
+                  "title": "Since",
+                  "message": "Not supported in Yorin yet"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "setSetting stores through ObjectStore",
+      "source": "example",
+      "call": "setSetting",
+      "args": [
+        "server",
+        "b"
+      ],
+      "expect": {
+        "equals": {
+          "sections": [
+            {
+              "title": "Images",
+              "footer": null,
+              "rows": [
+                {
+                  "type": "toggle",
+                  "key": "hd",
+                  "title": "HD images",
+                  "value": false
+                },
+                {
+                  "type": "select",
+                  "key": "server",
+                  "title": "Server",
+                  "value": "b",
+                  "options": [
+                    {
+                      "value": "a",
+                      "label": "Server A"
+                    },
+                    {
+                      "value": "b",
+                      "label": "Server B"
+                    }
+                  ]
+                },
+                {
+                  "type": "unsupported",
+                  "key": "since",
+                  "title": "Since",
+                  "message": "Not supported in Yorin yet"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "catalog source: popular through HttpClient and the sort option",
+      "source": "catalog",
+      "call": "getPopularManga",
+      "args": [
+        1
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [
+            {
+              "url": "k1",
+              "title": "Example Bell",
+              "thumbnail_url": "https://suwatte.example.test/c/s1.png",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            }
+          ],
+          "hasNextPage": true
+        },
+        "requests": [
+          "GET https://suwatte.example.test/api/series?page=1&sort=popular Referer=https://suwatte.example.test/"
+        ]
+      }
+    },
+    {
+      "name": "catalog source: details and chapters, locked ones left out",
+      "source": "catalog",
+      "call": "getMangaUpdate",
+      "args": [
+        {
+          "url": "k1",
+          "title": "Example Bell"
+        },
+        [],
+        true,
+        true
+      ],
+      "expect": {
+        "equals": {
+          "manga": {
+            "url": "k1",
+            "title": "Example Bell",
+            "artist": null,
+            "author": "Example Writer",
+            "description": "A demo series.",
+            "genre": "Action",
+            "status": 6,
+            "thumbnail_url": "https://suwatte.example.test/c/s1.png",
+            "update_strategy": 0,
+            "initialized": true,
+            "web_url": "https://suwatte.example.test/series/k1"
+          },
+          "chapters": [
+            {
+              "url": "k1\tc2",
+              "name": "Chapter 2: Two",
+              "date_upload": 0,
+              "chapter_number": 2,
+              "scanlator": "Example Group"
+            },
+            {
+              "url": "k1\tc1",
+              "name": "Chapter 1: One",
+              "date_upload": 0,
+              "chapter_number": 1,
+              "scanlator": "Example Group"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "catalog source: pages",
+      "source": "catalog",
+      "call": "getPageList",
+      "args": [
+        {
+          "url": "k1\tc1"
+        }
+      ],
+      "expect": {
+        "equals": [
+          {
+            "index": 0,
+            "url": "",
+            "imageUrl": "https://suwatte.example.test/i/c1-1.png"
+          }
+        ]
+      }
+    },
+    {
+      "name": "toolchain bundle: describe",
+      "source": "toolchain",
+      "call": "describe",
+      "expect": {
+        "equals": {
+          "name": "Example Suwatte",
+          "lang": "en",
+          "baseUrl": "https://suwatte.example.test",
+          "supportsLatest": true,
+          "versionId": 1,
+          "id": "8729178097911726189",
+          "client": {
+            "userAgent": null,
+            "headers": {},
+            "rateLimits": []
+          },
+          "preferences": [],
+          "hasImageTransform": false,
+          "shim": "suwatte",
+          "shimVersion": 1,
+          "version": "1.3",
+          "nsfw": false,
+          "settingsForm": true,
+          "cloudflare": false
+        }
+      }
+    },
+    {
+      "name": "toolchain bundle: popular: the directory's popular sort, through cheerio and he",
+      "source": "toolchain",
+      "call": "getPopularManga",
+      "args": [
+        1
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [
+            {
+              "url": "s1",
+              "title": "Example Bell & Book",
+              "thumbnail_url": "https://suwatte.example.test/c/s1.png",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            },
+            {
+              "url": "s2",
+              "title": "Example Cloud",
+              "thumbnail_url": "https://suwatte.example.test/c/s2.png",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            }
+          ],
+          "hasNextPage": true
+        },
+        "requests": [
+          "GET https://suwatte.example.test/directory?page=1&sort=popular Referer=https://suwatte.example.test/"
+        ]
+      }
+    },
+    {
+      "name": "current API: the popular feed is the popular list",
+      "source": "modern",
+      "call": "getPopularManga",
+      "args": [
+        1
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [
+            {
+              "url": "s1",
+              "title": "Lantern",
+              "thumbnail_url": "https://suwatte.example.test/c/s1.jpg",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            }
+          ],
+          "hasNextPage": false
+        },
+        "requests": [
+          "GET https://suwatte.example.test/api/list/popular?page=1 Referer=https://suwatte.example.test/"
+        ]
+      }
+    },
+    {
+      "name": "current API: pages come from getChapterPages",
+      "source": "modern",
+      "call": "getPageList",
+      "args": [
+        {
+          "url": "s1\tc2",
+          "name": "Chapter 2"
+        }
+      ],
+      "expect": {
+        "equals": [
+          {
+            "index": 0,
+            "url": "",
+            "imageUrl": "https://suwatte.example.test/i/c2.jpg"
+          }
+        ]
+      }
+    }
+  ]
+}

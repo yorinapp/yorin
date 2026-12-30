@@ -1,0 +1,1 @@
+{ "id": "example-ts", "name": "Example TypeScript", "version": "1.0.0", "manifestURI": "https://example.test/seanime/ts.json", "language": "typescript", "type": "manga-provider", "payload": "class Provider { async search(opts: any): Promise<any[]> { return [] } }" }

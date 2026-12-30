@@ -61,6 +61,7 @@ fun SourceSheet(
     val perSource = ids.isNotEmpty() && item.section == ManageSection.INSTALLED && when (item.ref) {
         is ManagedRef.MangaExtension,
         is ManagedRef.JsExtension,
+        is ManagedRef.AidokuExtension,
         is ManagedRef.AniyomiExtension,
         is ManagedRef.MediaSource,
         is ManagedRef.NovelPlugin,

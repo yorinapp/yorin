@@ -1,6 +1,7 @@
 import Foundation
 import JavaScriptCore
 import os
+import SourceShims
 
 /// One plugin's JavaScriptCore context: `__novelHost`, then `prelude.js`, `vendor.js`, `runtime.js`, then the plugin.
 ///
@@ -47,7 +48,12 @@ final class NovelJSContext: @unchecked Sendable {
             try evaluate(NovelScripts.source("prelude.js"), file: "prelude.js")
             try evaluate(NovelScripts.source("vendor.js"), file: "vendor.js")
             try evaluate(NovelScripts.source("runtime.js"), file: "runtime.js")
-            let reply = try call("load", [source, pluginID])
+            let reply: String
+            if let bundle = IReaderBundle(script: source) {
+                reply = try loadIReader(bundle)
+            } else {
+                reply = try call("load", [source, pluginID])
+            }
             if let error = Self.error(in: reply) {
                 throw error is NovelRuntimeError ? error : NovelRuntimeError.load("\(error)")
             }
@@ -138,6 +144,25 @@ final class NovelJSContext: @unchecked Sendable {
     }
 
     // MARK: Loading
+
+    /// Runs the IReader shim, which registers the source with the runtime and loads it as a plugin.
+    private func loadIReader(_ bundle: IReaderBundle) throws -> String {
+        for path in ["common/shim-base.js", "ireader/ireader-shim.js"] {
+            try evaluate(SourceShims.source(path), file: (path as NSString).lastPathComponent)
+        }
+        context.setObject(bundle.entryJSON, forKeyedSubscript: "__shimEntry" as NSString)
+        context.setObject(bundle.runtime, forKeyedSubscript: "__shimRuntime" as NSString)
+        context.setObject(bundle.code, forKeyedSubscript: "__shimCode" as NSString)
+        pendingException = nil
+        let result = context.evaluateScript(
+            "(function(){var r=__ireaderShim.load(__shimEntry,__shimRuntime,__shimCode);delete globalThis.__shimEntry;delete globalThis.__shimRuntime;delete globalThis.__shimCode;return r;})()"
+        )?.toString() ?? ""
+        if let message = pendingException {
+            pendingException = nil
+            throw NovelRuntimeError.load(message)
+        }
+        return result
+    }
 
     /// Calls `__novelRuntime.<name>(args)` synchronously (on `queue`) and returns its string result.
     private func call(_ name: String, _ arguments: [Any]) throws -> String {

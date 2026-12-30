@@ -161,7 +161,7 @@ final class SourcesModel {
     /// Offered sources not installed yet, in the enabled languages.
     func notInstalled(languages: Set<String>) -> [SourceEntry] {
         let ids = Set(installed.map(\.id))
-        return available.filter { !ids.contains($0.id) && languages.contains($0.lang) }
+        return available.filter { !ids.contains($0.id) && SourcesLogic.isInLanguages($0.lang, languages) }
     }
 
     /// Fetches every repository and source list and compares them with what is installed.

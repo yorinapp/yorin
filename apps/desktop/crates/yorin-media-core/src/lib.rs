@@ -19,6 +19,7 @@
 //! - [`episode_seasons`]: season numbers for an anime source's flat episode list.
 //! - [`cloudstream_anime`]: CloudStream extensions' Browse modes and the strict "Watching from" match.
 //! - [`stream_facts`]: the shared stream facts (debrid and cache state, size, codec …) ranking and failover use.
+//! - [`suggestions`]: the series page's Suggestions rules (`docs/suggestions.md`).
 //! - [`playback`]: the playback error policy, start watchdog and stall rule (`docs/streaming-reliability.md`).
 
 pub mod anime_detect;
@@ -37,9 +38,11 @@ pub mod progress;
 pub mod ranker;
 pub mod release;
 pub mod skip;
+pub mod source_stream;
 pub mod stream_facts;
 pub mod sub_dub;
 pub mod subtitles;
+pub mod suggestions;
 pub mod titles;
 
 pub use models::{MediaStream, SkipSegment, SkipType, StreamContainer, StreamKind, SubtitleRef};

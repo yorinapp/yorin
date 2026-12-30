@@ -15,6 +15,9 @@ char *yorin_jvm_start(const char *home, const char *classPath, const char *dataD
 /// caller's to free. Blocks: call it off the main thread.
 char *yorin_jvm_call(const char *method, const char *json);
 
+/// The last failed HTTP answer for `host` as JSON ({status, headers, body}: a 2 KB snippet), or NULL. Free it.
+char *yorin_jvm_last_failure(const char *host);
+
 /// Runs `cls.main(argv)` (slashes in the class name) on a thread with a large stack; 0 when it returned normally.
 int yorin_jvm_run_main(const char *cls, int argc, const char **argv);
 

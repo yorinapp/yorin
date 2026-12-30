@@ -5,6 +5,7 @@ import eu.kanade.domain.source.service.SourcePreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import mihon.feature.sources.LanguageGroups
 import mihon.feature.suwayomi.SuwayomiServers
 import tachiyomi.domain.source.model.Pin
 import tachiyomi.domain.source.model.Pins
@@ -22,14 +23,17 @@ class GetEnabledSources(
     fun subscribe(): Flow<List<Source>> {
         return combine(
             preferences.pinnedSources.changes(),
-            preferences.enabledLanguages.changes(),
+            combine(preferences.enabledLanguages.changes(), preferences.showEveryLanguage.changes(), ::Pair),
             preferences.disabledSources.changes(),
             preferences.lastUsedSource.changes(),
             repository.getSources(),
-        ) { pinnedSourceIds, enabledLanguages, disabledSources, lastUsedSource, sources ->
+        ) { pinnedSourceIds, (enabledLanguages, everyLanguage), disabledSources, lastUsedSource, sources ->
             sources
                 // A Suwayomi server's sources show in any language: the user installed them there.
-                .filter { it.lang in enabledLanguages || it.isLocal() || suwayomiServers.source(it.id) != null }
+                .filter {
+                    LanguageGroups.shows(it.lang, enabledLanguages, everyLanguage) || it.isLocal() ||
+                        suwayomiServers.source(it.id) != null
+                }
                 .filterNot { it.id.toString() in disabledSources }
                 .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
                 .flatMap {

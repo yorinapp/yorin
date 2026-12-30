@@ -1,0 +1,43 @@
+@import './design/app.css';
+
+/* The desktop window never scrolls its body; a web page does, and its text can be selected. */
+:root {
+  --mode-accent: var(--mode-anime);
+  --mode-on: var(--mode-anime-on);
+  --page-x: clamp(16px, 4vw, 48px);
+}
+html,
+body {
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+}
+body {
+  user-select: auto;
+  -webkit-user-select: auto;
+}
+button:not(:disabled),
+a {
+  cursor: pointer;
+}
+.page {
+  max-width: var(--layout-contentMax);
+  margin: 0 auto;
+  padding: var(--space-5) var(--page-x) calc(var(--space-10) + env(safe-area-inset-bottom));
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-5) var(--space-4);
+}
+@media (max-width: 560px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-3);
+  }
+}
+.error {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--mode-accent) 14%, transparent);
+}

@@ -1,0 +1,132 @@
+{
+  "dynamicSettings": [],
+  "filters": [
+    {
+      "name": "Author",
+      "state": "",
+      "type": "text"
+    }
+  ],
+  "info": {
+    "baseUrl": "https://example.invalid",
+    "hasIcon": false,
+    "id": 7647693933434065577,
+    "lang": "en",
+    "languages": [
+      "en"
+    ],
+    "name": "Example Source",
+    "nsfw": false,
+    "packageId": "en.example",
+    "supportsLatest": false,
+    "version": 3
+  },
+  "latestError": "The source failed in get_manga_list (not implemented)",
+  "list": {
+    "name": "Example list",
+    "sources": [
+      {
+        "appId": 7647693933434065577,
+        "baseUrl": "https://example.invalid",
+        "iconUrl": "https://example.invalid/repo/icons/example.png",
+        "id": "en.example",
+        "lang": "en",
+        "languages": [
+          "en"
+        ],
+        "name": "Example Source",
+        "nsfw": false,
+        "packageUrl": "https://example.invalid/repo/sources/en.example-v3.aix",
+        "version": 3
+      },
+      {
+        "appId": 8145931987190828768,
+        "baseUrl": null,
+        "iconUrl": null,
+        "id": "multi.example",
+        "lang": "all",
+        "languages": [
+          "en",
+          "fr"
+        ],
+        "name": "Multi Example",
+        "nsfw": true,
+        "packageUrl": "https://example.invalid/multi.aix",
+        "version": 1
+      }
+    ]
+  },
+  "pages": [
+    {
+      "imageUrl": "https://example.org/p1.png",
+      "url": ""
+    },
+    {
+      "imageUrl": "https://example.org/p2.png",
+      "url": "aidoku-page:{\"context\":{\"k\":\"v\"}}"
+    }
+  ],
+  "printed": [
+    "one piece",
+    "Hi there you",
+    "Hi you",
+    "body of https://example.invalid/data",
+    "\u0013hello from defaults",
+    "Unsupported host function made_up.thing"
+  ],
+  "search": {
+    "hasNextPage": true,
+    "mangas": [
+      {
+        "artist": null,
+        "author": "An Author",
+        "description": null,
+        "genre": "Action, Drama",
+        "status": 1,
+        "thumbnailUrl": "https://example.org/cover.png",
+        "title": "Example Title",
+        "updateStrategy": 0,
+        "url": "m1"
+      }
+    ]
+  },
+  "settings": [
+    {
+      "key": "greeting",
+      "kind": "text",
+      "placeholder": null,
+      "secure": false,
+      "title": "Greeting",
+      "value": "hello from defaults"
+    }
+  ],
+  "update": {
+    "chapters": [
+      {
+        "chapterNumber": 2.0,
+        "dateUpload": 1700000100000,
+        "name": "Ch. 2 - Second",
+        "scanlator": "Group",
+        "url": "m1\tc2"
+      },
+      {
+        "chapterNumber": 1.5,
+        "dateUpload": 1700000000000,
+        "name": "Vol. 1 Ch. 1.5 - First",
+        "scanlator": null,
+        "url": "m1\tc1"
+      }
+    ],
+    "manga": {
+      "artist": null,
+      "author": null,
+      "description": "About the example.",
+      "genre": null,
+      "status": 2,
+      "thumbnailUrl": null,
+      "title": "Example Title",
+      "updateStrategy": 0,
+      "url": "m1"
+    }
+  }
+}

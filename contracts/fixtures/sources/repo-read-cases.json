@@ -1,0 +1,212 @@
+{
+  "about": "Reading repository files and source addresses, the native half of the shim formats (and Shosetsu's scripts). Every platform's test runs these: `paperback` (which code file a source has, which rows are 0.8 trackers), `ratings` (mixed is not NSFW), `seanimeLists` (the ids a marketplace offers: a row with no address is left out), `seanimeManifests` (the manifest to fetch before a summary row installs; null when it has its code), `urls` (escapes already there stay; illegal characters are encoded), `shosetsuChecksums` (`md5` holds an MD5 or a SHA-256) and `shosetsuRequires` (the libraries a script asks for).",
+  "paperback": [
+    {
+      "name": "a 0.8 repository publishes source.js, and a tracker without chapters is not offered",
+      "url": "https://example.test/paperback/versioning.json",
+      "body": {
+        "builtWith": {
+          "toolchain": "0.8.7"
+        },
+        "sources": [
+          {
+            "id": "Reader",
+            "intents": 5
+          },
+          {
+            "id": "Tracker",
+            "intents": 34
+          }
+        ]
+      },
+      "expect": [
+        {
+          "id": "Reader",
+          "code": "https://example.test/paperback/Reader/source.js",
+          "supported": true
+        },
+        {
+          "id": "Tracker",
+          "code": "https://example.test/paperback/Tracker/source.js",
+          "supported": false
+        }
+      ]
+    },
+    {
+      "name": "a 0.9 repository publishes index.js",
+      "url": "https://example.test/paperback/versioning.json",
+      "body": {
+        "builtWith": {
+          "types": "1.0.0-alpha.95"
+        },
+        "sources": [
+          {
+            "id": "Reader",
+            "intents": 2
+          }
+        ]
+      },
+      "expect": [
+        {
+          "id": "Reader",
+          "code": "https://example.test/paperback/Reader/index.js",
+          "supported": true
+        }
+      ]
+    }
+  ],
+  "ratings": [
+    {
+      "name": "Mana: 0 safe, 1 mixed, 2 NSFW",
+      "format": "mana",
+      "url": "https://example.test/mana/sources.json",
+      "body": {
+        "repositoryName": "Example",
+        "sources": [
+          {
+            "id": "safe",
+            "path": "safe",
+            "rating": 0
+          },
+          {
+            "id": "mixed",
+            "path": "mixed",
+            "rating": 1
+          },
+          {
+            "id": "adult",
+            "path": "adult",
+            "rating": 2
+          }
+        ]
+      },
+      "expect": [
+        false,
+        false,
+        true
+      ]
+    },
+    {
+      "name": "Suwatte: 0 safe, 1 mixed, 2 NSFW",
+      "format": "suwatte",
+      "url": "https://example.test/suwatte/runners.json",
+      "body": {
+        "listName": "Example",
+        "runners": [
+          {
+            "id": "safe",
+            "path": "safe",
+            "rating": 0
+          },
+          {
+            "id": "mixed",
+            "path": "mixed",
+            "rating": 1
+          },
+          {
+            "id": "adult",
+            "path": "adult",
+            "rating": 2
+          }
+        ]
+      },
+      "expect": [
+        false,
+        false,
+        true
+      ]
+    }
+  ],
+  "seanimeLists": [
+    {
+      "name": "one row with no address does not spoil the list and is left out",
+      "url": "https://example.test/marketplace.json",
+      "body": [
+        {
+          "id": "demo",
+          "name": "Demo",
+          "type": "manga-provider",
+          "manifestURI": "https://example.test/demo/manifest.json"
+        },
+        {
+          "id": "broken",
+          "name": "Broken",
+          "type": "manga-provider"
+        }
+      ],
+      "expect": [
+        "demo"
+      ]
+    }
+  ],
+  "seanimeManifests": [
+    {
+      "name": "a summary row names its own manifest",
+      "address": "https://example.test/marketplace.json",
+      "item": {
+        "id": "demo",
+        "type": "manga-provider",
+        "manifestURI": "demo/manifest.json"
+      },
+      "expect": "https://example.test/demo/manifest.json"
+    },
+    {
+      "name": "a manifest with its code address needs nothing",
+      "address": "https://example.test/marketplace.json",
+      "item": {
+        "id": "demo",
+        "type": "manga-provider",
+        "manifestURI": "demo/manifest.json",
+        "payloadURI": "https://example.test/demo/provider.js"
+      },
+      "expect": null
+    },
+    {
+      "name": "a manifest with inline code needs nothing",
+      "address": "https://example.test/marketplace.json",
+      "item": {
+        "id": "demo",
+        "type": "manga-provider",
+        "manifestURI": "demo/manifest.json",
+        "payload": "class Provider {}"
+      },
+      "expect": null
+    }
+  ],
+  "urls": [
+    {
+      "in": "https://example.test/a?f=(x=\"1\"%26%26y)&q=two words",
+      "out": "https://example.test/a?f=(x=%221%22%26%26y)&q=two%20words"
+    },
+    {
+      "in": "https://example.test/a%20b?c=1",
+      "out": "https://example.test/a%20b?c=1"
+    }
+  ],
+  "shosetsuChecksums": [
+    {
+      "text": "return {}",
+      "sum": "2d5e36656993b814e737cdc02f01fddd",
+      "ok": true
+    },
+    {
+      "text": "return {}",
+      "sum": "7DF8F0CD9E1CD0B204A760783671C0CCCA4A3258DC7C51F59E9E2295C6C25315",
+      "ok": true
+    },
+    {
+      "text": "return {}",
+      "sum": "0000000000000000000000000000000000000000000000000000000000000000",
+      "ok": false
+    }
+  ],
+  "shosetsuRequires": [
+    {
+      "script": "local a = require(\"one\")\nlocal b = Require 'two'\nRequire(\"one\")",
+      "names": [
+        "one",
+        "two"
+      ]
+    }
+  ]
+}

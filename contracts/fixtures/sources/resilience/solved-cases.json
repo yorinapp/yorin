@@ -1,0 +1,104 @@
+{
+  "about": "challengeSolved(cookies, url, before?, now) -> bool. `cookies` are what the WebView holds now; `before` is the cf_clearance value the app held for that host when the check started (absent = none). `expires` is Unix seconds, absent = session cookie. Rules in README.md.",
+  "now": 1798624800,
+  "cases": [
+    {
+      "name": "new cf_clearance for the host",
+      "url": "https://reader.example.org/search?q=moon",
+      "cookies": [{ "name": "cf_clearance", "value": "abc", "domain": "reader.example.org" }],
+      "expected": true
+    },
+    {
+      "name": "parent-domain cookie with a leading dot",
+      "url": "https://reader.example.org/",
+      "cookies": [{ "name": "cf_clearance", "value": "abc", "domain": ".example.org" }],
+      "expected": true
+    },
+    {
+      "name": "parent-domain cookie without a dot",
+      "url": "https://www.reader.example.org/",
+      "cookies": [{ "name": "cf_clearance", "value": "abc", "domain": "example.org" }],
+      "expected": true
+    },
+    {
+      "name": "domain compares without case",
+      "url": "https://Reader.Example.org/",
+      "cookies": [{ "name": "cf_clearance", "value": "abc", "domain": "READER.example.ORG" }],
+      "expected": true
+    },
+    {
+      "name": "cookie for another host",
+      "url": "https://reader.example.org/",
+      "cookies": [{ "name": "cf_clearance", "value": "abc", "domain": "example.net" }],
+      "expected": false
+    },
+    {
+      "name": "suffix that is not a parent domain",
+      "url": "https://reader.example.org/",
+      "cookies": [{ "name": "cf_clearance", "value": "abc", "domain": "der.example.org" }],
+      "expected": false
+    },
+    {
+      "name": "cookie for a subdomain does not cover the parent",
+      "url": "https://example.org/",
+      "cookies": [{ "name": "cf_clearance", "value": "abc", "domain": "reader.example.org" }],
+      "expected": false
+    },
+    {
+      "name": "other cookies only",
+      "url": "https://reader.example.org/",
+      "cookies": [{ "name": "__cf_bm", "value": "x", "domain": ".example.org" }, { "name": "session", "value": "y", "domain": "reader.example.org" }],
+      "expected": false
+    },
+    {
+      "name": "name is exact",
+      "url": "https://reader.example.org/",
+      "cookies": [{ "name": "CF_CLEARANCE", "value": "abc", "domain": "reader.example.org" }],
+      "expected": false
+    },
+    {
+      "name": "empty value",
+      "url": "https://reader.example.org/",
+      "cookies": [{ "name": "cf_clearance", "value": "", "domain": "reader.example.org" }],
+      "expected": false
+    },
+    {
+      "name": "the old clearance is not a solve",
+      "url": "https://reader.example.org/",
+      "before": "old",
+      "cookies": [{ "name": "cf_clearance", "value": "old", "domain": "reader.example.org" }],
+      "expected": false
+    },
+    {
+      "name": "a replaced clearance is a solve",
+      "url": "https://reader.example.org/",
+      "before": "old",
+      "cookies": [{ "name": "cf_clearance", "value": "new", "domain": "reader.example.org" }],
+      "expected": true
+    },
+    {
+      "name": "expired clearance",
+      "url": "https://reader.example.org/",
+      "cookies": [{ "name": "cf_clearance", "value": "abc", "domain": "reader.example.org", "expires": 1798624700 }],
+      "expected": false
+    },
+    {
+      "name": "clearance that expires later",
+      "url": "https://reader.example.org/",
+      "cookies": [{ "name": "cf_clearance", "value": "abc", "domain": "reader.example.org", "expires": 1798628400 }],
+      "expected": true
+    },
+    {
+      "name": "port and path do not matter",
+      "url": "http://reader.example.org:8080/a/b",
+      "cookies": [{ "name": "cf_clearance", "value": "abc", "domain": "reader.example.org" }],
+      "expected": true
+    },
+    {
+      "name": "no cookies",
+      "url": "https://reader.example.org/",
+      "cookies": [],
+      "expected": false
+    }
+  ]
+}

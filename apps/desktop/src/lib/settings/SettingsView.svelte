@@ -771,6 +771,46 @@
           </ListRow>
         </Group>
         <Group
+          header="Suggestions"
+          footer="Under a title: titles like it from its own source, and community recommendations from AniList, MangaUpdates and MyAnimeList (public, no login). A row that is off is not shown or loaded. Only on this computer."
+        >
+          <ListRow title="Suggestions" icon="sparkles" color="purple">
+            {#snippet trailing()}<Toggle
+                label="Suggestions"
+                checked={settings.value.suggestions.enabled}
+                onchange={(v) => settings.set('suggestions', { ...settings.value.suggestions, enabled: v })}
+              />{/snippet}
+          </ListRow>
+          <ListRow
+            title="From the source"
+            subtitle="Similar titles on the title's own source"
+            icon="layers"
+            color="blue"
+          >
+            {#snippet trailing()}<Toggle
+                label="From the source"
+                checked={settings.value.suggestions.fromSource}
+                disabled={!settings.value.suggestions.enabled}
+                onchange={(v) =>
+                  settings.set('suggestions', { ...settings.value.suggestions, fromSource: v })}
+              />{/snippet}
+          </ListRow>
+          <ListRow
+            title="Recommended"
+            subtitle="AniList, MangaUpdates and MyAnimeList"
+            icon="star"
+            color="orange"
+          >
+            {#snippet trailing()}<Toggle
+                label="Recommended"
+                checked={settings.value.suggestions.recommended}
+                disabled={!settings.value.suggestions.enabled}
+                onchange={(v) =>
+                  settings.set('suggestions', { ...settings.value.suggestions, recommended: v })}
+              />{/snippet}
+          </ListRow>
+        </Group>
+        <Group
           header="Category layout"
           footer="Tabs: a row of tabs. Sections: every category one under the other, each one folds. Title only: just the category's name, with ← → or a two-finger swipe to switch. For all three libraries."
         >

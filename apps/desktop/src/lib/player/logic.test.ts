@@ -7,7 +7,9 @@ import {
   decidePlayback,
   failoverOrder,
   hasExpiringCredentials,
+  isMetadataOnly,
   isPermanent,
+  resumeSource,
   startCapMs,
   startTimedOut,
   stallPolicy,
@@ -262,6 +264,21 @@ describe('failover candidates (contracts/fixtures/playback/failover.json)', () =
       const tried = new Set<string>([c.failed.id, ...(c.tried as string[])]);
       const order = failoverOrder(stream(c.failed, 0), list, tried).map((a) => a.id);
       expect(order, c._case).toEqual(c.order);
+    }
+  });
+});
+
+describe('resume source (contracts/fixtures/playback/resume-source.json)', () => {
+  const fx = JSON.parse(
+    readFileSync(resolve(process.cwd(), '../../contracts/fixtures/playback/resume-source.json'), 'utf8'),
+  ) as { isMetadataOnly: any[]; decide: any[] };
+  it('knows metadata-only names', () => {
+    for (const c of fx.isMetadataOnly) expect(isMetadataOnly(c.name), c.name).toBe(c.metadataOnly);
+  });
+  it('picks the source a Continue plays from', () => {
+    for (const c of fx.decide) {
+      const want = c.action === 'playFrom' ? { action: 'playFrom', source: c.source } : { action: c.action };
+      expect(resumeSource({ origin: c.origin, played: c.played, picked: c.picked }), c.name).toEqual(want);
     }
   });
 });

@@ -13,6 +13,10 @@ use crate::{media_source_id, MediaError, MEDIA_API};
 pub enum RepoFormat {
     Shiori,
     Zangetsu,
+    /// One Sora module (contracts/source-shims/sora): trusted on first use, shown as unverified.
+    Sora,
+    /// One Seanime online-streaming provider (contracts/source-shims/seanime): trusted on first use, shown as unverified.
+    Seanime,
 }
 
 impl RepoFormat {
@@ -20,6 +24,8 @@ impl RepoFormat {
         match self {
             RepoFormat::Shiori => "shiori",
             RepoFormat::Zangetsu => "zangetsu",
+            RepoFormat::Sora => "sora",
+            RepoFormat::Seanime => "seanime",
         }
     }
 }

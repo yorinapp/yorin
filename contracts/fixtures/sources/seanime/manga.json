@@ -1,0 +1,15 @@
+{
+  "id": "example-manga",
+  "name": "Example Seanime Manga",
+  "version": "1.0.0",
+  "manifestURI": "https://example.test/seanime/manga.json",
+  "language": "javascript",
+  "type": "manga-provider",
+  "description": "An example manga provider for Yorin's tests",
+  "author": "Yorin tests",
+  "icon": "https://seanime.example.test/icon.png",
+  "website": "https://seanime.example.test",
+  "lang": "en",
+  "payloadURI": "manga.js",
+  "userConfig": { "version": 1, "requiresConfig": false, "fields": [{ "type": "select", "name": "server", "label": "Image server", "default": "main", "options": [{ "value": "main", "label": "Main" }, { "value": "mirror", "label": "Mirror" }] }] }
+}

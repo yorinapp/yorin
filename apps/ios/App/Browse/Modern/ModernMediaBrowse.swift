@@ -138,7 +138,6 @@ struct ModernAnimeBrowseView: View {
     @State private var showingExtensions = false
     @State private var heroCurrent: String?
     @State private var playback: PresentedPlayback?
-    @State private var searchQuery: String?
     private let model = ModernMediaModels.anime
     private var store = BrowseStyleStore.shared
     private var modes = MediaModeStore.shared
@@ -147,9 +146,9 @@ struct ModernAnimeBrowseView: View {
         store.layout(for: .anime)
     }
 
-    /// The installed anime sources not hidden from Browse.
-    private var sources: [MediaHub.SourceSummary] {
-        app.media.sources(for: .anime).filter { !preferences.hiddenSources.contains(String($0.id)) }
+    /// The installed anime sources not hidden from Browse, one per source.
+    private var groups: [SourceGroupRow] {
+        SourceGroupRow.media(mode: .anime, app: app, preferences: preferences)
     }
 
     /// CloudStream extensions on a Yorin Server whose types include anime, listed as anime sources.
@@ -169,7 +168,8 @@ struct ModernAnimeBrowseView: View {
     private var sectionIDs: [String] {
         BrowseLayoutLogic.visible(
             layout: layout,
-            available: BrowseSection.fixed(for: .anime) + sources.map { BrowseSection.sourceShelf($0.id) },
+            available: BrowseSection.fixed(for: .anime)
+                + groups.map { BrowseSection.sourceShelf($0.shelfAnchor(in: layout)) },
             defaults: BrowseSection.defaultOrder(for: .anime)
         ) { _ in true }
     }
@@ -191,9 +191,6 @@ struct ModernAnimeBrowseView: View {
         .task(id: modes.libraryVersion) { await model.start(app: app) }
         .onChange(of: app.media.installed) { Task { await model.syncSources(app: app) } }
         .mediaPlayback($playback)
-        .navigationDestination(item: $searchQuery) { query in
-            ModernMediaSearchPage(mode: .anime, query: query)
-        }
     }
 
     private var heroState: HeroState {
@@ -236,7 +233,7 @@ struct ModernAnimeBrowseView: View {
         case BrowseSection.search:
             ModernSearchField(prompt: "Search anime", history: preferences.searchHistory) { query in
                 preferences.recordSearch(query)
-                searchQuery = query
+                navigate(.mediaSearch(.anime, query: query))
             }
         case BrowseSection.continueReading:
             if !ContinueWatchingStore.shared.visible(model.continueWatching).isEmpty {
@@ -246,11 +243,12 @@ struct ModernAnimeBrowseView: View {
                 )
             }
         case BrowseSection.pinnedSources:
-            if !sources.isEmpty || !cloudStreamTiles.isEmpty {
+            if !groups.isEmpty || !cloudStreamTiles.isEmpty {
                 SourceQuickStrip(
                     title: "Your sources",
                     sources: ModernMediaSources.quick(
-                        sources.map(ModernMediaSources.tile) + cloudStreamTiles,
+                        groups.map { ModernMediaSources.tile($0, pinned: preferences.pinnedSources) }
+                            + cloudStreamTiles,
                         pinned: preferences.pinnedSources,
                         hidden: preferences.hiddenSources
                     ),
@@ -262,11 +260,11 @@ struct ModernAnimeBrowseView: View {
         case BrowseSection.allSources:
             // Jellyfin / Emby servers and shared folders, each opening its library.
             ModernServerGrids()
-            if !sources.isEmpty || !cloudStreamTiles.isEmpty {
+            if !groups.isEmpty || !cloudStreamTiles.isEmpty {
                 SourcesGridSection(
                     title: "All sources",
                     sources: ModernMediaSources.visible(
-                        sources.map { ModernMediaSources.tile($0, pinned: preferences.pinnedSources) }
+                        groups.map { ModernMediaSources.tile($0, pinned: preferences.pinnedSources) }
                             + cloudStreamTiles,
                         hidden: preferences.hiddenSources
                     ),
@@ -342,9 +340,11 @@ struct ModernAnimeBrowseView: View {
     }
 
     @ViewBuilder
-    private func sourceShelf(_ sourceID: Int64) -> some View {
-        let name = sources.first { $0.id == sourceID }?.name ?? "Source"
-        let icon = sources.first { $0.id == sourceID }?.iconURL
+    private func sourceShelf(_ anchor: Int64) -> some View {
+        let group = groups.first { $0.contains(anchor) }
+        let sourceID = group?.open.id ?? anchor
+        let name = group?.name ?? "Source"
+        let icon = group?.open.iconURL
         let state: Loadable<[ShelfItem]>? = switch model.sources[sourceID] {
         case nil: nil
         case .loading: .loading
@@ -379,6 +379,7 @@ struct ModernAnimeBrowseView: View {
                             { navigate(.mediaSourceRow(sourceID: sourceID, rowID: rowID, title: latest?.title ?? name))
                             }
                         },
+                        group: group,
                         icon: { SourceIcon(name: name, url: icon, size: 30) }
                     )
                 },
@@ -439,6 +440,19 @@ enum ModernMediaSources {
         tile(source, pinned: [])
     }
 
+    /// One tile for a source in all its languages, opening the picked one.
+    static func tile(_ group: SourceGroupRow, pinned: Set<String>) -> SourceTileItem {
+        SourceTileItem(
+            id: String(group.open.id),
+            name: group.name,
+            iconURL: group.open.iconURL,
+            subtitle: [Optional(group.languageLine), group.open.runtime].compactMap(\.self).joined(separator: " · "),
+            lang: group.open.lang,
+            pinned: group.isPinned(pinned),
+            group: group
+        )
+    }
+
     static func tile(_ source: MediaHub.SourceSummary, pinned: Set<String>) -> SourceTileItem {
         SourceTileItem(
             id: String(source.id),
@@ -472,13 +486,14 @@ enum ModernMediaSources {
     /// Hidden ones left out, then pinned first, each part in the order given.
     static func quick(_ tiles: [SourceTileItem], pinned: Set<String>, hidden: Set<String> = []) -> [SourceTileItem] {
         let shown = visible(tiles, hidden: hidden)
-        let pinnedTiles = shown.filter { pinned.contains($0.id) }
+        let isPinned = { (tile: SourceTileItem) in tile.group?.isPinned(pinned) ?? pinned.contains(tile.id) }
+        let pinnedTiles = shown.filter(isPinned)
             .map { tile in
                 var tile = tile
                 tile.pinned = true
                 return tile
             }
-        return pinnedTiles + shown.filter { !pinned.contains($0.id) }
+        return pinnedTiles + shown.filter { !isPinned($0) }
     }
 
     /// The tiles not hidden from Browse.
@@ -488,12 +503,17 @@ enum ModernMediaSources {
 
     @ViewBuilder
     static func pinMenu(_ tile: SourceTileItem, preferences: AppPreferences) -> some View {
-        let pinned = preferences.pinnedSources.contains(tile.id)
+        let keys = tile.group?.keys ?? [tile.id]
+        let pinned = keys.contains(where: preferences.pinnedSources.contains)
         Button(pinned ? "Unpin" : "Pin", systemImage: pinned ? "pin.slash" : "pin") {
-            preferences.togglePinned(key: tile.id)
+            for key in keys where preferences.pinnedSources.contains(key) == pinned {
+                preferences.togglePinned(key: key)
+            }
         }
         Button("Hide from Browse", systemImage: "eye.slash") {
-            preferences.setHidden(true, key: tile.id)
+            for key in keys {
+                preferences.setHidden(true, key: key)
+            }
         }
     }
 }

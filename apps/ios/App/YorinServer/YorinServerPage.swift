@@ -1,3 +1,4 @@
+import MangaCore
 import SourceRuntime
 import SwiftUI
 
@@ -415,8 +416,16 @@ struct MihonRepoInfo: Equatable {
             candidates.append(url.deletingLastPathComponent().appendingPathComponent("index.min.json").absoluteString)
         }
         for candidate in candidates {
-            guard let text = await YorinServerHub.fetch(candidate),
-                  let json = try? JSONSerialization.jsonObject(with: Data(text.utf8)) else { continue }
+            guard let data = await YorinServerHub.fetchData(candidate) else { continue }
+            // Mihon's protobuf store index (`index.pb`, often the only index a repository publishes).
+            if let store = try? MihonStoreIndex.decode(data), !store.signingKey.isEmpty {
+                if !store.name.isEmpty {
+                    name = store.name
+                }
+                count = count ?? store.extensions?.count
+                continue
+            }
+            guard let json = try? JSONSerialization.jsonObject(with: data) else { continue }
             if let list = json as? [Any] {
                 count = count ?? list.count
             } else if let meta = (json as? [String: Any])?["meta"] as? [String: Any],

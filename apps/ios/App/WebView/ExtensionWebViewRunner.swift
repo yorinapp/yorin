@@ -73,7 +73,12 @@ final class ExtensionWebViewRunner: WebViewRunner, @unchecked Sendable {
                 for (name, value) in request.headers ?? [:] {
                     urlRequest.setValue(value, forHTTPHeaderField: name)
                 }
-                run.webView.load(urlRequest)
+                if let html = request.html {
+                    // The source's own page: its HTML at the address it names (Paperback's `executeInWebView`).
+                    run.webView.loadHTMLString(html, baseURL: url)
+                } else {
+                    run.webView.load(urlRequest)
+                }
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(request.timeoutMs))
                     await run.finish(result: nil, timedOut: true)

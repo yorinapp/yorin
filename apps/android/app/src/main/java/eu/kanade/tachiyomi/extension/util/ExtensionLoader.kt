@@ -23,6 +23,7 @@ import mihon.data.dalvik.DelegateLastClassLoaderCompat
 import mihon.data.extension.host.ExtensionSupport
 import mihon.domain.extension.model.ContentWarning
 import mihon.domain.extension.model.ExtensionStore
+import mihon.feature.novels.tsundoku.TsundokuRouting
 import tachiyomi.core.common.util.system.logcat
 import java.io.File
 import java.io.IOException
@@ -425,6 +426,12 @@ internal object ExtensionLoader {
                 }
             }
 
+        // Tsundoku: novel sources go to Novels mode, a novel source that cannot be read is not loaded
+        val routed = TsundokuRouting.split(sources)
+        routed.notLoaded.forEach { (source, reason) ->
+            logcat(LogPriority.WARN) { "Source ${source.name} of $extName not loaded: $reason" }
+        }
+
         val langs = sources.map { it.lang }.toSet()
         val lang = when (langs.size) {
             0 -> ""
@@ -440,7 +447,8 @@ internal object ExtensionLoader {
             libVersion = libVersion,
             lang = lang,
             contentWarning = contentWarning,
-            sources = sources,
+            sources = routed.manga,
+            novelSources = routed.novels.map { it.source },
             pkgFactory = metaData.getString(METADATA_SOURCE_FACTORY),
             isShared = extensionInfo.isShared,
             signatures = signatures,

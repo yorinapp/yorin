@@ -106,9 +106,47 @@ public enum PlayPress {
     }
 
     /// The source a title last played on: the stream label the player remembered when playback started, else the
-    /// add-on picked for it in Where to watch.
+    /// add-on picked for it in Where to watch. Never a metadata provider (`ResumeSource`).
     public static func rememberedSource(played: String?, picked: String?) -> String? {
-        [played, picked].compactMap { $0 }.first { !$0.isEmpty }
+        ResumeSource.remembered(played: played, picked: picked)
+    }
+}
+
+/// The source a Continue (a Continue watching card, Recents, Continue on) plays from
+/// (`contracts/fixtures/playback/resume-source.json`). Metadata providers give titles, art and episode lists, never
+/// streams: a title added from Discover, an import or a tracker has one as its origin, and it is never a source to
+/// install or to play from.
+public enum ResumeSource {
+    public static let metadataProviders: Set<String> = [
+        "anilist", "myanimelist", "mal", "tmdb", "themoviedb", "trakt", "simkl", "kitsu", "cinemeta",
+    ]
+
+    /// Whether `name` (a source name or a stream label, "Name · Server") is a metadata provider's.
+    public static func isMetadataOnly(_ name: String) -> Bool {
+        let provider = name.components(separatedBy: " · ").first ?? name
+        let key = String(
+            provider.lowercased().unicodeScalars
+                .filter { ("a" ... "z").contains($0) || ("0" ... "9").contains($0) }
+                .map(Character.init)
+        )
+        return !key.isEmpty && metadataProviders.contains(key)
+    }
+
+    /// The source the title last played from (`played`), else the add-on picked for it (`picked`); blanks and
+    /// metadata providers are skipped.
+    public static func remembered(played: String?, picked: String?) -> String? {
+        [played, picked].compactMap(\.self).first { name in
+            !name.trimmingCharacters(in: .whitespaces).isEmpty && !isMetadataOnly(name)
+        }
+    }
+
+    /// Play from the remembered source; without one, a title whose own source (`origin`) is a metadata provider opens
+    /// the source picker, any other plays its own source.
+    public static func decide(origin: String, played: String?, picked: String?) -> PlayPressAction {
+        if let source = remembered(played: played, picked: picked) {
+            return .playFrom(source)
+        }
+        return isMetadataOnly(origin) ? .ask(note: nil) : .playBest
     }
 }
 

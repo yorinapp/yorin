@@ -1,4 +1,5 @@
 import Foundation
+import MangaCore
 import MediaCore
 
 /// The four switches of "Show in Sources" (Browse › Sources, the sliders button) and the two Browse settings that
@@ -7,7 +8,6 @@ import MediaCore
 enum BrowseSourcesKeys {
     static let lastUsed = "browse_sources_show_last_used"
     static let pinned = "browse_sources_show_pinned"
-    static let groupByLanguage = "browse_sources_group_by_language"
     /// Also Settings › Browse › "Get more below your sources".
     static let getMore = "browse_sources_show_get_more"
     /// Settings › Browse › "Show every type as tabs".
@@ -20,7 +20,6 @@ enum BrowseSourcesKeys {
 struct BrowseSourcesOptions: Equatable {
     var showLastUsed = true
     var showPinned = true
-    var groupByLanguage = true
     var showGetMore = true
 }
 
@@ -39,6 +38,14 @@ enum SourcesLogic {
         var runnable = true
         /// False for providers set up with their repository: they are never offered one by one.
         var installable = true
+        /// Every language it serves; empty means `lang` alone.
+        var languages: [String] = []
+        /// The extension package (Mihon and Aniyomi APKs only).
+        var package: String?
+
+        var spoken: [String] {
+            languages.isEmpty ? [lang] : languages
+        }
     }
 
     /// A repository the user added: its address, shown name and the kind it was detected as.
@@ -54,6 +61,8 @@ enum SourcesLogic {
         let name: String
         /// Every source of the card, A to Z.
         let ids: [String]
+        /// `ids` by source: one entry per source whatever its languages.
+        let groups: [[String]]
         /// Language codes, the user's order.
         let languages: [String]
     }
@@ -68,11 +77,11 @@ enum SourcesLogic {
 
     /// Whether a source in `lang` is for one of the user's languages. No languages chosen means no filter.
     static func isInLanguages(_ lang: String, _ languages: Set<String>) -> Bool {
-        if languages.isEmpty {
-            return true
-        }
-        let wanted = Set(languages.map(languageKey))
-        return wanted.contains(languageKey(lang))
+        SourceLanguageGroups.isVisible(lang, languages: Array(languages), showEvery: false)
+    }
+
+    static func isInLanguages(_ candidate: Candidate, _ languages: Set<String>) -> Bool {
+        candidate.spoken.contains { isInLanguages($0, languages) }
     }
 
     // MARK: Get more
@@ -90,7 +99,7 @@ enum SourcesLogic {
         let text = query.trimmingCharacters(in: .whitespaces)
         let offered = candidates.filter {
             !$0.installed && $0.runnable && $0.installable && $0.tabs.contains(tab)
-                && isInLanguages($0.lang, languages)
+                && isInLanguages($0, languages)
                 && (text.isEmpty || $0.name.localizedCaseInsensitiveContains(text))
         }
         var byRepo: [String: [Candidate]] = [:]
@@ -103,8 +112,19 @@ enum SourcesLogic {
             let key = SourcesPageModel.key(url)
             guard used.insert(key).inserted, let items = byRepo[key], !items.isEmpty else { return }
             let sorted = items.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-            let codes = SourceSections.sortedLanguages(Set(sorted.map { languageKey($0.lang) }))
-            cards.append(Card(url: url, name: name, ids: sorted.map(\.id), languages: codes))
+            let codes = SourceSections.sortedLanguages(Set(
+                sorted.flatMap(\.spoken).filter { isInLanguages($0, languages) }.map(languageKey)
+            ))
+            let groups = SourceLanguageGroups.group(sorted.map {
+                .init(
+                    id: $0.id, name: $0.name, lang: $0.lang,
+                    repository: SourcesPageModel.key($0.repository), package: $0.package
+                )
+            })
+            cards.append(Card(
+                url: url, name: name, ids: sorted.map(\.id), groups: groups.map { $0.sources.map(\.id) },
+                languages: codes
+            ))
         }
         for repo in repos {
             card(url: repo.url, name: repo.name)
@@ -191,7 +211,7 @@ enum SourcesLogic {
                 : $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
         }
         let missing = byName(ofKind.filter {
-            !$0.installed && $0.runnable && $0.installable && isInLanguages($0.lang, languages)
+            !$0.installed && $0.runnable && $0.installable && isInLanguages($0, languages)
         })
         return Lists(
             installed: installed.map(\.id),

@@ -2,6 +2,9 @@ package eu.kanade.presentation.util
 
 import android.content.Context
 import eu.kanade.tachiyomi.network.HttpException
+import eu.kanade.tachiyomi.network.resilience.ChallengeDismissedException
+import eu.kanade.tachiyomi.network.resilience.SourceBlockedException
+import eu.kanade.tachiyomi.network.resilience.SourceRateLimitedException
 import eu.kanade.tachiyomi.util.system.isOnline
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.data.source.NoResultsException
@@ -21,6 +24,10 @@ val Throwable.formattedMessage: String
                     context.stringResource(MR.strings.exception_unknown_host, message ?: "")
                 }
             }
+
+            // Already in words: the site blocks the app's network, the host asked to slow down, a check was declined
+            is SourceBlockedException, is SourceRateLimitedException, is ChallengeDismissedException ->
+                return message.orEmpty()
 
             is NoResultsException -> return context.stringResource(MR.strings.no_results_found)
             is SourceNotInstalledException -> return context.stringResource(MR.strings.loader_not_implemented_error)

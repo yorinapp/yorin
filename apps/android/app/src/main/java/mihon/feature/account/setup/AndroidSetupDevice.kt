@@ -38,6 +38,7 @@ import mihon.feature.media.stremio.StremioAddonManager
 import mihon.feature.media.stremio.StremioManifest
 import mihon.feature.novels.opds.OpdsServers
 import mihon.feature.novels.runtime.NovelSourceManager
+import mihon.feature.sources.LanguageGroups
 import mihon.feature.sources.SourceChoices
 import mihon.feature.suwayomi.SuwayomiServers
 import shiori.domain.novel.repository.NovelSourceRepoRepository
@@ -48,6 +49,7 @@ import yorin.account.SetupItem
 import yorin.account.SetupKeys
 import yorin.account.SetupLocal
 import java.io.File
+import java.util.Locale
 
 /** What setup sync needs from the app graph. */
 @ContributesTo(AppScope::class)
@@ -181,7 +183,13 @@ class AndroidSetupDevice(private val context: Context) : SetupDevice {
         add(
             SetupItem.Langs,
             buildJsonObject {
-                put("codes", buildJsonArray { prefs.enabledLanguages.get().sorted().forEach { add(it) } })
+                val codes = LanguageGroups.ordered(
+                    prefs.enabledLanguages.get(),
+                    prefs.languageOrder.get(),
+                    Locale.getDefault().language,
+                )
+                put("codes", buildJsonArray { codes.forEach { add(it) } })
+                put("show_every", prefs.showEveryLanguage.get())
             },
         )
         val pinned = prefs.pinnedSources.get()
@@ -362,9 +370,14 @@ class AndroidSetupDevice(private val context: Context) : SetupDevice {
         val item = SetupKeys.parse(row.key) ?: return "invalid"
         val d = row.data
         when (item) {
-            is SetupItem.Langs ->
-                (d["codes"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.toSet()
-                    ?.let { g.setupSourcePreferences.enabledLanguages.set(it) }
+            is SetupItem.Langs -> {
+                val prefs = g.setupSourcePreferences
+                (d["codes"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.let {
+                    prefs.enabledLanguages.set(it.toSet())
+                    prefs.languageOrder.set(it.joinToString(","))
+                }
+                (d["show_every"] as? JsonPrimitive)?.booleanOrNull?.let(prefs.showEveryLanguage::set)
+            }
             is SetupItem.Source -> {
                 val prefs = g.setupSourcePreferences
                 d["pinned"]?.let { p ->

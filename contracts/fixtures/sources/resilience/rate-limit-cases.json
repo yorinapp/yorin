@@ -1,0 +1,74 @@
+{
+  "about": "The rate-limit pause, per host. Events in time order (`t` in seconds): request {host, id, kind} and response {host, id, kind, attempt, status, headers}. kind is browse | download; attempt counts from 1. Answers: send, waitUntil, fail, done, retryAt. A fail for a rate limit carries message {key: source.error.rateLimited, seconds}. Rules in README.md.",
+  "cases": [
+    {
+      "name": "429 pauses the host; browsing fails fast with the seconds left",
+      "events": [
+        { "t": 0, "op": "request", "host": "reader.example.org", "id": "a", "kind": "browse", "expected": { "action": "send" } },
+        { "t": 1, "op": "response", "host": "reader.example.org", "id": "a", "kind": "browse", "attempt": 1, "status": 429, "headers": { "retry-after": "40" }, "expected": { "action": "fail", "error": "rateLimited", "pausedUntil": 41, "message": { "key": "source.error.rateLimited", "seconds": 40 } } },
+        { "t": 11, "op": "request", "host": "reader.example.org", "id": "b", "kind": "browse", "expected": { "action": "fail", "error": "rateLimited", "pausedUntil": 41, "message": { "key": "source.error.rateLimited", "seconds": 30 } } },
+        { "t": 40.2, "op": "request", "host": "reader.example.org", "id": "c", "kind": "browse", "expected": { "action": "fail", "error": "rateLimited", "pausedUntil": 41, "message": { "key": "source.error.rateLimited", "seconds": 1 } } },
+        { "t": 41, "op": "request", "host": "reader.example.org", "id": "d", "kind": "browse", "expected": { "action": "send" } }
+      ]
+    },
+    {
+      "name": "missing Retry-After pauses for 30 s",
+      "events": [
+        { "t": 100, "op": "response", "host": "reader.example.org", "id": "a", "kind": "browse", "attempt": 1, "status": 429, "headers": {}, "expected": { "action": "fail", "error": "rateLimited", "pausedUntil": 130, "message": { "key": "source.error.rateLimited", "seconds": 30 } } },
+        { "t": 129, "op": "request", "host": "reader.example.org", "id": "b", "kind": "browse", "expected": { "action": "fail", "error": "rateLimited", "pausedUntil": 130, "message": { "key": "source.error.rateLimited", "seconds": 1 } } },
+        { "t": 130, "op": "request", "host": "reader.example.org", "id": "c", "kind": "browse", "expected": { "action": "send" } }
+      ]
+    },
+    {
+      "name": "the pause is capped at 300 s",
+      "events": [
+        { "t": 0, "op": "response", "host": "reader.example.org", "id": "a", "kind": "browse", "attempt": 1, "status": 429, "headers": { "retry-after": "86400" }, "expected": { "action": "fail", "error": "rateLimited", "pausedUntil": 300, "message": { "key": "source.error.rateLimited", "seconds": 300 } } }
+      ]
+    },
+    {
+      "name": "a later, shorter 429 does not shorten the pause",
+      "events": [
+        { "t": 0, "op": "response", "host": "reader.example.org", "id": "a", "kind": "browse", "attempt": 1, "status": 429, "headers": { "retry-after": "60" }, "expected": { "action": "fail", "error": "rateLimited", "pausedUntil": 60, "message": { "key": "source.error.rateLimited", "seconds": 60 } } },
+        { "t": 5, "op": "response", "host": "reader.example.org", "id": "b", "kind": "browse", "attempt": 1, "status": 429, "headers": { "retry-after": "10" }, "expected": { "action": "fail", "error": "rateLimited", "pausedUntil": 60, "message": { "key": "source.error.rateLimited", "seconds": 55 } } },
+        { "t": 30, "op": "response", "host": "reader.example.org", "id": "c", "kind": "browse", "attempt": 1, "status": 429, "headers": { "retry-after": "60" }, "expected": { "action": "fail", "error": "rateLimited", "pausedUntil": 90, "message": { "key": "source.error.rateLimited", "seconds": 60 } } }
+      ]
+    },
+    {
+      "name": "hosts are separate",
+      "events": [
+        { "t": 0, "op": "response", "host": "reader.example.org", "id": "a", "kind": "browse", "attempt": 1, "status": 429, "headers": { "retry-after": "60" }, "expected": { "action": "fail", "error": "rateLimited", "pausedUntil": 60, "message": { "key": "source.error.rateLimited", "seconds": 60 } } },
+        { "t": 1, "op": "request", "host": "images.example.net", "id": "b", "kind": "browse", "expected": { "action": "send" } }
+      ]
+    },
+    {
+      "name": "a download waits out the pause and retries once",
+      "events": [
+        { "t": 0, "op": "request", "host": "images.example.net", "id": "p1", "kind": "download", "expected": { "action": "send" } },
+        { "t": 1, "op": "response", "host": "images.example.net", "id": "p1", "kind": "download", "attempt": 1, "status": 429, "headers": { "retry-after": "20" }, "expected": { "action": "retryAt", "at": 21 } },
+        { "t": 2, "op": "request", "host": "images.example.net", "id": "p2", "kind": "download", "expected": { "action": "waitUntil", "until": 21 } },
+        { "t": 21, "op": "response", "host": "images.example.net", "id": "p1", "kind": "download", "attempt": 2, "status": 200, "headers": {}, "expected": { "action": "done" } }
+      ]
+    },
+    {
+      "name": "a download that is rate limited again after its retry fails",
+      "events": [
+        { "t": 0, "op": "response", "host": "images.example.net", "id": "p1", "kind": "download", "attempt": 1, "status": 429, "headers": {}, "expected": { "action": "retryAt", "at": 30 } },
+        { "t": 31, "op": "response", "host": "images.example.net", "id": "p1", "kind": "download", "attempt": 2, "status": 429, "headers": { "retry-after": "15" }, "expected": { "action": "fail", "error": "rateLimited", "pausedUntil": 46, "message": { "key": "source.error.rateLimited", "seconds": 15 } } }
+      ]
+    },
+    {
+      "name": "503 with Retry-After pauses like a 429",
+      "events": [
+        { "t": 0, "op": "response", "host": "reader.example.org", "id": "a", "kind": "browse", "attempt": 1, "status": 503, "headers": { "retry-after": "12" }, "expected": { "action": "fail", "error": "rateLimited", "pausedUntil": 12, "message": { "key": "source.error.rateLimited", "seconds": 12 } } }
+      ]
+    },
+    {
+      "name": "other answers do not pause",
+      "events": [
+        { "t": 0, "op": "response", "host": "reader.example.org", "id": "a", "kind": "browse", "attempt": 1, "status": 503, "headers": {}, "expected": { "action": "done" } },
+        { "t": 1, "op": "response", "host": "reader.example.org", "id": "b", "kind": "browse", "attempt": 1, "status": 200, "headers": {}, "expected": { "action": "done" } },
+        { "t": 2, "op": "request", "host": "reader.example.org", "id": "c", "kind": "browse", "expected": { "action": "send" } }
+      ]
+    }
+  ]
+}

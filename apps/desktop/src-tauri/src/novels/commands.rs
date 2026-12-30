@@ -420,6 +420,40 @@ pub async fn novel_repo_refresh(state: St<'_>, url: String) -> Result<NovelRepo,
     Ok(NovelRepo { url, name: index.name })
 }
 
+fn novel_plugin(a: &yorin_novel::manager::Available) -> NovelPlugin {
+    NovelPlugin {
+        source_id: a.entry.source_id().to_string(),
+        plugin_id: a.entry.id.clone(),
+        name: a.entry.name.clone(),
+        site: a.entry.site.clone(),
+        lang: a.entry.lang.clone(),
+        version: a.entry.version.clone(),
+        icon_url: NovelsState::icon_url(a.entry.icon_url.as_deref()),
+        repository: a.entry.repository.clone(),
+        installed: a.installed.is_some(),
+        installed_version: a.installed.as_ref().map(|i| i.version.clone()),
+        has_update: a.has_update(),
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NovelRepoPreview {
+    pub url: String,
+    pub name: String,
+    pub plugins: Vec<NovelPlugin>,
+}
+
+/// `novel_repo_add` without the store write: the Add dialog's pick list.
+#[tauri::command]
+#[specta::specta]
+pub async fn novel_repo_preview(state: St<'_>, url: String) -> Result<NovelRepoPreview, AppError> {
+    let url = url.trim().to_string();
+    let (name, catalog) = state.manager.preview_repository(&url).await?;
+    let plugins = catalog.available.iter().map(novel_plugin).collect();
+    Ok(NovelRepoPreview { url, name, plugins })
+}
+
 /// Everything the repositories offer merged with what is installed. `reload` asks the repositories again.
 #[tauri::command]
 #[specta::specta]
@@ -435,23 +469,7 @@ pub async fn novel_catalog(state: St<'_>, reload: bool) -> Result<NovelCatalog, 
         )
         .await
     };
-    let mut plugins: Vec<NovelPlugin> = catalog
-        .available
-        .iter()
-        .map(|a| NovelPlugin {
-            source_id: a.entry.source_id().to_string(),
-            plugin_id: a.entry.id.clone(),
-            name: a.entry.name.clone(),
-            site: a.entry.site.clone(),
-            lang: a.entry.lang.clone(),
-            version: a.entry.version.clone(),
-            icon_url: NovelsState::icon_url(a.entry.icon_url.as_deref()),
-            repository: a.entry.repository.clone(),
-            installed: a.installed.is_some(),
-            installed_version: a.installed.as_ref().map(|i| i.version.clone()),
-            has_update: a.has_update(),
-        })
-        .collect();
+    let mut plugins: Vec<NovelPlugin> = catalog.available.iter().map(novel_plugin).collect();
     plugins.sort_by(|a, b| {
         a.lang
             .cmp(&b.lang)
@@ -522,12 +540,29 @@ pub async fn novel_plugin_uninstall<R: Runtime>(
 #[tauri::command]
 #[specta::specta]
 pub async fn novel_sources(state: St<'_>) -> Result<NovelSources, AppError> {
+    let hosted = state
+        .hosted
+        .get()
+        .map(|m| crate::manga::mihon::novel_sources(m))
+        .unwrap_or_default();
     Ok(NovelSources {
         installed: state
             .manager
             .installed()
             .iter()
             .map(|p| source_dto(&state, p))
+            .chain(hosted.into_iter().map(|h| NovelSource {
+                source_id: h.id.clone(),
+                plugin_id: h.pkg_name.clone(),
+                name: h.name.clone(),
+                site: h.base_url.clone().unwrap_or_default(),
+                lang: h.lang.clone(),
+                version: String::new(),
+                icon_url: crate::manga::protocol::icon_url(h.icon_url.as_deref()),
+                has_pages: false,
+                has_filters: false,
+                has_settings: false,
+            }))
             .collect(),
         broken: state
             .manager
@@ -547,6 +582,9 @@ pub async fn novel_sources(state: St<'_>) -> Result<NovelSources, AppError> {
 #[specta::specta]
 pub async fn novel_source_filters(state: St<'_>, source_id: String) -> Result<String, AppError> {
     let id = sid(&source_id)?;
+    if state.host_of(id).is_some() {
+        return Ok("{}".into());
+    }
     let plugin = state
         .manager
         .get(id)
@@ -747,6 +785,21 @@ pub(super) fn cards(state: &NovelsState, source: i64, items: &[yorin_novel::Nove
         .collect()
 }
 
+/// The cards of a hosted novel source's listing.
+fn hosted_cards(state: &NovelsState, source: i64, list: Vec<yorin_server_host::mihon::HostManga>) -> Vec<NovelCard> {
+    let items: Vec<yorin_novel::NovelItem> = list
+        .into_iter()
+        .filter_map(|m| {
+            Some(yorin_novel::NovelItem {
+                path: m.url?,
+                name: m.title.unwrap_or_default(),
+                cover: m.thumbnail_url,
+            })
+        })
+        .collect();
+    cards(state, source, &items)
+}
+
 pub(super) fn plugin_of(state: &NovelsState, source: i64) -> Result<Arc<yorin_novel::manager::Installed>, AppError> {
     state
         .manager
@@ -771,6 +824,10 @@ pub async fn novel_browse(
         .map(|f| serde_json::from_str::<serde_json::Value>(&f))
         .transpose()
         .map_err(|e| AppError::Source(format!("The filters are not valid JSON: {e}")))?;
+    if let Some(host) = state.host_of(source) {
+        let list = crate::manga::mihon::novel_browse(host, source, latest, None, page.max(1)).await?;
+        return Ok(hosted_cards(&state, source, list));
+    }
     let items = plugin_of(&state, source)?
         .engine
         .popular_novels(page.max(1), latest, filters)
@@ -788,6 +845,10 @@ pub async fn novel_search(
     page: u32,
 ) -> Result<Vec<NovelCard>, AppError> {
     let source = sid(&source_id)?;
+    if let Some(host) = state.host_of(source) {
+        let list = crate::manga::mihon::novel_browse(host, source, false, Some(&query), page.max(1)).await?;
+        return Ok(hosted_cards(&state, source, list));
+    }
     let items = plugin_of(&state, source)?
         .engine
         .search_novels(&query, page.max(1))
@@ -829,9 +890,10 @@ pub async fn novel_get(state: St<'_>, id: u32) -> Result<Novel, AppError> {
 pub async fn novel_refresh<R: Runtime>(app: AppHandle<R>, state: St<'_>, id: u32) -> Result<NovelRefresh, AppError> {
     let id = id as i64;
     let source = db::novel(&state.conn(), id)?.map(|n| n.source_id).unwrap_or_default();
-    let result = service::refresh(&state.db, &state.manager, id, now_ms())
-        .await
-        .map_err(|e| state.error(source, e))?;
+    let result = state.refresh(id, now_ms()).await.map_err(|e| match e {
+        super::RefreshError::Plugin(e) => state.error(source, e),
+        super::RefreshError::App(e) => e,
+    })?;
     changed(&app);
     Ok(NovelRefresh {
         novel: get_novel(&state, id)?,
@@ -942,9 +1004,13 @@ pub async fn novel_chapter_open(state: St<'_>, chapter_id: u32) -> Result<NovelC
             chapter: chapter_dto(&chapter),
         });
     }
-    let mut text = service::chapter_text(&state.db, &state.manager, &state.downloads_dir(), chapter_id)
-        .await
-        .map_err(|e| state.error(novel.source_id, e))?;
+    let mut text = if state.host_of(novel.source_id).is_some() {
+        state.hosted_text(novel.source_id, &chapter.url, &chapter.name).await?
+    } else {
+        service::chapter_text(&state.db, &state.manager, &state.downloads_dir(), chapter_id)
+            .await
+            .map_err(|e| state.error(novel.source_id, e))?
+    };
     let source = novel.source_id;
     let css = std::mem::take(&mut text.css);
     let (html, base_url, from_download) = match &text.source {

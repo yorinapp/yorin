@@ -206,9 +206,9 @@ struct SourceCheckbox: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
+            Circle()
                 .fill(on ? palette.primary : Color.clear)
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
+            Circle()
                 .strokeBorder(on ? palette.primary : Color.secondary.opacity(0.5), lineWidth: 2)
             if on {
                 Image(systemName: "checkmark")

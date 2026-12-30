@@ -61,6 +61,8 @@ struct MediaSourceView: View {
     @State private var loading = true
     @State private var error: String?
     @State private var challenge: WebPage?
+    @State private var siteURL: URL?
+    @State private var webPage: WebPage?
     @State private var query = ""
     @State private var search = MediaPager()
     @State private var searching = false
@@ -78,7 +80,13 @@ struct MediaSourceView: View {
         .themedBackground()
         .onAppear { BrowseLastUsed.recordMedia(sourceID) }
         .navigationTitle(app.media.sourceName(id: sourceID))
-        .searchable(text: $query, prompt: "Search \(app.media.sourceName(id: sourceID))")
+        .sourceLanguageTitle(sourceID, kind: .media)
+        .searchable(
+            text: $query,
+            // A search-only source shows its field without a pull.
+            placement: .navigationBarDrawer(displayMode: searchOnly ? .always : .automatic),
+            prompt: "Search \(app.media.sourceName(id: sourceID))"
+        )
         .onSubmit(of: .search) { runSearch() }
         .task(id: query) {
             // Debounced search as you type; an empty field goes back to the home rows.
@@ -95,6 +103,11 @@ struct MediaSourceView: View {
             runSearch()
         }
         .toolbar {
+            if let siteURL {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Open in WebView", systemImage: "globe") { webPage = WebPage(url: siteURL) }
+                }
+            }
             if app.media.source(id: sourceID)?.hasSettings == true {
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink(value: Route.mediaSourceSettings(id: sourceID)) {
@@ -108,9 +121,41 @@ struct MediaSourceView: View {
         .refreshable { await loadHome() }
         .webViewSheet(page: $challenge) { await loadHome() }
         .webViewSheet(page: $search.challenge) { runSearch() }
+        .webViewSheet(page: $webPage) {
+            // Cookies and the User-Agent are handed over by now; retry what failed.
+            if error != nil || sections.isEmpty {
+                await loadHome()
+            }
+        }
     }
 
+    /// The source has no home rows: all it offers is search.
+    private var searchOnly: Bool {
+        !loading && error == nil && sections.isEmpty
+    }
+
+    /// The home rows, or what stands in for them. A stand-in is content of its own: over an empty lazy stack it is
+    /// not drawn.
+    @ViewBuilder
     private var home: some View {
+        if !sections.isEmpty {
+            rows
+        } else if loading {
+            ProgressView().padding(.top, 120)
+        } else if let error {
+            ContentUnavailableView("Couldn't load", systemImage: "wifi.exclamationmark", description: Text(error))
+                .padding(.top, 60)
+        } else {
+            ContentUnavailableView(
+                "Search to start",
+                systemImage: "magnifyingglass",
+                description: Text("This source has no home page. Search for a title.")
+            )
+            .padding(.top, 60)
+        }
+    }
+
+    private var rows: some View {
         LazyVStack(alignment: .leading, spacing: 22) {
             ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
                 VStack(alignment: .leading, spacing: 10) {
@@ -140,21 +185,6 @@ struct MediaSourceView: View {
             }
         }
         .padding(.vertical, 12)
-        .overlay {
-            if loading, sections.isEmpty {
-                ProgressView().padding(.top, 120)
-            } else if let error, sections.isEmpty {
-                ContentUnavailableView("Couldn't load", systemImage: "wifi.exclamationmark", description: Text(error))
-                    .padding(.top, 60)
-            } else if sections.isEmpty {
-                ContentUnavailableView(
-                    "Search to start",
-                    systemImage: "magnifyingglass",
-                    description: Text("This source has no home page. Search for a title.")
-                )
-                .padding(.top, 60)
-            }
-        }
     }
 
     private func target(_ item: MediaItem) -> MediaTarget {
@@ -172,6 +202,8 @@ struct MediaSourceView: View {
             loading = false
             return
         }
+        siteURL = URL(string: host.description.info.baseUrl)
+            .flatMap { $0.scheme?.hasPrefix("http") == true ? $0 : nil }
         loading = true
         defer { loading = false }
         do {

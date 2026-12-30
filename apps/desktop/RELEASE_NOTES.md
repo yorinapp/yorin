@@ -1,3 +1,15 @@
+More kinds of repository links, one row per source, and Suggestions on title pages.
+
+- **New · Adding repositories:** almost every repository link now works, including folder links, project pages and app install links, with one Add screen and a pick list.
+- **New · More formats:** Paperback, Mana, Suwatte, Seanime, IReader, Sora and Hayase repositories.
+- **New · Kotatsu, Shosetsu, IReader and Tsundoku extensions:** they run on the built-in Yorin Server (0.1.13 or newer).
+- **New · Seanime marketplaces:** keep one as a repository and add its manga, anime and torrent extensions; ones that can't run say why.
+- **New · Suggestions:** title pages show titles from the same source and recommendations from AniList, MangaUpdates and MyAnimeList.
+- **Improved · Sources:** one row per source with a language button. Your source languages sync with your phone.
+- **Improved · Blocked sources:** a site check window opens when a source needs it, and a busy or blocking site is explained instead of showing an empty list.
+- **Fixed · WebView:** Paperback and Mana sources open the right page, including for the Cloudflare check.
+- **Fixed · Mana:** sources that send encrypted answers load correctly.
+
 Steadier streaming, a calmer player, and fixes for subtitles, translation and episodes.
 
 - **Improved · Streaming:** a stream that hiccups is retried, then rebuilt, then switched to another, and one that keeps freezing moves on by itself.

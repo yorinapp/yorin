@@ -1,0 +1,1 @@
+{ "id": "example-plugin", "name": "Example Plugin", "version": "1.0.0", "manifestURI": "https://example.test/seanime/plugin.json", "language": "javascript", "type": "plugin", "payload": "function init() {}" }

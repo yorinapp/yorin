@@ -37,6 +37,8 @@ public final class HTTPClient: Sendable {
     public let site: URL?
     public let acceptLanguage: String
     private let challengeSolver: (any ChallengeSolver)?
+    /// The per-host check gate and rate-limit pause; nil in tests and previews.
+    let resilience: SourceResilienceCoordinator?
     /// The in-app browser's User-Agent per site, which replaces the default one for that site.
     let browserUserAgents: WebViewUserAgents?
     /// Sends requests from inside the in-app browser for sites where only it gets past the check.
@@ -62,8 +64,10 @@ public final class HTTPClient: Sendable {
         browserUserAgents: WebViewUserAgents? = nil,
         browserTransport: (any BrowserTransport)? = nil,
         browserRouting: BrowserRouting? = nil,
-        networkGuard: NetworkGuard? = nil
+        networkGuard: NetworkGuard? = nil,
+        resilience: SourceResilienceCoordinator? = nil
     ) {
+        self.resilience = resilience
         self.networkGuard = networkGuard
         self.browserTransport = browserTransport
         self.browserRouting = browserTransport == nil ? browserRouting : browserRouting ?? BrowserRouting()
@@ -105,6 +109,7 @@ public final class HTTPClient: Sendable {
         try await networkGuard?.check(url)
         try await rateLimiter.acquire(for: url)
         try await rateLimit?.acquire(for: url)
+        try await resilience?.beforeRequest(url: url, kind: SourceRequestKind.current)
 
         var request = request
         if !cookies.isEmpty, let host = url.host {
@@ -125,13 +130,22 @@ public final class HTTPClient: Sendable {
         }
 
         var (data, http) = try await perform(prepared)
-        if triedBrowser, !CloudflareChallenge.isChallenge(http, body: data) {
+        var outcome = ResponseOutcome.ok
+        if let resilience {
+            outcome = try await resilience.inspect(url: url, response: http, body: data)
+            if case .rateLimited = outcome {
+                // A download waited out the host's pause: once more.
+                (data, http) = try await perform(prepared)
+                outcome = try await resilience.inspect(url: url, response: http, body: data, attempt: 2)
+            }
+        }
+        if triedBrowser, !CloudflareChallenge.isChallenge(http, body: data), outcome != .challenge {
             // The browser could not make the request but a direct one gets through again.
             browserRouting?.unroute(host)
         }
 
         // A hard block page (Cloudflare's "Sorry, you have been blocked") is the answer: no check can pass it.
-        if CloudflareChallenge.isChallenge(http, body: data) {
+        if CloudflareChallenge.isChallenge(http, body: data) || outcome == .challenge {
             if challengeSolver == nil {
                 // Keep the clearance the user earned in the WebView (a stray challenged request
                 // must not delete it) and note what was sent, for the error.
@@ -148,10 +162,42 @@ public final class HTTPClient: Sendable {
                 browserRouting?.route(host)
                 return try finish(response, url: url, ensureSuccess: ensureSuccess)
             }
-            (data, http) = try await solveChallenge(for: request, cookies: cookies)
+            if let resilience, await resilience.canResolve {
+                (data, http) = try await resolveWithGate(
+                    resilience,
+                    prepared: prepared,
+                    request: request,
+                    cookies: cookies
+                )
+            } else {
+                (data, http) = try await solveChallenge(for: request, cookies: cookies)
+            }
         }
 
         return try finish((data, http), url: url, ensureSuccess: ensureSuccess)
+    }
+
+    /// The gate's way past a check: a hidden WebView for ten seconds, then the visible sheet, then once more. One
+    /// check per host at a time; a dismissed one leaves the host alone for five minutes.
+    private func resolveWithGate(
+        _ resilience: SourceResilienceCoordinator,
+        prepared: URLRequest,
+        request: URLRequest,
+        cookies: [(String, String)]
+    ) async throws -> (Data, HTTPURLResponse) {
+        guard let url = prepared.url else { throw HTTPError.invalidURL("") }
+        let userAgent = prepared.value(forHTTPHeaderField: "User-Agent") ?? defaultHeaders["User-Agent"] ?? ""
+        let before = (cookieStorage.cookies(for: url) ?? [])
+            .first { $0.name == CloudflareChallenge.clearanceCookie }?.value
+        try await resilience.resolve(url: url, userAgent: userAgent, before: before, retried: false)
+        let exchange = try await perform(prepare(request, overriding: cookies))
+        let outcome = SourceResilience.classify(exchange.1, body: exchange.0)
+        if outcome == .challenge || CloudflareChallenge.isChallenge(exchange.1, body: exchange.0) {
+            // It was retried with the clearance and met the check again: the host cools down.
+            try await resilience.resolve(url: url, userAgent: userAgent, before: before, retried: true)
+            throw HTTPError.challengeDismissed(url: url)
+        }
+        return exchange
     }
 
     /// What the challenged request carried (before the challenge's own cookies were stored).
@@ -453,6 +499,20 @@ public enum HTTPError: Error, Equatable, Sendable, LocalizedError {
     case notHTTP
     /// A bot check the app could not get past automatically.
     case challenge(url: URL)
+    /// The user dismissed the site check (or it did not pass); the host is left alone for five minutes.
+    case challengeDismissed(url: URL)
+    /// The site's network block (a refusal page, not a check): no check can pass it.
+    case blocked(url: URL)
+    /// The host asked the app to slow down (429, or 503 with `Retry-After`).
+    case rateLimited(seconds: Int)
+
+    /// The page to open in the WebView when the error is a check the user can pass.
+    public var challengeURL: URL? {
+        switch self {
+        case let .challenge(url), let .challengeDismissed(url): url
+        default: nil
+        }
+    }
 
     public var errorDescription: String? {
         switch self {
@@ -462,6 +522,10 @@ public enum HTTPError: Error, Equatable, Sendable, LocalizedError {
         case let .challenge(url):
             "\(url.host ?? "The site") is showing a Cloudflare check. Open it in WebView to pass it."
                 + ChallengeNotes.shared.note(for: url.host ?? "")
+        case let .challengeDismissed(url):
+            "\(url.host ?? "The site") wants a site check. Open it in WebView to continue."
+        case .blocked: "This site blocks the app on your network. Try DNS over HTTPS or another network."
+        case let .rateLimited(seconds): "Too many requests. Try again in \(seconds) s."
         }
     }
 }

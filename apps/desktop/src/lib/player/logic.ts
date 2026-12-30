@@ -443,3 +443,47 @@ export function stallPolicy(
   if (stallsHandled === 1) return { action: 'rebuild', seekToMs: positionMs };
   return { action: 'failover', seekToMs: null };
 }
+
+// Continue's source (contracts/fixtures/playback/resume-source.json): the same rule on every app.
+
+/** Metadata providers give titles, art and episode lists, never streams. */
+const METADATA_PROVIDERS = new Set([
+  'anilist',
+  'myanimelist',
+  'mal',
+  'tmdb',
+  'themoviedb',
+  'trakt',
+  'simkl',
+  'kitsu',
+  'cinemeta',
+]);
+
+/** A source name whose provider (the part before the first " · ") is a metadata provider, never a stream source. */
+export function isMetadataOnly(name: string | null | undefined): boolean {
+  const provider = (name ?? '')
+    .split(' · ')[0]!
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+  return METADATA_PROVIDERS.has(provider);
+}
+
+export type ResumeDecision =
+  { action: 'playFrom'; source: string } | { action: 'ask' } | { action: 'playBest' };
+
+/**
+ * The source a Continue plays from: the first of `played` (stream memory or history) and `picked` (the add-on picked in
+ * Where to watch) that is not blank and not metadata-only. With none: a metadata-only `origin` asks (the source
+ * picker, never an error); any other origin plays its own source.
+ */
+export function resumeSource(input: {
+  origin: string | null | undefined;
+  played?: string | null;
+  picked?: string | null;
+}): ResumeDecision {
+  for (const s of [input.played, input.picked]) {
+    if (s && s.trim() !== '' && !isMetadataOnly(s)) return { action: 'playFrom', source: s };
+  }
+  return isMetadataOnly(input.origin) ? { action: 'ask' } : { action: 'playBest' };
+}

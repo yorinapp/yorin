@@ -1,0 +1,10 @@
+#include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"
+#include "Generated.xcconfig"
+// The simulator build is arm64 only: YorinTorrent.xcframework has no x86_64 slice, and yorin_torrent, yorin_llama and
+// Pods-Runner exclude x86_64. Generated.xcconfig (written by Flutter, after the Pods one) puts x86_64 back, and then
+// Xcode drops those targets from Runner's implicit dependencies: `flutter build ios --simulator` fails with
+// "Framework 'yorin_llama' not found".
+EXCLUDED_ARCHS[sdk=iphonesimulator*] = i386 x86_64
+#include "YorinRuntime.xcconfig"
+#include "YorinDiscord.xcconfig"
+#include "YorinIdentity.xcconfig"

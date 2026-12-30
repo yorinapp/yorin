@@ -3,6 +3,11 @@ import { palettes } from '$lib/ds/tokens/palettes.ts';
 import type { ModeId } from '$lib/ds/tokens/tokens.ts';
 import { readerDefaults, sanitizeReaderPrefs, type ReaderPrefs } from '$lib/reader/prefs.ts';
 import { isUpdatesGrouping, type UpdatesGrouping } from '$lib/manga/updateGrouping.ts';
+import {
+  sanitizeSuggestionsPrefs,
+  suggestionsDefaults,
+  type SuggestionsPrefs,
+} from '$lib/suggestions/prefs.ts';
 import { libraryDefaults, sanitizeLibraryPrefs, type LibraryPrefs } from '$lib/manga/library.ts';
 import { personalDefaults, sanitizePersonal, type PersonalData } from '$lib/manga/personal.ts';
 import { habitDefaults, sanitizeHabits, type HabitPrefs } from '$lib/stats/prefs.ts';
@@ -64,6 +69,10 @@ export type Settings = {
    * (iOS "English titles in More like this", `details.moreLikeThisEnglishTitles`). Off by default, as on iOS.
    */
   englishTitles: boolean;
+  /** Source languages › Show every language: the language filter is off. Synced with the phones by their own key. */
+  showEveryLanguage: boolean;
+  /** Source languages, in your order; empty until chosen. Synced with the phones as `source_languages`. */
+  sourceLanguages: string[];
   enabledModes: Record<ModeId, boolean>;
   mode: ModeId;
   language: 'system' | 'en';
@@ -118,6 +127,8 @@ export type Settings = {
   personal: PersonalData;
   /** Reading habits: daily goal, plan, lock and days met (`$lib/stats/prefs.ts`); synced under the phones' keys. */
   habits: HabitPrefs;
+  /** Settings › Library › Suggestions: the section, its two rows and whether it is folded (device-only). */
+  suggestions: SuggestionsPrefs;
 };
 
 export const defaults: Settings = {
@@ -142,6 +153,8 @@ export const defaults: Settings = {
   sectionCounts: 'auto',
   translucency: true,
   englishTitles: false,
+  showEveryLanguage: false,
+  sourceLanguages: [],
   enabledModes: { manga: true, anime: true, movies: true, novels: false },
   mode: 'manga',
   language: 'system',
@@ -170,6 +183,7 @@ export const defaults: Settings = {
   collapseGroupedUpdates: true,
   personal: personalDefaults,
   habits: habitDefaults,
+  suggestions: suggestionsDefaults,
 };
 
 const oneOf =
@@ -204,6 +218,8 @@ const validators: { [K in keyof Settings]: (v: unknown) => boolean } = {
   sectionCounts: oneOf('auto', 'always', 'never'),
   translucency: isBool,
   englishTitles: isBool,
+  showEveryLanguage: isBool,
+  sourceLanguages: (v) => Array.isArray(v) && v.every((x) => typeof x === 'string'),
   enabledModes: (v) =>
     typeof v === 'object' &&
     v !== null &&
@@ -242,6 +258,7 @@ const validators: { [K in keyof Settings]: (v: unknown) => boolean } = {
   collapseGroupedUpdates: isBool,
   personal: (v) => typeof v === 'object' && v !== null,
   habits: (v) => typeof v === 'object' && v !== null,
+  suggestions: (v) => typeof v === 'object' && v !== null,
 };
 
 /** Keeps each stored value that validates and falls back to the default for the rest. */
@@ -258,6 +275,7 @@ export function sanitize(raw: unknown): Settings {
   if (!('motion' in input) && input.reduceMotion === 'on') out.motion = false;
   out.reader = sanitizeReaderPrefs(input.reader);
   out.library = sanitizeLibraryPrefs(input.library);
+  out.suggestions = sanitizeSuggestionsPrefs(input.suggestions);
   out.player = sanitizePlayerPrefs(input.player);
   out.layout = sanitizeLayout(input.layout);
   out.titlePages = sanitizeTitlePages(input.titlePages);

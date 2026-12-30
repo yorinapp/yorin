@@ -3,7 +3,10 @@ package mihon.feature.novels.runtime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import mihon.feature.hosts.HostedNovelSources
 import mihon.feature.media.runtime.MediaRepoFetcher
+import mihon.feature.novels.ireader.IReaderEntry
+import mihon.feature.novels.tsundoku.TsundokuNovelSources
 import shiori.domain.novel.repository.NovelSourceRepoRepository
 import java.io.Closeable
 
@@ -18,6 +21,19 @@ class NovelSourceManager(
     private val scripts: () -> NovelScripts,
     storage: (pluginId: String) -> NovelPluginStorage,
     private val environment: NovelHostEnvironment,
+    /** Tsundoku sources of the loaded Mihon extensions; they are listed and read like plugins. */
+    private val tsundoku: TsundokuNovelSources = TsundokuNovelSources(),
+    /** Shosetsu and IReader sources, installed from their own repositories; listed and read like plugins. */
+    private val hosted: HostedNovelSources = HostedNovelSources(),
+    /** The pinned `ireader-shim.js`; an IReader source cannot load without it. */
+    private val ireaderShim: () -> String = {
+        throw NovelRuntimeException.Load("IReader sources are not supported here")
+    },
+    /**
+     * Takes a saved repository whose index turned out to be an IReader index (restored from an older backup's field 6);
+     * it is then removed from these repositories (`contracts/fixtures/backup/repo_layout_cases.json`, `novelIndex`).
+     */
+    private val onIReaderIndex: (String) -> Unit = {},
 ) : Closeable {
 
     private val storages = HashMap<String, NovelPluginStorage>()
@@ -59,7 +75,13 @@ class NovelSourceManager(
         val failures = LinkedHashMap<String, Exception>()
         repos.getAll().forEach { repo ->
             try {
-                indexes += fetchIndex(repo.url)
+                val body = fetcher.fetch(repo.url).toString(Charsets.UTF_8)
+                if (isIReaderIndex(repo.url, body)) {
+                    onIReaderIndex(repo.url)
+                    repos.remove(repo.url)
+                    return@forEach
+                }
+                indexes += NovelRepoParser.parse(repo.url, body)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -69,7 +91,9 @@ class NovelSourceManager(
         return indexes to failures
     }
 
-    fun installed(): NovelPluginStore.Scan = store.scan()
+    fun installed(): NovelPluginStore.Scan = store.scan().let { scan ->
+        NovelPluginStore.Scan(scan.valid + tsundoku.records() + hosted.records(), scan.corrupt)
+    }
 
     /** The hosts the running plugin of [sourceId] has requested; empty when it is not loaded. */
     fun requestedHosts(sourceId: Long): Set<String> = loaded[sourceId]?.requestedHosts().orEmpty()
@@ -93,7 +117,58 @@ class NovelSourceManager(
         record
     }
 
+    /**
+     * Adds an IReader JS source: [entry] is the shim's index entry (JSON), [runtime] the list's `runtime.js` (when it has
+     * one) and [script] the source's bundle; nothing is kept unless it loads. It is read like an LNReader plugin.
+     */
+    suspend fun installIReader(
+        entry: NovelRepoEntry,
+        ireaderEntry: String,
+        runtime: String?,
+        script: ByteArray,
+    ): InstalledNovelPlugin = mutex.withLock {
+        val load = IReaderLoad(ireaderShim(), ireaderEntry, runtime)
+        NovelPlugin.load(
+            scripts(),
+            script.toString(Charsets.UTF_8),
+            entry.pluginId,
+            storageFor(entry.pluginId),
+            environment,
+            load,
+        ).close()
+        val record = store.install(entry, script)
+        store.writeExtra(record, IREADER_ENTRY, ireaderEntry)
+        if (runtime != null) store.writeExtra(record, IREADER_RUNTIME, runtime)
+        loaded.remove(record.sourceId)?.close()
+        record
+    }
+
+    /** Installed IReader sources whose index lists a newer version; an index that cannot be read is skipped. */
+    suspend fun ireaderUpdates(): List<Pair<InstalledNovelPlugin, IReaderEntry>> {
+        val mine = store.installed().filter { store.extra(it, IREADER_ENTRY) != null }
+        val entries = mine.map { it.repository }.distinct().flatMap { index ->
+            try {
+                IReaderEntry.parse(index, fetcher.fetch(index).toString(Charsets.UTF_8))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+        return IReaderEntry.updates(mine, entries, { it.pluginId }, { it.version })
+    }
+
+    /** Replaces an installed IReader source with [entry]'s newer version; same id, so its settings stay. */
+    suspend fun updateIReader(entry: IReaderEntry): InstalledNovelPlugin {
+        val code = fetcher.fetch(entry.jsUrl ?: error("${entry.name} has no code"))
+        val runtime = entry.runtimeUrl?.let { fetcher.fetch(it).toString(Charsets.UTF_8) }
+        return installIReader(entry.novelEntry(), entry.raw.toString(), runtime, code)
+    }
+
     suspend fun uninstall(plugin: InstalledNovelPlugin) = mutex.withLock {
+        if (plugin.ownSourceId != null) {
+            throw NovelRuntimeException.Repository("Remove this source with its extension, in Browse > Extensions")
+        }
         loaded.remove(plugin.sourceId)?.close()
         store.remove(plugin)
         storageFor(plugin.pluginId).clear()
@@ -105,14 +180,33 @@ class NovelSourceManager(
     /** The running plugin for a source id; throws [NovelRuntimeException.NotInstalled], `Integrity` or `Load`. */
     suspend fun plugin(sourceId: Long): NovelPlugin = mutex.withLock {
         loaded[sourceId]?.let { return it }
+        tsundoku.plugin(sourceId)?.let { return it }
+        hosted.plugin(sourceId)?.let { return it }
         val scan = store.scan()
         val record = scan.valid.firstOrNull { it.sourceId == sourceId }
             ?: scan.corrupt.firstOrNull {
                 it.sourceId == sourceId
             }?.let { throw NovelRuntimeException.Integrity(it.pluginId) }
             ?: throw NovelRuntimeException.NotInstalled(sourceId)
-        NovelPlugin.load(scripts(), store.script(record), record.pluginId, storageFor(record.pluginId), environment)
-            .also { loaded[sourceId] = it }
+        val ireaderEntry = store.extra(record, IREADER_ENTRY)
+        val ireader = ireaderEntry?.let { IReaderLoad(ireaderShim(), it, store.extra(record, IREADER_RUNTIME)) }
+        NovelPlugin.load(
+            scripts(),
+            store.script(record),
+            record.pluginId,
+            storageFor(record.pluginId),
+            environment,
+            ireader,
+        ).also { loaded[sourceId] = it }
+    }
+
+    companion object {
+        /** The `ireader` body rule of `contracts/fixtures/sources/format-links.json`. */
+        fun isIReaderIndex(url: String, body: String): Boolean =
+            mihon.feature.sources.SourceLinks.detectFormat(url, body).format == "ireader"
+
+        private const val IREADER_ENTRY = "ireader.json"
+        private const val IREADER_RUNTIME = "ireader-runtime.js"
     }
 
     override fun close() {

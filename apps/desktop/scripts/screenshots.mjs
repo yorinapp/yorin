@@ -31,6 +31,9 @@ const current = { seenRelease: '2026-12-desktop-0.1.21' };
 /** The newest release already seen (library extras screens). */
 const fresh = { seenRelease: '2026-12-desktop-0.1.21' };
 
+/** The newest release already seen (the Suggestions screens). */
+const latest = '2026-12-desktop-0.1.27';
+
 /** Setup sync (docs/setup-sync.md): the browser mock's account, signed in and let in from the waitlist. */
 async function signedIn(p) {
   await p.getByRole('switch', { name: 'Yorin account (beta)' }).click();
@@ -156,6 +159,59 @@ const screens = [
   ['top-lists', '/library/lists', { mode: 'manga', personal, ...fresh }],
   ['top-list', '/library/lists/l1', { mode: 'manga', personal, ...fresh }],
   ['manga-extras', '/manga/1', { mode: 'manga', personal, ...fresh }],
+  // Suggestions (docs/suggestions.md): the section on a title page, the menu on a recommendation, See all, states.
+  ...[
+    ['suggestions-title', '', {}],
+    ['suggestions-loading', '?sugg=loading', {}],
+    ['suggestions-empty', '?sugg=empty', {}],
+    ['suggestions-partial', '?sugg=partial', {}],
+    ['suggestions-error', '?sugg=error', {}],
+    ['suggestions-collapsed', '', { suggestions: { collapsed: true } }],
+  ].map(([name, query, extra]) => [
+    name,
+    `/manga/1${query}`,
+    { mode: 'manga', seenRelease: latest, ...extra },
+    async (p) => {
+      await p.locator('section[aria-label="Suggestions"]').scrollIntoViewIfNeeded();
+      await p.waitForTimeout(1600);
+      await p.locator('section[aria-label="Suggestions"]').scrollIntoViewIfNeeded();
+    },
+  ]),
+  [
+    'suggestions-menu',
+    '/manga/1',
+    { mode: 'manga', seenRelease: latest },
+    async (p) => {
+      await p.locator('section[aria-label="Suggestions"]').scrollIntoViewIfNeeded();
+      await p.waitForTimeout(1600);
+      await p.locator('section[aria-label="Suggestions"] button[title*="AL"]').first().click();
+      await p.waitForTimeout(400);
+    },
+  ],
+  [
+    'suggestions-all',
+    '/suggestions?row=recommended&kind=manga&manga=1&title=Lanternfall%20Station&source=4871203394512287041%7CExample%20Source',
+    { mode: 'manga', seenRelease: latest },
+    async (p) => {
+      await p.waitForTimeout(1500);
+    },
+  ],
+  [
+    'suggestions-all-source',
+    '/suggestions?row=source&kind=manga&manga=1&title=Lanternfall%20Station&source=4871203394512287041%7CExample%20Source',
+    { mode: 'manga', seenRelease: latest },
+    async (p) => {
+      await p.waitForTimeout(1500);
+    },
+  ],
+  [
+    'suggestions-settings',
+    '/settings/library',
+    { mode: 'manga', seenRelease: latest },
+    async (p) => {
+      await p.getByText('From the source').first().scrollIntoViewIfNeeded();
+    },
+  ],
   ['manga-page', '/title/manga/witch-hat', { mode: 'manga' }],
   ['anime-page', '/title/anime/1', { mode: 'anime', ...current }],
   ['movie-page', '/title/movie/5', { mode: 'movies' }],
@@ -275,45 +331,67 @@ const screens = [
       await p.waitForTimeout(600);
     },
   ],
-  ['sources-manga', '/sources?kind=manga', { mode: 'manga', ...current }],
-  ['sources-movies', '/sources?kind=movies', { mode: 'movies' }],
+  ['sources-manga', '/sources?kind=manga', { mode: 'manga', seenRelease: latest }],
+  ['sources-movies', '/sources?kind=movies', { mode: 'movies', seenRelease: latest }],
   ['sources-all', '/sources?kind=all', { ...novels, mode: 'manga' }],
   [
     'sources-pinned',
     '/sources?kind=manga',
-    { mode: 'manga', ...current },
+    { mode: 'manga', seenRelease: latest },
     async (p) => {
       await p.getByRole('button', { name: 'Options for Atlas Scans' }).click();
       await p.getByRole('menuitem', { name: 'Pin' }).click();
       await p.waitForTimeout(400);
     },
   ],
-  ['sources-health', '/sources/health', { mode: 'manga', ...current }],
-  ['sources-movies-tv', '/sources?kind=movies', { mode: 'movies', seenRelease: novels.seenRelease }],
-  ['sources-anime', '/sources?kind=anime', { mode: 'anime', seenRelease: novels.seenRelease }],
+  ['sources-health', '/sources/health', { mode: 'manga', seenRelease: latest }],
+  ['sources-movies-tv', '/sources?kind=movies', { mode: 'movies', seenRelease: latest }],
+  ['sources-anime', '/sources?kind=anime', { mode: 'anime', seenRelease: latest }],
   [
     'sources-add-link',
     '/sources?kind=all&add=https%3A%2F%2Fbig-repo.example%2Findex.json',
-    { mode: 'manga', seenRelease: novels.seenRelease },
+    { mode: 'manga', seenRelease: latest },
   ],
   [
     'sources-add-pick',
     '/sources?kind=all&add=https%3A%2F%2Fbig-repo.example%2Findex.json',
-    { mode: 'manga', seenRelease: novels.seenRelease },
+    { mode: 'manga', seenRelease: latest },
     async (p) => {
-      await p.getByRole('button', { name: 'Add repo' }).click();
-      await p.waitForTimeout(2500);
+      // The pick list before adding.
+      await p.getByRole('button', { name: /^Add repo/ }).waitFor();
+      for (const i of [0, 1, 2]) await p.getByRole('checkbox').nth(i).click();
     },
   ],
   [
     'sources-bigrepo',
     '/sources?kind=all&add=https%3A%2F%2Fbig-repo.example%2Findex.json',
-    { mode: 'manga', seenRelease: novels.seenRelease },
+    { mode: 'manga', seenRelease: latest },
     async (p) => {
-      await p.getByRole('button', { name: 'Add repo' }).click();
+      await p.getByRole('button', { name: /^Add repo/ }).click();
       await p.waitForTimeout(2500);
-      await p.getByRole('button', { name: /more in these languages/ }).click();
+      await p.getByRole('button', { name: /more on the repo/ }).click();
       await p.waitForTimeout(800);
+    },
+  ],
+  [
+    'sources-browse',
+    '/discover',
+    { mode: 'manga', seenRelease: latest, showEveryLanguage: true },
+    async (p) => {
+      await p.getByRole('region', { name: 'Sources' }).scrollIntoViewIfNeeded();
+      await p.waitForTimeout(400);
+    },
+  ],
+  [
+    'sources-languages',
+    '/sources?kind=manga',
+    { mode: 'manga', seenRelease: latest, showEveryLanguage: true },
+    async (p) => {
+      await p
+        .getByRole('button', { name: /^Language of / })
+        .first()
+        .click();
+      await p.waitForTimeout(300);
     },
   ],
   ['library-anime', '/library', { mode: 'anime' }],

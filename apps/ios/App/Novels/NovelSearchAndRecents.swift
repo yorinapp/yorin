@@ -49,7 +49,7 @@ final class NovelSearchModel {
         return order.compactMap { id in sections.first { $0.id == id } }
     }
 
-    func search(_ text: String, app: AppModel) async {
+    func search(_ text: String, app: AppModel, shows: (String) -> Bool) async {
         generation += 1
         let mine = generation
         let term = text.trimmingCharacters(in: .whitespaces)
@@ -74,7 +74,7 @@ final class NovelSearchModel {
         }
         let all = await (try? app.database.novelLibrary()) ?? []
         library = all.filter { $0.novel.title.localizedCaseInsensitiveContains(term) }
-        let sources = app.novels.installed
+        let sources = app.novels.installed.filter { shows($0.lang) }
         sections = sources.map { Section(id: $0.id, name: $0.name, state: .loading) }
         let tasks = sources.map { source in
             Task { @MainActor in await run(source, term: term, generation: mine, app: app) }
@@ -115,6 +115,7 @@ struct NovelSearchView: View {
     /// The scope capsules and shared query when opened from the Search tab.
     var scopes: SearchScopeState?
 
+    @Environment(AppPreferences.self) private var preferences
     @Environment(AppModel.self) private var app
     @Environment(\.navigate) private var navigate
     @State private var query = ""
@@ -193,7 +194,7 @@ struct NovelSearchView: View {
         .task(id: query) {
             try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled else { return }
-            await model.search(query, app: app)
+            await model.search(query, app: app, shows: preferences.showsLanguage)
         }
     }
 }
@@ -353,7 +354,9 @@ struct NovelRecentsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if showRecentlyAdded { RecentlyAddedRow(entries: recentlyAdded) { RecentlyAddedSeeAll.novels() } }
+            if showRecentlyAdded {
+                RecentlyAddedRow(entries: recentlyAdded) { RecentlyAddedSeeAll.novels() }
+            }
             Picker("Show", selection: $showUpdates) {
                 Text("History").tag(false)
                 Text("Updates").tag(true)

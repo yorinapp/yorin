@@ -6,10 +6,67 @@ use std::{sync::Arc, time::Duration};
 
 use url::Url;
 
-use crate::{map_reqwest, read_capped, NetError, Request, Response, DEFAULT_TIMEOUT, MAX_TIMEOUT};
+use crate::{map_reqwest, read_capped, NetError, Request, Response};
 
 pub struct UserNet {
     http: reqwest::Client,
+    /// Per-host rate-limit pause (resilience contract): the Mihon host and other servers answer 429 too.
+    pause: std::sync::Mutex<crate::resilience::RatePause>,
+    started: std::time::Instant,
+}
+
+impl UserNet {
+    fn host_of(req: &Request) -> String {
+        Url::parse(&req.url)
+            .ok()
+            .and_then(|u| u.host_str().map(str::to_ascii_lowercase))
+            .unwrap_or_default()
+    }
+
+    fn now(&self) -> f64 {
+        self.started.elapsed().as_secs_f64()
+    }
+
+    /// Fails fast while the host is paused after a 429.
+    fn check_pause(&self, host: &str) -> Result<(), NetError> {
+        let p = self.pause.lock().unwrap_or_else(|e| e.into_inner());
+        match p.remaining(host, self.now()) {
+            Some(seconds) => Err(NetError::RateLimited {
+                host: host.to_string(),
+                seconds,
+            }),
+            None => Ok(()),
+        }
+    }
+
+    /// A 429 pauses the host; a block page is its own error.
+    fn judge(
+        &self,
+        host: &str,
+        url: &str,
+        status: u16,
+        headers: &[(String, String)],
+        body: &[u8],
+    ) -> Result<(), NetError> {
+        use crate::resilience::{classify, Outcome};
+        let outcome = classify(status, headers, body, crate::unix_now());
+        match outcome {
+            Outcome::RateLimited { .. } => {
+                let t = self.now();
+                let mut p = self.pause.lock().unwrap_or_else(|e| e.into_inner());
+                p.response(host, crate::resilience::RequestKind::Browse, 1, &outcome, t);
+                Err(NetError::RateLimited {
+                    host: host.to_string(),
+                    seconds: p.remaining(host, t).unwrap_or(1),
+                })
+            }
+            Outcome::Blocked => Err(NetError::BlockedNetwork {
+                host: host.to_string(),
+                url: url.to_string(),
+            }),
+            _ => Ok(()),
+        }
+    }
 }
 
 /// `scheme://host:port` of a URL.
@@ -27,7 +84,11 @@ impl UserNet {
             .redirect(same_origin_redirects())
             .build()
             .map_err(|e| NetError::Network(e.to_string()))?;
-        Ok(Self { http })
+        Ok(Self {
+            http,
+            pause: std::sync::Mutex::new(Default::default()),
+            started: std::time::Instant::now(),
+        })
     }
 
     fn builder(&self, req: &Request) -> Result<reqwest::RequestBuilder, NetError> {
@@ -50,8 +111,10 @@ impl UserNet {
     /// Like [`UserNet::send`] but the body is read chunk by chunk, with no 20 MB cap (a book from the user's own
     /// server). Each chunk must arrive within [`crate::STREAM_IDLE_TIMEOUT`].
     pub async fn open(&self, req: Request) -> Result<crate::Streaming, NetError> {
+        let host = Self::host_of(&req);
+        self.check_pause(&host)?;
         let rb = self.builder(&req)?;
-        let resp = tokio::time::timeout(req.timeout.unwrap_or(DEFAULT_TIMEOUT).min(MAX_TIMEOUT), rb.send())
+        let resp = tokio::time::timeout(req.wait(), rb.send())
             .await
             .map_err(|_| NetError::Timeout)?
             .map_err(map_reqwest)?;
@@ -59,7 +122,10 @@ impl UserNet {
             .headers()
             .iter()
             .filter_map(|(k, v)| Some((k.as_str().to_ascii_lowercase(), v.to_str().ok()?.to_string())))
-            .collect();
+            .collect::<Vec<(String, String)>>();
+        if resp.status().as_u16() == 429 || resp.status().as_u16() == 503 {
+            self.judge(&host, resp.url().as_str(), resp.status().as_u16(), &headers, b"")?;
+        }
         Ok(crate::Streaming {
             status: resp.status().as_u16(),
             url: resp.url().to_string(),
@@ -71,9 +137,9 @@ impl UserNet {
 
     /// Sends `req` (http or https only), capped at 20 MB.
     pub async fn send(&self, req: Request) -> Result<Response, NetError> {
-        let rb = self
-            .builder(&req)?
-            .timeout(req.timeout.unwrap_or(DEFAULT_TIMEOUT).min(MAX_TIMEOUT));
+        let host = Self::host_of(&req);
+        self.check_pause(&host)?;
+        let rb = self.builder(&req)?.timeout(req.wait());
         let mut resp = rb.send().await.map_err(map_reqwest)?;
         let status = resp.status().as_u16();
         let final_url = resp.url().to_string();
@@ -81,8 +147,9 @@ impl UserNet {
             .headers()
             .iter()
             .filter_map(|(k, v)| Some((k.as_str().to_ascii_lowercase(), v.to_str().ok()?.to_string())))
-            .collect();
+            .collect::<Vec<(String, String)>>();
         let body = read_capped(&mut resp).await?;
+        self.judge(&host, &final_url, status, &headers, &body)?;
         Ok(Response {
             status,
             url: final_url,

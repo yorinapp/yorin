@@ -186,6 +186,8 @@ struct ModernSectionHeader<Icon: View, MenuItems: View>: View {
     let title: String
     var caption: String?
     var seeAll: (() -> Void)?
+    /// A source in several of your languages: its shelf gets the language button.
+    var group: SourceGroupRow?
     @ViewBuilder var icon: () -> Icon
     @ViewBuilder var menu: () -> MenuItems
 
@@ -206,6 +208,11 @@ struct ModernSectionHeader<Icon: View, MenuItems: View>: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
+            if let group, group.members.count > 1 {
+                SourceLanguageMenu(row: group, selected: group.open) { member in
+                    SourceLanguageMemory.shared.remember(group.id, lang: member.lang)
+                }
+            }
             if MenuItems.self != EmptyView.self {
                 Menu(content: menu) {
                     Image(systemName: "ellipsis")
@@ -240,8 +247,11 @@ extension ModernSectionHeader where Icon == EmptyView, MenuItems == EmptyView {
 }
 
 extension ModernSectionHeader where MenuItems == EmptyView {
-    init(title: String, caption: String? = nil, seeAll: (() -> Void)? = nil, @ViewBuilder icon: @escaping () -> Icon) {
-        self.init(title: title, caption: caption, seeAll: seeAll, icon: icon, menu: { EmptyView() })
+    init(
+        title: String, caption: String? = nil, seeAll: (() -> Void)? = nil, group: SourceGroupRow? = nil,
+        @ViewBuilder icon: @escaping () -> Icon
+    ) {
+        self.init(title: title, caption: caption, seeAll: seeAll, group: group, icon: icon, menu: { EmptyView() })
     }
 }
 

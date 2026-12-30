@@ -85,7 +85,9 @@ enum SourceErrorKind: Codable, Sendable, Hashable {
 
     private static func classify(http error: HTTPError) -> SourceErrorKind {
         switch error {
-        case .challenge: .cloudflare
+        case .challenge, .challengeDismissed: .cloudflare
+        case .rateLimited: .http(429)
+        case .blocked: .network
         case let .status(code, _): .http(code)
         case .invalidURL, .notHTTP: .other
         }

@@ -1,0 +1,12 @@
+WEBVTT
+
+NOTE a tiny sample written for tests
+
+00:01.000 --> 00:03.500
+Buenos días, ¿cómo estás?
+
+00:04.000 --> 00:06.000 line:90%
+<v Ana>Muy bien, gracias.</v>
+
+00:07.000 --> 00:09.500
+Vamos al <b>mercado</b> esta tarde.

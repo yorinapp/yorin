@@ -593,6 +593,7 @@ fn start_http(shared: &Rc<Shared>, id: u64, json: &str) {
         ensure_success: false,
         max_redirects: None,
         cookie_scope: None,
+        patient: false,
     };
     let transport = shared.env.transport.clone();
     shared.env.runtime.spawn(async move {
@@ -604,7 +605,7 @@ fn start_http(shared: &Rc<Shared>, id: u64, json: &str) {
             }
             Ok(Ok(response)) => Ok(response_json(&response)),
             // A bot check is a page like any other; nothing is solved here.
-            Ok(Err(NetError::Challenge { url, .. })) => Ok(json!({
+            Ok(Err(NetError::Challenge { url, .. } | NetError::ChallengeDismissed { url, .. })) => Ok(json!({
                 "status": 403,
                 "url": url,
                 "headers": [["content-type", "text/html"]],

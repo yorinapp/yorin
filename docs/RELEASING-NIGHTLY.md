@@ -3,6 +3,12 @@
 The plan is `docs/nightly.md`. Nightlies are built on the maintainer's Mac (and PC), never in GitHub Actions, and
 published to `yorinapp/yorin-nightly`. Run them only when asked in that session (YOR-2). Plain app only, no Friends.
 
+Nightly on Android phones and tablets and on iPhone is now the new Flutter app, updating in place from the native
+Nightly (same ids, key and asset names; build number `yyMMddNN`, gated in `build.sh` above the last native nightly,
+26122201). `just nightly` builds it by default; `YORIN_NIGHTLY_APP=native` keeps the native apps available.
+`build.sh` runs `tool/ios_identity.sh nightly`, `tool/ios-runtime-release.sh` (fails when the extension runtime isn't
+prepared) and `tool/check_ipa_identity.sh` for the Flutter iOS build. Desktop is unchanged.
+
 ## One-time setup (maintainer)
 
 ```sh

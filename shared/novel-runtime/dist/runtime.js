@@ -740,10 +740,23 @@
         return CHALLENGE_TITLES.indexOf(title) !== -1 || /\bcloudflare\b/i.test(title);
     }
 
+    // LNReader's `@libs/fetch` adds these to every request (the plugin's own value wins, in any letter case): some
+    // sites answer a request without them with a 403. The User-Agent stays the host's (it must match a passed
+    // browser check), and Accept-Encoding and Connection are the host's transport's.
+    var FETCH_DEFAULTS = { "accept": "*/*", "accept-language": "*", "sec-fetch-mode": "cors" };
+    function withFetchDefaults(init) {
+        var out = {};
+        if (init) for (var k in init) if (hasOwn(init, k)) out[k] = init[k];
+        var headers = new Headers(out.headers);
+        for (var name in FETCH_DEFAULTS) if (hasOwn(FETCH_DEFAULTS, name) && !headers.has(name)) headers.set(name, FETCH_DEFAULTS[name]);
+        out.headers = headers;
+        return out;
+    }
+
     var fetchModule = {
-        fetchApi: function (url, init) { return hostFetch(url, init); },
+        fetchApi: function (url, init) { return hostFetch(url, withFetchDefaults(init)); },
         fetchText: function (url, init, encoding) {
-            return hostFetch(url, init, encoding).then(function (r) {
+            return hostFetch(url, withFetchDefaults(init), encoding).then(function (r) {
                 var text = r._text();
                 if (r._blocked) throw makeError(BLOCKED_MESSAGE, "blocked", { status: r.status, url: r.url || url });
                 if (!r.ok) throw makeError(r._challenge ? "Blocked by a browser check at " + url : "Could not reach " + url + " (" + r.status + ")",
@@ -754,7 +767,7 @@
             });
         },
         fetchFile: function (url, init) {
-            return hostFetch(url, init).then(function (r) { return r.ok ? bytesToBase64(r._bytes()) : ""; }, function () { return ""; });
+            return hostFetch(url, withFetchDefaults(init)).then(function (r) { return r.ok ? bytesToBase64(r._bytes()) : ""; }, function () { return ""; });
         }
         // fetchProto and fetchViaWebview are not provided: requiring them fails the call with a clear message.
     };

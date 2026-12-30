@@ -111,7 +111,7 @@ struct SearchTabView: View {
             app.sources.map(SourceItem.init),
             pinned: preferences.pinnedSources,
             hidden: preferences.hiddenSources,
-            languages: preferences.enabledLanguages,
+            languages: preferences.filterLanguages,
             onlyPinned: preferences.onlySearchPinned
         ).count
     }

@@ -28,10 +28,13 @@ import mihon.core.metro.AppCoroutineScope
 import mihon.domain.source.health.SourceOperation
 import mihon.feature.account.continueon.NowPlayingPublisher
 import mihon.feature.account.continueon.NowPlayingVideoHooks
+import mihon.feature.discord.DiscordPresence
 import mihon.feature.media.anilist.AniListAnimeProvider
+import mihon.feature.media.aniyomi.AniyomiExtensionManager
 import mihon.feature.media.core.CinemetaClient
 import mihon.feature.media.core.LaneState
 import mihon.feature.media.core.MediaStream
+import mihon.feature.media.core.ResumeSource
 import mihon.feature.media.core.SharedStep
 import mihon.feature.media.core.StreamKind
 import mihon.feature.media.core.StreamLane
@@ -44,6 +47,9 @@ import mihon.feature.media.discover.AniListCatalogClient
 import mihon.feature.media.discover.AnimeLookup
 import mihon.feature.media.discover.CatalogMedia
 import mihon.feature.media.download.MediaDownloads
+import mihon.feature.media.hayase.HayaseLanes
+import mihon.feature.media.hayase.HayaseQuery
+import mihon.feature.media.hayase.HayaseSourceManager
 import mihon.feature.media.jellyfin.JellyfinPlayerHooks
 import mihon.feature.media.nuvio.NuvioMediaType
 import mihon.feature.media.nuvio.NuvioPlugins
@@ -99,10 +105,13 @@ class MediaPlaybackLauncher(
     private val switcher: MediaSourceSwitcher,
     private val torrents: TorrentStreaming,
     private val plugins: NuvioPlugins,
+    private val hayase: HayaseSourceManager,
     private val tvTrackers: TvTrackers,
     private val torBox: TorBox,
     private val catalog: AniListCatalogClient,
     private val nowPlaying: NowPlayingPublisher,
+    private val discord: DiscordPresence,
+    private val aniyomi: AniyomiExtensionManager,
     @AppCoroutineScope private val scope: CoroutineScope,
 ) {
 
@@ -140,7 +149,21 @@ class MediaPlaybackLauncher(
     suspend fun pressPlay(context: Context, media: Media, episodeId: Long?) {
         val remembered = preferences.playSource(mediaKey(media)).get()
         val watchingFrom = switcher.watchingFromName(media)
-        when (val action = PlayPress.press(remembered, watchingFrom = watchingFrom)) {
+        // A metadata provider (AniList, TMDB...) is never a stream source: skip it as the remembered or picked source,
+        // and a title that came from one and has none asks Where to watch instead of failing to find its "source".
+        val origin = if (media.sourceId == MediaSources.ANILIST_ID) {
+            "AniList"
+        } else {
+            runCatching { providers.get(media.sourceId)?.name }.getOrNull()
+        }
+        val played = remembered?.takeUnless(ResumeSource::isMetadataOnly)
+        val picked = watchingFrom?.takeUnless(ResumeSource::isMetadataOnly)
+        val decided = if (ResumeSource.decide(origin, played, picked) == ResumeSource.Decision.Ask) {
+            PlayPress.Action.Ask()
+        } else {
+            PlayPress.press(played, watchingFrom = picked)
+        }
+        when (val action = decided) {
             PlayPress.Action.PlayBest -> play(context, media, episodeId)
             is PlayPress.Action.PlayFrom -> play(context, media, episodeId, onlySource = action.source)
             is PlayPress.Action.Ask -> {
@@ -234,7 +257,8 @@ class MediaPlaybackLauncher(
             val engine = engineIds(media)
             stremioAnimeLanes(media, episode, movie, options) +
                 pluginLanes(media, episode, if (movie) MediaKind.MOVIE else MediaKind.TV, engine) +
-                engineAddonLanes(media, episode, movie, engine)
+                engineAddonLanes(media, episode, movie, engine) +
+                hayaseLanes(media, episode, season)
         } else if (media.kind == MediaKind.ANIME) {
             val ids = SharedStep { animeIds(media, episode, season) }
             // A Stremio title's add-ons are already its source.
@@ -247,7 +271,7 @@ class MediaPlaybackLauncher(
                     could = { AnimeStremio.useForAnime(it.manifest) },
                 )
             }
-            (addons + animePluginLanes(media, episode, ids)).map { lane ->
+            (addons + animePluginLanes(media, episode, ids) + hayaseLanes(media, episode, season)).map { lane ->
                 lane.map { AnimeStremio.classified(it, media.title, asked) }
             }
         } else {
@@ -256,6 +280,35 @@ class MediaPlaybackLauncher(
                 engineAddonLanes(media, episode, media.kind == MediaKind.MOVIE, engine)
         }
         return (own + extra).map { lane -> lane.map { torBox.withCached(it) } }
+    }
+
+    /**
+     * Hayase torrent and web-seed sources, asked by the title's AniList id and names (`contracts/source-shims`, Hayase),
+     * and the subtitle sources' tracks added to every lane's streams once.
+     */
+    private fun hayaseLanes(media: Media, episode: MediaEpisode, season: AnimeSeasonHint?): List<StreamLane> {
+        val lanes = HayaseLanes(hayase)
+        if (!lanes.any()) return emptyList()
+        val movie = media.kind == MediaKind.MOVIE
+        val query = SharedStep { hayaseQuery(media, episode, season, movie) }
+        val subtitles = SharedStep { query.get()?.let { lanes.subtitles(it) }.orEmpty() }
+        return lanes.lanes("hayase:${media.id}:${episode.url}", movie, query)
+            .map { lane -> lane.map { lanes.withSubtitles(it, subtitles.get()) } }
+    }
+
+    private suspend fun hayaseQuery(
+        media: Media,
+        episode: MediaEpisode,
+        season: AnimeSeasonHint?,
+        movie: Boolean,
+    ): HayaseQuery? {
+        val number = if (movie) null else episode.episodeNumber.takeIf { it >= 1 && it == Math.floor(it) }?.toInt()
+        if (!movie && number == null) return null
+        val anilist = season?.anilistId ?: externalIds(media)["anilist"]?.toLongOrNull()
+            ?: AniListAnimeProvider.idOf(media.url)?.toLong()?.takeIf { media.sourceId == MediaSources.ANILIST_ID }
+            ?: identify(media)?.id?.toLong()
+            ?: return null
+        return HayaseQuery(anilistId = anilist, titles = listOf(media.title), episode = number)
     }
 
     /** The streams the player lists: TorBox and web ones, then torrents when torrent streaming lists them. */
@@ -589,6 +642,11 @@ class MediaPlaybackLauncher(
                 media = media,
                 sourceName = host.name,
                 lastEpisodeId = MediaLibraryGrouping.ordered(episodes).lastOrNull()?.id,
+                presence = discord,
+                anilistId = externalIds.firstOrNull { it.provider == "anilist" }?.externalId?.toLongOrNull(),
+                adult = aniyomi.installed.value.values.any { ext ->
+                    ext.isNsfw && ext.sources.any { it.id == media.sourceId }
+                },
             ).takeIf { !basePreferences.incognitoMode.get() }
             val server = providers.servers.provider(media.sourceId)?.let { JellyfinPlayerHooks(providers.servers, it) }
             val subtitleLanguage = preferences.subtitleLanguage(key)

@@ -55,7 +55,8 @@ impl From<yorin_net::NetError> for AppError {
     fn from(e: yorin_net::NetError) -> Self {
         use yorin_net::NetError as N;
         match e {
-            N::Challenge { host, url } => AppError::Challenge { host, url },
+            N::Challenge { host, url } | N::ChallengeDismissed { host, url } => AppError::Challenge { host, url },
+            N::BlockedNetwork { host, url } => AppError::Blocked { host, url },
             N::Timeout => AppError::Timeout(e.to_string()),
             other => AppError::Network(other.to_string()),
         }

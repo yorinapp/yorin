@@ -29,12 +29,19 @@ import kotlinx.coroutines.withContext
 import mihon.domain.extension.interactor.GetExtensionStores
 import mihon.domain.extension.interactor.RemoveExtensionStore
 import mihon.domain.extension.model.ExtensionStore
+import mihon.feature.aidoku.AidokuManager
+import mihon.feature.hosts.HostedNovelSources
+import mihon.feature.hosts.IReaderManager
+import mihon.feature.hosts.KotatsuManager
+import mihon.feature.hosts.ShosetsuManager
 import mihon.feature.jssources.JsExtensionManager
 import mihon.feature.media.aniyomi.AniyomiExtension
 import mihon.feature.media.aniyomi.AniyomiExtensionManager
 import mihon.feature.media.cloudstream.CloudStreamAddonTypes
 import mihon.feature.media.cloudstream.CloudStreamCompanion
 import mihon.feature.media.cloudstream.CloudStreamRepo
+import mihon.feature.media.hayase.HayaseSource
+import mihon.feature.media.hayase.HayaseSourceManager
 import mihon.feature.media.jellyfin.JellyfinServers
 import mihon.feature.media.jellyfin.ServerRecord
 import mihon.feature.media.nuvio.NuvioPlugins
@@ -43,6 +50,7 @@ import mihon.feature.media.runtime.InstalledMediaSource
 import mihon.feature.media.runtime.MediaRepoEntry
 import mihon.feature.media.runtime.MediaRepoFormat
 import mihon.feature.media.runtime.MediaSourceManager
+import mihon.feature.media.seanime.SeanimeListing
 import mihon.feature.media.shares.ShareRecord
 import mihon.feature.media.shares.Shares
 import mihon.feature.media.stremio.AnimeStremio
@@ -79,6 +87,11 @@ class ManageSourcesViewModel(
     getExtensionStores: GetExtensionStores,
     private val removeExtensionStore: RemoveExtensionStore,
     private val jsManager: JsExtensionManager,
+    private val aidokuManager: AidokuManager,
+    private val kotatsuManager: KotatsuManager,
+    private val shosetsuManager: ShosetsuManager,
+    private val ireaderManager: IReaderManager,
+    private val hostedNovels: HostedNovelSources,
     private val mediaManager: MediaSourceManager,
     private val stremioManager: StremioAddonManager,
     private val aniyomi: AniyomiExtensionManager,
@@ -90,6 +103,7 @@ class ManageSourcesViewModel(
     private val suwayomiServers: SuwayomiServers,
     private val yorinServers: YorinServerConnections,
     private val novels: NovelSourceManager,
+    private val hayase: HayaseSourceManager,
     private val novelRepos: NovelSourceRepoRepository,
     private val opds: OpdsServers,
     getSourcesWithFavoriteCount: GetSourcesWithFavoriteCount,
@@ -120,11 +134,17 @@ class ManageSourcesViewModel(
     private val mangaItems = combine(
         extensionManager.installedExtensionsFlow(),
         getExtensionStores.subscribe(),
-        jsManager.repositories,
+        combine(jsManager.repositories, jsManager.shimRepositories, jsManager.marketplaces) { repos, shim, market ->
+            (repos + shim.map { it.url }.filter { it !in repos }) to market
+        },
         jsManager.installed,
-        jsManager.broken,
-    ) { extensions, stores, jsRepos, jsInstalled, jsBroken ->
-        mangaRows(extensions, stores, jsRepos, jsInstalled, jsBroken)
+        combine(
+            jsManager.broken,
+            combine(aidokuManager.repositories, aidokuManager.installed, aidokuManager.broken, ::Triple),
+            ::Pair,
+        ),
+    ) { extensions, stores, (jsRepos, marketplaces), jsInstalled, (jsBroken, aidoku) ->
+        mangaRows(extensions, stores, jsRepos, marketplaces, jsInstalled, jsBroken, aidoku)
     }
 
     private val mediaItems = combine(
@@ -132,9 +152,9 @@ class ManageSourcesViewModel(
         mediaManager.installed,
         mediaManager.broken,
         mediaManager.available.onStart { emit(emptyList()) },
-        combine(stremioManager.addons, cloudStreamTypes.types) { addons, types -> addons to types },
-    ) { repos, installed, broken, available, (addons, types) ->
-        mediaRows(repos, installed, broken, available, addons, types)
+        combine(stremioManager.addons, cloudStreamTypes.types, jsManager.marketplaces, ::Triple),
+    ) { repos, installed, broken, available, (addons, types, marketplaces) ->
+        mediaRows(repos, installed, broken, available, addons, types, marketplaces)
     }
 
     private val animeItems = combine(
@@ -142,9 +162,10 @@ class ManageSourcesViewModel(
         aniyomi.installed,
         aniyomi.untrusted,
         aniyomi.available,
-        plugins.repos,
-    ) { repos, installed, untrusted, available, pluginRepos ->
-        aniyomiRows(repos, installed, untrusted, available) + pluginRows(pluginRepos.orEmpty())
+        combine(plugins.repos, hayase.installed, jsManager.marketplaces, ::Triple),
+    ) { repos, installed, untrusted, available, (pluginRepos, hayaseInstalled, marketplaces) ->
+        aniyomiRows(repos, installed, untrusted, available) + pluginRows(pluginRepos.orEmpty()) +
+            hayaseRows(hayaseInstalled.orEmpty(), marketplaces)
     }
 
     private val serverItems = combine(
@@ -163,6 +184,14 @@ class ManageSourcesViewModel(
 
     private val novelItems = combine(novelScan, opds.servers) { scan, books -> novelRows(scan, books) }
 
+    /** Kotatsu parser files, and the Shosetsu and IReader repositories (their extensions are the novel rows). */
+    private val hostItems = combine(
+        kotatsuManager.installed,
+        kotatsuManager.broken,
+        shosetsuManager.repositories,
+        ireaderManager.repositories,
+    ) { files, broken, shosetsu, ireader -> hostRows(files.orEmpty(), broken, shosetsu, ireader) }
+
     /** Source id → library titles using it, manga and media together (their ids never collide). */
     val libraryTitles: StateFlow<Map<Long, Long>> = combine(
         getSourcesWithFavoriteCount.subscribe().onStart { emit(emptyList()) },
@@ -176,8 +205,8 @@ class ManageSourcesViewModel(
         mangaItems,
         mediaItems,
         animeItems,
-        combine(serverItems, novelItems, cloudStream.state) { servers, novel, cloud ->
-            servers + novel + cloudStreamRows(cloud.repos)
+        combine(serverItems, novelItems, cloudStream.state, hostItems) { servers, novel, cloud, hosts ->
+            servers + novel + cloudStreamRows(cloud.repos) + hosts
         },
         ui,
     ) { manga, media, anime, servers, ui ->
@@ -250,15 +279,27 @@ class ManageSourcesViewModel(
         when (ref) {
             is ManagedRef.MangaRepo -> removeExtensionStore(ref.indexUrl)
             is ManagedRef.JsRepo -> jsManager.removeRepository(ref.url)
+            is ManagedRef.AidokuRepo -> aidokuManager.removeRepository(ref.url)
             is ManagedRef.MediaRepo -> mediaManager.removeRepository(ref.url)
             is ManagedRef.NovelRepo -> {
                 novels.removeRepository(ref.url)
                 reloadNovels()
             }
             is ManagedRef.NovelPlugin -> {
-                novelScan.value?.plugins?.firstOrNull { it.pluginId == ref.pluginId }?.let { novels.uninstall(it) }
+                val plugin = novelScan.value?.plugins?.firstOrNull { it.pluginId == ref.pluginId }
+                val hosted = plugin?.ownSourceId?.let(hostedNovels::entry)
+                when (hosted?.format) {
+                    "shosetsu" -> shosetsuManager.uninstall(hosted.key)
+                    "ireader" -> ireaderManager.uninstall(hosted.key)
+                    else -> plugin?.let { novels.uninstall(it) }
+                }
                 reloadNovels()
             }
+            is ManagedRef.ShosetsuRepo -> shosetsuManager.removeRepository(ref.url)
+            is ManagedRef.IReaderRepo -> ireaderManager.removeRepository(ref.url)
+            is ManagedRef.KotatsuFile -> kotatsuManager.remove(ref.file)
+            is ManagedRef.ShosetsuExtension -> shosetsuManager.uninstall(ref.id)
+            is ManagedRef.IReaderExtension -> ireaderManager.uninstall(ref.pkg)
             is ManagedRef.OpdsServer -> opds.remove(ref.sourceId)
             is ManagedRef.MangaExtension -> {
                 val extension = (extensionManager.getLoadedExtensions() + extensionManager.getNotLoadedExtensions())
@@ -266,7 +307,9 @@ class ManageSourcesViewModel(
                 if (extension != null) extensionManager.uninstallExtension(extension)
             }
             is ManagedRef.JsExtension -> jsManager.uninstall(ref.pkg)
+            is ManagedRef.AidokuExtension -> aidokuManager.uninstall(ref.id)
             is ManagedRef.MediaSource -> mediaManager.uninstall(ref.sourceId)
+            is ManagedRef.HayaseSource -> hayase.uninstall(ref.sourceId)
             is ManagedRef.PluginRepo -> plugins.remove(ref.url)
             is ManagedRef.CloudStreamRepo -> cloudStream.removeRepository(ref.url)
             is ManagedRef.AniyomiExtension -> aniyomi.uninstall(ref.pkgName)
@@ -298,10 +341,13 @@ class ManageSourcesViewModel(
         extensions: List<Extension.Installed>,
         stores: List<ExtensionStore>,
         jsRepos: List<String>,
+        marketplaces: Map<String, List<SeanimeListing>>,
         jsInstalled: Map<String, JsExtensionManager.Installed>?,
         jsBroken: Map<String, JsExtensionManager.Broken>,
+        aidoku: Triple<List<String>, Map<String, AidokuManager.Installed>?, Map<String, AidokuManager.Broken>>,
     ): List<ManagedItem>? {
-        if (jsInstalled == null) return null
+        val (aidokuLists, aidokuInstalled, aidokuBroken) = aidoku
+        if (jsInstalled == null || aidokuInstalled == null) return null
         val manga = setOf(ManageTab.MANGA)
         val repoRows = stores.map { store ->
             ManagedItem(
@@ -311,13 +357,25 @@ class ManageSourcesViewModel(
                 tabs = manga,
                 subtitle = label(MR.strings.manage_kind_apk_repo, store.indexUrl),
             )
+        } + aidokuLists.map { url ->
+            ManagedItem(
+                ref = ManagedRef.AidokuRepo(url),
+                title = MediaSourceGroups.repoLabel(url),
+                section = ManageSection.REPOSITORIES,
+                tabs = manga,
+                subtitle = label(MR.strings.manage_kind_aidoku_repo, url),
+            )
         } + jsRepos.map { url ->
             ManagedItem(
                 ref = ManagedRef.JsRepo(url),
                 title = MediaSourceGroups.repoLabel(url),
                 section = ManageSection.REPOSITORIES,
-                tabs = manga,
-                subtitle = label(MR.strings.manage_kind_js_repo, url),
+                // A marketplace also lists anime providers
+                tabs = if (url in marketplaces) setOf(ManageTab.MANGA, ManageTab.ANIME) else manga,
+                subtitle = label(
+                    if (url in marketplaces) MR.strings.src_seanime_marketplace else MR.strings.manage_kind_js_repo,
+                    url,
+                ),
             )
         }
         val apkRows = extensions.map { extension ->
@@ -357,11 +415,12 @@ class ManageSourcesViewModel(
                 section = ManageSection.INSTALLED,
                 tabs = manga,
                 subtitle = listOfNotNull(
-                    context.stringResource(MR.strings.manage_kind_js),
+                    mihon.feature.jssources.ShimFormat.ofPkg(installed.info.pkg)?.label
+                        ?: context.stringResource(MR.strings.manage_kind_js),
                     installed.info.versionName,
                     installed.info.lang.uppercase().ifBlank { null },
                 ).joinToString(" · "),
-                repo = ManagedRef.JsRepo(installed.repository),
+                repo = marketplaces.repoOf(installed.repository) ?: ManagedRef.JsRepo(installed.repository),
                 sourceIds = installed.sources.mapTo(HashSet()) { it.id },
                 icon = installed.icon,
                 siteUrl = installed.info.sources.firstOrNull()?.baseUrl,
@@ -376,7 +435,33 @@ class ManageSourcesViewModel(
                 problem = broken.reason,
             )
         }
-        return repoRows + apkRows + jsRows
+        val aidokuRows = aidokuInstalled.values.map { installed ->
+            ManagedItem(
+                ref = ManagedRef.AidokuExtension(installed.entry.id),
+                title = installed.entry.name,
+                section = ManageSection.INSTALLED,
+                tabs = manga,
+                subtitle = listOfNotNull(
+                    context.stringResource(MR.strings.src_kind_aidoku),
+                    installed.entry.version.toString(),
+                    installed.entry.lang.uppercase().ifBlank { null },
+                ).joinToString(" · "),
+                repo = ManagedRef.AidokuRepo(installed.listUrl),
+                sourceIds = setOf(installed.source.id),
+                icon = installed.icon,
+                siteUrl = installed.source.baseUrl.ifBlank { null },
+            )
+        } + aidokuBroken.values.filter { it.id !in aidokuInstalled }.map { broken ->
+            ManagedItem(
+                ref = ManagedRef.AidokuExtension(broken.id),
+                title = broken.id,
+                section = ManageSection.INSTALLED,
+                tabs = manga,
+                subtitle = context.stringResource(MR.strings.src_kind_aidoku),
+                problem = broken.reason,
+            )
+        }
+        return repoRows + apkRows + jsRows + aidokuRows
     }
 
     private fun mediaRows(
@@ -386,6 +471,7 @@ class ManageSourcesViewModel(
         available: List<MediaRepoEntry>,
         addons: List<InstalledAddon>?,
         addonTypes: Map<String, List<String>>,
+        marketplaces: Map<String, List<SeanimeListing>>,
     ): List<ManagedItem>? {
         if (installed == null || addons == null) return null
         val own = installed.values.filter { it.entry.format != MediaRepoFormat.ANIYOMI }
@@ -420,7 +506,11 @@ class ManageSourcesViewModel(
                     source.entry.lang.uppercase().ifBlank { null },
                     names[source.entry.repoUrl],
                 ).joinToString(" · "),
-                repo = ManagedRef.MediaRepo(source.entry.repoUrl),
+                repo = when (source.entry.format) {
+                    MediaRepoFormat.SEANIME -> marketplaces.repoOf(source.entry.repoUrl)
+                    MediaRepoFormat.SORA -> null
+                    else -> ManagedRef.MediaRepo(source.entry.repoUrl)
+                },
                 sourceIds = setOf(source.id),
                 icon = source.icon ?: source.entry.iconUrl,
                 unverified = !source.entry.verified,
@@ -587,6 +677,33 @@ class ManageSourcesViewModel(
         }
     }
 
+    /** The marketplace that lists the manifest at [address], as the repository its extension came from. */
+    private fun Map<String, List<SeanimeListing>>.repoOf(address: String): ManagedRef? =
+        entries.firstOrNull { (_, rows) -> rows.any { it.manifestUrl == address } }?.let { ManagedRef.JsRepo(it.key) }
+
+    private fun hayaseRows(
+        installed: List<HayaseSource>,
+        marketplaces: Map<String, List<SeanimeListing>>,
+    ): List<ManagedItem> = installed.map { source ->
+        ManagedItem(
+            ref = ManagedRef.HayaseSource(source.sourceId),
+            title = source.name,
+            section = ManageSection.INSTALLED,
+            tabs = setOf(ManageTab.ANIME),
+            subtitle = listOf(
+                if (source.sourceId.startsWith("seanime.")) {
+                    context.stringResource(MR.strings.src_shim_seanime)
+                } else {
+                    context.stringResource(MR.strings.src_kind_hayase)
+                },
+                source.extension.version,
+            ).joinToString(" · "),
+            repo = marketplaces.repoOf(source.manifestUrl),
+            icon = source.extension.icon,
+            unverified = true,
+        )
+    }
+
     private fun novelRows(scan: NovelScan?, books: List<OpdsServerRecord>): List<ManagedItem> {
         val novel = setOf(SourceKind.NOVELS)
         val repoRows = scan?.repos.orEmpty().map { repo ->
@@ -606,11 +723,22 @@ class ManageSourcesViewModel(
                 section = ManageSection.INSTALLED,
                 tabs = emptySet(),
                 subtitle = listOfNotNull(
-                    context.stringResource(MR.strings.manage_kind_novel),
+                    context.stringResource(
+                        when {
+                            plugin.pluginId.startsWith("shosetsu.") -> MR.strings.manage_kind_shosetsu
+                            plugin.pluginId.startsWith("ireader.") -> MR.strings.manage_kind_ireader
+                            else -> MR.strings.manage_kind_novel
+                        },
+                    ),
                     plugin.version,
                     plugin.lang.uppercase().ifBlank { null },
                 ).joinToString(" · "),
-                repo = ManagedRef.NovelRepo(plugin.repository),
+                repo = when {
+                    plugin.ownSourceId == null -> ManagedRef.NovelRepo(plugin.repository)
+                    plugin.pluginId.startsWith("shosetsu.") -> ManagedRef.ShosetsuRepo(plugin.repository)
+                    plugin.pluginId.startsWith("ireader.") -> ManagedRef.IReaderRepo(plugin.repository)
+                    else -> null
+                },
                 sourceIds = setOf(plugin.sourceId),
                 icon = plugin.iconUrl,
                 extraKinds = novel,
@@ -629,6 +757,57 @@ class ManageSourcesViewModel(
             )
         }
         return repoRows + pluginRows + serverRows
+    }
+
+    private fun hostRows(
+        files: Map<String, KotatsuManager.Installed>,
+        broken: Map<String, KotatsuManager.Broken>,
+        shosetsu: List<String>,
+        ireader: List<String>,
+    ): List<ManagedItem> {
+        val manga = setOf(ManageTab.MANGA)
+        val novel = setOf(SourceKind.NOVELS)
+        val repos = shosetsu.map { url ->
+            ManagedItem(
+                ref = ManagedRef.ShosetsuRepo(url),
+                title = MediaSourceGroups.repoLabel(url),
+                section = ManageSection.REPOSITORIES,
+                tabs = emptySet(),
+                subtitle = label(MR.strings.manage_kind_shosetsu_repo, url),
+                extraKinds = novel,
+            )
+        } + ireader.map { url ->
+            ManagedItem(
+                ref = ManagedRef.IReaderRepo(url),
+                title = MediaSourceGroups.repoLabel(url),
+                section = ManageSection.REPOSITORIES,
+                tabs = emptySet(),
+                subtitle = label(MR.strings.manage_kind_ireader_repo, url),
+                extraKinds = novel,
+            )
+        }
+        val parsers = files.values.map { installed ->
+            ManagedItem(
+                ref = ManagedRef.KotatsuFile(installed.stored.file),
+                title = installed.sources.joinToString(", ") { it.name },
+                section = ManageSection.INSTALLED,
+                tabs = manga,
+                subtitle = label(MR.strings.manage_kind_kotatsu, installed.stored.url),
+                sourceIds = installed.sources.mapTo(HashSet()) { it.id },
+                problem = installed.notLoaded.firstOrNull()?.let { "${it.name}: ${it.reason}" },
+                siteUrl = installed.sources.firstNotNullOfOrNull { it.baseUrl.ifBlank { null } },
+            )
+        } + broken.values.filter { it.stored.file !in files }.map { problem ->
+            ManagedItem(
+                ref = ManagedRef.KotatsuFile(problem.stored.file),
+                title = problem.stored.url,
+                section = ManageSection.INSTALLED,
+                tabs = manga,
+                subtitle = context.stringResource(MR.strings.manage_kind_kotatsu_short),
+                problem = problem.reason,
+            )
+        }
+        return repos + parsers
     }
 
     private fun label(kind: dev.icerock.moko.resources.StringResource, url: String) =

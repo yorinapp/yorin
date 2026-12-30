@@ -22,7 +22,6 @@ struct SettingsSourcesPage: View {
     @State private var addRequest: BrowseSourcesView.AddRequest?
     @State private var detail: SourceListItem?
     @State private var removingRepo: CloudStreamRepoTarget?
-    @State private var choosingLanguages = false
     @State private var pendingUnverified: AvailableItem?
     @State private var jumped = false
     @State private var reordering = false
@@ -144,7 +143,6 @@ struct SettingsSourcesPage: View {
                 Task { await model.remove(item, app: app, preferences: preferences) }
             }
         }
-        .sheet(isPresented: $choosingLanguages) { SourcesLanguagesSheet(available: model.available) }
         .sheet(isPresented: $reordering) { AddonOrderSheet() }
         .task {
             await app.media.start()
@@ -292,7 +290,7 @@ struct SettingsSourcesPage: View {
     private func addons(_ items: [SourceListItem], _ tab: ExtensionsTab) -> [SourceListItem] {
         items.filter {
             switch $0.target {
-            case .addon, .pluginRepo, .cloudStreamRepo: $0.tabs.contains(tab)
+            case .addon, .pluginRepo, .cloudStreamRepo, .hayase: $0.tabs.contains(tab)
             default: false
             }
         }
@@ -717,9 +715,9 @@ struct SettingsSourcesPage: View {
                 .padding(.bottom, 10)
                 .accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
-                Button { choosingLanguages = true } label: {
+                NavigationLink(value: Route.sourceLanguages) {
                     commonRow(
-                        "Languages", subtitle: languageSummary, symbol: "globe", color: .blue
+                        "Source languages", subtitle: languageSummary, symbol: "globe", color: .blue
                     )
                 }
                 .buttonStyle(.plain)
@@ -748,8 +746,8 @@ struct SettingsSourcesPage: View {
     }
 
     private var languageSummary: String {
-        let names = SourceSections.sortedLanguages(preferences.enabledLanguages).map(SourceSections.languageName)
-        return names.isEmpty ? "All languages" : names.joined(separator: ", ")
+        let names = preferences.languageOrder.filter { $0 != "all" }.map(SourceSections.languageName)
+        return preferences.showEveryLanguage || names.isEmpty ? "All languages" : names.joined(separator: ", ")
     }
 
     private var healthSummary: String {
@@ -813,7 +811,7 @@ struct SettingsSourcesPage: View {
             let candidate = item.candidate
             return !item.installed && !installedIDs.contains(item.id) && candidate.runnable && candidate.installable
                 && !item.tabs.isDisjoint(with: tabs) && matches(item.name)
-                && SourcesLogic.isInLanguages(item.lang, preferences.enabledLanguages)
+                && SourcesLogic.isInLanguages(item.candidate, preferences.filterLanguages)
         }
         .prefix(60)
         if installed.isEmpty, offered.isEmpty {
@@ -895,7 +893,7 @@ struct SettingsSourcesPage: View {
 
     private func addonTarget(_ item: SourceListItem) -> Bool {
         switch item.target {
-        case .addon, .pluginRepo, .cloudStreamRepo: true
+        case .addon, .pluginRepo, .cloudStreamRepo, .hayase: true
         default: false
         }
     }
@@ -910,6 +908,7 @@ struct SettingsSourcesPage: View {
         case let .share(id): navigate(.mediaShare(sourceID: id, path: ""))
         case let .suwayomi(id): navigate(.suwayomiServer(id: id))
         case let .bookServer(id): navigate(.bookServer(sourceID: id))
+        case .hayase: navigate(.watchingSettings)
         }
     }
 }

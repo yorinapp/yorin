@@ -18,8 +18,10 @@ data class InstalledNovelPlugin(
     /** SHA-256 of `plugin.js` as installed; re-checked on every scan. */
     val sha256: String,
     val installedAt: Long,
+    /** A source that keeps its own id (a Tsundoku extension's); null for an LNReader plugin. */
+    val ownSourceId: Long? = null,
 ) {
-    val sourceId: Long get() = NovelIds.lnReaderSourceId(pluginId)
+    val sourceId: Long get() = ownSourceId ?: NovelIds.lnReaderSourceId(pluginId)
 }
 
 /**
@@ -78,6 +80,14 @@ class NovelPluginStore(private val directory: File) {
         val bytes = File(folder(plugin.sourceId), "plugin.js").takeIf { it.isFile }?.readBytes()
         if (bytes == null || sha256(bytes) != plugin.sha256) throw NovelRuntimeException.Integrity(plugin.pluginId)
         return bytes.toString(Charsets.UTF_8)
+    }
+
+    /** A file kept next to a plugin's script (an IReader source's `runtime.js` and entry); null when there is none. */
+    fun extra(plugin: InstalledNovelPlugin, name: String): String? =
+        File(folder(plugin.sourceId), name).takeIf { it.isFile }?.readText()
+
+    fun writeExtra(plugin: InstalledNovelPlugin, name: String, text: String) {
+        File(folder(plugin.sourceId), name).writeText(text)
     }
 
     fun remove(plugin: InstalledNovelPlugin) {

@@ -36,6 +36,8 @@ class ExtensionFilterScreen : Screen() {
             navigateUp = navigator::pop,
             state = successState,
             onClickToggle = viewModel::toggle,
+            onShowEvery = viewModel::setShowEvery,
+            onReorder = viewModel::reorder,
             onAddRepository = { navigator.replace(SourcesScreen(link = "")) },
         )
 

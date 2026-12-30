@@ -31,7 +31,17 @@ describe('siblings', () => {
   });
   it('a GitHub page tries the default branch then repo', () => {
     const all = candidatesForGitHubPage('https://github.com/example/extensions');
-    expect(all.map((x) => x.kind)).toEqual(['mangaRepo', 'aidokuList', 'mediaRepo', 'novelRepo']);
+    expect(all.map((x) => x.kind)).toEqual([
+      'mangaRepo',
+      'aidokuList',
+      'mediaRepo',
+      'novelRepo',
+      'unsupported',
+    ]);
+    expect(all[4]!.urls).toEqual([
+      'https://raw.githubusercontent.com/example/extensions/HEAD/index.pb',
+      'https://raw.githubusercontent.com/example/extensions/repo/index.pb',
+    ]);
     expect(all[0]!.urls).toEqual([
       'https://raw.githubusercontent.com/example/extensions/HEAD/index.json',
       'https://raw.githubusercontent.com/example/extensions/repo/index.json',
@@ -44,6 +54,18 @@ describe('siblings', () => {
       'https://raw.githubusercontent.com/example/extensions/dev/lists/index.min.json',
     ]);
     expect(githubRepo('https://github.com/example/extensions/tree/dev/lists')?.path).toBe('lists');
+  });
+  it('a raw GitHub folder tries its own files', () => {
+    const all = candidatesForGitHubPage('https://raw.githubusercontent.com/example/ext/repo');
+    expect(all.at(-1)).toEqual({
+      kind: 'unsupported',
+      urls: ['https://raw.githubusercontent.com/example/ext/repo/index.pb'],
+    });
+    expect(all[0]!.urls).toEqual(['https://raw.githubusercontent.com/example/ext/repo/index.json']);
+    expect(candidatesForGitHubPage('https://raw.githubusercontent.com/example/ext')).toEqual([]);
+    expect(
+      candidatesForGitHubPage('https://raw.githubusercontent.com/example/ext/repo/index.min.json'),
+    ).toEqual([]);
   });
   it('other pages are not repositories', () => {
     expect(candidatesForGitHubPage('https://example.org/example/extensions')).toEqual([]);

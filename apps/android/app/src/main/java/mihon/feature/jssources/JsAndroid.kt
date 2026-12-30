@@ -138,7 +138,11 @@ internal class AndroidJsWebViewRunner(
                     }
                 }
             }
-            webView.loadUrl(request.url, request.headers.orEmpty())
+            if (request.html != null) {
+                webView.loadDataWithBaseURL(request.url, request.html, "text/html", "UTF-8", null)
+            } else {
+                webView.loadUrl(request.url, request.headers.orEmpty())
+            }
             handler.postDelayed({ finish(result = null, timedOut = true) }, request.timeoutMs)
             if (request.pollScript != null) handler.postDelayed(::poll, POLL_MS)
         }

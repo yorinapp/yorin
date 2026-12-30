@@ -12,6 +12,8 @@
 #            -Pyorin.nightly.versionCode=<code> :app:assembleRelease  (override the task with YORIN_ANDROID_TASK);
 #            app id app.yorin.nightly, signed with the release key (only on this Mac, so YORIN_LOCAL=1);
 #            apps/android/app/build/outputs/apk/release/app-{universal,arm64-v8a,armeabi-v7a}-release.apk
+#   The Flutter app is the default (apps/flutter, flavor nightly, in place over the native Nightly:
+#            same ids and key, build number yyMMddNN); YORIN_NIGHTLY_APP=native builds the native apps instead. Same asset names.
 #   iOS      apps/ios/scripts/build-ipas.sh YorinNightly with YORIN_NIGHTLY_VERSION=<next> (MARKETING_VERSION),
 #            YORIN_NIGHTLY_BUILD=<code> (CURRENT_PROJECT_VERSION), YORIN_NIGHTLY_LABEL=<ver>; writes build-out/ios/YorinNightly.ipa
 #   Desktop  pnpm tauri build --config src-tauri/tauri.nightly.conf.json (+ a generated {"version": <ver>} config),
@@ -42,6 +44,18 @@ run() {
   if [ "$dry" = 1 ]; then printf '+'; printf ' %q' "$@"; printf '\n'; else "$@"; fi
 }
 
+# The Flutter app (default) instead of the native ones (YORIN_NIGHTLY_APP=native).
+flutter_app=0; [ "${YORIN_NIGHTLY_APP:-flutter}" = flutter ] && flutter_app=1
+fl="$root/apps/flutter"
+last_native_nightly=26122201   # the newest native Nightly ever published (nightly-20261222, yyMMddNN); the Flutter one must be above it
+fdefs=(--dart-define=YORIN_NIGHTLY=true "--dart-define=YORIN_NIGHTLY_LABEL=$NIGHTLY_VERSION" --dart-define=YORIN_UPDATE_REPO=yorinapp/yorin-nightly)
+[ ! -f "$fl/dart_defines.local.json" ] || fdefs+=(--dart-define-from-file=dart_defines.local.json)
+fdefs_ios=("${fdefs[@]}" --dart-define=YORIN_URL_SCHEME=yorin-nightly --dart-define=YORIN_BUNDLE_ID=app.yorin.ios.nightly)
+fdefs+=(--dart-define=YORIN_URL_SCHEME=yorinnightly --dart-define=YORIN_BUNDLE_ID=app.yorin.nightly)
+if [ "$flutter_app" = 1 ] && [ "$dry" = 0 ] && [ "$NIGHTLY_VERSION_CODE" -le "$last_native_nightly" ]; then
+  echo "build.sh: build number $NIGHTLY_VERSION_CODE isn't above the last native Nightly ($last_native_nightly)" >&2; exit 1
+fi
+
 if [ "$dry" = 0 ]; then
   if [ -n "$(git -C "$root" status --porcelain)" ]; then echo "build.sh: the working tree isn't clean (docs/nightly.md, step 1)" >&2; exit 1; fi
   [ -x "$slot" ] || { echo "build.sh: $slot missing (cp tools/build-slot.sh there)" >&2; exit 1; }
@@ -55,9 +69,19 @@ if want android; then
   echo "== Android (built unsigned, on the PC when it answers; signed here)"
   # No YORIN_LOCAL: yorin-build-slot lets this one release build go to the PC (-Pyorin.nightly.unsigned=true) and
   # fetches all the APKs back. The release key is only on this Mac, so signing happens below.
+  if [ "$flutter_app" = 1 ]; then
+    # The universal APK, then one per ABI, all with the same versionCode (no Flutter ABI offset) like native's.
+    fbuild="export PATH=/opt/homebrew/bin:\$PATH; cd '$fl' && flutter build apk --release --flavor nightly --build-name '$NIGHTLY_VERSION' --build-number '$NIGHTLY_VERSION_CODE' ${fdefs[*]} -P yorin.inPlace=true"
+    run env YORIN_LOCAL=1 YORIN_SLOT_NEED=3.5 "$slot" android bash -c "$fbuild && $fbuild --split-per-abi -P force-version-code-ignoring-abi=true"
+    apks="$fl/build/app/outputs/flutter-apk"
+  else
   run env YORIN_REMOTE_FETCH_FILES='*.apk output-metadata.json' "$slot" android bash -c "cd '$root/apps/android' && ./gradlew -q -Pshiori.social=false -Pyorin.nightly=true -Pyorin.nightly.unsigned=true -Pyorin.nightly.versionName='$NIGHTLY_VERSION' -Pyorin.nightly.versionCode='$NIGHTLY_VERSION_CODE' ${YORIN_ANDROID_TASK:-:app:assembleRelease}"
   apks="$root/apps/android/app/build/outputs/apk/release"
-  ks="${YORIN_ANDROID_KEYSTORE:-$HOME/.android/debug.keystore}"   # the release key (RELEASING-SHIORI.md)
+  fi
+  # The release key (RELEASING-SHIORI.md): ~/.yorin/android-release.keystore. Not ~/.android/debug.keystore, which on
+  # this Mac is another key (nightly-20261214 was signed with it by mistake, so older Nightlies couldn't update).
+  ks="${YORIN_ANDROID_KEYSTORE:-$HOME/.yorin/android-release.keystore}"
+  release_cert=b6584c67cf96a6b794b9bf52ba297c5b0b6376a2bdd0924157ed5fe067d0e2ab   # Yorin, Yorin Nightly, the add-on
   bt=""
   for d in "${ANDROID_HOME:-$HOME/Library/Android/sdk}"/build-tools/*; do [ ! -x "$d/apksigner" ] || bt="$d"; done
   if [ "$dry" = 0 ]; then
@@ -66,6 +90,7 @@ if want android; then
     # What the regular app is signed with: the keystore's own certificate.
     want_cert="$(keytool -list -v -keystore "$ks" -storepass "${YORIN_ANDROID_STOREPASS:-android}" -alias "${YORIN_ANDROID_KEYALIAS:-androiddebugkey}" 2>/dev/null | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')"
     [ -n "$want_cert" ] || { echo "build.sh: can't read the certificate from $ks" >&2; exit 1; }
+    [ "$want_cert" = "$release_cert" ] || { echo "build.sh: $ks holds certificate $want_cert, not Yorin's release key $release_cert" >&2; exit 1; }
   else
     bt="\$ANDROID_HOME/build-tools/<latest>"; want_cert="<keystore certificate sha256>"
   fi
@@ -73,6 +98,9 @@ if want android; then
     abi="${pair%%:*}" dest="$out/YorinNightly-$NIGHTLY_VERSION-${pair##*:}.apk"
     src="$apks/app-$abi-release-unsigned.apk"
     if [ "$dry" = 0 ] && [ ! -f "$src" ]; then src="$apks/app-$abi-release.apk"; fi
+    if [ "$flutter_app" = 1 ]; then
+      if [ "$abi" = universal ]; then src="$apks/app-nightly-release.apk"; else src="$apks/app-$abi-nightly-release.apk"; fi
+    fi
     [ "$dry" = 1 ] || [ -f "$src" ] || { echo "build.sh: no unsigned APK for $abi in $apks" >&2; exit 1; }
     run "$bt/zipalign" -f -p 4 "$src" "$dest"
     run "$bt/apksigner" sign --ks "$ks" --ks-pass "pass:${YORIN_ANDROID_STOREPASS:-android}" \
@@ -89,9 +117,18 @@ fi
 
 if want ios; then
   echo "== iOS"
+  if [ "$flutter_app" = 1 ]; then
+    # Yorin Nightly's bundle id and name, the extension runtime linked in (a release without it loses "Extensions on
+    # this iPhone"), an unsigned build like native's (SideStore signs it), then the identity check.
+    ibuild="export PATH=/opt/homebrew/bin:\$PATH; cd '$fl' && tool/ios_identity.sh nightly && tool/ios-runtime-release.sh && flutter build ios --release --no-codesign --build-name '$NIGHTLY_NEXT' --build-number '$NIGHTLY_VERSION_CODE' ${fdefs_ios[*]}; rc=\$?; tool/ios_identity.sh dev; exit \$rc"
+    run env YORIN_SLOT_NEED=3.5 "$slot" ios bash -c "$ibuild"
+    run bash -c "t=\$(mktemp -d) && mkdir \$t/Payload && cp -R '$fl/build/ios/iphoneos/Runner.app' \$t/Payload/ && (cd \$t && zip -qry '$out/YorinNightly.ipa' Payload) && rm -rf \$t"
+    run "$fl/tool/check_ipa_identity.sh" "$out/YorinNightly.ipa" "$((last_native_nightly + 1))"
+  else
   run env YORIN_NIGHTLY_VERSION="$NIGHTLY_NEXT" YORIN_NIGHTLY_BUILD="$NIGHTLY_VERSION_CODE" YORIN_NIGHTLY_LABEL="$NIGHTLY_VERSION" \
     "$slot" ios "$root/apps/ios/scripts/build-ipas.sh" YorinNightly
   run cp "$root/build-out/ios/YorinNightly.ipa" "$out/YorinNightly.ipa"
+  fi
 fi
 
 if want desktop; then

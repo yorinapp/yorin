@@ -1,3 +1,4 @@
+import type { RecommendedRow, SourceRow } from '$lib/suggestions/types';
 import type { PaceSample } from '$lib/manga/readingPace';
 import type {
   BackupPreview,
@@ -40,6 +41,8 @@ export interface MangaApi {
   // Repos and extensions
   repos(): Promise<Repo[]>;
   addRepo(url: string): Promise<Repo>;
+  /** What a repo offers, without adding it. `url` is the address it would be added under. */
+  previewRepo(url: string): Promise<{ url: string; name: string; extensions: ExtensionInfo[] }>;
   removeRepo(url: string): Promise<void>;
   /** Available (from every repo) and installed extensions, merged. `refresh` re-downloads the indexes. */
   extensions(refresh: boolean): Promise<ExtensionInfo[]>;
@@ -145,6 +148,16 @@ export interface MangaApi {
   storedSeries(keys: string[]): Promise<LibraryEntry[]>;
   /** AniList's recommendations for a title ("More like this"); rejects when AniList can't be reached. */
   recommendations(mangaId: number, title: string): Promise<DiscoverCard[]>;
+  /** Suggestions › From <source>: the series' own source, searched by keywords (1-day cache; `force` skips it). */
+  suggestionsSource(mangaId: number, force?: boolean): Promise<SourceRow>;
+  /** Suggestions › Recommended: AniList, MangaUpdates and MyAnimeList merged; `mangaId` supplies tracker ids. */
+  suggestionsRecommended(
+    kind: 'manga' | 'anime',
+    mangaId: number | null,
+    title: string,
+    altTitles: string[],
+    force?: boolean,
+  ): Promise<RecommendedRow>;
   libraryUpdateStatus(): Promise<LibraryUpdateProgress>;
   /** Progress events while an update runs; returns an unsubscribe function. */
   onLibraryUpdate(listener: (progress: LibraryUpdateProgress) => void): Promise<() => void>;

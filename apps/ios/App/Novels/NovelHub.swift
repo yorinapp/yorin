@@ -22,6 +22,8 @@ final class NovelHub {
     let servers = BookServerStore()
     @ObservationIgnored private let directory: URL?
     @ObservationIgnored private var managerStorage: NovelSourceManager?
+    /// The novel sources of the shared extension host on this iPhone (Shosetsu, IReader, Tsundoku), set by the app.
+    @ObservationIgnored var localSources: (@MainActor () -> [(backend: HostedNovelBackend, version: String, format: String)])?
 
     init(database: AppDatabase, directory: URL? = nil) {
         self.database = database
@@ -58,13 +60,19 @@ final class NovelHub {
     /// Re-reads the installed plugins (after an install, update or removal).
     func refresh() async {
         let scan = await manager.installed()
-        installed = scan.valid.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        let hosted = localSources?() ?? []
+        await manager.setHosted(hosted.map(\.backend))
+        let hostedRecords = hosted.map { InstalledNovelPlugin.hosted($0.backend, version: $0.version, format: $0.format) }
+        installed = (scan.valid + hostedRecords).sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         corrupt = scan.corrupt
         started = true
     }
 
     func plugin(sourceID: Int64) async throws -> NovelPlugin {
-        try await manager.plugin(sourceID: sourceID)
+        if let localSources {
+            await manager.setHosted(localSources().map(\.backend))
+        }
+        return try await manager.plugin(sourceID: sourceID)
     }
 
     /// The settings a plugin declares (empty: no Settings entry). Loads the plugin once per source and keeps the

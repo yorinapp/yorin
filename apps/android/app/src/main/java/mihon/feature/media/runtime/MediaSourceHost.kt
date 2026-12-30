@@ -2,6 +2,7 @@ package mihon.feature.media.runtime
 
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -67,6 +68,80 @@ interface MediaSourceHost : Closeable, MediaProvider {
                 sourceKey = key,
                 settings = JsonObject(settings.values()),
                 environment = environment,
+            )
+            return JsMediaSourceHost(
+                id,
+                key,
+                description,
+                context,
+                settings,
+                environment.callTimeoutMs,
+                environment.videoSourcesTimeoutMs,
+            )
+        }
+
+        /**
+         * Loads a Seanime online-streaming provider: [scripts] (vendor, shim-base, the pinned shim), then
+         * `__seanimeShim.load(entry, code)`, which sets `__mediaExtension` (`contracts/source-shims/README.md`).
+         */
+        suspend fun loadSeanime(
+            prelude: String,
+            scripts: List<Pair<String, String>>,
+            entry: String,
+            code: String,
+            key: String,
+            id: Long,
+            settings: MediaSettingsStore,
+            environment: MediaHostEnvironment,
+        ): JsMediaSourceHost {
+            val load = "__seanimeShim.load(${mediaJson.encodeToString(String.serializer(), entry)}, " +
+                "${mediaJson.encodeToString(String.serializer(), code)}); 0"
+            val setup = MediaJsSetup(after = scripts + ("seanime-load.js" to load))
+            val (context, description) = MediaJsContext.load(
+                prelude = prelude,
+                script = "",
+                sourceKey = key,
+                settings = JsonObject(settings.values()),
+                environment = environment,
+                setup = setup,
+            )
+            return JsMediaSourceHost(
+                id,
+                key,
+                description,
+                context,
+                settings,
+                environment.callTimeoutMs,
+                environment.videoSourcesTimeoutMs,
+            )
+        }
+
+        /**
+         * Loads a Sora module: [module] (its JSON text) as `__soraModule`, the module's [script], then the pinned
+         * [shim], which registers the source (`contracts/source-shims/README.md`). Throws [MediaLoadException].
+         */
+        suspend fun loadSora(
+            prelude: String,
+            shim: String,
+            module: String,
+            script: String,
+            key: String,
+            id: Long,
+            settings: MediaSettingsStore,
+            environment: MediaHostEnvironment,
+        ): JsMediaSourceHost {
+            val setup = MediaJsSetup(
+                script = script,
+                before = "globalThis.__soraModule = ${mediaJson.encodeToString(String.serializer(), module)};",
+                after = listOf("sora-shim.js" to shim),
+            )
+            val (context, description) = MediaJsContext.load(
+                prelude = prelude,
+                script = script,
+                sourceKey = key,
+                settings = JsonObject(settings.values()),
+                environment = environment,
+                setup = setup,
             )
             return JsMediaSourceHost(
                 id,

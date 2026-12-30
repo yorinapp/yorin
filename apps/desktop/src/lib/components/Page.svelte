@@ -7,6 +7,7 @@
     eyebrow,
     subtitle,
     actions,
+    titleExtra,
     children,
     width = 'wide',
   }: {
@@ -14,6 +15,8 @@
     eyebrow?: string;
     subtitle?: string;
     actions?: Snippet;
+    /** A control beside the title (a source's language). */
+    titleExtra?: Snippet;
     children: Snippet;
     width?: 'wide' | 'narrow';
   } = $props();
@@ -23,7 +26,10 @@
   <header>
     <div class="titles">
       {#if eyebrow}<span class="eyebrow">{eyebrow}</span>{/if}
-      <h1 class="t-title1">{title}</h1>
+      <div class="title">
+        <h1 class="t-title1">{title}</h1>
+        {#if titleExtra}{@render titleExtra()}{/if}
+      </div>
       {#if subtitle}<p class="t-2">{subtitle}</p>{/if}
     </div>
     {#if actions}<div class="actions">{@render actions()}</div>{/if}
@@ -54,6 +60,11 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
+  }
+  .title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
   }
   .eyebrow {
     display: flex;

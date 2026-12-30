@@ -1,0 +1,146 @@
+// swiftlint:disable function_body_length line_length
+import Foundation
+import Testing
+@testable import NovelRuntime
+
+/// `contracts/fixtures/sources/ireader/cases.json` through the real novel runtime and the bundled IReader shim.
+struct IReaderShimTests {
+    struct Case: CustomTestStringConvertible, Sendable {
+        let name: String
+        var testDescription: String {
+            name
+        }
+    }
+
+    static let root: URL = {
+        var url = URL(fileURLWithPath: #filePath)
+        // IReaderShimTests.swift, NovelRuntimeTests, Tests, MangaKit, Packages, ios, apps.
+        for _ in 0 ..< 7 {
+            url.deleteLastPathComponent()
+        }
+        return url.appendingPathComponent("contracts/fixtures/sources/ireader", isDirectory: true)
+    }()
+
+    static func text(_ path: String) throws -> String {
+        try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
+    }
+
+    static func spec() throws -> [String: Any] {
+        try (JSONSerialization.jsonObject(with: Data(text("cases.json").utf8)) as? [String: Any]) ?? [:]
+    }
+
+    static let cases: [Case] = ((try? spec())?["cases"] as? [[String: Any]] ?? []).compactMap { ($0["name"] as? String).map(Case.init) }
+
+    /// Answers a case's `routes` and logs `METHOD url [header=value]`.
+    final class Routes: NovelHTTPTransport, @unchecked Sendable {
+        private let lock = NSLock()
+        private var log: [String] = []
+        private let spec: [String: Any]
+
+        init(spec: [String: Any]) {
+            self.spec = spec
+        }
+
+        var requests: [String] {
+            lock.withLock { log }
+        }
+
+        func send(_ request: NovelHTTPRequest) async throws -> NovelHTTPResponse {
+            var line = "\(request.method) \(request.url)"
+            for name in spec["logHeaders"] as? [String] ?? [] {
+                if let value = request.headers[name.lowercased()] { line += " \(name)=\(value)" }
+            }
+            lock.withLock { log.append(line) }
+            let routes = spec["routes"] as? [[String: Any]] ?? []
+            let route = routes.first { route in
+                let target = route["url"] as? String ?? ""
+                let matches = route["match"] as? String == "prefix" ? request.url.hasPrefix(target) : request.url == target
+                return matches && (route["method"] as? String).map { $0 == request.method } ?? true
+            }
+            guard let route else { return NovelHTTPResponse(status: 404, url: request.url, body: Data("not found".utf8)) }
+            var body = Data()
+            if let file = route["file"] as? String {
+                body = try Data(contentsOf: IReaderShimTests.root.appendingPathComponent(file))
+            } else if let text = route["body"] as? String {
+                body = Data(text.utf8)
+            } else if let value = route["body"] {
+                body = try JSONSerialization.data(withJSONObject: value, options: .fragmentsAllowed)
+            }
+            return NovelHTTPResponse(
+                status: route["status"] as? Int ?? 200, url: request.url,
+                headers: route["headers"] as? [String: String] ?? [:], body: body
+            )
+        }
+    }
+
+    @Test func countsAreNotEmpty() {
+        #expect(Self.cases.count == 8)
+    }
+
+    @Test(arguments: cases)
+    func ireaderCase(_ run: Case) async throws {
+        let spec = try Self.spec()
+        let item = try #require((spec["cases"] as? [[String: Any]])?.first { $0["name"] as? String == run.name })
+        let expect = item["expect"] as? [String: Any] ?? [:]
+        let transport = Routes(spec: spec)
+        func same(_ left: Any?, _ right: Any?) -> Bool {
+            let encode = { (value: Any?) in
+                (value.flatMap { try? JSONSerialization.data(withJSONObject: $0, options: [.fragmentsAllowed, .sortedKeys]) })
+                    .map { String(decoding: $0, as: UTF8.self) }
+            }
+            guard let one = (left as? NSObject), let two = (right as? NSObject) else { return encode(left) == encode(right) }
+            return one.isEqual(two)
+        }
+        if item["call"] as? String == "parseIndex" {
+            let url = try #require(URL(string: item["indexUrl"] as? String ?? ""))
+            let entries = try IReaderIndexReader.parse(Self.text(item["index"] as? String ?? ""), url: url)
+            let objects = entries.compactMap { (try? JSONSerialization.jsonObject(with: Data($0.json.utf8))) }
+            #expect(same(objects, expect["equals"]))
+            return
+        }
+        let sources = spec["sources"] as? [String: [String: Any]] ?? [:]
+        let source = try #require(sources[item["source"] as? String ?? ""])
+        let indexURL = try #require(URL(string: source["indexUrl"] as? String ?? ""))
+        let entries = try IReaderIndexReader.parse(Self.text(source["index"] as? String ?? ""), url: indexURL)
+        let entry = try #require(entries.first { $0.id == source["id"] as? String })
+        let bundle = try IReaderBundle(
+            entryJSON: entry.json, runtime: (source["runtime"] as? String).map { try Self.text($0) } ?? "",
+            code: Self.text(source["code"] as? String ?? "")
+        )
+        let call = item["call"] as? String ?? ""
+        do {
+            let plugin = try NovelPlugin(
+                source: bundle.script, pluginID: "ireader.\(entry.id)", transport: transport, storage: InMemoryNovelPluginStorage()
+            )
+            if call == "load" {
+                #expect((expect["equals"] as? [String: Any])?["ok"] as? Bool == true)
+                return
+            }
+            if call == "describe" {
+                let wanted = expect["equals"] as? [String: Any] ?? [:]
+                #expect(plugin.description.id == wanted["id"] as? String)
+                #expect(plugin.description.name == wanted["name"] as? String)
+                #expect(plugin.description.version == wanted["version"] as? String)
+                #expect(plugin.description.site == wanted["site"] as? String)
+                return
+            }
+            let args = try String(decoding: JSONSerialization.data(withJSONObject: item["args"] as? [Any] ?? []), as: UTF8.self)
+            let raw = try await plugin.invokeRaw(call, argumentsJSON: args)
+            let value = try JSONSerialization.jsonObject(with: Data(raw.utf8), options: .fragmentsAllowed)
+            if let needle = (expect["error"] as? [String: Any])?["contains"] as? String {
+                #expect(raw.contains(needle), "\(raw)")
+            } else if let equals = expect["equals"] {
+                #expect(same(value, equals), "\(raw)")
+            }
+        } catch {
+            if let needle = (expect["error"] as? [String: Any])?["contains"] as? String {
+                #expect("\(error) \(error.localizedDescription)".contains(needle), "\(error)")
+            } else {
+                Issue.record("\(error)")
+            }
+        }
+        if let requests = expect["requests"] as? [String] {
+            #expect(transport.requests == requests)
+        }
+    }
+}

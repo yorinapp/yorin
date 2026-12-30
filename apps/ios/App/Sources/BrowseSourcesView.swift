@@ -4,7 +4,7 @@ import SourceRuntime
 import SwiftUI
 
 /// Browse › Sources: the installed sources of one mode (search and view options, the updates strip, Last used,
-/// Pinned, languages or one A to Z list, add-ons, servers), then Get more per repository, with a floating Add.
+/// Pinned, one row per source, add-ons, servers), then Get more per repository, with a floating Add.
 /// Manga, Anime, Movies & TV and Books each list only their own; "Show every type as tabs" adds kind chips.
 struct BrowseSourcesView: View {
     let mode: MediaMode
@@ -21,13 +21,12 @@ struct BrowseSourcesView: View {
     @State private var addRequest: AddRequest?
     @State private var detail: SourceListItem?
     @State private var uninstalling: SourceItem?
-    @State private var pendingUnverified: AvailableItem?
+    @State private var pendingUnverified: [AvailableItem] = []
     @State private var editingServer: BookServer?
     @State private var removingServer: ServerRemovalTarget?
     @State private var removingRepo: CloudStreamRepoTarget?
     @AppStorage(BrowseSourcesKeys.lastUsed) private var showLastUsed = true
     @AppStorage(BrowseSourcesKeys.pinned) private var showPinned = true
-    @AppStorage(BrowseSourcesKeys.groupByLanguage) private var groupByLanguage = true
     @AppStorage(BrowseSourcesKeys.getMore) private var showGetMore = true
     @AppStorage(BrowseSourcesKeys.everyTypeAsTabs) private var everyTypeAsTabs = false
     @AppStorage(BrowseLastUsed.mediaKey) private var lastMedia = -1
@@ -54,7 +53,6 @@ struct BrowseSourcesView: View {
         BrowseSourcesOptions(
             showLastUsed: showLastUsed,
             showPinned: showPinned,
-            groupByLanguage: groupByLanguage,
             showGetMore: showGetMore
         )
     }
@@ -101,27 +99,46 @@ struct BrowseSourcesView: View {
         return text.isEmpty || name.localizedCaseInsensitiveContains(text)
     }
 
-    private func sections(_ sources: [SourceItem]) -> [SourceSections.Section] {
-        // Only manga follows the languages chosen in Settings; the other kinds list what is installed.
-        let languages = kind == .manga
-            ? preferences.enabledLanguages.union([app.localSource.lang])
-            // Extensions installed on this iPhone were chosen one by one: their languages are shown.
-            .union(sources.filter { app.localExtensions.sourceIDs.contains($0.id) }.map(\.lang))
-            : Set(sources.map(\.lang))
-        return SourceSections.make(
-            sources: sources.filter { matches($0.name) },
-            pinned: preferences.pinnedSources,
+    private func rows(_ sources: [SourceItem]) -> [SourceGroupRow] {
+        SourceGroupRow.make(
+            sources: sources,
+            origins: SourceGroupRow.origins(app: app),
             hidden: preferences.hiddenSources,
-            languages: languages,
+            languages: preferences.languageOrder,
+            showEvery: preferences.showEveryLanguage,
+            always: [app.localSource.id],
+            remembered: SourceLanguageMemory.shared.code
+        )
+    }
+
+    private func sections(_ sources: [SourceItem]) -> [SourceSections.Section] {
+        SourceSections.make(
+            rows: rows(sources).filter { matches($0.name) },
+            pinned: preferences.pinnedSources,
             lastUsed: lastUsedID,
             options: options
         )
     }
 
+    /// "English, Japanese": the languages the lists show, and the way to change them.
+    private var languagesButton: some View {
+        let codes = preferences.languageOrder.filter { SourceLanguageGroups.code($0) != "all" }
+        let title = preferences.showEveryLanguage || codes.isEmpty
+            ? "All languages" : codes.map(SourceSections.languageName).joined(separator: ", ")
+        return Button(title) { navigate(.sourceLanguages) }
+            .buttonStyle(.plain)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(palette.readableAccent(on: palette.background))
+            .textCase(nil)
+            .lineLimit(1)
+            .accessibilityHint("Source languages")
+            .accessibilityIdentifier("browse.sources.languages")
+    }
+
     private func addons(_ items: [SourceListItem]) -> [SourceListItem] {
         items.filter {
             switch $0.target {
-            case .addon, .pluginRepo, .cloudStreamRepo: $0.tabs.contains(tab) && matches($0.name)
+            case .addon, .pluginRepo, .cloudStreamRepo, .hayase: $0.tabs.contains(tab) && matches($0.name)
             default: false
             }
         }
@@ -138,7 +155,7 @@ struct BrowseSourcesView: View {
     private var cards: [SourcesLogic.Card] {
         guard showGetMore else { return [] }
         return SourcesLogic.getMore(
-            candidates, repos: repos, tab: tab, languages: preferences.enabledLanguages, query: query
+            candidates, repos: repos, tab: tab, languages: preferences.filterLanguages, query: query
         )
     }
 
@@ -225,19 +242,17 @@ struct BrowseSourcesView: View {
         .onChange(of: mode) { _, new in kind = new }
         .alert(
             "Install an unverified source?",
-            isPresented: Binding { pendingUnverified != nil } set: {
+            isPresented: Binding { !pendingUnverified.isEmpty } set: {
                 if !$0 {
-                    pendingUnverified = nil
+                    pendingUnverified = []
                 }
             }
         ) {
             Button("Install") {
-                if let item = pendingUnverified {
-                    queue.enqueue([item], app: app)
-                }
-                pendingUnverified = nil
+                queue.enqueue(pendingUnverified, app: app)
+                pendingUnverified = []
             }
-            Button("Cancel", role: .cancel) { pendingUnverified = nil }
+            Button("Cancel", role: .cancel) { pendingUnverified = [] }
         } message: {
             Text("This source comes from a repo \(Brand.name) doesn't check. Its script runs in its own sandbox, "
                 + "but only install sources you trust.")
@@ -292,10 +307,11 @@ struct BrowseSourcesView: View {
                 let paused = onDeviceKind && app.localExtensions.isPaused ? app.localExtensions.sourceIDs : []
                 ForEach(sections) { section in
                     Section {
-                        ForEach(section.sources) { source in
+                        ForEach(section.rows) { row in
+                            let source = row.open
                             BrowseSourceRow(
-                                source: source,
-                                pinned: preferences.pinnedSources.contains(String(source.id)),
+                                row: row,
+                                pinned: row.isPinned(preferences.pinnedSources),
                                 open: openRoute(source.id),
                                 latest: latestRoute(source),
                                 manage: kind == .novels ? nil : { manage(source) },
@@ -306,6 +322,11 @@ struct BrowseSourcesView: View {
                         }
                     } header: {
                         sectionHeader(section)
+                    } footer: {
+                        if section.id == sections.last?.id, section.rows.contains(where: { $0.members.count > 1 }) {
+                            Text("One row per source. It opens in the first of your languages; the language "
+                                + "button switches. Other languages stay hidden: Settings › Source languages.")
+                        }
                     }
                     .themedRows()
                 }
@@ -347,6 +368,14 @@ struct BrowseSourcesView: View {
             // Screenshots: `-uitest-sources-scroll get-more` scrolls to Get more.
             .task {
                 let arguments = ProcessInfo.processInfo.arguments
+                if arguments.contains("-uitest-sources-add") {
+                    try? await Task.sleep(for: .seconds(2))
+                    addRequest = AddRequest(link: "")
+                }
+                if arguments.contains("-uitest-sources-languages") {
+                    try? await Task.sleep(for: .seconds(2))
+                    navigate(.sourceLanguages)
+                }
                 if arguments.contains("-uitest-sources-options") {
                     try? await Task.sleep(for: .seconds(2))
                     showingOptions = true
@@ -494,7 +523,7 @@ struct BrowseSourcesView: View {
         Text(title).modifier(SourcesHeaderStyle()).accessibilityAddTraits(.isHeader)
     }
 
-    /// A section title, and the Hide or One list button of the sections that have one.
+    /// A section title, and the Hide or languages button of the sections that have one.
     @ViewBuilder
     private func sectionHeader(_ section: SourceSections.Section) -> some View {
         switch section.kind {
@@ -502,27 +531,15 @@ struct BrowseSourcesView: View {
             headerWithButton(section.title, button: "Hide") { showLastUsed = false }
         case .pinned:
             headerWithButton(section.title, button: "Hide") { showPinned = false }
-        case .all:
-            headerLabel(section.title)
-        case .server:
-            headerLabel("\(section.title) · \(section.sources.count)")
-        case .language:
-            if section.id == firstLanguageID {
-                headerWithButton(section.title, button: "One list") { groupByLanguage = false }
-            } else {
+        case .installed:
+            HStack {
                 headerLabel(section.title)
+                Spacer(minLength: 8)
+                languagesButton
             }
+        case .server:
+            headerLabel("\(section.title) · \(section.rows.count)")
         }
-    }
-
-    private var firstLanguageID: String? {
-        sections(installedSources()).first {
-            if case .language = $0.kind {
-                true
-            } else {
-                false
-            }
-        }?.id
     }
 
     private func headerWithButton(_ title: String, button: String, action: @escaping () -> Void) -> some View {
@@ -621,33 +638,36 @@ struct BrowseSourcesView: View {
         case let .cloudStreamRepo(serverID, url): .cloudStreamRepo(serverID: serverID, url: url)
         default: nil
         }
-        return Group {
+        return Button {
+            // An installed torrent or subtitle extension has no page of its own: its sheet.
             if let route {
-                Button { navigate(route) } label: {
-                    HStack(spacing: 12) {
-                        SourceMark(name: item.name, url: item.iconURL, tone: item.health.tone)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.name).font(.body).lineLimit(1)
-                            HStack(spacing: 6) {
-                                SourceKindBadge(text: item.badge)
-                                Text(item.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                        }
+                navigate(route)
+            } else {
+                detail = item
+            }
+        } label: {
+            HStack(spacing: 12) {
+                SourceMark(name: item.name, url: item.iconURL, tone: item.health.tone)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.name).font(.body).lineLimit(1)
+                    HStack(spacing: 6) {
+                        SourceKindBadge(text: item.badge)
+                        Text(item.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
-                    .padding(.vertical, 2)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                .contextMenu {
-                    if case let .addon(key) = item.target {
-                        Button("Add-on settings", systemImage: "gearshape") { navigate(.stremioAddon(key: key)) }
-                    }
-                    if case let .cloudStreamRepo(serverID, url) = item.target {
-                        Button("Remove repository", systemImage: "trash", role: .destructive) {
-                            removingRepo = CloudStreamRepoTarget(serverID: serverID, url: url, name: item.name)
-                        }
-                    }
+            }
+            .padding(.vertical, 2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+        .contextMenu {
+            if case let .addon(key) = item.target {
+                Button("Add-on settings", systemImage: "gearshape") { navigate(.stremioAddon(key: key)) }
+            }
+            if case let .cloudStreamRepo(serverID, url) = item.target {
+                Button("Remove repository", systemImage: "trash", role: .destructive) {
+                    removingRepo = CloudStreamRepoTarget(serverID: serverID, url: url, name: item.name)
                 }
             }
         }
@@ -675,17 +695,18 @@ struct BrowseSourcesView: View {
         let byID = Dictionary(model.available.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         ForEach(Array(cards.enumerated()), id: \.element.url) { index, card in
             let items = card.ids.compactMap { byID[$0] }
+            let groups = card.groups.map { $0.compactMap { byID[$0] } }.filter { !$0.isEmpty }
             Section {
                 if index == 0 {
                     cardHeader(card, items: items)
-                    ForEach(items.prefix(SourcesLogic.cardPreview)) { item in
-                        availableRow(item)
+                    ForEach(groups.prefix(SourcesLogic.cardPreview), id: \.first?.id) { group in
+                        availableRow(group)
                     }
-                    if items.count > SourcesLogic.cardPreview {
+                    if groups.count > SourcesLogic.cardPreview {
                         NavigationLink {
                             RepositoryPage(url: card.url, tab: tab)
                         } label: {
-                            Text("Show all \(items.count)")
+                            Text("Show all \(groups.count)")
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(palette.readableAccent(on: palette.background))
                                 .frame(maxWidth: .infinity)
@@ -699,7 +720,7 @@ struct BrowseSourcesView: View {
                             SourceIcon(name: card.name, size: 36)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(card.name).font(.subheadline.weight(.bold)).lineLimit(1)
-                                Text(SourcesLogic.cardLine(count: card.ids.count, languages: card.languages))
+                                Text(SourcesLogic.cardLine(count: card.groups.count, languages: card.languages))
                                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             }
                         }
@@ -715,7 +736,7 @@ struct BrowseSourcesView: View {
             SourceIcon(name: card.name, size: 36)
             VStack(alignment: .leading, spacing: 2) {
                 Text(card.name).font(.subheadline.weight(.bold)).lineLimit(1)
-                Text(SourcesLogic.cardLine(count: card.ids.count, languages: card.languages))
+                Text(SourcesLogic.cardLine(count: card.groups.count, languages: card.languages))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer(minLength: 8)
@@ -724,30 +745,37 @@ struct BrowseSourcesView: View {
                 .font(.footnote.weight(.bold))
                 .foregroundStyle(palette.readableAccent(on: palette.background))
                 .frame(minHeight: 44)
-                .accessibilityLabel("Install all \(items.count) from \(card.name)")
+                .accessibilityLabel("Install all \(card.groups.count) from \(card.name)")
         }
     }
 
-    private func availableRow(_ item: AvailableItem) -> some View {
-        HStack(spacing: 12) {
-            SourceIcon(name: item.name, url: item.iconURL, size: 36).opacity(0.9)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.name).font(.body).lineLimit(1)
-                Text(SourceSections.languageName(item.lang) + (item.unverified ? " · Unverified repo" : ""))
-                    .font(.caption)
-                    .foregroundStyle(item.unverified ? Color.orange : Color.secondary)
-                    .lineLimit(1)
+    /// One source a repository offers, in every language of yours; Install gets them all.
+    @ViewBuilder
+    private func availableRow(_ group: [AvailableItem]) -> some View {
+        if let item = group.first {
+            let languages = SourcePick.languages(of: group, preferences: preferences)
+            HStack(spacing: 12) {
+                SourceIcon(name: item.name, url: item.iconURL, size: 36).opacity(0.9)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(SourceLanguageGroups.strippedName(item.name, lang: item.lang)).font(.body).lineLimit(1)
+                    Text(SourcePick.languageText(languages, named: 1) + (item.unverified ? " · Unverified repo" : ""))
+                        .font(.caption)
+                        .foregroundStyle(item.unverified ? Color.orange : Color.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                let state = group.map { queue.state($0.id) }.first(where: \.isActive) ?? queue.state(item.id)
+                SourceGetControl(state: state, title: "Install") { install(group) }
             }
-            Spacer(minLength: 8)
-            SourceGetControl(state: queue.state(item.id), title: "Install") { install(item) }
         }
     }
 
-    private func install(_ item: AvailableItem) {
-        if item.unverified {
-            pendingUnverified = item
+    private func install(_ group: [AvailableItem]) {
+        let wanted = group.filter { item in item.candidate.spoken.contains(where: preferences.showsLanguage) }
+        if wanted.contains(where: \.unverified) {
+            pendingUnverified = wanted
         } else {
-            queue.enqueue([item], app: app)
+            queue.enqueue(wanted, app: app)
         }
     }
 
@@ -808,7 +836,7 @@ private struct SourcesHeaderStyle: ViewModifier {
 
 /// One source: tap to browse popular, "Latest" for latest updates, swipe to pin or hide.
 private struct BrowseSourceRow: View {
-    let source: SourceItem
+    let row: SourceGroupRow
     let pinned: Bool
     let open: Route
     let latest: Route?
@@ -823,12 +851,72 @@ private struct BrowseSourceRow: View {
     @Environment(\.palette) private var palette
     @Environment(\.navigate) private var navigate
 
-    /// "English · Aidoku", as Aidoku's source list shows language and kind.
+    private var source: SourceItem {
+        row.open
+    }
+
+    /// "English", "12 languages"; the runtime only when another source has the same name.
     private var subtitle: String {
-        [SourceSections.languageName(source.lang), source.runtime].compactMap(\.self).joined(separator: " · ")
+        [row.languageLine, row.ambiguous ? source.runtime : nil].compactMap(\.self).joined(separator: " · ")
     }
 
     var body: some View {
+        HStack(spacing: 8) {
+            openButton
+            if row.members.count > 1 {
+                SourceLanguageMenu(row: row, selected: source) { member in
+                    SourceLanguageMemory.shared.remember(row.id, lang: member.lang)
+                }
+                .buttonStyle(.borderless)
+            }
+        }
+        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+        .accessibilityActions {
+            if let latest {
+                Button("Latest") { navigate(latest) }
+            }
+            Button(pinned ? "Unpin" : "Pin") { togglePin() }
+            Button("Hide") { hide() }
+        }
+        .swipeActions(edge: .trailing) {
+            Button(pinned ? "Unpin" : "Pin", systemImage: pinned ? "pin.slash" : "pin") { togglePin() }
+                .tint(palette.primary)
+            Button("Hide", systemImage: "eye.slash") { hide() }
+                .tint(.gray)
+            if let uninstall {
+                Button("Uninstall", systemImage: "trash", action: uninstall)
+                    .tint(.red)
+            }
+        }
+        .contextMenu {
+            Button(pinned ? "Unpin" : "Pin", systemImage: pinned ? "pin.slash" : "pin") { togglePin() }
+            Button("Hide from Browse", systemImage: "eye.slash") { hide() }
+            if let manage {
+                Button("Details and remove…", systemImage: "info.circle", action: manage)
+            }
+            if let uninstall {
+                Button("Uninstall", systemImage: "trash", role: .destructive, action: uninstall)
+            }
+            if open == .source(id: source.id, listing: .popular) {
+                Button("Settings", systemImage: "gearshape") { navigate(.sourceSettings(id: source.id)) }
+            }
+        }
+    }
+
+    /// Pinning pins the source in every language.
+    private func togglePin() {
+        for key in row.keys where preferences.pinnedSources.contains(key) == pinned {
+            preferences.togglePinned(key: key)
+        }
+    }
+
+    private func hide() {
+        for key in row.keys {
+            preferences.hiddenSources.insert(key)
+        }
+    }
+
+    private var openButton: some View {
         Button {
             // A paused source waits for its runtime (the banner above offers Try again).
             if !paused {
@@ -880,40 +968,6 @@ private struct BrowseSourceRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-        .accessibilityActions {
-            if let latest {
-                Button("Latest") { navigate(latest) }
-            }
-            Button(pinned ? "Unpin" : "Pin") { preferences.togglePinned(source.id) }
-            Button("Hide") { preferences.hiddenSources.insert(String(source.id)) }
-        }
-        .swipeActions(edge: .trailing) {
-            Button(pinned ? "Unpin" : "Pin", systemImage: pinned ? "pin.slash" : "pin") {
-                preferences.togglePinned(source.id)
-            }
-            .tint(palette.primary)
-            Button("Hide", systemImage: "eye.slash") {
-                preferences.hiddenSources.insert(String(source.id))
-            }
-            .tint(.gray)
-            if let uninstall {
-                Button("Uninstall", systemImage: "trash", action: uninstall)
-                    .tint(.red)
-            }
-        }
-        .contextMenu {
-            SourceBrowseChoices(keys: [String(source.id)])
-            if let manage {
-                Button("Details and remove…", systemImage: "info.circle", action: manage)
-            }
-            if let uninstall {
-                Button("Uninstall", systemImage: "trash", role: .destructive, action: uninstall)
-            }
-            if open == .source(id: source.id, listing: .popular) {
-                Button("Settings", systemImage: "gearshape") { navigate(.sourceSettings(id: source.id)) }
-            }
-        }
     }
 }
 
@@ -971,7 +1025,6 @@ struct SourcesUpdatesStrip: View {
 struct BrowseSourcesOptionsSheet: View {
     @AppStorage(BrowseSourcesKeys.lastUsed) private var showLastUsed = true
     @AppStorage(BrowseSourcesKeys.pinned) private var showPinned = true
-    @AppStorage(BrowseSourcesKeys.groupByLanguage) private var groupByLanguage = true
     @AppStorage(BrowseSourcesKeys.getMore) private var showGetMore = true
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
@@ -982,7 +1035,6 @@ struct BrowseSourcesOptionsSheet: View {
                 Section {
                     row("Last used", "Your most recent source on top", $showLastUsed)
                     row("Pinned", "Sources you pinned", $showPinned)
-                    row("Group by language", "Off: one list, A to Z", $groupByLanguage)
                     row("Get more", "Sources you can install, per repository", $showGetMore)
                 } footer: {
                     Text("All on by default. Each section header also has a Hide button.")
@@ -1135,7 +1187,8 @@ extension AvailableItem {
         }
         return SourcesLogic.Candidate(
             id: id, repository: repository, name: name, lang: lang, tabs: tabs,
-            installed: installed, hasUpdate: hasUpdate, runnable: runnable, installable: installable
+            installed: installed, hasUpdate: hasUpdate, runnable: runnable, installable: installable,
+            languages: languages, package: package
         )
     }
 }

@@ -416,4 +416,12 @@
         <item quantity="one">%1$d extension</item>
         <item quantity="other">%1$d extensions</item>
     </plurals>
+    <plurals name="src_more_languages">
+        <item quantity="one">+ %1$d language</item>
+        <item quantity="other">+ %1$d languages</item>
+    </plurals>
+    <plurals name="src_lang_count">
+        <item quantity="one">%d language</item>
+        <item quantity="other">%d languages</item>
+    </plurals>
 </resources>

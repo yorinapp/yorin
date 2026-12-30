@@ -102,6 +102,67 @@ static NSString *setCookieLine(NSHTTPCookie *c) {
     return line;
 }
 
+// What the app's WebView learned, handed to the host's requests: the cookies the sources' store holds for the URL
+// (a cf_clearance the user earned) that the host's own jar lacks, and the WebView's User-Agent for the host (the
+// clearance is tied to it). Same table as WebViewUserAgents (UserDefaults "webview_user_agents").
+static NSString *browserUserAgent(NSString *host) {
+    NSDictionary *table = [[NSUserDefaults standardUserDefaults] dictionaryForKey:@"webview_user_agents"];
+    NSString *candidate = host.lowercaseString;
+    if ([candidate hasPrefix:@"www."]) candidate = [candidate substringFromIndex:4];
+    while (candidate.length) {
+        NSString *agent = table[candidate];
+        if ([agent isKindOfClass:[NSString class]] && agent.length) return agent;
+        NSRange dot = [candidate rangeOfString:@"."];
+        if (dot.location == NSNotFound) break;
+        candidate = [candidate substringFromIndex:dot.location + 1];
+    }
+    return nil;
+}
+
+static void shareBrowserState(NSMutableURLRequest *request, NSURL *url) {
+    NSString *existing = [request valueForHTTPHeaderField:@"Cookie"] ?: @"";
+    NSMutableArray<NSString *> *extra = [NSMutableArray array];
+    for (NSHTTPCookie *c in [[NSHTTPCookieStorage sharedHTTPCookieStorage] cookiesForURL:url]) {
+        if ([existing containsString:[c.name stringByAppendingString:@"="]]) continue;
+        [extra addObject:[NSString stringWithFormat:@"%@=%@", c.name, c.value]];
+    }
+    if (extra.count) {
+        NSString *joined = [extra componentsJoinedByString:@"; "];
+        [request setValue:existing.length ? [NSString stringWithFormat:@"%@; %@", existing, joined] : joined
+            forHTTPHeaderField:@"Cookie"];
+    }
+    NSString *agent = browserUserAgent(url.host ?: @"");
+    if (agent) [request setValue:agent forHTTPHeaderField:@"User-Agent"];
+}
+
+// The last failed answer per host (status, the headers that tell a check from a block, and the first 2 KB of the
+// body), for the app to classify: the host reports a failed request as "HTTP n" only.
+static NSMutableDictionary<NSString *, NSDictionary *> *failures;
+static NSLock *failuresLock;
+
+static void noteAnswer(NSURL *url, NSHTTPURLResponse *response, NSData *data) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ failures = [NSMutableDictionary dictionary]; failuresLock = [NSLock new]; });
+    NSString *host = url.host.lowercaseString;
+    if (!host) return;
+    [failuresLock lock];
+    if (response.statusCode < 400) {
+        [failures removeObjectForKey:host];
+    } else {
+        NSMutableDictionary *headers = [NSMutableDictionary dictionary];
+        for (NSString *key in @[@"server", @"cf-mitigated", @"content-type", @"retry-after"]) {
+            for (NSString *name in response.allHeaderFields) {
+                if ([name.lowercaseString isEqualToString:key]) headers[key] = response.allHeaderFields[name];
+            }
+        }
+        NSData *head = [data subdataWithRange:NSMakeRange(0, MIN((NSUInteger)2048, data.length))];
+        NSString *snippet = [[NSString alloc] initWithData:head encoding:NSUTF8StringEncoding]
+            ?: [[NSString alloc] initWithData:head encoding:NSISOLatin1StringEncoding] ?: @"";
+        failures[host] = @{@"status": @(response.statusCode), @"headers": headers, @"body": snippet};
+    }
+    [failuresLock unlock];
+}
+
 static jobjectArray JNICALL execute0(JNIEnv *env, jclass cls, jstring jmethod, jstring jurl, jobjectArray jheaders,
                                      jbyteArray jbody, jlong timeoutMillis) {
     NSURL *url = [NSURL URLWithString:nsString(env, jurl)];
@@ -121,6 +182,7 @@ static jobjectArray JNICALL execute0(JNIEnv *env, jclass cls, jstring jmethod, j
         (*env)->DeleteLocalRef(env, name);
         (*env)->DeleteLocalRef(env, value);
     }
+    shareBrowserState(request, url);
     if (jbody) {
         jsize n = (*env)->GetArrayLength(env, jbody);
         NSMutableData *body = [NSMutableData dataWithLength:n];
@@ -147,6 +209,7 @@ static jobjectArray JNICALL execute0(JNIEnv *env, jclass cls, jstring jmethod, j
         return NULL;
     }
 
+    noteAnswer(url, response, data);
     NSMutableArray<NSString *> *pairs = [NSMutableArray array];
     [response.allHeaderFields enumerateKeysAndObjectsUsingBlock:^(NSString *name, NSString *value, BOOL *stop) {
         NSString *lower = name.lowercaseString;
@@ -324,6 +387,21 @@ static void *runCall(void *arg) {
     }
     (*vm)->DetachCurrentThread(vm);
     return NULL;
+}
+
+/// The last failed answer for `host` as JSON ({status, headers, body}), or NULL; the caller frees it.
+YORIN_JVM_EXPORT char *yorin_jvm_last_failure(const char *host) {
+    if (!host || !failures) return NULL;
+    [failuresLock lock];
+    NSDictionary *entry = failures[[NSString stringWithUTF8String:host].lowercaseString];
+    [failuresLock unlock];
+    if (!entry) return NULL;
+    NSData *json = [NSJSONSerialization dataWithJSONObject:entry options:0 error:nil];
+    if (!json) return NULL;
+    char *out = malloc(json.length + 1);
+    memcpy(out, json.bytes, json.length);
+    out[json.length] = 0;
+    return out;
 }
 
 YORIN_JVM_EXPORT char *yorin_jvm_call(const char *method, const char *json) {

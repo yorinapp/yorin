@@ -31,7 +31,11 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.chunked
 import kotlinx.coroutines.launch
 import logcat.LogPriority
+import mihon.feature.aidoku.AidokuManager
 import mihon.feature.common.utils.seriesKey
+import mihon.feature.hosts.IReaderManager
+import mihon.feature.hosts.KotatsuManager
+import mihon.feature.hosts.ShosetsuManager
 import mihon.feature.jssources.JsExtensionManager
 import mihon.feature.media.cloudstream.CloudStreamCompanion
 import mihon.feature.queue.BingeQueue
@@ -63,6 +67,10 @@ class BackupRestorer(
     private val preferenceRestorer: PreferenceRestorer,
     private val extensionStoreRestorer: ExtensionStoreRestorer,
     private val jsExtensionManager: JsExtensionManager,
+    private val aidokuManager: AidokuManager,
+    private val kotatsuManager: KotatsuManager,
+    private val shosetsuManager: ShosetsuManager,
+    private val ireaderManager: IReaderManager,
     private val mangaRestorer: MangaRestorer,
     private val backupDecoder: BackupDecoder,
     private val sourceManager: SourceManager,
@@ -180,7 +188,12 @@ class BackupRestorer(
             }
             if (options.extensionStores) {
                 restoreExtensionStores(backup.backupExtensionStores)
-                restoreMangaRepos(backup.shioriExtras?.mangaRepos.orEmpty())
+                restoreMangaRepos(
+                    MangaRepoBackup.lift(
+                        backup.shioriExtras?.mangaRepos.orEmpty(),
+                        backup.shioriExtras?.mediaSourceRepos.orEmpty(),
+                    ).first,
+                )
                 if (backup.backupCloudStreamRepos.isNotEmpty()) {
                     cloudStreamCompanion.restoreRepositories {
                         CloudStreamBackup.merge(it, backup.backupCloudStreamRepos)
@@ -329,15 +342,33 @@ class BackupRestorer(
         )
     }
 
-    /** Yorin JS repos from `ShioriExtras.mangaRepos`, merged: one address is one repo, none removed. */
+    /** The repos in `ShioriExtras.mangaRepos`, merged into their lists (unrun kinds kept): one address is one repo, none removed. */
     private fun restoreMangaRepos(repos: List<BackupMangaRepo>) {
-        val added = MangaRepoBackup.toRestore(
+        val merged = MangaRepoBackup.merge(
             backup = repos,
-            local = jsExtensionManager.repositories.value.map { it to MangaRepoBackup.YORIN_JS },
+            local = jsExtensionManager.repositories.value.map { it to MangaRepoBackup.YORIN_JS } +
+                aidokuManager.repositories.value.map { it to MangaRepoBackup.AIDOKU } +
+                jsExtensionManager.shimRepositories.value.map { it.url to it.format } +
+                kotatsuManager.addresses.map { it to MangaRepoBackup.KOTATSU } +
+                shosetsuManager.repositories.value.map { it to MangaRepoBackup.SHOSETSU } +
+                ireaderManager.repositories.value.map { it to MangaRepoBackup.IREADER } +
+                MangaRepoBackup.kept(context).map { it.url to it.kind },
             runs = MangaRepoBackup.RUNS,
             key = { SetupKeys.normalize(it) ?: it.trim() },
         )
-        jsExtensionManager.restoreRepositories(added.map { it.url })
+        val added = merged.added
+        // Kinds this build doesn't run are kept and written back in the next backups.
+        MangaRepoBackup.keep(context, merged.kept)
+        jsExtensionManager.restoreRepositories(added.filter { it.kind == MangaRepoBackup.YORIN_JS }.map { it.url })
+        aidokuManager.restoreRepositories(added.filter { it.kind == MangaRepoBackup.AIDOKU }.map { it.url })
+        kotatsuManager.restore(added.filter { it.kind == MangaRepoBackup.KOTATSU }.map { it.url })
+        shosetsuManager.restoreRepositories(added.filter { it.kind == MangaRepoBackup.SHOSETSU }.map { it.url })
+        // An IReader repository goes to both stores: the JVM host runs its APK and JAR entries, the shim its JS ones.
+        ireaderManager.restoreRepositories(added.filter { it.kind == MangaRepoBackup.IREADER }.map { it.url })
+        jsExtensionManager.restoreShimRepositories(
+            added.filter { it.kind in MangaRepoBackup.SHIMS }
+                .map { JsExtensionManager.ShimRepoRef(it.kind, it.url) },
+        )
     }
 
     private fun CoroutineScope.restoreExtensionStores(

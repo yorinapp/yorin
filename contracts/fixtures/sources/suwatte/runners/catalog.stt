@@ -1,0 +1,39 @@
+// Example source in the shape of the newer Suwatte toolchain, written for Yorin's tests (not a real source):
+// `var SourcePackage` with `bootstrap` and `SourceMetadata`, `HttpClient`, `getSearchResults`, `getChapterPages`.
+var SourcePackage = (() => {
+  "use strict";
+  const BASE = "https://suwatte.example.test";
+  class Source {
+    constructor() {
+      this.client = new HttpClient({ baseUrl: BASE, headers: { Referer: BASE + "/" } });
+    }
+    async json(path, params) {
+      const response = await this.client.get(path, { params: params });
+      return response.json();
+    }
+    getSortOptions() {
+      return Promise.resolve({ options: [{ id: "popular", title: "Popular" }, { id: "latest", title: "Latest" }] });
+    }
+    async getSearchResults(request, page) {
+      const data = await this.json("/api/series", { page: page, sort: request.sort && request.sort.key, q: request.query });
+      return { items: data.items.map((i) => ({ id: i.id, title: i.name, coverImage: BASE + i.cover, rating: 0 })), isLastPage: !data.more };
+    }
+    async getContent(id) {
+      const data = await this.json("/api/series/" + id);
+      return { title: data.name, coverImage: BASE + data.cover, summary: data.about, status: 4, genres: [{ id: "a", title: "Action" }], credits: [{ name: "Example Writer", role: "Author" }], webUrl: BASE + "/series/" + id };
+    }
+    async getChapters(id) {
+      const data = await this.json("/api/series/" + id + "/chapters");
+      return data.chapters.map((c, i) => ({ id: c.id, index: i, number: c.number, title: c.title, isLocked: !!c.locked, providers: [{ id: "g", name: "Example Group", links: [] }] }));
+    }
+    async getChapterPages(_contentId, chapterId) {
+      const data = await this.json("/api/chapters/" + chapterId);
+      return data.pages.map((p) => ({ url: BASE + p }));
+    }
+  }
+  return {
+    SourceMetadata: { id: "en.example", name: "Example Catalog", version: 1.1, website: BASE, rating: 1, languages: ["en"] },
+    SourceConfiguration: { imageReferer: BASE + "/" },
+    bootstrap: () => new Source(),
+  };
+})();

@@ -471,6 +471,8 @@ export interface NovelsApi {
   // Repositories and plugins. Yorin ships no repository: users add them by URL.
   repos(): Promise<NovelRepo[]>;
   addRepo(url: string): Promise<NovelRepo>;
+  /** What a repo offers, without adding it. */
+  previewRepo(url: string): Promise<{ url: string; name: string; plugins: NovelPlugin[] }>;
   removeRepo(url: string): Promise<void>;
   refreshRepo(url: string): Promise<NovelRepo>;
   /** Everything the repositories offer merged with what is installed; `reload` asks the repositories again. */

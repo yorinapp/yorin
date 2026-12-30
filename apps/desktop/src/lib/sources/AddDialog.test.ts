@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { YorinServerApi } from '$lib/yorinserver/types';
 
@@ -59,16 +59,16 @@ describe('Add dialog: CloudStream and Aniyomi repositories', () => {
     nav.goto.mockClear();
   });
 
+  /** The repository's card stays in the dialog, with what it offers. */
+  const listed = () => screen.findByRole('button', { name: 'Done' });
+
   it('a cloudstreamrepo:// link offers Add to Yorin server when the server is on', async () => {
     await open('running', 'cloudstreamrepo://cs.example.org/repo/repo.json');
     const add = await screen.findByRole('button', { name: 'Add to Yorin server' });
     expect(screen.queryByText(/can't run them/)).toBeNull();
     await fireEvent.click(add);
-    await waitFor(() =>
-      expect(nav.goto).toHaveBeenCalledWith(
-        `/yorin-server/repo?family=cloudstream&url=${encodeURIComponent('https://cs.example.org/repo/repo.json')}`,
-      ),
-    );
+    await listed();
+    expect(nav.goto).not.toHaveBeenCalled();
   });
 
   it('a repo.json whose plugin list is CloudStream is read and offered too', async () => {
@@ -90,15 +90,35 @@ describe('Add dialog: CloudStream and Aniyomi repositories', () => {
     expect(screen.getByText(/Aniyomi anime extension repository/)).toBeTruthy();
   });
 
-  it('a Mihon index.pb link is added to the server (not Suwayomi) and opens the repository page', async () => {
+  it('a Mihon index.pb link is added to the server (not Suwayomi) and lists its extensions', async () => {
     await open('running', 'https://manga.example.org/owner/extensions/raw/repo/index.pb');
     expect(await screen.findByText(/Mihon extension repository/)).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: 'Add to Yorin server' }));
-    await waitFor(() =>
-      expect(nav.goto).toHaveBeenCalledWith(
-        `/yorin-server/repo?family=mihon&url=${encodeURIComponent('https://manga.example.org/owner/extensions/raw/repo/index.pb')}`,
-      ),
-    );
+    await listed();
+    expect(nav.goto).not.toHaveBeenCalled();
+  });
+
+  it('a pasted mihon:// extension-store link adds the repository it names', async () => {
+    const pb = 'https://manga.example.org/owner/extensions/raw/repo/index.pb';
+    await open('running', `mihon://extension-store?url=${encodeURIComponent(pb)}`);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Add to Yorin server' }));
+    await listed();
+    expect(nav.goto).not.toHaveBeenCalled();
+  });
+
+  it('a raw folder holding only index.pb is read in the core and added as a Mihon repository', async () => {
+    const pb = 'https://raw.githubusercontent.com/owner/extensions/repo/index.pb';
+    const peek = vi
+      .spyOn(mediaApi, 'mihonStorePeek')
+      .mockImplementation(async (u: string) => (u === pb ? { name: 'Example Store', count: 3 } : null));
+    await open('running', 'https://raw.githubusercontent.com/owner/extensions/repo');
+    expect(
+      await screen.findByText(/Example Store \(3 extensions\), a Mihon extension repository/),
+    ).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Add to Yorin server' }));
+    await listed();
+    expect(nav.goto).not.toHaveBeenCalled();
+    peek.mockRestore();
   });
 
   it('a Mihon link with the server off offers to turn it on', async () => {

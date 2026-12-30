@@ -289,7 +289,7 @@ struct UnifiedSearchView: View {
     /// it answers; one that fails or takes longer than `UnifiedSearch.sourceTimeout` is skipped.
     private func searchAnimeSources(_ text: String) async {
         _ = try? await StremioClient.withTimeout(UnifiedSearch.sourceTimeout) { await app.media.start() }
-        let sources = app.media.sources(for: .anime)
+        let sources = app.media.sources(for: .anime).filter { preferences.showsLanguage($0.lang) }
         guard searched == text else { return }
         animeProgress = SourceSearchProgress(order: sources.map(\.id))
         let media = app.media

@@ -23,7 +23,10 @@ enum CardPlay {
             entryURL: media.url,
             isStremio: media.sourceID == MediaRecord.stremioSourceID
         )
-        switch PlayPress.decide(remembered: remembered) {
+        // The last source played from (never a metadata provider); without one, a title added from AniList opens
+        // Where to watch, as its own source only describes it.
+        let origin = app.media.sourceName(id: media.sourceID)
+        switch ResumeSource.decide(origin: origin, played: remembered, picked: nil) {
         case .playBest:
             let presented = try await build()
             present(presented)
@@ -68,16 +71,25 @@ enum CardPlay {
         navigate: NavigateAction,
         present: @escaping @MainActor (PresentedPlayback?) -> Void
     ) async throws {
-        try await press(
-            media: item.media,
-            episodeID: item.episode.id,
-            target: item.target,
-            app: app,
-            navigate: navigate,
-            present: present
-        ) {
-            try await MediaPlaybackBuilder.resume(item, app: app, incognito: incognito)
+        do {
+            try await press(
+                media: item.media,
+                episodeID: item.episode.id,
+                target: item.target,
+                app: app,
+                navigate: navigate,
+                present: present
+            ) {
+                try await MediaPlaybackBuilder.resume(item, app: app, incognito: incognito)
+            }
+        } catch let MediaPlaybackError.sourceMissing(name) {
+            // The title's source isn't installed here: Where to watch plays it from the providers this device has.
+            ask(target: item.target, episodeID: item.episode.id, note: notInstalledNote(name), navigate: navigate)
         }
+    }
+
+    static func notInstalledNote(_ name: String) -> String {
+        "\(name) isn’t installed here. Pick where to continue."
     }
 
     /// A new episode in Updates.
@@ -88,15 +100,19 @@ enum CardPlay {
         navigate: NavigateAction,
         present: @escaping @MainActor (PresentedPlayback?) -> Void
     ) async throws {
-        try await press(
-            media: item.media,
-            episodeID: item.episode.id,
-            target: item.target,
-            app: app,
-            navigate: navigate,
-            present: present
-        ) {
-            try await MediaPlaybackBuilder.play(item, app: app, incognito: incognito)
+        do {
+            try await press(
+                media: item.media,
+                episodeID: item.episode.id,
+                target: item.target,
+                app: app,
+                navigate: navigate,
+                present: present
+            ) {
+                try await MediaPlaybackBuilder.play(item, app: app, incognito: incognito)
+            }
+        } catch let MediaPlaybackError.sourceMissing(name) {
+            ask(target: item.target, episodeID: item.episode.id, note: notInstalledNote(name), navigate: navigate)
         }
     }
 

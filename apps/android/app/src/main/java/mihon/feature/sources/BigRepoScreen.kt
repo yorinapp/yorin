@@ -58,9 +58,13 @@ import tachiyomi.presentation.core.theme.groupedRow
 private fun AvailableSource.rowKey(): String? = when (val origin = origin) {
     is SourceOrigin.Apk -> ManagedRef.MangaExtension(origin.extension.pkgName).key
     is SourceOrigin.Js -> ManagedRef.JsExtension(origin.info.pkg).key
+    is SourceOrigin.Aidoku -> ManagedRef.AidokuExtension(origin.entry.id).key
     is SourceOrigin.Aniyomi -> ManagedRef.AniyomiExtension(origin.extension.pkgName).key
     is SourceOrigin.Media -> ManagedRef.MediaSource(origin.entry.sourceId).key
     is SourceOrigin.Novel -> ManagedRef.NovelPlugin(origin.entry.pluginId).key
+    is SourceOrigin.Shosetsu -> ManagedRef.ShosetsuExtension(origin.offer.entry.id.toString()).key
+    is SourceOrigin.IReader -> ManagedRef.IReaderExtension(origin.offer.entry.pkg).key
+    is SourceOrigin.Seanime -> origin.listing.ref.key
     null -> null
 }
 

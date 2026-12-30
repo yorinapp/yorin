@@ -424,6 +424,13 @@ fn sid(s: &str) -> Result<i64, AppError> {
 #[tauri::command]
 #[specta::specta]
 pub async fn aidoku_settings(state: St<'_>, source_id: String) -> Result<String, AppError> {
+    // A Paperback, Mana, Suwatte or Seanime source shows its own form here.
+    if let Some(form) = super::shims::settings(&state, sid(&source_id)?).await? {
+        return Ok(form);
+    }
+    if state.mihon.is_source(sid(&source_id)?) {
+        return super::mihon::settings(&state, sid(&source_id)?).await;
+    }
     let s = source(&state, sid(&source_id)?)?;
     Ok(serde_json::Value::Array(s.settings_view()).to_string())
 }
@@ -437,8 +444,14 @@ pub async fn aidoku_setting_set(
     key: String,
     value_json: String,
 ) -> Result<(), AppError> {
-    let s = source(&state, sid(&source_id)?)?;
     let value: serde_json::Value =
         serde_json::from_str(&value_json).map_err(|e| AppError::Source(format!("Not a value: {e}")))?;
+    if super::shims::set_setting(&state, sid(&source_id)?, &key, &value).await? {
+        return Ok(());
+    }
+    if state.mihon.is_source(sid(&source_id)?) {
+        return super::mihon::set_setting(&state, sid(&source_id)?, &key, &value).await;
+    }
+    let s = source(&state, sid(&source_id)?)?;
     Ok(s.set_setting(&key, &value)?)
 }

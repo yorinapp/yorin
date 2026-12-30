@@ -64,7 +64,7 @@ pub struct ExtensionInfo {
     pub sources: Vec<IndexSource>,
 }
 
-fn repo_name(url: &str) -> String {
+pub(crate) fn repo_name(url: &str) -> String {
     // "https://raw.githubusercontent.com/<owner>/<repo>/…" → "<owner>/<repo>"; else the host.
     let u = url::Url::parse(url).ok();
     let segs: Vec<String> = u
@@ -94,15 +94,56 @@ pub async fn repos_list(state: St<'_>) -> Result<Vec<Repo>, AppError> {
         .collect())
 }
 
+/// The index a repo link stands for: the file itself, else `index.json` in the folder.
+fn index_address(url: &str) -> String {
+    let url = url.trim();
+    if url.ends_with(".json") {
+        url.to_string()
+    } else {
+        format!("{}/index.json", url.trim_end_matches('/'))
+    }
+}
+
+/// What a repo offers, before it is added.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoPreview {
+    pub url: String,
+    pub name: String,
+    pub extensions: Vec<ExtensionInfo>,
+}
+
+/// `repo_add` without the store write: the Add dialog's pick list.
+#[tauri::command]
+#[specta::specta]
+pub async fn repo_preview(state: St<'_>, url: String) -> Result<RepoPreview, AppError> {
+    let url = index_address(&url);
+    let added = db::repos(&state.conn())?.iter().any(|r| r.url == url);
+    let entries = state.fetch_index(&url).await?;
+    let row = db::RepoRow {
+        url: url.clone(),
+        name: repo_name(&url),
+        added_at: 0.0,
+    };
+    let installed = db::installed_extensions(&state.conn())?;
+    let indexes = std::collections::HashMap::from([(url.clone(), entries)]);
+    let mut extensions = build_extension_list(std::slice::from_ref(&row), &indexes, &installed, &Default::default());
+    extensions.retain(|e| e.repo_url == url);
+    if !added {
+        // Nothing of an unadded repo stays behind (backups name the repos whose indexes were read).
+        state.forget_index(&url);
+    }
+    Ok(RepoPreview {
+        url,
+        name: row.name,
+        extensions,
+    })
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn repo_add(state: St<'_>, url: String) -> Result<Repo, AppError> {
-    let url = url.trim().to_string();
-    let url = if url.ends_with(".json") {
-        url
-    } else {
-        format!("{}/index.json", url.trim_end_matches('/'))
-    };
+    let url = index_address(&url);
     let entries = state.fetch_index(&url).await?;
     let row = db::add_repo(&state.conn(), &url, &repo_name(&url), state.repo_kind(&url))?;
     Ok(Repo {
@@ -312,7 +353,7 @@ pub async fn sources_list(state: St<'_>) -> Result<Vec<SourceInfo>, AppError> {
                 is_local: false,
                 server_id: None,
                 server_name: None,
-                has_settings: false,
+                has_settings: ext.ext.sources[*idx].info.settings_form,
             }
         })
         .collect();
@@ -614,16 +655,22 @@ pub async fn manga_get(state: St<'_>, id: u32) -> Result<MangaDetails, AppError>
             .or_else(|| state.aidoku.get(source).map(|s| s.base_url.clone()))
             .or_else(|| state.mihon.get(source).and_then(|s| s.base_url))
     };
+    let reported = state.web_links.lock().unwrap().get(&(source, m.url.clone())).cloned();
     let web_url = base
         .as_ref()
+        .filter(|b| !b.is_empty() || m.url.starts_with("http") || reported.is_some())
         .map(|b| {
             if m.url.starts_with("http") {
                 m.url.clone()
+            } else if let Some(link) = &reported {
+                // The title's own page, as the source gave it (Paperback `shareUrl`).
+                link.clone()
             } else if state.aidoku.is_source(source) && !m.url.starts_with('/') {
                 // An Aidoku key that isn't a path: the site itself.
                 b.clone()
             } else {
-                format!("{}{}", b.trim_end_matches('/'), m.url)
+                // A url that is an id rather than a path (Mana) must not run into the host name.
+                format!("{}/{}", b.trim_end_matches('/'), m.url.trim_start_matches('/'))
             }
         })
         .or_else(|| suwayomi::web_url(&state, source, &m.url));
@@ -723,7 +770,15 @@ async fn source_update(
     details: bool,
 ) -> Result<yorin_js::models::MangaUpdate, AppError> {
     let (ext, idx) = state.source(source)?;
-    Ok(ext.ext.manga_update(idx, &smanga_of(m), &[], details, true).await?)
+    let update = ext.ext.manga_update(idx, &smanga_of(m), &[], details, true).await?;
+    if let Some(link) = &update.web_url {
+        state
+            .web_links
+            .lock()
+            .unwrap()
+            .insert((source, m.url.clone()), link.clone());
+    }
+    Ok(update)
 }
 
 /// A stored title as the sources see it.
@@ -1973,114 +2028,25 @@ pub async fn open_external<R: Runtime>(app: AppHandle<R>, url: String) -> Result
         .map_err(|e| AppError::Io(e.to_string()))
 }
 
-/// The visible challenge window (plan §2.4): the user completes the site's check themselves; when they close
-/// the window, its cookies for the site and its User-Agent go into the shared jar. Nothing is automated.
+/// The visible challenge window (plan §2.4), opened by the user from a "check needed" banner: they complete the
+/// site's check themselves; the window closes itself when the clearance arrives (or when they close it), and its
+/// cookies and User-Agent go into the shared jar. Opening it on purpose ends the 5-minute cooldown.
 #[tauri::command]
 #[specta::specta]
-pub async fn challenge_open<R: Runtime>(app: AppHandle<R>, state: St<'_>, url: String) -> Result<bool, AppError> {
+pub async fn challenge_open<R: Runtime>(_app: AppHandle<R>, state: St<'_>, url: String) -> Result<bool, AppError> {
     let parsed = url::Url::parse(&url).map_err(|_| AppError::NotFound(url.clone()))?;
     let host = parsed.host_str().unwrap_or_default().to_string();
-    let site =
-        url::Url::parse(&format!("{}://{}/", parsed.scheme(), host)).map_err(|_| AppError::NotFound(url.clone()))?;
     let ua = state.net.user_agent_for(&host);
-    let label = format!("challenge-{}", db::now_ms());
-    // Set once a page finished loading: only then is it safe to ask the web view for its cookies.
-    let loaded = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let loaded_w = loaded.clone();
-    let window = tauri::WebviewWindowBuilder::new(&app, &label, tauri::WebviewUrl::External(parsed.clone()))
-        .title(format!("{host} · close this window when the page has loaded"))
-        .inner_size(980.0, 760.0)
-        .user_agent(&ua)
-        .on_page_load(move |_, payload| {
-            if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
-                loaded_w.store(true, std::sync::atomic::Ordering::SeqCst);
-            }
-        })
-        .build()
-        .map_err(|e| AppError::Io(e.to_string()))?;
-    // Cookies the app already keeps for the site, to tell a new clearance cookie apart. Taken from the app's jar,
-    // never from the new web view: asking a web view for cookies before it is fully registered panics inside the
-    // runtime (and a release build aborts on a panic).
-    let before: std::sync::Arc<Vec<(String, String)>> = std::sync::Arc::new(state.net.jar.cookies_for(&site));
-    let (tx, rx) = tokio::sync::oneshot::channel::<bool>();
-    let tx = std::sync::Mutex::new(Some(tx));
-    let state_c = state.inner().clone();
-    let app_c = app.clone();
-    let host_c = host.clone();
-    let w = window.clone();
-    window.on_window_event(move |event| {
-        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-            api.prevent_close();
-            let w = w.clone();
-            let site = site.clone();
-            let state = state_c.clone();
-            let ua = ua.clone();
-            let app = app_c.clone();
-            let host = host_c.clone();
-            let tx = tx.lock().ok().and_then(|mut t| t.take());
-            let before = before.clone();
-            let loaded = loaded.clone();
-            tauri::async_runtime::spawn(async move {
-                // The page may set its clearance cookie a moment after it looks loaded (and the web view's cookie
-                // store syncs lazily): wait up to ~3 s for a cookie that was not there when the window opened.
-                let ready = loaded.load(std::sync::atomic::Ordering::SeqCst);
-                let mut cookies = if ready {
-                    w.cookies_for_url(site.clone()).unwrap_or_default()
-                } else {
-                    Vec::new()
-                };
-                for _ in 0..(if ready { 12 } else { 0 }) {
-                    let fresh = cookies
-                        .iter()
-                        .any(|c| !before.iter().any(|(n, v)| n == c.name() && v == c.value()));
-                    if fresh {
-                        break;
-                    }
-                    tokio::time::sleep(std::time::Duration::from_millis(250)).await;
-                    cookies = w.cookies_for_url(site.clone()).unwrap_or_default();
-                }
-                let web: Vec<yorin_net::WebCookie> = cookies
-                    .iter()
-                    .map(|c| yorin_net::WebCookie {
-                        name: c.name().to_string(),
-                        value: c.value().to_string(),
-                        domain: c.domain().map(String::from),
-                        path: c.path().map(String::from),
-                        secure: c.secure().unwrap_or(false),
-                        http_only: c.http_only().unwrap_or(false),
-                        expires: c.expires_datetime().map(|d| d.unix_timestamp()),
-                    })
-                    .collect();
-                let got = !web.is_empty();
-                state.net.import_cookies(&site, &web, Some(&ua));
-                let _ = state.net.jar.save();
-                yorin_novel::trace::event(
-                    "check-imported",
-                    &[
-                        ("via", "visible".into()),
-                        ("cookies", web.len().to_string()),
-                        ("user_agent_stored", yorin_novel::trace::yn(!ua.is_empty())),
-                    ],
-                );
-                let _ = w.destroy();
-                // A host the plugins use: remember the solve (a check right after it means the cookies do not
-                // replay, which puts the host in browser mode) and let its hidden web view start fresh.
-                if got {
-                    if let Some(novels) = app.try_state::<std::sync::Arc<crate::novels::NovelsState>>() {
-                        novels.router().note_solved(&host);
-                        if let Some(web) = novels.web.get() {
-                            web.close_host(&host);
-                        }
-                    }
-                }
-                if let Some(tx) = tx {
-                    let _ = tx.send(got);
-                }
-            });
-        }
-    });
-    let _ = app.get_webview_window(&label);
-    Ok(rx.await.unwrap_or(false))
+    let app = super::shims::APP
+        .get()
+        .ok_or_else(|| AppError::Io("The app is not ready for web views yet.".into()))?;
+    state.net.challenge_reset(&host);
+    let out = crate::challenge::run(app, &state.net, &url, &ua, yorin_net::SolvePhase::Visible, true).await;
+    let solved = out == yorin_net::SolveOutcome::Cleared;
+    if solved {
+        state.net.challenge_cleared(&host);
+    }
+    Ok(solved)
 }
 
 /// What the edit sheet shows as placeholders: the title as the source has it, and whether there are edits.

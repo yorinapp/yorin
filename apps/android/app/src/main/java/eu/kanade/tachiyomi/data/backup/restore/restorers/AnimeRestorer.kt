@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.data.backup.restore.restorers
 
 import dev.zacsweers.metro.Inject
+import eu.kanade.tachiyomi.data.backup.MangaRepoBackup
 import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import eu.kanade.tachiyomi.data.backup.models.ShioriExtras
@@ -103,7 +104,8 @@ class AnimeRestorer(
                 StremioAddon(it.transportUrl, it.manifestJson, it.position, it.enabled, it.addedAt),
             )
         }
-        extras.mediaSourceRepos.forEach {
+        // Shim repos an older Flutter build wrote here are manga repos (MangaRepoBackup.lift).
+        MangaRepoBackup.lift(emptyList(), extras.mediaSourceRepos).second.forEach {
             mediaSourceRepoRepository.insertIfAbsent(MediaSourceRepo(it.url, it.name, it.kind, it.signingKey))
         }
     }

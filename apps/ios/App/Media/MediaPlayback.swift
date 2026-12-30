@@ -182,6 +182,7 @@ enum MediaPlaybackBuilder {
 
     /// Plays `episode` of `media` (from `startPositionMs` when given, else from its saved position).
     @MainActor
+    // swiftlint:disable:next function_body_length
     static func resume(
         media: MediaRecord,
         episode: MediaEpisodeRecord,
@@ -215,6 +216,11 @@ enum MediaPlaybackBuilder {
             reporter = playback.reporter
         } else if app.media.shares.isShare(item.media.sourceID) {
             streams = try ShareHub.loader(app.media.shares.browser(item.media.sourceID))
+        } else if item.media.sourceID == MediaRecord.anilistSourceID {
+            // AniList only describes the title: its streams come from the installed sources that match it, as on the
+            // title page. It is never a source to install.
+            await app.media.start()
+            streams = AniListStreams.loader(app: app)
         } else {
             guard let host = await app.media.host(for: item.media.sourceID) else {
                 throw MediaPlaybackError.sourceMissing(app.media.sourceName(id: item.media.sourceID))

@@ -20,6 +20,9 @@ public struct WebViewRequest: Codable, Sendable, Hashable {
     public var loadImages: Bool?
     /// Shows the page so the user can solve a captcha by hand.
     public var visible: Bool?
+    /// Loads this HTML with `url` as its address instead of fetching `url` (a source that runs its own page script,
+    /// such as Paperback's `executeInWebView`).
+    public var html: String?
 
     public init(
         url: String,

@@ -57,10 +57,14 @@ public struct HTTPClientNovelTransport: NovelHTTPTransport {
 
     /// Plugins choose their own addresses, so the client refuses local and private ones on the URL and every redirect
     /// hop (`NetworkGuard`). OPDS book servers are the user's own and use their own client.
-    public static let defaultClient = HTTPClient(browserUserAgents: .shared, networkGuard: NetworkGuard())
+    public static let defaultClient = HTTPClient(
+        browserUserAgents: .shared,
+        networkGuard: NetworkGuard(),
+        resilience: .shared
+    )
 
     public func send(_ request: NovelHTTPRequest) async throws -> NovelHTTPResponse {
-        guard let url = URL(string: request.url) else { throw HTTPError.invalidURL(request.url) }
+        guard let url = URL.fromSource(request.url) else { throw HTTPError.invalidURL(request.url) }
         var urlRequest = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         urlRequest.httpMethod = request.method
         urlRequest.httpBody = request.body
@@ -71,7 +75,8 @@ public struct HTTPClientNovelTransport: NovelHTTPTransport {
         let response: HTTPResponse
         do {
             response = try await client.send(urlRequest, fetch: .xhr, ensureSuccess: false)
-        } catch let HTTPError.challenge(challenged) {
+        } catch let error as HTTPError where error.challengeURL != nil {
+            let challenged = error.challengeURL ?? url
             return NovelHTTPResponse(
                 status: 403,
                 url: challenged.absoluteString,

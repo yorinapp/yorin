@@ -4,7 +4,6 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.tachiyomi.network.NetworkHelper
-import eu.kanade.tachiyomi.network.interceptor.CloudflareInterceptor
 import kotlinx.coroutines.CancellationException
 import mihon.feature.novels.runtime.NovelBookFile
 import mihon.feature.novels.runtime.NovelBookFileDownloader
@@ -39,8 +38,8 @@ class NovelBookFiles(
     }
 
     private val downloader = NovelBookFileDownloader(
-        // The Cloudflare solver must never answer for a plugin: a check goes back to the user.
-        network.client.newBuilder().apply { interceptors().removeAll { it is CloudflareInterceptor } }.build(),
+        // A check goes back to the user, never solved for a plugin
+        network.pluginClient,
         files.books,
         browser = browser,
     ).also { it.deleteStale() }

@@ -50,11 +50,12 @@ impl RepoStore for DbRepoStore {
             .map(|r| RepoRecord {
                 url: r.url,
                 name: r.name,
+                kind: r.kind,
             })
             .collect()
     }
     fn save_repo(&self, record: &RepoRecord) {
-        let _ = db::save_source_repo(&lock(&self.0), &record.url, &record.name, "lnreader");
+        let _ = db::save_source_repo(&lock(&self.0), &record.url, &record.name, &record.kind);
     }
     fn remove_repo(&self, url: &str) {
         let _ = db::remove_source_repo(&lock(&self.0), url);

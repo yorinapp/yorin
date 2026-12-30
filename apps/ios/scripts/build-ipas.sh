@@ -26,6 +26,8 @@ schemes=("$@")
 [ ${#schemes[@]} -gt 0 ] || schemes=(YorinFriends Yorin)
 
 "$ios/scripts/build-torrent-core.sh" ios
+# A worktree has none of the git-ignored config; link the main checkout's (no-op in the main checkout).
+"$ios/scripts/link-local-config.sh"
 
 runtime=()
 if [ "${YORIN_IOS_RUNTIME:-on}" != off ]; then

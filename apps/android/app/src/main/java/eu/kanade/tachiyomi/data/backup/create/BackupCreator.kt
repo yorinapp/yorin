@@ -34,6 +34,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.protobuf.ProtoBuf
 import logcat.LogPriority
+import mihon.feature.aidoku.AidokuManager
+import mihon.feature.hosts.IReaderManager
+import mihon.feature.hosts.KotatsuManager
+import mihon.feature.hosts.ShosetsuManager
 import mihon.feature.jssources.JsExtensionManager
 import mihon.feature.media.cloudstream.CloudStreamCompanion
 import mihon.feature.translation.TranslationPreferences
@@ -48,6 +52,7 @@ import tachiyomi.domain.manga.interactor.GetFavorites
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.repository.MangaRepository
 import tachiyomi.i18n.MR
+import yorin.account.SetupKeys
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -72,6 +77,10 @@ class BackupCreator(
     private val novelBackupCreator: NovelBackupCreator,
     private val queueBackupCreator: QueueBackupCreator,
     private val jsExtensionManager: JsExtensionManager,
+    private val aidokuManager: AidokuManager,
+    private val kotatsuManager: KotatsuManager,
+    private val shosetsuManager: ShosetsuManager,
+    private val ireaderManager: IReaderManager,
     private val cloudStreamCompanion: CloudStreamCompanion,
     private val translationPreferences: TranslationPreferences,
 ) {
@@ -204,12 +213,24 @@ class BackupCreator(
         return CloudStreamBackup.toBackup(cloudStreamCompanion.savedRepositories())
     }
 
-    /** Yorin JS repos in `ShioriExtras.mangaRepos`, with the extension repos (Mihon's are in 106). */
+    /** Yorin JS repos, Aidoku source lists, shim repos, Kotatsu parser files, Shosetsu and IReader repositories and the kept rows in `ShioriExtras.mangaRepos` (Mihon's repos are in 106). */
     private fun addMangaRepos(metadata: Backup, options: BackupOptions) {
         if (!options.extensionStores) return
-        val repos = jsExtensionManager.repositories.value.map {
+        val all = jsExtensionManager.repositories.value.map {
             BackupMangaRepo(url = it, kind = MangaRepoBackup.YORIN_JS)
-        }
+        } + aidokuManager.repositories.value.map {
+            BackupMangaRepo(url = it, kind = MangaRepoBackup.AIDOKU)
+        } + jsExtensionManager.shimRepositories.value.map {
+            BackupMangaRepo(url = it.url, kind = it.format)
+        } + kotatsuManager.addresses.map {
+            BackupMangaRepo(url = it, kind = MangaRepoBackup.KOTATSU)
+        } + shosetsuManager.repositories.value.map {
+            BackupMangaRepo(url = it, kind = MangaRepoBackup.SHOSETSU)
+        } + ireaderManager.repositories.value.map {
+            BackupMangaRepo(url = it, kind = MangaRepoBackup.IREADER)
+        } + MangaRepoBackup.kept(context)
+        // An IReader repository in the shim list and the JVM list is one row.
+        val repos = MangaRepoBackup.distinct(all) { SetupKeys.normalize(it) ?: it.trim() }
         if (repos.isEmpty()) return
         val extras = metadata.shioriExtras ?: ShioriExtras(
             formatVersion = MediaBackupFields.EXTRAS_CURRENT_FORMAT_VERSION,

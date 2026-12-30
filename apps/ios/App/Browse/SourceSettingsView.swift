@@ -1,3 +1,4 @@
+import ExtensionRuntime
 import MangaCore
 import SourceRuntime
 import SwiftUI
@@ -12,6 +13,8 @@ struct SourceSettingsView: View {
         Group {
             if let local = app.source(id: sourceID) as? LocalExtensionSource {
                 LocalSourceSettingsView(source: local)
+            } else if let shim = app.source(id: sourceID) as? JSSource, shim.hasSettingsForm {
+                ShimSettingsView(source: shim)
             } else if let source = app.source(id: sourceID), !source.preferenceDefinitions.isEmpty {
                 Form {
                     ForEach(source.preferenceDefinitions) { definition in

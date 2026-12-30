@@ -94,6 +94,8 @@ sealed interface Extension {
         override val signatures: List<String>,
         val pkgFactory: String?,
         val sources: List<Source>,
+        /** Tsundoku novel sources (`isNovelSource`): not manga sources, read in Novels mode. */
+        val novelSources: List<Source> = emptyList(),
         override val hasUpdate: Boolean = false,
         val isObsolete: Boolean = false,
         override val store: ExtensionStore? = null,

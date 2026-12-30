@@ -55,6 +55,9 @@ import mihon.feature.media.seasons.AnimeSeasonRowModel
 import mihon.feature.media.seasons.animeSeasonItems
 import mihon.feature.media.tracking.tv.TvRec
 import mihon.feature.media.ui.library.remainingText
+import mihon.feature.suggestions.SuggestionsSection
+import mihon.feature.suggestions.SuggestionsSeries
+import mihon.feature.suggestions.SuggestionsTarget
 import mihon.feature.titlepage.TitleAction
 import mihon.feature.titlepage.TitleActionBar
 import mihon.feature.titlepage.TitleBarActionColor
@@ -367,6 +370,25 @@ fun ShowPage(
             item(key = "description") { ShowDescription(description) }
         }
         if (genres.isNotEmpty()) item(key = "genreChips") { GenreChips(genres) }
+        // Anime on a media source: From <source> and Recommended (AniList, Jikan). Movies & TV keep their tab.
+        if (kind == ShowKind.ANIME && state.media != null && !state.fromStremio) {
+            val media = state.media
+            item(key = "suggestions") {
+                SuggestionsSection(
+                    SuggestionsTarget.Anime(
+                        sourceId = media.sourceId,
+                        url = media.url,
+                        series = SuggestionsSeries(
+                            title = media.title,
+                            sourceName = state.sourceName.orEmpty(),
+                            anilistId = state.currentAnilistId,
+                            malId = anilist?.malId,
+                            synonyms = anilist?.synonyms.orEmpty(),
+                        ),
+                    ),
+                )
+            }
+        }
         item(key = "tabsGap") { Box(Modifier.height(14.dp)) }
         showTabs(scope, showTabs)
         if (selected == ShowTab.EPISODES) animeSeasonItems(seasonRow, seasonActions)

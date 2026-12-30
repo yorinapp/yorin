@@ -21,7 +21,8 @@ enum SyncedSettings {
         for key in [
             Keys.amoledDark, Keys.browseAsList, Keys.onlySearchPinned, Keys.uniformGrid, Keys.downloadBadge,
             Keys.showAllCategories, Keys.categoryItemCounts, Keys.librarySortAscending, Keys.hideStartReadingButton,
-            Keys.showPageNumber, Keys.keepScreenOn, Keys.readerShowWebButton, Keys.readerShowTapZonesOnOpen,
+            Keys.showEveryLanguage, Keys.showPageNumber, Keys.keepScreenOn, Keys.readerShowWebButton,
+            Keys.readerShowTapZonesOnOpen,
             Keys.libraryUpdateRefreshDetails, Keys.downloadNewChapters, Keys.removeAfterMarkedAsRead,
             ReaderCapture.longTapKey, DownloadOptions.Keys.downloadAheadOnlyOnWiFi,
             DownloadOptions.Keys.newChaptersOnlyOnWiFi, DownloadOptions.Keys.cleanupKeepsBookmarked,
@@ -149,7 +150,8 @@ extension AppPreferences {
         take(\.amoledDark)
         take(\.pinnedSources)
         take(\.hiddenSources)
-        take(\.enabledLanguages)
+        take(\.languageOrder)
+        take(\.showEveryLanguage)
         take(\.browseAsList)
         take(\.onlySearchPinned)
         take(\.extensionRepositories)

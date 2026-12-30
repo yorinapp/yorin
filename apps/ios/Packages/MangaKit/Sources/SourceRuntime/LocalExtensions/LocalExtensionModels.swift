@@ -14,9 +14,19 @@ public struct LocalSourceInfo: Codable, Hashable, Sendable {
     public var configurable: Bool?
     /// `manga` (Mihon) or `anime` (Aniyomi); nil from hosts before anime, meaning manga.
     public var family: String?
+    /// A Tsundoku novel source (`isNovelSource` and `fetchPageText`): the host's `sources` answer says `"novel": true`,
+    /// and its chapters' text comes from `pageText`. nil from hosts that do not report it, meaning not a novel.
+    public var novel: Bool?
+    /// `kotatsu`, `shosetsu` or `ireader` for a source of the hosted formats (`hosted.install`); nil for Mihon and Aniyomi.
+    public var format: String?
 
     public var isAnime: Bool {
         family == LocalExtensionFamily.anime
+    }
+
+    /// Listed under Novels, not under Manga (contracts/fixtures/sources/tsundoku, `loaderCases`).
+    public var isNovel: Bool {
+        novel == true
     }
 
     public init(id: String, name: String, lang: String, supportsLatest: Bool, pkgName: String?, baseUrl: String?) {
@@ -39,6 +49,8 @@ public struct LocalInstalledExtension: Codable, Hashable, Sendable, Identifiable
     public var lang: String
     public var sources: [LocalSourceInfo]
     public var family: String?
+    /// `kotatsu`, `shosetsu` or `ireader` for a hosted extension; nil for Mihon and Aniyomi.
+    public var format: String?
 
     public var id: String {
         pkgName
@@ -217,4 +229,23 @@ struct LocalImageJSON: Codable {
     var imageUrl: String?
     var contentType: String?
     var data: String
+}
+
+/// The shared extension host's `pageText` call for a novel source (Shosetsu, IReader, Tsundoku;
+/// `contracts/source-shims/README.md`): `{source, page: {index, url, imageUrl}}` in, `{text}` out. HTML text goes
+/// through the novel block rules, plain text becomes one `p` per blank-line block.
+public enum LocalPageText {
+    public static func request(source: String, index: Int, url: String = "", imageURL: String? = nil) throws -> Data {
+        var page: [String: Any] = ["index": index, "url": url]
+        if let imageURL, !imageURL.isEmpty {
+            page["imageUrl"] = imageURL
+        }
+        return try JSONSerialization.data(withJSONObject: ["source": source, "page": page])
+    }
+
+    public static func text(from answer: Data) throws -> String {
+        guard let object = try JSONSerialization.jsonObject(with: answer) as? [String: Any], let text = object["text"] as? String
+        else { throw LocalExtensionError(code: "failed", message: "The extension host sent no text for this page") }
+        return text
+    }
 }

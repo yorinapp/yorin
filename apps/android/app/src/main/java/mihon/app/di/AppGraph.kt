@@ -54,6 +54,8 @@ import mihon.feature.account.continueon.NowPlayingPublisher
 import mihon.feature.browse.modern.BrowseStylePreferences
 import mihon.feature.browse.modern.ModernScheduleStore
 import mihon.feature.cleanup.ReadChapterCleanup
+import mihon.feature.discord.DiscordPreferences
+import mihon.feature.discord.DiscordPresence
 import mihon.feature.foldersync.FolderSync
 import mihon.feature.friends.data.FriendsPreferences
 import mihon.feature.friends.ui.ArenaAlerts
@@ -176,6 +178,8 @@ interface AppGraph : ViewModelGraph {
     val folderSync: FolderSync
     val continueOn: ContinueOnCenter
     val nowPlayingPublisher: NowPlayingPublisher
+    val discordPresence: DiscordPresence
+    val discordPreferences: DiscordPreferences
     val habitsPreferences: HabitsPreferences
     val readingHabits: ReadingHabits
     val readingPlanCenter: ReadingPlanCenter
@@ -246,6 +250,10 @@ interface AppGraph : ViewModelGraph {
     val suwayomiServers: SuwayomiServers
     val yorinServers: YorinServerConnections
     val nuvioPlugins: NuvioPlugins
+    val hayaseSourceManager: mihon.feature.media.hayase.HayaseSourceManager
+    val jsExtensionManager: mihon.feature.jssources.JsExtensionManager
+    val ireaderManager: mihon.feature.hosts.IReaderManager
+    val hostedNovelSources: mihon.feature.hosts.HostedNovelSources
     val catalogMatcher: CatalogMatcher
     val catalogLibrary: CatalogLibrary
     val aniListCatalogClient: AniListCatalogClient

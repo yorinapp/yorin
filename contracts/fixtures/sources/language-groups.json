@@ -1,0 +1,1049 @@
+{
+ "about": [
+  "Sources cleanup (design boards 'Proposed: Sources cleanup', approved 2026-12-30): one row per source, whatever its languages. Demo names only. iOS reference: MangaCore/SourceLanguageGroups.swift, SourceLanguageGroupsTests.",
+  "Codes: trimmed, lowercased, `_` is `-`; empty and `multi` are `all`. Expected codes are written that way.",
+  "strip [name, lang, expect]: remove ONE trailing `(x)` or `[x]` (no brackets inside x) when x, as a code, is the source's code or its part before `-`, or when x lowercased is a name of either in `languageNames`; for `all`, x is `all` or `multi`. The result is trimmed; if nothing would be left the name is kept. The name is always trimmed.",
+  "group {sources, expect}: a source with `package` (Mihon and Aniyomi APKs only) has key `pkg:<package>`; any other has `name:<repository>:<stripped name, lowercased>`. A group holds a language once: the k-th source of one language under a key goes to that key's k-th group, id `<key>#k` from k = 2. Groups and ids keep input order; the group's name is its first source's stripped name.",
+  "choose {sources of ONE group, languages (the user's Source languages, in order), showEvery, lastUsed (code remembered for this group on this device)}: visible = sources whose code is `all`, or in `languages`, or everything when showEvery or `languages` is empty. Order (also the menu's): the user's languages in their order (`all` left out), then `all`, then the rest by code. opens = lastUsed when visible, else the first in that order; null when nothing is visible (the group is hidden). rowDetail: `language` (shown as its name) when one is visible, else `languages` (shown as `N languages`). hidden = sources filtered out.",
+  "pickDetail [codes, expect]: the Add repo pick list names up to two visible languages ('English, Japanese') and counts more ('12 languages').",
+  "Settings: `source_languages` (ordered array; keep its order) and `sources_show_every_language` (bool, default false) sync in folder sync; cloud setup sync carries them in the `langs` row as `codes` and `show_every` (contracts/fixtures/sync/README.md). Pinning or hiding a group pins or hides every one of its source ids; a group is pinned when any of its sources is."
+ ],
+ "languageNames": {
+  "ar": [
+   "arabic",
+   "العربية"
+  ],
+  "de": [
+   "german",
+   "deutsch"
+  ],
+  "en": [
+   "english"
+  ],
+  "es": [
+   "spanish",
+   "español"
+  ],
+  "es-419": [
+   "latin american spanish",
+   "español latinoamérica"
+  ],
+  "fr": [
+   "french",
+   "français"
+  ],
+  "id": [
+   "indonesian",
+   "bahasa indonesia"
+  ],
+  "it": [
+   "italian",
+   "italiano"
+  ],
+  "ja": [
+   "japanese",
+   "日本語"
+  ],
+  "ko": [
+   "korean",
+   "한국어"
+  ],
+  "pl": [
+   "polish",
+   "polski"
+  ],
+  "pt": [
+   "portuguese",
+   "português"
+  ],
+  "pt-br": [
+   "portuguese (brazil)",
+   "português (brasil)"
+  ],
+  "ru": [
+   "russian",
+   "русский"
+  ],
+  "th": [
+   "thai",
+   "ไทย"
+  ],
+  "tr": [
+   "turkish",
+   "türkçe"
+  ],
+  "vi": [
+   "vietnamese",
+   "tiếng việt"
+  ],
+  "zh": [
+   "chinese",
+   "中文"
+  ],
+  "zh-hans": [
+   "chinese (simplified)",
+   "简体中文"
+  ],
+  "zh-hant": [
+   "chinese (traditional)",
+   "繁體中文"
+  ]
+ },
+ "strip": [
+  [
+   "Moonlit Scans (EN)",
+   "en",
+   "Moonlit Scans"
+  ],
+  [
+   "Moonlit Scans [ja]",
+   "ja",
+   "Moonlit Scans"
+  ],
+  [
+   "Moonlit Scans (English)",
+   "en",
+   "Moonlit Scans"
+  ],
+  [
+   "Moonlit Scans (日本語)",
+   "ja",
+   "Moonlit Scans"
+  ],
+  [
+   "Kumo Reader (PT-BR)",
+   "pt-BR",
+   "Kumo Reader"
+  ],
+  [
+   "Kumo Reader (pt_BR)",
+   "pt-BR",
+   "Kumo Reader"
+  ],
+  [
+   "Kumo Reader (PT)",
+   "pt-BR",
+   "Kumo Reader"
+  ],
+  [
+   "Kumo Reader (Portuguese (Brazil))",
+   "pt-BR",
+   "Kumo Reader (Portuguese (Brazil))"
+  ],
+  [
+   "Blue Hour (All)",
+   "all",
+   "Blue Hour"
+  ],
+  [
+   "Blue Hour [Multi]",
+   "multi",
+   "Blue Hour"
+  ],
+  [
+   "Blue Hour (ES)",
+   "en",
+   "Blue Hour (ES)"
+  ],
+  [
+   "Yoru Library (Beta)",
+   "en",
+   "Yoru Library (Beta)"
+  ],
+  [
+   "Paper Lantern",
+   "en",
+   "Paper Lantern"
+  ],
+  [
+   "(EN)",
+   "en",
+   "(EN)"
+  ],
+  [
+   "  Paper Lantern   (en)  ",
+   "en",
+   "Paper Lantern"
+  ]
+ ],
+ "group": [
+  {
+   "name": "Mihon or Aniyomi: one extension package is one source, whatever its sources are called",
+   "sources": [
+    {
+     "id": "1",
+     "name": "Moonlit Scans",
+     "lang": "en",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "2",
+     "name": "Moonlit Scans",
+     "lang": "ja",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "3",
+     "name": "Moonlit Scans ES",
+     "lang": "es",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "4",
+     "name": "Paper Lantern",
+     "lang": "en",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.lantern"
+    }
+   ],
+   "expect": [
+    {
+     "id": "pkg:pkg.moonlit",
+     "name": "Moonlit Scans",
+     "ids": [
+      "1",
+      "2",
+      "3"
+     ]
+    },
+    {
+     "id": "pkg:pkg.lantern",
+     "name": "Paper Lantern",
+     "ids": [
+      "4"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Two packages with the same name stay apart",
+   "sources": [
+    {
+     "id": "1",
+     "name": "Kumo Reader",
+     "lang": "en",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.a"
+    },
+    {
+     "id": "2",
+     "name": "Kumo Reader",
+     "lang": "ja",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.b"
+    }
+   ],
+   "expect": [
+    {
+     "id": "pkg:pkg.a",
+     "name": "Kumo Reader",
+     "ids": [
+      "1"
+     ]
+    },
+    {
+     "id": "pkg:pkg.b",
+     "name": "Kumo Reader",
+     "ids": [
+      "2"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "A package never holds one language twice: the k-th of a language goes to the k-th group",
+   "sources": [
+    {
+     "id": "1",
+     "name": "Home Server (1)",
+     "lang": "all",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.home"
+    },
+    {
+     "id": "2",
+     "name": "Home Server (2)",
+     "lang": "all",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.home"
+    },
+    {
+     "id": "3",
+     "name": "Home Server (3)",
+     "lang": "all",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.home"
+    }
+   ],
+   "expect": [
+    {
+     "id": "pkg:pkg.home",
+     "name": "Home Server (1)",
+     "ids": [
+      "1"
+     ]
+    },
+    {
+     "id": "pkg:pkg.home#2",
+     "name": "Home Server (2)",
+     "ids": [
+      "2"
+     ]
+    },
+    {
+     "id": "pkg:pkg.home#3",
+     "name": "Home Server (3)",
+     "ids": [
+      "3"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Other formats: same repo and same name once the language suffix is stripped, without case",
+   "sources": [
+    {
+     "id": "aix:en.moonlit",
+     "name": "Moonlit Scans",
+     "lang": "en",
+     "repository": "https://example.org/repo/index.min.json"
+    },
+    {
+     "id": "aix:ja.moonlit",
+     "name": "moonlit scans (JA)",
+     "lang": "ja",
+     "repository": "https://example.org/repo/index.min.json"
+    },
+    {
+     "id": "aix:es.moonlit",
+     "name": "Moonlit Scans [Español]",
+     "lang": "es",
+     "repository": "https://example.org/repo/index.min.json"
+    }
+   ],
+   "expect": [
+    {
+     "id": "name:https://example.org/repo/index.min.json:moonlit scans",
+     "name": "Moonlit Scans",
+     "ids": [
+      "aix:en.moonlit",
+      "aix:ja.moonlit",
+      "aix:es.moonlit"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "The same name in another repo is another source",
+   "sources": [
+    {
+     "id": "1",
+     "name": "Tidewater Comics",
+     "lang": "en",
+     "repository": "https://example.org/repo/index.min.json"
+    },
+    {
+     "id": "2",
+     "name": "Tidewater Comics",
+     "lang": "ja",
+     "repository": "https://example.org/other/index.min.json"
+    }
+   ],
+   "expect": [
+    {
+     "id": "name:https://example.org/repo/index.min.json:tidewater comics",
+     "name": "Tidewater Comics",
+     "ids": [
+      "1"
+     ]
+    },
+    {
+     "id": "name:https://example.org/other/index.min.json:tidewater comics",
+     "name": "Tidewater Comics",
+     "ids": [
+      "2"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "A suffix that is not the source's own language keeps it apart",
+   "sources": [
+    {
+     "id": "1",
+     "name": "Blue Hour",
+     "lang": "en",
+     "repository": "https://example.org/repo/index.min.json"
+    },
+    {
+     "id": "2",
+     "name": "Blue Hour (Beta)",
+     "lang": "ja",
+     "repository": "https://example.org/repo/index.min.json"
+    }
+   ],
+   "expect": [
+    {
+     "id": "name:https://example.org/repo/index.min.json:blue hour",
+     "name": "Blue Hour",
+     "ids": [
+      "1"
+     ]
+    },
+    {
+     "id": "name:https://example.org/repo/index.min.json:blue hour (beta)",
+     "name": "Blue Hour (Beta)",
+     "ids": [
+      "2"
+     ]
+    }
+   ]
+  }
+ ],
+ "choose": [
+  {
+   "name": "Only the user's languages and multi show; they open in the first of the user's languages",
+   "sources": [
+    {
+     "id": "1",
+     "name": "Moonlit Scans",
+     "lang": "fr",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "2",
+     "name": "Moonlit Scans",
+     "lang": "ja",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "3",
+     "name": "Moonlit Scans",
+     "lang": "en",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "4",
+     "name": "Moonlit Scans",
+     "lang": "id",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "5",
+     "name": "Moonlit Scans",
+     "lang": "es",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "6",
+     "name": "Moonlit Scans",
+     "lang": "all",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    }
+   ],
+   "languages": [
+    "en",
+    "ja"
+   ],
+   "showEvery": false,
+   "lastUsed": null,
+   "expect": {
+    "visible": [
+     "en",
+     "ja",
+     "all"
+    ],
+    "opens": "en",
+    "rowDetail": {
+     "languages": 3
+    },
+    "hidden": 3
+   }
+  },
+  {
+   "name": "The user's order decides",
+   "sources": [
+    {
+     "id": "1",
+     "name": "Moonlit Scans",
+     "lang": "fr",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "2",
+     "name": "Moonlit Scans",
+     "lang": "ja",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "3",
+     "name": "Moonlit Scans",
+     "lang": "en",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "4",
+     "name": "Moonlit Scans",
+     "lang": "id",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "5",
+     "name": "Moonlit Scans",
+     "lang": "es",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "6",
+     "name": "Moonlit Scans",
+     "lang": "all",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    }
+   ],
+   "languages": [
+    "ja",
+    "en"
+   ],
+   "showEvery": false,
+   "lastUsed": null,
+   "expect": {
+    "visible": [
+     "ja",
+     "en",
+     "all"
+    ],
+    "opens": "ja",
+    "rowDetail": {
+     "languages": 3
+    },
+    "hidden": 3
+   }
+  },
+  {
+   "name": "The language used last for this source wins",
+   "sources": [
+    {
+     "id": "1",
+     "name": "Moonlit Scans",
+     "lang": "fr",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "2",
+     "name": "Moonlit Scans",
+     "lang": "ja",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "3",
+     "name": "Moonlit Scans",
+     "lang": "en",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "4",
+     "name": "Moonlit Scans",
+     "lang": "id",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "5",
+     "name": "Moonlit Scans",
+     "lang": "es",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "6",
+     "name": "Moonlit Scans",
+     "lang": "all",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    }
+   ],
+   "languages": [
+    "en",
+    "ja"
+   ],
+   "showEvery": false,
+   "lastUsed": "ja",
+   "expect": {
+    "visible": [
+     "en",
+     "ja",
+     "all"
+    ],
+    "opens": "ja",
+    "rowDetail": {
+     "languages": 3
+    },
+    "hidden": 3
+   }
+  },
+  {
+   "name": "A last used language that is now hidden is ignored",
+   "sources": [
+    {
+     "id": "1",
+     "name": "Moonlit Scans",
+     "lang": "fr",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "2",
+     "name": "Moonlit Scans",
+     "lang": "ja",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "3",
+     "name": "Moonlit Scans",
+     "lang": "en",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "4",
+     "name": "Moonlit Scans",
+     "lang": "id",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "5",
+     "name": "Moonlit Scans",
+     "lang": "es",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "6",
+     "name": "Moonlit Scans",
+     "lang": "all",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    }
+   ],
+   "languages": [
+    "en",
+    "ja"
+   ],
+   "showEvery": false,
+   "lastUsed": "fr",
+   "expect": {
+    "visible": [
+     "en",
+     "ja",
+     "all"
+    ],
+    "opens": "en",
+    "rowDetail": {
+     "languages": 3
+    },
+    "hidden": 3
+   }
+  },
+  {
+   "name": "`all` in the setting does not put multi first",
+   "sources": [
+    {
+     "id": "1",
+     "name": "Moonlit Scans",
+     "lang": "fr",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "2",
+     "name": "Moonlit Scans",
+     "lang": "ja",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "3",
+     "name": "Moonlit Scans",
+     "lang": "en",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "4",
+     "name": "Moonlit Scans",
+     "lang": "id",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "5",
+     "name": "Moonlit Scans",
+     "lang": "es",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "6",
+     "name": "Moonlit Scans",
+     "lang": "all",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    }
+   ],
+   "languages": [
+    "all",
+    "ja"
+   ],
+   "showEvery": false,
+   "lastUsed": null,
+   "expect": {
+    "visible": [
+     "ja",
+     "all"
+    ],
+    "opens": "ja",
+    "rowDetail": {
+     "languages": 2
+    },
+    "hidden": 4
+   }
+  },
+  {
+   "name": "Show every language: the user's first, then multi, then the rest by code",
+   "sources": [
+    {
+     "id": "1",
+     "name": "Moonlit Scans",
+     "lang": "fr",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "2",
+     "name": "Moonlit Scans",
+     "lang": "ja",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "3",
+     "name": "Moonlit Scans",
+     "lang": "en",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "4",
+     "name": "Moonlit Scans",
+     "lang": "id",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "5",
+     "name": "Moonlit Scans",
+     "lang": "es",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "6",
+     "name": "Moonlit Scans",
+     "lang": "all",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    }
+   ],
+   "languages": [
+    "ja",
+    "en"
+   ],
+   "showEvery": true,
+   "lastUsed": null,
+   "expect": {
+    "visible": [
+     "ja",
+     "en",
+     "all",
+     "es",
+     "fr",
+     "id"
+    ],
+    "opens": "ja",
+    "rowDetail": {
+     "languages": 6
+    },
+    "hidden": 0
+   }
+  },
+  {
+   "name": "Show every language keeps the last used one",
+   "sources": [
+    {
+     "id": "1",
+     "name": "Moonlit Scans",
+     "lang": "fr",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "2",
+     "name": "Moonlit Scans",
+     "lang": "ja",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "3",
+     "name": "Moonlit Scans",
+     "lang": "en",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "4",
+     "name": "Moonlit Scans",
+     "lang": "id",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "5",
+     "name": "Moonlit Scans",
+     "lang": "es",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    },
+    {
+     "id": "6",
+     "name": "Moonlit Scans",
+     "lang": "all",
+     "repository": "https://example.org/repo/index.min.json",
+     "package": "pkg.moonlit"
+    }
+   ],
+   "languages": [
+    "en"
+   ],
+   "showEvery": true,
+   "lastUsed": "id",
+   "expect": {
+    "visible": [
+     "en",
+     "all",
+     "es",
+     "fr",
+     "id",
+     "ja"
+    ],
+    "opens": "id",
+    "rowDetail": {
+     "languages": 6
+    },
+    "hidden": 0
+   }
+  },
+  {
+   "name": "No languages chosen means no filter",
+   "sources": [
+    {
+     "id": "10",
+     "name": "Tidewater Comics",
+     "lang": "en",
+     "repository": "https://example.org/repo/index.min.json"
+    },
+    {
+     "id": "11",
+     "name": "Tidewater Comics",
+     "lang": "ja",
+     "repository": "https://example.org/repo/index.min.json"
+    }
+   ],
+   "languages": [],
+   "showEvery": false,
+   "lastUsed": null,
+   "expect": {
+    "visible": [
+     "en",
+     "ja"
+    ],
+    "opens": "en",
+    "rowDetail": {
+     "languages": 2
+    },
+    "hidden": 0
+   }
+  },
+  {
+   "name": "None of the user's languages: the source is hidden",
+   "sources": [
+    {
+     "id": "20",
+     "name": "Yoru Library",
+     "lang": "es",
+     "repository": "https://example.org/repo/index.min.json"
+    },
+    {
+     "id": "21",
+     "name": "Yoru Library",
+     "lang": "fr",
+     "repository": "https://example.org/repo/index.min.json"
+    }
+   ],
+   "languages": [
+    "en"
+   ],
+   "showEvery": false,
+   "lastUsed": null,
+   "expect": {
+    "visible": [],
+    "opens": null,
+    "rowDetail": null,
+    "hidden": 2
+   }
+  },
+  {
+   "name": "None of the user's languages, shown anyway: the first by code",
+   "sources": [
+    {
+     "id": "20",
+     "name": "Yoru Library",
+     "lang": "es",
+     "repository": "https://example.org/repo/index.min.json"
+    },
+    {
+     "id": "21",
+     "name": "Yoru Library",
+     "lang": "fr",
+     "repository": "https://example.org/repo/index.min.json"
+    }
+   ],
+   "languages": [
+    "en"
+   ],
+   "showEvery": true,
+   "lastUsed": null,
+   "expect": {
+    "visible": [
+     "es",
+     "fr"
+    ],
+    "opens": "es",
+    "rowDetail": {
+     "languages": 2
+    },
+    "hidden": 0
+   }
+  },
+  {
+   "name": "Codes compare without case and `_` is `-`",
+   "sources": [
+    {
+     "id": "30",
+     "name": "Kumo Reader",
+     "lang": "pt-BR",
+     "repository": "https://example.org/repo/index.min.json"
+    },
+    {
+     "id": "31",
+     "name": "Kumo Reader",
+     "lang": "zh_Hans",
+     "repository": "https://example.org/repo/index.min.json"
+    }
+   ],
+   "languages": [
+    "PT-br",
+    "zh-hans"
+   ],
+   "showEvery": false,
+   "lastUsed": null,
+   "expect": {
+    "visible": [
+     "pt-br",
+     "zh-hans"
+    ],
+    "opens": "pt-br",
+    "rowDetail": {
+     "languages": 2
+    },
+    "hidden": 0
+   }
+  },
+  {
+   "name": "A region is its own language",
+   "sources": [
+    {
+     "id": "40",
+     "name": "Kumo Reader",
+     "lang": "pt-BR",
+     "repository": "https://example.org/repo/index.min.json"
+    }
+   ],
+   "languages": [
+    "pt"
+   ],
+   "showEvery": false,
+   "lastUsed": null,
+   "expect": {
+    "visible": [],
+    "opens": null,
+    "rowDetail": null,
+    "hidden": 1
+   }
+  }
+ ],
+ "pickDetail": [
+  [
+   [
+    "en"
+   ],
+   {
+    "names": [
+     "en"
+    ]
+   }
+  ],
+  [
+   [
+    "en",
+    "ja"
+   ],
+   {
+    "names": [
+     "en",
+     "ja"
+    ]
+   }
+  ],
+  [
+   [
+    "en",
+    "ja",
+    "all"
+   ],
+   {
+    "languages": 3
+   }
+  ]
+ ]
+}

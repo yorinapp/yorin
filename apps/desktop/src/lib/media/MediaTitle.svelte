@@ -61,6 +61,7 @@
     type TitleAction,
     type TitleButton,
   } from '$lib/titlepage/layout';
+  import Suggestions from '$lib/suggestions/Suggestions.svelte';
   import SourceMark from './SourceMark.svelte';
   import { kindForChoiceKey, lineSource, sourceOfChoice } from './watch-source';
   import type { Episode, MediaCard, MediaCategory, StreamOption, WatchChoice, WatchChoices } from './types';
@@ -884,6 +885,9 @@
                   </div>
                 {/if}
               </section>
+            {:else if d}
+              <!-- Anime: Recommended from AniList (ANIME), MangaUpdates is manga-only, MyAnimeList through Jikan. -->
+              <section class="sec"><Suggestions kind="anime" title={d.title} /></section>
             {/if}
           </div>
 

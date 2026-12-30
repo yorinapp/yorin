@@ -140,6 +140,7 @@ struct TachiyomiApp: App {
                         await SetupDebugSeed.runIfRequested(app: model)
                         await HabitsDebugSeed.runIfRequested(app: model)
                         await LibraryFeaturesDebugSeed.runIfRequested(app: model)
+                        await SuggestionsDebugSeed.runIfRequested(app: model)
                     #endif
                     await Onboarding.shared.evaluate(app: model)
                     // Nothing else is needed for the first frame: the rest follows a few seconds later at

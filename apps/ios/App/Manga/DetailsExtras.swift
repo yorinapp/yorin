@@ -4,7 +4,7 @@ import SwiftUI
 /// Switches for the optional rows on a series page.
 enum DetailsExtras {
     static let moreLikeThisKey = "details.showMoreLikeThis"
-    /// Whether "More like this" is expanded; one choice for every series.
+    /// Whether Suggestions is expanded; one choice for every series (the old "More like this" key, kept).
     static let moreLikeThisExpandedKey = "details.moreLikeThisExpanded"
     static let personalKey = "details.showPersonalRows"
 }
@@ -12,12 +12,29 @@ enum DetailsExtras {
 // MARK: Extras
 
 extension MangaDetailsView {
-    /// "More like this", under the series header and above the chapters. Can be turned off
+    private func sourceName(_ id: Int64) -> String {
+        #if DEBUG
+            if id == SuggestionsDebugSeed.sourceID {
+                return SuggestionsDebugSeed.sourceName
+            }
+        #endif
+        return app.catalog(id: id)?.name ?? "this source"
+    }
+
+    /// Suggestions (From <source> and Recommended), under the series header and above the chapters. Can be turned off
     /// in Settings › Library.
     @ViewBuilder
-    func moreLikeThisSection(_ manga: MangaRecord) -> some View {
-        if showMoreLikeThis {
-            MoreLikeThisSection(manga: manga, model: recommendations)
+    func suggestionsSection(_ manga: MangaRecord) -> some View {
+        if let id = manga.id {
+            SuggestionsSection(context: SuggestionsContext(
+                mode: .manga,
+                title: manga.title,
+                sourceID: manga.source,
+                sourceName: sourceName(manga.source),
+                url: manga.url,
+                libraryID: id,
+                searchesSource: manga.source != LocalSource.sourceID
+            ))
         }
     }
 

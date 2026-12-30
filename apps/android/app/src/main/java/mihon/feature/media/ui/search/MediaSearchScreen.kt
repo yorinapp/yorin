@@ -43,6 +43,7 @@ import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.browse.components.GlobalSearchCardRow
 import eu.kanade.presentation.browse.components.GlobalSearchErrorResultItem
 import eu.kanade.presentation.browse.components.GlobalSearchLoadingResultItem
@@ -102,10 +103,12 @@ import mihon.feature.novels.NovelSync
 import mihon.feature.novels.books.BookCatalogClient
 import mihon.feature.novels.books.CatalogBook
 import mihon.feature.novels.runtime.NovelItem
+import mihon.feature.novels.runtime.NovelLanguages
 import mihon.feature.novels.runtime.NovelSourceManager
 import mihon.feature.novels.ui.BookMetadataSheet
 import mihon.feature.novels.ui.FindCopyViewModel
 import mihon.feature.novels.ui.NovelDetailScreen
+import mihon.feature.sources.LanguageGroups
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Hub
 import mihon.icons.materialsymbols.rounded.TravelExplore
@@ -145,6 +148,7 @@ class MediaSearchViewModel(
     private val stremio: StremioProvider,
     private val addons: StremioAddonManager,
     private val addonTypes: CloudStreamAddonTypes,
+    private val sourcePreferences: SourcePreferences,
     mediaPreferences: MediaPreferences,
 ) : ViewModel() {
 
@@ -304,7 +308,7 @@ class MediaSearchViewModel(
 
     /** The first results of every installed novel plugin; a plugin that fails is left out. */
     private suspend fun searchNovelPlugins(text: String) = coroutineScope {
-        novelSources.installed().valid.map { plugin ->
+        novelSources.installed().valid.filter { shows(NovelLanguages.code(it.lang)) }.map { plugin ->
             async {
                 val found = try {
                     SearchTimeout.run {
@@ -321,6 +325,12 @@ class MediaSearchViewModel(
             }
         }.awaitAll()
     }
+
+    private fun shows(lang: String) = LanguageGroups.shows(
+        lang,
+        sourcePreferences.enabledLanguages.get(),
+        sourcePreferences.showEveryLanguage.get(),
+    )
 
     /** Stores a plugin novel found by search and returns its id, to open its title page. */
     suspend fun openNovel(result: NovelResult): Long = novelSync.open(result.sourceId, result.item).id
@@ -428,7 +438,8 @@ class MediaSearchViewModel(
                 _state.update { it.copy(catalog = found) }
             }
             manager.start()
-            val sources = manager.installed.value.orEmpty().values.sortedBy { it.entry.name.lowercase() }
+            val sources = manager.installed.value.orEmpty().values.filter { shows(it.entry.lang) }
+                .sortedBy { it.entry.name.lowercase() }
             _state.update { state -> state.copy(results = sources.map { SourceResult(it.id, it.entry.name) }) }
             sources.map { source ->
                 async {

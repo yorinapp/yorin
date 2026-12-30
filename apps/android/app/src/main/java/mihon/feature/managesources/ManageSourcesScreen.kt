@@ -360,6 +360,11 @@ internal fun settingsScreen(ref: ManagedRef): VoyagerScreen? = when (ref) {
     is ManagedRef.MangaExtension -> ExtensionDetailsScreen(ref.pkgName)
     is ManagedRef.MediaSource -> MediaSourceSettingsScreen(ref.sourceId)
     is ManagedRef.StremioAddon -> StremioAddonScreen(ref.addonKey)
+    is ManagedRef.JsExtension -> ref.pkg.takeIf { mihon.feature.jssources.ShimFormat.ofPkg(it) != null }
+        ?.let { mihon.feature.jssources.ShimSourceScreen(it) }
+    is ManagedRef.HayaseSource -> mihon.feature.media.hayase.HayaseSourceScreen(ref.sourceId)
+    is ManagedRef.NovelPlugin ->
+        mihon.feature.hosts.IReaderSettingsScreen(ref.pluginId).takeIf { ref.pluginId.startsWith("ireader.") }
     is ManagedRef.AniyomiExtension -> ref.settingsSourceId?.let(::AniyomiSourcePreferencesScreen)
     is ManagedRef.PluginRepo -> MediaExtensionsScreen(SourcesSection.PLUGINS)
     is ManagedRef.CloudStreamRepo -> CloudStreamRepoScreen(ref.url)
@@ -481,10 +486,13 @@ private fun ItemRow(
 private fun repoUrl(ref: ManagedRef): String? = when (ref) {
     is ManagedRef.MangaRepo -> ref.indexUrl
     is ManagedRef.JsRepo -> ref.url
+    is ManagedRef.AidokuRepo -> ref.url
     is ManagedRef.MediaRepo -> ref.url
     is ManagedRef.PluginRepo -> ref.url
     is ManagedRef.CloudStreamRepo -> ref.url
     is ManagedRef.NovelRepo -> ref.url
+    is ManagedRef.ShosetsuRepo -> ref.url
+    is ManagedRef.IReaderRepo -> ref.url
     else -> null
 }
 
@@ -592,6 +600,7 @@ internal fun RemoveDialog(
                 uses.forEach { use ->
                     val manga = use.item.ref is ManagedRef.MangaExtension ||
                         use.item.ref is ManagedRef.JsExtension ||
+                        use.item.ref is ManagedRef.AidokuExtension ||
                         use.item.ref is ManagedRef.SuwayomiServer ||
                         use.item.ref is ManagedRef.YorinServer
                     Column {
@@ -646,16 +655,24 @@ internal fun emptyText(section: ManageSection) =
 internal fun kindTitle(ref: ManagedRef): dev.icerock.moko.resources.StringResource = when (ref) {
     is ManagedRef.MangaRepo -> MR.strings.manage_group_apk_repos
     is ManagedRef.JsRepo -> MR.strings.manage_group_js_repos
+    is ManagedRef.AidokuRepo -> MR.strings.manage_group_aidoku_repos
     is ManagedRef.MediaRepo -> MR.strings.manage_group_media_repos
     is ManagedRef.PluginRepo -> MR.strings.hub_plugins
     is ManagedRef.CloudStreamRepo -> MR.strings.cs_badge
     is ManagedRef.MangaExtension -> MR.strings.label_extensions
     is ManagedRef.JsExtension -> MR.strings.tvui_add_js
+    is ManagedRef.AidokuExtension -> MR.strings.src_kind_aidoku
     is ManagedRef.MediaSource -> MR.strings.hub_sources
+    is ManagedRef.HayaseSource -> MR.strings.src_kind_hayase
     is ManagedRef.AniyomiExtension -> MR.strings.media_repo_format_aniyomi
     is ManagedRef.StremioAddon -> MR.strings.hub_addons
     is ManagedRef.NovelRepo -> MR.strings.manage_group_novel_repos
     is ManagedRef.NovelPlugin -> MR.strings.media_mode_novels
+    is ManagedRef.ShosetsuRepo -> MR.strings.manage_group_shosetsu_repos
+    is ManagedRef.IReaderRepo -> MR.strings.manage_group_ireader_repos
+    is ManagedRef.KotatsuFile -> MR.strings.manage_group_kotatsu
+    is ManagedRef.ShosetsuExtension -> MR.strings.manage_kind_shosetsu
+    is ManagedRef.IReaderExtension -> MR.strings.manage_kind_ireader
     is ManagedRef.OpdsServer -> MR.strings.manage_group_opds
     is ManagedRef.MediaServer -> MR.strings.manage_group_media_servers
     is ManagedRef.Share -> MR.strings.manage_group_shares

@@ -77,6 +77,8 @@ export const commands = {
 	updateErrorsRetry: (scope: UpdateScope, targets: UpdateTarget[], options?: InvokeOptions) => __TAURI_INVOKE<UpdateErrors_Serialize>("update_errors_retry", { scope, targets }, options),
 	reposList: (options?: InvokeOptions) => __TAURI_INVOKE<Repo[]>("repos_list", undefined, options),
 	repoAdd: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<Repo>("repo_add", { url }, options),
+	/**  `repo_add` without the store write: the Add dialog's pick list. */
+	repoPreview: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<RepoPreview_Serialize>("repo_preview", { url }, options),
 	repoRemove: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("repo_remove", { url }, options),
 	extensionsList: (refresh: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ExtensionInfo_Serialize[]>("extensions_list", { refresh }, options),
 	extensionInstall: (pkg: string, repoUrl: string, options?: InvokeOptions) => __TAURI_INVOKE<ExtensionInfo_Serialize>("extension_install", { pkg, repoUrl }, options),
@@ -235,15 +237,38 @@ export const commands = {
 	fileWriteBase64: (path: string, data: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("file_write_base64", { path, data }, options),
 	openExternal: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_external", { url }, options),
 	/**
-	 *  The visible challenge window (plan §2.4): the user completes the site's check themselves; when they close
-	 *  the window, its cookies for the site and its User-Agent go into the shared jar. Nothing is automated.
+	 *  The visible challenge window (plan §2.4), opened by the user from a "check needed" banner: they complete the
+	 *  site's check themselves; the window closes itself when the clearance arrives (or when they close it), and its
+	 *  cookies and User-Agent go into the shared jar. Opening it on purpose ends the 5-minute cooldown.
 	 */
 	challengeOpen: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("challenge_open", { url }, options),
 	mediaRepos: (options?: InvokeOptions) => __TAURI_INVOKE<MediaRepo[]>("media_repos", undefined, options),
 	mediaRepoAdd: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<MediaRepo>("media_repo_add", { url }, options),
+	/**  `media_repo_add` without the store write: the Add dialog's pick list. */
+	mediaRepoPreview: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<MediaRepoPreview_Serialize>("media_repo_preview", { url }, options),
 	mediaRepoRemove: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("media_repo_remove", { url }, options),
 	mediaExtensions: (refresh: boolean, options?: InvokeOptions) => __TAURI_INVOKE<MediaExtension_Serialize[]>("media_extensions", { refresh }, options),
 	mediaExtensionInstall: (repoUrl: string, id: string, options?: InvokeOptions) => __TAURI_INVOKE<MediaExtension_Serialize>("media_extension_install", { repoUrl, id }, options),
+	/**  Adds one Sora module from its JSON address (Add dialog): downloads its script and installs both. */
+	mediaSoraAdd: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<MediaExtension_Serialize>("media_sora_add", { url }, options),
+	/**  What a Hayase manifest offers, before adding it. */
+	hayasePreview: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<HayaseManifestView_Serialize>("hayase_preview", { url }, options),
+	/**  Adds a manifest and installs every extension Yorin can run (Usenet ones are listed and refused in words). */
+	hayaseAdd: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<HayaseManifestView_Serialize>("hayase_add", { url }, options),
+	/**  Installed Hayase extensions. */
+	hayaseInstalled: (options?: InvokeOptions) => __TAURI_INVOKE<HayaseEntryView_Serialize[]>("hayase_installed", undefined, options),
+	hayaseRemove: (sourceId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("hayase_remove", { sourceId }, options),
+	/**  What a Paperback, Mana, Suwatte, Seanime or IReader address offers, before adding it. */
+	shimPreview: (format: string, url: string, options?: InvokeOptions) => __TAURI_INVOKE<ShimPreview_Serialize>("shim_preview", { format, url }, options),
+	/**
+	 *  Installs the sources of an address (`source_ids` empty: every one Yorin can run). A refused source is listed with its
+	 *  reason in the preview and never installed.
+	 */
+	shimAdd: (format: string, url: string, sourceIds: string[], options?: InvokeOptions) => __TAURI_INVOKE<ShimPreview_Serialize>("shim_add", { format, url, sourceIds }, options),
+	/**  Adds a Seanime marketplace without installing anything. */
+	seanimeRepoAdd: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("seanime_repo_add", { url }, options),
+	/**  What the added Seanime marketplaces offer. One that can't be read is left out. */
+	seanimeRepos: (options?: InvokeOptions) => __TAURI_INVOKE<ShimPreview_Serialize[]>("seanime_repos", undefined, options),
 	mediaExtensionUninstall: (sourceId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("media_extension_uninstall", { sourceId }, options),
 	mediaSourceSettings: (sourceId: string, options?: InvokeOptions) => __TAURI_INVOKE<MediaSourceSettings>("media_source_settings", { sourceId }, options),
 	/**  `value_json` `null` clears the setting. */
@@ -361,6 +386,12 @@ export const commands = {
 	 */
 	linkText: (link: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("link_text", { link }, options),
 	/**
+	 *  Reads `link` as Mihon's protobuf store index (`yorin_server_host::mihon_index`), for links the text reader can't
+	 *  tell apart (the file is binary, often gzipped); `None` when it answers anything else. Mihon repositories still run
+	 *  on the Yorin server; this only recognises and names one before it is added.
+	 */
+	mihonStorePeek: (link: string, options?: InvokeOptions) => __TAURI_INVOKE<MihonStorePeek_Serialize | null>("mihon_store_peek", { link }, options),
+	/**
 	 *  Adds (or updates) the repository and downloads its providers; a bundle adds every repository it lists (one that
 	 *  fails is skipped; all failing is the first error).
 	 */
@@ -456,6 +487,8 @@ export const commands = {
 	novelRepos: (options?: InvokeOptions) => __TAURI_INVOKE<NovelRepo[]>("novel_repos", undefined, options),
 	/**  Adds a plugin repository by the URL of its `plugins.json`. Nothing is built in. */
 	novelRepoAdd: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<NovelRepo>("novel_repo_add", { url }, options),
+	/**  `novel_repo_add` without the store write: the Add dialog's pick list. */
+	novelRepoPreview: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<NovelRepoPreview_Serialize>("novel_repo_preview", { url }, options),
 	novelRepoRemove: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("novel_repo_remove", { url }, options),
 	/**  Reads the repository's index again (cache-busted) and returns it with its current name. */
 	novelRepoRefresh: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<NovelRepo>("novel_repo_refresh", { url }, options),
@@ -729,6 +762,13 @@ export const commands = {
 	 *  failed request is an error the page offers to retry, an unknown series is an empty row.
 	 */
 	mangaRecommendations: (mangaId: number, title: string, options?: InvokeOptions) => __TAURI_INVOKE<DiscoverCard_Serialize[]>("manga_recommendations", { mangaId, title }, options),
+	/**  **From <source>** for a title: its source's own results for keyword searches, merged and ranked. */
+	suggestionsSource: (mangaId: number, force: boolean, options?: InvokeOptions) => __TAURI_INVOKE<SourceRow_Serialize>("suggestions_source", { mangaId, force }, options),
+	/**
+	 *  **Recommended** for a manga (`kind` `manga`, with its library id for tracker ids) or an anime (`anime`, by title):
+	 *  AniList, MangaUpdates and MyAnimeList merged; providers that failed are named so the row can offer Retry.
+	 */
+	suggestionsRecommended: (kind: string, mangaId: number | null, title: string, altTitles: string[], force: boolean, options?: InvokeOptions) => __TAURI_INVOKE<RecommendedRow_Serialize>("suggestions_recommended", { kind, mangaId, title, altTitles, force }, options),
 	/**  Anime airing from `from` (ms) for `days` days, soonest first (AniList schedule, cached 1 h). */
 	discoverSchedule: (from: number | null, days: number, options?: InvokeOptions) => __TAURI_INVOKE<AiringSlot_Serialize[]>("discover_schedule", { from, days }, options),
 	/**
@@ -845,8 +885,8 @@ export const commands = {
 	 *  that fails to set up shows in the result, not as an error of this action.
 	 */
 	setupSkip: (key: string, skip: boolean, options?: InvokeOptions) => __TAURI_INVOKE<SetupStatus_Serialize>("setup_skip", { key, skip }, options),
-	/**  The webview's language list for Get more and the big-repo view: what the account carries as `langs`. */
-	setupLanguages: (codes: string[] | null, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("setup_languages", { codes }, options),
+	/**  The source languages the account carried before the settings held them: the webview takes them over once. */
+	setupLanguages: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("setup_languages", undefined, options),
 	/**
 	 *  The webview's pinned and hidden sources (decimal source IDs, every kind): what the account carries in the
 	 *  `source` rows. With `choices`, this computer's change is kept and synced; without, the current ones are returned.
@@ -942,6 +982,8 @@ export type AccountPrefs_Deserialize = {
 	syncSetup?: boolean,
 	/**  The source languages Get more opens first (`langs` in setup sync); empty until the user changed them. */
 	sourceLanguages?: string[],
+	/**  Source languages › Show every language, carried in the `langs` setup row; `None` until turned on once. */
+	showEveryLanguage?: boolean | null,
 	/**  Sources pinned in Browse, of every kind (manga, media, novel), as decimal source IDs (`source` setup rows). */
 	pinnedSources?: string[],
 	/**  Sources hidden from Browse, of every kind, as decimal source IDs. */
@@ -972,6 +1014,8 @@ export type AccountPrefs_Serialize = {
 	syncSetup: boolean,
 	/**  The source languages Get more opens first (`langs` in setup sync); empty until the user changed them. */
 	sourceLanguages: string[],
+	/**  Source languages › Show every language, carried in the `langs` setup row; `None` until turned on once. */
+	showEveryLanguage: boolean | null,
 	/**  Sources pinned in Browse, of every kind (manga, media, novel), as decimal source IDs (`source` setup rows). */
 	pinnedSources: string[],
 	/**  Sources hidden from Browse, of every kind, as decimal source IDs. */
@@ -2083,6 +2127,57 @@ export type Friend_Serialize = {
 	createdAt: number | null,
 };
 
+/**  One extension of a Hayase manifest. */
+export type HayaseEntryView = HayaseEntryView_Serialize | HayaseEntryView_Deserialize;
+
+/**  One extension of a Hayase manifest. */
+export type HayaseEntryView_Deserialize = {
+	id: string,
+	sourceId: string,
+	name: string,
+	version: string,
+	/**  `torrent`, `subtitle`, `webseed`, `nzb` or `unknown`. */
+	kind: string,
+	supported: boolean,
+	/**  Why it cannot run, in words. */
+	reason?: string | null,
+	iconUrl?: string | null,
+	installed: boolean,
+	/**  Installed but the code could not be loaded. */
+	problem?: string | null,
+};
+
+/**  One extension of a Hayase manifest. */
+export type HayaseEntryView_Serialize = {
+	id: string,
+	sourceId: string,
+	name: string,
+	version: string,
+	/**  `torrent`, `subtitle`, `webseed`, `nzb` or `unknown`. */
+	kind: string,
+	supported: boolean,
+	/**  Why it cannot run, in words. */
+	reason: string | null,
+	iconUrl: string | null,
+	installed: boolean,
+	/**  Installed but the code could not be loaded. */
+	problem: string | null,
+};
+
+export type HayaseManifestView = HayaseManifestView_Serialize | HayaseManifestView_Deserialize;
+
+export type HayaseManifestView_Deserialize = {
+	url: string,
+	name?: string | null,
+	entries: HayaseEntryView_Deserialize[],
+};
+
+export type HayaseManifestView_Serialize = {
+	url: string,
+	name: string | null,
+	entries: HayaseEntryView_Serialize[],
+};
+
 export type HistoryEntry = HistoryEntry_Serialize | HistoryEntry_Deserialize;
 
 export type HistoryEntry_Deserialize = {
@@ -3129,6 +3224,22 @@ export type MediaRepo = {
 	kind: string,
 };
 
+export type MediaRepoPreview = MediaRepoPreview_Serialize | MediaRepoPreview_Deserialize;
+
+export type MediaRepoPreview_Deserialize = {
+	url: string,
+	name: string,
+	kind: string,
+	extensions: MediaExtension_Deserialize[],
+};
+
+export type MediaRepoPreview_Serialize = {
+	url: string,
+	name: string,
+	kind: string,
+	extensions: MediaExtension_Serialize[],
+};
+
 /**  A server as Sources › Servers shows it. */
 export type MediaServer = {
 	sourceId: string,
@@ -3245,6 +3356,30 @@ export type MediaSourceSettings = {
 	definitions: MediaSettingDef[],
 	/**  JSON text of the values object; secrets are `""` when set (never the value). */
 	valuesJson: string,
+};
+
+/**
+ *  A Mihon protobuf store index (`index.pb`) as the Add dialog shows it: its name and, when the list is inline, how
+ *  many extensions it has.
+ */
+export type MihonStorePeek = MihonStorePeek_Serialize | MihonStorePeek_Deserialize;
+
+/**
+ *  A Mihon protobuf store index (`index.pb`) as the Add dialog shows it: its name and, when the list is inline, how
+ *  many extensions it has.
+ */
+export type MihonStorePeek_Deserialize = {
+	name: string,
+	count?: number | null,
+};
+
+/**
+ *  A Mihon protobuf store index (`index.pb`) as the Add dialog shows it: its name and, when the list is inline, how
+ *  many extensions it has.
+ */
+export type MihonStorePeek_Serialize = {
+	name: string,
+	count: number | null,
 };
 
 export type MpvTarget = MpvTarget_Serialize | MpvTarget_Deserialize;
@@ -4146,6 +4281,20 @@ export type NovelRepoFailure_Serialize = {
 	check: string | null,
 };
 
+export type NovelRepoPreview = NovelRepoPreview_Serialize | NovelRepoPreview_Deserialize;
+
+export type NovelRepoPreview_Deserialize = {
+	url: string,
+	name: string,
+	plugins: NovelPlugin_Deserialize[],
+};
+
+export type NovelRepoPreview_Serialize = {
+	url: string,
+	name: string,
+	plugins: NovelPlugin_Serialize[],
+};
+
 /**  One declared plugin setting with its saved value (`null` when nothing is saved). */
 export type NovelSetting = NovelSetting_Serialize | NovelSetting_Deserialize;
 
@@ -4831,6 +4980,13 @@ export type ProviderInfo_Serialize = {
 	keyUrl: string | null,
 };
 
+export type ProviderLink = {
+	/**  `anilist`, `mangaupdates` or `myanimelist`. */
+	provider: string,
+	name: string,
+	url: string,
+};
+
 export type QrLogin = {
 	/**  The QR code (SVG, dark on white). */
 	svg: string,
@@ -4980,6 +5136,40 @@ export type Recommendation_Serialize = {
 	createdAt: number | null,
 };
 
+export type RecommendedItem = RecommendedItem_Serialize | RecommendedItem_Deserialize;
+
+export type RecommendedItem_Deserialize = {
+	title: string,
+	cover?: string | null,
+	/**  The providers that recommend it, in the fixed order (`AL`, `MU`, `MAL` marks). */
+	providers: string[],
+	links: ProviderLink[],
+	inLibrary?: boolean,
+};
+
+export type RecommendedItem_Serialize = {
+	title: string,
+	cover: string | null,
+	/**  The providers that recommend it, in the fixed order (`AL`, `MU`, `MAL` marks). */
+	providers: string[],
+	links: ProviderLink[],
+	inLibrary: boolean,
+};
+
+export type RecommendedRow = RecommendedRow_Serialize | RecommendedRow_Deserialize;
+
+export type RecommendedRow_Deserialize = {
+	items: RecommendedItem_Deserialize[],
+	/**  Display names of the providers that did not answer. */
+	failed: string[],
+};
+
+export type RecommendedRow_Serialize = {
+	items: RecommendedItem_Serialize[],
+	/**  Display names of the providers that did not answer. */
+	failed: string[],
+};
+
 /**  What `redeem_invite` answered. */
 export type Redeem = 
 /**  Approved now (or already was): sync. */
@@ -5014,6 +5204,23 @@ export type Repo = {
 	name: string,
 	extensionCount: number,
 	addedAt: number | null,
+};
+
+/**  What a repo offers, before it is added. */
+export type RepoPreview = RepoPreview_Serialize | RepoPreview_Deserialize;
+
+/**  What a repo offers, before it is added. */
+export type RepoPreview_Deserialize = {
+	url: string,
+	name: string,
+	extensions: ExtensionInfo_Deserialize[],
+};
+
+/**  What a repo offers, before it is added. */
+export type RepoPreview_Serialize = {
+	url: string,
+	name: string,
+	extensions: ExtensionInfo_Serialize[],
 };
 
 export type RepoSummary = {
@@ -5400,6 +5607,57 @@ export type SharedItem_Serialize = {
 	url: string,
 };
 
+/**  One source of a repository (or a Seanime manifest) offered by the Add dialog. */
+export type ShimEntryView = ShimEntryView_Serialize | ShimEntryView_Deserialize;
+
+/**  One source of a repository (or a Seanime manifest) offered by the Add dialog. */
+export type ShimEntryView_Deserialize = {
+	sourceId: string,
+	name: string,
+	version: string,
+	lang: string,
+	nsfw: boolean,
+	iconUrl?: string | null,
+	supported: boolean,
+	/**  Why it cannot run, in words. */
+	reason?: string | null,
+	/**  `manga`, `anime`, `torrent`, `novel`, or for Seanime what the manifest is (`plugin` ...). */
+	kind: string,
+	installed: boolean,
+};
+
+/**  One source of a repository (or a Seanime manifest) offered by the Add dialog. */
+export type ShimEntryView_Serialize = {
+	sourceId: string,
+	name: string,
+	version: string,
+	lang: string,
+	nsfw: boolean,
+	iconUrl: string | null,
+	supported: boolean,
+	/**  Why it cannot run, in words. */
+	reason: string | null,
+	/**  `manga`, `anime`, `torrent`, `novel`, or for Seanime what the manifest is (`plugin` ...). */
+	kind: string,
+	installed: boolean,
+};
+
+export type ShimPreview = ShimPreview_Serialize | ShimPreview_Deserialize;
+
+export type ShimPreview_Deserialize = {
+	format: string,
+	url: string,
+	name: string,
+	entries: ShimEntryView_Deserialize[],
+};
+
+export type ShimPreview_Serialize = {
+	format: string,
+	url: string,
+	name: string,
+	entries: ShimEntryView_Serialize[],
+};
+
 export type SkipSegmentOut = {
 	kind: string,
 	startMs: number | null,
@@ -5489,6 +5747,41 @@ export type SourceMatch_Serialize = {
 	note: string,
 	/**  AniList couldn't identify the title: the match came from the source's own search. */
 	fallback: boolean,
+};
+
+export type SourceRow = SourceRow_Serialize | SourceRow_Deserialize;
+
+export type SourceRow_Deserialize = {
+	/**  False for Local and sources that cannot search: the row is not shown. */
+	supported: boolean,
+	sourceName: string,
+	items: SourceSuggestion_Deserialize[],
+};
+
+export type SourceRow_Serialize = {
+	/**  False for Local and sources that cannot search: the row is not shown. */
+	supported: boolean,
+	sourceName: string,
+	items: SourceSuggestion_Serialize[],
+};
+
+/**  One card of the From <source> row: the source's own entry, opened directly. */
+export type SourceSuggestion = SourceSuggestion_Serialize | SourceSuggestion_Deserialize;
+
+/**  One card of the From <source> row: the source's own entry, opened directly. */
+export type SourceSuggestion_Deserialize = {
+	id: number,
+	title: string,
+	cover?: string | null,
+	inLibrary: boolean,
+};
+
+/**  One card of the From <source> row: the source's own entry, opened directly. */
+export type SourceSuggestion_Serialize = {
+	id: number,
+	title: string,
+	cover: string | null,
+	inLibrary: boolean,
 };
 
 /**  A series the reading history mentions. */

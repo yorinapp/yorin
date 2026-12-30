@@ -876,6 +876,24 @@ function requireSource(sourceId: string): PluginDef {
 }
 
 const cancelled = new Set<string>();
+/** A sample plugin as the repository lists it. */
+const pluginOf = (p: (typeof PLUGINS)[number]): NovelPlugin => {
+  const installedVersion = store.installed.get(p.sourceId) ?? null;
+  return {
+    sourceId: p.sourceId,
+    pluginId: p.pluginId,
+    name: p.name,
+    site: p.site,
+    lang: p.lang,
+    version: p.version,
+    iconUrl: null,
+    repository: REPO_URL,
+    installed: installedVersion !== null,
+    installedVersion,
+    hasUpdate: installedVersion !== null && installedVersion !== p.version,
+  };
+};
+
 const mockChecked = new Set<string>();
 const progressListeners = new Set<(p: import('./api').NovelBookFileProgress) => void>();
 
@@ -1002,6 +1020,14 @@ export const mockNovelsApi: NovelsApi = {
     changed();
     return clone(repo);
   },
+  async previewRepo(url) {
+    await latency(200);
+    if (!/^https?:\/\//.test(url)) {
+      return fail({ kind: 'Source', message: 'A repository is a web address (https://…/plugins.json).' });
+    }
+    const name = url === REPO_URL ? 'Example repository' : new URL(url).host;
+    return { url, name, plugins: url === REPO_URL ? PLUGINS.map(pluginOf) : [] };
+  },
   async removeRepo(url) {
     await latency();
     store.repos = store.repos.filter((r) => r.url !== url);
@@ -1013,24 +1039,7 @@ export const mockNovelsApi: NovelsApi = {
   },
   async catalog() {
     await latency(250);
-    const plugins: NovelPlugin[] = store.repos.some((r) => r.url === REPO_URL)
-      ? PLUGINS.map((p) => {
-          const installedVersion = store.installed.get(p.sourceId) ?? null;
-          return {
-            sourceId: p.sourceId,
-            pluginId: p.pluginId,
-            name: p.name,
-            site: p.site,
-            lang: p.lang,
-            version: p.version,
-            iconUrl: null,
-            repository: REPO_URL,
-            installed: installedVersion !== null,
-            installedVersion,
-            hasUpdate: installedVersion !== null && installedVersion !== p.version,
-          };
-        })
-      : [];
+    const plugins: NovelPlugin[] = store.repos.some((r) => r.url === REPO_URL) ? PLUGINS.map(pluginOf) : [];
     const out: NovelCatalog = { plugins, failures: [] };
     return out;
   },

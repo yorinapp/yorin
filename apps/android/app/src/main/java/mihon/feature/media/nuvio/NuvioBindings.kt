@@ -8,7 +8,6 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.tachiyomi.network.NetworkHelper
-import eu.kanade.tachiyomi.network.interceptor.CloudflareInterceptor
 import logcat.LogPriority
 import mihon.feature.media.runtime.AndroidKeystoreSecretCipher
 import tachiyomi.core.common.util.system.logcat
@@ -21,10 +20,8 @@ object NuvioBindings {
     @Provides
     @SingleIn(AppScope::class)
     fun providesNuvioPlugins(context: Context, network: NetworkHelper): NuvioPlugins {
-        // As for media sources: the app's client without the Cloudflare solver, so nothing is solved for a plugin.
-        val client = network.client.newBuilder()
-            .apply { interceptors().removeAll { it is CloudflareInterceptor } }
-            .build()
+        // As for media sources: the app's client with the rate-limit pause but no automatic site check.
+        val client = network.pluginClient
         fun asset(path: String) = context.assets.open(path).use { it.readBytes().decodeToString() }
         val prelude = lazy { asset("nuvio/prelude.js") }
         val cryptoJs = lazy { asset("nuvio/crypto-js.js") }

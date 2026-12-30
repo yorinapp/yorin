@@ -1,4 +1,5 @@
 import Foundation
+import MangaCore
 import MangaData
 import NovelCore
 import SourceRuntime
@@ -13,6 +14,8 @@ public actor NovelSourceManager {
     /// Browser mode for the plugins' requests; nil sends everything directly.
     public nonisolated let browser: NovelBrowserSupport?
     private var loaded: [Int64: NovelPlugin] = [:]
+    /// Novel sources of the shared extension host (`setHosted`), by source id.
+    private var hosted: [Int64: HostedNovelBackend] = [:]
 
     public init(
         database: AppDatabase,
@@ -66,6 +69,26 @@ public actor NovelSourceManager {
         return try NovelRepoParser.parse(response, repository: url)
     }
 
+    /// Fetches an IReader repository index; its APK and JAR only entries are counted, not listed.
+    public func fetchIReaderIndex(_ url: URL) async throws -> (index: NovelRepoIndex, skipped: Int) {
+        try NovelRepoParser.parseIReader(String(decoding: await get(url), as: UTF8.self), repository: url)
+    }
+
+    /// Fetches `url` and remembers it as an IReader repository.
+    @discardableResult
+    public func addIReaderRepository(_ url: URL) async throws -> NovelRepoIndex {
+        let (index, _) = try await fetchIReaderIndex(url)
+        try await database.saveNovelSourceRepo(NovelSourceRepoRecord(
+            url: url.absoluteString, name: index.name, kind: "ireader", addedAt: .now
+        ))
+        return index
+    }
+
+    /// The `ireader` body rule of `contracts/fixtures/sources/format-links.json`.
+    public static func isIReaderIndex(url: String, body: String) -> Bool {
+        SourceFormats.detectFormat(url, fetched: body).format == "ireader"
+    }
+
     /// The entries of every saved repository; one that cannot be fetched is skipped (its error is returned).
     public func allIndexes() async throws -> (indexes: [NovelRepoIndex], failures: [URL: String]) {
         var indexes: [NovelRepoIndex] = []
@@ -73,7 +96,21 @@ public actor NovelSourceManager {
         for repo in try await repositories() {
             guard let url = URL(string: repo.url) else { continue }
             do {
-                try await indexes.append(fetchIndex(url))
+                if repo.kind == "ireader" {
+                    try await indexes.append(fetchIReaderIndex(url).index)
+                } else {
+                    let text = String(decoding: try await get(url), as: UTF8.self)
+                    if Self.isIReaderIndex(url: repo.url, body: text) {
+                        // An IReader index restored with the LNReader repos (an older backup's field 6) is kept as one
+                        // from now on, so the next backup writes it in `mangaRepos` (repo_layout_cases.json).
+                        var record = repo
+                        record.kind = "ireader"
+                        try await database.saveNovelSourceRepo(record)
+                        try indexes.append(NovelRepoParser.parseIReader(text, repository: url).index)
+                    } else {
+                        try indexes.append(NovelRepoParser.parse(Data(text.utf8), repository: url))
+                    }
+                }
             } catch {
                 failures[url] = error.localizedDescription
             }
@@ -89,7 +126,14 @@ public actor NovelSourceManager {
     }
 
     public func install(_ entry: NovelRepoEntry) async throws -> InstalledNovelPlugin {
-        let script = try await get(entry.scriptURL)
+        var script = try await get(entry.scriptURL)
+        if let runtimeURL = entry.runtimeURL, let json = entry.ireaderEntryJSON {
+            let runtime = try await get(runtimeURL)
+            script = Data(IReaderBundle(
+                entryJSON: json, runtime: String(decoding: runtime, as: UTF8.self),
+                code: String(decoding: script, as: UTF8.self)
+            ).script.utf8)
+        }
         // The plugin must load before it is kept.
         _ = try NovelPlugin(
             source: String(bytes: script, encoding: .utf8) ?? "",
@@ -102,7 +146,18 @@ public actor NovelSourceManager {
         return record
     }
 
+    /// The host's novel sources now installed; a source that left the list is dropped from the loaded plugins.
+    public func setHosted(_ backends: [HostedNovelBackend]) {
+        let next = Dictionary(backends.map { ($0.sourceID, $0) }, uniquingKeysWith: { first, _ in first })
+        for id in hosted.keys where next[id] == nil {
+            loaded[id] = nil
+        }
+        hosted = next
+    }
+
     public func uninstall(_ plugin: InstalledNovelPlugin) throws {
+        // A host source is removed with its extension (Local extensions), not with a plugin file.
+        guard plugin.hostedSourceID == nil else { return }
         loaded[plugin.id] = nil
         try store.remove(plugin)
         storage.clear(plugin: plugin.pluginID)
@@ -133,6 +188,11 @@ public actor NovelSourceManager {
     /// The running plugin for a source id; throws `notInstalled`, `integrity` or a load error.
     public func plugin(sourceID: Int64) throws -> NovelPlugin {
         if let plugin = loaded[sourceID] {
+            return plugin
+        }
+        if let backend = hosted[sourceID] {
+            let plugin = try NovelPlugin(hosted: backend)
+            loaded[sourceID] = plugin
             return plugin
         }
         guard let record = store.installed().first(where: { $0.id == sourceID }) else {

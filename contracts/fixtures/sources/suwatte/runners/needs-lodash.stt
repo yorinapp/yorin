@@ -1,0 +1,6 @@
+// Example runner that requires a module Yorin does not provide.
+(function (f) { if (typeof exports === "object" && typeof module !== "undefined") module.exports = f(); else this.STTPackage = f(); })(function () {
+  var _ = require("lodash");
+  function Target() { this.info = { id: "x", name: "X", version: 1 }; }
+  return { Target: Target };
+});

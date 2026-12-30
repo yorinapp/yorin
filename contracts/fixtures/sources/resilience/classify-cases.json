@@ -1,0 +1,245 @@
+{
+  "about": "classify(response) -> outcome. `headers` keys are case-insensitive; `body` is the first bytes of the body as text; `now` (ISO 8601, UTC) is the clock for an HTTP-date Retry-After. `expected.kind` is ok | challenge | blocked | rateLimited | httpError; rateLimited carries retryAfterSeconds, httpError carries status. Rules in README.md.",
+  "url": "https://reader.example.org/search?q=moon",
+  "now": "2026-12-30T10:00:00Z",
+  "cases": [
+    {
+      "name": "200 is ok",
+      "status": 200,
+      "headers": { "content-type": "application/json" },
+      "body": "{\"results\":[]}",
+      "expected": { "kind": "ok" }
+    },
+    {
+      "name": "200 with check words in the content is still ok",
+      "status": 200,
+      "headers": { "content-type": "text/html", "server": "cloudflare" },
+      "body": "<html><head><title>Chapter 1</title></head><body>Just a moment, she said.</body></html>",
+      "expected": { "kind": "ok" }
+    },
+    {
+      "name": "304 is ok",
+      "status": 304,
+      "headers": {},
+      "body": "",
+      "expected": { "kind": "ok" }
+    },
+    {
+      "name": "403 with cf-mitigated challenge",
+      "status": 403,
+      "headers": { "content-type": "text/html; charset=UTF-8", "server": "cloudflare", "cf-mitigated": "challenge" },
+      "body": "<!DOCTYPE html><html><head><title>Just a moment...</title></head><body><script src=\"/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1\"></script></body></html>",
+      "expected": { "kind": "challenge" }
+    },
+    {
+      "name": "header name and value compare without case",
+      "status": 403,
+      "headers": { "CF-Mitigated": "Challenge" },
+      "body": "",
+      "expected": { "kind": "challenge" }
+    },
+    {
+      "name": "503 interstitial without the header",
+      "status": 503,
+      "headers": { "content-type": "text/html; charset=UTF-8", "server": "cloudflare" },
+      "body": "<!DOCTYPE html><html><head><title>Just a moment...</title></head><body><div id=\"cf-chl-widget\"></div></body></html>",
+      "expected": { "kind": "challenge" }
+    },
+    {
+      "name": "403 turnstile page from a non-Cloudflare server",
+      "status": 403,
+      "headers": { "content-type": "text/html", "server": "nginx" },
+      "body": "<html><head><title>Verify</title></head><body><div class=\"cf-turnstile\"></div></body></html>",
+      "expected": { "kind": "challenge" }
+    },
+    {
+      "name": "503 challenge with Retry-After is a challenge, not a rate limit",
+      "status": 503,
+      "headers": { "content-type": "text/html", "server": "cloudflare", "retry-after": "8" },
+      "body": "<html><head><title>Just a moment...</title></head></html>",
+      "expected": { "kind": "challenge" }
+    },
+    {
+      "name": "429 with cf-mitigated challenge is a challenge",
+      "status": 429,
+      "headers": { "cf-mitigated": "challenge", "retry-after": "60" },
+      "body": "",
+      "expected": { "kind": "challenge" }
+    },
+    {
+      "name": "403 web page from a Cloudflare server, no marks",
+      "status": 403,
+      "headers": { "content-type": "text/html; charset=UTF-8", "server": "cloudflare" },
+      "body": "<html><head><title>403</title></head><body></body></html>",
+      "expected": { "kind": "challenge" }
+    },
+    {
+      "name": "403 JSON from a Cloudflare server is the API's own error",
+      "status": 403,
+      "headers": { "content-type": "application/json", "server": "cloudflare" },
+      "body": "{\"error\":\"forbidden\"}",
+      "expected": { "kind": "httpError", "status": 403 }
+    },
+    {
+      "name": "block page, error 1020",
+      "status": 403,
+      "headers": { "content-type": "text/html; charset=UTF-8", "server": "cloudflare" },
+      "body": "<!DOCTYPE html><html><head><title>Attention Required! | Cloudflare</title></head><body><div id=\"cf-error-details\"><h1>Sorry, you have been blocked</h1><span>Error 1020</span></div></body></html>",
+      "expected": { "kind": "blocked" }
+    },
+    {
+      "name": "plain-text 1020",
+      "status": 403,
+      "headers": { "content-type": "text/plain", "server": "cloudflare" },
+      "body": "error code: 1020",
+      "expected": { "kind": "blocked" }
+    },
+    {
+      "name": "Access denied title",
+      "status": 403,
+      "headers": { "content-type": "text/html" },
+      "body": "<html><head><title>Access denied | reader.example.org used Cloudflare to restrict access</title></head></html>",
+      "expected": { "kind": "blocked" }
+    },
+    {
+      "name": "block wording under cf-mitigated challenge stays a challenge",
+      "status": 403,
+      "headers": { "content-type": "text/html", "cf-mitigated": "challenge" },
+      "body": "<html><body><h1>Sorry, you have been blocked</h1></body></html>",
+      "expected": { "kind": "challenge" }
+    },
+    {
+      "name": "block wording with a check script is a challenge",
+      "status": 403,
+      "headers": { "content-type": "text/html" },
+      "body": "<html><body>You are unable to access this page until the check passes.<script src=\"/cdn-cgi/challenge-platform/x\"></script></body></html>",
+      "expected": { "kind": "challenge" }
+    },
+    {
+      "name": "429 with Retry-After seconds",
+      "status": 429,
+      "headers": { "retry-after": "45" },
+      "body": "Too Many Requests",
+      "expected": { "kind": "rateLimited", "retryAfterSeconds": 45 }
+    },
+    {
+      "name": "429 without Retry-After defaults to 30",
+      "status": 429,
+      "headers": {},
+      "body": "",
+      "expected": { "kind": "rateLimited", "retryAfterSeconds": 30 }
+    },
+    {
+      "name": "429 from a Cloudflare server is a rate limit, not a check",
+      "status": 429,
+      "headers": { "content-type": "text/html", "server": "cloudflare" },
+      "body": "<html><body>error code: 1015</body></html>",
+      "expected": { "kind": "rateLimited", "retryAfterSeconds": 30 }
+    },
+    {
+      "name": "Retry-After is capped at 300",
+      "status": 429,
+      "headers": { "retry-after": "3600" },
+      "body": "",
+      "expected": { "kind": "rateLimited", "retryAfterSeconds": 300 }
+    },
+    {
+      "name": "Retry-After 0 becomes 1",
+      "status": 429,
+      "headers": { "retry-after": "0" },
+      "body": "",
+      "expected": { "kind": "rateLimited", "retryAfterSeconds": 1 }
+    },
+    {
+      "name": "Retry-After with spaces",
+      "status": 429,
+      "headers": { "Retry-After": " 12 " },
+      "body": "",
+      "expected": { "kind": "rateLimited", "retryAfterSeconds": 12 }
+    },
+    {
+      "name": "unreadable Retry-After defaults to 30",
+      "status": 429,
+      "headers": { "retry-after": "soon" },
+      "body": "",
+      "expected": { "kind": "rateLimited", "retryAfterSeconds": 30 }
+    },
+    {
+      "name": "fractional Retry-After is unreadable",
+      "status": 429,
+      "headers": { "retry-after": "1.5" },
+      "body": "",
+      "expected": { "kind": "rateLimited", "retryAfterSeconds": 30 }
+    },
+    {
+      "name": "negative Retry-After is unreadable",
+      "status": 429,
+      "headers": { "retry-after": "-5" },
+      "body": "",
+      "expected": { "kind": "rateLimited", "retryAfterSeconds": 30 }
+    },
+    {
+      "name": "Retry-After HTTP-date 90 s ahead",
+      "status": 429,
+      "headers": { "retry-after": "Wed, 30 Dec 2026 10:01:30 GMT" },
+      "body": "",
+      "expected": { "kind": "rateLimited", "retryAfterSeconds": 90 }
+    },
+    {
+      "name": "Retry-After HTTP-date far ahead is capped",
+      "status": 429,
+      "headers": { "retry-after": "Wed, 30 Dec 2026 12:00:00 GMT" },
+      "body": "",
+      "expected": { "kind": "rateLimited", "retryAfterSeconds": 300 }
+    },
+    {
+      "name": "Retry-After HTTP-date in the past becomes 1",
+      "status": 429,
+      "headers": { "retry-after": "Tue, 29 Dec 2026 10:00:00 GMT" },
+      "body": "",
+      "expected": { "kind": "rateLimited", "retryAfterSeconds": 1 }
+    },
+    {
+      "name": "503 with Retry-After is a rate limit",
+      "status": 503,
+      "headers": { "content-type": "application/json", "retry-after": "20" },
+      "body": "{\"error\":\"overloaded\"}",
+      "expected": { "kind": "rateLimited", "retryAfterSeconds": 20 }
+    },
+    {
+      "name": "503 with an unreadable Retry-After is a rate limit with the default",
+      "status": 503,
+      "headers": { "retry-after": "later" },
+      "body": "",
+      "expected": { "kind": "rateLimited", "retryAfterSeconds": 30 }
+    },
+    {
+      "name": "503 without Retry-After is an HTTP error",
+      "status": 503,
+      "headers": { "content-type": "text/plain" },
+      "body": "Service Unavailable",
+      "expected": { "kind": "httpError", "status": 503 }
+    },
+    {
+      "name": "404 from a Cloudflare server",
+      "status": 404,
+      "headers": { "content-type": "text/html", "server": "cloudflare" },
+      "body": "<html><head><title>Not found</title></head></html>",
+      "expected": { "kind": "httpError", "status": 404 }
+    },
+    {
+      "name": "500 with Retry-After is an HTTP error",
+      "status": 500,
+      "headers": { "retry-after": "10" },
+      "body": "",
+      "expected": { "kind": "httpError", "status": 500 }
+    },
+    {
+      "name": "a 404 with check words is not a challenge",
+      "status": 404,
+      "headers": { "content-type": "text/html" },
+      "body": "<html><head><title>Just a moment...</title></head></html>",
+      "expected": { "kind": "httpError", "status": 404 }
+    }
+  ]
+}

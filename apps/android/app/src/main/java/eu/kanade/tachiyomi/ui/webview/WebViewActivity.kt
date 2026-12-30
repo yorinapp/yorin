@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.core.net.toUri
@@ -13,6 +14,8 @@ import dev.zacsweers.metro.Inject
 import eu.kanade.presentation.webview.WebViewScreenContent
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.network.interceptor.ChallengeSheetHost
+import eu.kanade.tachiyomi.network.resilience.SheetResult
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
 import eu.kanade.tachiyomi.util.system.WebViewUtil
@@ -22,6 +25,7 @@ import eu.kanade.tachiyomi.util.system.toWebViewHeaders
 import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.tachiyomi.util.view.setComposeContent
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.app.di.appGraph
@@ -38,6 +42,9 @@ class WebViewActivity : BaseActivity() {
     @Inject private lateinit var network: NetworkHelper
 
     private var assistUrl: String? = null
+
+    /** The site check this screen shows, when it was opened for one (the visible step of the check gate). */
+    private var check: ChallengeSheetHost.Pending? = null
 
     init {
         registerSecureActivity(this)
@@ -65,10 +72,30 @@ class WebViewActivity : BaseActivity() {
 
         val url = intent.extras?.getString(URL_KEY) ?: return
         assistUrl = url
+        if (intent.getBooleanExtra(CHECK_KEY, false)) {
+            check = ChallengeSheetHost.pending
+            if (check == null) {
+                finish()
+                return
+            }
+        }
 
         setComposeContent {
+            check?.let { pending ->
+                // Closes itself on the new clearance (or when the checker no longer needs it)
+                LaunchedEffect(pending) {
+                    while (!pending.solved() && !pending.closeRequested) delay(CHECK_POLL_MILLIS)
+                    if (pending.solved()) pending.result.complete(SheetResult.Cleared)
+                    finish()
+                }
+            }
             // Null until the source it belongs to has been resolved
             val headers by produceState<Map<String, String>?>(initialValue = null) {
+                check?.let { pending ->
+                    value = pending.headers.mapKeys { it.key.lowercase() } +
+                        listOfNotNull(pending.userAgent?.let { "user-agent" to it })
+                    return@produceState
+                }
                 val source = sourceManager.get(intent.extras!!.getLong(SOURCE_KEY)) as? HttpSource
                 value = withContext(Dispatchers.IO) {
                     try {
@@ -97,6 +124,17 @@ class WebViewActivity : BaseActivity() {
                 onClearCookies = this::clearCookies,
             )
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        check?.shown = true
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        // Closed by the user, not by the check: the check stays unsolved for this host for a while
+        check?.let { if (!it.solved()) it.result.complete(SheetResult.Dismissed) }
     }
 
     override fun onProvideAssistContent(outContent: AssistContent) {
@@ -139,6 +177,12 @@ class WebViewActivity : BaseActivity() {
         private const val URL_KEY = "url_key"
         private const val SOURCE_KEY = "source_key"
         private const val TITLE_KEY = "title_key"
+        private const val CHECK_KEY = "check_key"
+        private const val CHECK_POLL_MILLIS = 500L
+
+        /** The screen for the visible step of the site check gate, on [ChallengeSheetHost.pending]. */
+        fun checkIntent(context: Context, url: String): Intent =
+            newIntent(context, url).putExtra(CHECK_KEY, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         fun newIntent(context: Context, url: String, sourceId: Long? = null, title: String? = null): Intent {
             return Intent(context, WebViewActivity::class.java).apply {

@@ -12,6 +12,9 @@ public protocol InstalledSource: ConfigurableSource {
     var preferences: SourcePreferences { get }
     /// The source is mostly adult content.
     var isNSFW: Bool { get }
+    /// The title's own page on the site when the source knows one (a shim's `shareUrl`), else nil and the caller
+    /// falls back to `baseURL` plus the title's url.
+    func webURL(forMangaURL url: String) -> String?
     /// Which runtime the source runs on, for display ("JavaScript", "Aidoku").
     var runtimeName: String { get }
     /// The source's filters in their default state. May need the source's runtime, so it is async;
@@ -22,5 +25,9 @@ public protocol InstalledSource: ConfigurableSource {
 public extension InstalledSource {
     var isNSFW: Bool {
         false
+    }
+
+    func webURL(forMangaURL _: String) -> String? {
+        nil
     }
 }

@@ -35,7 +35,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -48,30 +50,53 @@ import mihon.core.common.extensions.readAtMost
 import mihon.data.extension.host.RepoRedirects
 import mihon.domain.extension.interactor.AddExtensionStore
 import mihon.domain.extension.interactor.GetExtensionStores
+import mihon.feature.aidoku.AidokuList
+import mihon.feature.aidoku.AidokuManager
+import mihon.feature.aidoku.AidokuNative
+import mihon.feature.aidoku.aidokuJson
 import mihon.feature.browse.repos.RepositoryLinkError
+import mihon.feature.hosts.IReaderIndex
+import mihon.feature.hosts.IReaderManager
+import mihon.feature.hosts.KotatsuManager
+import mihon.feature.hosts.ShosetsuManager
 import mihon.feature.jssources.JS_HOST_API_LEVEL
 import mihon.feature.jssources.JsExtensionInfo
 import mihon.feature.jssources.JsExtensionManager
+import mihon.feature.jssources.ShimFormat
+import mihon.feature.jssources.ShimRepoEntry
+import mihon.feature.jssources.ShimRepoReader
+import mihon.feature.jssources.ShimVersions
 import mihon.feature.managesources.ManagedRef
 import mihon.feature.media.aniyomi.AniyomiExtensionManager
 import mihon.feature.media.cloudstream.CloudStreamCompanion
 import mihon.feature.media.cloudstream.CloudStreamLinks
 import mihon.feature.media.cloudstream.CompanionInstall
+import mihon.feature.media.hayase.HayaseKind
+import mihon.feature.media.hayase.HayaseSourceManager
 import mihon.feature.media.nuvio.NuvioPlugins
 import mihon.feature.media.runtime.MEDIA_API_LEVEL
 import mihon.feature.media.runtime.MediaRepoFormat
 import mihon.feature.media.runtime.MediaRepoParser
 import mihon.feature.media.runtime.MediaSourceManager
+import mihon.feature.media.runtime.SoraModule
+import mihon.feature.media.runtime.mediaSourceId
+import mihon.feature.media.seanime.SeanimeKind
+import mihon.feature.media.seanime.SeanimeListing
+import mihon.feature.media.seanime.SeanimeManifest
+import mihon.feature.media.seanime.SeanimeMarketplace
+import mihon.feature.media.seanime.SeanimeRows
 import mihon.feature.media.stremio.StremioAddonManager
 import mihon.feature.media.stremio.StremioPreferences
 import mihon.feature.media.stremio.StremioSelection
 import mihon.feature.media.stremio.ui.discoverRowId
 import mihon.feature.media.ui.mediaErrorMessage
+import mihon.feature.novels.ireader.IReaderEntry
 import mihon.feature.novels.runtime.NovelRepoEntry
 import mihon.feature.novels.runtime.NovelRepoParser
 import mihon.feature.novels.runtime.NovelSourceManager
 import mihon.feature.yorinserver.YorinServerConnections
 import mihon.feature.yorinserver.YorinServerRules
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
@@ -92,6 +117,10 @@ class SourcesViewModel(
     private val getExtensionStores: GetExtensionStores,
     private val addExtensionStore: AddExtensionStore,
     private val jsManager: JsExtensionManager,
+    private val aidokuManager: AidokuManager,
+    private val kotatsuManager: KotatsuManager,
+    private val shosetsuManager: ShosetsuManager,
+    private val ireaderManager: IReaderManager,
     private val mediaManager: MediaSourceManager,
     private val aniyomi: AniyomiExtensionManager,
     private val novels: NovelSourceManager,
@@ -103,10 +132,15 @@ class SourcesViewModel(
     private val stremioPreferences: StremioPreferences,
     private val network: NetworkHelper,
     private val yorinServers: YorinServerConnections,
+    private val hayase: HayaseSourceManager,
 ) : ViewModel() {
 
     private val novelCatalog = MutableStateFlow<List<NovelRepoEntry>>(emptyList())
     private val novelUpdates = MutableStateFlow<Map<String, NovelRepoEntry>>(emptyMap())
+    private class SeanimeOffer(val manifest: SeanimeManifest, val code: ByteArray)
+
+    private val seanimeOffers = MutableStateFlow<Map<String, SeanimeOffer>>(emptyMap())
+    private val ireaderUpdates = MutableStateFlow<Map<String, IReaderEntry>>(emptyMap())
     private val novelInstalled = MutableStateFlow<Set<String>>(emptySet())
     private val loadingCatalog = MutableStateFlow(true)
     private val installSteps = MutableStateFlow<Map<String, InstallStep>>(emptyMap())
@@ -119,12 +153,14 @@ class SourcesViewModel(
     val installs: StateFlow<Map<String, InstallStep>> = installSteps
 
     /** Your languages, the device's first. */
-    val languages: StateFlow<List<String>> = sourcePreferences.enabledLanguages.changes()
-        .map { set ->
-            val own = Locale.getDefault().language
-            set.sortedWith(compareBy({ it != own }, { it == "all" }, { it }))
-        }
+    val languages: StateFlow<List<String>> = combine(
+        sourcePreferences.enabledLanguages.changes(),
+        sourcePreferences.languageOrder.changes(),
+    ) { set, order -> LanguageGroups.ordered(set, order, Locale.getDefault().language) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val showEvery: StateFlow<Boolean> = sourcePreferences.showEveryLanguage.changes()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, sourcePreferences.showEveryLanguage.get())
 
     val installer: StateFlow<BasePreferences.ExtensionInstaller> = basePreferences.extensionInstaller.changes()
         .stateIn(viewModelScope, SharingStarted.Eagerly, basePreferences.extensionInstaller.get())
@@ -146,6 +182,7 @@ class SourcesViewModel(
                 repoUrl = ext.store.indexUrl,
                 version = ext.versionName,
                 icon = ext.iconUrl,
+                langs = ext.sources.map { it.lang }.distinct(),
                 nsfw = ext.contentWarning != mihon.domain.extension.model.ContentWarning.SAFE,
                 origin = SourceOrigin.Apk(ext),
             )
@@ -155,27 +192,98 @@ class SourcesViewModel(
         offered to updates
     }
 
-    private val js = combine(jsManager.available, jsManager.installed) { available, installed ->
+    private val js =
+        combine(jsManager.available, jsManager.installed, jsManager.shimUpdates) { available, installed, _ ->
+            val current = installed.orEmpty()
+            val offered = available.map { info ->
+                AvailableSource(
+                    id = "js:${info.pkg}",
+                    name = info.name,
+                    lang = info.lang,
+                    runnable = true,
+                    installed = info.pkg in current,
+                    kind = SourceKind.MANGA,
+                    repoUrl = jsManager.repositories.value.firstOrNull() ?: "",
+                    version = info.versionName,
+                    icon = jsManager.iconUrl(info),
+                    nsfw = info.nsfw,
+                    origin = SourceOrigin.Js(info),
+                )
+            }
+            val updates = current.values.filter { jsManager.hasUpdate(it) }
+                .map { SourceUpdate(ManagedRef.JsExtension(it.info.pkg).key, it.info.name) }
+            offered to updates
+        }
+
+    private val aidoku = combine(aidokuManager.available, aidokuManager.installed) { available, installed ->
         val current = installed.orEmpty()
-        val offered = available.map { info ->
+        val offered = available.map { entry ->
             AvailableSource(
-                id = "js:${info.pkg}",
-                name = info.name,
-                lang = info.lang,
-                runnable = true,
-                installed = info.pkg in current,
+                id = "aidoku:${entry.id}",
+                name = entry.name,
+                lang = entry.lang,
+                runnable = aidokuManager.isAvailable,
+                installed = entry.id in current,
                 kind = SourceKind.MANGA,
-                repoUrl = jsManager.repositories.value.firstOrNull() ?: "",
-                version = info.versionName,
-                icon = jsManager.iconUrl(info),
-                nsfw = info.nsfw,
-                origin = SourceOrigin.Js(info),
+                repoUrl = aidokuManager.repositories.value.firstOrNull() ?: "",
+                version = entry.version.toString(),
+                icon = entry.iconUrl,
+                unverified = true,
+                nsfw = entry.nsfw,
+                origin = SourceOrigin.Aidoku(entry),
             )
         }
-        val updates = current.values.filter { jsManager.hasUpdate(it) }
-            .map { SourceUpdate(ManagedRef.JsExtension(it.info.pkg).key, it.info.name) }
+        val updates = current.values.filter { aidokuManager.hasUpdate(it) }
+            .map { SourceUpdate(ManagedRef.AidokuExtension(it.entry.id).key, it.entry.name) }
         offered to updates
     }
+
+    private val shosetsu = combine(shosetsuManager.available, shosetsuManager.installed) { available, installed ->
+        val current = installed.orEmpty()
+        val offered = available.map { shosetsuPick(it, installed = it.entry.id.toString() in current) }
+        val updates = current.values.filter { shosetsuManager.hasUpdate(it) }.map {
+            SourceUpdate(ManagedRef.ShosetsuExtension(it.meta.entry.id.toString()).key, it.meta.entry.name)
+        }
+        offered to updates
+    }
+
+    private val ireader = combine(ireaderManager.available, ireaderManager.installed) { available, installed ->
+        val current = installed.orEmpty()
+        val offered = available.map { ireaderPick(it, installed = it.entry.pkg in current) }
+        val updates = current.values.filter { ireaderManager.hasUpdate(it) }.map {
+            SourceUpdate(ManagedRef.IReaderExtension(it.meta.entry.pkg).key, it.meta.entry.name)
+        }
+        offered to updates
+    }
+
+    private fun shosetsuPick(offer: ShosetsuManager.Offered, installed: Boolean) = AvailableSource(
+        id = "shosetsu:${offer.entry.id}",
+        name = offer.entry.name,
+        lang = offer.entry.lang,
+        runnable = true,
+        installed = installed,
+        kind = SourceKind.NOVELS,
+        repoUrl = offer.repo.url,
+        version = offer.entry.version,
+        icon = offer.entry.imageUrl?.ifBlank { null },
+        unverified = true,
+        origin = SourceOrigin.Shosetsu(offer),
+    )
+
+    private fun ireaderPick(offer: IReaderManager.Offered, installed: Boolean) = AvailableSource(
+        id = "ireader:${offer.entry.pkg}",
+        name = offer.entry.name,
+        lang = offer.entry.lang,
+        runnable = true,
+        installed = installed,
+        kind = SourceKind.NOVELS,
+        repoUrl = offer.repoUrl,
+        version = offer.entry.version,
+        icon = null,
+        unverified = true,
+        nsfw = offer.entry.nsfw,
+        origin = SourceOrigin.IReader(offer),
+    )
 
     private val media = combine(
         mediaManager.available.onStart { emit(emptyList()) },
@@ -215,23 +323,41 @@ class SourcesViewModel(
                 AniyomiSources.updates(available.values.flatten(), installed.values)
         }
 
-    private val novel = combine(novelCatalog, novelInstalled, novelUpdates) { catalog, installed, updates ->
-        val offered = catalog.map { entry ->
-            AvailableSource(
-                id = "novel:${entry.pluginId}",
-                name = entry.name,
-                lang = entry.languageCode,
-                runnable = true,
-                installed = entry.pluginId in installed,
-                kind = SourceKind.NOVELS,
-                repoUrl = entry.repository,
-                version = entry.version,
-                icon = entry.iconUrl,
-                origin = SourceOrigin.Novel(entry),
-            )
+    private val seanime = combine(
+        jsManager.marketplaces,
+        jsManager.installed,
+        mediaManager.installed,
+        hayase.installed,
+    ) { marketplaces, js, media, torrents ->
+        val installed = buildSet {
+            js.orEmpty().keys.forEach { add(ManagedRef.JsExtension(it).key) }
+            media.orEmpty().keys.forEach { add(ManagedRef.MediaSource(it).key) }
+            torrents.orEmpty().forEach { add(ManagedRef.HayaseSource(it.sourceId).key) }
         }
-        offered to updates.map { (id, entry) -> SourceUpdate(ManagedRef.NovelPlugin(id).key, entry.name) }
+        seanimeOffered(marketplaces.values.flatten(), installed)
     }
+
+    private val novel =
+        combine(novelCatalog, novelInstalled, novelUpdates, seanimeOffers) { catalog, installed, updates, offers ->
+            val offered = catalog.map { entry ->
+                AvailableSource(
+                    id = "novel:${entry.pluginId}",
+                    name = entry.name,
+                    lang = entry.languageCode,
+                    runnable = true,
+                    installed = entry.pluginId in installed,
+                    kind = SourceKind.NOVELS,
+                    repoUrl = entry.repository,
+                    version = entry.version,
+                    icon = entry.iconUrl,
+                    origin = SourceOrigin.Novel(entry),
+                )
+            }
+            offered to (
+                updates.map { (id, entry) -> SourceUpdate(ManagedRef.NovelPlugin(id).key, entry.name) } +
+                    offers.map { (link, offer) -> SourceUpdate("seanime-source:$link", offer.manifest.name) }
+                )
+        }
 
     data class State(
         val available: List<AvailableSource> = emptyList(),
@@ -248,16 +374,15 @@ class SourcesViewModel(
 
     val state: StateFlow<State> = combine(
         apk,
-        js,
+        combine(js, aidoku, ::Pair),
         combine(media, anime, ::Pair),
-        novel,
-        combine(loadingCatalog, seeded) { l, s ->
-            l to s
-        },
-    ) { a, j, (m, y), n, (loading, seed) ->
+        combine(novel, shosetsu, ireader, ::Triple),
+        combine(loadingCatalog, seeded, seanime, ::Triple),
+    ) { a, (j, d), (m, y), (n, h, r), (loading, seed, market) ->
         State(
-            available = a.first + j.first + m.first + y.first + n.first + seed,
-            updates = a.second + j.second + m.second + y.second + n.second,
+            available = a.first + j.first + d.first + m.first + y.first + n.first + h.first + r.first + market +
+                seed,
+            updates = a.second + j.second + d.second + m.second + y.second + n.second + h.second + r.second,
             loading = loading,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), State())
@@ -274,8 +399,12 @@ class SourcesViewModel(
                 listOf(
                     async { runCatching { extensionManager.findAvailableExtensions() } },
                     async { runCatching { jsManager.refresh(reload = true) } },
+                    async { runCatching { aidokuManager.refresh(reload = true) } },
+                    async { runCatching { shosetsuManager.refresh() } },
+                    async { runCatching { ireaderManager.refresh() } },
                     async { runCatching { mediaManager.refresh() } },
                     async { loadNovels() },
+                    async { loadSeanimeUpdates() },
                 ).awaitAll()
             }
             loadingCatalog.value = false
@@ -288,13 +417,72 @@ class SourcesViewModel(
             novelInstalled.value = installed.mapTo(HashSet()) { it.pluginId }
             val (indexes, _) = novels.allIndexes()
             novelCatalog.value = indexes.flatMap { it.entries }.distinctBy { it.pluginId }
+            val ireader = novels.ireaderUpdates()
+            ireaderUpdates.value = ireader.associate { (plugin, entry) -> plugin.pluginId to entry }
             novelUpdates.value = mihon.feature.novels.runtime.NovelPluginStore.updates(installed, indexes)
-                .associate { (plugin, entry) -> plugin.pluginId to entry }
+                .associate { (plugin, entry) -> plugin.pluginId to entry } +
+                ireader.associate { (plugin, entry) -> plugin.pluginId to entry.novelEntry() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             logcat(LogPriority.WARN, e) { "Couldn't read the novel repositories" }
         }
+    }
+
+    /** A Seanime manga source updates from its manifest address: offers the manifest's version when it is newer. */
+    private suspend fun loadSeanimeUpdates() {
+        // (manifest address, installed version, what it is installed as)
+        val installed = buildList {
+            for (have in jsManager.installed.value.orEmpty().values) {
+                if (ShimFormat.ofPkg(have.info.pkg) == ShimFormat.SEANIME) {
+                    add(Triple(have.repository, have.info.versionName, SeanimeKind.MANGA))
+                }
+            }
+            for (have in mediaManager.installed.value.orEmpty().values) {
+                if (have.entry.format == MediaRepoFormat.SEANIME) {
+                    add(Triple(have.entry.repoUrl, have.entry.version, SeanimeKind.STREAM))
+                }
+            }
+            for (have in hayase.installed.value.orEmpty()) {
+                if (have.sourceId.startsWith("seanime") && have.kind == HayaseKind.TORRENT) {
+                    add(Triple(have.manifestUrl, have.extension.version, SeanimeKind.TORRENT))
+                }
+            }
+        }
+        val offers = mutableMapOf<String, SeanimeOffer>()
+        for ((link, version, kind) in installed) {
+            try {
+                val manifest = hayase.readSeanimeManifest(link, fetch(link) ?: continue)
+                if (manifest.kind != kind || !ShimVersions.isNewer(manifest.version, version)) continue
+                val code =
+                    manifest.inlinePayload?.toByteArray() ?: manifest.payloadUrl?.let { fetchBytes(it) } ?: continue
+                if (kind == SeanimeKind.MANGA) {
+                    jsManager.offerShimUpdate(
+                        ShimRepoEntry(
+                            format = ShimFormat.SEANIME,
+                            repoUrl = link,
+                            id = manifest.id,
+                            name = manifest.name,
+                            version = manifest.version,
+                            lang = manifest.lang,
+                            nsfw = manifest.nsfw,
+                            iconUrl = manifest.icon,
+                            websiteUrl = manifest.website,
+                            raw = manifest.entry(link),
+                            codeUrl = null,
+                            inlineCode = code,
+                        ),
+                    )
+                } else {
+                    offers[link] = SeanimeOffer(manifest, code)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "Couldn't check a Seanime source for updates" }
+            }
+        }
+        seanimeOffers.value = offers
     }
 
     fun setLanguages(languages: Set<String>) = sourcePreferences.enabledLanguages.set(languages)
@@ -338,11 +526,15 @@ class SourcesViewModel(
                 }
             }
             is SourceOrigin.Js -> jsManager.install(origin.info)
+            is SourceOrigin.Aidoku -> aidokuManager.install(origin.entry)
             is SourceOrigin.Aniyomi -> check(aniyomi.installNow(origin.extension) != ApkStep.Error) {
                 "Install failed"
             }
             is SourceOrigin.Media -> mediaManager.install(origin.entry)
             is SourceOrigin.Novel -> novels.install(origin.entry)
+            is SourceOrigin.Shosetsu -> shosetsuManager.install(origin.offer)
+            is SourceOrigin.IReader -> ireaderManager.install(origin.offer)
+            is SourceOrigin.Seanime -> installListing(origin.listing)
             null -> Unit
         }
     }
@@ -369,7 +561,24 @@ class SourcesViewModel(
             }
             key.startsWith("js-ext:") -> {
                 val pkg = key.removePrefix("js-ext:")
-                jsManager.available.value.firstOrNull { it.pkg == pkg }?.let { jsManager.install(it) }
+                if (pkg in jsManager.shimUpdates.value) {
+                    jsManager.updateShim(pkg)
+                } else {
+                    jsManager.available.value.firstOrNull { it.pkg == pkg }?.let { jsManager.install(it) }
+                }
+            }
+            key.startsWith("aidoku-ext:") -> {
+                val id = key.removePrefix("aidoku-ext:")
+                aidokuManager.available.value.firstOrNull { it.id == id }?.let { aidokuManager.install(it) }
+            }
+            key.startsWith("shosetsu-ext:") -> {
+                val id = key.removePrefix("shosetsu-ext:")
+                shosetsuManager.available.value.firstOrNull { it.entry.id.toString() == id }
+                    ?.let { shosetsuManager.install(it) }
+            }
+            key.startsWith("ireader-ext:") -> {
+                val pkg = key.removePrefix("ireader-ext:")
+                ireaderManager.available.value.firstOrNull { it.entry.pkg == pkg }?.let { ireaderManager.install(it) }
             }
             key.startsWith("aniyomi-ext:") -> {
                 val pkg = key.removePrefix("aniyomi-ext:")
@@ -381,8 +590,20 @@ class SourcesViewModel(
                 val id = key.removePrefix("media-source:").toLong()
                 mediaManager.update(id, mediaManager.available.first())
             }
-            key.startsWith("novel-plugin:") -> novelUpdates.value[key.removePrefix("novel-plugin:")]?.let {
-                novels.install(it)
+            key.startsWith("seanime-source:") -> {
+                val link = key.removePrefix("seanime-source:")
+                seanimeOffers.value[link]?.let { installSeanime(link, it.manifest, it.code) }
+                seanimeOffers.update { it - link }
+            }
+            key.startsWith("novel-plugin:") -> {
+                val id = key.removePrefix("novel-plugin:")
+                val ireader = ireaderUpdates.value[id]
+                if (ireader != null) {
+                    novels.updateIReader(ireader)
+                    ireaderUpdates.update { it - id }
+                } else {
+                    novelUpdates.value[id]?.let { novels.install(it) }
+                }
             }
         }
     }
@@ -397,7 +618,7 @@ class SourcesViewModel(
 
     /** Reads what [link] is, fetching the address when its kind needs the body. */
     fun open(link: String, onDevice: Boolean = false) {
-        val text = link.trim()
+        val text = SourceLinks.normalize(link)
         if (text.isEmpty()) {
             add.value = AddState.Start
             return
@@ -519,6 +740,8 @@ class SourcesViewModel(
     }
 
     private suspend fun readOne(link: String): AddState {
+        // A parser file is only fetched when the user adds it: it can be large and is not a list to read
+        if (SourceLinks.detectFormat(link).format == "kotatsu") return AddState.Kotatsu(link)
         // The body wins over the address, so every http(s) link is fetched; add-on and CloudStream schemes are not
         val bytes = if (link.startsWith("http", ignoreCase = true)) fetchBytes(link) else null
         val binary = bytes?.takeIf { ApkIndexPreview.looksBinary(it) }
@@ -528,6 +751,7 @@ class SourcesViewModel(
             binary == null -> bytes.toString(Charsets.UTF_8)
             else -> ApkIndexPreview.asText(binary)
         }
+        formatState(link, body)?.let { return it }
         val kind = SourceLinks.detect(link, body)
         val languages = languages.value
         val storeCandidate = kind == SourceLinkKind.UNSUPPORTED && ApkIndexPreview.maybeStore(link, body)
@@ -546,7 +770,8 @@ class SourcesViewModel(
         }
         if (kind == SourceLinkKind.SKYSTREAM_REPO) readCloudStream(link)?.let { return it }
         return when {
-            kind == SourceLinkKind.AIDOKU_LIST -> AddState.Aidoku(link)
+            kind == SourceLinkKind.AIDOKU_LIST && !aidokuManager.isAvailable -> AddState.Aidoku(link)
+            kind == SourceLinkKind.AIDOKU_LIST -> aidokuPreview(link, body.orEmpty())
             kind == SourceLinkKind.UNSUPPORTED && body != null && isApkRepo(body) -> apkPreview(link, body, languages)
             kind == SourceLinkKind.UNSUPPORTED && SourceLinks.apkFamily(link, body) == ApkFamily.ANIYOMI ->
                 AddState.AniyomiRepo(link)
@@ -587,6 +812,323 @@ class SourcesViewModel(
             }
             kind.isServer -> AddState.Server(link, kind)
             else -> AddState.Unknown(link)
+        }
+    }
+
+    /**
+     * The formats the shims carry (Sora, Hayase) and the ones this device doesn't run (their words, nothing is added);
+     * null for every other link, which the older kinds read. `contracts/fixtures/sources/format-links.json`.
+     */
+    private suspend fun formatState(link: String, body: String?): AddState? {
+        val format = SourceLinks.detectFormat(link, body).format
+        SourceNotices.forBody(body)?.let { return AddState.Failed(link, it) }
+        // A repository given as its folder or its page (which may answer HTML or 404) has its index file inside it,
+        // found by its JSON shape (RepoPageResolver), then read like a pasted link.
+        if (format == null && link.startsWith("http", true)) {
+            when (val hit = RepoPageResolver.resolve(link, body) { fetch(it) }) {
+                is PageHit.Notice -> return AddState.Failed(link, hit.message)
+                is PageHit.Index -> {
+                    if (hit.format == "kotatsu") return AddState.Kotatsu(hit.url)
+                    // A published APK repository is read like its pasted link
+                    if (hit.format == "mihon" || hit.format == "aniyomi") return readOne(hit.url)
+                    return formatState(hit.url, hit.body) ?: readOne(hit.url)
+                }
+                null -> Unit
+            }
+        }
+        return when (format) {
+            "paperback", "mana", "suwatte" -> {
+                val text = body ?: return null
+                val repoUrl = SourceLinks.detectFormat(link, body).repoUrl ?: link
+                AddState.Shim(
+                    link,
+                    ShimRepoReader.read(ShimFormat.of(format)!!, repoUrl, text),
+                )
+            }
+            "seanime" -> {
+                val text = body ?: return null
+                if (text.trimStart().startsWith("[")) return marketplaceState(link, text)
+                AddState.Seanime(link, hayase.readSeanimeManifest(link, text))
+            }
+            "sora" -> {
+                val text = body ?: return null
+                AddState.Sora(link, SoraModule.parse(link, text), text, added = isSoraAdded(link))
+            }
+            "hayase" -> {
+                val manifest = hayase.readManifest(link, body)
+                AddState.Hayase(link, manifest.name ?: link, manifest.extensions)
+            }
+            "shosetsu" -> {
+                val text =
+                    body ?: return AddState.Failed(link, context.stringResource(MR.strings.src_hosted_unreadable))
+                try {
+                    shosetsuPreview(link, text)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AddState.Failed(link, e.message ?: context.stringResource(MR.strings.src_hosted_unreadable))
+                }
+            }
+            "ireader" -> {
+                val text =
+                    body ?: return AddState.Failed(link, context.stringResource(MR.strings.src_hosted_unreadable))
+                // One IReader index lists JS bundles and APK/JAR extensions; one with JS sources installs those
+                // through the shim (sources step 3), one without through the JVM host (step 4).
+                val js = runCatching { IReaderEntry.parse(link, text) }.getOrNull()
+                if (js != null && js.any { it.supported }) return AddState.IReader(link, js)
+                try {
+                    ireaderPreview(link, text)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AddState.Failed(link, e.message ?: context.stringResource(MR.strings.src_hosted_unreadable))
+                }
+            }
+            else -> SourceFormats.refusal(format)?.let { AddState.Failed(link, it) }
+        }
+    }
+
+    private fun shosetsuPreview(link: String, body: String): AddState {
+        val repo = app.yorin.sourcehosts.shosetsu.ShosetsuRepoParser.parse(link, body)
+        val installed = shosetsuManager.installed.value.orEmpty()
+        val picks = repo.scripts.map { shosetsuPick(ShosetsuManager.Offered(it, repo), it.id.toString() in installed) }
+            .map { it.copy(origin = null) }
+        return AddState.Repo(
+            link,
+            RepoFlavor.SHOSETSU,
+            hostOf(link),
+            false,
+            picks,
+            link in shosetsuManager.repositories.value,
+        )
+    }
+
+    private fun ireaderPreview(link: String, body: String): AddState {
+        val entries = IReaderIndex.parse(link, body)
+        val installed = ireaderManager.installed.value.orEmpty()
+        val picks = entries.map {
+            ireaderPick(IReaderManager.Offered(it, link), it.pkg in installed).copy(origin = null)
+        }
+        return AddState.Repo(
+            link,
+            RepoFlavor.IREADER,
+            hostOf(link),
+            false,
+            picks,
+            link in ireaderManager.repositories.value,
+        )
+    }
+
+    /** Downloads the Kotatsu parser file and loads it; the sources it adds, and the parsers that could not run. */
+    fun addKotatsu() {
+        val state = add.value as? AddState.Kotatsu ?: return
+        add.value = state.copy(busy = true, error = null)
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val installed = kotatsuManager.add(state.link)
+                add.value = state.copy(
+                    busy = false,
+                    added = installed.sources.map { it.name },
+                    notLoaded = installed.notLoaded.map { "${it.name}: ${it.reason}" },
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                add.value = state.copy(busy = false, error = e.message ?: mediaErrorMessage(context, e))
+            }
+        }
+    }
+
+    /** Installs every source of the repository that can run here; the first failure is shown. */
+    fun addShim(ids: Set<String>) {
+        val state = add.value as? AddState.Shim ?: return
+        add.value = state.copy(busy = true, error = null)
+        viewModelScope.launch(Dispatchers.IO) {
+            var added = 0
+            var error: String? = null
+            for (entry in state.repo.entries.filter { it.id in ids && it.unsupported == null }) {
+                try {
+                    jsManager.installShim(entry)
+                    added++
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    error = error ?: "${entry.name}: ${e.message ?: e}"
+                }
+            }
+            add.value = state.copy(busy = false, error = error, added = added.takeIf { it > 0 })
+        }
+    }
+
+    /**
+     * A marketplace row names the extension's own manifest, which is where its code is: that one is read in place of
+     * the summary. Answers its address too, or null when [manifest] already had its code.
+     */
+    private suspend fun completeSeanime(link: String, manifest: SeanimeManifest): Pair<String?, SeanimeManifest> {
+        val row = Json.parseToJsonElement(manifest.text) as? JsonObject ?: return null to manifest
+        val address = SeanimeRows.ownManifest(row, link) ?: return null to manifest
+        val text = fetch(address) ?: error("Couldn't read the manifest of ${manifest.name}")
+        return address to hayase.readSeanimeManifest(address, text)
+    }
+
+    /** Installs the Seanime extension by what it is; the same manifest again replaces it in place. */
+    private suspend fun installSeanime(link: String, manifest: SeanimeManifest, code: ByteArray) {
+        val entry = manifest.entry(link)
+        when (manifest.kind) {
+            SeanimeKind.MANGA -> jsManager.installShim(
+                ShimRepoEntry(
+                    format = ShimFormat.SEANIME,
+                    repoUrl = link,
+                    id = manifest.id,
+                    name = manifest.name,
+                    version = manifest.version,
+                    lang = manifest.lang,
+                    nsfw = manifest.nsfw,
+                    iconUrl = manifest.icon,
+                    websiteUrl = manifest.website,
+                    raw = entry,
+                    codeUrl = null,
+                ),
+                code,
+            )
+            SeanimeKind.STREAM -> mediaManager.installSeanime(
+                manifestUrl = link,
+                name = manifest.name,
+                version = manifest.version,
+                iconUrl = manifest.icon,
+                baseUrl = manifest.website,
+                lang = manifest.lang,
+                entryJson = entry.toString(),
+                code = code,
+            )
+            SeanimeKind.TORRENT -> hayase.installSeanimeTorrent(link, manifest.torrentExtension(), entry, code)
+            else -> error(manifest.reason ?: "${manifest.name} cannot run here")
+        }
+    }
+
+    private fun marketplaceState(link: String, text: String): AddState =
+        AddState.SeanimeMarketplace(link, SeanimeMarketplace.read(link, text).orEmpty())
+
+    /** Reads the listed manifest with the shim, fetches its code, then installs it by kind. */
+    private suspend fun installListing(listing: SeanimeListing) {
+        val (address, manifest) = completeSeanime(
+            listing.marketplace,
+            hayase.readSeanimeManifest(listing.manifestUrl, listing.json),
+        )
+        val code = manifest.inlinePayload?.toByteArray()
+            ?: manifest.payloadUrl?.let { fetchBytes(it) }
+            ?: error("${manifest.name} has no code")
+        installSeanime(address ?: listing.manifestUrl, manifest, code)
+    }
+
+    /** Keeps the marketplace as a repository and installs the picked extensions one by one. */
+    fun addMarketplace(keys: Set<String>) {
+        val state = add.value as? AddState.SeanimeMarketplace ?: return
+        add.value = state.copy(busy = true, error = null)
+        viewModelScope.launch(Dispatchers.IO) {
+            jsManager.addMarketplace(state.link, state.items)
+            var added = 0
+            val failures = mutableListOf<String>()
+            for (listing in state.items.filter { it.key in keys && it.unsupported == null }) {
+                try {
+                    installListing(listing)
+                    added++
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failures += "${listing.name}: ${e.message ?: e}"
+                }
+            }
+            add.value = state.copy(
+                busy = false,
+                error = failures.takeIf { it.isNotEmpty() }?.joinToString("\n"),
+                added = added.takeIf { it > 0 },
+            )
+        }
+    }
+
+    /** Installs the Seanime extension by what it is: a manga source, an anime stream or a torrent provider. */
+    fun addSeanime() {
+        val state = add.value as? AddState.Seanime ?: return
+        add.value = state.copy(busy = true, error = null)
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val (address, manifest) = completeSeanime(state.link, state.manifest)
+                val code = manifest.inlinePayload?.toByteArray()
+                    ?: manifest.payloadUrl?.let { fetchBytes(it) }
+                    ?: error("${manifest.name} has no code")
+                installSeanime(address ?: state.link, manifest, code)
+                add.value = state.copy(busy = false, added = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                add.value = state.copy(busy = false, error = e.message ?: e.toString())
+            }
+        }
+    }
+
+    /** Installs the sources of [ids] that have a JavaScript bundle. */
+    fun addIReader(ids: Set<String>) {
+        val state = add.value as? AddState.IReader ?: return
+        add.value = state.copy(busy = true, error = null)
+        viewModelScope.launch(Dispatchers.IO) {
+            var added = 0
+            var failure: String? = null
+            var runtimeText: String? = null
+            for (entry in state.entries.filter { it.id in ids && it.supported }) {
+                try {
+                    val runtimeUrl = entry.runtimeUrl
+                    val runtime = runtimeUrl?.let { runtimeText ?: fetch(it).also { text -> runtimeText = text } }
+                    val code = fetchBytes(entry.jsUrl!!) ?: error("Couldn't read ${entry.jsUrl}")
+                    novels.installIReader(entry.novelEntry(), entry.raw.toString(), runtime, code)
+                    jsManager.addShimRepository(ShimFormat.IREADER, state.link)
+                    added++
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failure = failure ?: "${entry.name}: ${e.message ?: e}"
+                }
+            }
+            add.value = state.copy(busy = false, error = failure, added = added.takeIf { it > 0 })
+        }
+    }
+
+    private fun isSoraAdded(link: String) =
+        mediaManager.installed.value.orEmpty().containsKey(mediaSourceId(link, SoraModule.KEY))
+
+    fun addSora() {
+        val state = add.value as? AddState.Sora ?: return
+        add.value = state.copy(busy = true, error = null)
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                mediaManager.installSora(state.link, state.text)
+                add.value = state.copy(busy = false, added = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                add.value = state.copy(busy = false, error = mediaErrorMessage(context, e))
+            }
+        }
+    }
+
+    /** Installs every extension of the manifest that can run here; the first failure is shown. */
+    fun addHayase() {
+        val state = add.value as? AddState.Hayase ?: return
+        add.value = state.copy(busy = true, error = null)
+        viewModelScope.launch(Dispatchers.IO) {
+            var added = 0
+            var error: String? = null
+            for (extension in state.extensions.filter { it.supported }) {
+                try {
+                    hayase.install(state.link, extension)
+                    added++
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    error = error ?: "${extension.name}: ${mediaErrorMessage(context, e)}"
+                }
+            }
+            add.value = state.copy(busy = false, error = error, added = added.takeIf { it > 0 })
         }
     }
 
@@ -681,13 +1223,13 @@ class SourcesViewModel(
     /** A Mihon store index in protobuf (`index.pb`), an Aniyomi one for Aniyomi, or null when [data] isn't one. */
     private suspend fun binaryApkPreview(link: String, data: ByteArray): AddState? {
         val entries = ApkIndexPreview.read(data) { fetchBytes(it) } ?: return null
-        if (entries.any { "animeextension" in it.pkg }) return AddState.AniyomiRepo(link)
+        if (entries.any { "animeextension" in it.pkg }) return aniyomiState(link, entries)
         return apkState(link, entries)
     }
 
     private suspend fun apkPreview(link: String, body: String, languages: List<String>): AddState {
         val anime = body.contains("animeextension")
-        if (anime) return AddState.AniyomiRepo(link)
+        val base = link.substringBefore('?').substringBeforeLast('/')
         val array = Json.parseToJsonElement(body).jsonArray.mapNotNull { it as? JsonObject }
         val entries = array.mapNotNull { o ->
             val pkg = o["pkg"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
@@ -699,9 +1241,13 @@ class SourcesViewModel(
                 version = version,
                 lib = version.split('.').take(2).joinToString(".").toDoubleOrNull(),
                 nsfw = (o["nsfw"] as? JsonPrimitive)?.let { it.booleanOrNull ?: (it.contentOrNull == "1") } ?: false,
+                langs = (o["sources"] as? JsonArray).orEmpty()
+                    .mapNotNull { ((it as? JsonObject)?.get("lang") as? JsonPrimitive)?.contentOrNull }
+                    .distinct(),
+                icon = "$base/icon/$pkg.png",
             )
         }
-        return apkState(link, entries)
+        return if (anime) aniyomiState(link, entries) else apkState(link, entries)
     }
 
     private suspend fun apkState(link: String, entries: List<ApkIndexEntry>): AddState.Repo {
@@ -716,8 +1262,9 @@ class SourcesViewModel(
                 kind = SourceKind.MANGA,
                 repoUrl = link,
                 version = e.version,
-                icon = null,
+                icon = e.icon,
                 nsfw = e.nsfw,
+                langs = e.langs,
             )
         }
         val installed = extensionManager.loadedExtensionsFlow.first().map { it.pkgName }.toSet()
@@ -728,6 +1275,28 @@ class SourcesViewModel(
             signed = false,
             picks = list.map { it.copy(installed = it.id.removePrefix("apk:") in installed) },
             alreadyAdded = stores.any { it.indexUrl == link },
+        )
+    }
+
+    private suspend fun aniyomiState(link: String, entries: List<ApkIndexEntry>): AddState.AniyomiRepo {
+        val installed = aniyomi.installed.value.keys
+        return AddState.AniyomiRepo(
+            link,
+            entries.map { e ->
+                AvailableSource(
+                    id = "aniyomi:${e.pkg}",
+                    name = e.name.substringAfter("Aniyomi: "),
+                    lang = e.lang,
+                    runnable = true,
+                    installed = e.pkg in installed,
+                    kind = SourceKind.ANIME,
+                    repoUrl = link,
+                    version = e.version,
+                    icon = e.icon,
+                    nsfw = e.nsfw,
+                    langs = e.langs,
+                )
+            },
         )
     }
 
@@ -752,6 +1321,37 @@ class SourcesViewModel(
             )
         }
         return AddState.Repo(link, RepoFlavor.JS, hostOf(link), true, list, link in jsManager.repositories.value)
+    }
+
+    private fun aidokuPreview(link: String, body: String): AddState {
+        val list = aidokuJson.decodeFromString(
+            AidokuList.serializer(),
+            AidokuNative.parseList(body.toByteArray(), link),
+        )
+        val installed = aidokuManager.installed.value.orEmpty()
+        val picks = list.sources.map { entry ->
+            AvailableSource(
+                id = "aidoku:${entry.id}",
+                name = entry.name,
+                lang = entry.lang,
+                runnable = true,
+                installed = entry.id in installed,
+                kind = SourceKind.MANGA,
+                repoUrl = link,
+                version = entry.version.toString(),
+                icon = entry.iconUrl,
+                unverified = true,
+                nsfw = entry.nsfw,
+            )
+        }
+        return AddState.Repo(
+            link,
+            RepoFlavor.AIDOKU,
+            list.name?.ifBlank { null } ?: hostOf(link),
+            false,
+            picks,
+            link in aidokuManager.repositories.value,
+        )
     }
 
     private fun mediaPreview(link: String, body: String, languages: List<String>): AddState {
@@ -829,7 +1429,11 @@ class SourcesViewModel(
         val languages = languages.value
         return state.siblings.flatMap { sibling ->
             try {
-                val ids = if (onlyRepos) emptySet() else SourceGrouping.group(sibling.picks, languages).ticked.toSet()
+                val ids = if (onlyRepos) {
+                    emptySet()
+                } else {
+                    SourceGrouping.group(sibling.picks, languages, showEvery = showEvery.value).ticked.toSet()
+                }
                 addRepository(sibling, sibling.picks.filter { it.id in ids })
             } catch (e: CancellationException) {
                 throw e
@@ -860,6 +1464,31 @@ class SourcesViewModel(
                 jsManager.available.value.filter { "js:${it.pkg}" in ids }
                     .map { info -> picked.first { it.id == "js:${info.pkg}" }.copy(origin = SourceOrigin.Js(info)) }
             }
+            RepoFlavor.AIDOKU -> {
+                aidokuManager.addRepository(state.link)
+                aidokuManager.available.value.filter { "aidoku:${it.id}" in ids }
+                    .map { entry ->
+                        picked.first { it.id == "aidoku:${entry.id}" }.copy(origin = SourceOrigin.Aidoku(entry))
+                    }
+            }
+            RepoFlavor.SHOSETSU -> {
+                shosetsuManager.addRepository(state.link)
+                shosetsuManager.available.value.filter { "shosetsu:${it.entry.id}" in ids }
+                    .map { offer ->
+                        picked.first {
+                            it.id == "shosetsu:${offer.entry.id}"
+                        }.copy(origin = SourceOrigin.Shosetsu(offer))
+                    }
+            }
+            RepoFlavor.IREADER -> {
+                ireaderManager.addRepository(state.link)
+                ireaderManager.available.value.filter { "ireader:${it.entry.pkg}" in ids }
+                    .map { offer ->
+                        picked.first {
+                            it.id == "ireader:${offer.entry.pkg}"
+                        }.copy(origin = SourceOrigin.IReader(offer))
+                    }
+            }
             RepoFlavor.MEDIA -> {
                 val index = mediaManager.addRepository(state.link)
                 index.entries.filter { "media:${it.sourceId}" in ids }
@@ -877,12 +1506,25 @@ class SourcesViewModel(
         }
     }
 
-    fun addAniyomi() {
+    /** Adds the repository, then installs the extensions of [ids] once it has been read. */
+    fun addAniyomi(ids: Set<String>) {
         val state = add.value as? AddState.AniyomiRepo ?: return
         add.value = state.copy(busy = true, error = null)
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                mediaManager.addRepository(state.link)
+                val index = mediaManager.addRepository(state.link)
+                val wanted = state.picks.filter { it.id in ids }
+                if (wanted.isNotEmpty()) {
+                    val listed = withTimeout(ANIYOMI_TIMEOUT_MS) {
+                        aniyomi.available.first { it[index.url] != null }.getValue(index.url)
+                    }
+                    install(
+                        wanted.mapNotNull { pick ->
+                            listed.firstOrNull { "aniyomi:${it.pkgName}" == pick.id }
+                                ?.let { pick.copy(origin = SourceOrigin.Aniyomi(it)) }
+                        },
+                    )
+                }
                 add.value = AddState.Closed
             } catch (e: CancellationException) {
                 throw e
@@ -933,6 +1575,7 @@ class SourcesViewModel(
         val APK_LIB_VERSIONS = setOf(1.4, 1.6)
         const val PROBE_TIMEOUT_SECONDS = 5L
         const val PROBE_BYTES = 64
+        const val ANIYOMI_TIMEOUT_MS = 30_000L
         const val MAX_BODY = 24 * 1024 * 1024
         val ACTIVE = setOf(InstallStep.QUEUED, InstallStep.WORKING)
     }

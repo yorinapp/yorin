@@ -82,4 +82,23 @@ struct MangaRepoBackupTests {
         let none = try await database.createBackup()
         #expect(none.extras?.mangaRepos ?? [] == [])
     }
+
+    /// IReader indexes live with the novel repos (`kind = 'ireader'`) but travel in field 7 as kind `ireader`, never in
+    /// field 6, and come back as IReader novel repos; an LNReader repo stays in field 6.
+    @Test func ireaderIndexesTravelAsMangaRepos() async throws {
+        let database = try AppDatabase.inMemory()
+        let ireader = "https://example.org/ireader/index.min.json"
+        let lnreader = "https://example.org/lnreader/plugins.json"
+        try await database.saveNovelSourceRepo(NovelSourceRepoRecord(url: ireader, name: "Example IReader", kind: "ireader"))
+        try await database.saveNovelSourceRepo(NovelSourceRepoRecord(url: lnreader, name: "Example LNReader"))
+        let backup = try await database.createBackup(media: MediaBackupOptions(mangaRepos: Self.repos))
+        #expect(backup.extras?.novelRepos.map(\.url) == [lnreader])
+        #expect(backup.extras?.mangaRepos == Self.repos + [
+            BackupMangaSourceRepo(url: ireader, name: "Example IReader", kind: "ireader"),
+        ])
+        let target = try AppDatabase.inMemory()
+        _ = try await target.restore(Backup.decode(backup.encoded()))
+        let repos = try await target.novelSourceRepos()
+        #expect(Set(repos.map { "\($0.kind) \($0.url)" }) == ["ireader \(ireader)", "lnreader \(lnreader)"])
+    }
 }

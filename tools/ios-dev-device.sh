@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Yorin Dev on a connected iPhone: the plain build (no Friends) from committed code (HEAD) under its own bundle ID
+# Yorin Dev on a connected iPhone or iPad: the plain build (no Friends) from committed code (HEAD) under its own bundle ID
 # (app.yorin.ios.dev, "Yorin Dev", nightly icon), so it installs next to Yorin and Yorin Friends and never replaces
 # them. Builds incrementally: a fixed copy of apps/ios is refreshed with rsync --checksum (unchanged files keep their
 # timestamps) and a fixed DerivedData folder is reused, so only changed files compile.
 #   tools/ios-dev-device.sh            build, install and launch on the first connected iPhone
 #   YORIN_DEV_TEAM=<team id> ...       signing team (default: the first paid team Xcode knows)
 #   YORIN_DEV_DEVICE=<udid> ...        a specific device
+#   YORIN_DEV_PREBUILD=1 ...           build only, for any registered device (no device needed); the next install is quick
 set -euo pipefail
 repo="$(git rev-parse --show-toplevel)"
 common="$(git rev-parse --path-format=absolute --git-common-dir)"
@@ -29,6 +30,7 @@ for block in re.findall(r"\{[^{}]*\}", text):
 fi
 [ -n "$team" ] || { echo "No paid team in Xcode yet: sign in under Xcode > Settings > Accounts, quit Xcode once, or set YORIN_DEV_TEAM." >&2; exit 1; }
 
+if [ -n "${YORIN_DEV_PREBUILD:-}" ]; then device=; udid=; else
 json="$(mktemp)"
 xcrun devicectl list devices --json-output "$json" >/dev/null 2>&1 || true
 read -r device udid < <(python3 - "$json" "${YORIN_DEV_DEVICE:-}" <<'PY'
@@ -37,7 +39,7 @@ want = sys.argv[2]
 found = []
 for d in json.load(open(sys.argv[1]))["result"]["devices"]:
     hw, conn = d.get("hardwareProperties", {}), d.get("connectionProperties", {})
-    if hw.get("reality") != "physical" or hw.get("deviceType") != "iPhone":
+    if hw.get("reality") != "physical" or hw.get("deviceType") not in ("iPhone", "iPad"):
         continue
     if want and want not in (d["identifier"], hw.get("udid")):
         continue
@@ -51,7 +53,8 @@ if found:
 PY
 ) || true
 rm -f "$json"
-[ -n "${udid:-}" ] || { echo "No connected iPhone (unlock it and trust this Mac)." >&2; exit 1; }
+[ -n "${udid:-}" ] || { echo "No connected iPhone or iPad (unlock it and trust this Mac)." >&2; exit 1; }
+fi
 
 # Committed code only, so another agent's unfinished work can't break the build.
 stage="$work/stage"; rm -rf "$stage"; mkdir -p "$stage"
@@ -78,11 +81,12 @@ while IFS= read -r setting; do runtime+=("$setting"); done < <("$repo/tools/ios-
 [ ${#runtime[@]} -gt 0 ] && echo "Linking the extension runtime into Yorin Dev." >&2
 
 YORIN_SLOT_DIR="$common" YORIN_SLOT_WHERE=ios-dev-device "$common/yorin-build-slot" xcodebuild build -project Tachiyomi.xcodeproj -scheme Yorin -configuration Debug \
-  -destination "id=$udid" -derivedDataPath "$dd" -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
+  -destination generic/platform=iOS -derivedDataPath "$dd" -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
   DEVELOPMENT_TEAM="$team" CODE_SIGN_STYLE=Automatic PRODUCT_BUNDLE_IDENTIFIER="$bundle" \
   YORIN_DISPLAY_NAME="Yorin Dev" ASSETCATALOG_COMPILER_APPICON_NAME=NightlyIcon YORIN_URL_SCHEME=yorin-dev \
   ${runtime[@]+"${runtime[@]}"} -quiet
 app="$(ls -d "$dd"/Build/Products/Debug-iphoneos/*.app | head -1)"
+[ -n "${YORIN_DEV_PREBUILD:-}" ] && { echo "Yorin Dev $(git -C "$repo" rev-parse --short HEAD) is built; run again with a device connected to install it."; exit 0; }
 xcrun devicectl device install app --device "$device" "$app" >/dev/null
 xcrun devicectl device process launch --device "$device" --terminate-existing "$bundle" >/dev/null
 echo "Yorin Dev $(git -C "$repo" rev-parse --short HEAD) is running on the iPhone."

@@ -24,6 +24,7 @@ function parse<T>(json: string, fallback: T): T {
 export const tauriNovelsApi: NovelsApi = {
   repos: () => cast(commands.novelRepos()),
   addRepo: (url) => cast(commands.novelRepoAdd(url)),
+  previewRepo: (url) => cast(commands.novelRepoPreview(url)),
   removeRepo: (url) => done(commands.novelRepoRemove(url)),
   refreshRepo: (url) => cast(commands.novelRepoRefresh(url)),
   catalog: (reload) => cast(commands.novelCatalog(reload)),

@@ -30,6 +30,10 @@
             BrowseStyleStore.applyDebugArguments()
             guard arguments.contains(argument) else { return }
             MediaModeStore.shared.select(.manga)
+            if arguments.contains("-uitest-source-groups") {
+                await installGroups(app: app, preferences: preferences)
+                return
+            }
             var ids: [String: Int64] = [:]
             for language in languages {
                 if let id = await install(language.code, color: language.color, app: app) {
@@ -48,18 +52,43 @@
             MediaTabSwitch.request(.browse)
         }
 
-        private static func install(_ lang: String, color: UIColor, app: AppModel) async -> Int64? {
-            let script = Data(Self.script.replacingOccurrences(of: "__LANG__", with: lang).utf8)
+        /// `-uitest-source-groups` (with `-uitest-browse`): the Sources cleanup boards' demo sources, several in many
+        /// languages, with English and Japanese as the user's languages.
+        private static func installGroups(app: AppModel, preferences: AppPreferences) async {
+            let demo: [(name: String, languages: [String], color: UIColor)] = [
+                ("Moonlit Scans", ["en", "ja", "es", "fr", "id", "de", "it", "ko", "pt", "ru", "th", "vi"], .systemPurple),
+                ("Paper Lantern", ["en"], .systemBrown),
+                ("Kumo Reader", ["ja"], .systemTeal),
+                ("Tidewater Comics", ["en", "ja"], .systemGreen),
+                ("Blue Hour", ["en", "es", "fr", "de", "it", "ko", "pt", "zh"], .systemIndigo),
+                ("Yoru Library", ["ja"], .systemOrange),
+            ]
+            preferences.languageOrder = ["en", "ja", "all"]
+            for source in demo {
+                for language in source.languages {
+                    _ = await install(language, name: source.name, color: source.color, app: app)
+                }
+            }
+            await app.refreshSources()
+            MediaTabSwitch.request(.browse)
+        }
+
+        private static func install(
+            _ lang: String, name: String = "Pepper&Carrot", color: UIColor, app: AppModel
+        ) async -> Int64? {
+            let script = Data(Self.script.replacingOccurrences(of: "__LANG__", with: lang)
+                .replacingOccurrences(of: "name: \"Pepper&Carrot\"", with: "name: \"\(name)\"").utf8)
+            let slug = name.lowercased().filter(\.isLetter)
             let digest = SHA256.hash(data: script).map { String(format: "%02x", $0) }.joined()
             let source = ExtensionSourceInfo(
-                name: "Pepper&Carrot",
+                name: name,
                 lang: lang,
                 id: "0",
                 baseUrl: "https://www.peppercarrot.com"
             )
             let info = ExtensionInfo(
-                name: "Pepper&Carrot", pkg: "\(lang).peppercarrot", versionCode: 1, versionName: "1.0", lang: lang,
-                nsfw: false, api: 1, file: "\(lang).peppercarrot.js", sha256: digest, sources: [source]
+                name: name, pkg: "\(lang).\(slug)", versionCode: 1, versionName: "1.0", lang: lang,
+                nsfw: false, api: 1, file: "\(lang).\(slug).js", sha256: digest, sources: [source]
             )
             do {
                 let installed = try await app.extensions.install(

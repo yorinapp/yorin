@@ -295,6 +295,7 @@ object SettingsLibraryScreen : SearchableSettings {
 
     @Composable
     private fun getSeriesPageGroup(libraryPreferences: LibraryPreferences): Preference.PreferenceGroup {
+        val suggestionsOn by libraryPreferences.suggestionsEnabled.collectAsState()
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_category_series_page),
             preferenceItems = listOf(
@@ -304,9 +305,21 @@ object SettingsLibraryScreen : SearchableSettings {
                     subtitle = stringResource(MR.strings.pref_details_personal_box_summary),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
-                    preference = libraryPreferences.detailsMoreLikeThis,
+                    preference = libraryPreferences.suggestionsEnabled,
                     title = stringResource(MR.strings.pref_details_more_like_this),
                     subtitle = stringResource(MR.strings.pref_details_more_like_this_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = libraryPreferences.suggestionsFromSource,
+                    title = stringResource(MR.strings.suggestions_from_the_source),
+                    subtitle = stringResource(MR.strings.suggestions_from_the_source_summary),
+                    visible = suggestionsOn,
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = libraryPreferences.suggestionsRecommended,
+                    title = stringResource(MR.strings.suggestions_recommended),
+                    subtitle = stringResource(MR.strings.suggestions_recommended_pref_summary),
+                    visible = suggestionsOn,
                 ),
             ),
         )

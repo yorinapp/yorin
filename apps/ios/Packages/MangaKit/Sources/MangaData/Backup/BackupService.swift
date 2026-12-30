@@ -124,7 +124,10 @@ public extension AppDatabase {
                 }
             }
             result.queue = backup.queue
-            result.mangaRepos = backup.extras?.mangaRepos ?? []
+            result.mangaRepos = BackupMangaSourceRepo.lift(
+                mangaRepos: backup.extras?.mangaRepos ?? [],
+                mediaSourceRepos: backup.extras?.mediaSourceRepos ?? []
+            ).mangaRepos
             try Self.restoreMedia(backup, now: now, db: db, result: &result)
             if includeNovels {
                 try Self.restoreNovels(backup, now: now, db: db, result: &result)

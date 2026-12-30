@@ -2,6 +2,8 @@ package mihon.feature.sourcehealth
 
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.network.interceptor.CloudflareBypassException
+import eu.kanade.tachiyomi.network.resilience.SourceBlockedException
+import eu.kanade.tachiyomi.network.resilience.SourceRateLimitedException
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -53,6 +55,8 @@ sealed interface SourceErrorKind {
                 // OkHttp's message for a cancelled call
                 error is IOException && error.message == "Canceled" -> null
                 chain.any { it is CloudflareBypassException } -> Cloudflare
+                chain.any { it is SourceBlockedException } -> Http(403)
+                chain.any { it is SourceRateLimitedException } -> Http(429)
                 chain.any { it is HttpException } -> Http(chain.firstNotNullOf { (it as? HttpException)?.code })
                 chain.any { it.message?.contains("cloudflare", ignoreCase = true) == true } -> Cloudflare
                 chain.any { it is InterruptedIOException } -> Timeout

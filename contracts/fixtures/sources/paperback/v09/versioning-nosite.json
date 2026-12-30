@@ -1,0 +1,31 @@
+{
+  "buildTime": "2026-12-01T00:00:00.000Z",
+  "builtWith": {
+    "toolchain": "1.0.0-alpha.95",
+    "types": "1.0.0-alpha.95"
+  },
+  "repository": {
+    "name": "Example Paperback No Site Repository",
+    "description": "Example sources for Yorin's tests"
+  },
+  "sources": [
+    {
+      "id": "ExampleNoSite",
+      "name": "Example Paperback No Site",
+      "description": "A 0.9 source without a website in its index",
+      "version": "1.0.0",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "SAFE",
+      "developers": [
+        {
+          "name": "Yorin tests"
+        }
+      ],
+      "badges": [],
+      "capabilities": [
+        1
+      ]
+    }
+  ]
+}

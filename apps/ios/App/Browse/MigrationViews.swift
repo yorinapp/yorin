@@ -228,7 +228,7 @@ struct MigrationSearchView: View {
             sources: app.sources.map(SourceItem.init),
             saved: preferences.migrationSources,
             hidden: preferences.hiddenSources,
-            languages: preferences.enabledLanguages,
+            languages: preferences.filterLanguages,
             excluding: manga.source
         )
         .filter(\.enabled)
@@ -329,7 +329,7 @@ struct PreMigrationView: View {
                 sources: app.sources.map(SourceItem.init),
                 saved: preferences.migrationSources,
                 hidden: preferences.hiddenSources,
-                languages: preferences.enabledLanguages,
+                languages: preferences.filterLanguages,
                 excluding: excluding
             )
         }

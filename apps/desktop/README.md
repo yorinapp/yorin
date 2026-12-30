@@ -522,6 +522,16 @@ Repos, extensions, media sources, novel plugins, Nuvio providers, Stremio add-on
   (Needs you, Failed with Retry, folded Not on this device and Set up) and the Sources page's "From your account" card
   (`src/lib/sources/account.svelte.ts`, hidden while empty).
 
+### One row per source (source languages)
+
+`src/lib/sources/languageGroups.ts` (contract `contracts/fixtures/sources/language-groups.json`) groups a source's
+languages: Mihon and Aniyomi APKs by package, everything else by repository and name. Browse, Sources, the pick lists
+and search show only the Source languages (`languages.svelte.ts`); "Show every language" is the `showEveryLanguage`
+setting; it and the languages sync as `sources_show_every_language` and `source_languages`, and in the `langs` setup row. The Add dialog shows every format with
+`AddResult.svelte` (⌘F searches, Enter runs the main action).
+Manga, media and book repos are read before they are added (`repo_preview`, `media_repo_preview`,
+`novel_repo_preview`), so the pick list offers "Add repo and install N".
+
 ### Yorin account backend
 
 No backend is built in. `src-tauri` compiles in `YORIN_ACCOUNT_URL` and `YORIN_ACCOUNT_KEY` (the Supabase project
@@ -593,6 +603,18 @@ repository (`yorinapp/yorin-server`); this app only downloads it, starts it and 
 - **Browser mock:** `?yorinServer=off|running|shared|failed|downloading` starts the Settings page in that state.
 - **Tests:** `cargo test -p yorin-server-host` (manifest, download and verify, unpack, a fake server script for the
   process lifecycle), `cargo test -p yorin-suwayomi`, `src/lib/yorinserver/*.test.ts`.
+
+## Source resilience
+
+`yorin-net/src/resilience.rs` holds the shared rules (contracts/fixtures/sources/resilience, `docs/research/source-resilience.md`):
+`classify`, `challenge_solved`, the per-host challenge gate, the per-host rate-limit pause and `list_state`, all
+tested against every fixture case. `Net::send`/`open` run every source request through them: one check per host at a
+time (the rest wait), a 5-minute cooldown after a dismissed check (`NetError::ChallengeDismissed`), a 429 pauses the host
+("Too many requests. Try again in N s."; downloads retry once), a block page is `NetError::BlockedNetwork`
+("This site blocks the app on your network...", no check offered). The windows are `src-tauri/src/challenge.rs`: hidden
+for 10 s, then visible only if the page still has a check; each closes itself when a new `cf_clearance` for the host
+arrives, gives up after three page loads without one, and shares cookies and its User-Agent back to the jar. An empty
+first page of a source with a site shows Try again and Open in WebView (`src/lib/sources/listState.ts`).
 
 ## Releases
 

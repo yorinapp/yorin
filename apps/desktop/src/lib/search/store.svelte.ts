@@ -1,4 +1,5 @@
 import { searchableSources, sourcePrefs } from '$lib/sources/prefs.svelte';
+import { sourceLanguages } from '$lib/sources/languages.svelte';
 import { api, challengeOf, errorText } from '$lib/api';
 import type { MangaCard as SourceManga, SourceInfo } from '$lib/api/types';
 import { inSearchOrder } from '$lib/manga/library';
@@ -246,7 +247,7 @@ class GlobalSearch {
       // Not awaited here: a hung plugin list must not delay the manga sources.
       novels.push(
         withTimeout(novelsApi.sources())
-          .then((s) => s.installed)
+          .then((s) => s.installed.filter((x) => sourceLanguages.shows(x.lang)))
           .catch(() => [])
           .then((installed) => {
             if (gen !== this.#gen) return;
@@ -269,7 +270,7 @@ class GlobalSearch {
       sourcePrefs.load();
       const all = sources.loaded ? sources.list : await withTimeout(sources.load()).catch(() => []);
       const list = searchableSources(
-        all.filter((s) => !s.isLocal),
+        all.filter((s) => !s.isLocal && sourceLanguages.shows(s.lang)),
         sourcePrefs.pinned,
         sourcePrefs.onlySearchPinned,
       );

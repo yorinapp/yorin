@@ -7,6 +7,7 @@ pub mod custom_covers;
 pub mod local;
 pub mod mihon;
 pub mod protocol;
+pub mod shims;
 pub mod suwayomi;
 
 use std::{
@@ -111,6 +112,8 @@ pub struct MangaState {
     pub index_failed: RwLock<HashMap<String, std::time::Instant>>,
     /// Page lists of opened chapters, for the page protocol.
     pub pages: Mutex<HashMap<i64, Vec<yorin_js::models::Page>>>,
+    /// Title pages the sources reported (`web_url`) while the app ran: (source id, title url) → page.
+    pub web_links: Mutex<HashMap<(i64, String), String>>,
     pub update: Mutex<LibraryUpdateProgress>,
     /// Suwayomi servers and their sources (`suwayomi.rs`).
     pub suwayomi: suwayomi::Servers,
@@ -120,6 +123,8 @@ pub struct MangaState {
     pub mihon: mihon::Hosts,
     /// Aidoku source lists by repo URL, as last fetched.
     pub aidoku_lists: RwLock<HashMap<String, yorin_aidoku::SourceList>>,
+    /// Paperback, Mana, Suwatte and Seanime repositories by address, as last read: what installing an entry needs.
+    pub shim_entries: RwLock<HashMap<String, Vec<yorin_js::repo::ShimRepoEntry>>>,
 }
 
 struct DbPrefs(Db);
@@ -170,11 +175,13 @@ impl MangaState {
             indexes: RwLock::new(HashMap::new()),
             index_failed: RwLock::new(HashMap::new()),
             pages: Mutex::new(HashMap::new()),
+            web_links: Mutex::new(HashMap::new()),
             update: Mutex::new(LibraryUpdateProgress::default()),
             suwayomi,
             aidoku: aidoku::Sources::default(),
             mihon,
             aidoku_lists: RwLock::new(HashMap::new()),
+            shim_entries: RwLock::new(HashMap::new()),
         })
     }
 
@@ -192,6 +199,8 @@ impl MangaState {
             tauri::async_runtime::handle().inner().clone(),
         );
         env.prefs = Arc::new(DbPrefs(self.db.clone()));
+        env.secure_prefs = Some(Arc::new(shims::KeychainPrefs));
+        env.webview = Some(Arc::new(shims::TauriWebView));
         env
     }
 
@@ -283,6 +292,13 @@ impl MangaState {
         result
     }
 
+    /// Drops what reading an index kept in memory.
+    pub fn forget_index(&self, url: &str) {
+        self.indexes.write().unwrap_or_else(|e| e.into_inner()).remove(url);
+        self.aidoku_lists.write().unwrap_or_else(|e| e.into_inner()).remove(url);
+        self.index_failed.write().unwrap_or_else(|e| e.into_inner()).remove(url);
+    }
+
     /// Whether listing extensions should fetch this repo's index now: never fetched (or a refresh), and not one
     /// that failed in the last [INDEX_RETRY].
     /// The kind (`aidoku` or `yorin-js`) of each repo whose index was read this session, for backups
@@ -297,6 +313,9 @@ impl MangaState {
 
     /// The kind of one repo whose index was read this session, `None` when it wasn't.
     pub fn repo_kind(&self, url: &str) -> Option<&'static str> {
+        if let Some(format) = db::repo_kind(&self.conn(), url).and_then(|k| yorin_js::shims::ShimFormat::parse(&k)) {
+            return Some(format.id());
+        }
         let lists = self.aidoku_lists.read().unwrap_or_else(|e| e.into_inner());
         let indexes = self.indexes.read().unwrap_or_else(|e| e.into_inner());
         let entries = indexes.get(url)?;
@@ -323,6 +342,12 @@ impl MangaState {
     }
 
     async fn fetch_index_inner(&self, url: &str) -> Result<Vec<IndexEntry>, AppError> {
+        // A Paperback, Mana, Suwatte or Seanime repository: its sources list like any other repo's, and the
+        // version they offer is what the update check compares.
+        let shim = db::repo_kind(&self.conn(), url).and_then(|k| yorin_js::shims::ShimFormat::parse(&k));
+        if let Some(format) = shim {
+            return shims::fetch_index(self, format, url).await;
+        }
         let resp = self
             .net
             .send(Request {
@@ -368,6 +393,9 @@ impl MangaState {
             .ok_or_else(|| AppError::NotFound(format!("{pkg} is not in {repo_url}")))?;
         if aidoku::is_package(pkg) {
             return aidoku::install(self, &entry, repo_url).await;
+        }
+        if shims::is_package(pkg) {
+            return shims::install(self, pkg, repo_url).await;
         }
         if entry.api.unwrap_or(1) > yorin_js::HOST_API_LEVEL as i64 {
             return Err(AppError::Integrity(format!(

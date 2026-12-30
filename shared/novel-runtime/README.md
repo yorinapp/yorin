@@ -18,7 +18,7 @@ contributors); the adapted files carry that header. Plugins' `customJS` and `cus
 | `dist/` | Committed outputs: `prelude.js`, `runtime.js`, `vendor.js` (IIFE exposing `var __vendor`), `vendor-licenses.txt` and `SHA256SUMS`. |
 | `harness/` | Node runner and tests: the dist files in a fresh `vm` context, with a fake host that replays recorded HTTP from `contracts/fixtures/novels/plugins/example/` (several recordings for the same request are answered in turn, the last one repeating). `detect.mjs` and `download.mjs` are the reference book-file detector and downloader. |
 
-Modules a plugin can `require`: `@libs/fetch` (`fetchApi`, `fetchText`, `fetchFile`; no `fetchProto`/`fetchViaWebview`),
+Modules a plugin can `require`: `@libs/fetch` (`fetchApi`, `fetchText`, `fetchFile`; no `fetchProto`/`fetchViaWebview`; like LNReader's, they add `Accept: */*`, `Accept-Language: *` and `Sec-Fetch-Mode: cors` unless the plugin sets them, since some sites answer 403 without; the global `fetch` adds nothing),
 `@libs/novelStatus`, `@libs/filterInputs`, `@libs/defaultCover` (empty string), `@libs/isAbsoluteUrl`, `@libs/utils`
 (`isUrlAbsolute`), `@libs/storage` (`storage` is kept by the host; `localStorage`/`sessionStorage` are empty stubs),
 `@libs/pluginError`, `@libs/aes` (`gcm`), `@/types/constants`, `@/types/filters`, `urlencode`, `cheerio`,

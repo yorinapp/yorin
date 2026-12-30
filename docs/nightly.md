@@ -5,6 +5,14 @@ It is built on the maintainer's machines, not in GitHub Actions, and published t
 `yorinapp/yorin-nightly`. Each nightly app updates itself from there. Yorin Bot announces each build in the Discord
 beta channel. Only the plain app gets a nightly; there is no Friends nightly.
 
+**Since 2026-12-29 Nightly on Android phones and tablets and on iPhone and iPad is the new Flutter app (`apps/flutter`,
+flavor `nightly`)**, updating in place over the native Nightly: same ids (`app.yorin.nightly`,
+`app.yorin.ios.nightly`), same signing key, same URL scheme, same asset names, and all data kept (the app imports the
+native data on first launch). This rehearses the later switch of `app.yorin` and `app.yorin.ios`. Android TV and
+desktop Nightly stay native. The Flutter build number is the same `yyMMddNN`, which is above every native nightly
+(the newest, `nightly-20261222`, is 26122201). `just nightly` builds the Flutter app by default;
+`YORIN_NIGHTLY_APP=native just nightly` builds the native apps.
+
 ## Behaviour
 
 1. **Side by side.** A nightly has its own app ID and data, so it never replaces or touches the regular app:

@@ -51,7 +51,10 @@
     "migrateFlags",
     "migrateReplace",
     "personal",
-    "habits"
+    "habits",
+    "suggestions",
+    "showEveryLanguage",
+    "sourceLanguages"
   ],
   "localFields": {
     "library": ["category"],

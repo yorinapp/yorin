@@ -508,3 +508,29 @@ public extension AppDatabase {
         }
     }
 }
+
+// MARK: - Suggestions
+
+public extension AppDatabase {
+    /// The URLs of this source's library manga: the "In library" marks in a series' Suggestions.
+    func favoriteURLs(source: Int64) async throws -> Set<String> {
+        try await writer.read { db in
+            try Set(
+                MangaRecord
+                    .filter(MangaRecord.CodingKeys.favorite == true && MangaRecord.CodingKeys.source == source)
+                    .select(MangaRecord.CodingKeys.url, as: String.self)
+                    .fetchAll(db)
+            )
+        }
+    }
+
+    /// The titles of every library manga, for marking a recommendation that is already there.
+    func favoriteTitles() async throws -> [String] {
+        try await writer.read { db in
+            try MangaRecord
+                .filter(MangaRecord.CodingKeys.favorite == true)
+                .select(MangaRecord.CodingKeys.title, as: String.self)
+                .fetchAll(db)
+        }
+    }
+}

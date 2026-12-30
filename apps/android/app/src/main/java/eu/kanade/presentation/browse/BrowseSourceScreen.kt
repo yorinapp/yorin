@@ -17,7 +17,9 @@ import eu.kanade.presentation.browse.components.BrowseSourceCompactGrid
 import eu.kanade.presentation.browse.components.BrowseSourceList
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.formattedMessage
+import eu.kanade.tachiyomi.network.resilience.SourceResilience
 import eu.kanade.tachiyomi.source.Source
+import eu.kanade.tachiyomi.source.online.HttpSource
 import kotlinx.coroutines.flow.StateFlow
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
@@ -78,10 +80,15 @@ fun BrowseSourceContent(
     }
 
     if (mangaList.itemCount == 0) {
+        // An empty first page of a source with a site may be a block, not an empty catalogue (shared rules)
+        val hasSite = source is HttpSource && source.baseUrl.isNotBlank()
+        val listState = SourceResilience.listState(page = 1, itemCount = 0, hasSite = hasSite)
         EmptyScreen(
             modifier = Modifier.padding(contentPadding),
-            message = when (errorState) {
-                is LoadState.Error -> getErrorMessage(errorState)
+            message = when {
+                errorState is LoadState.Error -> getErrorMessage(errorState)
+                listState.kind == SourceResilience.ListKind.EmptyFirstPage ->
+                    stringResource(MR.strings.source_empty_check_in_webview)
                 else -> stringResource(MR.strings.no_results_found)
             },
             actions = if (source is LocalSource) {
@@ -109,7 +116,10 @@ fun BrowseSourceContent(
                         icon = MaterialSymbols.AutoMirroredRounded.Help,
                         onClick = onHelpClick,
                     ),
-                )
+                ).filter {
+                    SourceResilience.ListAction.OpenInWebView in listState.actions ||
+                        it.stringRes != MR.strings.action_open_in_web_view
+                }
             },
         )
 

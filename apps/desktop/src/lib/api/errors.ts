@@ -30,11 +30,15 @@ export function blockedOf(e: unknown): { host: string; url: string } | null {
   return isApiError(e) && e.kind === 'Blocked' ? e.message : null;
 }
 
+/** The text for a site's own block page (resilience contract: no check is offered for it). */
+export const BLOCKED_TEXT =
+  'This site blocks the app on your network. Try DNS over HTTPS or another network.';
+
 /** A sentence for a toast or an inline error. */
 export function errorText(e: unknown): string {
   if (isApiError(e)) {
     if (e.kind === 'Challenge') return `${e.message.host} wants you to confirm you're human`;
-    if (e.kind === 'Blocked') return `${e.message.host || 'The site'} refused the request`;
+    if (e.kind === 'Blocked') return BLOCKED_TEXT;
     return e.message;
   }
   if (e instanceof Error) return e.message;

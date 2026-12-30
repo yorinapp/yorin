@@ -1,7 +1,7 @@
 # Streaming reliability
 
 Shared rules for finding, ranking, opening and recovering streams (Stremio add-ons, JS providers, TorBox) on iOS,
-Android and desktop. Owner, 2026-12-28: no instant failure that jumps to another source. Phase 1: pure
+Android, desktop and Flutter. Owner, 2026-12-28: no instant failure that jumps to another source. Phase 1: pure
 functions and golden fixtures on every platform. Phase 2 (Plan): the players use them.
 
 ## Routes
@@ -70,7 +70,7 @@ from the same provider (it would fail the same way).
 
 ## Plan
 
-Phase 1 (branches `contracts/streaming-reliability`): the fixtures, pure functions and
+Phase 1 (branches `contracts/streaming-reliability`, `flutter/streaming-core`): the fixtures, pure functions and
 tests on every platform; desktop's failover rule waits for `failoverOrder` (`desktop/player-redesign`).
 
 Phase 2, per platform:
@@ -84,7 +84,7 @@ Phase 2, per platform:
 3. **User-Agent**: add-on calls send `Yorin/<version>`; streams without one get a browser UA; on 403/428 retry once
    with a plain UA and remember the host for the session.
 4. **TorBox**: resolved links cached 15 min by hash + file, with in-flight dedupe; `NoVideo` from the pick fails over.
-5. **Loopback proxies** (iOS, desktop): pin redirects, retry one upstream request on timeout, reset or 5xx,
+5. **Loopback proxies** (iOS, Flutter, desktop): pin redirects, retry one upstream request on timeout, reset or 5xx,
    pass `proxyHeaders.response` to the players.
 6. **Ranking extras**: Android ranks Hi10p down (from `tenBit` + `h264`); the ranker gets the stream facts from the
    Stremio mapping on every platform.

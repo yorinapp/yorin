@@ -1,0 +1,5 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="lang">en</string>
+    <boolean name="quality" value="true" />
+</map>

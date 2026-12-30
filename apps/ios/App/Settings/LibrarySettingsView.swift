@@ -2,7 +2,9 @@ import SwiftUI
 
 /// J2K's Library settings: display defaults and library updates.
 struct LibrarySettingsView: View {
-    @AppStorage(DetailsExtras.moreLikeThisKey) private var showMoreLikeThis = true
+    @AppStorage(SuggestionsSettings.enabledKey) private var showSuggestions = true
+    @AppStorage(SuggestionsSettings.fromSourceKey) private var suggestionsFromSource = true
+    @AppStorage(SuggestionsSettings.recommendedKey) private var suggestionsRecommended = true
     @AppStorage(DetailsExtras.personalKey) private var showPersonalRows = false
     @State private var confirmingStremioDisconnect = false
     @Environment(AppModel.self) private var app
@@ -63,7 +65,6 @@ struct LibrarySettingsView: View {
             Section {
                 Toggle("Mark stalled series", isOn: $insights.stalledEnabled)
                 Toggle("Score and notes on series pages", isOn: $showPersonalRows)
-                Toggle("\"More like this\" on series pages", isOn: $showMoreLikeThis)
                 if insights.stalledEnabled {
                     Picker("Not read for", selection: $insights.stalledDays) {
                         ForEach(LibraryInsightsSettings.dayChoices, id: \.self) { Text("\($0) days").tag($0) }
@@ -74,6 +75,19 @@ struct LibrarySettingsView: View {
             } footer: {
                 Text("Series you started but haven't read for a while, with chapters still unread, get a small "
                     + "moon badge and a \"Stalled\" filter in the library's filter bar.")
+            }
+            .themedRows()
+            Section {
+                Toggle("Suggestions", isOn: $showSuggestions)
+                if showSuggestions {
+                    Toggle("From the source", isOn: $suggestionsFromSource)
+                    Toggle("Recommended", isOn: $suggestionsRecommended)
+                }
+            } header: {
+                Text("Series page")
+            } footer: {
+                Text("Similar titles from the series' own source, and recommendations from AniList, MangaUpdates and "
+                    + "MyAnimeList. Nothing loads until the section is open. Only on this device.")
             }
             .themedRows()
             Section {

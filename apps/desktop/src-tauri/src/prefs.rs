@@ -322,6 +322,8 @@ pub struct AccountPrefs {
     pub sync_setup: bool,
     /// The source languages Get more opens first (`langs` in setup sync); empty until the user changed them.
     pub source_languages: Vec<String>,
+    /// Source languages › Show every language, carried in the `langs` setup row; `None` until turned on once.
+    pub show_every_language: Option<bool>,
     /// Sources pinned in Browse, of every kind (manga, media, novel), as decimal source IDs (`source` setup rows).
     pub pinned_sources: Vec<String>,
     /// Sources hidden from Browse, of every kind, as decimal source IDs.
@@ -340,6 +342,7 @@ impl Default for AccountPrefs {
             dismissed_now_playing: vec![],
             sync_setup: true,
             source_languages: vec![],
+            show_every_language: None,
             pinned_sources: vec![],
             hidden_sources: vec![],
             chosen_sources: vec![],

@@ -65,9 +65,10 @@ internal class MediaJsContext private constructor(
         quickJs = JsNative.create()
     }
 
-    private suspend fun start(prelude: String, script: String, settings: JsonObject): MediaDescription {
+    /** Runs the load sequence of [setup] and returns the runtime's `describe()` text. */
+    private suspend fun start(prelude: String, setup: MediaJsSetup, settings: JsonObject): String {
         installNative()
-        evaluate(SHIM, "media-host.js")
+        evaluate(shim(setup.runtime), "media-host.js")
         evaluate(
             "globalThis.__SOURCE_ID = ${literal(sourceKey)};" +
                 " globalThis.__settings = JSON.parse(${literal(settingsJson(settings))});",
@@ -78,20 +79,25 @@ internal class MediaJsContext private constructor(
             throw MediaLoadException("The media prelude failed to load: ${e.message}", e)
         }
         try {
-            evaluate(script, "$sourceKey.js")
+            setup.before?.let { evaluate(it, "$sourceKey.setup.js") }
+            setup.script?.let { evaluate(it, "$sourceKey.js") }
+            setup.after.forEach { (name, code) -> evaluate(code, name) }
         } catch (e: QuickJsException) {
             throw MediaLoadException("$sourceKey failed to load: ${e.message}", e)
         }
-        val json = try {
-            evaluate("__mediaRuntime.describe()") as? String
+        if (!setup.describe) return "{}"
+        return try {
+            evaluate("${setup.runtime}.describe()") as? String
         } catch (e: QuickJsException) {
             throw MediaLoadException("$sourceKey is not a media source: ${e.message}", e)
         } ?: throw MediaLoadException("describe() returned nothing")
-        val description = MediaDescription.from(mediaJson.parseToJsonElement(json))
-        if (description.mediaApi > MEDIA_API_LEVEL) {
-            throw MediaLoadException("$sourceKey needs mediaApi ${description.mediaApi}; this app has $MEDIA_API_LEVEL")
-        }
-        return description
+    }
+
+    /** Evaluates [code] (an expression that gives a string, such as `JSON.stringify(...)`) and returns the string. */
+    suspend fun evaluateText(code: String): String? = try {
+        evaluate(code) as? String
+    } catch (e: QuickJsException) {
+        throw MediaLoadException("$sourceKey: ${e.message}", e)
     }
 
     /** Replaces `__settings` with [values] for this source. */
@@ -226,10 +232,34 @@ internal class MediaJsContext private constructor(
             sourceKey: String,
             settings: JsonObject,
             environment: MediaHostEnvironment,
+            setup: MediaJsSetup = MediaJsSetup(script = script),
         ): Pair<MediaJsContext, MediaDescription> {
+            val (context, json) = loadRaw(prelude, setup, sourceKey, settings, environment)
+            try {
+                val description = MediaDescription.from(mediaJson.parseToJsonElement(json))
+                if (description.mediaApi > MEDIA_API_LEVEL) {
+                    throw MediaLoadException(
+                        "$sourceKey needs mediaApi ${description.mediaApi}; this app has $MEDIA_API_LEVEL",
+                    )
+                }
+                return context to description
+            } catch (e: Throwable) {
+                context.close()
+                throw e
+            }
+        }
+
+        /** Like [load], with the runtime's `describe()` text as it is (Hayase's has its own shape). */
+        suspend fun loadRaw(
+            prelude: String,
+            setup: MediaJsSetup,
+            sourceKey: String,
+            settings: JsonObject,
+            environment: MediaHostEnvironment,
+        ): Pair<MediaJsContext, String> {
             val context = MediaJsContext(sourceKey, environment)
             try {
-                return context to context.start(prelude, script, settings)
+                return context to context.start(prelude, setup, settings)
             } catch (e: Throwable) {
                 context.close()
                 throw e
@@ -241,8 +271,11 @@ internal class MediaJsContext private constructor(
         private fun Array<Any?>.int(index: Int) = (this[index] as Number).toInt()
         private fun Array<Any?>.string(index: Int) = this[index] as? String ?: this[index].toString()
 
-        /** `__mediaHost` (mediaApi 1) on top of `__mnative`, and `__mediaShim`, the entry points Kotlin calls. */
-        private val SHIM = """
+        /**
+         * `__mediaHost` (mediaApi 1) on top of `__mnative`, and `__mediaShim`, the entry points Kotlin calls;
+         * [runtime] is the global `invoke` goes to (`__mediaRuntime`, or Hayase's `__hayaseRuntime`).
+         */
+        private fun shim(runtime: String) = """
             (() => {
               "use strict";
               const n = globalThis.__mnative;
@@ -313,7 +346,7 @@ internal class MediaJsContext private constructor(
                   if (callback) callback();
                 },
                 invoke(call, method, args) {
-                  __mediaRuntime.invoke(method, args, (error, result) =>
+                  $runtime.invoke(method, args, (error, result) =>
                     n.complete(call, error === undefined || error === null ? null : String(error),
                       result === undefined ? null : result));
                 },
@@ -325,3 +358,17 @@ internal class MediaJsContext private constructor(
         """.trimIndent()
     }
 }
+
+/**
+ * What a context evaluates after the prelude (docs `contracts/source-shims/README.md`, load order): [before] (globals
+ * such as Sora's `__soraModule`), the source's own [script], then each of [after] (shim name, code), and then
+ * `<runtime>.describe()`.
+ */
+internal class MediaJsSetup(
+    val script: String? = null,
+    val before: String? = null,
+    val after: List<Pair<String, String>> = emptyList(),
+    val runtime: String = "__mediaRuntime",
+    /** False when nothing is loaded yet (Hayase's manifest reader), so `describe()` is not called. */
+    val describe: Boolean = true,
+)

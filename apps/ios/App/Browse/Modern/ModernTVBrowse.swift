@@ -12,7 +12,6 @@ struct ModernTVBrowseView: View {
     @State private var showingExtensions = false
     @State private var heroCurrent: String?
     @State private var playback: PresentedPlayback?
-    @State private var searchQuery: String?
     private let model = ModernMediaModels.tv
     private var store = BrowseStyleStore.shared
     private var modes = MediaModeStore.shared
@@ -42,9 +41,6 @@ struct ModernTVBrowseView: View {
         )
         .task(id: modes.libraryVersion) { await model.start(app: app) }
         .mediaPlayback($playback)
-        .navigationDestination(item: $searchQuery) { query in
-            ModernMediaSearchPage(mode: .moviesTV, query: query)
-        }
     }
 
     private var heroState: HeroState {
@@ -100,7 +96,7 @@ struct ModernTVBrowseView: View {
         case BrowseSection.search:
             ModernSearchField(prompt: "Search movies & shows", history: preferences.searchHistory) { query in
                 preferences.recordSearch(query)
-                searchQuery = query
+                navigate(.mediaSearch(.moviesTV, query: query))
             }
         case BrowseSection.continueReading:
             if !ContinueWatchingStore.shared.visible(model.continueWatching).isEmpty {

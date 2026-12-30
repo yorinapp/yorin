@@ -7,6 +7,8 @@ import eu.kanade.tachiyomi.network.interceptor.CloudflareBypassException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.builtins.ListSerializer
@@ -38,6 +40,8 @@ class JsEnvironment(
     val webView: JsWebViewRunner? = null,
     val imageTools: JsImageTools? = null,
     val rateLimitsEnabled: Boolean = true,
+    /** Opens a source's Cloudflare check page and returns the cookies once the user passed it; null when not passed. */
+    val challenge: (suspend (ShimCloudflareRequest) -> List<ShimCookie>?)? = null,
     val log: (level: String, message: String) -> Unit = { _, _ -> },
 )
 
@@ -61,6 +65,12 @@ interface JsImageTools {
 class JsScriptException(message: String) : Exception(message)
 
 class JsLoadException(message: String) : Exception(message)
+
+/**
+ * What a shim source loads (`contracts/source-shims/README.md`, "Manga context"): [scripts] in order (file name, code;
+ * the novel runtime's prelude and vendor, `shim-base`, `manga-base`, the format's shim), then `<loader>.load(entry, code)`.
+ */
+class JsShimLoad(val scripts: List<Pair<String, String>>, val loader: String, val entry: String, val code: String)
 
 internal data class JsLoadedSource(
     val index: Int,
@@ -91,6 +101,7 @@ class JsExtensionRuntime private constructor(
     private val results = ConcurrentHashMap<Int, List<String?>>()
     private val nextId = AtomicInteger(1)
     private val failures = RecentFailures()
+    private val timerJobs = ConcurrentHashMap<Int, Job>()
 
     /**
      * Read-held while the `evaluate` binding builds its isolated runtime. [close] waits for this runtime's evaluation
@@ -113,11 +124,19 @@ class JsExtensionRuntime private constructor(
         quickJs = JsNative.create()
     }
 
-    private suspend fun start(script: String) {
+    private suspend fun start(script: String) = start { evaluate(script, "$name.js") }
+
+    /** A shim-driven source: the shims in load order, then `<loader>.load(entry, code)` registers `__extension`. */
+    private suspend fun start(shim: JsShimLoad) = start {
+        shim.scripts.forEach { (file, code) -> evaluate(code, file) }
+        evaluate("${shim.loader}.load(${literal(shim.entry)}, ${literal(shim.code)}); 0", "${shim.loader}.load.js")
+    }
+
+    private suspend fun start(loadScript: suspend () -> Unit) {
         installHostApi()
         evaluate(SHIM, "host.js")
         try {
-            evaluate(script, "$name.js")
+            loadScript()
         } catch (e: QuickJsException) {
             throw JsLoadException(e.message ?: e.toString())
         }
@@ -184,8 +203,13 @@ class JsExtensionRuntime private constructor(
             .mapNotNull { if (it.size == 2) it[0] to it[1] else null }
     }
 
+    /** `describe()` text of source [index], as the script gave it. */
+    internal suspend fun describeText(index: Int): String = evaluateString("__extension.default.describe($index)")
+
     override fun close() {
         closed = true
+        timerJobs.values.forEach { it.cancel() }
+        timerJobs.clear()
         val pending = synchronized(lock) { calls.values.toList().also { calls.clear() } }
         pending.forEach { it.completeExceptionally(CancellationException("$name was unloaded")) }
         handles.clear()
@@ -228,6 +252,8 @@ class JsExtensionRuntime private constructor(
         quickJs.define("__native") {
             function("http") { args -> startHttp(args.int(0), args.string(1)) }
             function("webview") { args -> startWebView(args.int(0), args.string(1)) }
+            function("timer") { args -> startTimer(args.int(0), (args[1] as Number).toLong()) }
+            function("clearTimer") { args -> timerJobs.remove(args.int(0))?.cancel() }
             function("take") { args -> results.remove(args.int(0)) ?: listOf("No result", null) }
             function("complete") { args -> complete(args.int(0), args[1] as String?, args[2] as String?) }
             function("parseHtml") { args -> handles.parse(args.string(0), args.string(1)) }
@@ -253,6 +279,20 @@ class JsExtensionRuntime private constructor(
             rateLimiter = payload.rateLimit?.let { source.rateLimiters.getOrNull(it) },
         )
         respondLater(id) { jsJson.encodeToString(JsHttpResult.serializer(), JsHttp.send(client, payload, request)) }
+    }
+
+    /** A script timer (`__host.setTimer`): fires `__shiori.fireTimer(id)` after [ms], unless cleared or closed first. */
+    private fun startTimer(id: Int, ms: Long) {
+        timerJobs[id] = environment.scope.launch {
+            delay(ms.coerceAtLeast(0))
+            timerJobs.remove(id)
+            if (closed) return@launch
+            try {
+                evaluate("__shiori.fireTimer($id)")
+            } catch (e: QuickJsException) {
+                environment.log("error", "[$name] ${e.message}")
+            }
+        }
     }
 
     private fun startWebView(id: Int, payloadJson: String) {
@@ -331,6 +371,18 @@ class JsExtensionRuntime private constructor(
             return runtime
         }
 
+        /** Loads a source from a shim (Paperback, Mana, Suwatte, Seanime manga); the sources are as for [load]. */
+        suspend fun loadShim(shim: JsShimLoad, name: String, environment: JsEnvironment): JsExtensionRuntime {
+            val runtime = JsExtensionRuntime(name, environment)
+            try {
+                runtime.start(shim)
+            } catch (e: Throwable) {
+                runtime.close()
+                throw e
+            }
+            return runtime
+        }
+
         /** Evaluates a site's script in a fresh, empty runtime, as upstream's `QuickJs.create().use { }`. */
         internal fun evaluateIsolated(script: String): String? = runBlocking {
             val isolated = JsNative.create()
@@ -369,6 +421,8 @@ class JsExtensionRuntime private constructor(
               const n = globalThis.__native;
               const waiting = new Map();
               let nextRequest = 1;
+              const timers = new Map();
+              let nextTimer = 1;
               class HostElement {
                 constructor(handle) { this.handle = handle; }
                 select(css) { return n.html("select", this.handle, css).map((h) => new HostElement(h)); }
@@ -407,6 +461,13 @@ class JsExtensionRuntime private constructor(
                 apiLevel: $JS_HOST_API_LEVEL,
                 http: request((id, payload) => n.http(id, payload)),
                 webview: request((id, payload) => n.webview(id, payload)),
+                setTimer: (ms, fn) => {
+                  const id = nextTimer++;
+                  timers.set(id, fn);
+                  n.timer(id, Number(ms) || 0);
+                  return id;
+                },
+                clearTimer: (id) => { timers.delete(id); n.clearTimer(id); },
                 parseHtml: (html, baseUri) => new HostElement(n.parseHtml(html, baseUri)),
                 prefGet: (source, key) => n.prefGet(source, key),
                 prefSet: (source, key, json) => { n.prefSet(source, key, json); },
@@ -418,6 +479,11 @@ class JsExtensionRuntime private constructor(
                 log: (level, message) => { n.log(level, String(message)); },
               });
               globalThis.__shiori = Object.freeze({
+                fireTimer(id) {
+                  const fn = timers.get(id);
+                  timers.delete(id);
+                  if (typeof fn === "function") fn();
+                },
                 deliver(id) {
                   const callback = waiting.get(id);
                   waiting.delete(id);

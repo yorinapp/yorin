@@ -1,0 +1,1139 @@
+{
+  "about": "detectFormat(url, fetched?) -> {format, repoUrl}: the format a pasted link or deep link is (docs/sources-everywhere.md, Behaviour 1). Its rules run before detectLink (detect-cases.json) and fall back to it (`via` says which answered; it is informational). `formats` is what each app shows for the format on this device: `works`, `server` (with a connected Yorin server; `serverMessage`), `missing` (`message`, the Add sheet shows it and adds nothing) or `never` (out of scope, `message`). Each platform flips its own status to `works` in the same change that lands the format, so the table is the parity record. `confirm: true` marks body signs taken from published docs that must be checked against a user's repository locally before the format ships (never committed). Synthetic addresses only.",
+  "platforms": [
+    "ios",
+    "android",
+    "desktop",
+    "flutterIos",
+    "flutterAndroid"
+  ],
+  "rules": [
+    "1. A deep link whose scheme (compared without case) is aidoku, paperback, mana, suwatte, hayase, shosetsu, lnreader or aniyomi is that format; repoUrl is its `url` query parameter, decoded, or null.",
+    "2. tachiyomi://, mihon:// and yorin:// links unwrap their `url` parameter: format null, then detectLink on it.",
+    "3. By address: a path ending in `.jar` is kotatsu, `.eapk` is echo, `versioning.json` is paperback (repoUrl without the file name).",
+    "4. With a JSON body: an object with `sourceName` and `scriptUrl` (or `searchBaseUrl`) is sora; an object with an `extensions` array and `manifestVersion`, or an array whose entries have `type` and `code`, is hayase; an object with `builtWith` and `sources` is paperback; an object with `sources` and `repositoryName` is mana; an object with `manifestURI` and a `type` ending in `-provider` is seanime; an object with `runners` (and `listName`) is suwatte; an object with `scripts` and `libraries` is shosetsu; an array of Mihon-style entries (`pkg`, `apk`) is ireader when an entry has `jar` or a name starting `IReader:`, tsundoku when an entry's name starts `Tsundoku:` or one of its sources has `isNovelSource: true`; other arrays fall through.",
+    "5. Anything else goes to detectLink (`via: detectLink`) and its kind names the format: `unsupported` with `apk` mihon or aniyomi is mihon or aniyomi, `aidokuList` aidoku, `novelRepo` lnreader, `nuvioRepo` nuvio, `stremioAddon` stremio, `skystreamRepo` cloudstream, `mangaRepo` and `mediaRepo` yorin-js, `jellyfinServer`, `opdsServer` and `suwayomiServer` server (servers keep their own flow), `unknown` null. repoUrl is the link (or the unwrapped address); null when the format is null."
+  ],
+  "formats": {
+    "mihon": {
+      "name": "Mihon extensions",
+      "engine": "jvm",
+      "sections": [
+        "manga"
+      ],
+      "step": 1,
+      "status": {
+        "ios": "works",
+        "android": "works",
+        "desktop": "server",
+        "flutterIos": "missing",
+        "flutterAndroid": "works"
+      },
+      "message": "Mihon extensions don't run on this device yet",
+      "serverMessage": "Runs through a connected Yorin server on this device"
+    },
+    "aniyomi": {
+      "name": "Aniyomi extensions",
+      "engine": "jvm",
+      "sections": [
+        "anime"
+      ],
+      "step": 1,
+      "status": {
+        "ios": "works",
+        "android": "works",
+        "desktop": "server",
+        "flutterIos": "missing",
+        "flutterAndroid": "works"
+      },
+      "message": "Aniyomi extensions don't run on this device yet",
+      "serverMessage": "Runs through a connected Yorin server on this device"
+    },
+    "cloudstream": {
+      "name": "CloudStream repositories",
+      "engine": "jvm",
+      "sections": [
+        "anime",
+        "movies"
+      ],
+      "step": 1,
+      "status": {
+        "ios": "works",
+        "android": "works",
+        "desktop": "server",
+        "flutterIos": "missing",
+        "flutterAndroid": "works"
+      },
+      "message": "CloudStream repositories don't run on this device yet",
+      "serverMessage": "Runs through a connected Yorin server on this device"
+    },
+    "yorin-js": {
+      "name": "Yorin JS repositories",
+      "engine": "js",
+      "sections": [
+        "manga",
+        "anime",
+        "movies"
+      ],
+      "step": 0,
+      "status": {
+        "ios": "works",
+        "android": "works",
+        "desktop": "works",
+        "flutterIos": "works",
+        "flutterAndroid": "works"
+      },
+      "message": "Yorin JS repositories don't run on this device yet",
+      "serverMessage": "Runs through a connected Yorin server on this device"
+    },
+    "stremio": {
+      "name": "Stremio add-ons",
+      "engine": "http",
+      "sections": [
+        "anime",
+        "movies"
+      ],
+      "step": 0,
+      "status": {
+        "ios": "works",
+        "android": "works",
+        "desktop": "works",
+        "flutterIos": "works",
+        "flutterAndroid": "works"
+      },
+      "message": "Stremio add-ons don't run on this device yet",
+      "serverMessage": "Runs through a connected Yorin server on this device"
+    },
+    "nuvio": {
+      "name": "Nuvio providers",
+      "engine": "js",
+      "sections": [
+        "movies"
+      ],
+      "step": 0,
+      "status": {
+        "ios": "works",
+        "android": "works",
+        "desktop": "works",
+        "flutterIos": "works",
+        "flutterAndroid": "works"
+      },
+      "message": "Nuvio providers don't run on this device yet",
+      "serverMessage": "Runs through a connected Yorin server on this device"
+    },
+    "lnreader": {
+      "name": "LNReader plugins",
+      "engine": "js",
+      "sections": [
+        "novels"
+      ],
+      "step": 1,
+      "status": {
+        "ios": "works",
+        "android": "works",
+        "desktop": "works",
+        "flutterIos": "works",
+        "flutterAndroid": "works"
+      },
+      "message": "LNReader plugins don't run on this device yet",
+      "serverMessage": "Runs through a connected Yorin server on this device"
+    },
+    "aidoku": {
+      "name": "Aidoku sources",
+      "engine": "wasm",
+      "sections": [
+        "manga"
+      ],
+      "step": 1,
+      "status": {
+        "ios": "works",
+        "android": "works",
+        "desktop": "works",
+        "flutterIos": "works",
+        "flutterAndroid": "works"
+      },
+      "message": "Aidoku sources don't run on this device yet",
+      "serverMessage": "Runs through a connected Yorin server on this device"
+    },
+    "tsundoku": {
+      "name": "Tsundoku extensions",
+      "engine": "jvm",
+      "sections": [
+        "novels"
+      ],
+      "step": 2,
+      "status": {
+        "ios": "works",
+        "android": "works",
+        "desktop": "works",
+        "flutterIos": "works",
+        "flutterAndroid": "works"
+      },
+      "message": "Tsundoku extensions don't run on this device yet",
+      "serverMessage": "Runs through a connected Yorin server on this device"
+    },
+    "sora": {
+      "name": "Sora modules",
+      "engine": "js",
+      "sections": [
+        "anime",
+        "movies"
+      ],
+      "step": 2,
+      "status": {
+        "ios": "works",
+        "android": "works",
+        "desktop": "works",
+        "flutterIos": "works",
+        "flutterAndroid": "works"
+      },
+      "message": "Sora modules don't run on this device yet",
+      "serverMessage": "Runs through a connected Yorin server on this device"
+    },
+    "hayase": {
+      "name": "Hayase extensions",
+      "engine": "js",
+      "sections": [
+        "anime"
+      ],
+      "step": 2,
+      "status": {
+        "ios": "works",
+        "android": "works",
+        "desktop": "works",
+        "flutterIos": "works",
+        "flutterAndroid": "works"
+      },
+      "message": "Hayase extensions don't run on this device yet",
+      "serverMessage": "Runs through a connected Yorin server on this device"
+    },
+    "paperback": {
+      "name": "Paperback repositories",
+      "engine": "js",
+      "sections": [
+        "manga"
+      ],
+      "step": 3,
+      "status": {
+        "ios": "works",
+        "android": "works",
+        "desktop": "works",
+        "flutterIos": "works",
+        "flutterAndroid": "works"
+      },
+      "message": "Paperback repositories don't run on this device yet",
+      "serverMessage": "Runs through a connected Yorin server on this device"
+    },
+    "mana": {
+      "name": "Mana sources",
+      "engine": "js",
+      "sections": [
+        "manga"
+      ],
+      "step": 3,
+      "status": {
+        "ios": "works",
+        "android": "works",
+        "desktop": "works",
+        "flutterIos": "works",
+        "flutterAndroid": "works"
+      },
+      "message": "Mana sources don't run on this device yet",
+      "serverMessage": "Runs through a connected Yorin server on this device"
+    },
+    "seanime": {
+      "name": "Seanime extensions",
+      "engine": "js",
+      "sections": [
+        "manga",
+        "anime"
+      ],
+      "step": 3,
+      "status": {
+        "ios": "works",
+        "android": "works",
+        "desktop": "works",
+        "flutterIos": "works",
+        "flutterAndroid": "works"
+      },
+      "message": "Seanime extensions don't run on this device yet",
+      "serverMessage": "Runs through a connected Yorin server on this device"
+    },
+    "ireader": {
+      "name": "IReader repositories",
+      "engine": "jvm+js",
+      "sections": [
+        "novels"
+      ],
+      "step": 3,
+      "status": {
+        "ios": "works",
+        "android": "works",
+        "desktop": "works",
+        "flutterIos": "works",
+        "flutterAndroid": "works"
+      },
+      "message": "IReader repositories don't run on this device yet",
+      "serverMessage": "Runs through a connected Yorin server on this device"
+    },
+    "kotatsu": {
+      "name": "Kotatsu parsers",
+      "engine": "jvm",
+      "sections": [
+        "manga"
+      ],
+      "step": 4,
+      "status": {
+        "ios": "works",
+        "android": "works",
+        "desktop": "works",
+        "flutterIos": "works",
+        "flutterAndroid": "works"
+      },
+      "message": "Kotatsu parsers don't run on this device yet",
+      "serverMessage": "Runs through a connected Yorin server on this device"
+    },
+    "shosetsu": {
+      "name": "Shosetsu repositories",
+      "engine": "jvm",
+      "sections": [
+        "novels"
+      ],
+      "step": 4,
+      "status": {
+        "ios": "works",
+        "android": "works",
+        "desktop": "works",
+        "flutterIos": "works",
+        "flutterAndroid": "works"
+      },
+      "message": "Shosetsu repositories don't run on this device yet",
+      "serverMessage": "Runs through a connected Yorin server on this device"
+    },
+    "suwatte": {
+      "name": "Suwatte runners",
+      "engine": "js",
+      "sections": [
+        "manga"
+      ],
+      "step": 5,
+      "status": {
+        "ios": "works",
+        "android": "works",
+        "desktop": "works",
+        "flutterIos": "works",
+        "flutterAndroid": "works"
+      },
+      "message": "Suwatte runners don't run on this device yet",
+      "serverMessage": "Runs through a connected Yorin server on this device"
+    },
+    "echo": {
+      "name": "Echo extensions",
+      "engine": "jvm",
+      "sections": [
+        "music"
+      ],
+      "step": 6,
+      "status": {
+        "ios": "never",
+        "android": "never",
+        "desktop": "never",
+        "flutterIos": "never",
+        "flutterAndroid": "never"
+      },
+      "message": "Needs a music player, not in Yorin yet",
+      "serverMessage": "Runs through a connected Yorin server on this device"
+    }
+  },
+  "cases": [
+    {
+      "name": "Aidoku deep link",
+      "url": "aidoku://addSourceList?url=https%3A%2F%2Fexample.test%2Frepo%2Findex.json",
+      "expect": {
+        "format": "aidoku",
+        "repoUrl": "https://example.test/repo/index.json"
+      }
+    },
+    {
+      "name": "Paperback deep link",
+      "url": "paperback://addRepo?displayName=Example%20Repo&url=https%3A%2F%2Fexample.test%2Frepo%2Findex.json",
+      "expect": {
+        "format": "paperback",
+        "repoUrl": "https://example.test/repo/index.json"
+      }
+    },
+    {
+      "name": "Mana deep link",
+      "url": "mana://add-repo?url=https%3A%2F%2Fexample.test%2Frepo%2Findex.json",
+      "expect": {
+        "format": "mana",
+        "repoUrl": "https://example.test/repo/index.json"
+      }
+    },
+    {
+      "name": "Suwatte deep link",
+      "url": "suwatte://list?url=https%3A%2F%2Fexample.test%2Frepo%2Findex.json",
+      "expect": {
+        "format": "suwatte",
+        "repoUrl": "https://example.test/repo/index.json"
+      }
+    },
+    {
+      "name": "Hayase deep link",
+      "url": "hayase://extension?url=https%3A%2F%2Fexample.test%2Frepo%2Findex.json",
+      "expect": {
+        "format": "hayase",
+        "repoUrl": "https://example.test/repo/index.json"
+      }
+    },
+    {
+      "name": "Shosetsu deep link",
+      "url": "shosetsu://add-repo?url=https%3A%2F%2Fexample.test%2Frepo%2Findex.json",
+      "expect": {
+        "format": "shosetsu",
+        "repoUrl": "https://example.test/repo/index.json"
+      }
+    },
+    {
+      "name": "LNReader deep link",
+      "url": "lnreader://repo/add?url=https%3A%2F%2Fexample.test%2Frepo%2Findex.json",
+      "expect": {
+        "format": "lnreader",
+        "repoUrl": "https://example.test/repo/index.json"
+      }
+    },
+    {
+      "name": "Aniyomi deep link",
+      "url": "aniyomi://add-repo?url=https%3A%2F%2Fexample.test%2Frepo%2Findex.json",
+      "expect": {
+        "format": "aniyomi",
+        "repoUrl": "https://example.test/repo/index.json"
+      }
+    },
+    {
+      "name": "Deep-link schemes compare without case",
+      "url": "Hayase://extension?url=https%3A%2F%2Fexample.test%2Frepo%2Findex.json",
+      "expect": {
+        "format": "hayase",
+        "repoUrl": "https://example.test/repo/index.json"
+      }
+    },
+    {
+      "name": "A format deep link without an address names the format and no repository",
+      "url": "suwatte://list",
+      "expect": {
+        "format": "suwatte",
+        "repoUrl": null
+      }
+    },
+    {
+      "name": "Generic repository links unwrap and the address decides (detect-cases.json)",
+      "url": "tachiyomi://add-repo?url=https%3A%2F%2Fexample.test%2Fmanga%2Findex.min.json",
+      "expect": {
+        "format": "aidoku",
+        "repoUrl": "https://example.test/manga/index.min.json",
+        "via": "detectLink"
+      }
+    },
+    {
+      "name": "mihon:// unwraps too",
+      "url": "mihon://add-repo?url=https%3A%2F%2Fexample.test%2Frepo%2Findex.pb",
+      "expect": {
+        "format": "mihon",
+        "repoUrl": "https://example.test/repo/index.pb",
+        "via": "detectLink"
+      }
+    },
+    {
+      "name": "Sora module JSON by body",
+      "url": "https://example.test/sora/example.json",
+      "fetched": "{\"sourceName\":\"Example Sora\",\"iconUrl\":\"https://sora.example.test/icon.png\",\"author\":{\"name\":\"Yorin tests\"},\"version\":\"1.0.0\",\"language\":\"English\",\"streamType\":\"HLS\",\"quality\":\"1080p\",\"baseUrl\":\"https://sora.example.test/\",\"searchBaseUrl\":\"https://sora.example.test/search?q=%s\",\"scriptUrl\":\"https://sora.example.test/module.js\",\"asyncJS\":false,\"type\":\"anime\"}",
+      "expect": {
+        "format": "sora",
+        "repoUrl": "https://example.test/sora/example.json"
+      }
+    },
+    {
+      "name": "Sora async module (no searchBaseUrl) by body",
+      "url": "https://example.test/sora/async.json",
+      "fetched": "{\"sourceName\":\"Example Async\",\"baseUrl\":\"https://api.sora.example.test/\",\"scriptUrl\":\"https://api.sora.example.test/m.js\",\"asyncJS\":true}",
+      "expect": {
+        "format": "sora",
+        "repoUrl": "https://example.test/sora/async.json"
+      }
+    },
+    {
+      "name": "A Sora module address alone is not enough",
+      "url": "https://example.test/sora/example.json",
+      "expect": {
+        "format": null,
+        "repoUrl": null,
+        "via": "detectLink"
+      }
+    },
+    {
+      "name": "Hayase manifest v2 by body",
+      "url": "https://example.test/hayase/manifest.json",
+      "fetched": "{\"manifestVersion\":2,\"name\":\"Example\",\"extensions\":[{\"id\":\"example\",\"name\":\"Example\",\"version\":\"1.0.0\",\"type\":\"torrent\",\"code\":\"example.js\"}]}",
+      "expect": {
+        "format": "hayase",
+        "repoUrl": "https://example.test/hayase/manifest.json"
+      }
+    },
+    {
+      "name": "Hayase v1 array by body",
+      "url": "https://example.test/hayase/index.json",
+      "fetched": "[{\"id\":\"example\",\"name\":\"Example\",\"version\":\"1.0.0\",\"type\":\"torrent\",\"accuracy\":\"high\",\"code\":\"https://example.test/hayase/example.js\"}]",
+      "expect": {
+        "format": "hayase",
+        "repoUrl": "https://example.test/hayase/index.json"
+      }
+    },
+    {
+      "name": "Paperback repository by address",
+      "url": "https://example.test/paperback/0.9/stable/versioning.json",
+      "expect": {
+        "format": "paperback",
+        "repoUrl": "https://example.test/paperback/0.9/stable"
+      }
+    },
+    {
+      "name": "Paperback repository by body",
+      "url": "https://example.test/paperback/repo",
+      "fetched": "{\"buildTime\":\"2026-12-01T00:00:00Z\",\"builtWith\":{\"toolchain\":\"0.9.0\",\"types\":\"0.9.0\"},\"sources\":[{\"id\":\"ExampleSource\",\"name\":\"Example\",\"version\":\"1.0.0\",\"websiteBaseURL\":\"https://manga.example.test\"}]}",
+      "expect": {
+        "format": "paperback",
+        "repoUrl": "https://example.test/paperback/repo"
+      }
+    },
+    {
+      "name": "Seanime extension by body",
+      "url": "https://example.test/seanime/example.json",
+      "fetched": "{\"id\":\"example\",\"name\":\"Example\",\"version\":\"1.0.0\",\"manifestURI\":\"https://example.test/seanime/example.json\",\"language\":\"typescript\",\"type\":\"onlinestream-provider\",\"author\":\"Yorin tests\",\"payload\":\"\"}",
+      "expect": {
+        "format": "seanime",
+        "repoUrl": "https://example.test/seanime/example.json"
+      }
+    },
+    {
+      "name": "Suwatte runner list by body",
+      "url": "https://example.test/suwatte/runners.json",
+      "fetched": "{\"listName\":\"Example Runners\",\"runners\":[{\"id\":\"example\",\"name\":\"Example\",\"version\":1.0,\"path\":\"example\"}]}",
+      "expect": {
+        "format": "suwatte",
+        "repoUrl": "https://example.test/suwatte/runners.json"
+      }
+    },
+    {
+      "name": "Shosetsu repository by body (wins over index.json)",
+      "url": "https://example.test/shosetsu/index.json",
+      "fetched": "{\"scripts\":[{\"id\":1,\"name\":\"Example\",\"fileName\":\"Example\",\"imageURL\":\"https://example.test/icon.png\",\"lang\":\"en\",\"ver\":\"1.0.0\",\"libVer\":\"1.0.0\",\"md5\":\"\"}],\"libraries\":[{\"name\":\"url\",\"ver\":\"1.0.0\"}]}",
+      "expect": {
+        "format": "shosetsu",
+        "repoUrl": "https://example.test/shosetsu/index.json"
+      }
+    },
+    {
+      "name": "Tsundoku repository by body: Mihon-style entries named Tsundoku",
+      "url": "https://example.test/tsundoku/index.min.json",
+      "fetched": "[{\"name\":\"Tsundoku: Example Novels\",\"pkg\":\"app.yorin.tests.extension.en.examplenovels\",\"apk\":\"tsundoku-en.examplenovels-v1.4.2.apk\",\"lang\":\"en\",\"code\":2,\"version\":\"1.4.2\",\"nsfw\":0,\"sources\":[{\"name\":\"Example Novels\",\"lang\":\"en\",\"id\":\"4718291300457123401\",\"baseUrl\":\"https://novels.example.test\"}]}]",
+      "expect": {
+        "format": "tsundoku",
+        "repoUrl": "https://example.test/tsundoku/index.min.json"
+      },
+      "confirm": true
+    },
+    {
+      "name": "Tsundoku repository by body: a source marked isNovelSource",
+      "url": "https://example.test/tsundoku2/index.min.json",
+      "fetched": "[{\"name\":\"Example Novels\",\"pkg\":\"app.yorin.tests.extension.en.examplenovels\",\"apk\":\"examplenovels.apk\",\"lang\":\"en\",\"code\":2,\"version\":\"1.4.2\",\"nsfw\":0,\"sources\":[{\"name\":\"Example Novels\",\"lang\":\"en\",\"id\":\"4718291300457123401\",\"baseUrl\":\"https://novels.example.test\",\"isNovelSource\":true}]}]",
+      "expect": {
+        "format": "tsundoku",
+        "repoUrl": "https://example.test/tsundoku2/index.min.json"
+      },
+      "confirm": true
+    },
+    {
+      "name": "A plain Mihon repository stays Mihon",
+      "url": "https://example.test/mihon/index.min.json",
+      "fetched": "[{\"name\":\"Tachiyomi: Example\",\"pkg\":\"app.yorin.tests.extension.en.example\",\"apk\":\"example.apk\",\"lang\":\"en\",\"code\":1,\"version\":\"1.4.1\",\"nsfw\":0,\"sources\":[{\"name\":\"Example\",\"lang\":\"en\",\"id\":\"1\",\"baseUrl\":\"https://manga.example.test\"}]}]",
+      "expect": {
+        "format": "mihon",
+        "repoUrl": "https://example.test/mihon/index.min.json",
+        "via": "detectLink"
+      }
+    },
+    {
+      "name": "Kotatsu parser JAR by address",
+      "url": "https://example.test/kotatsu/parsers-1.0.jar",
+      "expect": {
+        "format": "kotatsu",
+        "repoUrl": "https://example.test/kotatsu/parsers-1.0.jar"
+      }
+    },
+    {
+      "name": "IReader repository by body",
+      "url": "https://example.test/ireader/index.min.json",
+      "fetched": "[{\"name\":\"IReader: Example\",\"pkg\":\"ireader.example.en\",\"apk\":\"example.apk\",\"jar\":\"example.jar\",\"lang\":\"en\",\"code\":1,\"version\":\"1.0.0\",\"description\":\"\",\"nsfw\":false}]",
+      "expect": {
+        "format": "ireader",
+        "repoUrl": "https://example.test/ireader/index.min.json"
+      },
+      "confirm": true
+    },
+    {
+      "name": "Kotatsu parser JAR with a query string (the path decides)",
+      "url": "https://example.test/kotatsu/example-parsers.jar?raw=true",
+      "expect": {
+        "format": "kotatsu",
+        "repoUrl": "https://example.test/kotatsu/example-parsers.jar?raw=true"
+      }
+    },
+    {
+      "name": "Shosetsu deep link without an address",
+      "url": "shosetsu://add-repo",
+      "expect": {
+        "format": "shosetsu",
+        "repoUrl": null
+      }
+    },
+    {
+      "name": "Shosetsu repository by body: empty lists still name the format",
+      "url": "https://example.test/shosetsu-empty/index.json",
+      "fetched": "{\"libraries\":[],\"scripts\":[]}",
+      "expect": {
+        "format": "shosetsu",
+        "repoUrl": "https://example.test/shosetsu-empty/index.json"
+      },
+      "confirm": true
+    },
+    {
+      "name": "IReader repository by body: an entry with a jar and no IReader name",
+      "url": "https://example.test/ireader-jar/index.min.json",
+      "fetched": "[{\"name\":\"Example Novels\",\"pkg\":\"ireader.example2.en\",\"apk\":\"example2.apk\",\"jar\":\"example2.jar\",\"lang\":\"en\",\"code\":1,\"version\":\"1.0.0\"}]",
+      "expect": {
+        "format": "ireader",
+        "repoUrl": "https://example.test/ireader-jar/index.min.json"
+      },
+      "confirm": true
+    },
+    {
+      "name": "IReader repository by body: an entry named IReader: without a jar",
+      "url": "https://example.test/ireader-apk/index.min.json",
+      "fetched": "[{\"name\":\"IReader: Example Apk\",\"pkg\":\"ireader.example3.en\",\"apk\":\"example3.apk\",\"lang\":\"en\",\"code\":2,\"version\":\"1.1.0\"}]",
+      "expect": {
+        "format": "ireader",
+        "repoUrl": "https://example.test/ireader-apk/index.min.json"
+      },
+      "confirm": true
+    },
+    {
+      "name": "Echo extension file by address",
+      "url": "https://example.test/echo/example.eapk",
+      "expect": {
+        "format": "echo",
+        "repoUrl": "https://example.test/echo/example.eapk"
+      }
+    },
+    {
+      "name": "Paperback 0.8 repository by body",
+      "url": "https://example.test/paperback08/versioning.json-free",
+      "fetched": "{\"buildTime\":\"2026-06-01T00:00:00Z\",\"builtWith\":{\"toolchain\":\"0.8.6\",\"types\":\"0.8.7\"},\"repository\":\"https://example.test/paperback08\",\"sources\":[{\"id\":\"ExampleOld\",\"name\":\"Example Old\",\"version\":\"2.0.0\"}]}",
+      "expect": {
+        "format": "paperback",
+        "repoUrl": "https://example.test/paperback08/versioning.json-free"
+      }
+    },
+    {
+      "name": "Mana repository by body",
+      "url": "https://example.test/mana/sources.json",
+      "fetched": "{\"repositoryName\":\"Example Mana\",\"thumbnail\":\"\",\"sources\":[{\"id\":\"app.yorin.tests.mana.example\",\"name\":\"Example Mana\",\"version\":\"1.0.0\",\"path\":\"example\",\"environment\":\"manga\",\"hash\":\"\"}]}",
+      "expect": {
+        "format": "mana",
+        "repoUrl": "https://example.test/mana/sources.json"
+      },
+      "confirm": true
+    },
+    {
+      "name": "Seanime manga provider by body",
+      "url": "https://example.test/seanime/manga.json",
+      "fetched": "{\"id\":\"example-manga\",\"name\":\"Example\",\"version\":\"1.0.0\",\"manifestURI\":\"https://example.test/seanime/manga.json\",\"language\":\"javascript\",\"type\":\"manga-provider\",\"payloadURI\":\"manga.js\"}",
+      "expect": {
+        "format": "seanime",
+        "repoUrl": "https://example.test/seanime/manga.json"
+      }
+    },
+    {
+      "name": "Seanime torrent provider by body",
+      "url": "https://example.test/seanime/torrent.json",
+      "fetched": "{\"id\":\"example-torrents\",\"name\":\"Example\",\"version\":\"0.3.0\",\"manifestURI\":\"https://example.test/seanime/torrent.json\",\"language\":\"javascript\",\"type\":\"anime-torrent-provider\",\"payload\":\"\"}",
+      "expect": {
+        "format": "seanime",
+        "repoUrl": "https://example.test/seanime/torrent.json"
+      }
+    },
+    {
+      "name": "Seanime plugin is not a provider: falls through",
+      "url": "https://example.test/seanime/plugin.json",
+      "fetched": "{\"id\":\"example-plugin\",\"name\":\"Example\",\"version\":\"1.0.0\",\"manifestURI\":\"https://example.test/seanime/plugin.json\",\"language\":\"javascript\",\"type\":\"plugin\",\"payload\":\"\"}",
+      "expect": {
+        "format": null,
+        "repoUrl": null,
+        "via": "detectLink"
+      }
+    },
+    {
+      "name": "IReader repository with a JS bundle by body",
+      "url": "https://example.test/ireader-js/index.min.json",
+      "fetched": "[{\"name\":\"IReader: Example Novels\",\"pkg\":\"app.yorin.tests.ireader.examplenovels\",\"id\":\"example-novels\",\"apk\":\"example-novels.apk\",\"jar\":\"example-novels.jar\",\"js\":\"example-novels.js\",\"lang\":\"en\",\"code\":3,\"version\":\"1.0.3\",\"nsfw\":false}]",
+      "expect": {
+        "format": "ireader",
+        "repoUrl": "https://example.test/ireader-js/index.min.json"
+      },
+      "confirm": true
+    },
+    {
+      "name": "Mana index reached from a folder link",
+      "url": "https://example-sources.github.io/demo-mana/main/sources.json",
+      "fetched": "{\"repositoryName\":\"Demo Mana\",\"thumbnail\":\"icon.png\",\"sources\":[{\"id\":\"demo\",\"name\":\"Demo\",\"version\":\"1.0\",\"supportedLanguages\":[\"en\"],\"path\":\"demo\"}]}",
+      "expect": {
+        "format": "mana",
+        "repoUrl": "https://example-sources.github.io/demo-mana/main/sources.json"
+      }
+    },
+    {
+      "name": "Suwatte index reached from a folder link",
+      "url": "https://example-sources.github.io/demo-suwatte/main/runners.json",
+      "fetched": "{\"listName\":\"Demo Suwatte\",\"runners\":[{\"id\":\"demo\",\"name\":\"Demo\",\"version\":1}]}",
+      "expect": {
+        "format": "suwatte",
+        "repoUrl": "https://example-sources.github.io/demo-suwatte/main/runners.json"
+      }
+    },
+    {
+      "name": "An HTML page with no index is no format",
+      "url": "https://example-sources.github.io/demo-docs/main",
+      "fetched": "<!doctype html><html><body>Demo docs</body></html>",
+      "expect": {
+        "format": null,
+        "repoUrl": null,
+        "via": "detectLink"
+      }
+    },
+    {
+      "name": "Suwatte v2 catalog (sources + listName/catalogVersion) by body",
+      "url": "https://example-sources.github.io/demo-suwatte-v2/sources.json",
+      "fetched": "{\"catalogVersion\":2,\"listName\":\"Demo Catalog\",\"sources\":[{\"id\":\"demo.example\",\"name\":\"Demo\",\"version\":2.3,\"languages\":[\"en\"],\"thumbnail\":\"demo.png\",\"path\":\"demo\",\"environment\":\"jsc\",\"capabilities\":[\"search\"]}]}",
+      "expect": {
+        "format": "suwatte",
+        "repoUrl": "https://example-sources.github.io/demo-suwatte-v2/sources.json"
+      }
+    },
+    {
+      "name": "Shosetsu index served as text/plain by body",
+      "url": "https://raw.githubusercontent.com/example/demo-shosetsu/master/index.json",
+      "fetched": "{\"libraries\":[],\"scripts\":[{\"name\":\"Demo\",\"fileName\":\"Demo\",\"imageURL\":\"\",\"id\":1,\"lang\":\"en\",\"ver\":\"1.0.0\",\"libVer\":\"1.0.0\",\"md5\":\"x\"}]}",
+      "expect": {
+        "format": "shosetsu",
+        "repoUrl": "https://raw.githubusercontent.com/example/demo-shosetsu/master/index.json"
+      }
+    },
+    {
+      "name": "Seanime marketplace where a plugin has no manifest address",
+      "url": "https://raw.githubusercontent.com/example/demo-sea/main/marketplace.json",
+      "fetched": "[{\"id\":\"demo\",\"type\":\"manga-provider\",\"manifestURI\":\"https://example.test/demo.json\",\"name\":\"Demo\"},{\"id\":\"plug\",\"type\":\"anime-torrent-provider\",\"name\":\"Plug\"}]",
+      "expect": {
+        "format": "seanime",
+        "repoUrl": "https://raw.githubusercontent.com/example/demo-sea/main/marketplace.json"
+      }
+    }
+  ],
+  "messages": {
+    "kotatsuSites": "That is a list of Kotatsu sites, not a parsers file. Paste a Kotatsu parsers link: the .jar file, or the GitHub page of the parsers.",
+    "kotatsuCatalog": "That is a catalog of Kotatsu parser repositories, not one repository. Open one of them and paste its link.",
+    "noIndex": "That page isn't a source repository: Yorin found no index on it. Paste the repository's index link (the .json file) instead.",
+    "kotatsuNoFile": "That repository publishes no parsers file Yorin can install. Paste a link to a Kotatsu parsers .jar file instead.",
+    "kotatsuTsuki": "That repository's parsers are built for Usagi (Tsuki), which Yorin can't run. Paste a link to a Kotatsu parsers .jar file instead.",
+    "addonList": "That page lists several add-ons, not one. Open the add-on you want and paste its manifest link."
+  },
+  "bodyNotices": [
+    {
+      "name": "A Kotatsu list of sites",
+      "body": "{\"sites\":[{\"name\":\"Demo\",\"url\":\"https://example.test\"}]}",
+      "notice": "kotatsuSites"
+    },
+    {
+      "name": "A Kotatsu catalog of parser repositories",
+      "body": "{\"generatedAt\":\"2026-01-01T00:00:00Z\",\"repos\":[{\"slug\":\"demo\",\"name\":\"Demo\",\"source\":\"example/demo\",\"path\":\"demo\",\"siteCount\":3}]}",
+      "notice": "kotatsuCatalog"
+    },
+    {
+      "name": "A Mana index is no notice",
+      "body": "{\"repositoryName\":\"Demo\",\"sources\":[{\"id\":\"demo\"}]}",
+      "notice": null
+    },
+    {
+      "name": "HTML is no notice",
+      "body": "<html></html>",
+      "notice": null
+    }
+  ],
+  "pageRules": [
+    "Page links (pass 2): `resolveLink(link, fetch, pageBody?)` asks at most 32 addresses (`maxRequests`), in parallel, and gives the first index whose JSON has a format's shape (never Mihon or Aniyomi: their index files are read elsewhere) or a notice, else nothing. A Pages-site folder asks its index files. A GitHub, GitLab or Codeberg repository page asks raw files on its default branch (the index file names of every format), on `repo` and on `builds`, its Pages site, the forge API's project site and the README (their links to an index file or a Pages site), then the latest release for a `.jar` asset (a Kotatsu parsers file). A forge API or README that does not answer (403, 429) only leaves less to go on. Raw files: GitHub `raw.githubusercontent.com/<o>/<r>/<branch>/`, GitLab `gitlab.com/<o>/<r>/-/raw/<branch>/`, Codeberg `codeberg.org/<o>/<r>/raw/branch/<branch>/` (default branch `main`). Pass 3: a repository page also asks `0.9/stable` and `0.8/stable` `versioning.json` (and on `gh-pages`); a `…-source` or `fonte-…` repository asks the sibling's `repo/repo.json` for its `index_v2`; `codefloe.com` is a Forgejo host. Links are also read from deep links (`url=` or `repo=`), from links nested in another link and between backticks. An APK index (`index.pb` as it is, `index.min.json` when it lists APKs) is followed only when it is the same owner's, as format `mihon` or `aniyomi`. A non-forge page's own text is read (asked when the caller has none). A Pages-site root with no index asks its `add-repo`, `add-anime-repo`, `add-manga-repo`, `docs/guides/getting-started` and `installation` pages. Kotatsu: the release's largest `.jar`, else (a parsers repository) its newest `parsers-*.zip` or `sources-*.zip`, else the releases page its README links; an asset named `tachiyomi-*.jar` or `aniyomi-*.jar` is an extension, not parsers; parsers built for Tsuki are refused (`kotatsuTsuki`), and a parsers repository with no file says so (`kotatsuNoFile`). A page with three or more `manifest.json` links and nothing else is `addonList`."
+  ],
+  "maxRequests": 32,
+  "pages": [
+    {
+      "name": "Aidoku Pages-site folder with a slash",
+      "link": "https://example-sources.github.io/demo-aidoku/",
+      "responses": {
+        "https://example-sources.github.io/demo-aidoku/index.min.json": "{\"name\":\"Demo Aidoku\",\"sources\":[{\"id\":\"en.demo\",\"name\":\"Demo\",\"version\":1,\"iconURL\":\"icons/demo.png\",\"downloadURL\":\"sources/demo.aix\",\"languages\":[\"en\"],\"contentRating\":0,\"baseURL\":\"https://example.test\"}]}"
+      },
+      "expect": {
+        "format": "aidoku",
+        "url": "https://example-sources.github.io/demo-aidoku/index.min.json"
+      }
+    },
+    {
+      "name": "GitHub repo: Nuvio manifest on the default branch",
+      "link": "https://github.com/example/demo-nuvio",
+      "responses": {
+        "https://raw.githubusercontent.com/example/demo-nuvio/HEAD/manifest.json": "{\"name\":\"Demo Nuvio\",\"version\":\"1.0.0\",\"scrapers\":[{\"id\":\"demo\",\"name\":\"Demo\",\"filename\":\"providers/demo.js\",\"enabled\":true}]}"
+      },
+      "expect": {
+        "format": "nuvio",
+        "url": "https://raw.githubusercontent.com/example/demo-nuvio/HEAD/manifest.json"
+      }
+    },
+    {
+      "name": "GitHub repo: IReader index on the repo branch",
+      "link": "https://github.com/example/demo-ireader",
+      "responses": {
+        "https://raw.githubusercontent.com/example/demo-ireader/repo/index.min.json": "[{\"pkg\":\"ireader.demo.en\",\"apk\":\"ireader-en-demo-v1.0.apk\",\"name\":\"Demo\",\"id\":1,\"lang\":\"en\",\"code\":1,\"version\":\"1.0\",\"description\":\"\",\"nsfw\":false,\"sourceDir\":\"main\"}]"
+      },
+      "expect": {
+        "format": "ireader",
+        "url": "https://raw.githubusercontent.com/example/demo-ireader/repo/index.min.json"
+      }
+    },
+    {
+      "name": "GitHub repo: Seanime marketplace at the root",
+      "link": "https://github.com/example/demo-sea",
+      "responses": {
+        "https://raw.githubusercontent.com/example/demo-sea/HEAD/marketplace.json": "[{\"id\":\"demo\",\"type\":\"manga-provider\",\"manifestURI\":\"https://example.test/demo.json\",\"name\":\"Demo\"}]"
+      },
+      "expect": {
+        "format": "seanime",
+        "url": "https://raw.githubusercontent.com/example/demo-sea/HEAD/marketplace.json"
+      }
+    },
+    {
+      "name": "GitHub repo: Pages site of the repo",
+      "link": "https://github.com/example/demo-aidoku2",
+      "responses": {
+        "https://example.github.io/demo-aidoku2/index.min.json": "{\"name\":\"Demo Aidoku\",\"sources\":[{\"id\":\"en.demo\",\"name\":\"Demo\",\"version\":1,\"iconURL\":\"icons/demo.png\",\"downloadURL\":\"sources/demo.aix\",\"languages\":[\"en\"],\"contentRating\":0,\"baseURL\":\"https://example.test\"}]}"
+      },
+      "expect": {
+        "format": "aidoku",
+        "url": "https://example.github.io/demo-aidoku2/index.min.json"
+      }
+    },
+    {
+      "name": "GitHub repo: the API homepage holds a Paperback folder",
+      "link": "https://github.com/example/demo-pb",
+      "responses": {
+        "https://api.github.com/repos/example/demo-pb": "{\"homepage\":\"https://example-sources.github.io/demo-pb/0.8\",\"default_branch\":\"main\"}",
+        "https://example-sources.github.io/demo-pb/0.8/versioning.json": "{\"builtWith\":{\"toolchain\":\"0.8.0\"},\"sources\":[{\"id\":\"demo\",\"name\":\"Demo\",\"version\":\"1.0.0\"}]}"
+      },
+      "expect": {
+        "format": "paperback",
+        "url": "https://example-sources.github.io/demo-pb/0.8/versioning.json"
+      }
+    },
+    {
+      "name": "GitHub repo: the README links an index file",
+      "link": "https://github.com/example/demo-cs",
+      "responses": {
+        "https://raw.githubusercontent.com/example/demo-cs/HEAD/README.md": "Add this repo: https://raw.githubusercontent.com/example/demo-cs/dist/repo.json and enjoy.",
+        "https://raw.githubusercontent.com/example/demo-cs/dist/repo.json": "{\"name\":\"Demo CS\",\"manifestVersion\":1,\"pluginLists\":[\"https://raw.githubusercontent.com/example/demo-cs/dist/plugins.json\"]}"
+      },
+      "expect": {
+        "format": "cloudstream",
+        "url": "https://raw.githubusercontent.com/example/demo-cs/dist/repo.json"
+      }
+    },
+    {
+      "name": "GitHub repo: the README links a Pages site",
+      "link": "https://github.com/example/demo-ln",
+      "responses": {
+        "https://raw.githubusercontent.com/example/demo-ln/HEAD/README.md": "Plugins: https://example-sources.github.io/demo-ln-site/plugins.min.json ",
+        "https://example-sources.github.io/demo-ln-site/plugins.min.json": "[{\"id\":\"demo\",\"name\":\"Demo\",\"site\":\"https://example.test/\",\"lang\":\"English\",\"version\":\"1.0.0\",\"url\":\"https://example.test/demo.js\",\"iconUrl\":\"https://example.test/i.png\"}]"
+      },
+      "expect": {
+        "format": "lnreader",
+        "url": "https://example-sources.github.io/demo-ln-site/plugins.min.json"
+      }
+    },
+    {
+      "name": "GitLab repo: raw index on the default branch",
+      "link": "https://gitlab.com/example/demo-gl",
+      "responses": {
+        "https://gitlab.com/example/demo-gl/-/raw/HEAD/index.min.json": "{\"name\":\"Demo Aidoku\",\"sources\":[{\"id\":\"en.demo\",\"name\":\"Demo\",\"version\":1,\"iconURL\":\"icons/demo.png\",\"downloadURL\":\"sources/demo.aix\",\"languages\":[\"en\"],\"contentRating\":0,\"baseURL\":\"https://example.test\"}]}"
+      },
+      "expect": {
+        "format": "aidoku",
+        "url": "https://gitlab.com/example/demo-gl/-/raw/HEAD/index.min.json"
+      }
+    },
+    {
+      "name": "Codeberg repo: raw manifest on main",
+      "link": "https://codeberg.org/example/demo-cb",
+      "responses": {
+        "https://codeberg.org/example/demo-cb/raw/branch/main/manifest.json": "{\"name\":\"Demo Nuvio\",\"version\":\"1.0.0\",\"scrapers\":[{\"id\":\"demo\",\"name\":\"Demo\",\"filename\":\"providers/demo.js\",\"enabled\":true}]}"
+      },
+      "expect": {
+        "format": "nuvio",
+        "url": "https://codeberg.org/example/demo-cb/raw/branch/main/manifest.json"
+      }
+    },
+    {
+      "name": "Kotatsu parsers repo: the latest release has a .jar",
+      "link": "https://github.com/example/demo-parsers",
+      "responses": {
+        "https://api.github.com/repos/example/demo-parsers/releases/latest": "{\"tag_name\":\"v1\",\"assets\":[{\"name\":\"parsers.jar\",\"browser_download_url\":\"https://github.com/example/demo-parsers/releases/download/v1/parsers.jar\"}]}"
+      },
+      "expect": {
+        "format": "kotatsu",
+        "url": "https://github.com/example/demo-parsers/releases/download/v1/parsers.jar"
+      }
+    },
+    {
+      "name": "A Kotatsu list of sites inside a folder",
+      "link": "https://example-sources.github.io/demo-kt/",
+      "responses": {
+        "https://example-sources.github.io/demo-kt/index.json": "{\"sites\":[{\"name\":\"Demo\",\"url\":\"https://example.test\"}]}"
+      },
+      "expect": {
+        "notice": "kotatsuSites"
+      }
+    },
+    {
+      "name": "A Kotatsu catalog inside a folder",
+      "link": "https://example-sources.github.io/demo-kt2/",
+      "responses": {
+        "https://example-sources.github.io/demo-kt2/index.json": "{\"generatedAt\":\"2026-01-01T00:00:00Z\",\"repos\":[{\"slug\":\"demo\",\"name\":\"Demo\",\"source\":\"example/demo\",\"path\":\"demo\",\"siteCount\":3}]}"
+      },
+      "expect": {
+        "notice": "kotatsuCatalog"
+      }
+    },
+    {
+      "name": "A Mihon index is left to its own flow",
+      "link": "https://example-sources.github.io/demo-mihon/",
+      "responses": {
+        "https://example-sources.github.io/demo-mihon/index.min.json": "[{\"pkg\":\"eu.kanade.tachiyomi.extension.en.demo\",\"apk\":\"a.apk\",\"name\":\"Tachiyomi: Demo\"}]"
+      },
+      "expect": null
+    },
+    {
+      "name": "A repository page with no index",
+      "link": "https://github.com/example/demo-source-code",
+      "responses": {
+        "https://raw.githubusercontent.com/example/demo-source-code/HEAD/README.md": "# Source code\nBuild with gradle."
+      },
+      "expect": null
+    },
+    {
+      "name": "GitHub repo: Seanime marketplace in a Marketplace folder",
+      "link": "https://github.com/example/demo-sea2",
+      "responses": {
+        "https://raw.githubusercontent.com/example/demo-sea2/HEAD/Marketplace/Main.json": "[{\"id\":\"demo\",\"type\":\"manga-provider\",\"manifestURI\":\"https://example.test/demo.json\",\"name\":\"Demo\"}]"
+      },
+      "expect": {
+        "format": "seanime",
+        "url": "https://raw.githubusercontent.com/example/demo-sea2/HEAD/Marketplace/Main.json"
+      }
+    },
+    {
+      "name": "GitHub repo: the API homepage is a page linking the Paperback folder",
+      "link": "https://github.com/example/demo-hp",
+      "responses": {
+        "https://api.github.com/repos/example/demo-hp": "{\"homepage\":\"https://example-sources.github.io/demo-hp/\"}",
+        "https://example-sources.github.io/demo-hp": "<html><a href=\"https://example-sources.github.io/demo-hp/0.9/stable\">Add repo</a></html>",
+        "https://example-sources.github.io/demo-hp/0.9/stable/versioning.json": "{\"builtWith\":{\"toolchain\":\"0.8.0\"},\"sources\":[{\"id\":\"demo\",\"name\":\"Demo\",\"version\":\"1.0.0\"}]}"
+      },
+      "expect": {
+        "format": "paperback",
+        "url": "https://example-sources.github.io/demo-hp/0.9/stable/versioning.json"
+      }
+    },
+    {
+      "name": "Pages landing: an add-repo page names the published store",
+      "link": "https://demo-org.github.io/",
+      "responses": {
+        "https://demo-org.github.io/add-repo": "<a href=\"mihon://extension-store?url=https%3A%2F%2Fgithub.com%2Fdemo-org%2Fextensions%2Fraw%2Frepo%2Findex.pb\">Add</a>"
+      },
+      "expect": {
+        "format": "mihon",
+        "url": "https://github.com/demo-org/extensions/raw/repo/index.pb"
+      }
+    },
+    {
+      "name": "Source repo: the sibling publishes repo.json, a fork's README link is ignored",
+      "link": "https://github.com/example/fonte-demo",
+      "responses": {
+        "https://raw.githubusercontent.com/example/demo/repo/repo.json": "{\"index_v2\":\"https://github.com/example/demo/raw/repo/index.pb\",\"meta\":{\"name\":\"Demo\"}}",
+        "https://raw.githubusercontent.com/example/fonte-demo/HEAD/README.md": "https://github.com/upstream/extensions/raw/repo/index.pb"
+      },
+      "expect": {
+        "format": "mihon",
+        "url": "https://github.com/example/demo/raw/repo/index.pb"
+      }
+    },
+    {
+      "name": "Source repo: the README links its own store",
+      "link": "https://github.com/example/demo-source",
+      "responses": {
+        "https://raw.githubusercontent.com/example/demo-source/HEAD/README.md": "Install: https://github.com/example/extensions/raw/repo/index.pb"
+      },
+      "expect": {
+        "format": "mihon",
+        "url": "https://github.com/example/extensions/raw/repo/index.pb"
+      }
+    },
+    {
+      "name": "A redirect link in a README carries the app's index",
+      "link": "https://github.com/example/demo-anime",
+      "responses": {
+        "https://raw.githubusercontent.com/example/demo-anime/HEAD/README.md": "[Add](https://redirect.example.test/?r=aniyomi://add-repo?url=https://raw.githubusercontent.com/example/demo-anime-repo/repo/index.min.json)",
+        "https://raw.githubusercontent.com/example/demo-anime-repo/repo/index.min.json": "[{\"name\":\"Aniyomi: Demo\",\"pkg\":\"eu.kanade.tachiyomi.animeextension.en.demo\",\"apk\":\"aniyomi-en.demo-v1.apk\",\"lang\":\"en\",\"code\":1,\"version\":\"1\"}]"
+      },
+      "expect": {
+        "format": "aniyomi",
+        "url": "https://raw.githubusercontent.com/example/demo-anime-repo/repo/index.min.json"
+      }
+    },
+    {
+      "name": "Paperback build folder",
+      "link": "https://github.com/example/demo-registry",
+      "responses": {
+        "https://raw.githubusercontent.com/example/demo-registry/HEAD/0.9/stable/versioning.json": "{\"builtWith\":{\"toolchain\":\"0.9\"},\"sources\":[]}"
+      },
+      "expect": {
+        "format": "paperback",
+        "url": "https://raw.githubusercontent.com/example/demo-registry/HEAD/0.9/stable/versioning.json"
+      }
+    },
+    {
+      "name": "Paperback add link on the project's own domain",
+      "link": "https://github.com/example/demo-kitty",
+      "responses": {
+        "https://raw.githubusercontent.com/example/demo-kitty/HEAD/README.md": "paperback://addRepo?url=https%3A%2F%2Fbooks.example.test%2Fdemo-0.8",
+        "https://books.example.test/demo-0.8/versioning.json": "{\"builtWith\":{\"toolchain\":\"0.9\"},\"sources\":[]}"
+      },
+      "expect": {
+        "format": "paperback",
+        "url": "https://books.example.test/demo-0.8/versioning.json"
+      }
+    },
+    {
+      "name": "README link between backticks",
+      "link": "https://github.com/example/demo-cloud",
+      "responses": {
+        "https://raw.githubusercontent.com/example/demo-cloud/HEAD/README.md": "`https://raw.githubusercontent.com/example/demo-cloud-builds/builds/repo.json`",
+        "https://raw.githubusercontent.com/example/demo-cloud-builds/builds/repo.json": "{\"name\":\"Demo\",\"manifestVersion\":1,\"pluginLists\":[\"https://example.test/plugins.json\"]}"
+      },
+      "expect": {
+        "format": "cloudstream",
+        "url": "https://raw.githubusercontent.com/example/demo-cloud-builds/builds/repo.json"
+      }
+    },
+    {
+      "name": "A Forgejo repository page",
+      "link": "https://codefloe.com/example/demo-nuvio",
+      "responses": {
+        "https://codefloe.com/example/demo-nuvio/raw/branch/main/manifest.json": "{\"scrapers\":[{\"id\":\"demo\"}]}"
+      },
+      "expect": {
+        "format": "nuvio",
+        "url": "https://codefloe.com/example/demo-nuvio/raw/branch/main/manifest.json"
+      }
+    },
+    {
+      "name": "A docs page whose add links name the repository",
+      "link": "https://demo-docs.github.io/extensions/",
+      "responses": {
+        "https://demo-docs.github.io/extensions/": "<a href=\"mana://install-source?repo=https%3A%2F%2Fdemo-docs.github.io%2FBooks&amp;id=demo\">Add</a>",
+        "https://demo-docs.github.io/Books/sources.json": "{\"repositoryName\":\"Demo\",\"sources\":[]}"
+      },
+      "expect": {
+        "format": "mana",
+        "url": "https://demo-docs.github.io/Books/sources.json"
+      }
+    },
+    {
+      "name": "Kotatsu: the largest of a release's parser files",
+      "link": "https://github.com/example/demo-multi-parsers",
+      "responses": {
+        "https://api.github.com/repos/example/demo-multi-parsers/releases/latest": "{\"assets\":[{\"name\":\"small.jar\",\"size\":10,\"browser_download_url\":\"https://example.test/dl/small.jar\"},{\"name\":\"big.jar\",\"size\":20,\"browser_download_url\":\"https://example.test/dl/big.jar\"}]}"
+      },
+      "expect": {
+        "format": "kotatsu",
+        "url": "https://example.test/dl/big.jar"
+      }
+    },
+    {
+      "name": "Kotatsu: the newest parsers zip of a release",
+      "link": "https://github.com/example/demo-kotatsu-parsers",
+      "responses": {
+        "https://api.github.com/repos/example/demo-kotatsu-parsers/releases/latest": "{\"assets\":[{\"name\":\"parsers-v1-9.zip\",\"size\":1,\"browser_download_url\":\"https://example.test/dl/parsers-v1-9.zip\"},{\"name\":\"parsers-v2-10.zip\",\"size\":1,\"browser_download_url\":\"https://example.test/dl/parsers-v2-10.zip\"},{\"name\":\"parsers-v2-9.zip\",\"size\":1,\"browser_download_url\":\"https://example.test/dl/parsers-v2-9.zip\"},{\"name\":\"protection-1.zip\",\"size\":1,\"browser_download_url\":\"https://example.test/dl/protection-1.zip\"}]}"
+      },
+      "expect": {
+        "format": "kotatsu",
+        "url": "https://example.test/dl/parsers-v2-10.zip"
+      }
+    },
+    {
+      "name": "Kotatsu: parsers built for Usagi are not offered",
+      "link": "https://github.com/example/demo-plugin",
+      "responses": {
+        "https://raw.githubusercontent.com/example/demo-plugin/HEAD/README.md": "A plugin for the Usagi App.",
+        "https://api.github.com/repos/example/demo-plugin/releases/latest": "{\"assets\":[{\"name\":\"plugin.jar\",\"size\":1,\"browser_download_url\":\"https://example.test/dl/plugin.jar\"}]}"
+      },
+      "expect": {
+        "notice": "kotatsuTsuki"
+      }
+    },
+    {
+      "name": "Kotatsu: a parsers repository with nothing to install",
+      "link": "https://github.com/example/demo-kototoro-parsers",
+      "responses": {
+        "https://raw.githubusercontent.com/example/demo-kototoro-parsers/HEAD/README.md": "# kototoro-parsers"
+      },
+      "expect": {
+        "notice": "kotatsuNoFile"
+      }
+    },
+    {
+      "name": "A page listing many add-ons",
+      "link": "https://addons.example.test",
+      "responses": {
+        "https://addons.example.test": "https://a.example.test/manifest.json https://b.example.test/manifest.json https://c.example.test/manifest.json"
+      },
+      "expect": {
+        "notice": "addonList"
+      }
+    },
+    {
+      "name": "An extension's own .jar is no parsers file",
+      "link": "https://github.com/example/demo-apks",
+      "responses": {
+        "https://api.github.com/repos/example/demo-apks/releases/latest": "{\"assets\":[{\"name\":\"tachiyomi-en.demo-v1.jar\",\"size\":1,\"browser_download_url\":\"https://example.test/dl/tachiyomi-en.demo-v1.jar\"}]}"
+      },
+      "expect": null
+    },
+    {"name": "GitHub repo: a template index is passed over for the built one", "link": "https://github.com/example/demo-template", "responses": {"https://raw.githubusercontent.com/example/demo-template/HEAD/index.json": "{\"sources\":[{\"id\":\"a\",\"name\":\"A\",\"url\":\"https://<your-username>.github.io/a.js\"}]}", "https://raw.githubusercontent.com/example/demo-template/HEAD/0.8/stable/versioning.json": "{\"repository\":{\"name\":\"Demo\"},\"builtWith\":{\"toolchain\":\"0.8.0\"},\"sources\":[{\"id\":\"Demo\",\"name\":\"Demo\",\"version\":\"1.0.0\",\"icon\":\"i.png\"}]}"}, "expect": {"format": "paperback", "url": "https://raw.githubusercontent.com/example/demo-template/HEAD/0.8/stable/versioning.json"}},
+    {"name": "GitHub repo: source metadata is passed over for the built index", "link": "https://github.com/example/demo-metadata", "responses": {"https://raw.githubusercontent.com/example/demo-metadata/HEAD/manifest.json": "{\"sources\":[{\"id\":\"a\",\"name\":\"A\",\"version\":\"1.0.0\",\"websiteBaseURL\":\"https://example.test\"}]}", "https://raw.githubusercontent.com/example/demo-metadata/HEAD/0.8/stable/versioning.json": "{\"repository\":{\"name\":\"Demo\"},\"builtWith\":{\"toolchain\":\"0.8.0\"},\"sources\":[{\"id\":\"Demo\",\"name\":\"Demo\",\"version\":\"1.0.0\",\"icon\":\"i.png\"}]}"}, "expect": {"format": "paperback", "url": "https://raw.githubusercontent.com/example/demo-metadata/HEAD/0.8/stable/versioning.json"}},
+    {"name": "GitHub repo: an APK list that only the repo branch has, with no index.pb", "link": "https://github.com/example/demo-ext", "responses": {"https://raw.githubusercontent.com/example/demo-ext/repo/index.min.json": "[{\"pkg\":\"test.demo\",\"apk\":\"demo-v1.apk\",\"lang\":\"en\"}]"}, "expect": {"format": "mihon", "url": "https://raw.githubusercontent.com/example/demo-ext/repo/index.min.json"}}
+  ]
+}

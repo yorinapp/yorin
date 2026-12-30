@@ -1,6 +1,7 @@
 package mihon.feature.sources.browse
 
 import mihon.feature.sources.AvailableSource
+import mihon.feature.sources.LanguageGroups
 import mihon.feature.sources.SourceGrouping
 import mihon.feature.sources.SourceKind
 
@@ -21,6 +22,8 @@ data class ViewOptions(
     val pinned: Boolean = true,
     val groupByLanguage: Boolean = true,
     val getMore: Boolean = true,
+    /** A server's sources keep their own group when the rest is one list. */
+    val serverGroups: Boolean = false,
 )
 
 /** Installed sources sharing a language (or a server). */
@@ -80,13 +83,14 @@ object BrowseSourcesPlanner {
         val rest = rest1 - pinned.toSet()
         val sortedUsed = used.sortedWith(byName())
         val sortedPinned = pinned.sortedWith(byName())
-        if (!options.groupByLanguage) {
-            return BrowsePlan(sortedUsed, sortedPinned, emptyList(), rest.sortedWith(byName()))
-        }
-        val groups = rest.groupBy { it.lang }
+        fun groups(rows: List<T>) = rows.groupBy { it.lang }
             .toSortedMap(groupOrder)
-            .map { (lang, rows) -> LangGroup(lang, rows.sortedWith(byName())) }
-        return BrowsePlan(sortedUsed, sortedPinned, groups, null)
+            .map { (lang, list) -> LangGroup(lang, list.sortedWith(byName())) }
+        if (!options.groupByLanguage) {
+            val (servers, own) = rest.partition { options.serverGroups && it.lang.startsWith(SERVER_PREFIX) }
+            return BrowsePlan(sortedUsed, sortedPinned, groups(servers), own.sortedWith(byName()))
+        }
+        return BrowsePlan(sortedUsed, sortedPinned, groups(rest), null)
     }
 
     private fun Listed.matches(text: String) = name.contains(text, ignoreCase = true)
@@ -107,14 +111,17 @@ object BrowseSourcesPlanner {
         kind: SourceKind,
         languages: List<String>,
         query: String = "",
+        showEvery: Boolean = false,
     ): List<RepoCard> {
         val kinds = offers(kind)
         val text = query.trim()
         val inKind = available.filter { it.kind in kinds && (text.isEmpty() || it.name.contains(text, true)) }
         val cards = inKind.groupBy { it.repoUrl }.mapNotNull { (url, offered) ->
-            val grouped = SourceGrouping.group(offered, languages)
+            val grouped = SourceGrouping.group(offered, languages, showEvery = showEvery)
             val own = grouped.sections.filter { it.open }
-            val count = own.sumOf { it.count }
+            // One per source, however many languages it has
+            val count = own.flatMap { it.sources }
+                .distinctBy { LanguageGroups.strip(it.name, it.lang).lowercase() }.size
             if (count == 0) {
                 null
             } else {
@@ -137,7 +144,8 @@ object BrowseSourcesPlanner {
         available: List<AvailableSource>,
         kind: SourceKind,
         languages: List<String>,
+        showEvery: Boolean = false,
     ): List<AvailableSource> =
-        SourceGrouping.group(available.filter { it.kind in offers(kind) }, languages)
+        SourceGrouping.group(available.filter { it.kind in offers(kind) }, languages, showEvery = showEvery)
             .sections.filter { it.open }.flatMap { it.sources }
 }

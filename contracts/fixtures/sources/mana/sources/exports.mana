@@ -1,0 +1,106 @@
+// The same example source as example.mana in the shape the newer toolchain emits: `globalThis.Target` set at the end.
+// Example Mana source written for Yorin's tests (not a real source): the IIFE shape the Mana
+// toolchain emits (`_ManaPackage` with a `Target` class). A real source bundles @mana-app/types'
+// HTTP client, which talks to `__manaHTTPBridge`; this one sends the same bridge messages itself.
+// It talks only to https://mana.example.test.
+var __exports__ = (function () {
+  "use strict";
+  var BASE = "https://mana.example.test";
+  var Fetch = 0, Read = 1, Release = 2;
+
+  function get(path) {
+    var bridge = globalThis.__manaHTTPBridge;
+    return bridge
+      .send({ operation: Fetch, requestID: "r1", url: BASE + path, method: 0, headers: { Referer: BASE + "/" }, timeoutMs: 30000, origin: 0 })
+      .then(function (native) {
+        var body = native.text !== undefined ? Promise.resolve(native.text) : bridge.send({ operation: Read, bodyID: native.bodyID, reader: 0 }).then(function (v) { return v.value; });
+        return body.then(function (text) {
+          bridge.send({ operation: Release, bodyID: native.bodyID });
+          if (native.status !== 200) throw new Error("HTTP " + native.status);
+          return JSON.parse(text);
+        });
+      });
+  }
+
+  class Target {
+    constructor() {
+      this.info = { id: "app.yorin.tests.mana", name: "Example Mana", version: "0.4.0", website: BASE, supportedLanguages: ["en_US"], rating: 0 };
+      this.config = { cloudflareResolutionURL: BASE + "/cf" };
+    }
+    async onEnvironmentLoaded() {
+      await ObjectStore.set("loaded", true);
+    }
+    async getSortOptions() {
+      return [{ id: "views", title: "Most viewed", isDefault: true }, { id: "updated", title: "Recently updated" }];
+    }
+    async getSearchForm() {
+      return {
+        sections: [
+          { type: 0, header: "Filters", children: [{ id: "status", title: "Status", type: 1, options: [{ id: "ongoing", title: "Ongoing" }, { id: "done", title: "Completed" }] }, { id: "colored", title: "Colored only", type: 0 }] },
+          { type: 1, field: { id: "genres", title: "Genres", type: 3, options: [{ id: "action", title: "Action" }, { id: "romance", title: "Romance" }] } },
+          { type: 0, children: [{ id: "from", title: "Published after", type: 6 }] },
+        ],
+      };
+    }
+    async search(request) {
+      var q = [];
+      if (request.query) q.push("q=" + encodeURIComponent(request.query));
+      if (request.sort) q.push("sort=" + request.sort.id);
+      var f = request.filters || {};
+      if (f.status) q.push("status=" + f.status.id);
+      if (f.colored) q.push("colored=1");
+      if (f.genres) q.push("inc=" + f.genres.included.map(function (o) { return o.id; }).join(",") + "&exc=" + f.genres.excluded.map(function (o) { return o.id; }).join(","));
+      q.push("page=" + request.page);
+      var data = await get("/api/titles?" + q.join("&"));
+      return { results: data.items.map(function (i) { return { id: i.id, title: i.name, cover: i.image }; }), isLastPage: !data.more };
+    }
+    async getContent(contentId) {
+      var c = await get("/api/title/" + contentId);
+      return { title: c.name, cover: c.image, summary: c.about, status: c.state, tags: c.tags.map(function (t) { return { id: t, title: t }; }), additionalTitles: [], webUrl: BASE + "/t/" + contentId };
+    }
+    async getChapters(contentId) {
+      var list = await get("/api/title/" + contentId + "/chapters");
+      return list.map(function (c, i) {
+        return { chapterId: c.id, number: c.n, index: i, date: new Date(c.at), language: "en_US", title: c.name || undefined, provider: c.team ? { id: c.team, name: c.team } : undefined };
+      });
+    }
+    async getChapterData(contentId, chapterId) {
+      if (chapterId === "raw") return { pages: [{ raw: "aGVsbG8=" }] };
+      if (chapterId === "web") {
+        var page = await WebViewPage.create({ timeout: 10 });
+        await page.goto(BASE + "/read/" + contentId + "/" + chapterId);
+        var urls = await page.evaluate(function (prefix, n) {
+          var out = [];
+          for (var i = 1; i <= n; i++) out.push(prefix + i + ".webp");
+          return out;
+        }, BASE + "/img/web-", 2);
+        await page.close();
+        return { pages: urls.map(function (u) { return { url: u }; }) };
+      }
+      var d = await get("/api/chapter/" + chapterId);
+      return { pages: d.images.map(function (u) { return { url: u }; }) };
+    }
+    async getPreferenceMenu() {
+      var self = this;
+      return {
+        sections: [
+          {
+            header: "Reading",
+            footer: "Used for every request",
+            children: [
+              { id: "quality", title: "Image quality", type: 0, options: [{ id: "hq", title: "High" }, { id: "sd", title: "Standard" }], value: (await ObjectStore.string("quality")) || "hq", didChange: function (v) { return ObjectStore.set("quality", v); } },
+              { id: "langs", title: "Languages", type: 1, options: [{ id: "en", title: "English" }, { id: "de", title: "German" }], minSelectionCount: 1, maxSelectionCount: 2, value: (await ObjectStore.stringArray("langs")) || ["en"], didChange: function (v) { return ObjectStore.set("langs", v); } },
+              { id: "pages", title: "Pages to preload", type: 2, lowerBound: 1, upperBound: 10, step: 1, value: (await ObjectStore.number("pages")) || 3, didChange: function (v) { return ObjectStore.set("pages", v); } },
+              { id: "nsfw", title: "Show suggestive titles", type: 3, value: (await ObjectStore.boolean("nsfw")) === true, didChange: function (v) { return ObjectStore.set("nsfw", v); } },
+              { id: "token", title: "API key", type: 4, secure: true, placeholder: "Paste the key", value: (await SecureStore.string("token")) || "", didChange: function (v) { return SecureStore.set("token", v); } },
+              { id: "since", title: "Hide before", type: 6, value: null },
+              { id: "logout", title: "Sign out", type: 5, action: function () { return Promise.resolve(); } },
+            ],
+          },
+        ],
+      };
+    }
+  }
+  return { Target: Target };
+})();
+globalThis.Target = __exports__.Target;

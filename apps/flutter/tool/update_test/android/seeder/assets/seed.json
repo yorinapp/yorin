@@ -1,0 +1,52 @@
+{
+  "databases": ["tachiyomi", "media", "novel"],
+  "preferences": {
+    "@main": {
+      "__APP_STATE_onboarding_complete": true,
+      "pref_theme_mode_key": "DARK",
+      "pref_app_theme": "TOKYONIGHT",
+      "pref_default_reading_mode_key": 4,
+      "reader_tapping_inverted": "HORIZONTAL",
+      "pref_player_watched_percent": 90,
+      "pref_library_update_interval_key": 12,
+      "pinned_catalogues": ["100"],
+      "source_languages": ["en", "ja"],
+      "habits_goal_mode": "number",
+      "__APP_STATE_translation_mode": "key",
+      "__APP_STATE_translation_target": "de",
+      "__APP_STATE_translation_manga_min_confidence": 0.35,
+      "__APP_STATE_reader_bar_buttons": "readingMode,translate",
+      "__APP_STATE_pref_media_servers": "[{\"sourceId\":8123456789012345678,\"kind\":\"jellyfin\",\"serverId\":\"srv-1\",\"name\":\"Home server\",\"url\":\"http://10.0.2.2:1\",\"userId\":\"u-1\",\"userName\":\"tester\",\"addedAt\":1700000000000}]",
+      "__APP_STATE_pref_media_shares": "[{\"sourceId\":42,\"kind\":\"webdav\",\"name\":\"Share\",\"url\":\"http://10.0.2.2:1/dav\",\"userName\":\"tester\",\"addedAt\":1700000000001}]",
+      "__APP_STATE_pref_suwayomi_servers": "[{\"serverId\":77,\"name\":\"Manga server\",\"url\":\"http://10.0.2.2:1\",\"userName\":\"admin\",\"addedAt\":1700000000003,\"sources\":[]}]",
+      "__APP_STATE_pref_opds_servers": "[{\"name\":\"Book server\",\"url\":\"http://10.0.2.2:1/opds\",\"user\":\"tester\",\"addedAt\":1700000000006}]",
+      "__PRIVATE_pref_mangasync_username_2": "4242",
+      "__PRIVATE_pref_mangasync_password_2": "test-tracker-token",
+      "anilist_score_type": "POINT_100",
+      "library_update_categories": ["11"],
+      "pref_media_continue_hidden": ["2004:1720000000000"],
+      "pref_media_label_1064614538": "Server A",
+      "pref_novels_reader_settings_v2_3001": "{\"fontSize\":21}",
+      "auto_scroll_series_speeds": "1007=4"
+    },
+    "source_100": {"lang": "en", "quality": true},
+    "media_source_500": {"value.quality": "\"1080p\""},
+    "js_extension_repos": {"repositories": "[\"https://js.example/index.json\"]"}
+  },
+  "secrets": {
+    "yorin_habits_lock": {"pin": "2468"},
+    "translation_keys": {"claude": "test-ai-key"},
+    "jellyfin_tokens": {"8123456789012345678": "test-server-token"},
+    "share_passwords": {"42": "test-share-password"},
+    "suwayomi_passwords": {"suwayomi.password.77": "test-manga-password"},
+    "media_source_500": {"secret.apiKey": "test-source-key"}
+  },
+  "files": {
+    "novels/downloads/3001/300101.html": "<p>Saved chapter one</p>",
+    "novels/downloads/3001/300102.html": "<p>Saved chapter two</p>",
+    "ai-models/gemma-3-1b.gguf": "GGUF test bytes"
+  },
+  "externalFiles": {
+    "covers/custom/fba9d88164f3e2d9109ee770223212a0": "Custom cover test bytes"
+  }
+}

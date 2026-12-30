@@ -27,7 +27,9 @@ import kotlinx.coroutines.launch
 import logcat.LogPriority
 import mihon.feature.media.aniyomi.AniyomiExtensionManager
 import mihon.feature.media.runtime.MediaSourceManager
+import mihon.feature.sources.LanguageGroups
 import tachiyomi.core.common.util.system.logcat
+import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
 
 @Inject
@@ -60,10 +62,15 @@ class ExtensionFilterViewModel(
     val state: StateFlow<ExtensionFilterState> = combine(
         getExtensionLanguages.subscribe(),
         preferences.enabledLanguages.changes(),
-    ) { extensionLanguages, enabledLanguages ->
+        preferences.showEveryLanguage.changes(),
+        preferences.languageOrder.changes(),
+    ) { extensionLanguages, enabledLanguages, showEvery, order ->
         ExtensionFilterState.Success(
             languages = extensionLanguages,
             enabledLanguages = enabledLanguages,
+            showEvery = showEvery,
+            mine = LanguageGroups.ordered(enabledLanguages, order, Locale.getDefault().language)
+                .filter { it != LanguageGroups.ALL },
         )
     }
         .catch { throwable ->
@@ -72,6 +79,10 @@ class ExtensionFilterViewModel(
         }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), ExtensionFilterState.Loading)
+
+    fun setShowEvery(showEvery: Boolean) = preferences.showEveryLanguage.set(showEvery)
+
+    fun reorder(languages: List<String>) = preferences.languageOrder.set(languages.joinToString(","))
 
     fun toggle(language: String) {
         toggleLanguage.await(language)
@@ -91,6 +102,9 @@ sealed interface ExtensionFilterState {
     data class Success(
         val languages: List<String>,
         val enabledLanguages: Set<String> = setOf(),
+        val showEvery: Boolean = false,
+        /** The enabled languages in the user's order; the first one opens first. */
+        val mine: List<String> = emptyList(),
     ) : ExtensionFilterState {
 
         val isEmpty: Boolean

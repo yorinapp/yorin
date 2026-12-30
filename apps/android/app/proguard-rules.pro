@@ -109,6 +109,14 @@
     native <methods>;
 }
 
+# JNI: the Rust library (aidoku-core) looks these up by name
+-keep class mihon.feature.aidoku.AidokuNative {
+    native <methods>;
+}
+-keep class mihon.feature.aidoku.AidokuHost {
+    public *;
+}
+
 # smbj (SMB shared folders): its event bus (mbassador) finds handlers by annotation; Kerberos and javax.el are unused
 -keep class com.hierynomus.** { *; }
 -keepclassmembers class * {
@@ -136,3 +144,13 @@
 # llama.cpp on-device translation: libyorin_llama.so binds these by name (JNI), so R8 must not rename or strip them.
 -keep class mihon.llama.LlamaNative { *; }
 -keepclasseswithmembernames class * { native <methods>; }
+
+# Source hosts: user-added Kotatsu parsers and IReader extensions are linked against these at run time, by name
+-keep,allowoptimization class org.koitharu.kotatsu.parsers.** { public protected *; }
+-keep,allowoptimization class ireader.core.** { public protected *; }
+-keep,allowoptimization class app.yorin.sourcehosts.** { public protected *; }
+-keep,allowoptimization class io.ktor.** { public protected *; }
+-keep,allowoptimization class com.fleeksoft.ksoup.** { public protected *; }
+-dontwarn javax.script.**
+-dontwarn org.apache.bcel.**
+-dontwarn org.luaj.vm2.**

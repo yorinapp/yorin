@@ -110,6 +110,9 @@ pub struct MangaUpdate {
     pub manga: SManga,
     #[serde(default)]
     pub chapters: Vec<SChapter>,
+    /// The title's own page on the site (a shim's `manga.web_url`, Paperback `shareUrl`), when the source says one.
+    #[serde(skip)]
+    pub web_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -174,12 +177,20 @@ impl Extension {
         details: bool,
         fetch_chapters: bool,
     ) -> Result<MangaUpdate, JsError> {
-        self.call(
-            source,
-            "getMangaUpdate",
-            &json!([manga, chapters, details, fetch_chapters]),
-        )
-        .await
+        let raw: serde_json::Value = self
+            .call(
+                source,
+                "getMangaUpdate",
+                &json!([manga, chapters, details, fetch_chapters]),
+            )
+            .await?;
+        let web_url = raw["manga"]["web_url"]
+            .as_str()
+            .filter(|u| !u.is_empty())
+            .map(str::to_string);
+        let mut update: MangaUpdate = serde_json::from_value(raw).map_err(|e| JsError::Script(e.to_string()))?;
+        update.web_url = web_url;
+        Ok(update)
     }
 
     pub async fn page_list(&self, source: usize, chapter: &SChapter) -> Result<Vec<Page>, JsError> {

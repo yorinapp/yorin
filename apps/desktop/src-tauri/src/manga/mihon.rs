@@ -31,7 +31,7 @@ impl From<BridgeError> for AppError {
     fn from(e: BridgeError) -> Self {
         match e {
             BridgeError::Network(m) => AppError::Network(m),
-            BridgeError::Server(m) => AppError::Source(m),
+            BridgeError::Server(m) | BridgeError::Http { message: m, .. } => AppError::Source(m),
             e @ BridgeError::Unreadable(_) => AppError::Source(e.to_string()),
         }
     }
@@ -88,6 +88,21 @@ impl Hosts {
 
     pub fn is_source(&self, id: i64) -> bool {
         self.index.read().unwrap_or_else(|e| e.into_inner()).contains_key(&id)
+    }
+
+    /// The bridge for calls of source `s`: a Cloudflare check its site shows is solved in the app's windows, and the
+    /// cookies and web view User-Agent go to the server before the call repeats.
+    fn bridge_for(&self, net: &std::sync::Arc<yorin_net::Net>, s: &HostSource) -> Result<Bridge, AppError> {
+        let bridge = self.bridge()?;
+        let site = s
+            .base_url
+            .as_deref()
+            .and_then(|u| url::Url::parse(u).ok())
+            .filter(|u| matches!(u.scheme(), "http" | "https") && u.host_str().is_some());
+        Ok(match site {
+            Some(u) => bridge.with_site(net.clone(), u.as_str()),
+            None => bridge,
+        })
     }
 
     fn bridge(&self) -> Result<Bridge, AppError> {
@@ -224,7 +239,7 @@ pub async fn browse(
     };
     let out = state
         .mihon
-        .bridge()?
+        .bridge_for(&state.net, &s)?
         .mihon_browse(&s.id, kind, page, query, filters)
         .await?;
     Ok(MangasPage {
@@ -235,7 +250,12 @@ pub async fn browse(
 
 pub async fn filters(state: &MangaState, id: i64) -> Result<String, AppError> {
     let s = find(state, id)?;
-    Ok(state.mihon.bridge()?.mihon_filters(&s.id).await?.to_string())
+    Ok(state
+        .mihon
+        .bridge_for(&state.net, &s)?
+        .mihon_filters(&s.id)
+        .await?
+        .to_string())
 }
 
 /// A title's details (when asked for) and its chapters, as the extension lists them.
@@ -246,7 +266,7 @@ pub async fn manga_update(
     details: bool,
 ) -> Result<(Option<SManga>, Vec<SChapter>), AppError> {
     let s = find(state, id)?;
-    let bridge = state.mihon.bridge()?;
+    let bridge = state.mihon.bridge_for(&state.net, &s)?;
     let arg = host_manga(manga);
     let merged = if details {
         let d = bridge.mihon_details(&s.id, &arg).await?;
@@ -275,7 +295,7 @@ pub async fn pages(state: &MangaState, id: i64, chapter: &SChapter) -> Result<Ve
     let s = find(state, id)?;
     Ok(state
         .mihon
-        .bridge()?
+        .bridge_for(&state.net, &s)?
         .mihon_pages(&s.id, &host_chapter(chapter))
         .await?
         .into_iter()
@@ -299,6 +319,30 @@ pub async fn page_image(state: &MangaState, id: i64, page: &Page) -> Result<Vec<
     Ok(state.mihon.bridge()?.mihon_image(&s.id, &host).await?)
 }
 
+/// A source's settings as the settings sheet's form (JSON text).
+pub async fn settings(state: &MangaState, id: i64) -> Result<String, AppError> {
+    let s = find(state, id)?;
+    Ok(Value::Array(
+        state
+            .mihon
+            .bridge_for(&state.net, &s)?
+            .mihon_preferences(&s.id, None)
+            .await?,
+    )
+    .to_string())
+}
+
+/// Saves one setting (`null` is refused by the host when the key isn't a preference).
+pub async fn set_setting(state: &MangaState, id: i64, key: &str, value: &Value) -> Result<(), AppError> {
+    let s = find(state, id)?;
+    state
+        .mihon
+        .bridge_for(&state.net, &s)?
+        .mihon_preferences(&s.id, Some(serde_json::json!({ key: value })))
+        .await?;
+    Ok(())
+}
+
 /// A cover through the extension.
 pub async fn cover_image(state: &MangaState, id: i64, url: &str) -> Result<Vec<u8>, AppError> {
     page_image(
@@ -319,6 +363,7 @@ pub fn source_infos(state: &MangaState) -> Vec<super::commands::SourceInfo> {
         .mihon
         .all()
         .into_iter()
+        .filter(|s| !s.novel)
         .filter_map(|s| {
             Some(super::commands::SourceInfo {
                 id: s.id.parse::<i64>().ok()?.to_string(),
@@ -332,7 +377,7 @@ pub fn source_infos(state: &MangaState) -> Vec<super::commands::SourceInfo> {
                 is_local: false,
                 server_id: None,
                 server_name: Some("Yorin server".into()),
-                has_settings: false,
+                has_settings: s.configurable,
             })
         })
         .collect()
@@ -348,6 +393,70 @@ pub fn names(state: &MangaState) -> Vec<(i64, String)> {
         .into_iter()
         .filter_map(|s| Some((s.id.parse().ok()?, s.name)))
         .collect()
+}
+
+// MARK: the novel side (Shosetsu, IReader, Tsundoku: `novel: true` sources, listed in Novels and never in Manga)
+
+/// Whether `id` is a novel source of the server's host.
+pub fn is_novel_source(state: &MangaState, id: i64) -> bool {
+    state.mihon.get(id).is_some_and(|s| s.novel)
+}
+
+/// The host's novel sources.
+pub fn novel_sources(state: &MangaState) -> Vec<HostSource> {
+    state.mihon.all().into_iter().filter(|s| s.novel).collect()
+}
+
+/// Popular, latest or search results of a novel source (a blank search lists the popular titles).
+pub async fn novel_browse(
+    state: &MangaState,
+    id: i64,
+    latest: bool,
+    query: Option<&str>,
+    page: u32,
+) -> Result<Vec<HostManga>, AppError> {
+    let s = find(state, id)?;
+    let (kind, query) = match query.map(str::trim).filter(|q| !q.is_empty()) {
+        Some(q) => (Browse::Search, q),
+        None if latest && s.supports_latest => (Browse::Latest, ""),
+        None => (Browse::Popular, ""),
+    };
+    Ok(state
+        .mihon
+        .bridge_for(&state.net, &s)?
+        .mihon_browse(&s.id, kind, page, query, &Value::Null)
+        .await?
+        .mangas)
+}
+
+/// A novel's details and its chapters, oldest first (the host lists them newest first).
+pub async fn novel_update(
+    state: &MangaState,
+    id: i64,
+    url: &str,
+    title: &str,
+) -> Result<(HostManga, Vec<HostChapter>), AppError> {
+    let s = find(state, id)?;
+    let bridge = state.mihon.bridge_for(&state.net, &s)?;
+    let arg = HostManga {
+        url: Some(url.to_string()),
+        title: Some(title.to_string()),
+        ..HostManga::default()
+    };
+    let details = bridge.mihon_details(&s.id, &arg).await?;
+    let chapters = yorin_server_host::mihon::oldest_first(bridge.mihon_chapters(&s.id, &arg).await?);
+    Ok((details, chapters))
+}
+
+/// A novel chapter's HTML: the text of every page, joined.
+pub async fn novel_chapter_html(state: &MangaState, id: i64, chapter: &HostChapter) -> Result<String, AppError> {
+    let s = find(state, id)?;
+    let bridge = state.mihon.bridge_for(&state.net, &s)?;
+    let mut texts = vec![];
+    for page in bridge.mihon_pages(&s.id, chapter).await? {
+        texts.push(bridge.mihon_page_text(&s.id, &page).await?);
+    }
+    Ok(yorin_server_host::mihon::join_page_texts(&texts))
 }
 
 #[cfg(test)]

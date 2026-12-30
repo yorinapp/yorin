@@ -14,9 +14,21 @@ public struct InstalledNovelPlugin: Sendable, Hashable, Codable, Identifiable {
     /// SHA-256 of `plugin.js` as installed; re-checked at launch.
     public var sha256: String
     public var installedAt: Int64
+    /// Set for a novel source of the shared extension host (Shosetsu, IReader, Tsundoku): the host's source id. Such a
+    /// record is built in memory, never written to the store.
+    public var hostedSourceID: Int64?
 
     public var id: Int64 {
-        NovelIDs.lnreaderSourceID(pluginID: pluginID)
+        hostedSourceID ?? NovelIDs.lnreaderSourceID(pluginID: pluginID)
+    }
+
+    /// The record of a host source, listed beside the installed plugins.
+    public static func hosted(_ info: HostedNovelBackend, version: String, format: String) -> InstalledNovelPlugin {
+        InstalledNovelPlugin(
+            pluginID: "\(format):\(info.info.id)", name: info.info.name, site: info.info.baseUrl ?? "",
+            lang: info.info.lang, version: version, repository: "", iconURL: nil, sha256: "", installedAt: 0,
+            hostedSourceID: info.sourceID
+        )
     }
 }
 

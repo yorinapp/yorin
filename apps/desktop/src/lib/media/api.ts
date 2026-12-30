@@ -1,6 +1,9 @@
+import type { ShimPreview } from '$lib/ipc/bindings';
 import type {
   ContinueItem,
   Episode,
+  HayaseEntry,
+  HayaseManifest,
   MediaCard,
   MediaCategory,
   MediaDetails,
@@ -40,11 +43,26 @@ export interface MediaApi {
   // Media source repos and extensions
   repos(): Promise<MediaRepo[]>;
   addRepo(url: string): Promise<MediaRepo>;
+  /** What a repo offers, without adding it. */
+  previewRepo(url: string): Promise<MediaRepo & { extensions: MediaExtension[] }>;
   removeRepo(url: string): Promise<void>;
   /** Available (every repo) merged with installed. `refresh` re-downloads the indexes (cache-busted). */
   extensions(refresh: boolean): Promise<MediaExtension[]>;
   installExtension(repoUrl: string, id: string): Promise<MediaExtension>;
   uninstallExtension(sourceId: string): Promise<void>;
+  /** Adds one Sora module from its JSON address: downloads its script and installs both. */
+  addSora(url: string): Promise<MediaExtension>;
+  /** What a Hayase manifest offers, before adding it. */
+  hayasePreview(url: string): Promise<HayaseManifest>;
+  /** Adds a Hayase manifest and installs every extension Yorin can run. */
+  hayaseAdd(url: string): Promise<HayaseManifest>;
+  /** What the added Seanime marketplaces offer. */
+  marketplaces(): Promise<ShimPreview[]>;
+  /** Adds a marketplace without installing from it. */
+  keepMarketplace(url: string): Promise<void>;
+  installMarketplace(url: string, sourceId: string): Promise<void>;
+  hayaseInstalled(): Promise<HayaseEntry[]>;
+  hayaseRemove(sourceId: string): Promise<void>;
   sourceSettings(sourceId: string): Promise<MediaSourceSettings>;
   setSourceSetting(sourceId: string, key: string, value: unknown): Promise<void>;
 
@@ -76,6 +94,11 @@ export interface MediaApi {
   pluginRepos(): Promise<PluginRepo[]>;
   /** The text a web address answers, to tell what a pasted link is (same client and size cap as the previews). */
   linkText(link: string): Promise<string>;
+  /**
+   * Mihon's protobuf store index (`index.pb`) at a web address: its name and, when the list is inline, its size; null
+   * when the address answers anything else. Read in the core, as the file is binary.
+   */
+  mihonStorePeek(link: string): Promise<{ name: string; count: number | null } | null>;
   /** The repository behind a link (a manifest.json or its folder), before adding it. */
   previewPluginRepo(link: string): Promise<PluginRepoPreview>;
   /** Adds (or updates) the repository and downloads its providers; a bundle adds every repository it lists. */

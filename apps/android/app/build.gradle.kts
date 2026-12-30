@@ -72,6 +72,24 @@ if (shioriSocial && friendsMissing) {
 val torrentAbis = (providers.gradleProperty("yorin.torrentAbis").orNull ?: "arm64-v8a,armeabi-v7a")
     .split(',').map(String::trim).filter(String::isNotEmpty)
 
+// Discord Rich Presence on phones links the proprietary Discord Social SDK, which is never committed (the repo is
+// public; docs/discord-presence.md). Its AAR is found in `-Pyorin.discordSdk=<dir>`, else `YORIN_DISCORD_SDK`, else the
+// local cache below; `-Pyorin.discordSdk=none` leaves it out. Without it the feature compiles out: a no-op client and
+// no Settings page (source set src/discordOff instead of src/discordOn).
+val discordSdkAar: File? = run {
+    val configured = (providers.gradleProperty("yorin.discordSdk").orNull ?: System.getenv("YORIN_DISCORD_SDK"))
+        ?.trim()?.takeIf { it.isNotEmpty() }
+    if (configured.equals("none", ignoreCase = true)) return@run null
+    val dir = configured
+        ?: "${System.getProperty("user.home")}/Library/Caches/yorin-discord-sdk/1.11.25595/discord_social_sdk"
+    File(dir, "lib/release/discord_partner_sdk.aar").takeIf { it.isFile }
+        ?: if (configured != null) {
+            throw GradleException("Discord Social SDK: no lib/release/discord_partner_sdk.aar in $configured")
+        } else {
+            null
+        }
+}
+
 abstract class BuildTorrentCoreTask : DefaultTask() {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
@@ -124,6 +142,25 @@ val buildTorrentCore = tasks.register<BuildTorrentCoreTask>("buildTorrentCore") 
     script.set(crate.file("build-android.sh"))
     abis.set(torrentAbis)
     outputDir.set(layout.buildDirectory.dir("torrent-jni"))
+}
+
+val buildAidokuCore = tasks.register<BuildTorrentCoreTask>("buildAidokuCore") {
+    val crate = layout.settingsDirectory.dir("aidoku-core")
+    val engine = layout.settingsDirectory.dir("../desktop/crates")
+    sources.from(
+        crate.file("Cargo.toml"),
+        crate.file("Cargo.lock"),
+        crate.dir("src"),
+        engine.dir("yorin-aidoku/src"),
+        engine.file("yorin-aidoku/Cargo.toml"),
+        engine.dir("yorin-html/src"),
+        engine.file("yorin-html/Cargo.toml"),
+        engine.dir("yorin-net/src"),
+        engine.file("yorin-net/Cargo.toml"),
+    )
+    script.set(crate.file("build-android.sh"))
+    abis.set(torrentAbis)
+    outputDir.set(layout.buildDirectory.dir("aidoku-jni"))
 }
 
 /** Copies the shared LNReader host scripts into the app's assets, byte for byte (shared/novel-runtime/README.md). */
@@ -228,6 +265,13 @@ tasks.withType<Test>().configureEach {
         .canonicalPath
     systemProperty("yorin.yorinServer.fixtures", yorinServerFixtures)
     inputs.dir(yorinServerFixtures).withPropertyName("yorinServerFixtures")
+    // contracts/fixtures/sources and contracts/source-shims, the Sora, Hayase and Tsundoku cases and the shims' pins
+    val sourcesFixtures = layout.settingsDirectory.dir("../../contracts/fixtures/sources").asFile.canonicalPath
+    systemProperty("yorin.sourcesFixtures", sourcesFixtures)
+    inputs.dir(sourcesFixtures).withPropertyName("sourcesFixtures")
+    val sourceShims = layout.settingsDirectory.dir("../../contracts/source-shims").asFile.canonicalPath
+    systemProperty("yorin.sourceShims", sourceShims)
+    inputs.dir(sourceShims).withPropertyName("sourceShims")
 }
 
 android {
@@ -240,10 +284,19 @@ android {
             else -> "app.yorin"
         }
 
-        versionCode = if (yorinNightly) nightlyVersionCode else 96
-        versionName = if (yorinNightly) nightlyVersionName else "0.23.3"
+        versionCode = if (yorinNightly) nightlyVersionCode else 97
+        versionName = if (yorinNightly) nightlyVersionName else "0.23.4"
 
         buildConfigField("boolean", "YORIN_NIGHTLY", "$yorinNightly")
+        buildConfigField("boolean", "DISCORD_SDK", "${discordSdkAar != null}")
+        if (discordSdkAar != null) {
+            externalNativeBuild {
+                cmake {
+                    arguments("-DDISCORD_SDK_AAR=${discordSdkAar.absolutePath}", "-DANDROID_STL=c++_static")
+                    abiFilters("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+                }
+            }
+        }
         // The link scheme of sign-in redirects and QR sign-in links; the nightly has its own so no chooser shows
         manifestPlaceholders["yorinScheme"] = if (yorinNightly) "yorinnightly" else "yorin"
 
@@ -363,11 +416,29 @@ android {
         }
     }
 
+    if (discordSdkAar != null) {
+        externalNativeBuild {
+            cmake {
+                path = file("src/discordOn/cpp/CMakeLists.txt")
+                version = "3.22.1"
+            }
+        }
+    }
+
     sourceSets {
+        // Kotlin sources of the Discord SDK client, or of its no-op stand-in
+        val discordSources = if (discordSdkAar != null) "src/discordOn/java" else "src/discordOff/java"
+        getByName("main").java.directories.add(discordSources)
+        getByName("main").kotlin.directories.add(discordSources)
         // Yorin Nightly's launcher icons and TV banner replace the regular ones (docs/nightly.md)
         if (yorinNightly) getByName("release").res.directories.add("src/yorinNightly/res")
         getByName("nightly").res.directories.add("src/debug/res")
         getByName("benchmark").res.directories.add("src/debug/res")
+        // The example Kotatsu parser and IReader source of contracts/fixtures/sources compile into the unit tests, so
+        // the app's wiring runs the same fixtures as :source-hosts
+        val hostFixtures = layout.settingsDirectory.dir("../../contracts/fixtures/sources").asFile
+        getByName("test").kotlin.directories.add(hostFixtures.resolve("kotatsu/parser").path)
+        getByName("test").kotlin.directories.add(hostFixtures.resolve("ireader/source").path)
     }
 
     splits {
@@ -463,6 +534,7 @@ dependencies {
     implementation(projects.coreMetadata)
     implementation(projects.sourceApi)
     implementation(projects.sourceLocal)
+    implementation(projects.sourceHosts)
     implementation(projects.data)
     implementation(projects.dataMedia)
     implementation(projects.dataNovel)
@@ -538,6 +610,12 @@ dependencies {
     implementation(files("libs/quickjs-kt-android-1.0.18-qjskt.aar"))
     testImplementation("io.github.dokar3:quickjs-kt-jvm:1.0.18")
     implementation(libs.androidx.webkit)
+
+    // Discord presence: the Social SDK's AAR (never committed) and the browser library its sign-in needs
+    if (discordSdkAar != null) {
+        implementation(files(discordSdkAar))
+        implementation("androidx.browser:browser:1.8.0")
+    }
 
     // Disk
     implementation(libs.unifile)
@@ -728,6 +806,7 @@ androidComponents {
 
     onVariants { variant ->
         variant.sources.jniLibs?.addGeneratedSourceDirectory(buildTorrentCore) { it.outputDir }
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(buildAidokuCore) { it.outputDir }
         variant.sources.assets?.addGeneratedSourceDirectory(copyNovelRuntime) { it.outputDir }
         variant.sources.assets?.addGeneratedSourceDirectory(copyNovelReader) { it.outputDir }
         variant.sources.assets?.addGeneratedSourceDirectory(copyContributors) { it.outputDir }

@@ -18,11 +18,12 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.IosColors
 
-/** An installed source Yorin can take off the device or out of the app: APK, JS, Aniyomi, media source or novel plugin. */
+/** An installed source Yorin can take off the device or out of the app: APK, JS, Aidoku, Aniyomi, media source or novel plugin. */
 val ManagedItem.canUninstall: Boolean
     get() = section == ManageSection.INSTALLED && when (ref) {
         is ManagedRef.MangaExtension,
         is ManagedRef.JsExtension,
+        is ManagedRef.AidokuExtension,
         is ManagedRef.AniyomiExtension,
         is ManagedRef.MediaSource,
         is ManagedRef.NovelPlugin,
@@ -33,7 +34,8 @@ val ManagedItem.canUninstall: Boolean
 /** An installed extension (APK, Aniyomi, JS), which the source sheet words as "Uninstall extension". */
 val ManagedItem.isExtension: Boolean
     get() = canUninstall && (
-        ref is ManagedRef.MangaExtension || ref is ManagedRef.JsExtension || ref is ManagedRef.AniyomiExtension
+        ref is ManagedRef.MangaExtension || ref is ManagedRef.JsExtension || ref is ManagedRef.AidokuExtension ||
+            ref is ManagedRef.AniyomiExtension
         )
 
 /** The installed row that provides [sourceId], if it can be uninstalled. */

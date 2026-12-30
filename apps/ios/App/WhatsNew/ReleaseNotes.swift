@@ -39,6 +39,7 @@ struct ReleaseNotes: Identifiable, Equatable {
     /// Newest first.
     static var all: [ReleaseNotes] {
         [
+            sources0234_2026,
             fixes0233_2026,
             ipad0232_2026,
             fixes0231_2026,
@@ -1334,6 +1335,53 @@ extension ReleaseNotes {
 }
 
 extension ReleaseNotes {
+    /// 0.23.4: more repository links and formats, one row per source, Suggestions.
+    private static var sources0234_2026: ReleaseNotes {
+        ReleaseNotes(
+            id: "2026-12-sources-0234",
+            version: "0.23.4",
+            title: "Sources",
+            date: DateComponents(year: 2026, month: 12),
+            highlights: [
+                Highlight(
+                    systemImage: "plus.circle.fill",
+                    color: .blue,
+                    title: "Add almost any repository link",
+                    detail: "Folder links, project pages and app install links now work, with one Add repository "
+                        + "screen and a list to pick from."
+                ),
+                Highlight(
+                    systemImage: "puzzlepiece.extension.fill",
+                    color: .purple,
+                    title: "More formats",
+                    detail: "Paperback, Mana, Suwatte, Seanime, IReader, Sora and Hayase. Kotatsu, Shosetsu and "
+                        + "Tsundoku work through a Yorin Server 0.1.13 or newer."
+                ),
+                Highlight(
+                    systemImage: "list.bullet",
+                    color: .orange,
+                    title: "One row per source",
+                    detail: "Pick its language from a button on the row. Source languages apply everywhere and can "
+                        + "be reordered."
+                ),
+                Highlight(
+                    systemImage: "sparkles",
+                    color: .teal,
+                    title: "Suggestions",
+                    detail: "Series pages show titles from the same source and recommendations from AniList, "
+                        + "MangaUpdates and MyAnimeList."
+                ),
+                Highlight(
+                    systemImage: "checkmark.shield.fill",
+                    color: .green,
+                    title: "Fixes",
+                    detail: "WebView and the Cloudflare check open the right page, Mana sources load again, and "
+                        + "opening a search result no longer reloads the search."
+                ),
+            ]
+        )
+    }
+
     /// 0.23.2: the iPad redesign, the reader's page width, a simpler Play.
     private static var ipad0232_2026: ReleaseNotes {
         ReleaseNotes(

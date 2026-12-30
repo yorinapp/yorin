@@ -28,6 +28,7 @@ import type {
   UpdatePreviewEntry,
 } from './types';
 import type { DiscoverCard } from '$lib/tracking/types';
+import type { RecommendedRow, SourceRow } from '$lib/suggestions/types';
 
 /**
  * The browser implementation of `MangaApi`: an invented, original catalogue held in memory so every action
@@ -501,6 +502,10 @@ type Rec = {
 };
 
 const recs = new Map<number, Rec>();
+/** `?sugg=loading|empty|error|partial` shows one state of the Suggestions rows in the browser (screenshots). */
+function suggestionsState(): string {
+  return typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('sugg') ?? '');
+}
 /** Titles the user edited: what the source says, for "Reset to source info". */
 const sourceEdits = new Map<number, { source: MangaDetails; cover: string | null }>();
 const byKey = new Map<string, number>();
@@ -905,6 +910,22 @@ export const mockApi: MangaApi = {
   async repos() {
     await latency();
     return repos.map((r) => ({ ...r }));
+  },
+  async previewRepo(url) {
+    await latency(400, 500);
+    const known = repoCatalog[url];
+    if (!known)
+      return fail({ kind: 'Network', message: 'Could not load an extension index from that address.' });
+    const extensions = known.exts.map((def) => ({
+      ...def,
+      sources: def.sources.map((s) => ({ ...s })),
+      repoUrl: url,
+      installed: installed.has(def.pkg),
+      installedVersion: installed.get(def.pkg)?.versionCode ?? null,
+      hasUpdate: false,
+      broken: null,
+    }));
+    return { url, name: known.name, extensions };
   },
   async addRepo(url) {
     await latency(400, 500);
@@ -1605,6 +1626,57 @@ export const mockApi: MangaApi = {
       });
     }
     return rec ? out : [];
+  },
+  async suggestionsSource(mangaId) {
+    const state = suggestionsState();
+    await latency(state === 'loading' ? 600000 : 350, 300);
+    const rec = recs.get(mangaId);
+    if (state === 'error') return fail({ kind: 'Network', message: 'The source did not answer' });
+    const pool = [...recs.values()].filter((r) => r.d.id !== mangaId).slice(32, 72);
+    const r = rng(hash(rec?.d.title ?? 'x'));
+    const items: SourceRow['items'] = [];
+    for (let i = 0; i < 12 && pool.length && state !== 'empty'; i++) {
+      const pick = pool.splice(Math.floor(r() * pool.length), 1)[0]!;
+      items.push({
+        id: pick.d.id,
+        title: pick.d.title,
+        cover: pick.d.thumbnailUrl,
+        inLibrary: pick.d.inLibrary,
+      });
+    }
+    return { supported: true, sourceName: rec?.d.sourceName ?? 'Example Source', items };
+  },
+  async suggestionsRecommended(_kind, mangaId, title) {
+    const state = suggestionsState();
+    await latency(state === 'loading' ? 600000 : 500, 400);
+    if (state === 'error') return fail({ kind: 'Network', message: 'No provider answered' });
+    const pool = [...recs.values()].filter((r) => r.d.id !== mangaId).slice(30, 70);
+    const r = rng(hash(title) + 7);
+    const marks: RecommendedRow['items'][number]['providers'][] = [
+      ['anilist', 'mangaupdates', 'myanimelist'],
+      ['anilist', 'myanimelist'],
+      ['mangaupdates'],
+      ['anilist'],
+      ['myanimelist'],
+    ];
+    const names = { anilist: 'AniList', mangaupdates: 'MangaUpdates', myanimelist: 'MyAnimeList' } as const;
+    const items: RecommendedRow['items'] = [];
+    for (let i = 0; i < 14 && pool.length && state !== 'empty'; i++) {
+      const pick = pool.splice(Math.floor(r() * pool.length), 1)[0]!;
+      const providers = marks[Math.min(i, marks.length - 1)]!;
+      items.push({
+        title: pick.d.title,
+        cover: pick.d.thumbnailUrl,
+        providers,
+        links: providers.map((p) => ({
+          provider: p,
+          name: names[p],
+          url: `https://example.org/${p}/${1000 + i}`,
+        })),
+        inLibrary: pick.d.inLibrary,
+      });
+    }
+    return { items, failed: state === 'partial' ? ['MyAnimeList'] : [] };
   },
   async libraryUpdateStatus() {
     await wait(10);

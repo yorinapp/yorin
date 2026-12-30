@@ -172,18 +172,56 @@ light and web novels, Hardcover 7702 for books.
 - `MediaSourceRepo.kind` is the string `shiori` (our signed `kind:"media"` index) or `zangetsu`.
 - A `Setting` value field is always written, even when false, 0 or empty: its field number is the
   type. An empty string list can't be told apart from no value and reads as an empty list.
-- `MangaSourceRepo.kind` is the repo's setup format (`contracts/fixtures/sync/README.md`, "Formats"): `yorin-js`
-  (a Yorin JS `index.json`) or `aidoku` (an Aidoku source list). `url` is the address as the app stores it, `name`
-  may be empty, and all three are always written. iOS writes its JavaScript repositories and Aidoku source lists,
-  desktop its manga repos (`desktop_repo`, kind from the index or the installed extensions), Android its Yorin JS
-  repos. APK repos never go here: Android keeps writing Mihon's in top-level 106 (Mihon and Aniyomi restore them
-  from there) and Aniyomi's in `mediaSourceRepos` (kind `aniyomi`), so no APK reader is ever given a repo it can't
-  install. Field 7 is new to stock Mihon and Aniyomi and to older Yorin builds, which skip it.
+- `MangaSourceRepo.kind` is the repo's format. `url` is the address as the app stores it, `name` may be empty, and
+  all three are always written. Kinds (format ids of `contracts/fixtures/sources/format-links.json`):
+
+  | Kind | `url` | Runs on |
+  | --- | --- | --- |
+  | `yorin-js` | a Yorin JS `index.json` | all apps |
+  | `aidoku` | an Aidoku source list | iOS, desktop, Android, Flutter (where Aidoku runs) |
+  | `paperback` | a Paperback repository (the folder of its `versioning.json`) | all apps (sources step 3) |
+  | `mana` | a Mana `sources.json` | all apps |
+  | `suwatte` | a Suwatte `runners.json` | all apps |
+  | `seanime` | a Seanime extension manifest (manga, online-streaming or torrent provider) | all apps |
+  | `ireader` | an IReader repository, its Mihon-style `index.min.json` | all apps: JS entries through the IReader shim (step 3); APK and JAR entries through the JVM host (step 4, native Android and the Flutter app on Android) |
+  | `kotatsu` | a Kotatsu parsers file (`.jar` or `.apk`) the user added; a file address, not a repository | native Android (step 4) |
+  | `shosetsu` | a Shosetsu repository `index.json` | native Android, the Flutter app on Android (step 4) |
+
+  - **IReader is one kind.** One IReader index lists JS bundles and APK/JAR extensions side by side (an entry may have
+    `js`, `apk` and `jar`), so a repository is one row whatever the device runs from it: never two kinds for one
+    address (`ireader-js`, `ireader-jvm` don't exist). A device with JS and JVM sides (Android) writes the address
+    once and restores it into both.
+  - **Every repo of these formats goes here**, whichever store the app keeps it in: Seanime manifests the app keeps
+    with its media repos, IReader indexes it keeps with its novel repos (iOS and desktop `novel_source_repo.kind =
+    'ireader'`, Flutter the same), Shosetsu and IReader repositories in the Flutter app's
+    `manga.hostedSources.repositories` (which therefore never travels as a setting). They are not written to field 4
+    (`mediaSourceRepos`) or field 6 (`novelRepos`, LNReader plugin repos only), and a restore puts each kind back in
+    the store that app keeps it in.
+  - A writer lists one address once: a repo kept in two stores (Android's IReader shim list and its JVM repository
+    list) is written once, by the setup URL normalisation.
+  - **Older layouts** (backups from the sources step 3 builds, before 2026-12-29) are still read
+    (`contracts/fixtures/backup/repo_layout_cases.json`): a field 4 row of kind `paperback`, `mana`, `suwatte` or
+    `seanime` (the Flutter app wrote its shim repos there) is read as a field 7 row of that kind, after the field 7 rows,
+    and not restored as a media repo; a field 6 repo is restored as a novel repo as before, and when its fetched index
+    is an IReader index (the `ireader` body rule of `sources/format-links.json`) the app keeps it as kind `ireader`, so
+    its next backup writes it in field 7. Seanime manifests are field 7 on every app (iOS keeps them with its shim
+    repositories, Android and desktop with their shim and manga repos, the Flutter app with its media repos).
+  - APK repos never go here: Android keeps writing Mihon's in top-level 106 (Mihon and Aniyomi restore them from
+    there) and Aniyomi's in `mediaSourceRepos` (kind `aniyomi`), so no APK reader is ever given a repo it can't
+    install. Field 7 is new to stock Mihon and Aniyomi and to older Yorin builds, which skip it.
 - Restoring `mangaRepos` merges into the device's repo lists: a repo whose URL, normalised as the setup keys
-  (`setup-keys.json`), matches one the device has under any manga kind is skipped, so the same address written two
-  ways is one repo; the rest are added with the backup's URL (trimmed) under their kind; nothing is removed. A kind
-  the app can't run (Android: `aidoku`; any kind it doesn't know) is skipped and not kept, like unknown settings
-  keys. `contracts/fixtures/backup/manga_repos_cases.json` holds the cases every app runs.
+  (`setup-keys.json`), matches one the device has under any kind (kept ones included) is skipped, so the same address
+  written two ways is one repo; the rest are added with the backup's URL (trimmed) under their kind; nothing is
+  removed.
+- **A kind the app doesn't run is kept** (since 2026-12-29; before, it was dropped): stored as it came (url, name,
+  kind), never shown, fetched or run, and written back unchanged in the app's later backups, so a backup made on
+  Android, restored on an iPhone and backed up there still carries its Kotatsu files and Shosetsu repositories. This
+  holds for kinds the app knows but can't run (`kotatsu` and `shosetsu` on iOS, desktop and the Flutter app on the
+  iPhone; `kotatsu` in the Flutter app, which doesn't keep parser addresses yet) and for kinds it doesn't know at
+  all. Desktop runs `kotatsu` and `shosetsu` on its Yorin server's JVM host since step 4: the rows stay in its kept
+  list (so they are written back as they came) and the server's repository store reads them.
+  all. A build that learns to run a kept kind may move its rows into the real list. `contracts/fixtures/backup/
+  manga_repos_cases.json` holds the cases every app runs (`added` and `kept`).
 - Settings are app preferences. The app passes them in when it makes a backup and applies the ones it
   knows after a restore (`RestoreResult.settings`); they aren't stored in the database. Phones write media
   (watching) keys; desktop writes its own settings as `desktop.<key>` strings, each a JSON value
@@ -284,7 +322,7 @@ annotations skip field 19.
   comes from its url and user, the same server and user match the restored entries.
 - Downloaded chapter HTML.
 - Novel repos in `ShioriExtras` field 4 (`MediaSourceRepo`): older builds would install them as media repos. They go
-  in field 6.
+  in field 6, except IReader indexes, which go in field 7 as kind `ireader` (see `ShioriExtras`).
 
 Settings travel as `novels.*` keys in `ShioriExtras` field 5; readers skip keys they don't know. They are the global
 reader look, with the names and ranges of the shared reader's `settings` message (`shared/novel-reader/README.md`,
@@ -520,7 +558,7 @@ with `WRITE_MEDIA_FIXTURES=1 swift test --package-path Packages/MangaKit --filte
 `manga_repos_small.tachibk` (made by `MangaRepoBackupTests`, same flag): one manga and `ShioriExtras` with
 `mangaRepos` only (a `yorin-js` repo, an Aidoku list and a kind no app knows). `manga_repos_expected.json` pins its
 protobuf and `mangaOnlySha256` and lists the repos; `manga_repos_cases.json` (written by hand) holds the restore
-merge cases. Every app decodes the fixture, writes the same field 7 bytes back and runs the cases.
+merge cases (what is added to the run lists, what is kept unrun), with the step 3 and step 4 kinds. Every app decodes the fixture, writes the same field 7 bytes back and runs the cases.
 
 `cloudstream_small.tachibk` (made by Android's `CloudStreamBackupTest`; delete it to regenerate): the manga records
 of `manga_repos_small` followed by 7705 (two repositories, one with two extensions, one with none).

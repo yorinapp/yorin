@@ -63,6 +63,8 @@ final class AppModel {
     let suwayomi = SuwayomiHub()
     /// Yorin Server connections: they feed `suwayomi` (Mihon) and the Stremio add-ons (CloudStream).
     let yorinServer = YorinServerHub()
+    /// Kotatsu, Shosetsu and IReader extensions installed on a connected Yorin server.
+    let hostedServer = HostedServerHub()
     /// Mihon extensions on this iPhone (beta): their sources join `sources` (docs/ios-on-device-extensions.md).
     let localExtensions = LocalExtensionsHub()
     /// Every installed source (JavaScript extensions and Aidoku sources), refreshed after installs
@@ -105,6 +107,13 @@ final class AppModel {
         yorinServer.statusOnThisIPhone = { [weak self] in await self?.localExtensions.engineStatus() }
         yorinServer.restartOnThisIPhone = { [weak self] in await self?.localExtensions.restartCloudStream() }
         yorinServer.engineOnThisIPhone = { [weak self] in self?.localExtensions.noAnswerEngine ?? .off }
+        hostedServer.attach(servers: yorinServer)
+        hostedServer.onChange = { [weak self] in
+            await self?.refreshSources()
+            await self?.novels.refresh()
+        }
+        yorinServer.onMihonChecked = { [weak self] in await self?.hostedServer.refresh() }
+        yorinServer.onDisconnected = { [weak self] id in await self?.hostedServer.forget(id) }
         yorinServer.attach(suwayomi: suwayomi) { [media] in media.stremio }
         media.stremio.engineState = { [weak self] in
             guard let self, !yorinServer.needsRelaunch else { return .off }
@@ -116,6 +125,12 @@ final class AppModel {
             // Aniyomi extensions on this iPhone are add-ons (LocalAniyomiBridge).
             await self?.media.stremio.reload()
             await self?.media.refresh()
+            // Shosetsu, IReader and Tsundoku sources of the host are Novels sources.
+            await self?.novels.refresh()
+        }
+        novels.localSources = { [weak self] in
+            guard let self else { return [] }
+            return localExtensions.novelHostSources() + hostedServer.novelHostSources()
         }
         media.localSources = { [weak self] in self?.localExtensions.animeSources() ?? [] }
         localExtensions.resumeRuntimeUpdate()
@@ -138,15 +153,18 @@ final class AppModel {
     static func live() -> AppModel {
         do {
             let database = try AppDatabase.onDisk()
-            // No automatic challenge solver: a Cloudflare check surfaces as the source's error, and
-            // the user passes it in the in-app browser, whose cookies and User-Agent the sources
-            // then reuse (`browserUserAgents`). Where those still get challenged, the host's
-            // requests are sent from a hidden page of that browser (`browserTransport`).
+            // A Cloudflare check goes through the per-host gate (`SourceResilienceCoordinator`): a hidden WebView for
+            // ten seconds, then the visible sheet only if the page still shows a check. The browser's cookies and
+            // User-Agent are then reused by the sources (`browserUserAgents`). Where those still get challenged, the
+            // host's requests are sent from a hidden page of that browser (`browserTransport`). A dismissed check
+            // leaves the host alone for five minutes and the source shows its error with Open in WebView.
+            Task { await SourceResilienceCoordinator.shared.setResolver(WebViewChallengeResolver()) }
             let environment = SourceEnvironment(
                 webViewRunner: ExtensionWebViewRunner(),
                 browserUserAgents: .shared,
                 browserTransport: WebViewBrowserTransport.shared,
-                browserRouting: .shared
+                browserRouting: .shared,
+                resilience: .shared
             )
             let extensions = try ExtensionManager(
                 directory: ExtensionManager.defaultDirectory(),
@@ -230,7 +248,7 @@ final class AppModel {
         let javaScript: [any InstalledSource] = await extensions.sources()
         let aidokuSources: [any InstalledSource] = await aidoku.sources()
         let suwayomiSources = suwayomi.sources()
-        let localSources = localExtensions.sources()
+        let localSources = localExtensions.sources() + hostedServer.sources()
         sources = javaScript + aidokuSources + suwayomiSources + localSources
         LocalCoverRouting.shared.set(localSources.compactMap { $0 as? LocalExtensionSource })
         var origins: [Int64: String] = [:]
@@ -249,6 +267,11 @@ final class AppModel {
             let label = URL(string: record.repository).map(Self.repositoryLabel) ?? "On this iPhone"
             for source in record.info.sources {
                 origins[Int64(source.id) ?? 0] = "\(label) · on this iPhone"
+            }
+        }
+        for item in hostedServer.installed {
+            for source in item.ext.sources {
+                origins[Int64(source.id) ?? 0] = "Installed on \(hostedServer.serverName(item.serverID))"
             }
         }
         sourceOrigins = origins
@@ -290,7 +313,7 @@ final class AppModel {
     /// The source's site with a trailing slash: the `Referer` covers are requested with, and
     /// the page "Open in browser" opens.
     func referer(sourceID: Int64) -> String? {
-        source(id: sourceID).map { "\($0.baseURL)/" }
+        source(id: sourceID).flatMap { $0.baseURL.isEmpty ? nil : "\($0.baseURL)/" }
     }
 
     /// A source's name even when its extension is not installed, as J2K's StubSource.

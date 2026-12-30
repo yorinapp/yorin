@@ -147,7 +147,7 @@ class MediaSourceSettingsScreen(private val sourceId: Long) : Screen() {
 private fun JsonElement?.text(): String = (this as? JsonPrimitive)?.contentOrNull.orEmpty()
 
 @Composable
-private fun SettingRow(def: MediaSettingDef, value: JsonElement, onToggle: (Boolean) -> Unit, onEdit: () -> Unit) {
+internal fun SettingRow(def: MediaSettingDef, value: JsonElement, onToggle: (Boolean) -> Unit, onEdit: () -> Unit) {
     when (def.type) {
         "bool" -> GroupedSwitchRow(
             title = def.label,
@@ -170,7 +170,7 @@ private fun SettingRow(def: MediaSettingDef, value: JsonElement, onToggle: (Bool
 }
 
 @Composable
-private fun SettingDialog(
+internal fun SettingDialog(
     def: MediaSettingDef,
     current: JsonElement,
     onDismissRequest: () -> Unit,

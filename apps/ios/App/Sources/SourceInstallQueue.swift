@@ -137,6 +137,12 @@ final class SourceInstallQueue {
             try await app.media.manager.install(entry)
         case let .novel(entry):
             _ = try await app.novels.manager.install(entry)
+        case let .shim(entry):
+            if entry.isAnimeProvider {
+                try await app.media.installSeanime(entry)
+            } else {
+                try await app.extensions.installShimSource(entry)
+            }
         case .provider:
             break
         }

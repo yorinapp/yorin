@@ -1,5 +1,6 @@
 import ExtensionRuntime
 import MangaCore
+import SourceRuntime
 import SwiftUI
 
 /// J2K's browse-source screen: a source's popular, latest or search results in a grid or
@@ -66,8 +67,16 @@ struct BrowseSourceView: View {
         }
         .themedBackground()
         .navigationTitle(model.listingName ?? source?.displayName ?? "Source")
+        .sourceLanguageTitle(sourceID, kind: .manga)
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, prompt: "Search \(source?.name ?? "")")
+        .searchable(
+            text: $query,
+            // With nothing listed (a search-only source), the field shows without a pull.
+            placement: .navigationBarDrawer(
+                displayMode: model.error != nil && model.items.isEmpty ? .always : .automatic
+            ),
+            prompt: "Search \(source?.name ?? "")"
+        )
         .searchHistorySuggestions(text: query, preferences: preferences)
         .onSubmit(of: .search) {
             preferences.recordSearch(query)
@@ -161,7 +170,7 @@ struct BrowseSourceView: View {
                 HStack {
                     Button("Retry") { Task { await model.reload(app: app) } }
                         .buttonStyle(.bordered)
-                    if let url = model.challengeURL ?? referer.flatMap(URL.init(string:)) {
+                    if !model.blocked, let url = model.challengeURL ?? referer.flatMap(URL.init(string:)) {
                         Button("Open in WebView") { webPage = WebPage(url: url) }
                             .buttonStyle(.bordered)
                     }
@@ -178,8 +187,31 @@ struct BrowseSourceView: View {
             }
             .padding(.top, 60)
         } else if model.items.isEmpty, !model.hasNextPage {
-            ContentUnavailableView("No results found", systemImage: "magnifyingglass").padding(.top, 60)
+            emptyList
         }
+    }
+
+    /// An empty first page of a source with a site may be a block that looks like an answer: Retry and Open in WebView
+    /// (the contract's `emptyFirstPage`); without a site just Retry.
+    @ViewBuilder
+    private var emptyList: some View {
+        let site = referer.flatMap(URL.init(string:))
+        let state = SourceResilience.listState(page: 1, itemCount: 0, hasSite: site != nil)
+        ContentUnavailableView {
+            Label("No results found", systemImage: "magnifyingglass")
+        } description: {
+            if state == .emptyFirstPage {
+                Text("Check the site in WebView. If it works there, report the source.")
+            }
+        } actions: {
+            if state.actions.contains(.retry) {
+                Button("Retry") { Task { await model.reload(app: app) } }.buttonStyle(.bordered)
+            }
+            if state.actions.contains(.openInWebView), let site {
+                Button("Open in WebView") { webPage = WebPage(url: site) }.buttonStyle(.bordered)
+            }
+        }
+        .padding(.top, 60)
     }
 
     @ToolbarContentBuilder

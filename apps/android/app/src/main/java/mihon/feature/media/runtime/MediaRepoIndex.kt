@@ -18,6 +18,12 @@ enum class MediaRepoFormat(val kind: String) {
 
     /** An Aniyomi extension repository: apks signed with the key its index names, installed through the system. */
     ANIYOMI("aniyomi"),
+
+    /** A Sora module added by the address of its JSON; it has no repository index and no pin (trusted on first use). */
+    SORA("sora"),
+
+    /** A Seanime online-streaming provider added by the address of its manifest (trusted on first use). */
+    SEANIME("seanime"),
     ;
 
     companion object {
@@ -55,7 +61,8 @@ data class MediaRepoEntry(
     val sourceId: Long get() = id ?: mediaSourceId(repoUrl, key)
 
     /** Our format pins scripts and Aniyomi apks are signature-checked; Zangetsu sources are shown as unverified. */
-    val verified: Boolean get() = format != MediaRepoFormat.ZANGETSU
+    val verified: Boolean get() = format != MediaRepoFormat.ZANGETSU && format != MediaRepoFormat.SORA &&
+        format != MediaRepoFormat.SEANIME
 
     /** True when this entry is newer than [installed] (same source). */
     fun isNewerThan(installed: MediaRepoEntry): Boolean {

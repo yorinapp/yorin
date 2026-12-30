@@ -16,6 +16,11 @@ android {
                 "yorin.translation.fixtures",
                 rootDir.resolve("../../contracts/fixtures/translation").canonicalPath,
             )
+            // contracts/fixtures/sources/resilience, shared with every app
+            it.systemProperty(
+                "yorin.resilience.fixtures",
+                rootDir.resolve("../../contracts/fixtures/sources/resilience").canonicalPath,
+            )
         }
     }
 }

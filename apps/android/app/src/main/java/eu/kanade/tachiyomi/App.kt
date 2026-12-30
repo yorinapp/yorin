@@ -46,7 +46,9 @@ import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.NetworkPreferences
+import eu.kanade.tachiyomi.network.interceptor.ChallengeSheetHost
 import eu.kanade.tachiyomi.ui.base.delegate.SecureActivityDelegate
+import eu.kanade.tachiyomi.ui.webview.WebViewActivity
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.WebViewUtil
 import eu.kanade.tachiyomi.util.system.animatorDurationScale
@@ -71,6 +73,7 @@ import mihon.core.metro.GraphProvider
 import mihon.core.migration.Migration
 import mihon.core.migration.Migrator
 import mihon.feature.account.YorinAccount
+import mihon.feature.aidoku.AidokuManager
 import mihon.feature.cleanup.ReadChapterCleanupWorker
 import mihon.feature.foldersync.FolderSync
 import mihon.feature.friends.data.FriendsRepository
@@ -125,6 +128,8 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
     @Inject private lateinit var jsExtensionManager: Lazy<JsExtensionManager>
 
+    @Inject private lateinit var aidokuManager: Lazy<AidokuManager>
+
     @Inject private lateinit var suwayomiServers: Lazy<SuwayomiServers>
 
     @Inject private lateinit var widgetManager: WidgetManager
@@ -149,6 +154,11 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
     @SuppressLint("LaunchActivityFromNotification")
     override fun onCreate() {
         super<Application>.onCreate()
+
+        // The visible step of the site check gate opens the app's WebView screen
+        ChallengeSheetHost.launcher = { pending ->
+            startActivity(WebViewActivity.checkIntent(this, pending.url))
+        }
 
         // Must run before the graph is built, since injecting dependencies initializes WebView and the
         // suffix can't be set once a provider exists in the process. Secondary processes die otherwise.
@@ -301,7 +311,13 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
                 add(MangaCoverFetcher.MangaFactory(callFactoryLazy, coverCache, sourceManager))
                 add(ExtensionIconFetcher.ExtensionFactory(context))
                 add(
-                    ExtensionIconFetcher.SourceFactory(context, extensionManager, jsExtensionManager, suwayomiServers),
+                    ExtensionIconFetcher.SourceFactory(
+                        context,
+                        extensionManager,
+                        jsExtensionManager,
+                        aidokuManager,
+                        suwayomiServers,
+                    ),
                 )
                 // Keyer
                 add(MangaCoverKeyer(coverCache))

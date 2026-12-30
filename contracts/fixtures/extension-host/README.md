@@ -59,6 +59,12 @@ script, then run `python3 -I contracts/fixtures/extension-host/make-index-v2.py`
 have `index` and `extensions` like `repo-index.json`, with `file` (the bytes) in place of `body`. The rules: gunzip
 when the body starts `1f 8b`; then `[` or `{` is JSON, anything else protobuf; unknown fields are skipped.
 
+Besides the Kotlin readers, the apps decode `index.pb` themselves to recognise, name and count a repository that
+publishes only this file (GitHub pages and raw folders are probed for it; the extensions still run in the host). Each
+passes the `index` and `extensions` cases here (the gzipped JSON case is refused, as JSON is read elsewhere): MangaCore
+`MihonStoreIndex` (`MihonStoreIndexTests`), Flutter `lib/features/sources/mihon_store_index.dart`
+(`test/features/sources/mihon_store_index_test.dart`) and desktop `crates/yorin-server-host/src/mihon_index.rs`.
+
 ### The index_v2 schema
 
 From Mihon's `data/src/main/java/mihon/data/extension/model/NetworkExtensionStore.kt` (kotlinx-serialization

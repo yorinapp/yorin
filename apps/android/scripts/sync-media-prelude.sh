@@ -24,3 +24,12 @@ fi
 
 echo "Synced the media prelude ($actual) from $ext"
 echo "Update MediaPrelude.SHA256 if the prelude changed."
+
+# The source shims (contracts/source-shims) and their pins
+shims="$app/../../contracts/source-shims"
+for f in sora/sora-shim.js hayase/hayase-shim.js common/shim-base.js common/manga-base.js \
+  paperback/paperback-shim.js mana/mana-shim.js suwatte/suwatte-shim.js seanime/seanime-shim.js \
+  ireader/ireader-shim.js shims.sha256; do
+  cp "$shims/$f" "$assets/"
+done
+echo "Synced the source shims. Update MediaShims pins if they changed."

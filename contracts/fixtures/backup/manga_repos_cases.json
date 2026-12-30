@@ -1,91 +1,509 @@
 {
-  "about": "Restoring ShioriExtras.mangaRepos (field 7) into the manga repo lists a device already has. Each app runs every case with its own merge function, passing `runs` as the kinds it can run (iOS and desktop: yorin-js and aidoku; Android: yorin-js). `local` is what the device has, by kind; `added` is what the merge adds, in backup order, with the backup's url text as written, trimmed of surrounding whitespace; `result` is every list afterwards. Repos match by URL normalised as setup-keys.json (sync README, 'URL normalisation'), across all manga kinds: one address is one repo. Nothing is removed. See docs/media-backup-format.md, 'ShioriExtras'.",
+  "about": "Restoring ShioriExtras.mangaRepos (field 7) into the manga repo lists a device already has. Each app runs every case with its own merge function, passing `runs` as the kinds it can run (the cases name them; an app runs every case whatever its own kinds). `local` is what the device has, by kind, kept rows included; `added` is what the merge adds to the lists it runs, in backup order, with the backup's url text as written, trimmed of surrounding whitespace; `kept` is what it keeps without running (kinds not in `runs`), in backup order, trimmed, with its name; `result` is `local` followed by `added`. Repos match by URL normalised as setup-keys.json (sync README, 'URL normalisation'), across all kinds, kept ones included: one address is one repo, and the first row for an address wins. Empty urls are skipped. Nothing is removed. Kinds: docs/media-backup-format.md, 'ShioriExtras' (IReader is one kind, `ireader`, for JS and APK/JAR entries alike).",
   "cases": [
     {
-      "name": "adds the kinds it runs and skips the rest",
-      "runs": ["yorin-js", "aidoku"],
+      "name": "adds the kinds it runs and keeps the rest",
+      "runs": [
+        "yorin-js",
+        "aidoku"
+      ],
       "local": [],
       "backup": [
-        {"url": "https://example.org/yorin/index.json", "name": "Example JS", "kind": "yorin-js"},
-        {"url": "https://example.org/aidoku/index.min.json", "name": "Example Aidoku", "kind": "aidoku"},
-        {"url": "https://example.org/later/index.json", "name": "Later", "kind": "example-future"}
+        {
+          "url": "https://example.org/yorin/index.json",
+          "name": "Example JS",
+          "kind": "yorin-js"
+        },
+        {
+          "url": "https://example.org/aidoku/index.min.json",
+          "name": "Example Aidoku",
+          "kind": "aidoku"
+        },
+        {
+          "url": "https://example.org/later/index.json",
+          "name": "Later",
+          "kind": "example-future"
+        }
       ],
       "added": [
-        {"url": "https://example.org/yorin/index.json", "kind": "yorin-js"},
-        {"url": "https://example.org/aidoku/index.min.json", "kind": "aidoku"}
+        {
+          "url": "https://example.org/yorin/index.json",
+          "kind": "yorin-js"
+        },
+        {
+          "url": "https://example.org/aidoku/index.min.json",
+          "kind": "aidoku"
+        }
+      ],
+      "kept": [
+        {
+          "url": "https://example.org/later/index.json",
+          "name": "Later",
+          "kind": "example-future"
+        }
       ],
       "result": [
-        {"url": "https://example.org/yorin/index.json", "kind": "yorin-js"},
-        {"url": "https://example.org/aidoku/index.min.json", "kind": "aidoku"}
+        {
+          "url": "https://example.org/yorin/index.json",
+          "kind": "yorin-js"
+        },
+        {
+          "url": "https://example.org/aidoku/index.min.json",
+          "kind": "aidoku"
+        }
       ]
     },
     {
-      "name": "a device that runs only yorin-js skips Aidoku lists",
-      "runs": ["yorin-js"],
+      "name": "a device that runs only yorin-js keeps Aidoku lists",
+      "runs": [
+        "yorin-js"
+      ],
       "local": [],
       "backup": [
-        {"url": "https://example.org/yorin/index.json", "name": "Example JS", "kind": "yorin-js"},
-        {"url": "https://example.org/aidoku/index.min.json", "name": "Example Aidoku", "kind": "aidoku"}
+        {
+          "url": "https://example.org/yorin/index.json",
+          "name": "Example JS",
+          "kind": "yorin-js"
+        },
+        {
+          "url": "https://example.org/aidoku/index.min.json",
+          "name": "Example Aidoku",
+          "kind": "aidoku"
+        }
       ],
       "added": [
-        {"url": "https://example.org/yorin/index.json", "kind": "yorin-js"}
+        {
+          "url": "https://example.org/yorin/index.json",
+          "kind": "yorin-js"
+        }
+      ],
+      "kept": [
+        {
+          "url": "https://example.org/aidoku/index.min.json",
+          "name": "Example Aidoku",
+          "kind": "aidoku"
+        }
       ],
       "result": [
-        {"url": "https://example.org/yorin/index.json", "kind": "yorin-js"}
+        {
+          "url": "https://example.org/yorin/index.json",
+          "kind": "yorin-js"
+        }
       ]
     },
     {
       "name": "the same address written two ways is one repo",
-      "runs": ["yorin-js", "aidoku"],
+      "runs": [
+        "yorin-js",
+        "aidoku"
+      ],
       "local": [
-        {"url": "HTTPS://Example.ORG:443/yorin/index.json", "kind": "yorin-js"}
+        {
+          "url": "HTTPS://Example.ORG:443/yorin/index.json",
+          "kind": "yorin-js"
+        }
       ],
       "backup": [
-        {"url": "https://example.org/yorin/index.json", "name": "Example JS", "kind": "yorin-js"},
-        {"url": " https://example.org/aidoku/index.min.json#top", "name": "Example Aidoku", "kind": "aidoku"},
-        {"url": "https://EXAMPLE.org/aidoku/index.min.json", "name": "Example Aidoku again", "kind": "aidoku"}
+        {
+          "url": "https://example.org/yorin/index.json",
+          "name": "Example JS",
+          "kind": "yorin-js"
+        },
+        {
+          "url": " https://example.org/aidoku/index.min.json#top",
+          "name": "Example Aidoku",
+          "kind": "aidoku"
+        },
+        {
+          "url": "https://EXAMPLE.org/aidoku/index.min.json",
+          "name": "Example Aidoku again",
+          "kind": "aidoku"
+        }
       ],
       "added": [
-        {"url": "https://example.org/aidoku/index.min.json#top", "kind": "aidoku"}
+        {
+          "url": "https://example.org/aidoku/index.min.json#top",
+          "kind": "aidoku"
+        }
       ],
+      "kept": [],
       "result": [
-        {"url": "HTTPS://Example.ORG:443/yorin/index.json", "kind": "yorin-js"},
-        {"url": "https://example.org/aidoku/index.min.json#top", "kind": "aidoku"}
+        {
+          "url": "HTTPS://Example.ORG:443/yorin/index.json",
+          "kind": "yorin-js"
+        },
+        {
+          "url": "https://example.org/aidoku/index.min.json#top",
+          "kind": "aidoku"
+        }
       ]
     },
     {
       "name": "an address already there under another kind is not added again",
-      "runs": ["yorin-js", "aidoku"],
+      "runs": [
+        "yorin-js",
+        "aidoku"
+      ],
       "local": [
-        {"url": "https://example.org/aidoku/index.min.json", "kind": "aidoku"}
+        {
+          "url": "https://example.org/aidoku/index.min.json",
+          "kind": "aidoku"
+        }
       ],
       "backup": [
-        {"url": "https://example.org/aidoku/index.min.json", "name": "Example", "kind": "yorin-js"}
+        {
+          "url": "https://example.org/aidoku/index.min.json",
+          "name": "Example",
+          "kind": "yorin-js"
+        }
       ],
       "added": [],
+      "kept": [],
       "result": [
-        {"url": "https://example.org/aidoku/index.min.json", "kind": "aidoku"}
+        {
+          "url": "https://example.org/aidoku/index.min.json",
+          "kind": "aidoku"
+        }
       ]
     },
     {
       "name": "never removes and skips empty urls",
-      "runs": ["yorin-js", "aidoku"],
+      "runs": [
+        "yorin-js",
+        "aidoku"
+      ],
       "local": [
-        {"url": "https://example.org/mine/index.json", "kind": "yorin-js"},
-        {"url": "https://example.org/mine/aidoku.json", "kind": "aidoku"}
+        {
+          "url": "https://example.org/mine/index.json",
+          "kind": "yorin-js"
+        },
+        {
+          "url": "https://example.org/mine/aidoku.json",
+          "kind": "aidoku"
+        }
       ],
       "backup": [
-        {"url": "", "name": "Empty", "kind": "yorin-js"},
-        {"url": "https://example.org/yorin/index.json", "name": "", "kind": "yorin-js"}
+        {
+          "url": "",
+          "name": "Empty",
+          "kind": "yorin-js"
+        },
+        {
+          "url": "https://example.org/yorin/index.json",
+          "name": "",
+          "kind": "yorin-js"
+        }
       ],
       "added": [
-        {"url": "https://example.org/yorin/index.json", "kind": "yorin-js"}
+        {
+          "url": "https://example.org/yorin/index.json",
+          "kind": "yorin-js"
+        }
+      ],
+      "kept": [],
+      "result": [
+        {
+          "url": "https://example.org/mine/index.json",
+          "kind": "yorin-js"
+        },
+        {
+          "url": "https://example.org/mine/aidoku.json",
+          "kind": "aidoku"
+        },
+        {
+          "url": "https://example.org/yorin/index.json",
+          "kind": "yorin-js"
+        }
+      ]
+    },
+    {
+      "name": "a device that runs step 3 and step 4 adds every kind and keeps only the one it doesn't know",
+      "runs": [
+        "yorin-js",
+        "aidoku",
+        "paperback",
+        "mana",
+        "suwatte",
+        "seanime",
+        "ireader",
+        "kotatsu",
+        "shosetsu"
+      ],
+      "local": [],
+      "backup": [
+        {
+          "url": "https://example.org/paperback",
+          "name": "Example Paperback",
+          "kind": "paperback"
+        },
+        {
+          "url": "https://example.org/mana/sources.json",
+          "name": "Example Mana",
+          "kind": "mana"
+        },
+        {
+          "url": "https://example.org/suwatte/runners.json",
+          "name": "Example Suwatte",
+          "kind": "suwatte"
+        },
+        {
+          "url": "https://example.org/seanime/manifest.json",
+          "name": "Example Seanime",
+          "kind": "seanime"
+        },
+        {
+          "url": "https://example.org/ireader/index.min.json",
+          "name": "Example IReader",
+          "kind": "ireader"
+        },
+        {
+          "url": "https://example.org/kotatsu/example-parsers.jar",
+          "name": "",
+          "kind": "kotatsu"
+        },
+        {
+          "url": "https://example.org/shosetsu/index.json",
+          "name": "Example Shosetsu",
+          "kind": "shosetsu"
+        },
+        {
+          "url": "https://example.org/later/index.json",
+          "name": "Later",
+          "kind": "example-future"
+        }
+      ],
+      "added": [
+        {
+          "url": "https://example.org/paperback",
+          "kind": "paperback"
+        },
+        {
+          "url": "https://example.org/mana/sources.json",
+          "kind": "mana"
+        },
+        {
+          "url": "https://example.org/suwatte/runners.json",
+          "kind": "suwatte"
+        },
+        {
+          "url": "https://example.org/seanime/manifest.json",
+          "kind": "seanime"
+        },
+        {
+          "url": "https://example.org/ireader/index.min.json",
+          "kind": "ireader"
+        },
+        {
+          "url": "https://example.org/kotatsu/example-parsers.jar",
+          "kind": "kotatsu"
+        },
+        {
+          "url": "https://example.org/shosetsu/index.json",
+          "kind": "shosetsu"
+        }
+      ],
+      "kept": [
+        {
+          "url": "https://example.org/later/index.json",
+          "name": "Later",
+          "kind": "example-future"
+        }
       ],
       "result": [
-        {"url": "https://example.org/mine/index.json", "kind": "yorin-js"},
-        {"url": "https://example.org/mine/aidoku.json", "kind": "aidoku"},
-        {"url": "https://example.org/yorin/index.json", "kind": "yorin-js"}
+        {
+          "url": "https://example.org/paperback",
+          "kind": "paperback"
+        },
+        {
+          "url": "https://example.org/mana/sources.json",
+          "kind": "mana"
+        },
+        {
+          "url": "https://example.org/suwatte/runners.json",
+          "kind": "suwatte"
+        },
+        {
+          "url": "https://example.org/seanime/manifest.json",
+          "kind": "seanime"
+        },
+        {
+          "url": "https://example.org/ireader/index.min.json",
+          "kind": "ireader"
+        },
+        {
+          "url": "https://example.org/kotatsu/example-parsers.jar",
+          "kind": "kotatsu"
+        },
+        {
+          "url": "https://example.org/shosetsu/index.json",
+          "kind": "shosetsu"
+        }
       ]
+    },
+    {
+      "name": "a device without the JVM host keeps Kotatsu files and Shosetsu repositories and adds the IReader index",
+      "runs": [
+        "yorin-js",
+        "aidoku",
+        "paperback",
+        "mana",
+        "suwatte",
+        "seanime",
+        "ireader"
+      ],
+      "local": [],
+      "backup": [
+        {
+          "url": "https://example.org/kotatsu/example-parsers.jar",
+          "name": "",
+          "kind": "kotatsu"
+        },
+        {
+          "url": "https://example.org/shosetsu/index.json",
+          "name": "Example Shosetsu",
+          "kind": "shosetsu"
+        },
+        {
+          "url": "https://example.org/ireader/index.min.json",
+          "name": "Example IReader",
+          "kind": "ireader"
+        }
+      ],
+      "added": [
+        {
+          "url": "https://example.org/ireader/index.min.json",
+          "kind": "ireader"
+        }
+      ],
+      "kept": [
+        {
+          "url": "https://example.org/kotatsu/example-parsers.jar",
+          "name": "",
+          "kind": "kotatsu"
+        },
+        {
+          "url": "https://example.org/shosetsu/index.json",
+          "name": "Example Shosetsu",
+          "kind": "shosetsu"
+        }
+      ],
+      "result": [
+        {
+          "url": "https://example.org/ireader/index.min.json",
+          "kind": "ireader"
+        }
+      ]
+    },
+    {
+      "name": "a row kept before is not kept again, and its address is taken",
+      "runs": [
+        "yorin-js",
+        "aidoku",
+        "paperback",
+        "mana",
+        "suwatte",
+        "seanime",
+        "ireader"
+      ],
+      "local": [
+        {
+          "url": "https://example.org/shosetsu/index.json",
+          "kind": "shosetsu"
+        }
+      ],
+      "backup": [
+        {
+          "url": " https://EXAMPLE.org/shosetsu/index.json ",
+          "name": "Example Shosetsu",
+          "kind": "shosetsu"
+        },
+        {
+          "url": "https://example.org/shosetsu/index.json/",
+          "name": "Same address",
+          "kind": "yorin-js"
+        }
+      ],
+      "added": [],
+      "kept": [],
+      "result": [
+        {
+          "url": "https://example.org/shosetsu/index.json",
+          "kind": "shosetsu"
+        }
+      ]
+    },
+    {
+      "name": "one IReader index is one repo, whichever side of it the writer ran",
+      "runs": [
+        "yorin-js",
+        "aidoku",
+        "paperback",
+        "mana",
+        "suwatte",
+        "seanime",
+        "ireader",
+        "kotatsu",
+        "shosetsu"
+      ],
+      "local": [],
+      "backup": [
+        {
+          "url": "https://example.org/ireader/index.min.json",
+          "name": "Example IReader",
+          "kind": "ireader"
+        },
+        {
+          "url": "https://example.org/ireader/index.min.json#jvm",
+          "name": "Example IReader again",
+          "kind": "ireader"
+        }
+      ],
+      "added": [
+        {
+          "url": "https://example.org/ireader/index.min.json",
+          "kind": "ireader"
+        }
+      ],
+      "kept": [],
+      "result": [
+        {
+          "url": "https://example.org/ireader/index.min.json",
+          "kind": "ireader"
+        }
+      ]
+    },
+    {
+      "name": "the first row for an address wins, even a kept one",
+      "runs": [
+        "yorin-js"
+      ],
+      "local": [],
+      "backup": [
+        {
+          "url": "https://example.org/shared/index.json",
+          "name": "Shosetsu first",
+          "kind": "shosetsu"
+        },
+        {
+          "url": "https://example.org/shared/index.json",
+          "name": "JS second",
+          "kind": "yorin-js"
+        },
+        {
+          "url": "",
+          "name": "Empty",
+          "kind": "kotatsu"
+        }
+      ],
+      "added": [],
+      "kept": [
+        {
+          "url": "https://example.org/shared/index.json",
+          "name": "Shosetsu first",
+          "kind": "shosetsu"
+        }
+      ],
+      "result": []
     }
   ]
 }

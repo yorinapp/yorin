@@ -16,11 +16,14 @@ pub mod fetch;
 pub mod guard;
 pub mod proxy;
 pub mod ratelimit;
+pub mod resilience;
 pub mod user;
 
 use std::{
     collections::HashMap,
+    future::Future,
     path::{Path, PathBuf},
+    pin::Pin,
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc, Mutex, RwLock,
@@ -40,6 +43,8 @@ pub const MAX_BODY: usize = 20 * 1024 * 1024;
 const MAX_REDIRECTS: usize = 10;
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 pub const MAX_TIMEOUT: Duration = Duration::from_secs(60);
+/// The cap for a [`Request::patient`] one.
+pub const PATIENT_TIMEOUT: Duration = Duration::from_secs(300);
 
 /// The browser this app passes for. Safari-like on macOS (the challenge window is WKWebView), Chrome-like
 /// elsewhere (WebView2 / WebKitGTK windows get the same string, so clearance cookies stay valid).
@@ -63,6 +68,15 @@ pub enum NetError {
     /// A bot check the app does not get past by itself. The user opens the challenge window.
     #[error("{host} is showing a Cloudflare check. Open it in the browser window to pass it.")]
     Challenge { host: String, url: String },
+    /// A check the user dismissed (or that did not pass) less than 5 minutes ago: fails fast, no new window.
+    #[error("{host} wants a site check. Open it in WebView to continue.")]
+    ChallengeDismissed { host: String, url: String },
+    /// The site refuses this network with its own block page; no check passes it.
+    #[error("This site blocks the app on your network. Try DNS over HTTPS or another network.")]
+    BlockedNetwork { host: String, url: String },
+    /// 429 (or 503 with `Retry-After`): the host is paused for `seconds` more.
+    #[error("Too many requests. Try again in {seconds} s.")]
+    RateLimited { host: String, seconds: u64 },
     #[error("HTTP {status} from {host}")]
     Status { status: u16, host: String, url: String },
     #[error("The request timed out")]
@@ -97,9 +111,18 @@ pub struct Request {
     pub max_redirects: Option<usize>,
     /// When set, stored cookies are sent only to this host and its subdomains (a book file's site).
     pub cookie_scope: Option<String>,
+    /// Slow work of a server of the user's (installing and converting an extension): `timeout` may reach
+    /// [`PATIENT_TIMEOUT`].
+    pub patient: bool,
 }
 
 impl Request {
+    /// How long this request may take: what it asks for, within its cap.
+    pub(crate) fn wait(&self) -> Duration {
+        let cap = if self.patient { PATIENT_TIMEOUT } else { MAX_TIMEOUT };
+        self.timeout.unwrap_or(DEFAULT_TIMEOUT).min(cap)
+    }
+
     pub fn get(url: impl Into<String>) -> Self {
         Self {
             url: url.into(),
@@ -115,6 +138,7 @@ impl Request {
             ensure_success: false,
             max_redirects: None,
             cookie_scope: None,
+            patient: false,
         }
     }
 
@@ -379,6 +403,57 @@ pub struct Net {
     user_agents: RwLock<HashMap<String, String>>,
     pub default_user_agent: String,
     pub accept_language: String,
+    flow: Mutex<Flow>,
+    allow_local: AtomicBool,
+    solver: RwLock<Option<Arc<dyn ChallengeSolver>>>,
+    started: std::time::Instant,
+    next_id: std::sync::atomic::AtomicU64,
+}
+
+/// Per-host challenge gate, rate-limit pause and the requests waiting on a solve.
+#[derive(Default)]
+struct Flow {
+    gate: resilience::Gate,
+    pause: resilience::RatePause,
+    waiters: HashMap<String, tokio::sync::oneshot::Sender<bool>>,
+}
+
+/// How far a solve got.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SolveOutcome {
+    /// A new `cf_clearance` for the host arrived and was imported into the jar.
+    Cleared,
+    /// The page still shows a check (or looped without a clearance).
+    Unsolved,
+    /// The user closed the sheet.
+    Dismissed,
+}
+
+/// Which window a solve uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SolvePhase {
+    /// A hidden web view for up to this many seconds.
+    Hidden(u64),
+    /// The visible sheet; closes itself when the clearance arrives.
+    Visible,
+}
+
+/// The app's challenge windows (src-tauri). Cookies and the web view's User-Agent go back through
+/// [`Net::import_cookies`] before it answers `Cleared`.
+pub trait ChallengeSolver: Send + Sync {
+    fn solve(
+        &self,
+        url: String,
+        user_agent: String,
+        phase: SolvePhase,
+    ) -> Pin<Box<dyn Future<Output = SolveOutcome> + Send>>;
+}
+
+pub(crate) fn unix_now() -> f64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs_f64())
+        .unwrap_or(0.0)
 }
 
 /// Installs ring as rustls' provider (idempotent); for other reqwest clients in the app.
@@ -408,7 +483,266 @@ impl Net {
             user_agents: RwLock::new(HashMap::new()),
             default_user_agent: default_user_agent().to_string(),
             accept_language: "en-US,en;q=0.9".into(),
+            flow: Mutex::new(Flow::default()),
+            allow_local: AtomicBool::new(false),
+            solver: RwLock::new(None),
+            started: std::time::Instant::now(),
+            next_id: std::sync::atomic::AtomicU64::new(1),
         })
+    }
+
+    /// Lets requests reach 127.0.0.1 (integration tests with a local server only; never called by the app).
+    #[doc(hidden)]
+    pub fn allow_local_for_tests(&self) {
+        self.allow_local.store(true, Ordering::Relaxed);
+    }
+
+    /// Installs the challenge windows; without one a check is returned as [`NetError::Challenge`] for the UI.
+    pub fn set_solver(&self, solver: Arc<dyn ChallengeSolver>) {
+        if let Ok(mut s) = self.solver.write() {
+            *s = Some(solver);
+        }
+    }
+
+    fn now(&self) -> f64 {
+        self.started.elapsed().as_secs_f64()
+    }
+
+    fn unix_now() -> f64 {
+        unix_now()
+    }
+
+    /// Seconds a host is paused for after a 429, if it is.
+    pub fn paused_for(&self, host: &str) -> Option<u64> {
+        let t = self.now();
+        self.flow.lock().ok()?.pause.remaining(host, t)
+    }
+
+    /// The user's own web view cleared the check for `host`: waiting requests go on, a cooldown ends.
+    pub fn challenge_cleared(&self, host: &str) {
+        let t = self.now();
+        let mut f = self.flow.lock().unwrap_or_else(|e| e.into_inner());
+        let ans = f.gate.cleared(host, t);
+        Self::wake(&mut f, &ans);
+    }
+
+    /// The user opened the check on purpose: no cooldown for it.
+    pub fn challenge_reset(&self, host: &str) {
+        if let Ok(mut f) = self.flow.lock() {
+            f.gate.reset(host);
+        }
+    }
+
+    fn wake(f: &mut Flow, ans: &resilience::GateAnswer) {
+        use resilience::GateAnswer as G;
+        let (ids, ok) = match ans {
+            G::Retry { ids } => (ids, true),
+            G::FailQueued { ids, .. } => (ids, false),
+            _ => return,
+        };
+        for id in ids {
+            if let Some(tx) = f.waiters.remove(id) {
+                let _ = tx.send(ok);
+            }
+        }
+    }
+
+    /// Runs `attempt` under the host's rate-limit pause and challenge gate (resilience contract): requests wait
+    /// while a check is solved, fail fast in a cooldown or a pause, and downloads retry once after a pause.
+    async fn guarded<T, F, Fut>(&self, req: Request, kind: resilience::RequestKind, attempt: F) -> Result<T, NetError>
+    where
+        F: Fn(Request) -> Fut,
+        Fut: Future<Output = Result<T, NetError>>,
+    {
+        use resilience::{GateAnswer as G, PauseAnswer as P};
+        let host = Url::parse(&req.url)
+            .ok()
+            .and_then(|u| u.host_str().map(str::to_ascii_lowercase))
+            .unwrap_or_default();
+        let id = format!("r{}", self.next_id.fetch_add(1, Ordering::Relaxed));
+        let mut retried = false;
+        let mut tries = 1u32;
+        // Enough laps for: pause, solve, retry, one download retry.
+        for _ in 0..8 {
+            enum Gate {
+                Go,
+                Sleep(f64),
+                Paused(u64),
+                Wait(tokio::sync::oneshot::Receiver<bool>),
+                Fail,
+            }
+            let step = {
+                let t = self.now();
+                let mut f = self.flow.lock().unwrap_or_else(|e| e.into_inner());
+                match f.pause.request(&host, kind, t) {
+                    P::Send => match f.gate.request(&host, &id, t) {
+                        G::Send => Gate::Go,
+                        G::Wait => {
+                            let (tx, rx) = tokio::sync::oneshot::channel();
+                            f.waiters.insert(id.clone(), tx);
+                            Gate::Wait(rx)
+                        }
+                        _ => Gate::Fail,
+                    },
+                    P::WaitUntil { until } => Gate::Sleep((until - t).max(0.0)),
+                    _ => Gate::Paused(f.pause.remaining(&host, t).unwrap_or(1)),
+                }
+            };
+            match step {
+                Gate::Sleep(secs) => {
+                    tokio::time::sleep(Duration::from_secs_f64(secs)).await;
+                    continue;
+                }
+                Gate::Paused(seconds) => return Err(NetError::RateLimited { host, seconds }),
+                Gate::Fail => {
+                    return Err(NetError::ChallengeDismissed {
+                        url: format!("https://{host}/"),
+                        host,
+                    })
+                }
+                Gate::Wait(rx) => {
+                    if rx.await.unwrap_or(false) {
+                        retried = true;
+                        continue;
+                    }
+                    return Err(NetError::ChallengeDismissed {
+                        url: format!("https://{host}/"),
+                        host,
+                    });
+                }
+                Gate::Go => {}
+            }
+            match attempt(req.clone()).await {
+                Err(NetError::RateLimited { seconds, .. })
+                    if kind == resilience::RequestKind::Download
+                        && tries <= resilience::DOWNLOAD_RETRIES_AFTER_PAUSE =>
+                {
+                    tries += 1;
+                    tokio::time::sleep(Duration::from_secs(seconds)).await;
+                }
+                Err(NetError::Challenge { host: h, url }) => {
+                    let solver = self.solver.read().ok().and_then(|s| s.clone());
+                    let solver = solver.filter(|_| !is_media_request(&req));
+                    let Some(solver) = solver else {
+                        return Err(NetError::Challenge { host: h, url });
+                    };
+                    let ans = {
+                        let t = self.now();
+                        let mut f = self.flow.lock().unwrap_or_else(|e| e.into_inner());
+                        let ans = f.gate.challenge(&host, &id, retried, t);
+                        Self::wake(&mut f, &ans);
+                        if matches!(ans, G::Wait) {
+                            let (tx, rx) = tokio::sync::oneshot::channel();
+                            f.waiters.insert(id.clone(), tx);
+                            Err(rx)
+                        } else {
+                            Ok(ans)
+                        }
+                    };
+                    match ans {
+                        Err(rx) => {
+                            if rx.await.unwrap_or(false) {
+                                retried = true;
+                                continue;
+                            }
+                            return Err(NetError::ChallengeDismissed { host: h, url });
+                        }
+                        Ok(G::StartHidden) => {
+                            let ua = self.user_agent_for(&host);
+                            let mut out = solver
+                                .solve(
+                                    url.clone(),
+                                    ua.clone(),
+                                    SolvePhase::Hidden(resilience::HIDDEN_ATTEMPT_SECONDS as u64),
+                                )
+                                .await;
+                            if out != SolveOutcome::Cleared {
+                                let show = {
+                                    let t = self.now();
+                                    self.flow
+                                        .lock()
+                                        .unwrap_or_else(|e| e.into_inner())
+                                        .gate
+                                        .show_sheet_now(&host, t)
+                                };
+                                if matches!(show, G::ShowSheet) {
+                                    out = solver
+                                        .solve(url.clone(), self.user_agent_for(&host), SolvePhase::Visible)
+                                        .await;
+                                }
+                            }
+                            let t = self.now();
+                            let mut f = self.flow.lock().unwrap_or_else(|e| e.into_inner());
+                            if out == SolveOutcome::Cleared {
+                                let ans = f.gate.cleared(&host, t);
+                                Self::wake(&mut f, &ans);
+                                retried = true;
+                                continue;
+                            }
+                            let ans = f.gate.dismissed(&host, t);
+                            Self::wake(&mut f, &ans);
+                            return Err(NetError::ChallengeDismissed { host: h, url });
+                        }
+                        // A retried request met the check again: the clearance does not replay. The cooldown has
+                        // begun; this caller still gets the check itself (the novel runtime switches to browser mode).
+                        Ok(_) => return Err(NetError::Challenge { host: h, url }),
+                    }
+                }
+                other => return other,
+            }
+        }
+        Err(NetError::Network("The site kept asking for a check.".into()))
+    }
+
+    /// Runs `attempt` for a site whose requests another process makes (the Yorin server's extension host) under the
+    /// same host gate: a check opens the hidden window, then the sheet; the attempt runs again once it is solved.
+    /// `attempt` answers [`NetError::Challenge`] (see [`Net::judge_remote`]) when the site showed a check.
+    pub async fn guard_site<T, F, Fut>(&self, site_url: &str, attempt: F) -> Result<T, NetError>
+    where
+        F: Fn() -> Fut,
+        Fut: Future<Output = Result<T, NetError>>,
+    {
+        self.guarded(Request::get(site_url), resilience::RequestKind::Browse, |_| attempt())
+            .await
+    }
+
+    /// What a site's answer, seen second hand (status, key headers, a body snippet), means: a check, a block page,
+    /// a rate limit (the host is paused) or nothing special. `cloudflare` is the other side's own verdict.
+    pub fn judge_remote(
+        &self,
+        site_url: &str,
+        status: u16,
+        headers: &[(String, String)],
+        body: &[u8],
+        cloudflare: bool,
+    ) -> Result<(), NetError> {
+        use resilience::Outcome;
+        let host = Url::parse(site_url)
+            .ok()
+            .and_then(|u| u.host_str().map(str::to_ascii_lowercase))
+            .unwrap_or_default();
+        let mut outcome = resilience::classify(status, headers, body, Self::unix_now());
+        if cloudflare && matches!(status, 403 | 503) && matches!(outcome, Outcome::Ok | Outcome::HttpError { .. }) {
+            outcome = Outcome::Challenge;
+        }
+        match outcome {
+            Outcome::Challenge => Err(NetError::Challenge {
+                host,
+                url: site_url.to_string(),
+            }),
+            Outcome::Blocked => Err(NetError::BlockedNetwork {
+                host,
+                url: site_url.to_string(),
+            }),
+            Outcome::RateLimited { .. } => {
+                let t = self.now();
+                let mut f = self.flow.lock().unwrap_or_else(|e| e.into_inner());
+                f.pause.response(&host, resilience::RequestKind::Browse, 1, &outcome, t);
+                let seconds = f.pause.remaining(&host, t).unwrap_or(1);
+                Err(NetError::RateLimited { host, seconds })
+            }
+            Outcome::Ok | Outcome::HttpError { .. } => Ok(()),
+        }
     }
 
     pub fn user_agent_for(&self, host: &str) -> String {
@@ -431,9 +765,14 @@ impl Net {
 
     /// Sends `req`, following redirects by hand (guard check, cookies stored and re-attached on every hop).
     pub async fn send(&self, req: Request) -> Result<Response, NetError> {
+        self.guarded(req, resilience::RequestKind::Browse, |r| self.send_once(r))
+            .await
+    }
+
+    async fn send_once(&self, req: Request) -> Result<Response, NetError> {
         let mut ex = self.exchange(&req, false).await?;
         let bytes = read_capped(&mut ex.resp).await?;
-        ex.check(&req, Some(&bytes))?;
+        self.judge(&ex, &req, Some(&bytes))?;
         Ok(Response {
             status: ex.status,
             url: ex.url.to_string(),
@@ -446,17 +785,21 @@ impl Net {
     /// Like [`Net::send`] but the body is streamed (downloads of any size): no 20 MB cap and no whole-request
     /// timeout; each chunk must arrive within [`STREAM_IDLE_TIMEOUT`].
     pub async fn open(&self, req: Request) -> Result<Streaming, NetError> {
+        self.guarded(req, resilience::RequestKind::Download, |r| self.open_once(r))
+            .await
+    }
+
+    async fn open_once(&self, req: Request) -> Result<Streaming, NetError> {
         let mut ex = self.exchange(&req, true).await?;
-        // A Cloudflare 403/503 without `cf-mitigated: challenge` may be a block page: its first chunk tells, and is
-        // kept for the reader.
+        // An error page may be a check or a block page: its first chunk tells, and is kept for the reader.
         let mut first = None;
-        if is_challenge(ex.status, &ex.headers) {
+        if peeks_body(ex.status, &ex.headers) {
             first = tokio::time::timeout(STREAM_IDLE_TIMEOUT, ex.resp.chunk())
                 .await
                 .map_err(|_| NetError::Timeout)?
                 .map_err(map_reqwest)?;
         }
-        ex.check(&req, first.as_deref())?;
+        self.judge(&ex, &req, first.as_deref())?;
         Ok(Streaming {
             status: ex.status,
             url: ex.url.to_string(),
@@ -470,7 +813,7 @@ impl Net {
         let mut url = Url::parse(&req.url).map_err(|_| NetError::InvalidUrl(req.url.clone()))?;
         let site = req.site.as_deref().and_then(|s| Url::parse(s).ok());
         let initiator = req.initiator.as_deref().and_then(|s| Url::parse(s).ok());
-        let timeout = req.timeout.unwrap_or(DEFAULT_TIMEOUT).min(MAX_TIMEOUT);
+        let timeout = req.wait();
         if let Some(host) = url.host_str() {
             if !req.cookies.is_empty() {
                 let _ = host;
@@ -483,7 +826,9 @@ impl Net {
         let max_redirects = req.max_redirects.unwrap_or(MAX_REDIRECTS);
         let first_origin = url.origin();
         for _ in 0..=max_redirects {
-            guard::check_url(&url)?;
+            if !self.allow_local.load(Ordering::Relaxed) {
+                guard::check_url(&url)?;
+            }
             let mut headers = req.headers.clone();
             // `Authorization` belongs to the origin it was meant for, never to a redirect target elsewhere.
             if url.origin() != first_origin {
@@ -621,24 +966,84 @@ struct Exchange {
     set_cookie: Vec<String>,
 }
 
-impl Exchange {
-    /// `body`, when read: a hard block page is the answer (a plain status), never a challenge to open.
-    fn check(&self, req: &Request, body: Option<&[u8]>) -> Result<(), NetError> {
-        if is_challenge(self.status, &self.headers) && !body.is_some_and(|b| is_block_page(&self.headers, b)) {
-            return Err(NetError::Challenge {
-                host: self.host.clone(),
-                url: self.url.to_string(),
-            });
+impl Net {
+    /// What the response means (resilience contract `classify`): a check, a block page, a rate limit (the host is
+    /// paused) or a plain status.
+    fn judge(&self, ex: &Exchange, req: &Request, body: Option<&[u8]>) -> Result<(), NetError> {
+        use resilience::Outcome;
+        let outcome = resilience::classify(ex.status, &ex.headers, body.unwrap_or(&[]), Self::unix_now());
+        match outcome {
+            Outcome::Challenge => {
+                return Err(NetError::Challenge {
+                    host: ex.host.clone(),
+                    url: ex.url.to_string(),
+                })
+            }
+            Outcome::Blocked => {
+                return Err(NetError::BlockedNetwork {
+                    host: ex.host.clone(),
+                    url: ex.url.to_string(),
+                })
+            }
+            Outcome::RateLimited { .. } => {
+                let t = self.now();
+                let mut f = self.flow.lock().unwrap_or_else(|e| e.into_inner());
+                f.pause
+                    .response(&ex.host, resilience::RequestKind::Browse, 1, &outcome, t);
+                let seconds = f.pause.remaining(&ex.host, t).unwrap_or(1);
+                return Err(NetError::RateLimited {
+                    host: ex.host.clone(),
+                    seconds,
+                });
+            }
+            Outcome::Ok | Outcome::HttpError { .. } => {}
         }
-        if req.ensure_success && !(200..300).contains(&self.status) {
+        if req.ensure_success && !(200..300).contains(&ex.status) {
             return Err(NetError::Status {
-                status: self.status,
-                host: self.host.clone(),
-                url: self.url.to_string(),
+                status: ex.status,
+                host: ex.host.clone(),
+                url: ex.url.to_string(),
             });
         }
         Ok(())
     }
+}
+
+/// A streamed response's first chunk is read ahead only for a possible check or block page: 403, 429 or 503 with
+/// `text/html` or no content type. Media, JSON and everything else streams untouched.
+pub(crate) fn peeks_body(status: u16, headers: &[(String, String)]) -> bool {
+    if !matches!(status, 403 | 429 | 503) {
+        return false;
+    }
+    match headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("content-type")) {
+        None => true,
+        Some((_, v)) => v.to_ascii_lowercase().contains("text/html"),
+    }
+}
+
+/// Segment, Range and media requests (player, torrent, HLS) never open a challenge window: they fail with the
+/// classified error and the player shows it.
+pub(crate) fn is_media_request(req: &Request) -> bool {
+    let h = |n: &str| {
+        req.headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(n))
+            .map(|(_, v)| v.to_ascii_lowercase())
+    };
+    if h("range").is_some() {
+        return true;
+    }
+    if h("accept").is_some_and(|a| a.starts_with("video/") || a.starts_with("audio/")) {
+        return true;
+    }
+    let path = Url::parse(&req.url)
+        .map(|u| u.path().to_ascii_lowercase())
+        .unwrap_or_default();
+    [
+        ".m3u8", ".mpd", ".ts", ".m4s", ".mp4", ".mkv", ".webm", ".mp3", ".m4a", ".aac", ".flac",
+    ]
+    .iter()
+    .any(|e| path.ends_with(e))
 }
 
 /// How long a streamed body may stall before the download fails (and is retried or resumed).
@@ -798,5 +1203,19 @@ mod tests {
         assert!(matches!(err, NetError::Blocked(_)), "{err:?}");
         let err = net.send(Request::get("http://localhost:9/")).await.unwrap_err();
         assert!(matches!(err, NetError::Blocked(_)), "{err:?}");
+    }
+}
+
+#[cfg(test)]
+mod patient_tests {
+    use super::*;
+
+    #[test]
+    fn only_a_patient_request_waits_past_a_minute() {
+        let mut req = Request::get("http://127.0.0.1/mihon/call");
+        req.timeout = Some(PATIENT_TIMEOUT);
+        assert_eq!(req.wait(), MAX_TIMEOUT);
+        req.patient = true;
+        assert_eq!(req.wait(), PATIENT_TIMEOUT);
     }
 }

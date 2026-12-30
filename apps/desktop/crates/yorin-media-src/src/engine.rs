@@ -41,7 +41,32 @@ enum Msg {
         result: Result<String, String>,
     },
     Settings(String),
+    /// Runs a JS expression with `a0`, `a1`, ... bound to strings and answers its string result (the Hayase host's
+    /// `__hayaseShim.parseManifest` and `load`).
+    Eval {
+        expression: String,
+        args: Vec<String>,
+        reply: oneshot::Sender<Result<String, MediaError>>,
+    },
     Shutdown,
+}
+
+/// How a source's context is built beyond the media prelude and its script.
+#[derive(Debug, Clone)]
+pub struct LoadOptions {
+    /// Evaluated after the script (the Sora shim).
+    pub shim: Option<String>,
+    /// The global that answers `invoke`: `__mediaRuntime`, or `__hayaseRuntime` (no `describe()` at load).
+    pub runtime: &'static str,
+}
+
+impl Default for LoadOptions {
+    fn default() -> Self {
+        Self {
+            shim: None,
+            runtime: "__mediaRuntime",
+        }
+    }
 }
 
 /// A loaded media source. Dropping it stops its thread (timers and in-flight requests are dropped).
@@ -68,6 +93,18 @@ impl MediaSource {
         settings: Map<String, serde_json::Value>,
         env: HostEnv,
     ) -> Result<MediaSource, MediaError> {
+        Self::load_with(script, name, script_id, settings, env, LoadOptions::default())
+    }
+
+    /// [`load`](Self::load) with a shim after the script or another runtime global.
+    pub fn load_with(
+        script: &str,
+        name: &str,
+        script_id: &str,
+        settings: Map<String, serde_json::Value>,
+        env: HostEnv,
+        options: LoadOptions,
+    ) -> Result<MediaSource, MediaError> {
         let (tx, rx) = mpsc::channel::<Msg>();
         let (ready_tx, ready_rx) = mpsc::channel::<Result<SourceDescription, MediaError>>();
         let script = script.to_string();
@@ -78,7 +115,7 @@ impl MediaSource {
         std::thread::Builder::new()
             .name(format!("media.{name}"))
             .stack_size(16 * 1024 * 1024)
-            .spawn(move || run_thread(script, id, settings_json, env, rx, loop_tx, ready_tx))
+            .spawn(move || run_thread(script, id, settings_json, env, options, rx, loop_tx, ready_tx))
             .map_err(|e| MediaError::Load(e.to_string()))?;
         let description = ready_rx
             .recv()
@@ -94,6 +131,19 @@ impl MediaSource {
     /// Replaces `__settings` (the whole object, as the host contract asks).
     pub fn set_settings(&self, settings: Map<String, serde_json::Value>) {
         let _ = self.tx.send(Msg::Settings(settings_object(&self.script_id, settings)));
+    }
+
+    /// Evaluates `expression` with `a0`, `a1`, ... bound to `args`; the result as text.
+    pub async fn eval(&self, expression: &str, args: &[String]) -> Result<String, MediaError> {
+        let (reply, rx) = oneshot::channel();
+        self.tx
+            .send(Msg::Eval {
+                expression: expression.to_string(),
+                args: args.to_vec(),
+                reply,
+            })
+            .map_err(|_| MediaError::Closed)?;
+        rx.await.map_err(|_| MediaError::Closed)?
     }
 
     /// `__mediaRuntime.invoke(method, args)`, returning the result as JSON.
@@ -181,11 +231,13 @@ struct Shared {
     timers: RefCell<HashMap<u64, (Instant, Persistent<Function<'static>>)>>,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_thread(
     script: String,
     script_id: String,
     settings_json: String,
     env: HostEnv,
+    options: LoadOptions,
     rx: mpsc::Receiver<Msg>,
     tx: mpsc::Sender<Msg>,
     ready: mpsc::Sender<Result<SourceDescription, MediaError>>,
@@ -219,7 +271,8 @@ fn run_thread(
     });
 
     deadline.set(Instant::now() + env.limits.call_timeout);
-    let loaded = context.with(|ctx| load(&ctx, &shared, &script, &settings_json));
+    let runtime_name = options.runtime;
+    let loaded = context.with(|ctx| load(&ctx, &shared, &script, &settings_json, &options));
     deadline.set(Instant::now() + FAR);
     match loaded {
         Ok(description) => {
@@ -258,6 +311,16 @@ fn run_thread(
         };
         match msg {
             Some(Msg::Shutdown) => break,
+            Some(Msg::Eval {
+                expression,
+                args,
+                reply,
+            }) => {
+                deadline.set(Instant::now() + Duration::from_secs(60));
+                let result = context.with(|ctx| eval_expression(&ctx, &expression, &args));
+                deadline.set(Instant::now() + FAR);
+                let _ = reply.send(result);
+            }
             Some(Msg::Settings(json)) => {
                 context.with(|ctx| {
                     if let Ok(value) = ctx.json_parse(json) {
@@ -283,7 +346,7 @@ fn run_thread(
                     },
                 );
                 deadline.set(Instant::now() + timeout.min(Duration::from_secs(60)));
-                let started = context.with(|ctx| start_invoke(&ctx, &method, &args, slot.clone()));
+                let started = context.with(|ctx| start_invoke(&ctx, runtime_name, &method, &args, slot.clone()));
                 deadline.set(Instant::now() + FAR);
                 if let Err(message) = started {
                     finish(&slot, Err(MediaError::from_invoke(&message, &method)));
@@ -416,6 +479,7 @@ fn load(
     shared: &Rc<Shared>,
     script: &str,
     settings_json: &str,
+    options: &LoadOptions,
 ) -> Result<SourceDescription, MediaError> {
     install_bridge(ctx, shared).map_err(|e| MediaError::Load(format!("bridge: {e}")))?;
     let globals = ctx.globals();
@@ -432,6 +496,14 @@ fn load(
         .map_err(|_| MediaError::Load(format!("media-prelude.js: {}", describe_exception(ctx))))?;
     ctx.eval::<(), _>(script.as_bytes().to_vec())
         .map_err(|_| MediaError::Load(describe_exception(ctx)))?;
+    if let Some(shim) = &options.shim {
+        ctx.eval::<(), _>(shim.as_bytes().to_vec())
+            .map_err(|_| MediaError::Load(format!("shim: {}", describe_exception(ctx))))?;
+    }
+    if options.runtime != "__mediaRuntime" {
+        // A Hayase context has no runtime until an extension is loaded into it.
+        return Ok(SourceDescription::default());
+    }
     let runtime: Object = globals
         .get("__mediaRuntime")
         .map_err(|_| MediaError::Load("the prelude did not load".into()))?;
@@ -472,10 +544,23 @@ fn required_api(message: &str) -> Option<i64> {
         .ok()
 }
 
-fn start_invoke(ctx: &Ctx<'_>, method: &str, args: &str, slot: ReplySlot) -> Result<(), String> {
+/// `expression` with `a0`... set as globals; the result as a string (`JSON.stringify(...)` for objects).
+fn eval_expression(ctx: &Ctx<'_>, expression: &str, args: &[String]) -> Result<String, MediaError> {
+    for (i, value) in args.iter().enumerate() {
+        ctx.globals()
+            .set(format!("a{i}"), value.as_str())
+            .map_err(|e| MediaError::Load(e.to_string()))?;
+    }
+    match ctx.eval::<Coerced<String>, _>(expression.as_bytes().to_vec()) {
+        Ok(text) => Ok(text.0),
+        Err(_) => Err(MediaError::Load(describe_exception(ctx))),
+    }
+}
+
+fn start_invoke(ctx: &Ctx<'_>, runtime_name: &str, method: &str, args: &str, slot: ReplySlot) -> Result<(), String> {
     let runtime: Object = ctx
         .globals()
-        .get("__mediaRuntime")
+        .get(runtime_name)
         .map_err(|_| "the prelude did not load".to_string())?;
     let invoke: Function = runtime.get("invoke").map_err(|_| "no invoke()".to_string())?;
     let method_name = method.to_string();
@@ -626,6 +711,7 @@ fn start_http(shared: &Rc<Shared>, id: u64, json: &str) {
         ensure_success: false,
         max_redirects: None,
         cookie_scope: None,
+        patient: false,
     };
     let transport = shared.env.transport.clone();
     shared.env.runtime.spawn(async move {
@@ -634,7 +720,7 @@ fn start_http(shared: &Rc<Shared>, id: u64, json: &str) {
             Err(_) | Ok(Err(NetError::Timeout)) => Err(format!("timeout after {ms} ms")),
             Ok(Ok(response)) => Ok(response_json(&response, base64_body)),
             // The prelude recognises the check from the page itself (house rule: nothing is solved here).
-            Ok(Err(NetError::Challenge { url, .. })) => Ok(json!({
+            Ok(Err(NetError::Challenge { url, .. } | NetError::ChallengeDismissed { url, .. })) => Ok(json!({
                 "status": 403,
                 "statusText": "Forbidden",
                 "url": url,

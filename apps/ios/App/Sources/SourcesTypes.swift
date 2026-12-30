@@ -24,6 +24,8 @@ struct SourceListItem: Identifiable, Hashable {
         case share(Int64)
         case suwayomi(Int64)
         case bookServer(Int64)
+        /// An installed Hayase extension (torrent or subtitle source) by its id.
+        case hayase(Int64)
     }
 
     let id: String
@@ -82,6 +84,8 @@ struct AvailableItem: Identifiable, Hashable {
         case local(LocalAvailableExtension, repository: String)
         case media(MediaRepoEntry)
         case novel(NovelRepoEntry)
+        /// A Paperback, Mana, Suwatte or Seanime source of a repository added in the Add sheet.
+        case shim(ShimRepoEntry)
         /// A Nuvio or SkyStream provider: set up when its repo is added, not installed on its own.
         case provider(repository: String, id: String)
     }
@@ -104,6 +108,10 @@ struct AvailableItem: Identifiable, Hashable {
     let nsfw: Bool
     /// Marked popular by the repository. No repository format says so yet, so this is false for now.
     var popular = false
+    /// Every language it serves: an extension with sources in several says each.
+    var languages: [String] = []
+    /// The extension package (Mihon and Aniyomi APKs only).
+    var package: String?
 
     init(_ entry: SourceEntry, installed: Bool, hasUpdate: Bool) {
         origin = .manga(entry)
@@ -124,6 +132,35 @@ struct AvailableItem: Identifiable, Hashable {
         self.hasUpdate = hasUpdate
         unverified = false
         nsfw = entry.isNSFW
+        switch entry.origin {
+        case let .javaScript(info, _): languages = Self.unique(info.sources.map(\.lang), or: entry.lang)
+        case let .aidoku(aidoku, _): languages = Self.unique(aidoku.languages, or: entry.lang)
+        }
+    }
+
+    init(_ entry: ShimRepoEntry, installed: Bool, hasUpdate: Bool) {
+        origin = .shim(entry)
+        // A marketplace may use one id for a manga and an anime provider.
+        let anime = entry.isAnimeProvider
+        id = anime ? "shim:anime:\(entry.pkg)" : "shim:\(entry.pkg)"
+        name = entry.name
+        lang = entry.lang
+        let kind = switch entry.seanimeKind {
+        case "stream"?: "Anime streams"
+        case "torrent"?: "Anime torrents"
+        default: entry.format == .seanime ? entry.format.displayName : SourceSections.languageName(entry.lang)
+        }
+        detail = "\(kind) · v\(entry.version)"
+        badge = anime ? "ANIME" : "MANGA"
+        iconURL = entry.iconURL
+        tabs = [anime ? .anime : .manga]
+        repository = entry.repository.absoluteString
+        runnable = entry.supported
+        self.installed = installed
+        self.hasUpdate = hasUpdate
+        unverified = true
+        nsfw = entry.nsfw
+        languages = [entry.lang]
     }
 
     init(_ entry: LocalAvailableExtension, repository: String, installed: Bool, hasUpdate: Bool) {
@@ -143,6 +180,8 @@ struct AvailableItem: Identifiable, Hashable {
         // SAFE is a value too; only NSFW and MIXED (some sources are adult) count as 18+.
         let warning = entry.contentWarning?.uppercased() ?? ""
         nsfw = warning.hasSuffix("NSFW") || warning.hasSuffix("MIXED")
+        languages = Self.unique(entry.sources.map(\.lang), or: entry.lang)
+        package = entry.pkg
     }
 
     init(_ entry: MediaRepoEntry, installed: Bool, hasUpdate: Bool) {
@@ -169,6 +208,7 @@ struct AvailableItem: Identifiable, Hashable {
         self.hasUpdate = hasUpdate
         unverified = !entry.isVerified
         nsfw = entry.nsfw
+        languages = [entry.lang]
     }
 
     init(_ entry: NovelRepoEntry, installed: Bool, hasUpdate: Bool) {
@@ -186,6 +226,7 @@ struct AvailableItem: Identifiable, Hashable {
         self.hasUpdate = hasUpdate
         unverified = false
         nsfw = false
+        languages = [entry.lang]
     }
 
     @MainActor init(provider entry: NuvioProviderEntry, repository: String) {
@@ -204,6 +245,13 @@ struct AvailableItem: Identifiable, Hashable {
         installed = false
         unverified = false
         nsfw = false
+        languages = ["all"]
+    }
+
+    private static func unique(_ languages: [String], or lang: String) -> [String] {
+        var seen = Set<String>()
+        let found = languages.filter { !$0.isEmpty && seen.insert($0).inserted }
+        return found.isEmpty ? [lang] : found
     }
 
     /// What `SourceGrouping.groupAvailable` reads.
@@ -232,6 +280,10 @@ struct SourceRepoItem: Identifiable, Hashable {
     var signed: Bool?
     /// A Mihon (Manga) or Aniyomi (Anime) repository whose extensions run on this iPhone: the tab it is listed in.
     var onDevice: ExtensionsTab?
+    /// A Paperback, Mana, Suwatte or Seanime repository.
+    var shimFormat: ShimFormat?
+    /// The address as the user added it (a Paperback folder, not its `versioning.json`).
+    var shimStoredURL: String?
 
     var id: String {
         url
@@ -251,6 +303,9 @@ struct SourceRepoItem: Identifiable, Hashable {
     var formatLabel: String {
         if let onDevice {
             return onDevice == .anime ? "Aniyomi repo" : "Mihon repo"
+        }
+        if let shimFormat {
+            return "\(shimFormat.displayName) repo"
         }
         switch kind {
         case .mangaRepo: return "Manga repo"

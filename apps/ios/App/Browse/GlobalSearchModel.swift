@@ -69,7 +69,7 @@ final class GlobalSearchModel {
             app.sources.map(SourceItem.init).filter { $0.id != excluding },
             pinned: preferences.pinnedSources,
             hidden: preferences.hiddenSources,
-            languages: preferences.enabledLanguages,
+            languages: preferences.filterLanguages,
             onlyPinned: preferences.onlySearchPinned
         )
         rows = sources.enumerated().map { Row(source: $1, state: .loading, order: $0) }

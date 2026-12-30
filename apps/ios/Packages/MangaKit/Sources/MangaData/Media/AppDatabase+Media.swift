@@ -173,3 +173,29 @@ public extension AppDatabase {
         }
     }
 }
+
+// MARK: - Suggestions
+
+public extension AppDatabase {
+    /// The URLs of this source's library titles: the "In library" marks in an anime's Suggestions.
+    func favoriteMediaURLs(sourceID: Int64) async throws -> Set<String> {
+        try await writer.read { db in
+            try Set(
+                MediaRecord
+                    .filter(MediaRecord.CodingKeys.favorite == true && MediaRecord.CodingKeys.sourceID == sourceID)
+                    .select(MediaRecord.CodingKeys.url, as: String.self)
+                    .fetchAll(db)
+            )
+        }
+    }
+
+    /// The titles of every library entry of a kind.
+    func favoriteMediaTitles(kind: MediaKind) async throws -> [String] {
+        try await writer.read { db in
+            try MediaRecord
+                .filter(MediaRecord.CodingKeys.favorite == true && MediaRecord.CodingKeys.kind == kind.rawValue)
+                .select(MediaRecord.CodingKeys.title, as: String.self)
+                .fetchAll(db)
+        }
+    }
+}

@@ -11,11 +11,21 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use specta::Type;
-use yorin_net::{user::UserNet, NetError, Request};
+use yorin_net::{user::UserNet, Net, NetError, Request};
 
 pub const FAMILY_CLOUDSTREAM: &str = "cloudstream";
 pub const FAMILY_ANIYOMI: &str = "aniyomi";
 pub const FAMILY_MIHON: &str = "mihon";
+/// Hosted formats the JVM host runs (`hosted.repo` / `hosted.install`): a Kotatsu parsers file, a Shosetsu repository
+/// and the APK/JAR entries of an IReader index.
+pub const FAMILY_KOTATSU: &str = "kotatsu";
+pub const FAMILY_SHOSETSU: &str = "shosetsu";
+pub const FAMILY_IREADER: &str = "ireader";
+
+/// Whether `family` is one of the hosted formats.
+pub fn is_hosted(family: &str) -> bool {
+    matches!(family, FAMILY_KOTATSU | FAMILY_SHOSETSU | FAMILY_IREADER)
+}
 
 /// What can go wrong talking to the server about extensions. Messages are for the user.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -26,9 +36,52 @@ pub enum BridgeError {
     /// The server answered with an error (its own message).
     #[error("{0}")]
     Server(String),
+    /// A site's own answer through the extension host (`error.http`): it may be a check to solve.
+    #[error("{message}")]
+    Http { message: String, http: HttpInfo },
     /// An answer the app can't read.
     #[error("The Yorin server's answer couldn't be read: {0}")]
     Unreadable(String),
+}
+
+/// What the server saw of a site's answer: status, key headers and a snippet of the body (at most 2 KB).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct HttpInfo {
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
+    pub snippet: String,
+    /// The server's own verdict: a Cloudflare check.
+    pub cloudflare: bool,
+}
+
+/// `error.http` of an extension host error.
+pub fn parse_http(http: &Value) -> Option<HttpInfo> {
+    let status = http.get("status").and_then(Value::as_u64)? as u16;
+    let headers = match http.get("headers") {
+        Some(Value::Object(m)) => m
+            .iter()
+            .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string())))
+            .collect(),
+        Some(Value::Array(a)) => a
+            .iter()
+            .filter_map(|p| {
+                let p = p.as_array()?;
+                Some((p.first()?.as_str()?.to_string(), p.get(1)?.as_str()?.to_string()))
+            })
+            .collect(),
+        _ => vec![],
+    };
+    Some(HttpInfo {
+        status,
+        headers,
+        snippet: http
+            .get("snippet")
+            .or_else(|| http.get("body"))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string(),
+        cloudflare: http.get("cloudflare").and_then(Value::as_bool) == Some(true),
+    })
 }
 
 /// One extension of a repository, as the page shows it.
@@ -192,16 +245,29 @@ pub fn error_message(body: &[u8]) -> Option<String> {
         .map(str::to_string)
 }
 
-/// The `result` of an extension host answer, or its error.
+/// The `result` of an extension host answer, or its error. An `error.http` (a site's answer) puts its status in the
+/// message, and a Cloudflare one says so.
 pub fn parse_call(body: &[u8]) -> Result<Value, BridgeError> {
     let v: Value = serde_json::from_slice(body).map_err(unreadable)?;
     if let Some(e) = v.get("error") {
-        let msg = e
+        let mut msg = e
             .get("message")
             .and_then(Value::as_str)
             .or_else(|| e.as_str())
-            .unwrap_or("The extension host refused the request");
-        return Err(BridgeError::Server(msg.to_string()));
+            .unwrap_or("The extension host refused the request")
+            .to_string();
+        if let Some(http) = e.get("http") {
+            if let Some(status) = http.get("status").and_then(Value::as_i64) {
+                msg = format!("{msg} (HTTP {status})");
+            }
+            if http.get("cloudflare").and_then(Value::as_bool) == Some(true) {
+                msg.push_str(": the site asks for a Cloudflare check");
+            }
+        }
+        return Err(match e.get("http").and_then(parse_http) {
+            Some(http) => BridgeError::Http { message: msg, http },
+            None => BridgeError::Server(msg),
+        });
     }
     v.get("result")
         .cloned()
@@ -293,6 +359,125 @@ fn host_repo(family: &str, code: &str, url: &str, repo: &Value, installed: &Valu
     }
 }
 
+/// A hosted repository (`hosted.repo` answer `{name, url, entries}`) as the repository page lists it. An IReader
+/// entry's id is its package; a Shosetsu one's its own id.
+pub fn hosted_repo(family: &str, url: &str, repo: &Value) -> ServerRepo {
+    let extensions = repo
+        .get("entries")
+        .and_then(Value::as_array)
+        .map(|list| {
+            list.iter()
+                .filter_map(|e| {
+                    let id = if family == FAMILY_IREADER {
+                        s(e, "pkg").or_else(|| s(e, "id"))
+                    } else {
+                        s(e, "id")
+                    }?;
+                    let installed = e.get("installed").and_then(Value::as_bool).unwrap_or(false);
+                    let latest = s(e, "version").unwrap_or_default();
+                    let mine = s(e, "installedVersion");
+                    // An IReader entry with neither an APK nor a JAR is a JS source: the novel host runs it.
+                    let hostable = family != FAMILY_IREADER || s(e, "apkUrl").is_some() || s(e, "jarUrl").is_some();
+                    if !hostable {
+                        return None;
+                    }
+                    Some(ServerExtension {
+                        name: s(e, "name").unwrap_or_else(|| id.clone()),
+                        id,
+                        version: latest.clone(),
+                        installed,
+                        has_update: installed && mine.as_deref().is_some_and(|m| m != latest),
+                        language: s(e, "lang"),
+                        icon_url: s(e, "iconUrl"),
+                        description: None,
+                        kinds: vec![],
+                        down: false,
+                        error: None,
+                        has_settings: false,
+                        use_for_other_titles: None,
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    ServerRepo {
+        family: family.into(),
+        url: s(repo, "url").unwrap_or_else(|| url.to_string()),
+        name: s(repo, "name").unwrap_or_else(|| url.to_string()),
+        description: None,
+        extensions,
+    }
+}
+
+/// The `hosted.install` arguments for the entry `id` of a `hosted.repo` answer, or None when it isn't listed.
+pub fn hosted_install_args(family: &str, url: &str, repo: &Value, id: &str) -> Option<Value> {
+    match family {
+        FAMILY_SHOSETSU => {
+            let listed = repo
+                .get("entries")?
+                .as_array()?
+                .iter()
+                .any(|e| s(e, "id").as_deref() == Some(id));
+            listed.then(|| json!({ "format": family, "repoUrl": url, "id": id }))
+        }
+        FAMILY_IREADER => {
+            let e = repo
+                .get("entries")?
+                .as_array()?
+                .iter()
+                .find(|e| s(e, "pkg").or_else(|| s(e, "id")).as_deref() == Some(id))?;
+            let mut args = json!({ "format": family, "pkg": id });
+            if let Some(jar) = s(e, "jarUrl") {
+                args["jarUrl"] = json!(jar);
+            } else {
+                args["apkUrl"] = json!(s(e, "apkUrl")?);
+            }
+            Some(args)
+        }
+        _ => None,
+    }
+}
+
+/// A Kotatsu parsers file's stem (`name.jar` gives `name`), the host's `kotatsu:<stem>` package.
+pub fn kotatsu_stem(url: &str) -> String {
+    let path = url.split(['?', '#']).next().unwrap_or(url);
+    let file = path.rsplit('/').next().unwrap_or(path);
+    file.strip_suffix(".jar")
+        .or_else(|| file.strip_suffix(".JAR"))
+        .unwrap_or(file)
+        .to_string()
+}
+
+/// The page of a Kotatsu parsers file: the one extension its address installs.
+pub fn kotatsu_repo(url: &str, installed: &Value) -> ServerRepo {
+    let pkg = format!("kotatsu:{}", kotatsu_stem(url));
+    let found = installed
+        .as_array()
+        .and_then(|a| a.iter().find(|e| s(e, "pkgName").as_deref() == Some(pkg.as_str())));
+    let name = found.and_then(|e| s(e, "name")).unwrap_or_else(|| kotatsu_stem(url));
+    ServerRepo {
+        family: FAMILY_KOTATSU.into(),
+        url: url.to_string(),
+        name: name.clone(),
+        description: None,
+        extensions: vec![ServerExtension {
+            id: pkg,
+            name,
+            version: found.and_then(|e| s(e, "versionName")).unwrap_or_default(),
+            installed: found.is_some(),
+            has_update: false,
+            language: None,
+            icon_url: None,
+            description: None,
+            kinds: vec![],
+            down: false,
+            error: None,
+            has_settings: false,
+            use_for_other_titles: None,
+        }],
+    }
+}
+
 /// The `install` arguments for the Aniyomi extension `pkg` of a `repo` answer, or None when it isn't listed.
 pub fn aniyomi_install_args(repo: &Value, pkg: &str) -> Option<Value> {
     let e = repo
@@ -315,7 +500,38 @@ pub fn aniyomi_addon(internal_name: &str) -> bool {
 pub struct Bridge {
     net: Arc<UserNet>,
     base: String,
+    /// The source client and the site address of the source the calls are for: a check the site shows is solved
+    /// there (hidden window, then the sheet) and the call goes again once.
+    site: Option<(Arc<Net>, String)>,
 }
+
+/// Calls that never open a check: not a site's page (images are many and follow the page calls that did).
+fn opens_check(method: &str) -> bool {
+    !matches!(
+        method,
+        "image"
+            | "installed"
+            | "repo"
+            | "install"
+            | "uninstall"
+            | "cookies"
+            | "userAgent"
+            | "hosted.repo"
+            | "hosted.install"
+    )
+}
+
+/// Placeholder error between the gate and the real one kept on the side.
+const KEPT: &str = "\u{0}kept";
+
+/// The cookies the jar holds for `site`, as the `Cookie` pairs the server's `cookies` call takes.
+fn clearance_pairs(net: &Net, site: &str) -> Vec<(String, String)> {
+    url::Url::parse(site)
+        .map(|u| net.jar.cookies_for(&u))
+        .unwrap_or_default()
+}
+
+static PUSHED: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
 
 fn net_error(e: NetError) -> BridgeError {
     BridgeError::Network(e.to_string())
@@ -330,7 +546,55 @@ impl Bridge {
         Self {
             net,
             base: base.into().trim_end_matches('/').to_string(),
+            site: None,
         }
+    }
+
+    /// Calls for the source at `site_url`, with its checks handled through `net`.
+    pub fn with_site(mut self, net: Arc<Net>, site_url: impl Into<String>) -> Self {
+        self.site = Some((net, site_url.into()));
+        self
+    }
+
+    /// Hands the cookies the app holds for the site (a solved check's, HttpOnly ones too) and the User-Agent of the
+    /// web view that solved it to the server, when they changed since the last time.
+    async fn push_clearance(&self, net: &Net, site: &str) {
+        let pairs = clearance_pairs(net, site);
+        if !pairs.iter().any(|(n, _)| n == "cf_clearance") {
+            return;
+        }
+        let host = url::Url::parse(site)
+            .ok()
+            .and_then(|u| u.host_str().map(str::to_ascii_lowercase))
+            .unwrap_or_default();
+        let agent = net.user_agent_for(&host);
+        let key = format!("{}|{host}", self.base);
+        let print = format!(
+            "{agent}|{}",
+            pairs
+                .iter()
+                .map(|(n, v)| format!("{n}={v}"))
+                .collect::<Vec<_>>()
+                .join(";")
+        );
+        {
+            let pushed = PUSHED.lock().unwrap_or_else(|e| e.into_inner());
+            if pushed.iter().any(|(k, p)| *k == key && *p == print) {
+                return;
+            }
+        }
+        let set: Vec<Value> = pairs.iter().map(|(n, v)| json!([n, v])).collect();
+        if self
+            .call_once("cookies", json!({ "url": site, "set": set }))
+            .await
+            .is_err()
+        {
+            return;
+        }
+        let _ = self.call_once("userAgent", json!({ "set": agent })).await;
+        let mut pushed = PUSHED.lock().unwrap_or_else(|e| e.into_inner());
+        pushed.retain(|(k, _)| *k != key);
+        pushed.push((key, print));
     }
 
     async fn send(&self, method: &str, path: &str, body: Option<Value>) -> Result<Vec<u8>, BridgeError> {
@@ -338,12 +602,22 @@ impl Bridge {
         req.method = method.into();
         req.timeout = Some(std::time::Duration::from_secs(60));
         if let Some(b) = body {
+            // A large library (Kotatsu parsers) takes over a minute to convert and load the first time.
+            if matches!(b["method"].as_str(), Some("install" | "hosted.install")) {
+                req.timeout = Some(yorin_net::PATIENT_TIMEOUT);
+                req.patient = true;
+            }
             req = req.header("Content-Type", "application/json");
             req.body = Some(b.to_string().into_bytes());
         }
         let resp = self.net.send(req).await.map_err(net_error)?;
         if (200..300).contains(&resp.status) {
             return Ok(resp.body.to_vec());
+        }
+        if let Ok(v) = serde_json::from_slice::<Value>(&resp.body) {
+            if v.get("error").is_some_and(|e| e.get("http").is_some()) {
+                parse_call(&resp.body)?;
+            }
         }
         Err(BridgeError::Server(error_message(&resp.body).unwrap_or_else(
             || match resp.status {
@@ -411,6 +685,44 @@ impl Bridge {
     // Aniyomi (the extension host)
 
     pub(crate) async fn call(&self, method: &str, args: Value) -> Result<Value, BridgeError> {
+        let Some((net, site)) = self.site.as_ref().filter(|_| opens_check(method)) else {
+            return self.call_once(method, args).await;
+        };
+        let kept: std::sync::Mutex<Option<BridgeError>> = std::sync::Mutex::new(None);
+        let outcome = net
+            .guard_site(site, || async {
+                self.push_clearance(net, site).await;
+                match self.call_once(method, args.clone()).await {
+                    Ok(v) => Ok(v),
+                    Err(e) => {
+                        let verdict = match &e {
+                            BridgeError::Http { http, .. } => net.judge_remote(
+                                site,
+                                http.status,
+                                &http.headers,
+                                http.snippet.as_bytes(),
+                                http.cloudflare,
+                            ),
+                            _ => Ok(()),
+                        };
+                        *kept.lock().unwrap_or_else(|p| p.into_inner()) = Some(e);
+                        Err(verdict.err().unwrap_or_else(|| NetError::Network(KEPT.into())))
+                    }
+                }
+            })
+            .await;
+        match outcome {
+            Ok(v) => Ok(v),
+            Err(NetError::Network(m)) if m == KEPT => Err(kept
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .take()
+                .unwrap_or_else(|| BridgeError::Server("The call failed".into()))),
+            Err(e) => Err(BridgeError::Server(e.to_string())),
+        }
+    }
+
+    async fn call_once(&self, method: &str, args: Value) -> Result<Value, BridgeError> {
         parse_call(
             &self
                 .send("POST", "mihon/call", Some(json!({ "method": method, "args": args })))
@@ -442,6 +754,44 @@ impl Bridge {
             .and_then(|l| l.iter().find(|e| e.get("pkg").and_then(Value::as_str) == Some(pkg)))
             .and_then(|e| s(e, "iconUrl"));
         self.call("install", args).await?;
+        Ok(icon)
+    }
+
+    /// A Shosetsu repository or an IReader index through the host (`hosted.repo`), with what is installed marked.
+    pub async fn hosted_repo(&self, family: &str, url: &str) -> Result<ServerRepo, BridgeError> {
+        if family == FAMILY_KOTATSU {
+            let installed = self.call("installed", json!({})).await?;
+            return Ok(kotatsu_repo(url, &installed));
+        }
+        let repo = self
+            .call("hosted.repo", json!({ "format": family, "url": url }))
+            .await?;
+        Ok(hosted_repo(family, url, &repo))
+    }
+
+    /// Installs a hosted extension: a Kotatsu parsers file (`id` ignored), or entry `id` of the repository at `url`.
+    /// Returns the icon address, when the entry has one.
+    pub async fn hosted_install(&self, family: &str, url: &str, id: &str) -> Result<Option<String>, BridgeError> {
+        if family == FAMILY_KOTATSU {
+            self.call("hosted.install", json!({ "format": family, "url": url }))
+                .await?;
+            return Ok(None);
+        }
+        let repo = self
+            .call("hosted.repo", json!({ "format": family, "url": url }))
+            .await?;
+        let args = hosted_install_args(family, url, &repo, id)
+            .ok_or_else(|| BridgeError::Server("That extension isn't in the repository any more.".into()))?;
+        let icon = repo
+            .get("entries")
+            .and_then(Value::as_array)
+            .and_then(|l| {
+                l.iter().find(|e| {
+                    s(e, "pkg").or_else(|| s(e, "id")).as_deref() == Some(id) || s(e, "id").as_deref() == Some(id)
+                })
+            })
+            .and_then(|e| s(e, "iconUrl"));
+        self.call("hosted.install", args).await?;
         Ok(icon)
     }
 
@@ -601,5 +951,188 @@ mod tests {
     #[test]
     fn urls_in_a_query_are_encoded() {
         assert_eq!(encode("https://a.b/c?d=e"), "https%3A%2F%2Fa.b%2Fc%3Fd%3De");
+    }
+
+    #[test]
+    fn a_shosetsu_repository_lists_its_entries_and_installs_by_id() {
+        let repo = json!({"name":"Example","url":"https://r.example.org/","entries":[
+            {"id":"a1","pkg":"a1","name":"A","lang":"en","version":"2","installed":true,"installedVersion":"1"},
+            {"id":"b2","name":"B","version":"1","installed":false}]});
+        let r = hosted_repo(FAMILY_SHOSETSU, "https://r.example.org/", &repo);
+        assert_eq!(r.extensions.len(), 2);
+        assert!(r.extensions[0].installed && r.extensions[0].has_update && !r.extensions[1].installed);
+        let args = hosted_install_args(FAMILY_SHOSETSU, "https://r.example.org/", &repo, "b2").unwrap();
+        assert_eq!(
+            args,
+            json!({"format":"shosetsu","repoUrl":"https://r.example.org/","id":"b2"})
+        );
+        assert!(hosted_install_args(FAMILY_SHOSETSU, "u", &repo, "zz").is_none());
+    }
+
+    #[test]
+    fn an_ireader_repository_lists_only_its_jvm_entries() {
+        let repo = json!({"entries":[
+            {"id":"x","pkg":"org.example.x","name":"X","version":"1","jarUrl":"https://r.example.org/x.jar"},
+            {"id":"y","pkg":"org.example.y","name":"Y","version":"1","apkUrl":"https://r.example.org/y.apk"},
+            {"id":"z","pkg":"org.example.z","name":"Z","version":"1"}]});
+        let r = hosted_repo(FAMILY_IREADER, "https://r.example.org/", &repo);
+        assert_eq!(
+            r.extensions.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(),
+            ["org.example.x", "org.example.y"]
+        );
+        let jar = hosted_install_args(FAMILY_IREADER, "u", &repo, "org.example.x").unwrap();
+        assert_eq!(jar["jarUrl"], "https://r.example.org/x.jar");
+        let apk = hosted_install_args(FAMILY_IREADER, "u", &repo, "org.example.y").unwrap();
+        assert_eq!(apk["apkUrl"], "https://r.example.org/y.apk");
+    }
+
+    #[test]
+    fn a_kotatsu_file_is_its_own_page() {
+        assert_eq!(kotatsu_stem("https://p.example.org/dl/parsers.jar?x=1"), "parsers");
+        let installed = json!([{"pkgName":"kotatsu:parsers","name":"Parsers","versionName":"3"}]);
+        let r = kotatsu_repo("https://p.example.org/dl/parsers.jar", &installed);
+        assert!(r.extensions[0].installed);
+        assert_eq!(r.extensions[0].id, "kotatsu:parsers");
+        assert!(!kotatsu_repo("https://p.example.org/dl/other.jar", &installed).extensions[0].installed);
+    }
+
+    #[test]
+    fn an_http_error_keeps_its_status_and_the_cloudflare_flag() {
+        let body = br#"{"error":{"code":"http","message":"Request failed","http":{"status":403,"cloudflare":true}}}"#;
+        let e = parse_call(body).unwrap_err();
+        assert_eq!(
+            e.to_string(),
+            "Request failed (HTTP 403): the site asks for a Cloudflare check"
+        );
+    }
+
+    // MARK: the site check through the host
+
+    use std::{
+        future::Future,
+        pin::Pin,
+        sync::{Mutex, Weak},
+    };
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        net::TcpListener,
+    };
+    use yorin_net::{resilience::HIDDEN_ATTEMPT_SECONDS, ChallengeSolver, Jar, SolveOutcome, SolvePhase, WebCookie};
+
+    struct Solved(Weak<Net>, Mutex<Vec<SolvePhase>>);
+
+    impl ChallengeSolver for Solved {
+        fn solve(
+            &self,
+            url: String,
+            _agent: String,
+            phase: SolvePhase,
+        ) -> Pin<Box<dyn Future<Output = SolveOutcome> + Send>> {
+            self.1.lock().unwrap().push(phase);
+            let net = self.0.upgrade().unwrap();
+            let cookie = WebCookie {
+                name: "cf_clearance".into(),
+                value: "clear".into(),
+                domain: Some("site.example.org".into()),
+                path: Some("/".into()),
+                secure: true,
+                http_only: true,
+                expires: None,
+            };
+            net.import_cookies(&url::Url::parse(&url).unwrap(), &[cookie], Some("Web view UA"));
+            Box::pin(async { SolveOutcome::Cleared })
+        }
+    }
+
+    /// A server that answers a check to the first `page` call, then the page; it logs every call's method and args.
+    async fn host_server(log: Arc<Mutex<Vec<(String, Value)>>>) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let mut checks = 0;
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else {
+                    return;
+                };
+                let mut buf = vec![0u8; 16384];
+                let mut got = 0;
+                let body = loop {
+                    let n = sock.read(&mut buf[got..]).await.unwrap_or(0);
+                    if n == 0 {
+                        break String::new();
+                    }
+                    got += n;
+                    let text = String::from_utf8_lossy(&buf[..got]).to_string();
+                    if let Some((head, rest)) = text.split_once("\r\n\r\n") {
+                        let len = head
+                            .lines()
+                            .find_map(|l| {
+                                l.to_ascii_lowercase()
+                                    .strip_prefix("content-length:")
+                                    .map(|v| v.trim().parse::<usize>().unwrap())
+                            })
+                            .unwrap_or(0);
+                        if rest.len() >= len {
+                            break rest.to_string();
+                        }
+                    }
+                };
+                let call: Value = serde_json::from_str(&body).unwrap_or_default();
+                let method = call["method"].as_str().unwrap_or_default().to_string();
+                log.lock().unwrap().push((method.clone(), call["args"].clone()));
+                let answer = if method == "popular" && checks == 0 {
+                    checks += 1;
+                    json!({"error": {"code": "http", "message": "Request failed",
+                        "http": {"status": 403, "cloudflare": true, "headers": {"server": "cloudflare"}, "snippet": "Just a moment..."}}})
+                } else {
+                    json!({"result": {"mangas": [], "hasNextPage": false}})
+                };
+                let text = answer.to_string();
+                let _ = sock
+                    .write_all(
+                        format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}",
+                            text.len()
+                        )
+                        .as_bytes(),
+                    )
+                    .await;
+            }
+        });
+        format!("http://127.0.0.1:{port}/token")
+    }
+
+    #[tokio::test]
+    async fn a_check_is_solved_then_the_cookies_and_agent_go_to_the_server_and_the_call_repeats() {
+        let log = Arc::new(Mutex::new(vec![]));
+        let base = host_server(log.clone()).await;
+        let dir = tempfile::tempdir().unwrap();
+        let net = Arc::new(Net::new(Arc::new(Jar::load(dir.path().join("cookies.json")))).unwrap());
+        let solver = Arc::new(Solved(Arc::downgrade(&net), Mutex::new(vec![])));
+        net.set_solver(solver.clone());
+        let bridge = Bridge::new(yorin_net::user::shared().unwrap(), base).with_site(net, "https://site.example.org/");
+        bridge.call("popular", json!({"source": "1"})).await.unwrap();
+        let seen: Vec<String> = log.lock().unwrap().iter().map(|(m, _)| m.clone()).collect();
+        assert_eq!(seen, ["popular", "cookies", "userAgent", "popular"]);
+        let cookies = log.lock().unwrap()[1].1.clone();
+        assert_eq!(cookies["set"], json!([["cf_clearance", "clear"]]));
+        assert_eq!(log.lock().unwrap()[2].1["set"], "Web view UA");
+        assert_eq!(
+            *solver.1.lock().unwrap(),
+            vec![SolvePhase::Hidden(HIDDEN_ATTEMPT_SECONDS as u64)]
+        );
+    }
+
+    #[test]
+    fn an_http_error_carries_its_headers_and_snippet() {
+        let body =
+            br#"{"error":{"message":"x","http":{"status":503,"headers":{"server":"cloudflare"},"snippet":"hi"}}}"#;
+        let BridgeError::Http { http, .. } = parse_call(body).unwrap_err() else {
+            panic!()
+        };
+        assert_eq!(http.status, 503);
+        assert_eq!(http.headers, vec![("server".to_string(), "cloudflare".to_string())]);
+        assert_eq!(http.snippet, "hi");
+        assert!(!http.cloudflare);
     }
 }

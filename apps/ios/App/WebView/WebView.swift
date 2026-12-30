@@ -215,6 +215,15 @@ enum WebViewHandOff {
                 host: host
             )
         }
+        // A clearance now in the browser frees the host's queued requests (the user passed the check themselves).
+        for host in Set(hosts) {
+            if let url = URL(string: "https://\(host)/") {
+                let solved = await WebViewChallengeResolver.solved(url: url, before: nil)
+                if solved {
+                    await SourceResilienceCoordinator.shared.cleared(host: host)
+                }
+            }
+        }
         guard let userAgent, !userAgent.isEmpty else { return }
         // The clearance covers its cookie's domain and subdomains (an API host such as
         // api.example.com), so the User-Agent has to as well.
@@ -236,8 +245,13 @@ struct WebPage: Identifiable, Hashable {
     /// The site to open when `error` is a Cloudflare check: the root of the host that showed it
     /// (the failing request is often an API address, which is no page to look at).
     static func challenge(in error: Error) -> WebPage? {
-        guard case let HTTPError.challenge(url) = error,
-              let scheme = url.scheme, let host = url.host,
+        guard let url = (error as? HTTPError)?.challengeURL else { return nil }
+        return root(of: url)
+    }
+
+    /// The root of `url`'s host.
+    static func root(of url: URL) -> WebPage? {
+        guard let scheme = url.scheme, let host = url.host,
               let root = URL(string: "\(scheme)://\(host)/") else { return nil }
         return WebPage(url: root)
     }

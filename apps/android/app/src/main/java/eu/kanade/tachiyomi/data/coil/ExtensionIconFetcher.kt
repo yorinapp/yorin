@@ -16,6 +16,7 @@ import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.extension.util.ExtensionLoader
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.awaitSuccess
+import mihon.feature.aidoku.AidokuManager
 import mihon.feature.jssources.JsExtensionManager
 import mihon.feature.suwayomi.SuwayomiRules
 import mihon.feature.suwayomi.SuwayomiServers
@@ -69,6 +70,7 @@ class ExtensionIconFetcher(
         private val context: Context,
         private val extensionManager: Lazy<ExtensionManager>,
         private val jsExtensionManager: Lazy<JsExtensionManager>,
+        private val aidokuManager: Lazy<AidokuManager>,
         private val suwayomiServers: Lazy<SuwayomiServers>,
     ) : Fetcher.Factory<InstalledSourceIcon> {
         override fun create(data: InstalledSourceIcon, options: Options, imageLoader: ImageLoader): Fetcher {
@@ -83,6 +85,12 @@ class ExtensionIconFetcher(
             }
             // Our JS sources keep the icon the repository published next to their script
             jsExtensionManager.value.iconFile(data.sourceId)?.let { file ->
+                return Fetcher {
+                    val bitmap = BitmapFactory.decodeFile(file.path) ?: error("Unreadable icon $file")
+                    ImageFetchResult(image = bitmap.asImage(), isSampled = false, dataSource = DataSource.DISK)
+                }
+            }
+            aidokuManager.value.iconFile(data.sourceId)?.let { file ->
                 return Fetcher {
                     val bitmap = BitmapFactory.decodeFile(file.path) ?: error("Unreadable icon $file")
                     ImageFetchResult(image = bitmap.asImage(), isSampled = false, dataSource = DataSource.DISK)

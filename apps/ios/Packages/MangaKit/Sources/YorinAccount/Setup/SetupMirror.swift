@@ -330,7 +330,7 @@ public enum SetupMaterial {
         case "addon": ["transport_url", "enabled", "needs_secret"]
         case "server": ["url", "user"]
         case "source": ["pinned", "hidden", "settings"]
-        case "langs": ["codes"]
+        case "langs": ["codes", "show_every"]
         default: []
         }
     }

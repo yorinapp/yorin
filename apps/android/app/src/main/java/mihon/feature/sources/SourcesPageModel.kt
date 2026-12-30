@@ -88,10 +88,13 @@ object SourcesPageBuilder {
     fun repoUrl(ref: ManagedRef): String? = when (ref) {
         is ManagedRef.MangaRepo -> ref.indexUrl
         is ManagedRef.JsRepo -> ref.url
+        is ManagedRef.AidokuRepo -> ref.url
         is ManagedRef.MediaRepo -> ref.url
         is ManagedRef.PluginRepo -> ref.url
         is ManagedRef.CloudStreamRepo -> ref.url
         is ManagedRef.NovelRepo -> ref.url
+        is ManagedRef.ShosetsuRepo -> ref.url
+        is ManagedRef.IReaderRepo -> ref.url
         else -> null
     }
 }

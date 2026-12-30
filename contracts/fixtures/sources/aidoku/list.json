@@ -1,0 +1,5 @@
+{"name":"Example list","sources":[
+  {"id":"en.example","name":"Example Source","version":3,"iconURL":"icons/example.png","downloadURL":"sources/en.example-v3.aix","languages":["en"],"contentRating":0,"baseURL":"https://example.invalid"},
+  {"id":"multi.example","name":"Multi Example","version":1,"downloadURL":"https://example.invalid/multi.aix","languages":["en","fr"],"contentRating":2},
+  {"broken":true}
+]}

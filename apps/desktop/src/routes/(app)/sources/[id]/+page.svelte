@@ -1,9 +1,11 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { api, challengeOf, errorText } from '$lib/api';
   import type { BrowsePage, FilterList, MangaCard as Card, SourceInfo } from '$lib/api/types';
   import Button from '$lib/ds/components/Button.svelte';
+  import { listState, EMPTY_HINT } from '$lib/sources/listState';
   import EmptyState from '$lib/ds/components/EmptyState.svelte';
   import IconButton from '$lib/ds/components/IconButton.svelte';
   import SearchField from '$lib/ds/components/SearchField.svelte';
@@ -23,6 +25,15 @@
   import { keys } from '$lib/keys/scopes.svelte';
   import { healthMonitor } from '$lib/sources/monitor.svelte';
   import { sourcePrefs } from '$lib/sources/prefs.svelte';
+  import {
+    groupSources,
+    visibleSources,
+    type LangSource,
+    type SourceGroup,
+  } from '$lib/sources/languageGroups';
+  import { mangaLangSources } from '$lib/sources/mangaSources';
+  import LanguageSwitch from '$lib/sources/LanguageSwitch.svelte';
+  import { sourceLanguages } from '$lib/sources/languages.svelte';
 
   /** Browse one source: Popular / Latest / Search (debounced) with the source's own filters, endless grid. */
   type Mode = 'popular' | 'latest' | 'search';
@@ -45,6 +56,37 @@
   let settingsOpen = $state(false);
   let searchEl = $state<HTMLInputElement>();
 
+  // The same source in its other languages; opening one remembers the choice for its row.
+  let group = $state<SourceGroup<LangSource> | null>(null);
+  $effect(() => {
+    const id = sourceId;
+    group = null;
+    void (sources.loaded ? Promise.resolve(sources.list) : sources.load())
+      .then(mangaLangSources)
+      .then((list) => {
+        const found = groupSources(list.filter((s) => !s.source.isLocal)).find((g) =>
+          g.all.some((s) => s.id === id),
+        );
+        if (!found || id !== sourceId) return;
+        group = found;
+        sourceLanguages.remember(found.key, found.all.find((s) => s.id === id)!.lang);
+      });
+  });
+  const offered = $derived(
+    group
+      ? [
+          ...new Set([
+            ...visibleSources(group.all, sourceLanguages.value, sourceLanguages.showEvery).map((s) => s.lang),
+            ...(source ? [source.lang] : []),
+          ]),
+        ]
+      : [],
+  );
+  function switchLanguage(lang: string) {
+    const other = group?.all.find((s) => s.lang === lang);
+    if (other) void goto(`/sources/${other.id}`);
+  }
+
   // Browsing a source makes it the last one used (Browse › Sources › Last used).
   $effect(() => {
     if (sourceId) sourcePrefs.use(`/sources/${sourceId}`);
@@ -60,6 +102,15 @@
 
   const active = $derived(changedCount(filters, defaults));
   const challenge = $derived(challengeOf(error));
+  const empty = $derived(listState(1, items.length, !!source && !source.isLocal));
+
+  async function openInWebView() {
+    if (!source) return;
+    if (await api.openChallenge(source.baseUrl).catch(() => false)) {
+      reset();
+      void more();
+    }
+  }
 
   $effect(() => {
     const id = sourceId;
@@ -158,6 +209,11 @@
   title={source?.name ?? 'Source'}
   eyebrow={source ? (source.isLocal ? 'Local' : langName(source.lang)) : 'Manga'}
 >
+  {#snippet titleExtra()}
+    {#if source && offered.length > 1}
+      <LanguageSwitch name={source.name} current={source.lang} languages={offered} onpick={switchLanguage} />
+    {/if}
+  {/snippet}
   {#snippet actions()}
     <div class="search">
       <SearchField bind:value={query} bind:el={searchEl} placeholder="Search {source?.name ?? ''}" />
@@ -271,12 +327,32 @@
     <EmptyState
       icon="search"
       title={mode === 'search' ? 'No results' : 'Nothing here yet'}
-      message={mode === 'search'
-        ? 'Try fewer words, or loosen the filters.'
-        : source?.isLocal
-          ? 'Drop .cbz files or folders on the window to add them to Local.'
-          : 'This source returned an empty list.'}
-    />
+      message={source?.isLocal
+        ? 'Drop .cbz files or folders on the window to add them to Local.'
+        : empty.hint
+          ? EMPTY_HINT
+          : mode === 'search'
+            ? 'Try fewer words, or loosen the filters.'
+            : 'This source returned an empty list.'}
+    >
+      {#snippet actions()}
+        {#if empty.actions.includes('retry')}
+          <Button
+            variant="primary"
+            icon="retry"
+            onclick={() => {
+              reset();
+              void more();
+            }}
+          >
+            Try again
+          </Button>
+        {/if}
+        {#if empty.actions.includes('openInWebView')}
+          <Button variant="secondary" icon="external" onclick={openInWebView}>Open in WebView</Button>
+        {/if}
+      {/snippet}
+    </EmptyState>
   {:else if !hasNext && items.length > 24}
     <p class="end t-footnote t-3">That's everything from {source?.name ?? 'this source'}.</p>
   {/if}

@@ -78,6 +78,8 @@
       const [d, root] = N.parse(String(html), String(baseUri ?? ""));
       return new HostElement(d, root);
     },
+    setTimer: (ms, callback) => N.setTimer(Number(ms), callback),
+    clearTimer: (id) => N.clearTimer(Number(id)),
     prefGet: (source, key) => N.prefGet(Number(source), String(key)),
     prefSet: (source, key, json) => N.prefSet(Number(source), String(key), String(json)),
     evaluate: (script) => N.evaluate(String(script)),

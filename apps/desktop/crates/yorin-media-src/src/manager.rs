@@ -17,7 +17,9 @@ use serde_json::{Map, Value};
 
 use crate::{
     repo::{self, RepoEntry, RepoFormat, RepoIndex, SemVer},
-    setting_values, sha256_hex, HostEnv, MediaError, MediaSource, SettingDef, SettingsStore, MEDIA_API,
+    setting_values, sha256_hex,
+    shims::Shim,
+    HostEnv, LoadOptions, MediaError, MediaSource, SettingDef, SettingsStore, MEDIA_API,
 };
 
 /// A row of `media_source_repo`.
@@ -186,6 +188,18 @@ impl Manager {
             kind: index.format.as_str().into(),
         });
         Ok(index)
+    }
+
+    /// What a repository offers, without saving it: its name, format and the sources merged with what is installed.
+    pub async fn preview_repository(&self, url: &str) -> Result<(String, String, Catalog), MediaError> {
+        let index = self.fetch_index(url, true).await?;
+        let (name, kind) = (index.name.clone(), index.format.as_str().to_string());
+        let record = RepoRecord {
+            url: url.to_string(),
+            name: name.clone(),
+            kind: kind.clone(),
+        };
+        Ok((name, kind, self.assemble(&[record], vec![Some(Ok(index))])))
     }
 
     /// Forgets the repo; its installed sources stay.
@@ -432,6 +446,39 @@ impl Manager {
         Ok(loaded)
     }
 
+    /// Fetches the module JSON at `address` and installs it (the Add dialog's step for a Sora link).
+    pub async fn add_sora_module(&self, address: &str) -> Result<Arc<Installed>, MediaError> {
+        let json = self.download(address, address).await?;
+        self.install_sora_module(&json, address).await
+    }
+
+    /// Installs one Sora module: reads its JSON (fetched from `address`), downloads its script, stores both. The shim is
+    /// not stored: it is bundled and loaded with the script every time.
+    pub async fn install_sora_module(&self, json: &[u8], address: &str) -> Result<Arc<Installed>, MediaError> {
+        let module = crate::sora::SoraModule::parse(json, address)?;
+        let script = self.download(&module.script_url, &module.script_url).await?;
+        self.install_script(&module.bundle(&script)?, &module.entry)
+    }
+
+    /// Installs one Seanime online-streaming provider: its manifest (fetched from `address`) and its payload. The stored
+    /// script only sets the two globals `__seanimeShim.load` takes; the shim is bundled and loads with it every time.
+    pub async fn install_seanime_stream(
+        &self,
+        manifest: &str,
+        address: &str,
+        payload: Option<String>,
+    ) -> Result<Arc<Installed>, MediaError> {
+        let module = crate::seanime::SeanimeStream::parse(manifest, address, self.env.clone()).await?;
+        let code = match payload.or_else(|| module.inline_payload.clone()) {
+            Some(code) => code,
+            None => match &module.payload_url {
+                Some(url) => String::from_utf8_lossy(&self.download(url, url).await?).to_string(),
+                None => String::new(),
+            },
+        };
+        self.install_script(module.bundle(&code).as_bytes(), &module.entry)
+    }
+
     /// Removes the files and the source's settings, secrets included.
     pub fn uninstall(&self, id: i64) -> Result<(), MediaError> {
         let definitions = self.get(id).map(|i| i.settings().to_vec()).unwrap_or_default();
@@ -462,12 +509,21 @@ impl Manager {
         let id = entry.id();
         // Secrets need the declared settings, known only once the script ran: load with what is known, then inject
         // the full set.
-        let source = MediaSource::load(
+        let options = LoadOptions {
+            shim: match entry.format {
+                RepoFormat::Sora => Some(Shim::Sora.source()?.to_string()),
+                RepoFormat::Seanime => Some(crate::shims::seanime_stream_shim()?),
+                _ => None,
+            },
+            ..LoadOptions::default()
+        };
+        let source = MediaSource::load_with(
             script,
             entry.pkg.as_deref().unwrap_or(&entry.script_id),
             &entry.script_id,
             setting_values(self.settings.as_ref(), id, previous),
             self.env.clone(),
+            options,
         )?;
         let values = setting_values(self.settings.as_ref(), id, &source.description.settings);
         if values != setting_values(self.settings.as_ref(), id, previous) {

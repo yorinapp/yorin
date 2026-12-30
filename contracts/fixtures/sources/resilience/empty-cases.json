@@ -1,0 +1,10 @@
+{
+  "about": "listState(page, itemCount, hasSite) for a source's browse, search or latest list when the load did not throw. `hasSite` is true when the source has a web address to open. `expected.state` is results | emptyFirstPage | empty | endOfList; `actions` in display order, from retry | openInWebView; `hint` is a text key or absent. Rules in README.md.",
+  "cases": [
+    { "name": "items", "page": 1, "itemCount": 20, "hasSite": true, "expected": { "state": "results", "actions": [] } },
+    { "name": "empty first page of a site: maybe blocked", "page": 1, "itemCount": 0, "hasSite": true, "expected": { "state": "emptyFirstPage", "actions": ["retry", "openInWebView"], "hint": "source.empty.checkInWebView" } },
+    { "name": "empty first page without a site", "page": 1, "itemCount": 0, "hasSite": false, "expected": { "state": "empty", "actions": ["retry"] } },
+    { "name": "empty later page is the end of the list", "page": 3, "itemCount": 0, "hasSite": true, "expected": { "state": "endOfList", "actions": [] } },
+    { "name": "items on a later page", "page": 2, "itemCount": 5, "hasSite": false, "expected": { "state": "results", "actions": [] } }
+  ]
+}

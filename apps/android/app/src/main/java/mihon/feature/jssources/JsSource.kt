@@ -60,6 +60,18 @@ class JsSource internal constructor(
         loaded.headers.forEach { (name, value) -> set(name, value) }
     }
 
+    /** Title pages the source reported (`web_url`) while the app ran, by the title's url. */
+    private val webLinks = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** The title's own page when the source gave one, else the site plus the url; fails when the source has no site. */
+    override fun getMangaUrl(manga: SManga): String {
+        if (manga.url.startsWith("http")) return manga.url
+        webLinks[manga.url]?.let { return it }
+        if (baseUrl.isBlank()) throw UnsupportedOperationException("This source has no website")
+        // A url that is an id rather than a path (Mana) must not run into the host name.
+        return baseUrl.trimEnd('/') + "/" + manga.url.trimStart('/')
+    }
+
     override suspend fun getPopularManga(page: Int): MangasPage =
         call("getPopularManga", JsMangasPage.serializer(), JsonPrimitive(page)).toMangasPage()
 
@@ -99,6 +111,7 @@ class JsSource internal constructor(
             JsonPrimitive(fetchDetails),
             JsonPrimitive(fetchChapters),
         )
+        update.manga.webUrl?.takeIf { it.isNotEmpty() }?.let { webLinks[manga.url] = it }
         val updated = update.manga.toSManga().also { it.memo = manga.memo }
         return SMangaUpdate(updated, update.chapters.map { it.toSChapter() })
     }
@@ -155,6 +168,50 @@ class JsSource internal constructor(
         }
     }
 
+    /** A shim source with a settings form (`describe().settingsForm`): its rows come from [settingsForm]. */
+    val hasSettingsForm: Boolean get() = loaded.info.settingsForm == true
+
+    /** A shim source that can ask for a Cloudflare check page (`describe().cloudflare`). */
+    val hasCloudflare: Boolean get() = loaded.info.cloudflare == true
+
+    /** The shim format (`paperback`, `mana`, `suwatte`, `seanime`), or null for an ordinary JS source. */
+    val shim: String? get() = loaded.info.shim
+
+    suspend fun settingsForm(): ShimForm = ShimForm.parse(
+        runtime.invoke(index, "getSettingsForm", JsonArray(emptyList())),
+    )
+
+    /** Stores [value] for the form row [key]; the answer is the refreshed form (other rows may change). */
+    suspend fun setSetting(key: String, value: JsonElement): ShimForm =
+        ShimForm.parse(runtime.invoke(index, "setSetting", JsonArray(listOf(JsonPrimitive(key), value))))
+
+    suspend fun cloudflareRequest(): ShimCloudflareRequest? {
+        val answer = jsJson.parseToJsonElement(runtime.invoke(index, "getCloudflareRequest", JsonArray(emptyList())))
+        val o = answer as? JsonObject ?: return null
+        val url = o.string("url") ?: return null
+        val headers = (o["headers"] as? JsonObject).orEmpty().mapNotNull { (k, v) ->
+            (v as? JsonPrimitive)?.contentOrNull?.let { k to it }
+        }.toMap()
+        return ShimCloudflareRequest(url, headers)
+    }
+
+    /** Hands the source the cookies the WebView ended with after the check. */
+    suspend fun saveCloudflareCookies(cookies: List<ShimCookie>) {
+        val list = JsonArray(
+            cookies.map {
+                JsonObject(
+                    mapOf(
+                        "name" to JsonPrimitive(it.name),
+                        "value" to JsonPrimitive(it.value),
+                        "domain" to JsonPrimitive(it.domain),
+                        "path" to JsonPrimitive(it.path),
+                    ),
+                )
+            },
+        )
+        runtime.invoke(index, "saveCloudflareCookies", JsonArray(listOf(list)))
+    }
+
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
         loaded.info.preferences.forEach { json -> preference(screen, json)?.let(screen::addPreference) }
     }
@@ -202,6 +259,19 @@ class JsSource internal constructor(
 
     private fun JsonObject.string(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
 
-    private suspend fun <T> call(method: String, serializer: KSerializer<T>, vararg arguments: JsonElement): T =
-        jsJson.decodeFromString(serializer, runtime.invoke(index, method, JsonArray(arguments.toList())))
+    private suspend fun <T> call(method: String, serializer: KSerializer<T>, vararg arguments: JsonElement): T {
+        val args = JsonArray(arguments.toList())
+        try {
+            return jsJson.decodeFromString(serializer, runtime.invoke(index, method, args))
+        } catch (e: Exception) {
+            val gate = environment.challenge
+            val isCheck = generateSequence<Throwable>(e) { it.cause }
+                .any { it is eu.kanade.tachiyomi.network.interceptor.CloudflareBypassException }
+            if (gate == null || !hasCloudflare || !isCheck) throw e
+            val request = cloudflareRequest() ?: throw e
+            val cookies = gate(request) ?: throw e
+            saveCloudflareCookies(cookies)
+            return jsJson.decodeFromString(serializer, runtime.invoke(index, method, args))
+        }
+    }
 }

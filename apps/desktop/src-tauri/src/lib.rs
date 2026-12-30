@@ -3,6 +3,7 @@
 
 mod account;
 mod backups;
+mod challenge;
 mod commands;
 mod continue_on;
 mod desktop_settings;
@@ -62,6 +63,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         update_errors::update_errors_retry::<tauri::Wry>,
         manga::commands::repos_list,
         manga::commands::repo_add,
+        manga::commands::repo_preview,
         manga::commands::repo_remove,
         manga::commands::extensions_list,
         manga::commands::extension_install,
@@ -168,9 +170,19 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         manga::commands::challenge_open::<tauri::Wry>,
         media::commands::media_repos,
         media::commands::media_repo_add,
+        media::commands::media_repo_preview,
         media::commands::media_repo_remove,
         media::commands::media_extensions,
         media::commands::media_extension_install,
+        media::commands::media_sora_add,
+        media::commands::hayase_preview,
+        media::commands::hayase_add,
+        media::commands::hayase_installed,
+        media::commands::hayase_remove,
+        manga::shims::shim_preview,
+        manga::shims::shim_add,
+        manga::shims::seanime_repo_add,
+        manga::shims::seanime_repos,
         media::commands::media_extension_uninstall,
         media::commands::media_source_settings,
         media::commands::media_source_set_setting,
@@ -234,6 +246,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         media::nuvio::plugin_repos,
         media::nuvio::plugin_preview,
         media::nuvio::link_text,
+        media::nuvio::mihon_store_peek,
         media::nuvio::plugin_add,
         media::nuvio::plugin_update,
         media::nuvio::plugin_remove,
@@ -280,6 +293,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         novels::details::novel_catalog_cover,
         novels::commands::novel_repos,
         novels::commands::novel_repo_add,
+        novels::commands::novel_repo_preview,
         novels::commands::novel_repo_remove,
         novels::commands::novel_repo_refresh,
         novels::commands::novel_catalog,
@@ -385,6 +399,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         tracking::import::tracker_import_run::<tauri::Wry>,
         tracking::discover::discover_rows,
         tracking::discover::manga_recommendations,
+        tracking::suggestions::suggestions_source,
+        tracking::suggestions::suggestions_recommended,
         tracking::discover::discover_schedule,
         tracking::discover::discover_because,
         tracking::discover::discover_trending,
@@ -655,7 +671,9 @@ fn init_manga(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     use tauri::Manager;
     let data = app.path().app_data_dir()?;
     let cache = app.path().app_cache_dir()?;
+    let _ = manga::shims::APP.set(app.handle().clone());
     let state = std::sync::Arc::new(manga::MangaState::open(data, cache).map_err(|e| e.to_string())?);
+    challenge::WindowSolver::install(app.handle().clone(), &state.net);
     let media = std::sync::Arc::new(media::MediaState::new(
         state.db.clone(),
         state.net.clone(),
@@ -680,6 +698,7 @@ fn init_manga(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(std::sync::Arc::new(media::stremio_import::StremioImportState::new(
         media.net.clone(),
     )));
+    let _ = novels.hosted.set(state.clone());
     app.manage(novels.clone());
     if let Some(registry) = app.try_state::<std::sync::Arc<yorin_novel::browser::Registry>>() {
         novels.attach_browser(app.handle().clone(), registry.inner().clone());

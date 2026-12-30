@@ -332,9 +332,8 @@ struct SuwayomiExtensionsView: View {
 
     private var filtered: [SuwayomiExtension] {
         let term = query.trimmingCharacters(in: .whitespaces)
-        let languages = preferences.enabledLanguages
         return extensions.filter { ext in
-            term.isEmpty ? (ext.isInstalled || languages.contains(ext.lang) || ext.lang == "all")
+            term.isEmpty ? (ext.isInstalled || preferences.showsLanguage(ext.lang))
                 : ext.name.localizedCaseInsensitiveContains(term)
         }
     }

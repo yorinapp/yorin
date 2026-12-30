@@ -28,6 +28,12 @@ pub struct PluginEntry {
     pub icon_url: Option<String>,
     pub custom_js: Option<String>,
     pub custom_css: Option<String>,
+    /// IReader JS sources: the source list's shared `runtime.js`, downloaded with the source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime_url: Option<String>,
+    /// IReader JS sources: the index entry as `__ireaderShim.parseIndex` reported it (`load` takes it back).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ireader_entry: Option<String>,
 }
 
 impl PluginEntry {
@@ -47,6 +53,8 @@ pub struct RepoIndex {
     pub repository: String,
     pub name: String,
     pub entries: Vec<PluginEntry>,
+    /// An IReader index (its repository is saved and backed up as kind `ireader`), not an LNReader `plugins.json`.
+    pub ireader: bool,
 }
 
 #[derive(Deserialize)]
@@ -71,6 +79,9 @@ struct Raw {
 
 /// Parses an index fetched from `repo_url`. Urls resolve against it; entries with a bad url are skipped.
 pub fn parse(data: &[u8], repo_url: &str) -> Result<RepoIndex, NovelError> {
+    if crate::ireader::looks_like_index(data) {
+        return crate::ireader::parse_index(data, repo_url).map(|(index, _)| index);
+    }
     let base = Url::parse(repo_url).map_err(|e| NovelError::Repository(format!("{repo_url}: {e}")))?;
     let raw: Vec<Raw> = serde_json::from_slice(data)
         .map_err(|_| NovelError::Repository(format!("{repo_url} is not a plugin repository (plugins.json).")))?;
@@ -89,6 +100,8 @@ pub fn parse(data: &[u8], repo_url: &str) -> Result<RepoIndex, NovelError> {
                 version: r.version,
                 custom_js: r.custom_js,
                 custom_css: r.custom_css,
+                runtime_url: None,
+                ireader_entry: None,
             })
         })
         .collect();
@@ -96,6 +109,7 @@ pub fn parse(data: &[u8], repo_url: &str) -> Result<RepoIndex, NovelError> {
         repository: repo_url.to_string(),
         name: base.host_str().unwrap_or(repo_url).to_string(),
         entries,
+        ireader: false,
     })
 }
 
@@ -197,6 +211,8 @@ mod tests {
             icon_url: None,
             custom_js: None,
             custom_css: None,
+            runtime_url: None,
+            ireader_entry: None,
         }
     }
 

@@ -21,6 +21,7 @@ pub mod novelupdates;
 pub mod oauth;
 pub mod rules;
 pub mod simkl;
+pub mod suggestions;
 pub mod titles;
 pub mod trakt;
 pub mod websites;

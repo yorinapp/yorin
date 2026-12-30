@@ -1,7 +1,10 @@
 // swiftlint:disable file_length type_body_length function_body_length line_length cyclomatic_complexity
 import AixRuntime
+import ExtensionRuntime
 import MangaCore
 import MediaCore
+import MediaRuntime
+import NovelRuntime
 import SourceRuntime
 import SwiftUI
 
@@ -18,7 +21,15 @@ struct SourcesAddSheet: View {
         case repo(RepoPreview)
         case addon(StremioAddonPreview)
         case server(ServerPreview)
+        /// One Sora module (docs/sources-everywhere.md, step 2).
+        case sora(SoraPreview)
+        /// A Hayase manifest: its torrent, subtitle and web-seed extensions.
+        case hayase(HayasePreview)
+        /// Paperback, Mana, Suwatte, Seanime or IReader JS (docs/sources-everywhere.md, step 3 and 5).
+        case shim(ShimPreview)
         case message(String)
+        /// The repository couldn't be read: Try again or Edit link.
+        case failed(String)
         /// A Mihon or Aniyomi link while extensions on this iPhone are off: the switch is needed.
         case needsExtensions(String)
     }
@@ -33,6 +44,8 @@ struct SourcesAddSheet: View {
         let plugins: [NuvioRepositoryPreview]
         /// Other repositories of the same address that exist too; adding the repository adds them.
         var siblings: [Sibling] = []
+        /// A Mihon or Aniyomi repository that runs on this iPhone, added with the same link.
+        var localLink: String?
     }
 
     /// A repository found beside the one pasted (its other index files), with how many sources it lists.
@@ -51,6 +64,20 @@ struct SourcesAddSheet: View {
         }
     }
 
+    private struct SoraPreview {
+        let module: SoraModule
+        let json: Data
+        let address: URL
+    }
+
+    private struct HayasePreview {
+        let manifest: HayaseManifest
+        /// The extensions Yorin can run (not Usenet or code-less ones).
+        var runnable: [HayaseEntry] {
+            manifest.entries.filter(\.supported)
+        }
+    }
+
     private struct ServerPreview {
         let kind: SourceLinkKind
         let url: URL
@@ -63,7 +90,13 @@ struct SourcesAddSheet: View {
     @Environment(\.palette) private var palette
     @State private var link = ""
     @State private var stage = Stage.input
-    @State private var pick = SourcePickState()
+    @State private var ticked: Set<String> = []
+    /// Rows installed from an already added repository that doesn't use the install queue.
+    @State private var got: Set<String> = []
+    @State private var getting: Set<String> = []
+    @State private var search = ""
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @FocusState private var editingLink: Bool
     @State private var working = false
     @State private var error: String?
     @State private var showInDiscover = true
@@ -94,51 +127,15 @@ struct SourcesAddSheet: View {
         self.openServer = openServer
     }
 
-    private var languages: [String] {
-        SourceSections.sortedLanguages(preferences.enabledLanguages)
-    }
-
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    field
-                    switch stage {
-                    case .input:
-                        hint("One box for everything: repos, add-ons, plugin lists and servers. Yorin works out what "
-                            + "the link is.")
-                        takes
-                    case .detecting:
-                        ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
-                    case let .repo(preview):
-                        repoView(preview)
-                    case let .addon(preview):
-                        addonView(preview)
-                    case let .server(preview):
-                        serverView(preview)
-                    case let .needsExtensions(text):
-                        Label(text, systemImage: "info.circle")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .padding(20)
-                        Button("Turn on extensions on this iPhone") {
-                            Task {
-                                await app.localExtensions.setEnabled(true)
-                                await detect()
-                            }
-                        }
-                        .buttonStyle(SourcesPrimaryButtonStyle())
-                        .padding(.horizontal, 16)
-                        .accessibilityIdentifier("sources.add.turnOnExtensions")
-                    case let .message(text):
-                        // A repository a Yorin server takes is described on its card instead.
-                        if yorinOffer == nil {
-                            Label(text, systemImage: "info.circle")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .padding(20)
-                            takes
-                        }
+                    if let content = pickContent, wide {
+                        columns(content)
+                    } else {
+                        field
+                        stageView
                     }
                     if let yorinOffer {
                         yorinOfferCard(yorinOffer)
@@ -166,6 +163,7 @@ struct SourcesAddSheet: View {
             .safeAreaInset(edge: .bottom) { buttons }
         }
         .presentationDetents([.large])
+        .modifier(AddSheetSizing())
         .sheet(isPresented: $addingBookServer) {
             if case let .server(preview) = stage {
                 BookServerSheet(saved: {
@@ -176,15 +174,27 @@ struct SourcesAddSheet: View {
         }
         .onAppear {
             #if DEBUG
-                if SourcesDebugSample.scene == "add" {
+                if SourcesDebugSample.scene == "add" || SourcesDebugSample.scene == "add-added" {
                     link = "https://example.org/manga/index.min.json"
                     let preview = RepoPreview(
-                        kind: .aidokuList, url: URL(string: link) ?? URL(fileURLWithPath: "/"), name: "Example Repo",
-                        signed: true, items: SourcesDebugSample.addItems, plugins: []
+                        kind: .mangaRepo, url: URL(string: link) ?? URL(fileURLWithPath: "/"), name: "Moonlit Repo",
+                        signed: true, items: SourcesDebugSample.addItems, plugins: [], localLink: link
                     )
                     stage = .repo(preview)
                     seedTicks()
                     return
+                }
+                switch SourcesDebugSample.scene {
+                case "add-loading":
+                    link = "https://example.org/repo/index.min.json"
+                    stage = .detecting
+                    return
+                case "add-error":
+                    link = "https://example.org/repo/index.min.json"
+                    stage = .failed(Self.answered(503))
+                    return
+                default:
+                    break
                 }
             #endif
             if link.isEmpty, !initialLink.isEmpty {
@@ -200,6 +210,7 @@ struct SourcesAddSheet: View {
         HStack(spacing: 8) {
             Image(systemName: "link").foregroundStyle(.secondary)
             TextField("Search, or paste any link", text: $link)
+                .focused($editingLink)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .keyboardType(.URL)
@@ -241,7 +252,7 @@ struct SourcesAddSheet: View {
                     [
                         "Manga repos", "Anime and movie repos", "Stremio add-ons", "Aidoku lists",
                         "Book plugin lists", "Nuvio and SkyStream", "OPDS book servers", "Jellyfin and Emby",
-                        "Suwayomi",
+                        "Suwayomi", "Sora and Hayase", "Paperback", "Mana", "Suwatte", "Seanime", "IReader",
                     ],
                     id: \.self
                 ) { name in
@@ -257,185 +268,357 @@ struct SourcesAddSheet: View {
         }
     }
 
-    // MARK: Repo
+    // MARK: Stages
 
-    private func repoView(_ preview: RepoPreview) -> some View {
-        let groups = SourceGrouping.groupAvailable(
-            preview.items.map { $0.grouping() }, languages: languages, order: .popular
-        )
-        let openSections = groups.sections.filter(\.open)
-        let openCount = openSections.reduce(0) { $0 + $1.count }
-        let foldedLanguages = groups.sections.count - openSections.count
-        let previewIDs = openSections.flatMap { Array($0.ids.prefix(SourceGrouping.previewRows)) }.prefix(6)
-        let byID = Dictionary(preview.items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return VStack(alignment: .leading, spacing: 0) {
-            repoCard(preview, groups: groups)
-            if !preview.siblings.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(preview.siblings, id: \.url) { sibling in
-                        Label(sibling.message, systemImage: "plus.circle.fill").font(.footnote.weight(.medium))
-                    }
-                    Text("Adding the repository adds these too.").font(.footnote).foregroundStyle(.secondary)
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 10)
+    @ViewBuilder
+    private var stageView: some View {
+        switch stage {
+        case .input:
+            hint("One box for everything: repos, add-ons, plugin lists and servers. Yorin works out what "
+                + "the link is.")
+            takes
+        case .detecting:
+            SourcePickSkeleton()
+        case .repo, .shim, .sora, .hayase:
+            if let content = pickContent {
+                pickScreen(content)
             }
-            SourcesSectionLabel("PICK WHAT TO INSTALL") {
-                Button("Select all \(openCount)") {
-                    pick.ticked = Set(openSections.flatMap(\.ids))
-                }
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(palette.readableAccent(on: palette.background))
-                .disabled(openCount == 0)
-            }
-            if !groups.sections.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(openSections, id: \.lang) { section in
-                            languageChip("\(SourceSections.languageName(section.lang)) \(section.count)", on: true)
-                        }
-                        if foldedLanguages > 0 {
-                            languageChip("+ \(foldedLanguages) language\(foldedLanguages == 1 ? "" : "s")", on: false)
-                        }
-                    }
-                    .padding(.horizontal, 20)
-                }
-                .padding(.bottom, 10)
-            }
-            VStack(spacing: 0) {
-                ForEach(Array(previewIDs), id: \.self) { id in
-                    if let item = byID[id] {
-                        if id != previewIDs.first {
-                            Divider().padding(.leading, 14)
-                        }
-                        pickRow(item)
-                    }
-                }
-                if openCount > previewIDs.count || foldedLanguages > 0 {
-                    Divider().padding(.leading, 14)
-                    NavigationLink {
-                        SourcesRepoPage(
-                            title: preview.name,
-                            subtitle: "\(preview.items.count) sources",
-                            items: preview.items,
-                            state: pick
-                        ) { chosen in
-                            queue.enqueue(chosen, app: app)
-                            dismiss()
-                        }
-                    } label: {
-                        HStack {
-                            Text(openCount > previewIDs.count
-                                ? "\(openCount - previewIDs.count) more in these languages"
-                                : "See the other languages")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 46)
-                    }
-                    .buttonStyle(.plain)
-                }
-                if previewIDs.isEmpty {
-                    Text(preview.items.isEmpty ? "This repo lists no sources." : "Nothing in your languages. "
-                        + "Open the list to see the others.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+        case let .addon(preview):
+            addonView(preview)
+        case let .server(preview):
+            serverView(preview)
+        case let .needsExtensions(text):
+            Label(text, systemImage: "info.circle")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .padding(20)
+            Button("Turn on extensions on this iPhone") {
+                Task {
+                    await app.localExtensions.setEnabled(true)
+                    await detect()
                 }
             }
-            .sourcesCard()
+            .buttonStyle(SourcesPrimaryButtonStyle())
             .padding(.horizontal, 16)
-            if groups.leftOut > 0 {
-                hint(
-                    "\(groups.leftOut) source\(groups.leftOut == 1 ? "" : "s") that don't run on this device left out."
+            .accessibilityIdentifier("sources.add.turnOnExtensions")
+        case let .message(text):
+            // A repository a Yorin server takes is described on its card instead.
+            if yorinOffer == nil {
+                Label(text, systemImage: "info.circle")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .padding(20)
+                takes
+            }
+        case let .failed(message):
+            if yorinOffer == nil {
+                SourcePickError(message: message) {
+                    Task { await detect() }
+                } edit: {
+                    stage = .input
+                    editingLink = true
+                }
+            }
+        }
+    }
+
+    // MARK: Pick what to install
+
+    /// What the one result screen shows, whatever the format.
+    private struct PickContent {
+        var name: String
+        var iconURL: URL?
+        var format: String
+        var signed: Bool?
+        var picks: [SourcePick]
+        var siblings: [String] = []
+        var notes: [String] = []
+        /// The address it is added as, to see whether it is there already.
+        var address: String
+        /// A repository (more than one source may come), not a single module.
+        var isRepository = true
+    }
+
+    private var pickContent: PickContent? {
+        switch stage {
+        case let .repo(preview):
+            let format = preview.localLink != nil
+                ? (preview.kind == .mediaRepo ? "Aniyomi extensions" : "Mihon extensions")
+                : formatLabel(preview.kind)
+            var notes: [String] = []
+            if preview.signed == false {
+                notes.append("Unverified: Yorin can't check these sources' scripts. They run in their own sandbox, "
+                    + "but only install sources you trust.")
+            }
+            return PickContent(
+                name: preview.name, format: format, signed: preview.signed,
+                picks: preview.items.map(SourcePick.init), siblings: preview.siblings.map(\.message), notes: notes,
+                address: preview.url.absoluteString
+            )
+        case let .shim(preview):
+            let picks = preview.entries.map { entry in
+                SourcePick(
+                    id: entry.id, name: entry.name, lang: entry.lang,
+                    languages: entry.lang.isEmpty ? [] : [entry.lang],
+                    lead: entry.kind, tail: entry.version.isEmpty ? "" : "v\(entry.version)",
+                    iconURL: entry.iconURL, repository: preview.url.absoluteString, reason: entry.reason,
+                    installed: entry.installed || got.contains(entry.id)
                 )
             }
-            if preview.signed == false {
-                hint("Unverified: Yorin can't check these sources' scripts. They run in their own sandbox, but only "
-                    + "install sources you trust.")
+            return PickContent(
+                name: preview.name, format: preview.formatName, picks: picks,
+                notes: [preview.note, "Unverified: the source's own code runs on this device."].compactMap(\.self),
+                address: preview.url.absoluteString, isRepository: preview.isRepository
+            )
+        case let .hayase(preview):
+            let picks = preview.manifest.entries.map { entry in
+                SourcePick(
+                    id: entry.id, name: entry.name, lang: "", languages: [],
+                    lead: Self.hayaseKind(entry.kind), tail: entry.version.isEmpty ? "" : "v\(entry.version)",
+                    iconURL: entry.iconURL, repository: preview.manifest.url.absoluteString,
+                    reason: entry.supported ? nil : (entry.reason ?? "Not supported")
+                )
             }
+            return PickContent(
+                name: preview.manifest.name ?? preview.manifest.url.host ?? "Extensions",
+                format: "Hayase extensions", picks: picks,
+                notes: ["Torrent sources add streams to the anime player; subtitle sources add subtitles."],
+                address: preview.manifest.url.absoluteString
+            )
+        case let .sora(preview):
+            let entry = preview.module.entry
+            return PickContent(
+                name: entry.name, iconURL: entry.iconURL, format: "Sora module",
+                picks: [SourcePick(
+                    id: String(entry.id), name: entry.name, lang: entry.lang, languages: [entry.lang],
+                    tail: "v\(entry.version)", iconURL: entry.iconURL, repository: preview.address.absoluteString
+                )],
+                notes: ["Unverified: the module's own script runs on this device."],
+                address: preview.address.absoluteString, isRepository: false
+            )
+        default:
+            return nil
         }
     }
 
-    private func languageChip(_ title: String, on: Bool) -> some View {
-        Text(title)
-            .font(.footnote.weight(on ? .semibold : .medium))
-            .foregroundStyle(on ? Color(.systemBackground) : Color.primary)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 32)
-            .background(on ? Color.primary : Color.primary.opacity(0.08), in: Capsule())
+    private func pickList(_ content: PickContent) -> SourcePickList {
+        SourcePickList(content.picks, preferences: preferences)
     }
 
-    private func pickRow(_ item: AvailableItem) -> some View {
-        Button { pick.toggle(item.id) } label: {
-            HStack(spacing: 12) {
-                SourceCheckbox(on: pick.ticked.contains(item.id))
-                SourceIcon(name: item.name, url: item.iconURL, size: 36)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(item.name).font(.body.weight(.semibold)).lineLimit(1)
-                        if item.popular {
-                            SourceKindBadge(text: "POPULAR")
-                        }
-                    }
-                    Text(item.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Spacer(minLength: 0)
+    private func isAdded(_ content: PickContent) -> Bool {
+        #if DEBUG
+            if SourcesDebugSample.scene == "add-added" {
+                return true
             }
-            .padding(.horizontal, 14)
-            .frame(minHeight: 54)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(pick.ticked.contains(item.id) ? .isSelected : [])
+        #endif
+        guard content.isRepository else { return false }
+        var known = SourcesPageModel.shared.repos.map(\.url)
+        known += preferences.extensionRepositories + AidokuSourceLists.shared.urls
+        known += ShimRepositoryStore().items.map(\.url) + HostedRepositoryStore().items.map(\.url)
+        known += app.localExtensions.repositories.map(\.url)
+        return known.map(SourcesPageModel.key).contains(SourcesPageModel.key(content.address))
     }
 
-    private func repoCard(_ preview: RepoPreview, groups: SourceGroups) -> some View {
-        let device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                SourceIcon(name: preview.name, url: nil, size: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(preview.name).font(.headline)
-                    Text("\(formatLabel(preview.kind)) · \(groups.total + groups.leftOut) sources")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+    private var wide: Bool {
+        sizeClass == .regular && UIDevice.current.userInterfaceIdiom == .pad
+    }
+
+    private func actions(added: Bool) -> SourcePickActions {
+        SourcePickActions(
+            added: added,
+            toggle: { group in
+                if group.isTicked(ticked) {
+                    ticked.subtract(group.picks.map(\.id))
+                } else {
+                    ticked.formUnion(group.ids)
                 }
+                Haptics.play(.selection)
+            },
+            get: { group in get(group) },
+            state: { group in
+                if group.picks.contains(where: { getting.contains($0.id) }) {
+                    return .working
+                }
+                let states = group.picks.map { queue.state($0.id) }
+                return states.first(where: \.isActive) ?? states.first { $0 == .done } ?? .idle
             }
-            ChipFlow(spacing: 6, maxRows: 2) {
-                if let signed = preview.signed {
-                    factChip(
-                        signed ? "Signed" : "Unverified",
-                        systemImage: signed ? "checkmark.seal.fill" : "exclamationmark.triangle.fill",
-                        tint: signed ? .green : .orange
+        )
+    }
+
+    /// "Get" on a row of a repository that is added already.
+    private func get(_ group: SourcePickGroup) {
+        let ids = Set(group.ids)
+        switch stage {
+        case let .repo(preview):
+            queue.enqueue(preview.items.filter { ids.contains($0.id) }, app: app)
+        case let .shim(preview):
+            getting.formUnion(ids)
+            Task {
+                defer { getting.subtract(ids) }
+                do {
+                    let failed = try await ShimPreviewLoader.add(
+                        preview, chosen: preview.entries.filter { ids.contains($0.id) }, app: app
                     )
+                    if failed.isEmpty {
+                        got.formUnion(ids)
+                        onChanged()
+                    } else {
+                        error = failed.joined(separator: "\n")
+                    }
+                } catch {
+                    self.error = error.localizedDescription
                 }
-                factChip("Works on \(device)", systemImage: nil, tint: .secondary)
+            }
+        case let .hayase(preview):
+            getting.formUnion(ids)
+            Task {
+                defer { getting.subtract(ids) }
+                for entry in preview.runnable where ids.contains(entry.id) {
+                    do {
+                        _ = try await app.media.hayase.install(entry, from: preview.manifest.url)
+                        got.insert(entry.id)
+                    } catch {
+                        self.error = error.localizedDescription
+                    }
+                }
+                onChanged()
+            }
+        default:
+            break
+        }
+    }
+
+    private func labelText(_ list: SourcePickList) -> some View {
+        SourcesSectionLabel("PICK WHAT TO INSTALL") {
+            let count = list.shown.count { !$0.ids.isEmpty }
+            Button("Select all \(count)") {
+                ticked = Set(list.shown.flatMap(\.ids))
+            }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(palette.readableAccent(on: palette.background))
+            .disabled(count == 0)
+        }
+    }
+
+    private func headerCard(_ content: PickContent, _ list: SourcePickList) -> some View {
+        SourcePickHeaderCard(header: SourcePickHeader(
+            name: content.name, iconURL: content.iconURL, line: SourcePickHeader.line(content.format, list),
+            signed: content.signed
+        ))
+    }
+
+    @ViewBuilder
+    private func notes(_ content: PickContent) -> some View {
+        if !content.siblings.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(content.siblings, id: \.self) { message in
+                    Label(message, systemImage: "plus.circle.fill").font(.footnote.weight(.medium))
+                }
+                Text("Adding the repository adds these too.").font(.footnote).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 10)
+        }
+        ForEach(content.notes, id: \.self) { hint($0) }
+    }
+
+    /// The first rows, then a way to the whole list (and the other languages).
+    private func rows(_ content: PickContent, _ list: SourcePickList, added: Bool) -> some View {
+        let limit = wide ? 7 : 6
+        let preview = Array(list.shown.prefix(limit))
+        let remaining = list.shown.count - preview.count
+        let actions = actions(added: added)
+        return SourcePickCard(groups: preview, ticked: ticked, actions: actions) {
+            if remaining > 0 || list.hiddenEntries > 0 {
+                if !preview.isEmpty {
+                    Divider().padding(.leading, 14)
+                }
+                NavigationLink {
+                    SourcePickPage(title: content.name, list: list, ticked: $ticked, actions: actions)
+                } label: {
+                    HStack {
+                        Text(remaining > 0 ? "\(remaining) more in your languages"
+                            : "\(list.hiddenEntries) more in other languages")
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 46)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            if content.picks.isEmpty {
+                Text("This repo lists no sources.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .padding(14)
             }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .sourcesCard()
-        .padding(.horizontal, 16)
-        .padding(.top, 14)
+    }
+
+    private func addedBanner(_ list: SourcePickList) -> some View {
+        SourcePickAddedBanner(installed: list.all.count(where: \.installed))
+    }
+
+    private func pickScreen(_ content: PickContent) -> some View {
+        let list = pickList(content)
+        let added = isAdded(content)
+        return VStack(alignment: .leading, spacing: 0) {
+            headerCard(content, list)
+                .padding(.horizontal, 16)
+                .padding(.top, 14)
+            if added {
+                addedBanner(list)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+            }
+            notes(content)
+            labelText(list)
+            SourceLanguageChips(list: list)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 10)
+            rows(content, list, added: added)
+                .padding(.horizontal, 16)
+        }
+    }
+
+    /// iPad: the link, the repository and its languages on the left; the pick list with search on the right.
+    private func columns(_ content: PickContent) -> some View {
+        let list = pickList(content)
+        let added = isAdded(content)
+        let text = search.trimmingCharacters(in: .whitespaces)
+        var shown = list
+        if !text.isEmpty {
+            shown.shown = list.all.filter { $0.name.localizedCaseInsensitiveContains(text) }
+            shown.others = []
+            shown.hiddenEntries = 0
+        }
+        return HStack(alignment: .top, spacing: 4) {
+            VStack(alignment: .leading, spacing: 12) {
+                field
+                headerCard(content, list).padding(.horizontal, 16)
+                SourcesSectionLabel("LANGUAGES").padding(.bottom, -12)
+                SourceLanguageChips(list: list).padding(.horizontal, 20)
+                notes(content)
+            }
+            .frame(width: 280)
+            VStack(alignment: .leading, spacing: 0) {
+                if added {
+                    addedBanner(list).padding(.horizontal, 16).padding(.top, 8)
+                }
+                labelText(list).padding(.top, -12)
+                SourcePickSearchField(query: $search, count: list.entries).padding(.bottom, 8)
+                rows(content, shown, added: added).padding(.horizontal, 16)
+            }
+        }
+        .padding(.top, 4)
     }
 
     private func factChip(_ text: String, systemImage: String?, tint: Color) -> some View {
-        HStack(spacing: 4) {
-            if let systemImage {
-                Image(systemName: systemImage).font(.caption2)
-            }
-            Text(text).font(.caption.weight(.semibold))
-        }
-        .foregroundStyle(tint)
-        .padding(.horizontal, 9)
-        .frame(minHeight: 26)
-        .background(tint.opacity(0.14), in: Capsule())
+        SourceFactChip(text: text, systemImage: systemImage, tint: tint)
     }
 
     private func formatLabel(_ kind: SourceLinkKind) -> String {
@@ -491,6 +674,64 @@ struct SourcesAddSheet: View {
             .padding(14)
             .sourcesCard()
             .padding(.horizontal, 16)
+        }
+    }
+
+    // MARK: Sora and Hayase
+
+    private static func hayaseKind(_ kind: HayaseEntry.Kind) -> String {
+        switch kind {
+        case .torrent: "Torrent source"
+        case .subtitle: "Subtitle source"
+        case .webseed: "Web-seed source"
+        case .nzb: "Usenet source"
+        case .unknown: "Unknown"
+        }
+    }
+
+    private func addSora(_ preview: SoraPreview) async {
+        working = true
+        error = nil
+        defer { working = false }
+        do {
+            _ = try await app.media.manager.installSoraModule(json: preview.json, address: preview.address)
+            await app.media.refresh()
+            Haptics.play(.success)
+            onChanged()
+            dismiss()
+        } catch {
+            self.error = error.localizedDescription
+            Haptics.play(.failure)
+        }
+    }
+
+    private func addHayase(_ preview: HayasePreview, install: Bool) async {
+        working = true
+        error = nil
+        defer { working = false }
+        var failed: [String] = []
+        do {
+            _ = try await app.media.hayase.addManifest(preview.manifest.url)
+        } catch {
+            self.error = error.localizedDescription
+            Haptics.play(.failure)
+            return
+        }
+        for entry in preview.runnable where install && ticked.contains(entry.id) {
+            do {
+                _ = try await app.media.hayase.install(entry, from: preview.manifest.url)
+            } catch {
+                failed.append("\(entry.name): \(error.localizedDescription)")
+            }
+        }
+        await app.media.refresh()
+        onChanged()
+        if failed.isEmpty {
+            Haptics.play(.success)
+            dismiss()
+        } else {
+            self.error = failed.joined(separator: "\n")
+            Haptics.play(.failure)
         }
     }
 
@@ -556,31 +797,10 @@ struct SourcesAddSheet: View {
     @ViewBuilder
     private var buttons: some View {
         switch stage {
-        case let .repo(preview):
-            let chosen = preview.items.filter { pick.ticked.contains($0.id) && !$0.installed && $0.runnable }
-            let pluginCount = preview.plugins.isEmpty ? 0 : chosen.count
-            VStack(spacing: 8) {
-                Button {
-                    Task { await addRepository(preview, install: true) }
-                } label: {
-                    if working {
-                        ProgressView()
-                    } else {
-                        Text(chosen.isEmpty ? "Add repo" : "Add repo and install \(chosen.count)")
-                    }
-                }
-                .buttonStyle(SourcesPrimaryButtonStyle())
-                .disabled(working)
-                .accessibilityLabel(pluginCount > 0 ? "Add repo and set up \(pluginCount)" : "")
-                if !chosen.isEmpty {
-                    Button("Only add the repo") { Task { await addRepository(preview, install: false) } }
-                        .buttonStyle(SourcesSecondaryButtonStyle())
-                        .disabled(working)
-                }
+        case .repo, .shim, .sora, .hayase:
+            if let content = pickContent, !isAdded(content) {
+                pickButtons(content)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(.bar)
         case let .addon(preview):
             let replacing = app.media.stremio.replaced(by: preview) != nil
             bottom {
@@ -612,6 +832,60 @@ struct SourcesAddSheet: View {
         }
     }
 
+    /// "Add repo and install N" and "Only add the repo".
+    private func pickButtons(_ content: PickContent) -> some View {
+        let list = pickList(content)
+        let count = list.chosen(ticked)
+        let title = if content.isRepository {
+            count == 0 ? "Add repo" : "Add repo and install \(count)"
+        } else {
+            "Add source"
+        }
+        let primary = Button { Task { await add(install: true) } } label: {
+            if working {
+                ProgressView()
+            } else {
+                Text(title)
+            }
+        }
+        .buttonStyle(SourcesPrimaryButtonStyle())
+        .disabled(working || (!content.isRepository && count == 0))
+        let secondary = Button("Only add the repo") { Task { await add(install: false) } }
+            .buttonStyle(SourcesSecondaryButtonStyle())
+            .disabled(working)
+        return Group {
+            if wide {
+                HStack(spacing: 10) {
+                    Spacer()
+                    if count > 0, content.isRepository {
+                        secondary.frame(maxWidth: 240)
+                    }
+                    primary.frame(maxWidth: 300)
+                }
+            } else {
+                VStack(spacing: 8) {
+                    primary
+                    if count > 0, content.isRepository {
+                        secondary
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.bar)
+    }
+
+    private func add(install: Bool) async {
+        switch stage {
+        case let .repo(preview): await addRepository(preview, install: install)
+        case let .shim(preview): await addShim(preview, install: install)
+        case let .sora(preview): await addSora(preview)
+        case let .hayase(preview): await addHayase(preview, install: install)
+        default: break
+        }
+    }
+
     private func bottom(@ViewBuilder _ content: () -> some View) -> some View {
         content()
             .padding(.horizontal, 16)
@@ -622,14 +896,33 @@ struct SourcesAddSheet: View {
     // MARK: Actions
 
     private func detect() async {
-        let text = link.trimmingCharacters(in: .whitespacesAndNewlines)
+        var text = link.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         error = nil
-        pick = SourcePickState()
+        ticked = []
+        got = []
+        search = ""
         yorinOffer = nil
         yorinAdded = false
         yorinPreview = nil
         stage = .detecting
+        // A deep link of another format (hayase://, aidoku:// ...) names its repository in `url`.
+        if let scheme = URL(string: text)?.scheme?.lowercased(), scheme != "http", scheme != "https" {
+            let found = SourceFormats.detectFormat(text)
+            if ["tachiyomi", "mihon"].contains(scheme) {
+                // `mihon://extension-store?url=…` and `tachiyomi://add-repo?url=…`: the repository is the address.
+                if let repo = URLComponents(string: text)?.queryItems?.first(where: { $0.name == "url" })?.value?
+                    .trimmingCharacters(in: .whitespacesAndNewlines), !repo.isEmpty {
+                    text = repo
+                }
+            } else if !found.viaDetectLink, let format = found.format {
+                guard let repo = found.repoURL, URL(string: repo) != nil else {
+                    stage = .message(SourceFormats.info(for: format)?.message ?? Self.works)
+                    return
+                }
+                text = repo
+            }
+        }
         let lower = text.lowercased()
         let special = lower.hasPrefix("stremio://") || lower.hasPrefix("cloudstreamrepo:")
         var address = special ? nil : MediaRepoInput.normalize(text)
@@ -640,10 +933,49 @@ struct SourcesAddSheet: View {
             stage = .message("That doesn't look like a web address. " + Self.works)
             return
         }
-        let body = if let address {
+        var body = if let address {
             await Self.fetchText(address)
         } else {
             nil as String?
+        }
+        // A Kotatsu list of sites or catalog of parser repositories is no repository: say so.
+        if let notice = SourceNotices.notice(forBody: body) {
+            stage = .message(notice)
+            return
+        }
+        // Formats by the shape of what the link answers (Sora, Hayase, and the ones this device cannot run yet).
+        let found = SourceFormats.detectFormat(address?.absoluteString ?? text, fetched: body)
+        if !found.viaDetectLink, let format = found.format, let address, await openFormat(
+            format,
+            address: address,
+            body: body
+        ) {
+            return
+        }
+        // A repository shared as its folder or its page (which may answer HTML or 404): the index file inside it, found
+        // by
+        // its JSON shape (RepoPageResolver). A format with its own step opens it; the rest go the usual way on that
+        // file.
+        if found.format == nil, let page = address, page.scheme?.hasPrefix("http") == true {
+            switch await RepoPageResolver.resolve(page.absoluteString, pageBody: body, fetch: { link in
+                guard let url = URL(string: link) else { return nil }
+                return await Self.fetchText(url)
+            }) {
+            case let .notice(message)?:
+                stage = .message(message)
+                return
+            case let .index(format, url, indexBody)?:
+                if let indexURL = URL(string: url) {
+                    if await openFormat(format, address: indexURL, body: indexBody) {
+                        return
+                    }
+                    address = indexURL
+                    // Mihon's `index.pb` is taken by its address alone.
+                    body = indexBody.isEmpty ? nil : indexBody
+                }
+            case nil:
+                break
+            }
         }
         var kind = SourceLinks.detectLink(address?.absoluteString ?? text, fetched: body)
         var siblingCandidates = address.map(RepositorySiblings.siblings(of:)) ?? []
@@ -651,13 +983,20 @@ struct SourcesAddSheet: View {
         if kind == .unknown, let address {
             // A GitHub repository page: its raw index files on the default branch and on a branch named `repo`.
             let found = await Self.probeRepositories(RepositorySiblings.candidates(forGitHubPage: address))
-            if let first = found.first {
+            // Mihon's `index.pb` names the repository when it answers: an `index.json` beside it is the same store.
+            if let first = found.first(where: { $0.kind == .unsupported }) ?? found.first {
                 kind = first.kind
                 target = first.url
-                siblingCandidates = found.dropFirst().map { .init(kind: $0.kind, urls: [$0.url]) }
+                siblingCandidates = found.filter { $0.url != first.url }.map { .init(kind: $0.kind, urls: [$0.url]) }
             } else if let probe = await Self.probeServer(address) {
                 kind = probe
             }
+        }
+        // A link that didn't answer at all is an error to try again, not an unknown kind.
+        if kind == .unknown, body == nil, let address, address.scheme?.hasPrefix("http") == true {
+            stage = await .failed(Self.failure(of: address))
+            await loadYorinOffer(text)
+            return
         }
         // A CloudStream repository shows its card at once; the engine that runs it starts meanwhile.
         if kind == .skystreamRepo, await offerCloudStream(text) {
@@ -665,7 +1004,8 @@ struct SourcesAddSheet: View {
         }
         do {
             try await open(kind, text: target?.absoluteString ?? text, address: target)
-            await loadYorinOffer(text)
+            // A Mihon repository found behind a page or folder is offered to a Yorin server as the file it found.
+            await loadYorinOffer(kind == .unsupported ? (target?.absoluteString ?? text) : text)
             if !siblingCandidates.isEmpty, let target {
                 await attachSiblings(siblingCandidates, to: target)
             }
@@ -678,8 +1018,79 @@ struct SourcesAddSheet: View {
             stage = .detecting
             await loadYorinOffer(text)
             if case .detecting = stage {
-                stage = .message(original)
+                stage = .failed(original)
             }
+        }
+    }
+
+    /// The formats of `docs/sources-everywhere.md`: Sora and Hayase get their step; a format this device cannot run
+    /// says
+    /// so in words (`SourceFormats.formats`). False for a format the usual flow already handles.
+    private func openFormat(_ format: String, address: URL, body: String?) async -> Bool {
+        guard let info = SourceFormats.info(for: format) else { return false }
+        switch format {
+        case "sora":
+            guard let body else { return false }
+            do {
+                let module = try SoraModule(json: Data(body.utf8), address: address)
+                stage = .sora(SoraPreview(module: module, json: Data(body.utf8), address: address))
+                seedTicks()
+            } catch {
+                stage = .message(error.localizedDescription)
+            }
+            return true
+        case "hayase":
+            guard let body else { return false }
+            do {
+                stage = try await .hayase(HayasePreview(manifest: HayaseManifestReader.parse(body, url: address)))
+                seedTicks()
+            } catch {
+                stage = .message(error.localizedDescription)
+            }
+            return true
+        case _ where ShimPreviewLoader.formats.contains(format):
+            guard info.status == .works else {
+                stage = .message(info.message)
+                return true
+            }
+            guard let body else { return false }
+            do {
+                let preview = try await ShimPreviewLoader.load(format: format, address: address, body: body, app: app)
+                stage = .shim(preview)
+                seedTicks()
+            } catch {
+                stage = .message(error.localizedDescription)
+            }
+            return true
+        case "kotatsu", "shosetsu":
+            // Run by the shared Kotlin host: this iPhone's runtime (the switch) or a connected Yorin server.
+            guard info.status == .works else {
+                stage = .message(info.message)
+                return true
+            }
+            if HostedTarget.available(app: app) == nil {
+                stage = app.localExtensions.isInBuild && !app.localExtensions.enabled
+                    ? .needsExtensions(HostedTarget.unavailableMessage(app: app))
+                    : .message(HostedTarget.unavailableMessage(app: app))
+                return true
+            }
+            do {
+                let preview = format == "kotatsu"
+                    ? try ShimPreviewLoader.loadKotatsu(address: address, app: app)
+                    : try await ShimPreviewLoader.loadShosetsu(address: address, app: app)
+                stage = .shim(preview)
+                seedTicks()
+            } catch {
+                stage = .message(error.localizedDescription)
+            }
+            return true
+        case "tsundoku":
+            // A Mihon-style repository whose extensions have novel sources: the Mihon flow installs them.
+            return false
+        default:
+            guard info.status == .missing || info.status == .never else { return false }
+            stage = .message(info.message)
+            return true
         }
     }
 
@@ -866,14 +1277,17 @@ struct SourcesAddSheet: View {
             // iPhone when the beta switch is on (docs/ios-on-device-extensions.md, Layout): they join the Extension
             // repositories of Manga or Anime, like any other.
             let hub = app.localExtensions
-            if hub.isInBuild, hub.enabled, let repo = try? await hub.addRepository(text) {
-                let anime = repo.extensions.contains(where: \.isAnime) && !repo.extensions.contains { !$0.isAnime }
-                stage = .message(
-                    "Added \(repo.name) (\(repo.extensions.count) extensions). Install its extensions from "
-                        + "Extension repositories under \(anime ? "Anime" : "Manga") in Settings › Sources."
-                )
-                onChanged()
-                return
+            if hub.isInBuild, hub.enabled {
+                do {
+                    stage = try await .repo(localPreview(text, address: address))
+                    seedTicks()
+                    return
+                } catch {
+                    if check != .unusable {
+                        stage = .failed(error.localizedDescription)
+                        return
+                    }
+                }
             }
             if hub.isInBuild, !hub.enabled, check != .unusable {
                 stage = .needsExtensions("This is a Mihon or Aniyomi repository. Its extensions run on this iPhone, "
@@ -882,7 +1296,8 @@ struct SourcesAddSheet: View {
             }
             stage = .message(RepositoryLinkCheck.message(check == .unusable ? .mihonManga : check, field: .manga))
         case .unknown:
-            stage = .message("Yorin can't tell what this link is. " + Self.works)
+            stage = .message(address?.scheme?.hasPrefix("http") == true
+                ? SourceNotices.noIndex : "Yorin can't tell what this link is. " + Self.works)
         case .stremioAddon:
             stage = try await .addon(app.media.stremio.preview(text))
         case .jellyfinServer, .opdsServer, .suwayomiServer:
@@ -974,6 +1389,44 @@ struct SourcesAddSheet: View {
         }
     }
 
+    /// A Mihon or Aniyomi repository read by this iPhone's runtime, not added yet.
+    private func localPreview(_ text: String, address: URL?) async throws -> RepoPreview {
+        let hub = app.localExtensions
+        let repo = try await hub.previewRepository(text)
+        let items = repo.extensions.map { ext in
+            let record = hub.installedRecord(ext.pkg)
+            return AvailableItem(
+                ext, repository: repo.url, installed: record != nil,
+                hasUpdate: record.map { ext.versionCode > $0.info.versionCode } ?? false
+            )
+        }
+        let anime = repo.extensions.contains(where: \.isAnime) && !repo.extensions.contains { !$0.isAnime }
+        let url = address ?? URL(string: text) ?? URL(fileURLWithPath: "/")
+        return RepoPreview(
+            kind: anime ? .mediaRepo : .mangaRepo, url: url,
+            name: repo.name.isEmpty ? AppModel.repositoryLabel(url) : repo.name,
+            signed: repo.signingKey != nil, items: items, plugins: [], localLink: text
+        )
+    }
+
+    /// Why a link that didn't answer can't be read, in words.
+    nonisolated static func answered(_ status: Int) -> String {
+        "The site answered with an error (\(status)). Check the link, or try again in a minute."
+    }
+
+    nonisolated static func failure(of url: URL) async -> String {
+        let request = URLRequest(url: url, timeoutInterval: 8)
+        do {
+            let (_, response) = try await RepositoryRedirects.data(for: request)
+            if let status = (response as? HTTPURLResponse)?.statusCode, status >= 400 {
+                return answered(status)
+            }
+            return "The link answered with something that isn't a repo. Check the link."
+        } catch {
+            return "\(error.localizedDescription) Check the link, or try again in a minute."
+        }
+    }
+
     private enum RepositoryLinkCheckError: LocalizedError {
         case unusable
 
@@ -982,16 +1435,18 @@ struct SourcesAddSheet: View {
         }
     }
 
-    /// Your languages' popular sources are ticked; a small repo ticks what is in your languages.
+    /// Your languages' popular sources are ticked; a short list ticks all of it; a single module itself.
     private func seedTicks() {
-        guard case let .repo(preview) = stage else { return }
-        let groups = SourceGrouping.groupAvailable(preview.items.map { $0.grouping() }, languages: languages)
-        let open = groups.sections.filter(\.open)
-        let ticked = open.flatMap(\.ticked)
-        let everything = open.flatMap(\.ids)
-        pick.ticked = Set(ticked.isEmpty && everything.count <= 3 ? everything : ticked)
-        if preview.kind == .nuvioRepo || preview.kind == .skystreamRepo {
-            pick.ticked = Set(preview.items.filter(\.runnable).map(\.id))
+        guard let content = pickContent else { return }
+        let list = pickList(content)
+        ticked = content.isRepository ? list.seed : Set(list.all.flatMap(\.ids))
+        switch stage {
+        case let .repo(preview) where preview.kind == .nuvioRepo || preview.kind == .skystreamRepo:
+            ticked = Set(preview.items.filter(\.runnable).map(\.id))
+        case .hayase:
+            ticked = Set(list.all.flatMap(\.ids))
+        default:
+            break
         }
     }
 
@@ -999,7 +1454,7 @@ struct SourcesAddSheet: View {
         working = true
         error = nil
         defer { working = false }
-        let chosen = install ? preview.items.filter { pick.ticked.contains($0.id) && !$0.installed && $0.runnable } : []
+        let chosen = install ? preview.items.filter { ticked.contains($0.id) && !$0.installed && $0.runnable } : []
         if preview.kind == .nuvioRepo || preview.kind == .skystreamRepo {
             for plugin in preview.plugins {
                 await app.media.plugins.add(url: plugin.url, manifest: plugin.manifest, text: plugin.text)
@@ -1011,6 +1466,14 @@ struct SourcesAddSheet: View {
                         app.media.plugins.setEnabled(repoURL: repo, id: id, false)
                     }
                 }
+            }
+        } else if let link = preview.localLink {
+            do {
+                try await app.localExtensions.addRepository(link)
+            } catch {
+                self.error = error.localizedDescription
+                Haptics.play(.failure)
+                return
             }
         } else if let message = await model.addRepository(
             preview.url,
@@ -1030,6 +1493,27 @@ struct SourcesAddSheet: View {
         Haptics.play(.success)
         onChanged()
         dismiss()
+    }
+
+    private func addShim(_ preview: ShimPreview, install: Bool) async {
+        working = true
+        error = nil
+        defer { working = false }
+        do {
+            let chosen = preview.entries.filter { install && ticked.contains($0.id) && $0.runnable && !$0.installed }
+            let failed = try await ShimPreviewLoader.add(preview, chosen: chosen, app: app)
+            onChanged()
+            if failed.isEmpty {
+                Haptics.play(.success)
+                dismiss()
+            } else {
+                error = failed.joined(separator: "\n")
+                Haptics.play(.failure)
+            }
+        } catch {
+            self.error = error.localizedDescription
+            Haptics.play(.failure)
+        }
     }
 
     private func installAddon(_ preview: StremioAddonPreview) async {
@@ -1114,8 +1598,9 @@ struct SourcesAddSheet: View {
         }
     }
 
-    /// Whether `url` answers with JSON: a ranged GET of the first bytes, so a missing file or a page that answers
-    /// everything with HTML is told apart without downloading a whole index.
+    /// Whether `url` answers with JSON (or, for Mihon's `index.pb`, a protobuf store index): a ranged GET of the first
+    /// bytes, so a missing file or a page that answers everything with HTML is told apart without downloading a whole
+    /// index.
     private nonisolated static func looksLikeIndex(_ url: URL) async -> Bool {
         var request = URLRequest(url: url, timeoutInterval: 6)
         request.setValue("bytes=0-255", forHTTPHeaderField: "Range")
@@ -1123,6 +1608,9 @@ struct SourcesAddSheet: View {
         guard let (data, response) = try? await RepositoryRedirects.data(for: request),
               let status = (response as? HTTPURLResponse)?.statusCode, status == 200 || status == 206,
               let first = data.first(where: { !" \n\r\t".utf8.contains($0) }) else { return false }
+        if url.lastPathComponent.lowercased() == RepositorySiblings.mihonStoreFile {
+            return MihonStoreIndex.looksLikeStore(prefix: data)
+        }
         return first == UInt8(ascii: "[") || first == UInt8(ascii: "{")
     }
 
@@ -1134,5 +1622,16 @@ struct SourcesAddSheet: View {
         guard let probe = parts.url, let body = await fetchText(probe) else { return nil }
         let kind = SourceLinks.detectLink(address.absoluteString, fetched: body)
         return kind == .jellyfinServer ? kind : nil
+    }
+}
+
+/// iPad: a wider sheet for the two columns.
+private struct AddSheetSizing: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.presentationSizing(.page)
+        } else {
+            content
+        }
     }
 }

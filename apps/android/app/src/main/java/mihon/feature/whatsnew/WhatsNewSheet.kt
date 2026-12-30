@@ -1025,6 +1025,38 @@ internal val notesByVersion: List<Pair<Int, List<Highlight>>> = listOf(
             MR.strings.whats_new_96_streaming,
         ),
     ),
+    97 to listOf(
+        Highlight(
+            MaterialSymbols.Rounded.Hub,
+            Color(0xFF007AFF),
+            MR.strings.whats_new_97_add_title,
+            MR.strings.whats_new_97_add,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.Explore,
+            Color(0xFFAF52DE),
+            MR.strings.whats_new_97_formats_title,
+            MR.strings.whats_new_97_formats,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.LocalLibrary,
+            Color(0xFFFF9500),
+            MR.strings.whats_new_97_rows_title,
+            MR.strings.whats_new_97_rows,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.Favorite,
+            Color(0xFF34C759),
+            MR.strings.whats_new_97_suggestions_title,
+            MR.strings.whats_new_97_suggestions,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.BugReport,
+            Color(0xFF8E8E93),
+            MR.strings.whats_new_97_fixes_title,
+            MR.strings.whats_new_97_fixes,
+        ),
+    ),
 )
 
 /** The notes to show: every release after [sinceVersion] (so a skipped update isn't missed), else the latest. */
@@ -1127,7 +1159,7 @@ private fun WhatsNewList(versions: List<Int>, onDismissRequest: () -> Unit) {
                                 Color(0xFFFF2D55),
                             )
                             WhatsNewSwitch.MoreLikeThis -> PreferenceSwitch(
-                                library.detailsMoreLikeThis,
+                                library.suggestionsEnabled,
                                 MR.strings.pref_details_more_like_this,
                                 MaterialSymbols.Rounded.Explore,
                                 Color(0xFFAF52DE),

@@ -8,7 +8,7 @@
   import { langName } from '$lib/manga/format';
   import SourceIcon from '$lib/manga/SourceIcon.svelte';
   import { ui } from '$lib/stores/ui.svelte';
-  import { installMany, type AvailableItem, type InstallState } from './available';
+  import { installMany, mergeByLanguage, type AvailableItem, type InstallState } from './available';
   import { groupAvailable, type SortOrder } from './group';
   import { sourceLanguages } from './languages.svelte';
   import { matches } from './manage';
@@ -22,7 +22,7 @@
   let {
     title,
     subtitle = '',
-    items,
+    items: offered,
     onback,
     oninstalled,
   }: {
@@ -32,6 +32,9 @@
     onback: () => void;
     oninstalled?: () => void;
   } = $props();
+
+  // One row per source, in your languages.
+  const items = $derived(mergeByLanguage(offered, sourceLanguages.value, sourceLanguages.showEvery));
 
   const FIRST = 5;
   const CHUNK = 60;

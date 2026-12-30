@@ -4,7 +4,7 @@ import SwiftUI
 
 /// A source in the pinned strip or the grid.
 struct SourceTileItem: Identifiable, Hashable {
-    let id: String
+    var id: String
     let name: String
     var iconURL: URL?
     /// "English", "Movies · Shows"…
@@ -14,6 +14,12 @@ struct SourceTileItem: Identifiable, Hashable {
     var pinned = false
     var badge: String?
     var isNSFW = false
+    /// The source in all its languages; nil for add-ons, servers and folders.
+    var group: SourceGroupRow?
+
+    var hasLanguages: Bool {
+        (group?.members.count ?? 0) > 1
+    }
 }
 
 /// "Your sources": big icons in a row with their names, then More, which opens the extensions.
@@ -36,48 +42,55 @@ struct SourceQuickStrip<ItemMenu: View>: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(sources) { source in
-                        Button {
-                            open(source)
-                        } label: {
-                            tile(name: source.name, badge: source.badge) {
-                                SourceIcon(name: source.name, url: source.iconURL, size: 60)
-                                    .background(
-                                        palette.card(dark: colorScheme == .dark),
-                                        in: RoundedRectangle(cornerRadius: 60 * 0.22, style: .continuous)
-                                    )
-                                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.4 : 0.12), radius: 6, y: 3)
-                                    .overlay(alignment: .topTrailing) {
-                                        if source.pinned {
-                                            Image(systemName: "pin.fill")
-                                                .font(.system(size: 10, weight: .bold))
-                                                .foregroundStyle(palette.onPrimary)
-                                                .frame(width: 20, height: 20)
-                                                .background(palette.primary, in: Circle())
-                                                .overlay(Circle().strokeBorder(palette.background, lineWidth: 2))
-                                                .offset(x: 5, y: -5)
+                        VStack(spacing: 4) {
+                            Button {
+                                open(source)
+                            } label: {
+                                tile(name: source.name, badge: source.badge) {
+                                    SourceIcon(name: source.name, url: source.iconURL, size: 60)
+                                        .background(
+                                            palette.card(dark: colorScheme == .dark),
+                                            in: RoundedRectangle(cornerRadius: 60 * 0.22, style: .continuous)
+                                        )
+                                        .shadow(
+                                            color: .black.opacity(colorScheme == .dark ? 0.4 : 0.12),
+                                            radius: 6,
+                                            y: 3
+                                        )
+                                        .overlay(alignment: .topTrailing) {
+                                            if source.pinned {
+                                                Image(systemName: "pin.fill")
+                                                    .font(.system(size: 10, weight: .bold))
+                                                    .foregroundStyle(palette.onPrimary)
+                                                    .frame(width: 20, height: 20)
+                                                    .background(palette.primary, in: Circle())
+                                                    .overlay(Circle().strokeBorder(palette.background, lineWidth: 2))
+                                                    .offset(x: 5, y: -5)
+                                            }
                                         }
-                                    }
-                                    .overlay(alignment: .bottomTrailing) {
-                                        if let language = languages[source.id] {
-                                            Text(language)
-                                                .font(.system(size: 10, weight: .heavy))
-                                                .foregroundStyle(.white)
-                                                .padding(.horizontal, 5)
-                                                .padding(.vertical, 2)
-                                                .background(.black.opacity(0.7), in: Capsule())
-                                                .overlay(Capsule().strokeBorder(palette.background, lineWidth: 1.5))
-                                                .offset(x: 6, y: 4)
+                                        .overlay(alignment: .bottomTrailing) {
+                                            if let language = languages[source.id] {
+                                                Text(language)
+                                                    .font(.system(size: 10, weight: .heavy))
+                                                    .foregroundStyle(.white)
+                                                    .padding(.horizontal, 5)
+                                                    .padding(.vertical, 2)
+                                                    .background(.black.opacity(0.7), in: Capsule())
+                                                    .overlay(Capsule().strokeBorder(palette.background, lineWidth: 1.5))
+                                                    .offset(x: 6, y: 4)
+                                            }
                                         }
-                                    }
+                                }
                             }
+                            .buttonStyle(.plain)
+                            .contextMenu { itemMenu(source) }
+                            .accessibilityLabel(AccessibilityText.join([
+                                source.name,
+                                languages[source.id].map { _ in SourceSections.languageName(source.lang ?? "") },
+                                source.pinned ? "Pinned" : nil, source.badge,
+                            ]))
+                            SourceTileLanguageMenu(tile: source)
                         }
-                        .buttonStyle(.plain)
-                        .contextMenu { itemMenu(source) }
-                        .accessibilityLabel(AccessibilityText.join([
-                            source.name,
-                            languages[source.id].map { _ in SourceSections.languageName(source.lang ?? "") },
-                            source.pinned ? "Pinned" : nil, source.badge,
-                        ]))
                     }
                     Button(action: manage) {
                         tile(name: "More", badge: nil) {
@@ -126,6 +139,19 @@ struct SourceQuickStrip<ItemMenu: View>: View {
     }
 }
 
+/// The "EN ▾" button of a tile whose source has several of your languages.
+struct SourceTileLanguageMenu: View {
+    let tile: SourceTileItem
+
+    var body: some View {
+        if let group = tile.group, tile.hasLanguages {
+            SourceLanguageMenu(row: group, selected: group.open) { member in
+                SourceLanguageMemory.shared.remember(group.id, lang: member.lang)
+            }
+        }
+    }
+}
+
 /// Every source as a compact tile in two columns, with language capsules over it when there's more than one.
 struct SourcesGridSection<ItemMenu: View>: View {
     let title: String
@@ -139,12 +165,22 @@ struct SourcesGridSection<ItemMenu: View>: View {
     @State private var language: String?
 
     private var languages: [String] {
-        SourceSections.sortedLanguages(Set(sources.compactMap(\.lang)))
+        SourceSections.sortedLanguages(Set(sources.flatMap { tile in
+            tile.group?.members.map(\.lang) ?? [tile.lang].compactMap(\.self)
+        }))
     }
 
     private var shown: [SourceTileItem] {
         guard let language else { return sources }
-        return sources.filter { $0.lang == language }
+        // Under a language's chip a tile opens that language.
+        return sources.compactMap { tile in
+            guard let group = tile.group else { return tile.lang == language ? tile : nil }
+            guard let member = group.members.first(where: { $0.lang == language }) else { return nil }
+            var tile = tile
+            tile.id = String(member.id)
+            tile.lang = member.lang
+            return tile
+        }
     }
 
     var body: some View {
@@ -175,6 +211,12 @@ struct SourcesGridSection<ItemMenu: View>: View {
                     }
                     .buttonStyle(.plain)
                     .contextMenu { itemMenu(source) }
+                    // Where the detail line is, so the name keeps the tile's width.
+                    .overlay(alignment: .bottomLeading) {
+                        SourceTileLanguageMenu(tile: source)
+                            .padding(.leading, 58)
+                            .padding(.bottom, 3)
+                    }
                 }
             }
             .padding(.horizontal, ModernMetrics.gutter)
@@ -200,7 +242,10 @@ struct SourcesGridSection<ItemMenu: View>: View {
                             .foregroundStyle(.red)
                     }
                 }
-                if let subtitle = source.subtitle {
+                if source.hasLanguages {
+                    // Room for the language button over the tile.
+                    Color.clear.frame(height: 28)
+                } else if let subtitle = source.subtitle {
                     Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
@@ -213,6 +258,8 @@ struct SourcesGridSection<ItemMenu: View>: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
+        // Tiles with a language button are taller; the rest match them.
+        .frame(minHeight: sources.contains(where: \.hasLanguages) ? 66 : nil)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             palette.card(dark: colorScheme == .dark),

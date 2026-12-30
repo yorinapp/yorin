@@ -12,6 +12,9 @@ public struct NovelRepoEntry: Sendable, Hashable, Codable, Identifiable {
     public var version: String
     public var scriptURL: URL
     public var iconURL: URL?
+    /// IReader JS sources only: the shared runtime next to the source, and the index entry the shim loads with.
+    public var runtimeURL: URL?
+    public var ireaderEntryJSON: String?
 
     public init(
         repository: URL,
@@ -21,8 +24,12 @@ public struct NovelRepoEntry: Sendable, Hashable, Codable, Identifiable {
         lang: String,
         version: String,
         scriptURL: URL,
-        iconURL: URL?
+        iconURL: URL?,
+        runtimeURL: URL? = nil,
+        ireaderEntryJSON: String? = nil
     ) {
+        self.runtimeURL = runtimeURL
+        self.ireaderEntryJSON = ireaderEntryJSON
         self.repository = repository
         self.pluginID = pluginID
         self.name = name
@@ -189,5 +196,22 @@ public enum NovelLanguages {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.range(of: "^[a-z]{2,3}(-[A-Za-z]{2,4})?$", options: .regularExpression) != nil { return trimmed }
         return byName[normalize(trimmed)] ?? trimmed
+    }
+}
+
+extension NovelRepoParser {
+    /// An IReader `index.min.json`: its JavaScript sources as entries (ids start `ireader.`, so they never meet an
+    /// LNReader plugin's); the APK and JAR only ones are counted in `skipped`.
+    public static func parseIReader(_ text: String, repository: URL) throws -> (index: NovelRepoIndex, skipped: Int) {
+        let entries = try IReaderIndexReader.parse(text, url: repository)
+        let runnable = entries.compactMap { entry -> NovelRepoEntry? in
+            guard entry.supported, let script = entry.jsURL, !entry.id.isEmpty else { return nil }
+            return NovelRepoEntry(
+                repository: repository, pluginID: "ireader.\(entry.id)", name: entry.name, site: "", lang: entry.lang,
+                version: entry.version, scriptURL: script, iconURL: nil, runtimeURL: entry.runtimeURL,
+                ireaderEntryJSON: entry.json
+            )
+        }
+        return (NovelRepoIndex(repository: repository, name: displayName(for: repository), entries: runnable), entries.count - runnable.count)
     }
 }

@@ -1,0 +1,18 @@
+# Only what the Dockerfile copies.
+*
+!apps/web-app
+!apps/desktop/Cargo.toml
+!apps/desktop/Cargo.lock
+!apps/desktop/crates
+!apps/desktop/src/app.css
+!apps/desktop/src/lib/ds
+!apps/desktop/static/favicon.svg
+!apps/desktop/static/fonts
+!contracts/source-shims
+!shared/novel-runtime/dist
+apps/web-app/node_modules
+apps/web-app/.svelte-kit
+apps/web-app/build
+apps/web-app/data
+apps/web-app/static
+apps/web-app/src/design

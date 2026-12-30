@@ -2,9 +2,9 @@
 # Run a build or test on another machine (the Windows PC) instead of this Mac.
 #
 # Sends a snapshot of this worktree with git (commits plus uncommitted and untracked files; ignored files stay
-# behind), checks it out there in a build folder kept per worktree (so builds stay incremental), runs the command
-# through that machine's yorin-build-slot (its own lanes and memory checks), streams the output back and exits with
-# the command's exit code. Files the command writes under /private/tmp/claude-* (session scratch logs) are copied
+# behind, except the Flutter account config, sent separately), checks it out there in a build folder kept per
+# worktree (so builds stay incremental), runs the command through that machine's yorin-build-slot (its own lanes and
+# memory checks), streams the output back and exits with the command's exit code. Files the command writes under /private/tmp/claude-* (session scratch logs) are copied
 # back afterwards. yorin-build-slot calls this by itself for the lanes in YORIN_REMOTE_LANES when the PC is reachable.
 #
 #   remote-build.sh [--fetch PATH]... <command...>   PATH (relative to the current folder) is copied back afterwards
@@ -83,6 +83,21 @@ tree="$(GIT_INDEX_FILE="$idx" git write-tree)"
 commit="$(git commit-tree "$tree" -p HEAD -m "remote build snapshot ($name)")"
 git push -q "$url" "$commit:refs/remote-build/$name/$commit"
 
+# The Flutter app's account config (git-ignored dart_defines*.local.json, written from the git-ignored xcconfigs that
+# only this Mac has) goes over ssh stdin to a staging folder next to the build folders; the build copy picks it up
+# after checkout, so an APK built there signs in like one built here. Values are never printed.
+defines_stage="$rdir/.defines/$name"
+fl="$top/apps/flutter"
+if [ -f "$fl/tool/build_defines.sh" ]; then
+  bash "$fl/tool/build_defines.sh" >/dev/null 2>&1 || echo "remote-build: apps/flutter/tool/build_defines.sh failed" >&2
+fi
+defines=()
+for f in dart_defines.local.json dart_defines.friends.local.json; do [ -f "$fl/$f" ] && defines+=("$f"); done
+if [ ${#defines[@]} -gt 0 ]; then
+  tar -C "$fl" -cf - "${defines[@]}" | "${runner[@]}" "mkdir -p $(q "$defines_stage") && tar -C $(q "$defines_stage") -xf -" \
+    || echo "remote-build: could not send the Flutter account config (the build there has no Yorin account)" >&2
+fi
+
 # This worktree's absolute path becomes the remote build folder; scratch files come back afterwards.
 args=()
 for a in "$@"; do args+=("${a//$top/$wt}"); done
@@ -111,6 +126,10 @@ fi
 for f in apps/android/local.properties apps/android/account.local.properties; do
   if [ -f "\$repo/\$f" ] && [ ! -f "\$f" ]; then cp "\$repo/\$f" "\$f"; fi
 done
+stage=$(q "$defines_stage")
+if [ -d apps/flutter ] && [ -d "\$stage" ]; then
+  for f in "\$stage"/dart_defines*.local.json; do if [ -f "\$f" ]; then cp "\$f" apps/flutter/; fi; done
+fi
 git -C "\$repo" for-each-ref --format='%(refname)' refs/remote-build/$name/ | while read -r r; do
   if [ "\$r" != "refs/remote-build/$name/\$commit" ]; then git -C "\$repo" update-ref -d "\$r"; fi
 done

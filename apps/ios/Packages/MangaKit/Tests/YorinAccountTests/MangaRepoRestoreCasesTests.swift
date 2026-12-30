@@ -14,19 +14,24 @@ struct MangaRepoRestoreCasesTests {
         let url = SyncFixtures.root.deletingLastPathComponent().appendingPathComponent("backup/manga_repos_cases.json")
         let root = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         let cases = try #require(root["cases"] as? [[String: Any]])
-        #expect(cases.count >= 5)
+        #expect(cases.count >= 10)
         for entry in cases {
             let name = entry["name"] as? String ?? ""
             let local = Self.entries(entry["local"]).map { (url: $0["url"] ?? "", kind: $0["kind"] ?? "") }
             let backup = Self.entries(entry["backup"]).map {
                 BackupMangaSourceRepo(url: $0["url"] ?? "", name: $0["name"] ?? "", kind: $0["kind"] ?? "")
             }
-            let added = BackupMangaSourceRepo.toRestore(
+            let merged = BackupMangaSourceRepo.merge(
                 backup,
                 local: local,
                 runs: Set(entry["runs"] as? [String] ?? []),
                 key: { SetupURL.normalize($0) ?? $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             )
+            let added = merged.added
+            let kept = Self.entries(entry["kept"]).map {
+                BackupMangaSourceRepo(url: $0["url"] ?? "", name: $0["name"] ?? "", kind: $0["kind"] ?? "")
+            }
+            #expect(merged.kept == kept, "\(name)")
             let want = Self.entries(entry["added"])
             #expect(added.map { [$0.url, $0.kind] } == want.map { [$0["url"] ?? "", $0["kind"] ?? ""] }, "\(name)")
             let result = local.map { [$0.url, $0.kind] } + added.map { [$0.url, $0.kind] }

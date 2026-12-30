@@ -1,0 +1,158 @@
+{
+  "about": "Backups written before 2026-12-29 by the sources step 3 builds put some repos in other fields: the Flutter app wrote its Paperback, Mana, Suwatte and Seanime repos in field 4 (`mediaSourceRepos`, kind = format), and iOS, desktop and the Flutter app wrote IReader indexes in field 6 (`novelRepos`, no kind). Every app still reads them (docs/media-backup-format.md, 'ShioriExtras', 'Older layouts'). `lift`: before the manga repo merge, a field 4 row whose kind is a shim kind (`paperback`, `mana`, `suwatte`, `seanime`) is read as a field 7 row of that kind (url, name), after the field 7 rows, and is not restored as a media repo; `expect.mangaRepos` is what the merge (manga_repos_cases.json) then gets, `expect.mediaSourceRepos` the media repos still restored as such (by url and kind). Field 6 rows are restored as novel repos as before. `novelIndex`: a novel repo restored from field 6 is kind `lnreader` until its index is fetched; when the fetched body is an IReader index (the `ireader` body rule of sources/format-links.json) the app keeps it as kind `ireader` from then on, so its next backup writes it in field 7.",
+  "lift": [
+    {
+      "name": "an older Flutter backup's shim repos in field 4 are manga repos",
+      "extras": {
+        "mediaSourceRepos": [
+          {
+            "url": "https://example.org/media.json",
+            "name": "Example Media",
+            "kind": "shiori"
+          },
+          {
+            "url": "https://example.org/paperback",
+            "name": "Example Paperback",
+            "kind": "paperback"
+          },
+          {
+            "url": "https://example.org/seanime/manifest.json",
+            "name": "Example Seanime",
+            "kind": "seanime"
+          },
+          {
+            "url": "https://example.org/sora/module.json",
+            "name": "Example Sora",
+            "kind": "sora"
+          }
+        ],
+        "mangaRepos": [
+          {
+            "url": "https://example.org/yorin/index.json",
+            "name": "Example JS",
+            "kind": "yorin-js"
+          }
+        ]
+      },
+      "expect": {
+        "mangaRepos": [
+          {
+            "url": "https://example.org/yorin/index.json",
+            "name": "Example JS",
+            "kind": "yorin-js"
+          },
+          {
+            "url": "https://example.org/paperback",
+            "name": "Example Paperback",
+            "kind": "paperback"
+          },
+          {
+            "url": "https://example.org/seanime/manifest.json",
+            "name": "Example Seanime",
+            "kind": "seanime"
+          }
+        ],
+        "mediaSourceRepos": [
+          {
+            "url": "https://example.org/media.json",
+            "kind": "shiori"
+          },
+          {
+            "url": "https://example.org/sora/module.json",
+            "kind": "sora"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a current backup lifts nothing",
+      "extras": {
+        "mediaSourceRepos": [
+          {
+            "url": "https://example.org/media.json",
+            "name": "",
+            "kind": "shiori"
+          }
+        ],
+        "mangaRepos": [
+          {
+            "url": "https://example.org/mana/sources.json",
+            "name": "Example Mana",
+            "kind": "mana"
+          },
+          {
+            "url": "https://example.org/ireader/index.min.json",
+            "name": "Example IReader",
+            "kind": "ireader"
+          }
+        ]
+      },
+      "expect": {
+        "mangaRepos": [
+          {
+            "url": "https://example.org/mana/sources.json",
+            "name": "Example Mana",
+            "kind": "mana"
+          },
+          {
+            "url": "https://example.org/ireader/index.min.json",
+            "name": "Example IReader",
+            "kind": "ireader"
+          }
+        ],
+        "mediaSourceRepos": [
+          {
+            "url": "https://example.org/media.json",
+            "kind": "shiori"
+          }
+        ]
+      }
+    },
+    {
+      "name": "the same address in field 7 and field 4 is lifted and then merged as one repo",
+      "extras": {
+        "mediaSourceRepos": [
+          {
+            "url": "https://EXAMPLE.org/suwatte/runners.json",
+            "name": "Old",
+            "kind": "suwatte"
+          }
+        ],
+        "mangaRepos": [
+          {
+            "url": "https://example.org/suwatte/runners.json",
+            "name": "New",
+            "kind": "suwatte"
+          }
+        ]
+      },
+      "expect": {
+        "mangaRepos": [
+          {
+            "url": "https://example.org/suwatte/runners.json",
+            "name": "New",
+            "kind": "suwatte"
+          },
+          {
+            "url": "https://EXAMPLE.org/suwatte/runners.json",
+            "name": "Old",
+            "kind": "suwatte"
+          }
+        ],
+        "mediaSourceRepos": []
+      }
+    }
+  ],
+  "novelIndex": [
+    {
+      "name": "an IReader index restored from field 6 becomes kind ireader",
+      "body": "[\n  { \"name\": \"IReader: Example Novels\", \"pkg\": \"app.yorin.tests.ireader.examplenovels\", \"id\": \"example-novels\", \"apk\": \"example-novels.apk\", \"jar\": \"example-novels.jar\", \"js\": \"example-novels.js\", \"lang\": \"en\", \"code\": 3, \"version\": \"1.0.3\", \"description\": \"\", \"nsfw\": false },\n  { \"name\": \"IReader: Example JVM Only\", \"pkg\": \"app.yorin.tests.ireader.jvmonly\", \"id\": \"jvm-only\", \"apk\": \"jvm-only.apk\", \"jar\": \"jvm-only.jar\", \"lang\": \"en\", \"code\": 1, \"version\": \"1.0.0\", \"description\": \"\", \"nsfw\": false }\n]\n",
+      "expect": "ireader"
+    },
+    {
+      "name": "an LNReader plugins.json stays kind lnreader",
+      "body": "[{\"id\": \"example\", \"name\": \"Example Novels\", \"site\": \"https://example.org\", \"lang\": \"English\", \"version\": \"1.0.0\", \"url\": \"https://example.org/plugins/example.js\", \"iconUrl\": \"https://example.org/icon.png\"}]",
+      "expect": "lnreader"
+    }
+  ]
+}

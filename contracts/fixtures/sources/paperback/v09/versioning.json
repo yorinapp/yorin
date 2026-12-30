@@ -1,0 +1,20 @@
+{
+  "buildTime": "2026-12-01T00:00:00.000Z",
+  "builtWith": { "toolchain": "1.0.0-alpha.95", "types": "1.0.0-alpha.95" },
+  "repository": { "name": "Example Paperback Repository", "description": "Example sources for Yorin's tests" },
+  "sources": [
+    {
+      "id": "ExampleExtension",
+      "name": "Example Paperback",
+      "description": "A 0.9 source for the tests",
+      "version": "1.2.0",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "SAFE",
+      "websiteBaseURL": "https://paperback.example.test",
+      "developers": [{ "name": "Yorin tests" }],
+      "badges": [],
+      "capabilities": [1, 4, 16, 32, 64]
+    }
+  ]
+}

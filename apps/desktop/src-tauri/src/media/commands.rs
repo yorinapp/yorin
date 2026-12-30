@@ -241,6 +241,34 @@ pub async fn media_repo_add(state: St<'_>, url: String) -> Result<MediaRepo, App
     })
 }
 
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaRepoPreview {
+    pub url: String,
+    pub name: String,
+    pub kind: String,
+    pub extensions: Vec<MediaExtension>,
+}
+
+/// `media_repo_add` without the store write: the Add dialog's pick list.
+#[tauri::command]
+#[specta::specta]
+pub async fn media_repo_preview(state: St<'_>, url: String) -> Result<MediaRepoPreview, AppError> {
+    let url = url.trim().to_string();
+    let (name, kind, catalog) = state.sources.preview_repository(&url).await?;
+    let extensions = catalog
+        .available
+        .iter()
+        .map(|a| extension_of(&a.entry, a.installed.is_some(), a.has_update()))
+        .collect();
+    Ok(MediaRepoPreview {
+        url,
+        name,
+        kind,
+        extensions,
+    })
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn media_repo_remove(state: St<'_>, url: String) -> Result<(), AppError> {
@@ -355,6 +383,130 @@ pub async fn media_extension_install(state: St<'_>, repo_url: String, id: String
 #[specta::specta]
 pub async fn media_extension_uninstall(state: St<'_>, source_id: String) -> Result<(), AppError> {
     state.sources.uninstall(sid(&source_id)?)?;
+    Ok(())
+}
+
+/// Adds one Sora module from its JSON address (Add dialog): downloads its script and installs both.
+#[tauri::command]
+#[specta::specta]
+pub async fn media_sora_add(state: St<'_>, url: String) -> Result<MediaExtension, AppError> {
+    let installed = state.sources.add_sora_module(url.trim()).await?;
+    Ok(extension_of(&installed.entry, true, false))
+}
+
+/// One extension of a Hayase manifest.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct HayaseEntryView {
+    pub id: String,
+    pub source_id: String,
+    pub name: String,
+    pub version: String,
+    /// `torrent`, `subtitle`, `webseed`, `nzb` or `unknown`.
+    pub kind: String,
+    pub supported: bool,
+    /// Why it cannot run, in words.
+    pub reason: Option<String>,
+    pub icon_url: Option<String>,
+    pub installed: bool,
+    /// Installed but the code could not be loaded.
+    pub problem: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct HayaseManifestView {
+    pub url: String,
+    pub name: Option<String>,
+    pub entries: Vec<HayaseEntryView>,
+}
+
+fn hayase_entry_view(
+    e: &yorin_media_src::hayase::HayaseEntry,
+    manifest: &str,
+    installed: Option<&yorin_media_src::hayase::Installed>,
+) -> HayaseEntryView {
+    HayaseEntryView {
+        id: e.id.clone(),
+        source_id: yorin_media_src::hayase::HayaseManager::source_id(manifest, &e.id).to_string(),
+        name: e.name.clone(),
+        version: e.version.clone(),
+        kind: e.kind.clone(),
+        supported: e.supported,
+        reason: e.reason.clone(),
+        icon_url: img(e.icon.as_deref()),
+        installed: installed.is_some(),
+        problem: installed.and_then(|i| i.problem.clone()),
+    }
+}
+
+/// What a Hayase manifest offers, before adding it.
+#[tauri::command]
+#[specta::specta]
+pub async fn hayase_preview(state: St<'_>, url: String) -> Result<HayaseManifestView, AppError> {
+    let url = url.trim().to_string();
+    let manifest = state.hayase.fetch_manifest(&url).await?;
+    let installed = state.hayase.installed();
+    Ok(HayaseManifestView {
+        url: url.clone(),
+        name: manifest.name,
+        entries: manifest
+            .entries
+            .iter()
+            .map(|e| {
+                let id = yorin_media_src::hayase::HayaseManager::source_id(&url, &e.id);
+                hayase_entry_view(e, &url, installed.iter().find(|i| i.id == id).map(|i| i.as_ref()))
+            })
+            .collect(),
+    })
+}
+
+/// Adds a manifest and installs every extension Yorin can run (Usenet ones are listed and refused in words).
+#[tauri::command]
+#[specta::specta]
+pub async fn hayase_add(state: St<'_>, url: String) -> Result<HayaseManifestView, AppError> {
+    let url = url.trim().to_string();
+    let manifest = state.hayase.add_manifest(&url).await?;
+    let mut failed = vec![];
+    for entry in manifest.entries.iter().filter(|e| e.supported) {
+        if let Err(e) = state.hayase.install(entry, &url).await {
+            failed.push(format!("{}: {e}", entry.name));
+        }
+    }
+    if !failed.is_empty() {
+        return Err(AppError::Source(failed.join("\n")));
+    }
+    let installed = state.hayase.installed();
+    Ok(HayaseManifestView {
+        url: url.clone(),
+        name: manifest.name,
+        entries: manifest
+            .entries
+            .iter()
+            .map(|e| {
+                let id = yorin_media_src::hayase::HayaseManager::source_id(&url, &e.id);
+                hayase_entry_view(e, &url, installed.iter().find(|i| i.id == id).map(|i| i.as_ref()))
+            })
+            .collect(),
+    })
+}
+
+/// Installed Hayase extensions.
+#[tauri::command]
+#[specta::specta]
+pub async fn hayase_installed(state: St<'_>) -> Result<Vec<HayaseEntryView>, AppError> {
+    Ok(state
+        .hayase
+        .installed()
+        .iter()
+        .map(|i| hayase_entry_view(&i.entry, &i.manifest_url, Some(i.as_ref())))
+        .collect())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn hayase_remove(state: St<'_>, source_id: String) -> Result<(), AppError> {
+    state.hayase.uninstall(sid(&source_id)?)?;
     Ok(())
 }
 
@@ -2927,13 +3079,9 @@ fn error_part(
 
 /// A media source's answer (a list of the prelude's video sources) as streams.
 fn source_found(value: &Value) -> Vec<Found> {
-    value
-        .as_array()
+    yorin_media_core::source_stream::parse(value)
         .into_iter()
-        .flatten()
-        .filter_map(|s| serde_json::from_value::<SourceStream>(s.clone()).ok())
-        .map(|s| {
-            let stream = s.into_stream();
+        .map(|stream| {
             let raw = stream.label.clone();
             (stream, None, None, raw, None)
         })
@@ -3523,14 +3671,97 @@ async fn ask_providers(l: &Lookup<'_>) {
         .await;
     };
 
-    futures_util::future::join5(
-        server_answer,
-        matched_answers,
-        source_answer,
-        addon_answers,
-        plugin_answers,
+    // Hayase torrent and web-seed sources (docs/sources-everywhere.md, step 2): anime only, asked with the AniList
+    // id, the title and the episode; their torrents are listed like an add-on's `infoHash` streams.
+    let hayase_answers = async {
+        let sources: Vec<_> = state
+            .hayase
+            .installed()
+            .into_iter()
+            .filter(|i| i.entry.kind == "torrent" || i.entry.kind == "webseed")
+            .collect();
+        if !l.is_anime || sources.is_empty() {
+            return;
+        }
+        // The AniList id when the title has one saved; the titles identify it otherwise.
+        let anilist = l.external.get("anilist").and_then(|s| s.parse::<i64>().ok());
+        let query = yorin_media_src::hayase::HayaseQuery {
+            anilist_id: anilist,
+            titles: vec![m.title.clone()],
+            episode: Some(l.e.number as i64),
+            resolution: "1080".into(),
+            ..Default::default()
+        };
+        l.ask("hayase".into(), "Hayase".into(), None, (5, 0), async {
+            let (offers, problems) = state.hayase.offers(&query, &["single"]).await;
+            if offers.torrents.is_empty() && offers.direct.is_empty() {
+                return Err(problems
+                    .into_iter()
+                    .next()
+                    .unwrap_or_else(|| "No Hayase source had a result for this episode".into()));
+            }
+            Ok(addon_part(l, "hayase", "hayase", "Hayase", None, &hayase_result(&offers)).await)
+        })
+        .await
+    };
+
+    futures_util::future::join(
+        futures_util::future::join5(
+            server_answer,
+            matched_answers,
+            source_answer,
+            addon_answers,
+            plugin_answers,
+        ),
+        hayase_answers,
     )
     .await;
+}
+
+/// Hayase offers as an add-on's answer: torrents with their hash and trackers, HTTP-only offers as web streams.
+fn hayase_result(offers: &yorin_media_src::hayase::HayaseOffers) -> yorin_stremio::streams::StreamResult {
+    use yorin_stremio::streams::TorrentRef;
+    let text = |v: &Value, k: &str| v[k].as_str().map(str::to_string);
+    let playable = |v: &Value, url: String, torrent: Option<TorrentRef>| {
+        let mut stream = yorin_media_core::MediaStream::new(url);
+        stream.quality = text(v, "quality");
+        stream.label = text(v, "sourceName");
+        stream.size_bytes = v["size"].as_i64();
+        Playable {
+            stream,
+            binge_group: None,
+            filename: text(v, "title"),
+            video_size: v["size"].as_i64(),
+            video_hash: None,
+            detail: text(v, "title"),
+            detail_line: text(v, "title"),
+            raw: None,
+            torrent,
+        }
+    };
+    let mut result = yorin_stremio::streams::StreamResult::default();
+    for t in &offers.torrents {
+        let hash = t["infoHash"].as_str().unwrap_or_default().to_string();
+        let torrent = TorrentRef {
+            info_hash: hash.clone(),
+            file_idx: t["fileIdx"].as_i64(),
+            sources: t["sources"]
+                .as_array()
+                .map(|a| a.iter().filter_map(|s| s.as_str().map(str::to_string)).collect())
+                .unwrap_or_default(),
+            seeders: t["seeders"].as_u64().and_then(|n| u32::try_from(n).ok()),
+        };
+        result
+            .torrents
+            .push(playable(t, format!("magnet:?xt=urn:btih:{hash}"), Some(torrent)));
+    }
+    result.hidden_torrents = result.torrents.len();
+    for d in &offers.direct {
+        if let Some(url) = d["url"].as_str() {
+            result.playable.push(playable(d, url.to_string(), None));
+        }
+    }
+    result
 }
 
 /// An add-on's answer: its web streams (and P2P torrents when torrent streaming is on) in one row, the torrents
@@ -3900,78 +4131,6 @@ fn qualities<'a>(streams: impl Iterator<Item = &'a MediaStream>) -> Vec<String> 
     }
     out.sort_by_key(|q| std::cmp::Reverse(ranker::quality_height(Some(q)).unwrap_or(0)));
     out
-}
-
-/// A media source's normalised video source (the prelude's shape).
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct SourceStream {
-    url: String,
-    #[serde(default)]
-    quality: Option<String>,
-    #[serde(default)]
-    container: Option<String>,
-    #[serde(default)]
-    headers: std::collections::BTreeMap<String, String>,
-    #[serde(default)]
-    kind: Option<String>,
-    #[serde(default)]
-    audio_lang: Option<String>,
-    #[serde(default)]
-    label: Option<String>,
-    #[serde(default)]
-    subtitles: Vec<Value>,
-    #[serde(default)]
-    skips: Vec<Value>,
-}
-
-impl SourceStream {
-    fn into_stream(self) -> MediaStream {
-        let mut s = MediaStream::new(self.url);
-        if let Some(c) = self.container.as_deref() {
-            let parsed = StreamContainer::parse(c);
-            if parsed != StreamContainer::Unknown {
-                s.container = parsed;
-            }
-        }
-        s.quality = self.quality;
-        s.headers = self.headers;
-        s.kind = StreamKind::parse(self.kind.as_deref());
-        s.audio_lang = self.audio_lang;
-        s.label = self.label;
-        s.subtitles = self
-            .subtitles
-            .iter()
-            .filter_map(|t| {
-                let url = text(t, "url")?;
-                let mut r = yorin_media_core::SubtitleRef::new(
-                    url,
-                    text(t, "label")
-                        .or_else(|| text(t, "lang"))
-                        .unwrap_or_else(|| "Subtitles".into()),
-                    text(t, "lang"),
-                );
-                r.format = text(t, "format");
-                r.is_default = t.get("default").and_then(Value::as_bool);
-                Some(r)
-            })
-            .collect();
-        s.skips = self
-            .skips
-            .iter()
-            .filter_map(|k| {
-                let kind = yorin_media_core::skip::classify(&text(k, "type")?)?;
-                let start = k.get("start").and_then(Value::as_f64)?;
-                let end = k.get("end").and_then(Value::as_f64)?;
-                Some(yorin_media_core::SkipSegment::new(
-                    kind,
-                    (start * 1000.0) as i64,
-                    (end * 1000.0) as i64,
-                ))
-            })
-            .collect();
-        s
-    }
 }
 
 #[tauri::command]

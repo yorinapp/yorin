@@ -1,0 +1,121 @@
+{
+  "about": "The challenge gate, per host. Each case is a list of events in time order (`t` in seconds); every event has `expected`, the gate's answer. Hosts are separate gates. Events: request, challenge, tick, cleared, dismissed, unsolved. Answers: send, wait, fail, startHidden, showSheet, none, retry, failQueued. Rules in README.md.",
+  "cases": [
+    {
+      "name": "no check: requests go out",
+      "events": [
+        { "t": 0, "op": "request", "host": "reader.example.org", "id": "a", "expected": { "action": "send" } },
+        { "t": 1, "op": "request", "host": "reader.example.org", "id": "b", "expected": { "action": "send" } }
+      ]
+    },
+    {
+      "name": "hidden attempt passes on its own: no sheet",
+      "events": [
+        { "t": 0, "op": "challenge", "host": "reader.example.org", "id": "a", "expected": { "action": "startHidden" } },
+        { "t": 4, "op": "tick", "host": "reader.example.org", "expected": { "action": "none" } },
+        { "t": 6, "op": "cleared", "host": "reader.example.org", "expected": { "action": "retry", "ids": ["a"] } },
+        { "t": 7, "op": "request", "host": "reader.example.org", "id": "b", "expected": { "action": "send" } }
+      ]
+    },
+    {
+      "name": "hidden attempt runs out after 10 s: the sheet shows",
+      "events": [
+        { "t": 0, "op": "challenge", "host": "reader.example.org", "id": "a", "expected": { "action": "startHidden" } },
+        { "t": 9.9, "op": "tick", "host": "reader.example.org", "expected": { "action": "none" } },
+        { "t": 10, "op": "tick", "host": "reader.example.org", "expected": { "action": "showSheet" } },
+        { "t": 11, "op": "tick", "host": "reader.example.org", "expected": { "action": "none" } },
+        { "t": 30, "op": "cleared", "host": "reader.example.org", "expected": { "action": "retry", "ids": ["a"] } }
+      ]
+    },
+    {
+      "name": "one check at a time: other requests and checks wait, then retry in order",
+      "events": [
+        { "t": 0, "op": "challenge", "host": "reader.example.org", "id": "a", "expected": { "action": "startHidden" } },
+        { "t": 1, "op": "request", "host": "reader.example.org", "id": "b", "expected": { "action": "wait" } },
+        { "t": 2, "op": "challenge", "host": "reader.example.org", "id": "c", "expected": { "action": "wait" } },
+        { "t": 10, "op": "tick", "host": "reader.example.org", "expected": { "action": "showSheet" } },
+        { "t": 12, "op": "request", "host": "reader.example.org", "id": "d", "expected": { "action": "wait" } },
+        { "t": 20, "op": "cleared", "host": "reader.example.org", "expected": { "action": "retry", "ids": ["a", "b", "c", "d"] } }
+      ]
+    },
+    {
+      "name": "hosts are separate",
+      "events": [
+        { "t": 0, "op": "challenge", "host": "reader.example.org", "id": "a", "expected": { "action": "startHidden" } },
+        { "t": 1, "op": "request", "host": "books.example.net", "id": "b", "expected": { "action": "send" } },
+        { "t": 2, "op": "challenge", "host": "books.example.net", "id": "c", "expected": { "action": "startHidden" } },
+        { "t": 3, "op": "cleared", "host": "books.example.net", "expected": { "action": "retry", "ids": ["c"] } },
+        { "t": 4, "op": "request", "host": "reader.example.org", "id": "d", "expected": { "action": "wait" } }
+      ]
+    },
+    {
+      "name": "dismiss: queued requests fail, then a 5-minute cooldown fails fast",
+      "events": [
+        { "t": 0, "op": "challenge", "host": "reader.example.org", "id": "a", "expected": { "action": "startHidden" } },
+        { "t": 1, "op": "request", "host": "reader.example.org", "id": "b", "expected": { "action": "wait" } },
+        { "t": 10, "op": "tick", "host": "reader.example.org", "expected": { "action": "showSheet" } },
+        { "t": 40, "op": "dismissed", "host": "reader.example.org", "expected": { "action": "failQueued", "ids": ["a", "b"], "error": "challengeDismissed", "cooldownUntil": 340 } },
+        { "t": 41, "op": "request", "host": "reader.example.org", "id": "c", "expected": { "action": "fail", "error": "challengeDismissed" } },
+        { "t": 100, "op": "challenge", "host": "reader.example.org", "id": "d", "expected": { "action": "fail", "error": "challengeDismissed" } },
+        { "t": 120, "op": "request", "host": "books.example.net", "id": "e", "expected": { "action": "send" } },
+        { "t": 339.9, "op": "request", "host": "reader.example.org", "id": "f", "expected": { "action": "fail", "error": "challengeDismissed" } },
+        { "t": 340, "op": "request", "host": "reader.example.org", "id": "g", "expected": { "action": "send" } }
+      ]
+    },
+    {
+      "name": "after the cooldown a new check starts again",
+      "events": [
+        { "t": 0, "op": "challenge", "host": "reader.example.org", "id": "a", "expected": { "action": "startHidden" } },
+        { "t": 10, "op": "tick", "host": "reader.example.org", "expected": { "action": "showSheet" } },
+        { "t": 15, "op": "dismissed", "host": "reader.example.org", "expected": { "action": "failQueued", "ids": ["a"], "error": "challengeDismissed", "cooldownUntil": 315 } },
+        { "t": 400, "op": "challenge", "host": "reader.example.org", "id": "b", "expected": { "action": "startHidden" } }
+      ]
+    },
+    {
+      "name": "solving clears the cooldown",
+      "events": [
+        { "t": 0, "op": "challenge", "host": "reader.example.org", "id": "a", "expected": { "action": "startHidden" } },
+        { "t": 10, "op": "tick", "host": "reader.example.org", "expected": { "action": "showSheet" } },
+        { "t": 15, "op": "dismissed", "host": "reader.example.org", "expected": { "action": "failQueued", "ids": ["a"], "error": "challengeDismissed", "cooldownUntil": 315 } },
+        { "t": 60, "op": "cleared", "host": "reader.example.org", "expected": { "action": "retry", "ids": [] } },
+        { "t": 61, "op": "request", "host": "reader.example.org", "id": "b", "expected": { "action": "send" } }
+      ]
+    },
+    {
+      "name": "a check that did not help starts the cooldown",
+      "events": [
+        { "t": 0, "op": "challenge", "host": "reader.example.org", "id": "a", "expected": { "action": "startHidden" } },
+        { "t": 10, "op": "tick", "host": "reader.example.org", "expected": { "action": "showSheet" } },
+        { "t": 20, "op": "unsolved", "host": "reader.example.org", "expected": { "action": "failQueued", "ids": ["a"], "error": "challengeDismissed", "cooldownUntil": 320 } },
+        { "t": 21, "op": "request", "host": "reader.example.org", "id": "b", "expected": { "action": "fail", "error": "challengeDismissed" } }
+      ]
+    },
+    {
+      "name": "a retried request that meets the check again counts as unsolved",
+      "events": [
+        { "t": 0, "op": "challenge", "host": "reader.example.org", "id": "a", "expected": { "action": "startHidden" } },
+        { "t": 1, "op": "request", "host": "reader.example.org", "id": "b", "expected": { "action": "wait" } },
+        { "t": 5, "op": "cleared", "host": "reader.example.org", "expected": { "action": "retry", "ids": ["a", "b"] } },
+        { "t": 6, "op": "request", "host": "reader.example.org", "id": "c", "expected": { "action": "send" } },
+        { "t": 7, "op": "challenge", "host": "reader.example.org", "id": "a", "retried": true, "expected": { "action": "failQueued", "ids": ["a"], "error": "challengeDismissed", "cooldownUntil": 307 } },
+        { "t": 8, "op": "challenge", "host": "reader.example.org", "id": "b", "retried": true, "expected": { "action": "fail", "error": "challengeDismissed" } }
+      ]
+    },
+    {
+      "name": "dismissing during the hidden attempt is not possible: cleared before the sheet",
+      "events": [
+        { "t": 0, "op": "challenge", "host": "reader.example.org", "id": "a", "expected": { "action": "startHidden" } },
+        { "t": 2, "op": "dismissed", "host": "reader.example.org", "expected": { "action": "none" } },
+        { "t": 3, "op": "cleared", "host": "reader.example.org", "expected": { "action": "retry", "ids": ["a"] } }
+      ]
+    },
+    {
+      "name": "tick and dismiss on an idle host do nothing",
+      "events": [
+        { "t": 0, "op": "tick", "host": "reader.example.org", "expected": { "action": "none" } },
+        { "t": 1, "op": "dismissed", "host": "reader.example.org", "expected": { "action": "none" } },
+        { "t": 2, "op": "request", "host": "reader.example.org", "id": "a", "expected": { "action": "send" } }
+      ]
+    }
+  ]
+}

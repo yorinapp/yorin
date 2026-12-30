@@ -80,6 +80,7 @@ final class MediaHub {
     @ObservationIgnored private(set) lazy var plugins = NuvioPlugins()
     @ObservationIgnored private let directory: URL?
     @ObservationIgnored private var managerStorage: MediaSourceManager?
+    @ObservationIgnored private var hayaseStorage: HayaseManager?
     @ObservationIgnored private var startTask: Task<Void, Never>?
 
     init(database: AppDatabase, directory: URL? = nil) {
@@ -99,6 +100,19 @@ final class MediaHub {
         return manager
     }
 
+    /// Hayase extensions (torrent and subtitle sources), created on first use.
+    var hayase: HayaseManager {
+        if let hayaseStorage {
+            return hayaseStorage
+        }
+        let folder = directory?.appendingPathComponent("Hayase", isDirectory: true)
+            ?? (try? HayaseManager.defaultDirectory())
+            ?? FileManager.default.temporaryDirectory.appendingPathComponent("HayaseSources")
+        let manager = HayaseManager(directory: folder)
+        hayaseStorage = manager
+        return manager
+    }
+
     /// Loads installed sources. Safe to call repeatedly. No repository is built in: the user adds them.
     func start() async {
         if let startTask {
@@ -106,6 +120,7 @@ final class MediaHub {
         }
         let task = Task { @MainActor in
             await manager.loadInstalled()
+            await hayase.loadInstalled()
             await refresh()
             started = true
         }

@@ -1,5 +1,6 @@
 import { langCode, langName } from './languages';
 import { audioLangs, byRank, qualityLabel } from './streams';
+import { isMetadataOnly } from '$lib/player/logic';
 import type { PlayPress } from '$lib/player/prefs';
 import type { StreamList, StreamOption, StreamProvider } from './types';
 
@@ -215,7 +216,8 @@ export function rememberedIn(list: StreamList): RememberedSource | null | 'waiti
   const id = list.rememberedProvider;
   if (!id) return null;
   const p = list.providers.find((x) => x.id === id);
-  if (p) return { id, name: p.name };
+  // A metadata provider (AniList, TMDB…) is never a stream source (contracts/fixtures/playback/resume-source.json).
+  if (p) return isMetadataOnly(p.name) ? null : { id, name: p.name };
   return list.complete ? null : 'waiting';
 }
 

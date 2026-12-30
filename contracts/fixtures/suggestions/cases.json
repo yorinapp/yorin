@@ -1,0 +1,1471 @@
+{
+  "about": "Suggestions (docs/suggestions.md, Logic): keywords for the From <source> searches, merging those searches, the AniList identity match, merging AniList + MangaUpdates + MyAnimeList recommendations, and the cache keys and lifetimes. Rules are in README.md. Every title, id and URL is made up.",
+  "limits": {
+    "maxSearches": 6,
+    "maxConcurrent": 3,
+    "rowCap": 20,
+    "anilistThreshold": 0.8,
+    "agreeBonus": 10,
+    "rankWeightTop": 25
+  },
+  "stopwords": [
+    "a",
+    "an",
+    "and",
+    "the",
+    "of",
+    "to",
+    "in",
+    "on",
+    "at",
+    "for",
+    "with",
+    "by",
+    "from",
+    "or",
+    "is",
+    "are",
+    "was",
+    "be",
+    "as",
+    "it",
+    "its",
+    "my",
+    "your",
+    "his",
+    "her",
+    "our",
+    "their",
+    "this",
+    "that",
+    "no",
+    "wa",
+    "ga",
+    "wo",
+    "ni",
+    "de",
+    "mo",
+    "na",
+    "ka",
+    "ya"
+  ],
+  "keywords": [
+    {
+      "name": "title-alt-and-words",
+      "title": "The Lantern Keeper's Daughter",
+      "altTitles": [
+        "Toudai-mori no Musume"
+      ],
+      "expect": [
+        "The Lantern Keeper's Daughter",
+        "Toudai-mori no Musume",
+        "daughter",
+        "lantern",
+        "keepers"
+      ]
+    },
+    {
+      "name": "cap-at-six",
+      "title": "Seven Silver Swords of the Northern Glass Kingdom",
+      "altTitles": [
+        "Nanatsu no Ginken"
+      ],
+      "expect": [
+        "Seven Silver Swords of the Northern Glass Kingdom",
+        "Nanatsu no Ginken",
+        "northern",
+        "kingdom",
+        "silver",
+        "swords"
+      ]
+    },
+    {
+      "name": "numbers-stopwords-one-letter",
+      "title": "Room 404: A Ghost in the Hall",
+      "altTitles": [],
+      "expect": [
+        "Room 404: A Ghost in the Hall",
+        "ghost",
+        "room",
+        "hall"
+      ]
+    },
+    {
+      "name": "alt-same-as-title-skipped",
+      "title": "Moonlit Bakery!",
+      "altTitles": [
+        "moonlit bakery",
+        "Tsukiyo no Panya"
+      ],
+      "expect": [
+        "Moonlit Bakery!",
+        "Tsukiyo no Panya",
+        "moonlit",
+        "bakery"
+      ]
+    },
+    {
+      "name": "single-word-title",
+      "title": "Hollowmere",
+      "altTitles": [],
+      "expect": [
+        "Hollowmere"
+      ]
+    },
+    {
+      "name": "blank-alts-skipped",
+      "title": "Paper Crane Express",
+      "altTitles": [
+        "",
+        "  ",
+        "Orizuru Kyuukou"
+      ],
+      "expect": [
+        "Paper Crane Express",
+        "Orizuru Kyuukou",
+        "express",
+        "paper",
+        "crane"
+      ]
+    },
+    {
+      "name": "repeated-word-once",
+      "title": "Rain, Rain, Go Away",
+      "altTitles": [],
+      "expect": [
+        "Rain, Rain, Go Away",
+        "rain",
+        "away",
+        "go"
+      ]
+    },
+    {
+      "name": "punctuation-and-dashes",
+      "title": "Ex-Hero (Retired) — Café Days",
+      "altTitles": [],
+      "expect": [
+        "Ex-Hero (Retired) — Café Days",
+        "retired",
+        "hero",
+        "café",
+        "days",
+        "ex"
+      ]
+    },
+    {
+      "name": "cjk-title-one-word",
+      "title": "月の図書館",
+      "altTitles": [
+        "Library of the Moon"
+      ],
+      "expect": [
+        "月の図書館",
+        "Library of the Moon"
+      ]
+    },
+    {
+      "name": "empty-title",
+      "title": "",
+      "altTitles": [
+        "Fallback Name"
+      ],
+      "expect": [
+        "Fallback Name"
+      ]
+    }
+  ],
+  "sourceMerge": [
+    {
+      "name": "rank-by-hits-then-source-order",
+      "self": {
+        "url": "/m/lantern",
+        "title": "The Lantern Keeper's Daughter"
+      },
+      "library": [
+        "/m/keeper-tales"
+      ],
+      "searches": [
+        [
+          {
+            "url": "/m/lantern",
+            "title": "The Lantern Keeper's Daughter"
+          },
+          {
+            "url": "/m/lantern-2",
+            "title": "Lantern Festival"
+          }
+        ],
+        [
+          {
+            "url": "/m/keeper-tales",
+            "title": "Keeper Tales"
+          },
+          {
+            "url": "/m/lantern-2",
+            "title": "Lantern Festival"
+          },
+          {
+            "url": "/m/daughter-sea",
+            "title": "Daughter of the Sea"
+          }
+        ],
+        [
+          {
+            "url": "/m/daughter-sea",
+            "title": "Daughter of the Sea"
+          },
+          {
+            "url": "/m/lantern-2",
+            "title": "Lantern Festival"
+          }
+        ]
+      ],
+      "expect": [
+        {
+          "url": "/m/lantern-2",
+          "title": "Lantern Festival",
+          "hits": 3,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/daughter-sea",
+          "title": "Daughter of the Sea",
+          "hits": 2,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/keeper-tales",
+          "title": "Keeper Tales",
+          "hits": 1,
+          "inLibrary": true
+        }
+      ]
+    },
+    {
+      "name": "self-dropped-by-title-on-another-url",
+      "self": {
+        "url": "/m/moonlit",
+        "title": "Moonlit Bakery"
+      },
+      "library": [],
+      "searches": [
+        [
+          {
+            "url": "/m/moonlit-official",
+            "title": "Moonlit Bakery!"
+          },
+          {
+            "url": "/m/sunlit",
+            "title": "Sunlit Bakery"
+          }
+        ]
+      ],
+      "expect": [
+        {
+          "url": "/m/sunlit",
+          "title": "Sunlit Bakery",
+          "hits": 1,
+          "inLibrary": false
+        }
+      ]
+    },
+    {
+      "name": "dedupe-by-normalised-title-keeps-first",
+      "self": {
+        "url": "/m/x",
+        "title": "Paper Crane Express"
+      },
+      "library": [
+        "/m/crane-b"
+      ],
+      "searches": [
+        [
+          {
+            "url": "/m/crane-a",
+            "title": "Crane Diaries"
+          }
+        ],
+        [
+          {
+            "url": "/m/crane-b",
+            "title": "CRANE DIARIES"
+          },
+          {
+            "url": "/m/express",
+            "title": "Night Express"
+          }
+        ]
+      ],
+      "expect": [
+        {
+          "url": "/m/crane-a",
+          "title": "Crane Diaries",
+          "hits": 2,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/express",
+          "title": "Night Express",
+          "hits": 1,
+          "inLibrary": false
+        }
+      ]
+    },
+    {
+      "name": "same-search-counts-once",
+      "self": {
+        "url": "/m/x",
+        "title": "Rain Go Away"
+      },
+      "library": [],
+      "searches": [
+        [
+          {
+            "url": "/m/rain",
+            "title": "Rainfall"
+          },
+          {
+            "url": "/m/rain",
+            "title": "Rainfall"
+          },
+          {
+            "url": "/m/storm",
+            "title": "Storm Season"
+          }
+        ],
+        [
+          {
+            "url": "/m/storm",
+            "title": "Storm Season"
+          }
+        ]
+      ],
+      "expect": [
+        {
+          "url": "/m/storm",
+          "title": "Storm Season",
+          "hits": 2,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/rain",
+          "title": "Rainfall",
+          "hits": 1,
+          "inLibrary": false
+        }
+      ]
+    },
+    {
+      "name": "blank-url-skipped",
+      "self": {
+        "url": "/m/x",
+        "title": "Anything"
+      },
+      "library": [],
+      "searches": [
+        [
+          {
+            "url": "",
+            "title": "No Link"
+          },
+          {
+            "url": "/m/ok",
+            "title": "Linked"
+          }
+        ]
+      ],
+      "expect": [
+        {
+          "url": "/m/ok",
+          "title": "Linked",
+          "hits": 1,
+          "inLibrary": false
+        }
+      ]
+    },
+    {
+      "name": "all-empty",
+      "self": {
+        "url": "/m/x",
+        "title": "Anything"
+      },
+      "library": [],
+      "searches": [
+        [],
+        []
+      ],
+      "expect": []
+    },
+    {
+      "name": "cap-at-twenty",
+      "self": {
+        "url": "/m/x",
+        "title": "Grid Test"
+      },
+      "library": [],
+      "searches": [
+        [
+          {
+            "url": "/m/1",
+            "title": "Example 1"
+          },
+          {
+            "url": "/m/2",
+            "title": "Example 2"
+          },
+          {
+            "url": "/m/3",
+            "title": "Example 3"
+          },
+          {
+            "url": "/m/4",
+            "title": "Example 4"
+          },
+          {
+            "url": "/m/5",
+            "title": "Example 5"
+          },
+          {
+            "url": "/m/6",
+            "title": "Example 6"
+          },
+          {
+            "url": "/m/7",
+            "title": "Example 7"
+          },
+          {
+            "url": "/m/8",
+            "title": "Example 8"
+          },
+          {
+            "url": "/m/9",
+            "title": "Example 9"
+          },
+          {
+            "url": "/m/10",
+            "title": "Example 10"
+          },
+          {
+            "url": "/m/11",
+            "title": "Example 11"
+          },
+          {
+            "url": "/m/12",
+            "title": "Example 12"
+          }
+        ],
+        [
+          {
+            "url": "/m/13",
+            "title": "Example 13"
+          },
+          {
+            "url": "/m/14",
+            "title": "Example 14"
+          },
+          {
+            "url": "/m/15",
+            "title": "Example 15"
+          },
+          {
+            "url": "/m/16",
+            "title": "Example 16"
+          },
+          {
+            "url": "/m/17",
+            "title": "Example 17"
+          },
+          {
+            "url": "/m/18",
+            "title": "Example 18"
+          },
+          {
+            "url": "/m/19",
+            "title": "Example 19"
+          },
+          {
+            "url": "/m/20",
+            "title": "Example 20"
+          },
+          {
+            "url": "/m/21",
+            "title": "Example 21"
+          },
+          {
+            "url": "/m/22",
+            "title": "Example 22"
+          },
+          {
+            "url": "/m/12",
+            "title": "Example 12"
+          }
+        ]
+      ],
+      "expect": [
+        {
+          "url": "/m/12",
+          "title": "Example 12",
+          "hits": 2,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/1",
+          "title": "Example 1",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/2",
+          "title": "Example 2",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/3",
+          "title": "Example 3",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/4",
+          "title": "Example 4",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/5",
+          "title": "Example 5",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/6",
+          "title": "Example 6",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/7",
+          "title": "Example 7",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/8",
+          "title": "Example 8",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/9",
+          "title": "Example 9",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/10",
+          "title": "Example 10",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/11",
+          "title": "Example 11",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/13",
+          "title": "Example 13",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/14",
+          "title": "Example 14",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/15",
+          "title": "Example 15",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/16",
+          "title": "Example 16",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/17",
+          "title": "Example 17",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/18",
+          "title": "Example 18",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/19",
+          "title": "Example 19",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/20",
+          "title": "Example 20",
+          "hits": 1,
+          "inLibrary": false
+        }
+      ]
+    }
+  ],
+  "anilistMatch": [
+    {
+      "name": "exact-romaji-wins",
+      "title": "Toudai-mori no Musume",
+      "synonyms": [],
+      "candidates": [
+        {
+          "id": 9001,
+          "idMal": 8001,
+          "romaji": "Toudai-mori no Musume Gaiden",
+          "english": null,
+          "native": null,
+          "synonyms": []
+        },
+        {
+          "id": 9002,
+          "idMal": 8002,
+          "romaji": "Toudai-mori no Musume",
+          "english": "The Lantern Keeper's Daughter",
+          "native": "灯台守の娘",
+          "synonyms": []
+        }
+      ],
+      "expect": {
+        "id": 9002,
+        "idMal": 8002,
+        "score": 1.0
+      }
+    },
+    {
+      "name": "english-title-matches",
+      "title": "The Lantern Keeper's Daughter",
+      "synonyms": [
+        "Toudai-mori no Musume"
+      ],
+      "candidates": [
+        {
+          "id": 9002,
+          "idMal": null,
+          "romaji": "Toudaimori no Musume",
+          "english": "The Lantern Keepers Daughter",
+          "native": null,
+          "synonyms": []
+        }
+      ],
+      "expect": {
+        "id": 9002,
+        "idMal": null,
+        "score": 1.0
+      }
+    },
+    {
+      "name": "synonym-matches",
+      "title": "Hollowmere",
+      "synonyms": [],
+      "candidates": [
+        {
+          "id": 9100,
+          "idMal": 8100,
+          "romaji": "Utsuro no Mizuumi",
+          "english": "The Hollow Lake",
+          "native": null,
+          "synonyms": [
+            "Hollowmere"
+          ]
+        }
+      ],
+      "expect": {
+        "id": 9100,
+        "idMal": 8100,
+        "score": 1.0
+      }
+    },
+    {
+      "name": "close-spelling-over-threshold",
+      "title": "Moonlit Bakery",
+      "synonyms": [],
+      "candidates": [
+        {
+          "id": 9200,
+          "idMal": 8200,
+          "romaji": "Tsukiyo no Panya",
+          "english": "Moonlight Bakery",
+          "native": null,
+          "synonyms": []
+        }
+      ],
+      "expect": {
+        "id": 9200,
+        "idMal": 8200,
+        "score": 0.846
+      }
+    },
+    {
+      "name": "below-threshold-no-match",
+      "title": "Paper Crane Express",
+      "synonyms": [],
+      "candidates": [
+        {
+          "id": 9300,
+          "idMal": 8300,
+          "romaji": "Kami Hikouki",
+          "english": "Paper Airplane Club",
+          "native": null,
+          "synonyms": []
+        }
+      ],
+      "expect": null
+    },
+    {
+      "name": "tie-keeps-anilist-order",
+      "title": "Rainfall",
+      "synonyms": [],
+      "candidates": [
+        {
+          "id": 9401,
+          "idMal": null,
+          "romaji": "Rainfall",
+          "english": null,
+          "native": null,
+          "synonyms": []
+        },
+        {
+          "id": 9402,
+          "idMal": 8402,
+          "romaji": "Rainfall",
+          "english": null,
+          "native": null,
+          "synonyms": []
+        }
+      ],
+      "expect": {
+        "id": 9401,
+        "idMal": null,
+        "score": 1.0
+      }
+    },
+    {
+      "name": "no-candidates",
+      "title": "Anything",
+      "synonyms": [],
+      "candidates": [],
+      "expect": null
+    }
+  ],
+  "recommendations": [
+    {
+      "name": "mal-link-title-join-and-bonus",
+      "providers": {
+        "anilist": [
+          {
+            "id": 101,
+            "malId": 201,
+            "title": "Starfall Academy",
+            "altTitles": [
+              "Ryuusei Gakuen"
+            ],
+            "cover": "https://example.invalid/c/101.jpg",
+            "rating": 40
+          },
+          {
+            "id": 102,
+            "malId": 202,
+            "title": "Ink and Iron",
+            "altTitles": [],
+            "rating": 12
+          },
+          {
+            "id": 103,
+            "malId": null,
+            "title": "Downvoted Example",
+            "altTitles": [],
+            "rating": -3
+          }
+        ],
+        "mangaupdates": [
+          {
+            "id": 301,
+            "title": "Ryuusei Gakuen",
+            "altTitles": []
+          },
+          {
+            "id": 302,
+            "title": "Glass Orchard",
+            "altTitles": []
+          }
+        ],
+        "myanimelist": [
+          {
+            "id": 202,
+            "title": "Ink & Iron",
+            "altTitles": []
+          },
+          {
+            "id": 201,
+            "title": "Starfall Academy",
+            "altTitles": []
+          },
+          {
+            "id": 203,
+            "title": "Glass Orchard",
+            "altTitles": []
+          }
+        ]
+      },
+      "expect": [
+        {
+          "title": "Starfall Academy",
+          "anilistId": 101,
+          "mangaupdatesId": 301,
+          "malId": 201,
+          "cover": "https://example.invalid/c/101.jpg",
+          "providers": [
+            "anilist",
+            "mangaupdates",
+            "myanimelist"
+          ],
+          "score": 94
+        },
+        {
+          "title": "Ink and Iron",
+          "anilistId": 102,
+          "mangaupdatesId": null,
+          "malId": 202,
+          "cover": null,
+          "providers": [
+            "anilist",
+            "myanimelist"
+          ],
+          "score": 59
+        },
+        {
+          "title": "Glass Orchard",
+          "anilistId": null,
+          "mangaupdatesId": 302,
+          "malId": 203,
+          "cover": null,
+          "providers": [
+            "mangaupdates",
+            "myanimelist"
+          ],
+          "score": 57
+        }
+      ]
+    },
+    {
+      "name": "same-title-different-mal-id-stays-apart",
+      "providers": {
+        "anilist": [
+          {
+            "id": 111,
+            "malId": 211,
+            "title": "Echo",
+            "altTitles": []
+          }
+        ],
+        "mangaupdates": [],
+        "myanimelist": [
+          {
+            "id": 999,
+            "title": "Echo",
+            "altTitles": []
+          }
+        ]
+      },
+      "expect": [
+        {
+          "title": "Echo",
+          "anilistId": 111,
+          "mangaupdatesId": null,
+          "malId": 211,
+          "cover": null,
+          "providers": [
+            "anilist"
+          ],
+          "score": 25
+        },
+        {
+          "title": "Echo",
+          "anilistId": null,
+          "mangaupdatesId": null,
+          "malId": 999,
+          "cover": null,
+          "providers": [
+            "myanimelist"
+          ],
+          "score": 25
+        }
+      ]
+    },
+    {
+      "name": "duplicates-in-one-provider-dropped",
+      "providers": {
+        "anilist": [],
+        "mangaupdates": [
+          {
+            "id": 401,
+            "title": "Copper Moth"
+          },
+          {
+            "id": 401,
+            "title": "Copper Moth"
+          },
+          {
+            "id": 402,
+            "title": "copper moth!"
+          }
+        ],
+        "myanimelist": []
+      },
+      "expect": [
+        {
+          "title": "Copper Moth",
+          "anilistId": null,
+          "mangaupdatesId": 401,
+          "malId": null,
+          "cover": null,
+          "providers": [
+            "mangaupdates"
+          ],
+          "score": 25
+        },
+        {
+          "title": "copper moth!",
+          "anilistId": null,
+          "mangaupdatesId": 402,
+          "malId": null,
+          "cover": null,
+          "providers": [
+            "mangaupdates"
+          ],
+          "score": 24
+        }
+      ]
+    },
+    {
+      "name": "single-provider-only",
+      "providers": {
+        "myanimelist": [
+          {
+            "id": 501,
+            "title": "Lone Example"
+          },
+          {
+            "id": 502,
+            "title": "Second Example"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "title": "Lone Example",
+          "anilistId": null,
+          "mangaupdatesId": null,
+          "malId": 501,
+          "cover": null,
+          "providers": [
+            "myanimelist"
+          ],
+          "score": 25
+        },
+        {
+          "title": "Second Example",
+          "anilistId": null,
+          "mangaupdatesId": null,
+          "malId": 502,
+          "cover": null,
+          "providers": [
+            "myanimelist"
+          ],
+          "score": 24
+        }
+      ]
+    },
+    {
+      "name": "all-empty",
+      "providers": {
+        "anilist": [],
+        "mangaupdates": [],
+        "myanimelist": []
+      },
+      "expect": []
+    },
+    {
+      "name": "cap-at-twenty-and-weight-floor",
+      "providers": {
+        "anilist": [
+          {
+            "id": 1,
+            "title": "Item 01"
+          },
+          {
+            "id": 2,
+            "title": "Item 02"
+          },
+          {
+            "id": 3,
+            "title": "Item 03"
+          },
+          {
+            "id": 4,
+            "title": "Item 04"
+          },
+          {
+            "id": 5,
+            "title": "Item 05"
+          },
+          {
+            "id": 6,
+            "title": "Item 06"
+          },
+          {
+            "id": 7,
+            "title": "Item 07"
+          },
+          {
+            "id": 8,
+            "title": "Item 08"
+          },
+          {
+            "id": 9,
+            "title": "Item 09"
+          },
+          {
+            "id": 10,
+            "title": "Item 10"
+          },
+          {
+            "id": 11,
+            "title": "Item 11"
+          },
+          {
+            "id": 12,
+            "title": "Item 12"
+          },
+          {
+            "id": 13,
+            "title": "Item 13"
+          },
+          {
+            "id": 14,
+            "title": "Item 14"
+          },
+          {
+            "id": 15,
+            "title": "Item 15"
+          },
+          {
+            "id": 16,
+            "title": "Item 16"
+          },
+          {
+            "id": 17,
+            "title": "Item 17"
+          },
+          {
+            "id": 18,
+            "title": "Item 18"
+          },
+          {
+            "id": 19,
+            "title": "Item 19"
+          },
+          {
+            "id": 20,
+            "title": "Item 20"
+          },
+          {
+            "id": 21,
+            "title": "Item 21"
+          },
+          {
+            "id": 22,
+            "title": "Item 22"
+          },
+          {
+            "id": 23,
+            "title": "Item 23"
+          },
+          {
+            "id": 24,
+            "title": "Item 24"
+          },
+          {
+            "id": 25,
+            "title": "Item 25"
+          },
+          {
+            "id": 26,
+            "title": "Item 26"
+          },
+          {
+            "id": 27,
+            "title": "Item 27"
+          }
+        ],
+        "mangaupdates": [
+          {
+            "id": 727,
+            "title": "Item 27"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "title": "Item 27",
+          "anilistId": 27,
+          "mangaupdatesId": 727,
+          "malId": null,
+          "cover": null,
+          "providers": [
+            "anilist",
+            "mangaupdates"
+          ],
+          "score": 36
+        },
+        {
+          "title": "Item 01",
+          "anilistId": 1,
+          "mangaupdatesId": null,
+          "malId": null,
+          "cover": null,
+          "providers": [
+            "anilist"
+          ],
+          "score": 25
+        },
+        {
+          "title": "Item 02",
+          "anilistId": 2,
+          "mangaupdatesId": null,
+          "malId": null,
+          "cover": null,
+          "providers": [
+            "anilist"
+          ],
+          "score": 24
+        },
+        {
+          "title": "Item 03",
+          "anilistId": 3,
+          "mangaupdatesId": null,
+          "malId": null,
+          "cover": null,
+          "providers": [
+            "anilist"
+          ],
+          "score": 23
+        },
+        {
+          "title": "Item 04",
+          "anilistId": 4,
+          "mangaupdatesId": null,
+          "malId": null,
+          "cover": null,
+          "providers": [
+            "anilist"
+          ],
+          "score": 22
+        },
+        {
+          "title": "Item 05",
+          "anilistId": 5,
+          "mangaupdatesId": null,
+          "malId": null,
+          "cover": null,
+          "providers": [
+            "anilist"
+          ],
+          "score": 21
+        },
+        {
+          "title": "Item 06",
+          "anilistId": 6,
+          "mangaupdatesId": null,
+          "malId": null,
+          "cover": null,
+          "providers": [
+            "anilist"
+          ],
+          "score": 20
+        },
+        {
+          "title": "Item 07",
+          "anilistId": 7,
+          "mangaupdatesId": null,
+          "malId": null,
+          "cover": null,
+          "providers": [
+            "anilist"
+          ],
+          "score": 19
+        },
+        {
+          "title": "Item 08",
+          "anilistId": 8,
+          "mangaupdatesId": null,
+          "malId": null,
+          "cover": null,
+          "providers": [
+            "anilist"
+          ],
+          "score": 18
+        },
+        {
+          "title": "Item 09",
+          "anilistId": 9,
+          "mangaupdatesId": null,
+          "malId": null,
+          "cover": null,
+          "providers": [
+            "anilist"
+          ],
+          "score": 17
+        },
+        {
+          "title": "Item 10",
+          "anilistId": 10,
+          "mangaupdatesId": null,
+          "malId": null,
+          "cover": null,
+          "providers": [
+            "anilist"
+          ],
+          "score": 16
+        },
+        {
+          "title": "Item 11",
+          "anilistId": 11,
+          "mangaupdatesId": null,
+          "malId": null,
+          "cover": null,
+          "providers": [
+            "anilist"
+          ],
+          "score": 15
+        },
+        {
+          "title": "Item 12",
+          "anilistId": 12,
+          "mangaupdatesId": null,
+          "malId": null,
+          "cover": null,
+          "providers": [
+            "anilist"
+          ],
+          "score": 14
+        },
+        {
+          "title": "Item 13",
+          "anilistId": 13,
+          "mangaupdatesId": null,
+          "malId": null,
+          "cover": null,
+          "providers": [
+            "anilist"
+          ],
+          "score": 13
+        },
+        {
+          "title": "Item 14",
+          "anilistId": 14,
+          "mangaupdatesId": null,
+          "malId": null,
+          "cover": null,
+          "providers": [
+            "anilist"
+          ],
+          "score": 12
+        },
+        {
+          "title": "Item 15",
+          "anilistId": 15,
+          "mangaupdatesId": null,
+          "malId": null,
+          "cover": null,
+          "providers": [
+            "anilist"
+          ],
+          "score": 11
+        },
+        {
+          "title": "Item 16",
+          "anilistId": 16,
+          "mangaupdatesId": null,
+          "malId": null,
+          "cover": null,
+          "providers": [
+            "anilist"
+          ],
+          "score": 10
+        },
+        {
+          "title": "Item 17",
+          "anilistId": 17,
+          "mangaupdatesId": null,
+          "malId": null,
+          "cover": null,
+          "providers": [
+            "anilist"
+          ],
+          "score": 9
+        },
+        {
+          "title": "Item 18",
+          "anilistId": 18,
+          "mangaupdatesId": null,
+          "malId": null,
+          "cover": null,
+          "providers": [
+            "anilist"
+          ],
+          "score": 8
+        },
+        {
+          "title": "Item 19",
+          "anilistId": 19,
+          "mangaupdatesId": null,
+          "malId": null,
+          "cover": null,
+          "providers": [
+            "anilist"
+          ],
+          "score": 7
+        }
+      ]
+    }
+  ],
+  "cacheKeys": [
+    {
+      "name": "recommended-all-ids",
+      "row": "recommended",
+      "kind": "manga",
+      "anilistId": 9002,
+      "malId": 8002,
+      "mangaupdatesId": 77,
+      "expect": "suggestions:rec:manga:al9002:mal8002:mu77"
+    },
+    {
+      "name": "recommended-anilist-only",
+      "row": "recommended",
+      "kind": "anime",
+      "anilistId": 9100,
+      "malId": null,
+      "mangaupdatesId": null,
+      "expect": "suggestions:rec:anime:al9100:mal-:mu-"
+    },
+    {
+      "name": "recommended-no-ids",
+      "row": "recommended",
+      "kind": "manga",
+      "anilistId": null,
+      "malId": null,
+      "mangaupdatesId": null,
+      "expect": null
+    },
+    {
+      "name": "source-key",
+      "row": "source",
+      "sourceId": "1234567890",
+      "url": "/m/lantern",
+      "expect": "suggestions:src:1234567890:/m/lantern"
+    }
+  ],
+  "cacheFreshness": [
+    {
+      "name": "recommended-6-days-fresh",
+      "row": "recommended",
+      "empty": false,
+      "storedAt": 1000000,
+      "now": 1518400,
+      "expect": {
+        "ttlSeconds": 604800,
+        "fresh": true
+      }
+    },
+    {
+      "name": "recommended-7-days-stale",
+      "row": "recommended",
+      "empty": false,
+      "storedAt": 1000000,
+      "now": 1604800,
+      "expect": {
+        "ttlSeconds": 604800,
+        "fresh": false
+      }
+    },
+    {
+      "name": "recommended-empty-1-day",
+      "row": "recommended",
+      "empty": true,
+      "storedAt": 1000000,
+      "now": 1086400,
+      "expect": {
+        "ttlSeconds": 86400,
+        "fresh": false
+      }
+    },
+    {
+      "name": "recommended-empty-under-1-day",
+      "row": "recommended",
+      "empty": true,
+      "storedAt": 1000000,
+      "now": 1086399,
+      "expect": {
+        "ttlSeconds": 86400,
+        "fresh": true
+      }
+    },
+    {
+      "name": "source-under-1-day",
+      "row": "source",
+      "empty": false,
+      "storedAt": 1000000,
+      "now": 1086399,
+      "expect": {
+        "ttlSeconds": 86400,
+        "fresh": true
+      }
+    },
+    {
+      "name": "source-1-day-stale",
+      "row": "source",
+      "empty": false,
+      "storedAt": 1000000,
+      "now": 1086400,
+      "expect": {
+        "ttlSeconds": 86400,
+        "fresh": false
+      }
+    },
+    {
+      "name": "stored-in-future-stale",
+      "row": "source",
+      "empty": false,
+      "storedAt": 2000000,
+      "now": 1000000,
+      "expect": {
+        "ttlSeconds": 86400,
+        "fresh": false
+      }
+    }
+  ]
+}

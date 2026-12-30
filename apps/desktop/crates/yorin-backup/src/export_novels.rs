@@ -134,8 +134,10 @@ pub(crate) fn add_novels(
         .collect();
     backup.novels = entries;
 
+    // IReader indexes go in `mangaRepos` (kind `ireader`, `manga_repos.rs`); field 6 is LNReader repos only.
     let repos: Vec<BackupNovelRepo> = {
-        let mut stmt = conn.prepare("SELECT url, name FROM novel_source_repo ORDER BY position, url")?;
+        let mut stmt =
+            conn.prepare("SELECT url, name FROM novel_source_repo WHERE kind != 'ireader' ORDER BY position, url")?;
         let rows = stmt.query_map([], |r| {
             Ok(BackupNovelRepo {
                 url: r.get(0)?,

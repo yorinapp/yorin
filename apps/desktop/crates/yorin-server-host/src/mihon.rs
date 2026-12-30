@@ -27,6 +27,12 @@ pub struct HostSource {
     /// The extension's icon from the repository it was installed from.
     #[serde(default)]
     pub icon_url: Option<String>,
+    /// A novel source (Shosetsu, IReader, Tsundoku): Novels lists it, Manga never does.
+    #[serde(default)]
+    pub novel: bool,
+    /// `kotatsu`, `shosetsu` or `ireader` for a hosted source.
+    #[serde(default)]
+    pub format: Option<String>,
 }
 
 /// The manga sources in the host's `installed` answer. `nsfw` is the extension's content warning.
@@ -65,6 +71,8 @@ pub fn parse_installed(installed: &Value) -> Vec<HostSource> {
                 nsfw,
                 configurable: s.get("configurable").and_then(Value::as_bool).unwrap_or(false),
                 icon_url: None,
+                novel: s.get("novel").and_then(Value::as_bool).unwrap_or(false),
+                format: s.get("format").and_then(Value::as_str).map(String::from),
             });
         }
     }
@@ -175,6 +183,89 @@ pub fn image_args(source: &str, page: &HostPage) -> Value {
     })
 }
 
+/// The `args` of a `pageText` call.
+pub fn page_text_args(source: &str, page: &HostPage) -> Value {
+    json!({
+        "source": source,
+        "page": { "index": page.index, "url": page.url, "imageUrl": page.image_url },
+    })
+}
+
+/// A novel chapter's HTML: the pages' texts joined in order.
+pub fn join_page_texts(texts: &[String]) -> String {
+    texts.join("\n")
+}
+
+/// The chapters of a novel source come newest first; Novels lists them oldest first.
+pub fn oldest_first(mut chapters: Vec<HostChapter>) -> Vec<HostChapter> {
+    chapters.reverse();
+    chapters
+}
+
+/// A `preferences` answer (`{preferences: [...]}`) as the source settings sheet's form (`[{key, title, kind, value,
+/// options?, subtitle?}]`, the shape Aidoku's settings use). Categories are flattened; entries the sheet can't show
+/// (disabled or hidden) are dropped.
+pub fn preferences_form(answer: &Value) -> Vec<Value> {
+    fn walk(list: &[Value], out: &mut Vec<Value>) {
+        for p in list {
+            if p.get("visible").and_then(Value::as_bool) == Some(false) {
+                continue;
+            }
+            let text = |k: &str| p.get(k).and_then(Value::as_str).map(String::from);
+            let key = text("key").unwrap_or_default();
+            let title = text("title").unwrap_or_else(|| key.clone());
+            let summary = text("summary");
+            let options = || {
+                let names = p.get("entries").and_then(Value::as_array).cloned().unwrap_or_default();
+                let values = p
+                    .get("entryValues")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
+                values
+                    .iter()
+                    .zip(names.iter().chain(std::iter::repeat(&Value::Null)))
+                    .map(|(v, n)| json!({ "value": v, "title": n.as_str().or(v.as_str()).unwrap_or_default() }))
+                    .collect::<Vec<_>>()
+            };
+            let (kind, value, opts) = match p.get("type").and_then(Value::as_str) {
+                Some("category") => {
+                    if let Some(inner) = p.get("preferences").and_then(Value::as_array) {
+                        walk(inner, out);
+                    }
+                    continue;
+                }
+                Some("switch" | "checkBox") => ("toggle", p.get("value").cloned().unwrap_or(json!(false)), None),
+                Some("list") => (
+                    "select",
+                    p.get("value").cloned().unwrap_or(Value::Null),
+                    Some(options()),
+                ),
+                Some("multiSelectList") => (
+                    "multi-select",
+                    p.get("values").cloned().unwrap_or(json!([])),
+                    Some(options()),
+                ),
+                Some("editText") => ("text", p.get("value").cloned().unwrap_or(Value::Null), None),
+                _ => continue,
+            };
+            if key.is_empty() || p.get("enabled").and_then(Value::as_bool) == Some(false) {
+                continue;
+            }
+            let mut row = json!({ "key": key, "title": title, "kind": kind, "value": value, "subtitle": summary });
+            if let Some(o) = opts {
+                row["options"] = json!(o);
+            }
+            out.push(row);
+        }
+    }
+    let mut out = vec![];
+    if let Some(list) = answer.get("preferences").and_then(Value::as_array) {
+        walk(list, &mut out);
+    }
+    out
+}
+
 /// The bytes in an `image` answer (`{contentType, data}` with base64 data).
 pub fn parse_image(answer: &Value) -> Result<Vec<u8>, BridgeError> {
     let image: HostImage = serde_json::from_value(answer.clone()).map_err(unreadable)?;
@@ -232,6 +323,26 @@ impl Bridge {
         serde_json::from_value(answer).map_err(unreadable)
     }
 
+    /// A source's settings as the settings sheet's form, after setting `set` (`{key: value}`) when given.
+    pub async fn mihon_preferences(&self, source: &str, set: Option<Value>) -> Result<Vec<Value>, BridgeError> {
+        let mut args = json!({ "source": source });
+        if let Some(set) = set {
+            args["set"] = set;
+        }
+        Ok(preferences_form(&self.call("preferences", args).await?))
+    }
+
+    /// A novel page's text (`pageText`; HTML, or plain text with one `<p>` per blank-line block).
+    pub async fn mihon_page_text(&self, source: &str, page: &HostPage) -> Result<String, BridgeError> {
+        let answer = self.call("pageText", page_text_args(source, page)).await?;
+        Ok(answer
+            .get("text")
+            .and_then(Value::as_str)
+            .map(String::from)
+            .or_else(|| answer.as_str().map(String::from))
+            .unwrap_or_default())
+    }
+
     /// An image through the extension (it adds the Referer and headers the site wants).
     pub async fn mihon_image(&self, source: &str, page: &HostPage) -> Result<Vec<u8>, BridgeError> {
         parse_image(&self.call("image", image_args(source, page)).await?)
@@ -255,6 +366,43 @@ mod tests {
           {"pkgName": "eu.kanade.tachiyomi.extension.all.adult", "family": "manga", "contentWarning": "Nsfw",
            "sources": [{"id": "-77", "name": "Adult", "lang": "all", "supportsLatest": false}]}
         ])
+    }
+
+    #[test]
+    fn kotatsu_style_preferences_become_the_settings_form() {
+        let answer = json!({"preferences": [
+          {"type":"editText","key":"domain","title":"Domain","summary":"x","value":"a.example","enabled":true,"visible":true},
+          {"type":"category","key":"c","title":"More","preferences":[
+            {"type":"switch","key":"show_suspicious","title":"Suspicious","value":true,"enabled":true,"visible":true},
+            {"type":"list","key":"q","title":"Q","entries":["Low","High"],"entryValues":["l","h"],"value":"h"}]},
+          {"type":"preference","key":"about","title":"About"}]});
+        let form = preferences_form(&answer);
+        let kinds: Vec<_> = form.iter().map(|r| r["kind"].as_str().unwrap()).collect();
+        assert_eq!(kinds, ["text", "toggle", "select"]);
+        assert_eq!(form[2]["options"][1], json!({"value":"h","title":"High"}));
+    }
+
+    #[test]
+    fn novel_sources_are_flagged_and_chapters_read_oldest_first() {
+        let list = parse_installed(&json!([{"pkgName":"shosetsu:a","family":"manga","sources":[
+          {"id":"5","name":"N","lang":"en","novel":true,"format":"shosetsu"}]}]));
+        assert!(list[0].novel);
+        assert_eq!(list[0].format.as_deref(), Some("shosetsu"));
+        let chapters = vec![
+            HostChapter {
+                name: "2".into(),
+                ..Default::default()
+            },
+            HostChapter {
+                name: "1".into(),
+                ..Default::default()
+            },
+        ];
+        assert_eq!(oldest_first(chapters)[0].name, "1");
+        assert_eq!(
+            join_page_texts(&["<p>a</p>".into(), "<p>b</p>".into()]),
+            "<p>a</p>\n<p>b</p>"
+        );
     }
 
     #[test]

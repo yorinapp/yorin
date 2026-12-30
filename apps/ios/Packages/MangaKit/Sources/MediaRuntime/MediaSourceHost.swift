@@ -39,14 +39,16 @@ public actor MediaSourceHost {
         name: String? = nil,
         settings: [String: JSONValue] = [:],
         transport: any MediaHTTPTransport = URLSessionMediaTransport(),
-        configuration: Configuration = Configuration()
+        configuration: Configuration = Configuration(),
+        shim: String? = nil
     ) throws {
         let context = try MediaJSContext(
             script: script,
             name: name ?? scriptID,
             sourceID: scriptID,
             settings: settings,
-            transport: transport
+            transport: transport,
+            shim: shim
         )
         self.scriptID = scriptID
         self.context = context

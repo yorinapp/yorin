@@ -231,7 +231,10 @@ class MediaDetailScreen(
             val watchingFrom = state.watchFrom
                 ?.takeIf { it != WatchChoice.ADDONS }
                 ?.let { from -> state.watchChoices.firstOrNull { it.key == from }?.name }
-            when (val action = PlayPress.press(playSource, watchingFrom = watchingFrom)) {
+            // A metadata provider (AniList...) is never a stream source (ResumeSource).
+            val played = playSource?.takeUnless(mihon.feature.media.core.ResumeSource::isMetadataOnly)
+            val picked = watchingFrom?.takeUnless(mihon.feature.media.core.ResumeSource::isMetadataOnly)
+            when (val action = PlayPress.press(played, watchingFrom = picked)) {
                 is PlayPress.Action.Ask -> if (target != null) openPicker(target, action.note) else play(row, null)
                 is PlayPress.Action.PlayFrom -> playWith(row, null, action.source)
                 PlayPress.Action.PlayBest -> play(row, null)

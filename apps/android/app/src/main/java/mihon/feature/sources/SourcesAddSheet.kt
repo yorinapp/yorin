@@ -13,8 +13,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,7 +28,6 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.AdaptiveSheet
-import eu.kanade.tachiyomi.util.system.LocaleHelper
 import mihon.app.di.appGraph
 import mihon.feature.media.cloudstream.ui.CloudStreamInstallSheet
 import mihon.feature.media.cloudstream.ui.CloudStreamUpdateGate
@@ -70,57 +69,78 @@ fun SourcesAddHost(vm: SourcesViewModel, state: AddState, languages: List<String
             onDismiss = vm::dismissAdd,
         )
         else -> AdaptiveSheet(onDismissRequest = vm::dismissAdd) {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(stringResource(MR.strings.src_add_title), style = MaterialTheme.typography.titleLarge)
-                AddBody(vm, state, languages)
+            if (state.isResult) {
+                Column {
+                    Text(
+                        stringResource(MR.strings.src_add_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                    )
+                    ResultBody(vm, state, languages)
+                }
+            } else {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(stringResource(MR.strings.src_add_title), style = MaterialTheme.typography.titleLarge)
+                    AddBody(vm, state)
+                }
             }
         }
     }
 }
 
+/** The states drawn as the one result screen (or its loading and error forms). */
+private val AddState.isResult: Boolean
+    get() = this is AddState.Reading || this is AddState.Failed || this is AddState.Repo ||
+        this is AddState.AniyomiRepo || this is AddState.Kotatsu || this is AddState.Shim ||
+        this is AddState.Seanime || this is AddState.SeanimeMarketplace || this is AddState.IReader
+
 @Composable
-private fun AddBody(vm: SourcesViewModel, state: AddState, languages: List<String>) {
+private fun ResultBody(vm: SourcesViewModel, state: AddState, languages: List<String>) {
+    val showEvery by vm.showEvery.collectAsState()
+    when (state) {
+        is AddState.Reading -> RepoResultSkeleton(state.link)
+        is AddState.Failed -> RepoResultError(state.link, state.message) { vm.open(state.link) }
+        is AddState.Repo -> RepoBody(vm, state, languages, showEvery)
+        is AddState.AniyomiRepo -> AniyomiBody(vm, state, languages, showEvery)
+        is AddState.Kotatsu -> KotatsuBody(vm, state, languages, showEvery)
+        is AddState.Shim -> ShimBody(vm, state, languages, showEvery)
+        is AddState.Seanime -> SeanimeBody(vm, state, languages, showEvery)
+        is AddState.SeanimeMarketplace -> SeanimeMarketplaceBody(vm, state, languages, showEvery)
+        is AddState.IReader -> IReaderBody(vm, state, languages, showEvery)
+        else -> Unit
+    }
+}
+
+@Composable
+private fun AddBody(vm: SourcesViewModel, state: AddState) {
     when (state) {
         AddState.Start -> StartBody(vm)
-        is AddState.Reading -> {
-            Text(
-                state.link,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                Text(stringResource(MR.strings.src_reading))
-            }
-        }
-        is AddState.Failed -> {
-            Text(
-                state.link,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(state.message, color = IosColors.Red)
-        }
         is AddState.Unknown -> {
             Text(
                 state.link,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(stringResource(MR.strings.src_unknown_line))
+            Text(
+                stringResource(
+                    if (state.link.startsWith(
+                            "http",
+                            ignoreCase = true,
+                        )
+                    ) {
+                        MR.strings.src_no_index
+                    } else {
+                        MR.strings.src_unknown_line
+                    },
+                ),
+            )
         }
         is AddState.Aidoku -> {
             Text(stringResource(MR.strings.src_kind_aidoku), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(MR.strings.src_aidoku_message))
-        }
-        is AddState.AniyomiRepo -> {
-            Text(stringResource(MR.strings.src_kind_aniyomi), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(MR.strings.src_aniyomi_message))
-            state.error?.let { Text(it, color = IosColors.Red) }
-            BigButton(stringResource(MR.strings.src_add_repo_only), state.busy) { vm.addAniyomi() }
         }
         is AddState.Addon -> AddonBody(vm, state)
         is AddState.Plugins -> {
@@ -134,9 +154,10 @@ private fun AddBody(vm: SourcesViewModel, state: AddState, languages: List<Strin
             state.error?.let { Text(it, color = IosColors.Red) }
             BigButton(stringResource(MR.strings.src_plugins_add), state.busy) { vm.addPlugins() }
         }
-        is AddState.Repo -> RepoBody(vm, state, languages)
         is AddState.YorinRepo -> YorinRepoBody(vm, state)
-        AddState.Closed, is AddState.Server, is AddState.CloudStream, is AddState.CloudStreamUpdate -> Unit
+        is AddState.Sora -> SoraBody(vm, state)
+        is AddState.Hayase -> HayaseBody(vm, state)
+        else -> Unit
     }
 }
 
@@ -200,6 +221,256 @@ private fun StartBody(vm: SourcesViewModel) {
 }
 
 @Composable
+private fun SoraBody(vm: SourcesViewModel, state: AddState.Sora) {
+    Text(stringResource(MR.strings.src_kind_sora), style = MaterialTheme.typography.titleMedium)
+    Text(
+        listOfNotNull(state.module.name, "v${state.module.version}", state.module.author).joinToString(" · "),
+    )
+    Text(stringResource(MR.strings.src_sora_line), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(stringResource(MR.strings.src_works_here), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    state.error?.let { Text(it, color = IosColors.Red) }
+    if (state.added) {
+        Text(stringResource(MR.strings.src_sora_added), color = IosColors.Orange)
+    } else {
+        BigButton(stringResource(MR.strings.src_sora_add), state.busy) { vm.addSora() }
+    }
+}
+
+@Composable
+private fun KotatsuBody(vm: SourcesViewModel, state: AddState.Kotatsu, languages: List<String>, showEvery: Boolean) {
+    val added = state.added
+    val items = added.orEmpty().map { PickItem(id = it, name = it, installed = true) } +
+        state.notLoaded.map { PickItem(id = it, name = it.substringBefore(':'), unsupported = it.substringAfter(": ")) }
+    RepoResult(
+        header = ResultHeader(
+            name = state.link.substringBefore('?').substringAfterLast('/'),
+            line = stringResource(MR.strings.src_kind_kotatsu),
+            chips = listOf(stringResource(MR.strings.src_works_here)),
+        ),
+        items = items,
+        languages = languages,
+        showEvery = showEvery,
+        ticked = emptySet(),
+        busy = state.busy,
+        error = state.error,
+        notes = listOf(stringResource(MR.strings.src_kotatsu_line)),
+        alreadyAdded = false,
+        needsPick = false,
+        primary = { stringResource(if (added == null) MR.strings.src_kotatsu_add else MR.strings.action_close) },
+        onPick = { if (added == null) vm.addKotatsu() else vm.dismissAdd() },
+    )
+}
+
+@Composable
+private fun HayaseBody(vm: SourcesViewModel, state: AddState.Hayase) {
+    Text(stringResource(MR.strings.src_kind_hayase), style = MaterialTheme.typography.titleMedium)
+    Text(state.name)
+    Text(stringResource(MR.strings.src_hayase_line), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    GroupedSection {
+        state.extensions.forEach { extension ->
+            GroupedRow(
+                title = stringResource(
+                    MR.strings.src_hayase_row,
+                    extension.name,
+                    stringResource(hayaseKindLabel(extension.kind)),
+                ),
+                subtitle = extension.reason?.takeIf { !extension.supported },
+                chevron = false,
+            )
+        }
+    }
+    val runnable = state.extensions.count { it.supported }
+    state.error?.let { Text(it, color = IosColors.Red) }
+    when {
+        state.added != null -> Text(
+            stringResource(MR.strings.src_hayase_added, state.added),
+            color = IosColors.Orange,
+        )
+        runnable == 0 -> Text(stringResource(MR.strings.src_hayase_none), color = IosColors.Red)
+        else -> BigButton(stringResource(MR.strings.src_hayase_add, runnable), state.busy) { vm.addHayase() }
+    }
+}
+
+@Composable
+private fun ShimBody(vm: SourcesViewModel, state: AddState.Shim, languages: List<String>, showEvery: Boolean) {
+    val entries = state.repo.entries
+    val items = remember(entries) {
+        entries.map {
+            PickItem(
+                id = it.id,
+                name = it.name,
+                langs = listOf(it.lang),
+                version = it.version,
+                icon = it.iconUrl,
+                nsfw = it.nsfw,
+                unsupported = it.unsupported,
+            )
+        }
+    }
+    RepoResult(
+        header = resultHeader(state.repo.name, stringResource(shimTitle(state.repo.format.id)), items),
+        items = items,
+        languages = languages,
+        showEvery = showEvery,
+        ticked = remember(items, languages, showEvery) { items.runnable(languages, showEvery) },
+        busy = state.busy,
+        error = state.error,
+        notes = listOfNotNull(
+            stringResource(MR.strings.src_shim_manga_line),
+            state.added?.let { stringResource(MR.strings.src_shim_added, it) },
+        ),
+        primary = { pluralStringResource(MR.plurals.src_add_and_install, it, it) },
+        onPick = vm::addShim,
+    )
+}
+
+@Composable
+private fun SeanimeBody(vm: SourcesViewModel, state: AddState.Seanime, languages: List<String>, showEvery: Boolean) {
+    val manifest = state.manifest
+    val items = remember(manifest, state.added) {
+        listOf(
+            PickItem(
+                id = manifest.id,
+                name = manifest.name,
+                langs = listOf(manifest.lang),
+                version = manifest.version,
+                icon = manifest.icon,
+                nsfw = manifest.nsfw,
+                installed = state.added,
+                unsupported = manifest.reason.orEmpty().takeIf { !manifest.supported },
+            ),
+        )
+    }
+    RepoResult(
+        header = resultHeader(manifest.name, stringResource(MR.strings.src_shim_seanime), items),
+        items = items,
+        languages = languages,
+        showEvery = showEvery,
+        ticked = setOf(manifest.id),
+        busy = state.busy,
+        error = state.error,
+        notes = listOf(
+            stringResource(
+                when (manifest.kind) {
+                    mihon.feature.media.seanime.SeanimeKind.STREAM -> MR.strings.src_shim_stream_line
+                    mihon.feature.media.seanime.SeanimeKind.TORRENT -> MR.strings.src_shim_torrent_line
+                    else -> MR.strings.src_shim_manga_line
+                },
+            ),
+        ),
+        primary = { pluralStringResource(MR.plurals.src_add_and_install, it, it) },
+        onPick = { vm.addSeanime() },
+    )
+}
+
+@Composable
+private fun SeanimeMarketplaceBody(
+    vm: SourcesViewModel,
+    state: AddState.SeanimeMarketplace,
+    languages: List<String>,
+    showEvery: Boolean,
+) {
+    val items = remember(state.items) {
+        state.items.map {
+            PickItem(
+                id = it.key,
+                name = it.name,
+                langs = listOf(it.lang),
+                version = it.version,
+                icon = it.icon,
+                nsfw = it.nsfw,
+                unsupported = it.unsupported,
+            )
+        }
+    }
+    val name = stringResource(MR.strings.src_seanime_marketplace)
+    RepoResult(
+        header = resultHeader(name, stringResource(MR.strings.src_shim_seanime), items),
+        items = items,
+        languages = languages,
+        showEvery = showEvery,
+        // A small marketplace starts ticked; a big one waits for a pick
+        ticked = remember(items, languages, showEvery) {
+            if (items.size <= 3) items.runnable(languages, showEvery) else emptySet()
+        },
+        busy = state.busy,
+        error = state.error,
+        notes = listOfNotNull(
+            stringResource(MR.strings.src_seanime_marketplace_line),
+            state.added?.let { stringResource(MR.strings.src_shim_added, it) },
+        ),
+        primary = { pluralStringResource(MR.plurals.src_add_and_install, it, it) },
+        onPick = vm::addMarketplace,
+    )
+}
+
+@Composable
+private fun IReaderBody(vm: SourcesViewModel, state: AddState.IReader, languages: List<String>, showEvery: Boolean) {
+    val items = remember(state.entries) {
+        state.entries.map {
+            PickItem(
+                id = it.id,
+                name = it.name,
+                langs = listOf(it.lang),
+                version = it.version,
+                nsfw = it.nsfw,
+                unsupported = it.reason.orEmpty().takeIf { _ -> !it.supported },
+            )
+        }
+    }
+    val name = stringResource(MR.strings.src_shim_ireader)
+    RepoResult(
+        header = resultHeader(name, stringResource(MR.strings.src_kind_ireader), items),
+        items = items,
+        languages = languages,
+        showEvery = showEvery,
+        ticked = remember(items, languages, showEvery) { items.runnable(languages, showEvery) },
+        busy = state.busy,
+        error = state.error,
+        notes = listOfNotNull(
+            stringResource(MR.strings.src_shim_novel_line),
+            state.added?.let { stringResource(MR.strings.src_shim_added, it) },
+        ),
+        primary = { pluralStringResource(MR.plurals.src_add_and_install, it, it) },
+        onPick = vm::addIReader,
+    )
+}
+
+private fun List<PickItem>.runnable(languages: List<String>, showEvery: Boolean): Set<String> =
+    filter { it.unsupported == null && it.visibleLanguages(languages, showEvery).isNotEmpty() }
+        .mapTo(HashSet()) { it.id }
+
+/** "Mihon extensions · 214 sources · 31 languages". */
+@Composable
+private fun resultHeader(name: String, kind: String, items: List<PickItem>, signed: Boolean = false): ResultHeader {
+    val languages = items.flatMap { it.langs }.map(LanguageGroups::code).distinct().count { it != LanguageGroups.ALL }
+    return ResultHeader(
+        name = name,
+        line = listOfNotNull(
+            kind,
+            stringResource(MR.strings.src_repo_sources, items.size).takeIf { items.isNotEmpty() },
+            pluralStringResource(MR.plurals.src_lang_count, languages, languages).takeIf { languages > 0 },
+        ).joinToString(" · "),
+        chips = listOf(stringResource(MR.strings.src_works_here)),
+        signed = signed,
+    )
+}
+
+private fun shimTitle(format: String) = when (format) {
+    "paperback" -> MR.strings.src_shim_paperback
+    "mana" -> MR.strings.src_shim_mana
+    else -> MR.strings.src_shim_suwatte
+}
+
+private fun hayaseKindLabel(kind: mihon.feature.media.hayase.HayaseKind) = when (kind) {
+    mihon.feature.media.hayase.HayaseKind.TORRENT -> MR.strings.src_hayase_kind_torrent
+    mihon.feature.media.hayase.HayaseKind.SUBTITLE -> MR.strings.src_hayase_kind_subtitle
+    mihon.feature.media.hayase.HayaseKind.WEBSEED -> MR.strings.src_hayase_kind_webseed
+    mihon.feature.media.hayase.HayaseKind.NZB -> MR.strings.src_hayase_kind_usenet
+    mihon.feature.media.hayase.HayaseKind.UNKNOWN -> MR.strings.src_hayase_kind_unknown
+}
+
+@Composable
 private fun AddonBody(vm: SourcesViewModel, state: AddState.Addon) {
     var discover by rememberSaveable { mutableStateOf(true) }
     Text(stringResource(MR.strings.src_kind_addon), style = MaterialTheme.typography.titleMedium)
@@ -233,93 +504,67 @@ private fun AddonBody(vm: SourcesViewModel, state: AddState.Addon) {
 }
 
 @Composable
-private fun RepoBody(vm: SourcesViewModel, state: AddState.Repo, languages: List<String>) {
-    val context = LocalContext.current
-    val grouped = remember(state.picks, languages) { SourceGrouping.group(state.picks, languages) }
-    var picked by remember(grouped) { mutableStateOf(grouped.ticked.toSet()) }
-    var expanded by remember { mutableStateOf(false) }
-
-    Text(state.name, style = MaterialTheme.typography.titleMedium)
-    Text(
-        listOf(
-            stringResource(repoKindLabel(state.flavor)),
-            stringResource(MR.strings.src_repo_sources, state.picks.size),
-            stringResource(if (state.signed) MR.strings.src_signed else MR.strings.src_unverified),
-            stringResource(MR.strings.src_works_here),
-        ).joinToString(" · "),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.bodySmall,
-    )
-    if (state.alreadyAdded) Text(stringResource(MR.strings.src_repo_added), color = IosColors.Orange)
-    state.siblings.forEach { sibling ->
-        Text(
-            stringResource(siblingLabel(sibling.flavor), sibling.picks.size),
-            style = MaterialTheme.typography.bodyMedium,
-        )
+private fun RepoBody(vm: SourcesViewModel, state: AddState.Repo, languages: List<String>, showEvery: Boolean) {
+    val groups = remember(state.picks) {
+        pickItems(state.picks.filter { it.runnable }, byPackage = state.flavor == RepoFlavor.APK)
     }
-
-    val open = grouped.sections.filter { it.open }
-    val folded = grouped.sections.count { !it.open }
-    if (grouped.total > 0) {
-        Text(
-            stringResource(MR.strings.src_pick_header).uppercase(),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        val openIds = open.flatMap { s -> s.sources.map { it.id } }
-        TextButton(onClick = {
-            picked = if (picked.containsAll(openIds)) picked - openIds.toSet() else picked + openIds
-        }) {
-            Text(stringResource(MR.strings.src_select_all, openIds.size))
-        }
-        GroupedSection {
-            open.forEach { section ->
-                val shown = if (expanded) section.sources else section.sources.take(section.visible)
-                Text(
-                    LocaleHelper.getSourceDisplayName(section.lang, context) + " " + section.count,
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(start = 16.dp, top = 8.dp),
-                )
-                shown.forEach { source ->
-                    AvailableSourceRow(
-                        source = source,
-                        step = null,
-                        checked = source.id in picked,
-                        onClick = { picked = if (source.id in picked) picked - source.id else picked + source.id },
-                    )
-                }
-            }
-            val hidden = open.sumOf { it.more }
-            if (hidden > 0 && !expanded) {
-                TextButton(onClick = {
-                    expanded = true
-                }) { Text(stringResource(MR.strings.src_more_in_languages, hidden)) }
-            }
-        }
-        if (folded > 0) {
-            Text(
-                stringResource(MR.strings.src_more_languages, folded),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+    val items = remember(groups) { groups.map { it.first } }
+    val members = remember(groups) { groups.associate { it.first.id to it.second } }
+    val popular = remember(state.picks, languages, showEvery) {
+        SourceGrouping.group(state.picks, languages, showEvery = showEvery).ticked.toSet()
+    }
+    val header = resultHeader(state.name, stringResource(repoKindLabel(state.flavor)), items, state.signed)
+    val leftOut = state.picks.count { !it.runnable }
+    RepoResult(
+        header = if (state.signed) {
+            header
+        } else {
+            header.copy(
+                chips =
+                header.chips + stringResource(MR.strings.src_unverified),
             )
-        }
-    }
-    if (grouped.leftOut > 0) {
-        Text(
-            stringResource(MR.strings.src_left_out, grouped.leftOut),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    state.error?.let { Text(it, color = IosColors.Red) }
-    val chosen = state.picks.filter { it.id in picked }
-    BigButton(
-        text = pluralStringResource(MR.plurals.src_add_and_install, chosen.size, chosen.size),
+        },
+        items = items,
+        languages = languages,
+        showEvery = showEvery,
+        ticked = remember(groups, popular) {
+            groups.filter { (_, sources) -> sources.any { it.id in popular } }.mapTo(HashSet()) { it.first.id }
+        },
         busy = state.busy,
-        enabled = chosen.isNotEmpty(),
-    ) { vm.addRepo(chosen) }
-    OutlinedButton(onClick = { vm.addRepo(emptyList()) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(MR.strings.src_only_add_repo))
-    }
+        error = state.error,
+        notes = state.siblings.map { stringResource(siblingLabel(it.flavor), it.picks.size) } +
+            listOfNotNull(stringResource(MR.strings.src_left_out, leftOut).takeIf { leftOut > 0 }),
+        alreadyAdded = state.alreadyAdded,
+        primary = { pluralStringResource(MR.plurals.src_add_and_install, it, it) },
+        onPick = { ids -> vm.addRepo(ids.flatMap { members[it].orEmpty() }) },
+        onOnlyAdd = { vm.addRepo(emptyList()) },
+    )
+}
+
+@Composable
+private fun AniyomiBody(
+    vm: SourcesViewModel,
+    state: AddState.AniyomiRepo,
+    languages: List<String>,
+    showEvery: Boolean,
+) {
+    val groups = remember(state.picks) { pickItems(state.picks, byPackage = true) }
+    val items = remember(groups) { groups.map { it.first } }
+    val name = runCatching { java.net.URI(state.link).host }.getOrNull() ?: state.link
+    RepoResult(
+        header = resultHeader(name, stringResource(MR.strings.src_kind_aniyomi), items),
+        items = items,
+        languages = languages,
+        showEvery = showEvery,
+        ticked = emptySet(),
+        busy = state.busy,
+        error = state.error,
+        primary = { pluralStringResource(MR.plurals.src_add_and_install, it, it) },
+        onPick = { ids ->
+            vm.addAniyomi(groups.filter { it.first.id in ids }.flatMap { g -> g.second.map { it.id } }.toSet())
+        },
+        onOnlyAdd = { vm.addAniyomi(emptySet()) },
+    )
 }
 
 @Composable
@@ -332,13 +577,17 @@ private fun BigButton(text: String, busy: Boolean, enabled: Boolean = true, onCl
 private fun repoKindLabel(flavor: RepoFlavor) = when (flavor) {
     RepoFlavor.APK -> MR.strings.src_kind_apk_repo
     RepoFlavor.JS -> MR.strings.src_kind_js_repo
+    RepoFlavor.AIDOKU -> MR.strings.src_kind_aidoku
     RepoFlavor.MEDIA -> MR.strings.src_kind_media_repo
     RepoFlavor.NOVEL -> MR.strings.src_kind_novel_repo
+    RepoFlavor.SHOSETSU -> MR.strings.src_kind_shosetsu
+    RepoFlavor.IREADER -> MR.strings.src_kind_ireader
 }
 
 private fun siblingLabel(flavor: RepoFlavor) = when (flavor) {
     RepoFlavor.APK -> MR.strings.src_repo_also_apk
     RepoFlavor.JS -> MR.strings.src_repo_also_js
+    RepoFlavor.AIDOKU -> MR.strings.src_repo_also_aidoku
     RepoFlavor.MEDIA -> MR.strings.src_repo_also_media
-    RepoFlavor.NOVEL -> MR.strings.src_repo_also_novel
+    RepoFlavor.NOVEL, RepoFlavor.SHOSETSU, RepoFlavor.IREADER -> MR.strings.src_repo_also_novel
 }

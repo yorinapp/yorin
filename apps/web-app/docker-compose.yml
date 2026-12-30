@@ -1,0 +1,17 @@
+services:
+  yorin-web:
+    build:
+      context: ../..
+      dockerfile: apps/web-app/Dockerfile
+    restart: unless-stopped
+    environment:
+      # Required: without a password the server only listens inside the container.
+      YORIN_WEB_PASSWORD: ${YORIN_WEB_PASSWORD:?set a password}
+    volumes:
+      - yorin-web-data:/data
+    # Coolify's proxy reaches this port. Running it yourself, publish it instead: ports: ['5180:5180']
+    expose:
+      - '5180'
+
+volumes:
+  yorin-web-data:

@@ -32,6 +32,7 @@ import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.saver.Image
 import eu.kanade.tachiyomi.data.saver.ImageSaver
 import eu.kanade.tachiyomi.data.saver.Location
+import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
@@ -76,9 +77,11 @@ import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
 import mihon.data.cache.ChapterCache
+import mihon.domain.extension.model.ContentWarning
 import mihon.domain.source.health.SourceHealthRecorder
 import mihon.feature.account.continueon.NowPlayingPublisher
 import mihon.feature.account.continueon.NowPlayingReadingHooks
+import mihon.feature.discord.DiscordPresence
 import mihon.feature.habits.ChapterOutcome
 import mihon.feature.habits.ReadingPlanCenter
 import tachiyomi.core.common.preference.toggle
@@ -96,6 +99,7 @@ import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
+import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.source.local.image.LocalCoverManager
 import tachiyomi.source.local.isLocal
 import yorin.account.Keys
@@ -136,6 +140,9 @@ class ReaderViewModel(
     private val downloadCache: DownloadCache,
     private val readingPlan: ReadingPlanCenter,
     private val nowPlaying: NowPlayingPublisher,
+    private val discord: DiscordPresence,
+    private val getTracks: GetTracks,
+    private val extensionManager: ExtensionManager,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -361,6 +368,12 @@ class ReaderViewModel(
                 val manga = getManga.await(mangaId) ?: error("Requested manga of id $mangaId not found")
                 val source = sourceManager.getOrStub(manga.source)
                 incognitoMode = getIncognitoState.await(manga.source)
+                val anilistId = getTracks.await(manga.id).firstOrNull { it.trackerId == ANILIST_TRACKER_ID }
+                    ?.remoteId?.takeIf { it > 0 }
+                val adult = extensionManager.getLoadedExtensions()
+                    .any { ext ->
+                        ext.contentWarning != ContentWarning.SAFE && ext.sources.any { it.id == manga.source }
+                    }
                 sharing = NowPlayingReadingHooks(
                     sink = nowPlaying,
                     sourceId = manga.source,
@@ -368,6 +381,9 @@ class ReaderViewModel(
                     mangaUrl = manga.url,
                     title = manga.title,
                     cover = manga.thumbnailUrl,
+                    presence = discord,
+                    anilistId = anilistId,
+                    adult = adult,
                 ).takeIf { !incognitoMode }
                 mutableState.update { it.copy(manga = manga, source = source) }
                 if (chapterId == -1L) chapterId = initialChapterId
@@ -699,7 +715,12 @@ class ReaderViewModel(
         val chapter = readerChapter.chapter
         val label = if (chapter.isRecognizedNumber) "Ch. ${Keys.number(chapter.chapterNumber)}" else chapter.name
         hooks.page(
-            NowPlayingReadingHooks.Unit(chapter.url, label),
+            NowPlayingReadingHooks.Unit(
+                chapter.url,
+                label,
+                chapter.chapterNumber.takeIf { chapter.isRecognizedNumber },
+                chapter.name,
+            ),
             pageIndex,
             readerChapter.pages?.size ?: 0,
             isLastChapter = chapterList.lastOrNull() === readerChapter,
@@ -1183,3 +1204,6 @@ class ReaderViewModel(
 }
 
 private val PROGRESS_SAVE_DELAY = 2.seconds
+
+/** AniList's tracker id, for the Discord presence button. */
+private const val ANILIST_TRACKER_ID = 2L

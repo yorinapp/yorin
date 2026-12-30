@@ -15,6 +15,7 @@ final class MediaJSContext: @unchecked Sendable {
     private let context: JSContext
     private let transport: any MediaHTTPTransport
     private let logger: Logger
+    private let runtimeName: String
     // Confined to `queue`.
     private var pendingException: String?
     private var timers: [Int: DispatchWorkItem] = [:]
@@ -30,9 +31,12 @@ final class MediaJSContext: @unchecked Sendable {
         sourceID: String,
         settings: [String: JSONValue],
         transport: any MediaHTTPTransport,
-        prelude: String = MediaPrelude.source
+        prelude: String = MediaPrelude.source,
+        shim: String? = nil,
+        runtimeName: String = "__mediaRuntime"
     ) throws {
         self.sourceID = sourceID
+        self.runtimeName = runtimeName
         self.transport = transport
         queue = DispatchQueue(label: "media.\(sourceID)")
         logger = Logger(subsystem: "Tachiyomi", category: "media.\(sourceID)")
@@ -49,9 +53,15 @@ final class MediaJSContext: @unchecked Sendable {
             applySettings(settings)
             try evaluate(prelude, file: "media-prelude.js")
             try evaluate(script, file: "\(name).js")
-            description = try describe()
+            if let shim {
+                try evaluate(shim, file: "shim.js")
+            }
+            // A Hayase context has no `__mediaRuntime`: its runtime exists once an extension is loaded.
+            if runtimeName == "__mediaRuntime" {
+                description = try describe()
+            }
         }
-        guard description.mediaApi <= MediaPrelude.mediaApi else {
+        guard runtimeName != "__mediaRuntime" || description.mediaApi <= MediaPrelude.mediaApi else {
             throw MediaRuntimeError.unsupportedAPI(required: description.mediaApi, available: MediaPrelude.mediaApi)
         }
     }
@@ -100,6 +110,26 @@ final class MediaJSContext: @unchecked Sendable {
         }
     }
 
+    /// Runs `expression` with `arguments` bound to `a0`, `a1`, ... and returns its string result (a JSON text, as the
+    /// expression makes it). Used by the Hayase host for `__hayaseShim.parseManifest` and `load`.
+    func evaluate(expression: String, arguments: [String]) async throws -> String {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<String, Error>) in
+            queue.async { [self] in
+                for (index, value) in arguments.enumerated() {
+                    context.setObject(value, forKeyedSubscript: "a\(index)" as NSString)
+                }
+                pendingException = nil
+                let result = context.evaluateScript(expression)
+                if let message = pendingException {
+                    pendingException = nil
+                    continuation.resume(throwing: MediaRuntimeError.load(message))
+                } else {
+                    continuation.resume(returning: result?.toString() ?? "null")
+                }
+            }
+        }
+    }
+
     /// Replaces `__settings` (the whole object, as the host contract asks).
     func setSettings(_ values: [String: JSONValue]) async {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
@@ -124,7 +154,7 @@ final class MediaJSContext: @unchecked Sendable {
     // MARK: Loading
 
     private var runtime: JSValue? {
-        context.objectForKeyedSubscript("__mediaRuntime")
+        context.objectForKeyedSubscript(runtimeName)
     }
 
     private func evaluate(_ script: String, file: String) throws {

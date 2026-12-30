@@ -1,0 +1,7 @@
+[
+  {"title":"[Example] Show - 03 (1080p)","when":"2026-10-03T12:00:00Z","bytes":1400000000,"s":120,"l":4,"d":900,"page":"https://torrents.seanime.example.test/v/1","file":"https://torrents.seanime.example.test/d/1.torrent","magnet":"magnet:?xt=urn:btih:0123456789ABCDEF0123456789ABCDEF01234567&tr=udp%3A%2F%2Ftracker.example.test%3A1337","hash":"","best":true,"confirmed":true},
+  {"title":"[Example] Show - 03 (1080p) [dup]","when":"2026-10-03T13:00:00Z","bytes":1400000000,"s":3,"l":0,"d":1,"page":"https://torrents.seanime.example.test/v/2","magnet":"","hash":"0123456789abcdef0123456789abcdef01234567"},
+  {"title":"[Other] Show - 03 [CAM]","when":"2026-10-03T14:00:00Z","bytes":700000000,"s":1,"l":1,"d":1,"page":"https://torrents.seanime.example.test/v/3","magnet":"","hash":"fedcba9876543210fedcba9876543210fedcba98"},
+  {"title":"[Example] Show - 03 (needs hash)","when":"2026-10-04T00:00:00Z","bytes":1300000000,"s":10,"l":2,"d":30,"page":"https://torrents.seanime.example.test/v/needs-hash","magnet":"","hash":""},
+  {"title":"[Example] Show - 03 (no hash)","when":"","bytes":0,"s":0,"l":0,"d":0,"page":"https://torrents.seanime.example.test/v/none","magnet":"","hash":""}
+]

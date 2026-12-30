@@ -16,6 +16,8 @@
 
 mod engine;
 pub mod models;
+pub mod repo;
+pub mod shims;
 
 use std::{collections::HashMap, future::Future, pin::Pin, sync::Arc, time::Duration};
 
@@ -87,6 +89,19 @@ impl Prefs for MemoryPrefs {
     }
 }
 
+/// Where a shim source's secure state goes (`shim.pbsecure.*`, `shim.pb8secure.*`, `shim.manasecure.*`,
+/// `shim.sttsecure.*`): the OS keychain in the app. Without one they live in the normal preferences.
+pub const SECURE_KEY_PREFIXES: [&str; 4] = [
+    "shim.pbsecure.",
+    "shim.pb8secure.",
+    "shim.manasecure.",
+    "shim.sttsecure.",
+];
+
+pub fn is_secure_key(key: &str) -> bool {
+    SECURE_KEY_PREFIXES.iter().any(|p| key.starts_with(p))
+}
+
 /// `__host.webview` (level 2): runs a page in a real browser and returns the requested data as JSON.
 pub trait WebViewRunner: Send + Sync + 'static {
     fn run(&self, payload_json: String) -> BoxFuture<Result<String, String>>;
@@ -100,6 +115,8 @@ pub struct HostEnv {
     pub transport: Arc<dyn Transport>,
     pub prefs: Arc<dyn Prefs>,
     pub webview: Option<Arc<dyn WebViewRunner>>,
+    /// Secure shim state (see [`is_secure_key`]); `None` keeps it in `prefs`.
+    pub secure_prefs: Option<Arc<dyn Prefs>>,
     /// The tokio runtime HTTP requests (and rate-limit waits) run on.
     pub runtime: tokio::runtime::Handle,
     pub rate_limits_enabled: bool,
@@ -114,6 +131,7 @@ impl HostEnv {
             transport,
             prefs: Arc::new(MemoryPrefs::default()),
             webview: None,
+            secure_prefs: None,
             runtime,
             rate_limits_enabled: true,
             limits: Limits::default(),
@@ -161,6 +179,19 @@ pub struct SourceInfo {
     pub preferences: Vec<serde_json::Value>,
     #[serde(default)]
     pub has_image_transform: bool,
+    /// Set by the shims: the format, its version, a settings form and a Cloudflare step the source offers.
+    #[serde(default)]
+    pub shim: Option<String>,
+    #[serde(default)]
+    pub shim_version: Option<i64>,
+    #[serde(default)]
+    pub version: Option<String>,
+    #[serde(default)]
+    pub nsfw: bool,
+    #[serde(default)]
+    pub settings_form: bool,
+    #[serde(default)]
+    pub cloudflare: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -180,6 +211,8 @@ pub struct LoadedSource {
     pub index: usize,
     pub id: i64,
     pub info: SourceInfo,
+    /// `describe(index)` as the script wrote it.
+    pub raw: String,
 }
 
 /// Kotlin's `generateId`: the first 8 bytes of MD5("<name lowercased>/<lang>/<versionId>"), big-endian, with the

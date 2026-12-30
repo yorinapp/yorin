@@ -41,7 +41,15 @@
     type SuwayomiServer,
   } from '$lib/media/suwayomi';
   import { torboxApi } from '$lib/media/torbox';
-  import type { MediaExtension, MediaRepo, PluginProvider, PluginRepo, StremioAddon } from '$lib/media/types';
+  import type { ShimPreview } from '$lib/ipc/bindings';
+  import type {
+    HayaseEntry,
+    MediaExtension,
+    MediaRepo,
+    PluginProvider,
+    PluginRepo,
+    StremioAddon,
+  } from '$lib/media/types';
   import { modes } from '$lib/nav';
   import { addonHref, browsable } from '$lib/media/addon-browse';
   import { novelsApi } from '$lib/novels';
@@ -63,9 +71,9 @@
   import { draftFromParams, type ServerDraft } from '$lib/account/setup';
   import { accountSetup } from './account.svelte';
   import AddDialog from './AddDialog.svelte';
-  import { KIND_TAG, type AvailableItem } from './available';
+  import { KIND_TAG, mergeByLanguage, type AvailableItem } from './available';
   import BigRepo from './BigRepo.svelte';
-  import { langLabel, mangaAvailable, mediaAvailable, novelAvailable } from './builders';
+  import { langLabel, mangaAvailable, marketplaceAnime, mediaAvailable, novelAvailable } from './builders';
   import { looksLikeLink } from './detect';
   import { groupAvailable } from './group';
   import { healthMonitor } from './monitor.svelte';
@@ -103,7 +111,8 @@
     type RemovalPlan,
   } from './manage';
   import RemoveSheet from './RemoveSheet.svelte';
-  import type { SourceRow } from './rows';
+  import LanguageSwitch from './LanguageSwitch.svelte';
+  import { groupRows, type SourceRow } from './rows';
   import SourceSheet from './SourceSheet.svelte';
   import SourceTiles from './SourceTiles.svelte';
   import { sourceSummary } from './summary.svelte';
@@ -187,6 +196,8 @@
   let mediaExts = $state<MediaExtension[] | null>(null);
   let addons = $state<StremioAddon[] | null>(null);
   let plugins = $state<PluginRepo[] | null>(null);
+  let marketplaces = $state<ShimPreview[]>([]);
+  let torrents = $state<HayaseEntry[]>([]);
   let mediaError = $state<string | null>(null);
   let suwayomi = $state<SuwayomiServer[] | null>(null);
   let mediaServers = $state<MediaServer[] | null>(null);
@@ -227,6 +238,8 @@
     }
   }
   const loadPlugins = async () => (plugins = await mediaApi.pluginRepos().catch(() => []));
+  const loadMarketplaces = async () => (marketplaces = await mediaApi.marketplaces().catch(() => []));
+  const loadTorrents = async () => (torrents = await mediaApi.hayaseInstalled().catch(() => []));
   const loadTmdb = async () => (tmdbSet = await trackingApi.tmdbKeySet().catch(() => false));
   async function loadServers() {
     [suwayomi, mediaServers, shares] = await Promise.all([
@@ -291,6 +304,8 @@
       loadManga(refresh),
       loadMedia(refresh),
       loadPlugins(),
+      loadMarketplaces(),
+      loadTorrents(),
       loadServers(),
       loadNovels(refresh),
     ]);
@@ -385,8 +400,14 @@
         broken: e.broken ?? monitorInput(srcs.map((x) => x.id)).broken,
         hasUpdate: e.hasUpdate,
       }),
+      grouping: {
+        lang: e.lang,
+        repo: e.repoUrl,
+        variants: srcs.length
+          ? srcs.map((x) => ({ lang: x.lang, id: x.id, href: `/sources/${x.id}` }))
+          : [{ lang: e.lang, id: e.pkg, href: null }],
+      },
       meta: [
-        langLabel(e.lang),
         e.hasUpdate ? `v${e.versionName} available` : `v${e.versionName}`,
         orphan ? 'repo removed' : '',
         titlesLine(item.key),
@@ -443,12 +464,12 @@
         ...(forKind(e, 'movies') ? (['movies'] as const) : []),
       ],
       health: health({ broken: e.broken, hasUpdate: e.hasUpdate, unverified: !e.verified }),
-      meta: [
-        langLabel(e.lang),
-        e.types.join(', '),
-        e.versionName ? `v${e.versionName}` : '',
-        titlesLine(item.key),
-      ]
+      grouping: {
+        lang: e.lang,
+        repo: e.repoUrl,
+        variants: [{ lang: e.lang, id: e.sourceId, href: null }],
+      },
+      meta: [e.types.join(', '), e.versionName ? `v${e.versionName}` : '', titlesLine(item.key)]
         .filter(Boolean)
         .join(' · '),
       subtitle: [
@@ -560,7 +581,14 @@
         broken: e.error ?? monitorInput(srcs.map((x) => x.id)).broken,
         hasUpdate: e.hasUpdate,
       }),
-      meta: [langLabel(e.language ?? ''), `v${e.version}`, 'Yorin server'].filter(Boolean).join(' · '),
+      grouping: {
+        lang: e.language ?? '',
+        pkg: `mihon:${e.id}`,
+        variants: srcs.length
+          ? srcs.map((x) => ({ lang: x.lang, id: x.id, href: `/sources/${x.id}` }))
+          : [{ lang: e.language ?? '', id: e.id, href: null }],
+      },
+      meta: [`v${e.version}`, 'Yorin server'].join(' · '),
       subtitle: ['Manga', langLabel(e.language ?? ''), `v${e.version}`].filter(Boolean).join(' · '),
       about: [`From ${r.name} on the Yorin server`, e.error ?? ''].filter(Boolean),
       href: srcs.length === 1 ? `/sources/${srcs[0]!.id}` : null,
@@ -585,7 +613,7 @@
     const key = `servermihon:${r.url}|${e.id}`;
     busy = { ...busy, [key]: true };
     try {
-      await yorinServerApi.extension(action, 'mihon', r.url, e.id);
+      await yorinServerApi.extension(action, r.family, r.url, e.id);
       await Promise.all([loadServerRepos(), loadManga()]);
     } catch (err) {
       ui.toast({ title: 'That did not work', detail: errorText(err), tone: 'danger' });
@@ -657,7 +685,12 @@
         tag: 'NOVEL',
         tabs: ['novels'],
         health: health({ hasUpdate: !!p?.hasUpdate }),
-        meta: [langLabel(s.lang), `v${s.version}`].join(' · '),
+        grouping: {
+          lang: s.lang,
+          repo: p?.repository ?? s.site,
+          variants: [{ lang: s.lang, id: s.sourceId, href: `/sources/novel/${s.sourceId}` }],
+        },
+        meta: `v${s.version}`,
         subtitle: ['Books', langLabel(s.lang), `v${s.version}`].join(' · '),
         about: [
           p ? `From ${novelRepos?.find((r) => r.url === p.repository)?.name ?? hostOf(p.repository)}` : '',
@@ -748,6 +781,27 @@
     return out;
   }
 
+  function torrentRow(e: HayaseEntry): SourceRow {
+    return {
+      key: `torrent:${e.sourceId}`,
+      item: null,
+      name: e.name,
+      iconUrl: e.iconUrl,
+      tag: 'TORRENT',
+      tabs: ['anime'],
+      health: health({ broken: e.problem ?? undefined }),
+      meta: ['Torrent source', e.version ? `v${e.version}` : ''].filter(Boolean).join(' · '),
+      subtitle: 'Anime · torrent source',
+      about: ['Torrent results stay hidden unless torrent streaming is on.'],
+      href: null,
+      menu: () => [{ label: 'Remove', icon: 'trash', run: () => void removeTorrent(e) }],
+    };
+  }
+  async function removeTorrent(e: HayaseEntry) {
+    await run(e.sourceId, () => mediaApi.hayaseRemove(e.sourceId), `Removed ${e.name}`);
+    await loadAll();
+  }
+
   const addonRows = $derived((addons ?? []).map(addonRow));
   const serverRows = $derived([
     // The built-in server's Suwayomi is a row only while the optional engine is on.
@@ -759,37 +813,44 @@
   ]);
 
   const allRows = $derived<SourceRow[]>(
-    [
-      ...(local
-        ? [
-            {
-              key: 'local',
-              item: null,
-              name: 'Local',
-              iconUrl: null,
-              local: true,
-              tag: 'MANGA',
-              tabs: ['manga'],
-              health: health({}),
-              meta: 'Comics on this computer',
-              subtitle: 'Manga · comics on this computer',
-              about: ['.cbz, .zip and folders on this computer.'],
-              href: `/sources/${local.id}`,
-              choiceKeys: [local.id],
-              menu: () => [],
-            } satisfies SourceRow,
-          ]
-        : []),
-      ...(mangaExts ?? []).filter((e) => e.installed).map(mangaRow),
-      ...serverRepos
-        .filter((r) => r.family === 'mihon')
-        .flatMap((r) => r.extensions.filter((e) => e.installed).map((e) => serverMihonRow(r, e))),
-      ...(mediaExts ?? []).filter((e) => e.installed).map(mediaRow),
-      ...addonRows,
-      ...serverRows,
-      ...novelRows(),
-      ...bookRows(),
-    ].map((r) => ({
+    groupRows(
+      [
+        ...(local
+          ? [
+              {
+                key: 'local',
+                item: null,
+                name: 'Local',
+                iconUrl: null,
+                local: true,
+                tag: 'MANGA',
+                tabs: ['manga'],
+                health: health({}),
+                meta: 'Comics on this computer',
+                subtitle: 'Manga · comics on this computer',
+                about: ['.cbz, .zip and folders on this computer.'],
+                href: `/sources/${local.id}`,
+                choiceKeys: [local.id],
+                menu: () => [],
+              } satisfies SourceRow,
+            ]
+          : []),
+        ...(mangaExts ?? []).filter((e) => e.installed).map(mangaRow),
+        ...serverRepos
+          .filter((r) => r.family === 'mihon' || r.family === 'kotatsu')
+          .flatMap((r) => r.extensions.filter((e) => e.installed).map((e) => serverMihonRow(r, e))),
+        ...(mediaExts ?? []).filter((e) => e.installed).map(mediaRow),
+        ...addonRows,
+        ...torrents.map(torrentRow),
+        ...serverRows,
+        ...novelRows(),
+        ...bookRows(),
+      ],
+      sourceLanguages.value,
+      sourceLanguages.showEvery,
+      sourceLanguages.last,
+      langLabel,
+    ).map((r) => ({
       ...r,
       busy: r.busy ?? false,
       // Still listed here, where it is managed and shown again; Browse leaves it out.
@@ -843,7 +904,11 @@
   );
   const lastUsedRow = $derived.by(() => {
     if (!sourcePrefs.showLast || q || !sourcePrefs.lastUsed) return undefined;
-    const r = allRows.find((x) => x.href === sourcePrefs.lastUsed);
+    const r = allRows.find(
+      (x) =>
+        x.href === sourcePrefs.lastUsed ||
+        (x.language && (x.choiceKeys ?? []).some((k) => sourcePrefs.lastUsed === `/sources/${k}`)),
+    );
     return r && !pinnedRows.includes(r) && !rowHidden(r) ? r : undefined;
   });
 
@@ -870,6 +935,14 @@
     (mediaExts ?? []).filter(
       (e) => e.installed && (kind === 'all' || forKind(e, kind as 'anime' | 'movies')),
     ),
+  );
+  /** Anime's installed extension and torrent sources, listed under the add-ons. */
+  const watchSources = $derived(
+    kind === 'anime'
+      ? [...mediaInstalledFor.map(mediaRow), ...torrents.map(torrentRow)].filter((r) =>
+          matches(q, r.name, r.meta),
+        )
+      : [],
   );
   const streamSources = $derived(
     (addons ?? []).filter((a) => a.enabled && a.resources.includes('stream')).length +
@@ -904,9 +977,15 @@
       kind === 'all' || kind === 'novels'
         ? novelAvailable(novelCatalog?.plugins ?? [], novelRepos ?? [])
         : [];
-    return [...manga, ...media, ...novels];
+    const anime =
+      kind === 'all' || kind === 'anime'
+        ? marketplaces.flatMap((p) => marketplaceAnime(p, mediaApi.installMarketplace))
+        : [];
+    return [...manga, ...media, ...anime, ...novels];
   });
-  const notInstalled = $derived(offered.filter((i) => !i.installed));
+  const notInstalled = $derived(
+    mergeByLanguage(offered, sourceLanguages.value, sourceLanguages.showEvery).filter((i) => !i.installed),
+  );
   const langs = $derived([...sourceLanguages.value, 'all']);
   const nearby = $derived(
     groupAvailable(
@@ -932,14 +1011,19 @@
   });
   const langSummary = $derived(sourceLanguages.value.map(langLabel).join(', '));
   function languageMenu(e: MouseEvent) {
-    openMenu(
-      e,
-      langOptions.map(([l, n]) => ({
+    openMenu(e, [
+      ...langOptions.map(([l, n]) => ({
         label: `${langLabel(l)}${n ? ` · ${n}` : ''}`,
         icon: sourceLanguages.has(l) ? 'check' : undefined,
         run: () => sourceLanguages.toggle(l),
       })),
-    );
+      { separator: true },
+      {
+        label: 'Show every language',
+        icon: sourceLanguages.showEvery ? 'check' : undefined,
+        run: () => sourceLanguages.setShowEvery(!sourceLanguages.showEvery),
+      },
+    ]);
   }
   async function get(i: AvailableItem) {
     await run(i.id, async () => void (await i.install()), `Installed ${i.name}`);
@@ -966,10 +1050,15 @@
       big = {
         title: m.name,
         subtitle: 'Manga repo',
-        items: mangaAvailable(
-          (mangaExts ?? []).filter((e) => sameRepo(e.repoUrl, url)),
-          mangaRepos ?? [],
-        ),
+        items: [
+          ...mangaAvailable(
+            (mangaExts ?? []).filter((e) => sameRepo(e.repoUrl, url)),
+            mangaRepos ?? [],
+          ),
+          ...marketplaces
+            .filter((p) => sameRepo(p.url, url))
+            .flatMap((p) => marketplaceAnime(p, mediaApi.installMarketplace)),
+        ],
       };
     } else if (d) {
       big = {
@@ -1002,13 +1091,21 @@
   // ── Where they come from ──────────────────────────────────────────────────────────────────────
   const originRepos = $derived.by(() => {
     const m =
-      kind === 'all' || kind === 'manga'
-        ? (mangaRepos ?? []).map((r) => ({
-            name: r.name,
-            url: r.url,
-            item: repoItem('manga', r),
-            domain: 'manga' as const,
-          }))
+      kind === 'all' || kind === 'manga' || kind === 'anime'
+        ? (mangaRepos ?? [])
+            .filter(
+              (r) =>
+                kind !== 'anime' ||
+                marketplaces.some(
+                  (p) => sameRepo(p.url, r.url) && marketplaceAnime(p, async () => {}).length,
+                ),
+            )
+            .map((r) => ({
+              name: r.name,
+              url: r.url,
+              item: repoItem('manga', r),
+              domain: 'manga' as const,
+            }))
         : [];
     const d =
       kind === 'all' || isWatch
@@ -1041,9 +1138,11 @@
       .filter((r) =>
         r.family === 'aniyomi'
           ? kind === 'all' || kind === 'anime'
-          : r.family === 'mihon'
-            ? kind === 'all' || kind === 'manga'
-            : kind === 'all' || isWatch,
+          : r.family === 'shosetsu' || r.family === 'ireader'
+            ? kind === 'all' || kind === 'novels'
+            : r.family === 'mihon' || r.family === 'kotatsu'
+              ? kind === 'all' || kind === 'manga'
+              : kind === 'all' || isWatch,
       )
       .map((r) => ({
         name: r.name,
@@ -1404,18 +1503,18 @@
   const openSheet = (r: SourceRow) => ((sheetRow = r), (sheetOpen = true));
 
   // ── Rows ──────────────────────────────────────────────────────────────────────────────────────
-  function itemMenu(item: ManageItem, extra: MenuItem[] = []): MenuItem[] {
+  function itemMenu(item: ManageItem, extra: MenuItem[] = [], all: ManageItem[] = [item]): MenuItem[] {
     return [
       ...extra,
       ...(extra.length ? [{ separator: true } as const] : []),
       { label: isSel(item.key) ? 'Deselect' : 'Select', icon: 'square-check', run: () => toggleSel(item) },
-      { label: 'Remove…', icon: 'trash', danger: true, run: () => askRemove([item]) },
+      { label: 'Remove…', icon: 'trash', danger: true, run: () => askRemove(all) },
     ];
   }
   const rowMenu = (r: SourceRow): MenuItem[] => [
     { label: 'Details', icon: 'info', run: () => openSheet(r) },
     ...choiceMenu(r),
-    ...(r.item ? itemMenu(r.item, r.menu()) : r.menu()),
+    ...(r.item ? itemMenu(r.item, r.menu(), r.items) : r.menu()),
   ];
   /** Pin / Unpin and Hide from Browse / Show in Browse, for every kind (shared with iOS and Android, synced). */
   function choiceMenu(r: SourceRow): MenuItem[] {
@@ -1612,6 +1711,14 @@
       </span>
       {@render status(r)}
     </span>
+    {#if r.language && !selecting}
+      <LanguageSwitch
+        name={r.name}
+        current={r.language.current}
+        languages={r.language.languages}
+        onpick={(l) => sourceLanguages.remember(r.language!.key, l)}
+      />
+    {/if}
     {#if r.toggle}
       {#if !selecting}
         <Toggle
@@ -1825,6 +1932,14 @@
                   </button>
                 {/each}
               {:else}
+                <div class="row sm">
+                  <span class="main"><span class="name">Show every language</span></span>
+                  <Toggle
+                    label="Show every language"
+                    checked={sourceLanguages.showEvery}
+                    onchange={(v) => sourceLanguages.setShowEvery(v)}
+                  />
+                </div>
                 <div class="langchips">
                   {#each langOptions as [l] (l)}
                     <button
@@ -1929,6 +2044,13 @@
         <Button variant="mode" icon="plus" onclick={() => openAdd('')}>Add</Button>
       {/if}
     {/snippet}
+
+    {#if loaded}
+      <p class="showing">
+        Showing {sourceLanguages.showEvery ? 'every language' : langSummary} ·
+        <button type="button" class="linkbtn" onclick={languageMenu}>Source languages</button>
+      </p>
+    {/if}
 
     <div class="toolbar">
       <div class="chips" role="tablist" aria-label="Kind" tabindex="-1" onkeydown={chipKey}>
@@ -2068,7 +2190,7 @@
           <section class="stack">
             <div class="blk">
               <div class="bh">
-                <h2>Add-ons <span class="n">{watchAddons.length}</span></h2>
+                <h2>Add-ons <span class="n">{watchAddons.length + watchSources.length}</span></h2>
                 <span class="hint">Drag to set the order · Stremio-compatible</span>
               </div>
               {#if !addons}
@@ -2092,14 +2214,17 @@
                       {@render installedRow(r, true)}
                     </div>
                   {:else}
-                    <div class="row">
-                      <span class="sub">
-                        {q
-                          ? `No add-on matches “${q}”.`
-                          : 'No add-ons yet. Paste an add-on link in the box above.'}
-                      </span>
-                    </div>
+                    {#if !watchSources.length}
+                      <div class="row">
+                        <span class="sub">
+                          {q
+                            ? `No add-on matches “${q}”.`
+                            : 'No add-ons yet. Paste an add-on link in the box above.'}
+                        </span>
+                      </div>
+                    {/if}
                   {/each}
+                  {#each watchSources as r (r.key)}{@render installedRow(r, true)}{/each}
                 </div>
                 <p class="note">
                   Streams are listed in this order, web and debrid streams before torrents. Torrent results
@@ -2301,7 +2426,11 @@
   {titleCounts}
   onconfirm={(plan) => void doRemove(plan)}
 />
-<SourceSheet bind:open={sheetOpen} row={sheetRow} onremove={(r) => r.item && askRemove([r.item])} />
+<SourceSheet
+  bind:open={sheetOpen}
+  row={sheetRow}
+  onremove={(r) => r.item && askRemove(r.items ?? [r.item])}
+/>
 <AddDialog
   bind:open={addOpen}
   link={addLink}
@@ -2342,6 +2471,12 @@
     flex-wrap: wrap;
     gap: 12px;
     margin-top: -6px;
+  }
+  .showing {
+    font-size: 13px;
+    color: var(--color-text-2);
+    text-align: right;
+    margin: -4px 0;
   }
   .chips {
     display: flex;

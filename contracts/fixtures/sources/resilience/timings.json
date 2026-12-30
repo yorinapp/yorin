@@ -1,0 +1,10 @@
+{
+  "about": "Source resilience constants. Every platform uses these numbers; rules in README.md.",
+  "hiddenAttemptSeconds": 10,
+  "dismissCooldownSeconds": 300,
+  "defaultRetryAfterSeconds": 30,
+  "minRetryAfterSeconds": 1,
+  "maxRetryAfterSeconds": 300,
+  "downloadRetriesAfterPause": 1,
+  "bodySniffBytes": 16384
+}

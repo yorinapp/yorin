@@ -4,11 +4,12 @@ import android.content.Context
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import eu.kanade.tachiyomi.network.interceptor.CloudflareInterceptor
+import eu.kanade.tachiyomi.network.interceptor.AndroidResilienceMessages
 import eu.kanade.tachiyomi.network.interceptor.UncaughtExceptionInterceptor
 import eu.kanade.tachiyomi.network.interceptor.UserAgentInterceptor
-import kotlinx.coroutines.CoroutineScope
-import mihon.core.metro.AppCoroutineScope
+import eu.kanade.tachiyomi.network.interceptor.WebViewChallengeEnvironment
+import eu.kanade.tachiyomi.network.resilience.ChallengeCoordinator
+import eu.kanade.tachiyomi.network.resilience.SourceResilienceInterceptor
 import okhttp3.Cache
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -19,7 +20,6 @@ import kotlin.time.Duration.Companion.seconds
 @Inject
 @SingleIn(AppScope::class)
 class NetworkHelper(
-    @AppCoroutineScope private val scope: CoroutineScope,
     private val context: Context,
     private val preferences: NetworkPreferences,
 ) {
@@ -69,12 +69,33 @@ class NetworkHelper(
         }
     }
 
+    /** The check gate and rate-limit pause the app's clients share, so one host is solved or paused once. */
+    val challenges: ChallengeCoordinator by lazy {
+        ChallengeCoordinator(environment, messages)
+    }
+
+    private val environment by lazy { WebViewChallengeEnvironment(context, cookieJar, ::defaultUserAgentProvider) }
+
+    private val messages by lazy { AndroidResilienceMessages(context) }
+
+    private val resilienceInterceptor: SourceResilienceInterceptor by lazy {
+        SourceResilienceInterceptor(challenges, environment, messages)
+    }
+
     val client: OkHttpClient by lazy {
         clientBuilder()
-            .addInterceptor(
-                CloudflareInterceptor(context, cookieJar, scope, ::defaultUserAgentProvider),
-            )
+            .addInterceptor(resilienceInterceptor)
             .build()
+    }
+
+    /**
+     * The client for plugin runtimes (LNReader, media, Nuvio, book files): the same cookie jar, DoH, rate-limit pause
+     * and blocked-network message, but a check answer reaches the plugin untouched instead of being solved for it.
+     */
+    val pluginClient: OkHttpClient by lazy {
+        client.newBuilder().apply {
+            interceptors().replaceAll { if (it is SourceResilienceInterceptor) it.withoutChecks() else it }
+        }.build()
     }
 
     /**

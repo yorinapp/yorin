@@ -56,7 +56,7 @@ public struct LocalExtensionSource: InstalledSource {
     }
 
     public func loadFilterList() async throws -> [Filter] {
-        let data = try await host.call("filters", json: Self.json(["source": info.id]))
+        let data = try await gatedCall("filters", json: Self.json(["source": info.id]))
         return try LocalExtensionFilters.decode(data)
     }
 
@@ -86,19 +86,19 @@ public struct LocalExtensionSource: InstalledSource {
         var list = chapters
         let object = LocalMangaJSON(manga).object
         if fetchDetails {
-            let data = try await host.call("details", json: Self.json(["source": info.id, "manga": object]))
+            let data = try await gatedCall("details", json: Self.json(["source": info.id, "manga": object]))
             details = try manga.merging(JSONDecoder().decode(LocalMangaJSON.self, from: data).manga(fallback: manga))
             details.initialized = true
         }
         if fetchChapters {
-            let data = try await host.call("chapters", json: Self.json(["source": info.id, "manga": object]))
+            let data = try await gatedCall("chapters", json: Self.json(["source": info.id, "manga": object]))
             list = try JSONDecoder().decode([LocalChapterJSON].self, from: data).map(\.chapter)
         }
         return MangaUpdate(manga: details, chapters: list)
     }
 
     public func pages(_ chapter: SChapter) async throws -> [Page] {
-        let data = try await host.call(
+        let data = try await gatedCall(
             "pages", json: Self.json(["source": info.id, "chapter": LocalChapterJSON.object(chapter)])
         )
         return try JSONDecoder().decode([LocalPageJSON].self, from: data).map {
@@ -115,7 +115,7 @@ public struct LocalExtensionSource: InstalledSource {
     /// A cover as Mihon loads it: a plain GET through the extension's client (its headers, cookies and
     /// interceptors), by the host's `cover` method. Not the page path, which may read a page's own address.
     public func fetchCover(_ url: URL) async throws -> Data {
-        let data = try await host.call("cover", json: Self.json(["source": info.id, "url": url.absoluteString]))
+        let data = try await gatedCall("cover", json: Self.json(["source": info.id, "url": url.absoluteString]))
         let image = try JSONDecoder().decode(LocalImageJSON.self, from: data)
         guard let bytes = Data(base64Encoded: image.data) else {
             throw SourceError.imageDownload(status: 0, page: 0)
@@ -129,7 +129,7 @@ public struct LocalExtensionSource: InstalledSource {
         if let imageURL = page.imageURL, !imageURL.isEmpty {
             object["imageUrl"] = imageURL
         }
-        let data = try await host.call("image", json: Self.json(["source": info.id, "page": object]))
+        let data = try await gatedCall("image", json: Self.json(["source": info.id, "page": object]))
         let image = try JSONDecoder().decode(LocalImageJSON.self, from: data)
         guard let bytes = Data(base64Encoded: image.data) else {
             throw SourceError.imageDownload(status: 0, page: page.index)
@@ -138,9 +138,13 @@ public struct LocalExtensionSource: InstalledSource {
     }
 
     private func mangas(_ method: String, _ args: [String: Any]) async throws -> MangaPage {
-        let data = try await host.call(method, json: Self.json(args))
+        let data = try await gatedCall(method, json: Self.json(args))
         let page = try JSONDecoder().decode(LocalMangasPageJSON.self, from: data)
         return MangaPage(mangas: page.mangas.map { $0.manga() }, hasNextPage: page.hasNextPage)
+    }
+
+    private func gatedCall(_ method: String, json: Data) async throws -> Data {
+        try await LocalHostGate.call(host: host, site: URL(string: baseURL), method: method, json: json)
     }
 
     static func json(_ args: [String: Any]) throws -> Data {

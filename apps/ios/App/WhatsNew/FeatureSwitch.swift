@@ -18,7 +18,7 @@ enum FeatureSwitch: String, Identifiable, Equatable {
     var title: String {
         switch self {
         case .seriesScoreAndNotes: "Score & notes on series pages"
-        case .moreLikeThis: "More like this on series pages"
+        case .moreLikeThis: "Suggestions on series pages"
         case .dailyGoal: "Daily chapter goal"
         case .readerNote: "Chapters-today note in the reader"
         case .englishTitles: "English titles"

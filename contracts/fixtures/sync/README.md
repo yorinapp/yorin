@@ -268,7 +268,7 @@ All fields are optional for readers (missing ones are treated as empty); writers
 | `addon` | `{transport_url, manifest_json, position, enabled, needs_secret}`; `transport_url` is the add-on's URL, or its `stremio-secret://` placeholder; `manifest_json` the manifest as stored (a string) |
 | `server` | `{url, user, name}`: the URL as the device stores it, the user name (empty without one), a display name |
 | `source` | `{pinned, hidden, settings, kind?}`; `kind` is `manga`, `media` or `novel` when known |
-| `langs` | `{codes}`: the enabled language codes, as the apps store them |
+| `langs` | `{codes, show_every?}`: the enabled language codes in the user's order, as the apps store them, and "Show every language" (`sources/language-groups.json`); a missing `show_every` leaves the device's own |
 
 `settings` is an object of setting key → JSON value (the values the source's settings screen stores).
 

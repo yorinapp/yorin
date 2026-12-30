@@ -59,7 +59,11 @@ export interface HostPatch {
   cloudstream?: boolean;
 }
 
-export type ServerFamily = 'cloudstream' | 'aniyomi' | 'mihon';
+export type ServerFamily = 'cloudstream' | 'aniyomi' | 'mihon' | 'kotatsu' | 'shosetsu' | 'ireader';
+
+/** The JVM host's source formats (Mihon's, Kotatsu's, Shosetsu's and IReader's): their sources show up in Browse. */
+export const sourceFamilies: readonly ServerFamily[] = ['mihon', 'kotatsu', 'shosetsu', 'ireader'];
+export const isSourceFamily = (f: ServerFamily): boolean => sourceFamilies.includes(f);
 export type ExtensionAction = 'install' | 'update' | 'remove';
 
 /** One extension of a server-backed repository (CloudStream through the Bridge, Aniyomi through the host). */

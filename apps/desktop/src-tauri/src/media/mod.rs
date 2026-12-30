@@ -427,6 +427,8 @@ pub struct MediaState {
     pub net: Arc<Net>,
     pub cache_dir: PathBuf,
     pub sources: Manager,
+    /// Hayase torrent and subtitle extensions (docs/sources-everywhere.md, step 2).
+    pub hayase: yorin_media_src::hayase::HayaseManager,
     pub stremio: StremioClient,
     /// Nuvio-format plugins (Sources › Plugins).
     pub plugins: nuvio::Plugins,
@@ -452,13 +454,16 @@ impl MediaState {
     pub fn new(db: Db, net: Arc<Net>, data_dir: PathBuf, cache_dir: PathBuf) -> Self {
         let secrets: Arc<dyn Secrets> = Arc::new(Keychain);
         let env = HostEnv::new(Arc::new(net.clone()), tauri::async_runtime::handle().inner().clone());
+        let settings = Arc::new(DbSettings {
+            db: db.clone(),
+            secrets: secrets.clone(),
+        });
+        let hayase =
+            yorin_media_src::hayase::HayaseManager::new(data_dir.join("hayase"), settings.clone(), env.clone());
         let sources = Manager::new(
             data_dir.join("media-sources"),
             Arc::new(DbRepoStore(db.clone())),
-            Arc::new(DbSettings {
-                db: db.clone(),
-                secrets: secrets.clone(),
-            }),
+            settings,
             env,
         );
         let fetch: Arc<dyn Fetch> = Arc::new(NetFetch(net.clone()));
@@ -471,6 +476,7 @@ impl MediaState {
             net,
             cache_dir,
             sources,
+            hayase,
             stremio,
             plugins,
             secrets,
@@ -496,6 +502,7 @@ impl MediaState {
         let _ = std::fs::create_dir_all(self.cache_dir.join("stremio"));
         self.seed_default_addons();
         self.sources.load_installed();
+        tauri::async_runtime::block_on(self.hayase.load_installed());
         jellyfin::start(self);
         shares::start(self);
     }

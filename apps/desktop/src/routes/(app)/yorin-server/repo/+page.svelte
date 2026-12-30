@@ -16,6 +16,7 @@
   import { repoSections } from '$lib/yorinserver/format';
   import { yorinServer } from '$lib/yorinserver/store.svelte';
   import type { ExtensionAction, ServerExtension, ServerFamily, ServerRepo } from '$lib/yorinserver/types';
+  import { isSourceFamily } from '$lib/yorinserver/types';
 
   /**
    * A repository the Yorin server runs (CloudStream through its Bridge, Mihon and Aniyomi through its extension
@@ -27,13 +28,19 @@
   const url = $derived(page.url.searchParams.get('url') ?? '');
 
   function familyOf(v: string | null): ServerFamily {
-    return v === 'aniyomi' || v === 'mihon' ? v : 'cloudstream';
+    return v === 'aniyomi' || v === 'mihon' || v === 'kotatsu' || v === 'shosetsu' || v === 'ireader'
+      ? v
+      : 'cloudstream';
   }
   const eyebrows: Record<ServerFamily, string> = {
     mihon: 'Mihon · Yorin server',
     aniyomi: 'Aniyomi · Yorin server',
     cloudstream: 'CloudStream · Yorin server',
+    kotatsu: 'Kotatsu · Yorin server',
+    shosetsu: 'Shosetsu · Yorin server',
+    ireader: 'IReader · Yorin server',
   };
+  const novelFamily = (f: ServerFamily) => f === 'shosetsu' || f === 'ireader';
 
   let repo = $state<ServerRepo | null>(null);
   let error = $state<string | null>(null);
@@ -86,14 +93,15 @@
       await yorinServerApi.extension(action, family, url, e.id);
       ui.toast({
         title: `${done} ${e.name}`,
-        detail:
-          family === 'mihon'
-            ? action === 'remove'
-              ? 'Its sources are gone from Browse.'
+        detail: isSourceFamily(family)
+          ? action === 'remove'
+            ? 'Its sources are gone from Browse.'
+            : novelFamily(family)
+              ? 'Its sources are in Browse › Novels.'
               : 'Its sources are in Browse › Manga.'
-            : action === 'remove'
-              ? 'Its add-on is gone from Movies & TV and Anime.'
-              : 'Its add-on is ready.',
+          : action === 'remove'
+            ? 'Its add-on is gone from Movies & TV and Anime.'
+            : 'Its add-on is ready.',
         tone: 'success',
       });
       await load();
@@ -136,7 +144,7 @@
       <Button size="sm" variant="mode" loading={busy[e.id]} onclick={() => void act(e, 'update')}>
         Update
       </Button>
-    {:else if !e.installed && !(family === 'mihon' && e.error)}
+    {:else if !e.installed && !(isSourceFamily(family) && e.error)}
       <Button size="sm" loading={busy[e.id]} onclick={() => void act(e, 'install')}>Install</Button>
     {/if}
     {#if e.installed}
@@ -218,15 +226,17 @@
           : 'This repository lists no extensions the server can run.'}
       />
     {/if}
-    {#if family !== 'mihon' && repo.extensions.some((e) => e.installed)}
+    {#if !isSourceFamily(family) && repo.extensions.some((e) => e.installed)}
       <p class="foot hint">
         Installed extensions appear in Sources under Anime or Movies &amp; TV, and in Watching from on a
         title.
       </p>
     {/if}
     <p class="foot">
-      {#if family === 'mihon'}
-        Extensions run in your Yorin server, and their sources show up in Browse › Manga.
+      {#if isSourceFamily(family)}
+        Extensions run in your Yorin server, and their sources show up in Browse › {novelFamily(family)
+          ? 'Novels'
+          : 'Manga'}.
       {:else}
         Extensions run in your Yorin server, and each one shows up as an add-on in {family === 'aniyomi'
           ? 'Anime'

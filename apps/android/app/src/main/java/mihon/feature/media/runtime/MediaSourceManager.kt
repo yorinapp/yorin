@@ -80,11 +80,17 @@ class MediaSourceManager(
     autoLoad: Boolean = true,
     /** Installed Aniyomi extensions join [installed]; their repositories are added and refreshed here too. */
     private val aniyomi: AniyomiExtensionManager? = null,
+    /** The pinned `sora-shim.js` (see [MediaShims]); a Sora module cannot load without it. */
+    private val soraShim: () -> String = { throw MediaLoadException("Sora modules are not supported here") },
+    /** Vendor, shim-base and the pinned `seanime-shim.js` in load order; Seanime streams cannot load without them. */
+    private val seanimeScripts: () -> List<Pair<String, String>> = {
+        throw MediaLoadException("Seanime extensions are not supported here")
+    },
 ) {
     data class Broken(val sourceId: Long, val name: String, val reason: String)
 
     @Serializable
-    private data class Manifest(val entry: MediaRepoEntry, val sha256: String)
+    private data class Manifest(val entry: MediaRepoEntry, val sha256: String, val module: String? = null)
 
     private val mutex = Mutex()
     private val repoList = MutableStateFlow<List<MediaSourceRepo>>(emptyList())
@@ -238,6 +244,77 @@ class MediaSourceManager(
         }
     }
 
+    /**
+     * Adds the Sora module whose JSON is at [moduleUrl] (the text is [moduleJson] when the caller already fetched it):
+     * fetches its script, loads it through the Sora shim, and keeps both. Throws [MediaLoadException] for a module
+     * the shim refuses. The source id is `md5(moduleUrl|sora)`; adding the same address again replaces the source.
+     */
+    suspend fun installSora(moduleUrl: String, moduleJson: String? = null): InstalledMediaSource =
+        withContext(Dispatchers.IO) {
+            val text = moduleJson ?: fetcher.fetch(moduleUrl).toString(Charsets.UTF_8)
+            val module = SoraModule.parse(moduleUrl, text)
+            val data = fetcher.fetch(module.scriptUrl)
+            val digest = MediaPrelude.sha256(data)
+            mutex.withLock {
+                var entry = module.entry()
+                val host = load(entry, data.toString(Charsets.UTF_8), text)
+                val info = host.description.info
+                entry = entry.copy(lang = info.lang, type = info.type.ifEmpty { entry.type })
+                val folder = folder(entry.sourceId).apply { mkdirs() }
+                File(folder, SCRIPT).writeAtomically(data)
+                File(folder, MANIFEST).writeAtomically(
+                    mediaJson.encodeToString(Manifest.serializer(), Manifest(entry, digest, text)).toByteArray(),
+                )
+                val icon = File(folder, ICON)
+                val iconData = entry.iconUrl?.let { runCatching { fetcher.fetch(it) }.getOrNull() }
+                if (iconData != null) icon.writeAtomically(iconData) else icon.delete()
+                InstalledMediaSource(entry, host, icon.takeIf { it.exists() }, digest)
+                    .also { replace(entry.sourceId, it) }
+            }
+        }
+
+    /**
+     * Adds the Seanime online-streaming provider whose manifest is at [manifestUrl]: [entryJson] is what
+     * `__seanimeShim.load` takes (`{manifest, manifestUrl}`), [code] the provider's payload. Nothing is kept unless it
+     * loads. The source id is `md5(manifestUrl|seanime)`; adding the same manifest again replaces the source.
+     */
+    suspend fun installSeanime(
+        manifestUrl: String,
+        name: String,
+        version: String,
+        iconUrl: String?,
+        baseUrl: String?,
+        lang: String,
+        entryJson: String,
+        code: ByteArray,
+    ): InstalledMediaSource = withContext(Dispatchers.IO) {
+        val digest = MediaPrelude.sha256(code)
+        mutex.withLock {
+            val entry = MediaRepoEntry(
+                repoUrl = manifestUrl,
+                key = "seanime",
+                name = name,
+                lang = lang,
+                type = listOf("anime"),
+                version = version,
+                scriptUrl = "",
+                iconUrl = iconUrl,
+                baseUrl = baseUrl,
+                format = MediaRepoFormat.SEANIME,
+            )
+            val host = load(entry, code.toString(Charsets.UTF_8), entryJson)
+            val folder = folder(entry.sourceId).apply { mkdirs() }
+            File(folder, SCRIPT).writeAtomically(code)
+            File(folder, MANIFEST).writeAtomically(
+                mediaJson.encodeToString(Manifest.serializer(), Manifest(entry, digest, entryJson)).toByteArray(),
+            )
+            val icon = File(folder, ICON)
+            val iconData = iconUrl?.let { runCatching { fetcher.fetch(it) }.getOrNull() }
+            if (iconData != null) icon.writeAtomically(iconData) else icon.delete()
+            InstalledMediaSource(entry, host, icon.takeIf { it.exists() }, digest).also { replace(entry.sourceId, it) }
+        }
+    }
+
     /** Installs the newest available entry for [sourceId]; returns null when there is none newer. */
     suspend fun update(sourceId: Long, available: List<MediaRepoEntry>): InstalledMediaSource? {
         val current = installedMap.value?.get(sourceId) ?: return null
@@ -280,7 +357,7 @@ class MediaSourceManager(
                 val data = File(folder, SCRIPT).readBytes()
                 val digest = MediaPrelude.sha256(data)
                 if (digest != manifest.sha256) throw MediaChecksumException(manifest.sha256, digest)
-                val host = load(manifest.entry, data.toString(Charsets.UTF_8))
+                val host = load(manifest.entry, data.toString(Charsets.UTF_8), manifest.module)
                 loaded[id] =
                     InstalledMediaSource(manifest.entry, host, File(folder, ICON).takeIf { it.exists() }, digest)
             } catch (e: Throwable) {
@@ -292,14 +369,39 @@ class MediaSourceManager(
         installedMap.value = loaded
     }
 
-    private suspend fun load(entry: MediaRepoEntry, script: String): MediaSourceHost = MediaSourceHost.load(
-        prelude = prelude(),
-        script = script,
-        key = entry.key,
-        id = entry.sourceId,
-        settings = settings(entry.sourceId),
-        environment = environment,
-    )
+    private suspend fun load(entry: MediaRepoEntry, script: String, module: String? = null): MediaSourceHost =
+        if (entry.format == MediaRepoFormat.SEANIME) {
+            MediaSourceHost.loadSeanime(
+                prelude = prelude(),
+                scripts = seanimeScripts(),
+                entry = module ?: throw MediaLoadException("The Seanime manifest of ${entry.name} is missing"),
+                code = script,
+                key = entry.key,
+                id = entry.sourceId,
+                settings = settings(entry.sourceId),
+                environment = environment,
+            )
+        } else if (entry.format == MediaRepoFormat.SORA) {
+            MediaSourceHost.loadSora(
+                prelude = prelude(),
+                shim = soraShim(),
+                module = module ?: throw MediaLoadException("The Sora module of ${entry.name} is missing"),
+                script = script,
+                key = entry.key,
+                id = entry.sourceId,
+                settings = settings(entry.sourceId),
+                environment = environment,
+            )
+        } else {
+            MediaSourceHost.load(
+                prelude = prelude(),
+                script = script,
+                key = entry.key,
+                id = entry.sourceId,
+                settings = settings(entry.sourceId),
+                environment = environment,
+            )
+        }
 
     private fun replace(sourceId: Long, source: InstalledMediaSource?) {
         val previous = installedMap.value?.get(sourceId)

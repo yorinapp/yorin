@@ -38,10 +38,12 @@ import eu.kanade.presentation.more.settings.screen.about.AboutScreen
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.util.LocalBackPress
 import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.R
 import mihon.app.di.appGraph
 import mihon.feature.account.AccountSettingsCard
 import mihon.feature.account.AccountSettingsScreen
+import mihon.feature.discord.DiscordSettingsScreen
 import mihon.feature.habits.SettingsHabitsScreen
 import mihon.feature.sources.SourcesScreen
 import mihon.feature.transfer.ReceiveFromPhoneScreen
@@ -62,6 +64,8 @@ import mihon.icons.materialsymbols.rounded.Storage
 import mihon.icons.materialsymbols.rounded.Sync
 import mihon.icons.materialsymbols.rounded.Translate
 import mihon.icons.materialsymbols.roundedfilled.Extension
+import mihon.icons.simpleicons.Discord
+import mihon.icons.simpleicons.SimpleIcons
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.GroupedDivider
 import tachiyomi.presentation.core.components.GroupedRow
@@ -110,7 +114,12 @@ object SettingsMainScreen : Screen() {
             val otherSide = if (isTv) SendToTvScreen else ReceiveFromPhoneScreen
             allGroups
                 .map { group ->
-                    group.filter { (mediaEnabled || it.screen != SettingsWatchingScreen) && it.screen != otherSide }
+                    group.filter {
+                        (mediaEnabled || it.screen != SettingsWatchingScreen) &&
+                            it.screen != otherSide &&
+                            // Presence is phone only, and only in a build with the Discord SDK.
+                            (it.screen != DiscordSettingsScreen || (BuildConfig.DISCORD_SDK && !isTv))
+                    }
                 }
                 .filter { it.isNotEmpty() }
                 // A TV is set up from the phone: that comes first in its settings, not under Advanced.
@@ -289,6 +298,12 @@ object SettingsMainScreen : Screen() {
                 MaterialSymbols.Rounded.Sync,
                 IosColors.Orange,
                 SettingsTrackingScreen,
+            ),
+            Item(
+                MR.strings.discord_pref_group,
+                SimpleIcons.Discord,
+                IosColors.Indigo,
+                DiscordSettingsScreen,
             ),
             Item(
                 MR.strings.label_data_storage,

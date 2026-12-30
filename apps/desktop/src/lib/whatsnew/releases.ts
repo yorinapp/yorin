@@ -21,6 +21,49 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    id: '2026-12-desktop-0.1.27',
+    version: '0.1.27',
+    title: 'Sources',
+    date: 'December 2026',
+    highlights: [
+      {
+        icon: 'plus',
+        color: 'blue',
+        title: 'Add almost any repository link',
+        detail:
+          'Folder links, project pages and app install links now work, with one Add screen and a list to pick from.',
+      },
+      {
+        icon: 'list',
+        color: 'purple',
+        title: 'More formats',
+        detail:
+          'Paperback, Mana, Suwatte, Seanime, IReader, Sora and Hayase, plus Kotatsu, Shosetsu and Tsundoku on the built-in Yorin Server 0.1.13.',
+      },
+      {
+        icon: 'language',
+        color: 'orange',
+        title: 'One row per source',
+        detail:
+          'Pick its language from a button on the row. Your source languages sync with your phone.',
+      },
+      {
+        icon: 'sparkles',
+        color: 'teal',
+        title: 'Suggestions',
+        detail:
+          'Title pages show titles from the same source and recommendations from AniList, MangaUpdates and MyAnimeList.',
+      },
+      {
+        icon: 'refresh',
+        color: 'green',
+        title: 'Fixes',
+        detail:
+          'WebView and the Cloudflare check open the right page, and Mana sources load again.',
+      },
+    ],
+  },
+  {
     id: '2026-12-desktop-0.1.26',
     version: '0.1.26',
     title: 'Steadier streaming',

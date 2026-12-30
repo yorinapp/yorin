@@ -14,24 +14,23 @@ struct SourceSectionsTests {
         SourceItem(id: 5, name: "Hidden", lang: "en", supportsLatest: false),
     ]
 
-    @Test func groupsLastUsedPinnedThenLanguages() {
-        let sections = SourceSections.make(
-            sources: sources,
-            pinned: ["3"],
-            hidden: ["5"],
-            languages: ["all", "en"],
-            lastUsed: 1
+    private func rows(_ languages: [String], hidden: Set<String> = []) -> [SourceGroupRow] {
+        SourceGroupRow.make(
+            sources: sources, origins: [:], hidden: hidden, languages: languages, showEvery: false
         )
-        // The last used source and the pinned one are not repeated under their language, so English is empty and
-        // has no section; hidden and disabled sources are left out.
-        #expect(sections.map(\.title) == ["Last used", "Pinned", "Multi"])
-        #expect(sections[0].sources.map(\.id) == [1])
-        #expect(sections[1].sources.map(\.id) == [3])
-        #expect(sections[2].sources.map(\.id) == [2])
+    }
+
+    @Test func groupsLastUsedPinnedThenTheRest() {
+        let sections = SourceSections.make(rows: rows(["en"], hidden: ["5"]), pinned: ["3"], lastUsed: 1)
+        // The last used source and the pinned one are not repeated below; hidden and other-language ones are left out.
+        #expect(sections.map(\.title) == ["Last used", "Pinned", "Installed · 1"])
+        #expect(sections[0].rows.map(\.open.id) == [1])
+        #expect(sections[1].rows.map(\.open.id) == [3])
+        #expect(sections[2].rows.map(\.open.id) == [2])
     }
 
     @Test func noLastUsedSectionWhenItIsNotVisible() {
-        let sections = SourceSections.make(sources: sources, pinned: [], hidden: [], languages: ["en"], lastUsed: 4)
+        let sections = SourceSections.make(rows: rows(["en"]), pinned: [], lastUsed: 4)
         #expect(sections.first?.title != "Last used")
     }
 

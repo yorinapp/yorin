@@ -24,6 +24,8 @@ import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import mihon.feature.common.utils.seriesKey
 import mihon.feature.ratings.PersonalRatings
 import mihon.feature.rhythm.ReleaseRhythm
+import mihon.feature.suggestions.SuggestionsSection
+import mihon.feature.suggestions.SuggestionsTarget
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Bookmark
 import mihon.icons.materialsymbols.rounded.Delete
@@ -31,7 +33,6 @@ import mihon.icons.materialsymbols.rounded.EmojiEvents
 import mihon.icons.materialsymbols.rounded.Favorite
 import mihon.icons.materialsymbols.rounded.FormatListNumbered
 import mihon.icons.materialsymbols.rounded.Schedule
-import tachiyomi.core.common.preference.toggle
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.FilterPill
 import tachiyomi.presentation.core.components.GroupedDivider
@@ -43,42 +44,27 @@ import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.GroupedSection
 import tachiyomi.presentation.core.util.collectAsState
-import tachiyomi.source.local.isLocal
 import java.time.DayOfWeek
 
 /**
- * The details page's own section, under the description: AniList's "More like this" first, then how often the
+ * The details page's own section, under the description: how often the
  * series updates, the user's score, Up next and top lists, and page bookmarks.
  */
 @Composable
 fun MangaExtrasSection(
     mangaId: Long,
     onOpenPage: (chapterId: Long, page: Int) -> Unit,
-    onSearch: (String) -> Unit,
     onManageTopLists: () -> Unit,
 ) {
     val viewModel = assistedMetroViewModel<MangaExtrasViewModel, MangaExtrasViewModel.Factory> { create(mangaId) }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val recommended by viewModel.recommended.collectAsStateWithLifecycle()
     val showPersonalBox by viewModel.showPersonalBox.collectAsState()
-    val showMoreLikeThis by viewModel.showMoreLikeThis.collectAsState()
-    val showEnglishTitles by viewModel.showEnglishTitles.collectAsState()
-    val expanded by viewModel.moreLikeThisExpanded.collectAsState()
     val current = state ?: return
     var showScore by rememberSaveable { mutableStateOf(false) }
     var showLists by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier = Modifier.padding(vertical = 8.dp)) {
-        if (showMoreLikeThis && !current.manga.isLocal()) {
-            MoreLikeThisSection(
-                state = recommended,
-                expanded = expanded,
-                showEnglishTitles = showEnglishTitles,
-                onToggle = { viewModel.moreLikeThisExpanded.toggle() },
-                onLoad = viewModel::loadRecommendations,
-                onSearch = onSearch,
-            )
-        }
+        SuggestionsSection(SuggestionsTarget.Manga(mangaId))
 
         if (showPersonalBox) {
             PersonalBox(current, onScore = { showScore = true }, onQueue = viewModel::toggleQueue) { showLists = true }

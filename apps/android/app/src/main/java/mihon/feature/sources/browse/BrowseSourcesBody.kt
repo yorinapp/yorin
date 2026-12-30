@@ -47,6 +47,7 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.browse.SourceOptionsDialog
 import eu.kanade.presentation.browse.components.SourceIcon
 import eu.kanade.presentation.components.AdaptiveSheet
+import eu.kanade.tachiyomi.ui.browse.extension.ExtensionFilterScreen
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceScreen
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceViewModel.Listing
 import eu.kanade.tachiyomi.util.system.LocaleHelper
@@ -55,6 +56,7 @@ import mihon.app.di.appGraph
 import mihon.feature.managesources.ManageSourcesViewModel
 import mihon.feature.managesources.ManagedItem
 import mihon.feature.media.cloudstream.ui.CloudStreamBadge
+import mihon.feature.media.hayase.HayaseSourceScreen
 import mihon.feature.media.servers.ConnectedServersSection
 import mihon.feature.media.servers.ServerScope
 import mihon.feature.media.stremio.ui.StremioAddonScreen
@@ -70,6 +72,7 @@ import mihon.feature.sources.AvailableSource
 import mihon.feature.sources.AvailableSourceRow
 import mihon.feature.sources.BigRepoScreen
 import mihon.feature.sources.GroupedItem
+import mihon.feature.sources.LanguageGroups
 import mihon.feature.sources.SourceChoices
 import mihon.feature.sources.SourceKind
 import mihon.feature.sources.SourceMenu
@@ -95,6 +98,7 @@ import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.theme.GroupedSection
+import tachiyomi.presentation.core.theme.GroupedSectionFooter
 import tachiyomi.presentation.core.theme.GroupedSectionHeader
 import tachiyomi.presentation.core.theme.card
 import tachiyomi.presentation.core.theme.readableAccent
@@ -123,16 +127,16 @@ fun BrowseSourcesBody(mode: MediaMode, padding: PaddingValues) {
     val preferences = remember { context.appGraph.browseStylePreferences }
     val lastUsed by preferences.showLastUsed.collectAsState()
     val pinned by preferences.showPinned.collectAsState()
-    val grouped by preferences.groupByLanguage.collectAsState()
     val getMore by preferences.showGetMore.collectAsState()
     val tabs by preferences.everyTypeAsTabs.collectAsState()
     val chosen by preferences.chipMode.collectAsState()
     val modes = rememberModesOn()
     val current = if (tabs) modes.firstOrNull { it.name == chosen } ?: mode else mode
     val kind = SourceKind.of(current)
-    val options = ViewOptions(lastUsed, pinned, grouped, getMore)
+    // One row per source replaces the language groups
+    val options = ViewOptions(lastUsed, pinned, groupByLanguage = false, getMore, serverGroups = true)
 
-    val entries = rememberBrowseEntries(current)
+    val entries = rememberGroupedEntries(current)
     val manga = metroViewModel<MangaSourcesViewModel>()
     val mangaState = if (current == MediaMode.MANGA) manga.state.collectAsStateWithLifecycle().value else null
     val manage = metroViewModel<ManageSourcesViewModel>()
@@ -142,6 +146,7 @@ fun BrowseSourcesBody(mode: MediaMode, padding: PaddingValues) {
     val adding by vm.addState.collectAsStateWithLifecycle()
     val installs by vm.installs.collectAsStateWithLifecycle()
     val languages by vm.languages.collectAsStateWithLifecycle()
+    val showEvery by vm.showEvery.collectAsStateWithLifecycle()
     val account = remember { context.appGraph.yorinAccount }
     val setup by account.setup.collectAsStateWithLifecycle()
     val signedIn by account.state.collectAsStateWithLifecycle()
@@ -151,15 +156,21 @@ fun BrowseSourcesBody(mode: MediaMode, padding: PaddingValues) {
     var uninstalling by remember { mutableStateOf<ManagedItem?>(null) }
     val sourcePrefs = remember { context.appGraph.sourcePreferences }
     val choose: (BrowseEntry, Choice) -> Unit = { entry, choice ->
-        entry.choiceId?.let { id ->
-            when (choice) {
-                Choice.PIN ->
-                    sourcePrefs.pinnedSources.set(SourceChoices.togglePinned(sourcePrefs.pinnedSources.get(), id))
-                Choice.HIDE ->
-                    sourcePrefs.disabledSources.set(SourceChoices.toggleHidden(sourcePrefs.disabledSources.get(), id))
-            }
+        val ids = entry.choiceIds
+        when (choice) {
+            Choice.PIN -> sourcePrefs.pinnedSources.set(
+                SourceChoices.pinned(sourcePrefs.pinnedSources.get(), ids, !entry.pinned),
+            )
+            Choice.HIDE -> sourcePrefs.disabledSources.set(
+                SourceChoices.hidden(sourcePrefs.disabledSources.get(), ids, hide = true),
+            )
         }
     }
+    val open: (BrowseEntry, Boolean) -> Unit = { entry, latest ->
+        if (entry.variants.size > 1) sourcePrefs.chooseLanguage(entry.groupId, entry.lang)
+        openEntry(navigator::push, entry, latest)
+    }
+    fun groupOf(sourceId: Long) = entries.sources.firstOrNull { sourceId in it.choiceIds }
 
     val plan = remember(entries.sources, query, options) { BrowseSourcesPlanner.plan(entries.sources, query, options) }
     val addons = remember(entries.addons, query) {
@@ -169,8 +180,12 @@ fun BrowseSourcesBody(mode: MediaMode, padding: PaddingValues) {
         val keys = managed.items.filter { kind in it.kinds }.mapTo(HashSet()) { it.ref.key }
         data.updates.filter { it.rowKey in keys }
     }
-    val cards = remember(data.available, kind, languages, query, getMore) {
-        if (getMore) BrowseSourcesPlanner.getMore(data.available, kind, languages, query) else emptyList()
+    val cards = remember(data.available, kind, languages, query, getMore, showEvery) {
+        if (getMore) {
+            BrowseSourcesPlanner.getMore(data.available, kind, languages, query, showEvery)
+        } else {
+            emptyList()
+        }
     }
     val repoNames = remember(managed.items) {
         managed.items.filter { it.ref.isRepository }
@@ -239,18 +254,27 @@ fun BrowseSourcesBody(mode: MediaMode, padding: PaddingValues) {
                 } else {
                     sourceSections(
                         plan = plan,
-                        grouped = grouped,
+                        languages = languages,
                         onHide = { section ->
                             when (section) {
                                 Section.LAST_USED -> preferences.showLastUsed.set(false)
                                 Section.PINNED -> preferences.showPinned.set(false)
                             }
                         },
-                        onOneList = { preferences.groupByLanguage.set(false) },
-                        open = { entry, latest ->
-                            openEntry(navigator::push, entry, latest)
+                        onLanguages = { navigator.push(ExtensionFilterScreen()) },
+                        open = open,
+                        onPick = { sourcePrefs.chooseLanguage(it.groupId, it.lang) },
+                        onPin = { entry ->
+                            if (entry.target is BrowseTarget.Manga) {
+                                sourcePrefs.pinnedSources.set(
+                                    SourceChoices.pinned(
+                                        sourcePrefs.pinnedSources.get(),
+                                        entry.choiceIds,
+                                        !entry.pinButton,
+                                    ),
+                                )
+                            }
                         },
-                        onPin = { entry -> (entry.target as? BrowseTarget.Manga)?.let { manga.togglePin(it.source) } },
                         onLong = { entry ->
                             (entry.target as? BrowseTarget.Manga)?.let { manga.showSourceDialog(it.source) }
                         },
@@ -264,8 +288,9 @@ fun BrowseSourcesBody(mode: MediaMode, padding: PaddingValues) {
                             GroupedItem(index, addons.size) {
                                 EntryRow(
                                     entry,
-                                    onClick = { openEntry(navigator::push, entry, false) },
-                                    onChoice = { choice -> choose(entry, choice) },
+                                    onClick = { open(entry, false) },
+                                    onChoice = { choice: Choice -> choose(entry, choice) }
+                                        .takeIf { entry.target !is BrowseTarget.Torrent },
                                 )
                             }
                         }
@@ -322,6 +347,7 @@ fun BrowseSourcesBody(mode: MediaMode, padding: PaddingValues) {
                                         data.available.filter { it.repoUrl == card.repoUrl },
                                         kind,
                                         languages,
+                                        showEvery,
                                     ),
                                 )
                             },
@@ -341,7 +367,6 @@ fun BrowseSourcesBody(mode: MediaMode, padding: PaddingValues) {
             onChange = { next ->
                 preferences.showLastUsed.set(next.lastUsed)
                 preferences.showPinned.set(next.pinned)
-                preferences.groupByLanguage.set(next.groupByLanguage)
                 preferences.showGetMore.set(next.getMore)
             },
             onDismiss = { viewing = false },
@@ -351,11 +376,11 @@ fun BrowseSourcesBody(mode: MediaMode, padding: PaddingValues) {
         SourceOptionsDialog(
             source = dialog.source,
             onClickPin = {
-                manga.togglePin(dialog.source)
+                groupOf(dialog.source.id)?.let { choose(it, Choice.PIN) } ?: manga.togglePin(dialog.source)
                 manga.closeDialog()
             },
             onClickDisable = {
-                manga.toggleSource(dialog.source)
+                groupOf(dialog.source.id)?.let { choose(it, Choice.HIDE) } ?: manga.toggleSource(dialog.source)
                 manga.closeDialog()
             },
             onDismiss = manga::closeDialog,
@@ -383,6 +408,7 @@ private fun openEntry(push: (cafe.adriel.voyager.core.screen.Screen) -> Unit, en
         is BrowseTarget.Media -> push(MediaSourceScreen(target.sourceId))
         is BrowseTarget.Addon -> push(StremioAddonScreen(target.key))
         is BrowseTarget.Novel -> push(NovelSourceScreen(target.sourceId))
+        is BrowseTarget.Torrent -> push(HayaseSourceScreen(target.sourceId))
     }
 }
 
@@ -397,10 +423,11 @@ private fun <T> LazyListScope.itemsOf(
 
 private fun LazyListScope.sourceSections(
     plan: BrowsePlan<BrowseEntry>,
-    grouped: Boolean,
+    languages: List<String>,
     onHide: (Section) -> Unit,
-    onOneList: () -> Unit,
+    onLanguages: () -> Unit,
     open: (BrowseEntry, Boolean) -> Unit,
+    onPick: (BrowseEntry) -> Unit,
     onPin: (BrowseEntry) -> Unit,
     onLong: (BrowseEntry) -> Unit,
     uninstallOf: (BrowseEntry) -> ManagedItem?,
@@ -415,6 +442,8 @@ private fun LazyListScope.sourceSections(
             EntryRow(
                 entry,
                 onClick = { open(entry, false) },
+                onPick = onPick,
+                onLanguages = onLanguages,
                 onLatest = { open(entry, true) },
                 onPin = { onPin(entry) },
                 onLong = { onLong(entry) }.takeIf { entry.target is BrowseTarget.Manga },
@@ -442,24 +471,23 @@ private fun LazyListScope.sourceSections(
         rows(plan.pinned, "pin")
     }
     plan.flat?.takeIf { it.isNotEmpty() }?.let { flat ->
-        item(key = "flat-header") { GroupedSectionHeader(stringResource(MR.strings.bs_sources_count, flat.size)) }
-        rows(flat, "flat")
-    }
-    plan.groups.forEachIndexed { index, group ->
-        item(key = "g-header-${group.lang}") {
+        item(key = "flat-header") {
             val context = LocalContext.current
             GroupedSectionHeader(
-                title = if (group.lang.startsWith("suwayomi:")) {
-                    "Suwayomi · " + group.lang.removePrefix("suwayomi:")
-                } else {
-                    LocaleHelper.getSourceDisplayName(group.lang, context)
-                },
-                trailing = if (index == 0 && grouped) {
-                    { HeaderButton(stringResource(MR.strings.bs_one_list), onOneList) }
-                } else {
-                    null
+                stringResource(MR.strings.src_installed_section) + " · ${flat.size}",
+                trailing = {
+                    val names = languages.filter { LanguageGroups.code(it) != LanguageGroups.ALL }
+                        .joinToString(", ") { LocaleHelper.getSourceDisplayName(it, context) }
+                    if (names.isNotEmpty()) HeaderButton(names, onLanguages)
                 },
             )
+        }
+        rows(flat, "flat")
+        item(key = "flat-footer") { GroupedSectionFooter(stringResource(MR.strings.src_one_row_footer)) }
+    }
+    plan.groups.forEach { group ->
+        item(key = "g-header-${group.lang}") {
+            GroupedSectionHeader("Suwayomi · " + group.lang.removePrefix("suwayomi:"))
         }
         rows(group.rows, "g-${group.lang}")
     }
@@ -490,6 +518,8 @@ private fun EntryIcon(entry: BrowseEntry) {
 private fun EntryRow(
     entry: BrowseEntry,
     onClick: () -> Unit,
+    onPick: (BrowseEntry) -> Unit = {},
+    onLanguages: () -> Unit = {},
     onLatest: (() -> Unit)? = null,
     onPin: (() -> Unit)? = null,
     onLong: (() -> Unit)? = null,
@@ -538,7 +568,11 @@ private fun EntryRow(
         Column(Modifier.weight(1f)) {
             Text(entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
             val line = entry.subtitle.takeIf { entry.tag != null }
-                ?: LocaleHelper.getSourceDisplayName(entry.lang, context).takeIf { entry.lang.isNotEmpty() }
+                ?: if (entry.variants.size > 1) {
+                    pluralStringResource(MR.plurals.src_lang_count, entry.variants.size, entry.variants.size)
+                } else {
+                    LocaleHelper.getSourceDisplayName(entry.lang, context).takeIf { entry.lang.isNotEmpty() }
+                }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (entry.cloudStream) CloudStreamBadge() else entry.tag?.let { Tag(it) }
                 if (line != null) {
@@ -552,6 +586,7 @@ private fun EntryRow(
                 }
             }
         }
+        if (entry.variants.size > 1) LanguageButton(entry, onPick, onLanguages)
         (entry.target as? BrowseTarget.Manga)?.let { SourceHealthDot(it.source.id) }
         if (entry.latest && onLatest != null) {
             Text(
@@ -761,11 +796,6 @@ private fun ViewOptionsSheet(options: ViewOptions, onChange: (ViewOptions) -> Un
                     stringResource(MR.strings.bs_pinned),
                     options.pinned,
                     { onChange(options.copy(pinned = it)) },
-                )
-                GroupedSwitchRow(
-                    stringResource(MR.strings.bs_group_by_language),
-                    options.groupByLanguage,
-                    { onChange(options.copy(groupByLanguage = it)) },
                 )
                 GroupedSwitchRow(
                     stringResource(MR.strings.bs_get_more),

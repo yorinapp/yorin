@@ -19,3 +19,7 @@ account.local.properties
 
 # Local build outputs
 build-out
+
+# Discord Social SDK (proprietary, never committed; docs/discord-presence.md)
+discord_partner_sdk*
+discord_social_sdk/

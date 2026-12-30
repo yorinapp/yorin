@@ -1,0 +1,12 @@
+{
+  "library": {"favorites": 280, "history": 50, "chaptersRead": 1500, "tracks": 1},
+  "categories": ["Reading", "Later", "Très \"long\" & odd"],
+  "tables": {"chapters": 6000, "media": 60, "media_history": 10, "media_track": 1, "novel": 40, "novel_chapter": 400, "novel_history": 1, "novel_track": 1, "novel_annotation": 1},
+  "pins": 5,
+  "settings": {"night_mode": 2, "dark_theme": "TOKYO_NIGHT", "pref_default_reading_mode_key": 4, "reader_tapping_inverted": "HORIZONTAL", "pref_library_update_interval_key": 12, "track_marked_as_read": true, "download_as_cbz": true, "source_languages": ["en", "ja"], "library_update_category_names": ["Reading"]},
+  "rawSettings": ["media.servers", "media.shares", "manga.suwayomi.servers", "yorin.media_continue_hidden", "yorin.player_stream_memory", "yorin.reader_series_auto_scroll_speeds"],
+  "secrets": {"habits_lock_pin": 4, "yorin.translation.key.claude": 11, "servers.jellyfin.token.8123456789012345678": 17, "servers.share.password.42": 19, "servers.suwayomi.password.77": 19, "media.settings.500.apiKey": 15},
+  "files": ["translation-models/gemma-3-1b.gguf"],
+  "customCovers": 1,
+  "novelDownloads": 2
+}

@@ -1,0 +1,11 @@
+{
+  "id": "example-torrents",
+  "name": "Example Seanime Torrents",
+  "version": "0.3.0",
+  "manifestURI": "https://example.test/seanime/torrent.json",
+  "language": "javascript",
+  "type": "anime-torrent-provider",
+  "author": "Yorin tests",
+  "lang": "en",
+  "payloadURI": "https://example.test/seanime/torrent.js"
+}

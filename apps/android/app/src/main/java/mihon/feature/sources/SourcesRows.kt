@@ -194,8 +194,14 @@ fun InstalledSourceRow(
 @Composable
 fun SourceMono(name: String, icon: Any?, size: Dp = 36.dp) {
     val shape = RoundedCornerShape(size / 4)
-    if (icon is String && icon.isNotBlank()) {
-        AsyncImage(model = icon, contentDescription = null, modifier = Modifier.size(size).clip(shape))
+    var failed by remember(icon) { mutableStateOf(false) }
+    if (icon is String && icon.isNotBlank() && !failed) {
+        AsyncImage(
+            model = icon,
+            contentDescription = null,
+            modifier = Modifier.size(size).clip(shape),
+            onError = { failed = true },
+        )
     } else {
         Box(
             Modifier.size(size).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest),

@@ -243,7 +243,7 @@ final class TrackerImporter {
                 app.sources.map(SourceItem.init),
                 pinned: preferences.pinnedSources,
                 hidden: preferences.hiddenSources,
-                languages: preferences.enabledLanguages,
+                languages: preferences.filterLanguages,
                 onlyPinned: preferences.onlySearchPinned
             ).filter { $0.runtime != nil }.map(\.id)
             return MangaContext(
@@ -277,7 +277,7 @@ final class TrackerImporter {
             var record = try await app.database.networkToLocalManga(manga, source: sourceID)
             guard let mangaID = record.id else { return .notFound }
             if record.favorite {
-                if (try? await app.database.tracks(mangaID: mangaID))?.contains(where: { $0.syncID == track.syncID })
+                if await (try? app.database.tracks(mangaID: mangaID))?.contains(where: { $0.syncID == track.syncID })
                     == true {
                     return .alreadyThere
                 }
@@ -312,7 +312,7 @@ final class TrackerImporter {
     private func link(_ track: TrackRecord, mangaID: Int64, progress: Int, app: AppModel) async -> Bool {
         var saved = track
         saved.mangaID = mangaID
-        guard (try? await app.database.saveTrack(saved)) != nil else { return false }
+        guard await (try? app.database.saveTrack(saved)) != nil else { return false }
         await markProgress(mangaID: mangaID, progress: progress, app: app)
         return true
     }
@@ -333,8 +333,11 @@ final class TrackerImporter {
         _ entry: TrackerImport.Entry, sources: [Int64], app: AppModel
     ) async -> (Int64, SManga)? {
         for (index, sourceID) in sources.prefix(Self.sourceLimit).enumerated() {
-            guard !Task.isCancelled, let source = app.catalog(id: sourceID) else { continue }
-            guard let page = try? await source.search(page: 1, query: entry.title, filters: []) else { continue }
+            guard !Task.isCancelled, let source = app.catalog(id: sourceID), let page = try? await source.search(
+                page: 1,
+                query: entry.title,
+                filters: []
+            ) else { continue }
             let mangas = Array(page.mangas.prefix(20))
             let candidates = mangas.enumerated().map { offset, manga in
                 TrackerImport.Candidate(
@@ -388,7 +391,10 @@ final class TrackerImporter {
             if stored.favorite {
                 return await linkAnime(remote, mediaID: mediaID, app: app)
             }
-            let category = try await AnimeImportService.categoryID(for: remote.status.libraryCategory, database: database)
+            let category = try await AnimeImportService.categoryID(
+                for: remote.status.libraryCategory,
+                database: database
+            )
             try await database.setMediaFavorite(mediaID: mediaID, true, categories: [category])
             try await saveAnimeTrack(remote, mediaID: mediaID, app: app)
             return .added
@@ -407,7 +413,7 @@ final class TrackerImporter {
             )
             try? await app.database.setMediaFavorite(mediaID: mediaID, true, categories: category.map { [$0] } ?? [])
         }
-        return (try? await saveAnimeTrack(remote, mediaID: mediaID, app: app)) != nil ? .linked : .notFound
+        return await (try? saveAnimeTrack(remote, mediaID: mediaID, app: app)) != nil ? .linked : .notFound
     }
 
     private func saveAnimeTrack(_ remote: RemoteAnimeEntry, mediaID: Int64, app: AppModel) async throws {

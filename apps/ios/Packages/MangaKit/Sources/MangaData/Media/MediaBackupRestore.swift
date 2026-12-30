@@ -235,7 +235,9 @@ extension AppDatabase {
                 addedAt: addon.addedAt
             ).insert(db, onConflict: .ignore)
         }
-        for repo in extras.mediaSourceRepos where !repo.url.isEmpty {
+        // Shim repos an older Flutter build wrote here are manga repos (`BackupMangaSourceRepo.lift`).
+        let media = BackupMangaSourceRepo.lift(mangaRepos: [], mediaSourceRepos: extras.mediaSourceRepos).mediaSourceRepos
+        for repo in media where !repo.url.isEmpty {
             try MediaSourceRepoRecord(
                 url: repo.url,
                 name: repo.name,

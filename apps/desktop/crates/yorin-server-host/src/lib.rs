@@ -4,6 +4,7 @@
 //!
 //! - [`manifest`]: the release manifest (`manifest.json`, one archive per OS and architecture, each with a SHA-256).
 //! - [`bridge`]: the extension endpoints (CloudStream Bridge v1, Aniyomi through the extension host).
+//! - [`mihon_index`]: Mihon's protobuf store index (`index.pb`), read to recognise, name and count a repository.
 //! - [`mihon`]: Mihon manga sources through the extension host (`mihon/call`): browse, filters, details, chapters, pages, images.
 //! - [`fetch`]: `file://` and http(s) downloads with progress.
 //! - [`install`]: download, verify, unpack into the app data folder, remember the version.
@@ -19,6 +20,7 @@ pub mod install;
 pub mod lifetime;
 pub mod manifest;
 pub mod mihon;
+pub mod mihon_index;
 pub mod pairing;
 pub mod rules;
 pub mod supervisor;

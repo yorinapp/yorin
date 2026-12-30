@@ -2,7 +2,7 @@
 
 Show what you watch or read in Yorin on your Discord profile: "Watching Frieren", "S1 · E5: Phantoms of the Dead" with
 the cover and time left, or "Reading Dandadan", "Chapter 152 · page 8/20". Off by default, per device. Discord
-application id `1577687117272711278` (public). Status: boards approved 2026-12-15; desktop built (`yorin-presence`, `src-tauri/src/presence.rs`), iOS and Android next.
+application id `1577687117272711278` (public). Status: boards approved 2026-12-15; desktop built (`yorin-presence`, `src-tauri/src/presence.rs`), Android phone built (untested on a device), iOS next.
 
 **v1: desktop (Windows, macOS, Linux), Android phone and iPhone/iPad.** Desktop ships first over the local Discord
 IPC. Phones: yes, the Discord Social SDK is generally available on iOS 15.1+ and Android 7+; iOS needs account linking
@@ -113,6 +113,27 @@ once a task is open.
    settings. Check: `swift test`, plain `Yorin` + leak-guard.
 5. Android (`yorin:android-dev`): same, `-Pshiori.social=false`. Check: `gradlew check` on the PC.
 6. PARITY row, `features.ts`, Current boards (`yorin:web-dev`, haiku); `yorin:verify`.
+
+## Android build (phone)
+
+Built: `mihon.feature.discord` (rules `DiscordPresenceRules`, the fan-out `DiscordPresence` fed by `NowPlayingVideoHooks`
+and `NowPlayingReadingHooks` through `PresenceSink`, Settings › Discord, `DiscordRedirectActivity`). Phone only; TV shows
+no page. Same limits as desktop: 4 s between updates, page turns 15 s, a video paused 10 min clears, close clears.
+
+The SDK's AAR is Java plumbing plus a native C++ API (the Java classes only init the context, open the sign-in screen
+and bind the Discord app's service), so `app/src/discordOn/cpp` is a JNI layer over `discordpp.h`. The AAR is
+**never committed**. Gradle finds `lib/release/discord_partner_sdk.aar` in `-Pyorin.discordSdk=<dir>`, `YORIN_DISCORD_SDK`
+or `~/Library/Caches/yorin-discord-sdk/1.11.25595/discord_social_sdk` (`-Pyorin.discordSdk=none` forces it off); with
+it, the AAR becomes a dependency, `BuildConfig.DISCORD_SDK` is true and the source set `src/discordOn` (the SDK client,
+the JNI layer, the token store) is compiled; without it `src/discordOff` gives a no-op `DiscordClient` and the Settings
+page is hidden. Release CI must provide the SDK (`apps/android/RELEASING-SHIORI.md`).
+
+Connection: with the Discord app installed and signed in, presence needs no link (SDK 1.10+, over the app's service);
+if that does not answer, Settings offers Connect: OAuth2 with PKCE as a public client (no secret), redirect
+`discord-1577687117272711278:/authorize/callback` (`DiscordRedirectActivity` passes it to the SDK). The token is
+encrypted with the Android Keystore and kept out of backups. The SDK needs an "engine activity": a stand-in carrying
+the application context, swapped for the real activity only while Connect runs. Its manifest asks for a microphone,
+Bluetooth and a foreground service for voice; the app's manifest removes them.
 
 ## Out of scope
 

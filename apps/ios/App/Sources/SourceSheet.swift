@@ -1,4 +1,5 @@
 // swiftlint:disable file_length type_body_length function_body_length line_length cyclomatic_complexity
+import ExtensionRuntime
 import MangaCore
 import SourceRuntime
 import SwiftUI
@@ -163,7 +164,7 @@ struct SourceSheet: View {
         if case .novel = item.target {
             return app.novels.effectiveSite(sourceID: id).flatMap(URL.init(string:))
         }
-        return app.source(id: id).flatMap { URL(string: "\($0.baseURL)/") }
+        return app.source(id: id).flatMap { $0.baseURL.isEmpty ? nil : URL(string: "\($0.baseURL)/") }
     }
 
     // MARK: Actions
@@ -262,6 +263,15 @@ struct SourceSheet: View {
             switch item.target {
             case .manga, .local:
                 if let local = app.source(id: id) as? LocalExtensionSource, local.info.configurable == true {
+                    VStack(alignment: .leading, spacing: 0) {
+                        SourcesSectionLabel("SOURCE SETTINGS")
+                        NavigationLink { SourceSettingsView(sourceID: id) } label: { linkRow("Settings") }
+                            .buttonStyle(.plain)
+                            .sourcesCard()
+                            .padding(.horizontal, 16)
+                    }
+                } else if let shim = app.source(id: id) as? JSSource, shim.hasSettingsForm {
+                    // A Paperback, Mana, Suwatte or Seanime source's own settings form, on its own page.
                     VStack(alignment: .leading, spacing: 0) {
                         SourcesSectionLabel("SOURCE SETTINGS")
                         NavigationLink { SourceSettingsView(sourceID: id) } label: { linkRow("Settings") }

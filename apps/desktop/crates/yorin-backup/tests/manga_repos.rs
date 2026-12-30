@@ -56,7 +56,7 @@ fn fixture_decodes_and_writes_the_same_bytes() {
 fn restore_cases() {
     let root = json("manga_repos_cases.json");
     let cases = root["cases"].as_array().unwrap();
-    assert!(cases.len() >= 5);
+    assert!(cases.len() >= 10);
     for case in cases {
         let name = text(case, "name");
         let local = pairs(&case["local"]);
@@ -68,8 +68,9 @@ fn restore_cases() {
             .map(|k| k.as_str().unwrap().to_string())
             .collect();
         let runs: Vec<&str> = runs.iter().map(String::as_str).collect();
-        let added = manga_repos::to_restore(&repos(&case["backup"]), &local_urls, &runs, manga_repos::key);
-        let added: Vec<(String, String)> = added.into_iter().map(|r| (r.url, r.kind)).collect();
+        let merged = manga_repos::merge(&repos(&case["backup"]), &local_urls, &runs, manga_repos::key);
+        assert_eq!(merged.kept, repos(&case["kept"]), "{name}");
+        let added: Vec<(String, String)> = merged.added.into_iter().map(|r| (r.url, r.kind)).collect();
         assert_eq!(added, pairs(&case["added"]), "{name}");
         let result: Vec<(String, String)> = local.into_iter().chain(added).collect();
         assert_eq!(result, pairs(&case["result"]), "{name}");
@@ -135,7 +136,7 @@ fn restore_merges_the_fixture_into_desktop_repo() {
     add_repo(&conn, "HTTPS://Example.ORG:443/yorin/index.json", "Mine", 1);
     let backup = Backup::from_protobuf(&raw("manga_repos_small")).unwrap();
     let summary = restore(&mut conn, &backup, &RestoreOptions::default()).unwrap();
-    // The JS repo is already here written another way; the Aidoku list is added; the unknown kind is skipped.
+    // The JS repo is already here written another way; the Aidoku list is added; the unknown kind is kept.
     assert_eq!(summary.manga_repos_added, 1);
     assert_eq!(
         repo_urls(&conn),
@@ -146,7 +147,28 @@ fn restore_merges_the_fixture_into_desktop_repo() {
     );
     let again = restore(&mut conn, &backup, &RestoreOptions::default()).unwrap();
     assert_eq!(again.manga_repos_added, 0);
-    assert_eq!(RUNS, ["yorin-js", "aidoku"]);
+    assert_eq!(
+        RUNS,
+        [
+            "yorin-js",
+            "aidoku",
+            "paperback",
+            "mana",
+            "suwatte",
+            "seanime",
+            "ireader"
+        ]
+    );
+    // The kept row goes back out with the next backup.
+    let exported = build_backup(&conn, &ExportOptions::default(), &ExportContext::default()).unwrap();
+    let kinds: Vec<String> = exported
+        .extras
+        .unwrap()
+        .manga_repos
+        .into_iter()
+        .map(|r| r.kind)
+        .collect();
+    assert_eq!(kinds, ["yorin-js", "aidoku", "example-future"]);
 }
 
 #[test]
@@ -218,4 +240,110 @@ fn rows_from_before_the_kind_column_are_inferred() {
     assert_eq!(kind_of(&conn, "https://example.org/aidoku/index.min.json"), None);
     let exported = build_backup(&conn, &ExportOptions::default(), &ExportContext::default()).unwrap();
     assert_eq!(exported.extras.unwrap().manga_repos[0].kind, "aidoku");
+}
+
+#[test]
+fn ireader_indexes_and_jvm_kinds_round_trip() {
+    let mut conn = yorin_db::open_in_memory().unwrap();
+    let mut backup = Backup::from_protobuf(&raw("manga_repos_small")).unwrap();
+    let extras = backup.extras.as_mut().unwrap();
+    extras.manga_repos = vec![
+        BackupMangaRepo::new(
+            "https://example.org/ireader/index.min.json",
+            "Example IReader",
+            "ireader",
+        ),
+        BackupMangaRepo::new("https://example.org/kotatsu/example-parsers.jar", "", "kotatsu"),
+        BackupMangaRepo::new(
+            "https://example.org/shosetsu/index.json",
+            "Example Shosetsu",
+            "shosetsu",
+        ),
+    ];
+    let summary = restore(&mut conn, &backup, &RestoreOptions::default()).unwrap();
+    assert_eq!(summary.manga_repos_added, 1);
+    // The IReader index joins the novel repos, where its JS sources run; Kotatsu and Shosetsu are kept unrun.
+    let kind: String = conn
+        .query_row(
+            "SELECT kind FROM novel_source_repo WHERE url = 'https://example.org/ireader/index.min.json'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(kind, "ireader");
+    assert!(repo_urls(&conn).is_empty());
+    let exported = build_backup(&conn, &ExportOptions::default(), &ExportContext::default()).unwrap();
+    let extras = exported.extras.unwrap();
+    assert_eq!(
+        extras.manga_repos,
+        vec![
+            BackupMangaRepo::new(
+                "https://example.org/ireader/index.min.json",
+                "Example IReader",
+                "ireader"
+            ),
+            BackupMangaRepo::new("https://example.org/kotatsu/example-parsers.jar", "", "kotatsu"),
+            BackupMangaRepo::new(
+                "https://example.org/shosetsu/index.json",
+                "Example Shosetsu",
+                "shosetsu"
+            ),
+        ]
+    );
+    // Field 6 is LNReader repos only.
+    assert!(extras.novel_repos.is_empty());
+    let exported = exported_again(&conn);
+    let again = restore(&mut conn, &exported, &RestoreOptions::default()).unwrap();
+    assert_eq!(again.manga_repos_added, 0);
+}
+
+fn exported_again(conn: &Connection) -> Backup {
+    build_backup(conn, &ExportOptions::default(), &ExportContext::default()).unwrap()
+}
+
+#[test]
+fn older_layouts_still_read() {
+    let root = json("repo_layout_cases.json");
+    for case in root["lift"].as_array().unwrap() {
+        let name = text(case, "name");
+        let extras = &case["extras"];
+        let media: Vec<BackupMediaSourceRepo> = extras["mediaSourceRepos"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| BackupMediaSourceRepo {
+                url: text(r, "url"),
+                name: text(r, "name"),
+                kind: text(r, "kind"),
+                signing_key: None,
+            })
+            .collect();
+        let (manga, media) = manga_repos::lift(&repos(&extras["mangaRepos"]), &media);
+        assert_eq!(manga, repos(&case["expect"]["mangaRepos"]), "{name}");
+        let media: Vec<(String, String)> = media.into_iter().map(|r| (r.url, r.kind)).collect();
+        assert_eq!(media, pairs(&case["expect"]["mediaSourceRepos"]), "{name}");
+    }
+}
+
+#[test]
+fn an_older_flutter_backup_s_shim_repos_restore_as_manga_repos() {
+    let mut conn = yorin_db::open_in_memory().unwrap();
+    let mut backup = Backup::from_protobuf(&raw("manga_repos_small")).unwrap();
+    let extras = backup.extras.as_mut().unwrap();
+    extras.manga_repos.clear();
+    extras.media_source_repos = vec![BackupMediaSourceRepo {
+        url: "https://example.org/paperback".into(),
+        name: "Example Paperback".into(),
+        kind: "paperback".into(),
+        signing_key: None,
+    }];
+    restore(&mut conn, &backup, &RestoreOptions::default()).unwrap();
+    assert_eq!(
+        kind_of(&conn, "https://example.org/paperback").as_deref(),
+        Some("paperback")
+    );
+    let media: i64 = conn
+        .query_row("SELECT COUNT(*) FROM media_source_repo", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(media, 0);
 }

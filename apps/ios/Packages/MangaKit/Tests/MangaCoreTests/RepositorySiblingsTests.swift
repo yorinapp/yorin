@@ -35,7 +35,11 @@ struct RepositorySiblingsTests {
 
     @Test func aGitHubPageTriesTheDefaultBranchThenRepo() {
         let all = RepositorySiblings.candidates(forGitHubPage: url("https://github.com/example/extensions"))
-        #expect(all.map(\.kind) == [.mangaRepo, .aidokuList, .mediaRepo, .novelRepo])
+        #expect(all.map(\.kind) == [.mangaRepo, .aidokuList, .mediaRepo, .novelRepo, .unsupported])
+        #expect(all[4].urls == [
+            url("https://raw.githubusercontent.com/example/extensions/HEAD/index.pb"),
+            url("https://raw.githubusercontent.com/example/extensions/repo/index.pb"),
+        ])
         #expect(all[0].urls == [
             url("https://raw.githubusercontent.com/example/extensions/HEAD/index.json"),
             url("https://raw.githubusercontent.com/example/extensions/repo/index.json"),
@@ -50,6 +54,19 @@ struct RepositorySiblingsTests {
         #expect(all[1].urls == [url("https://raw.githubusercontent.com/example/extensions/dev/lists/index.min.json")])
         #expect(RepositorySiblings.githubRepo(url("https://github.com/example/extensions/tree/dev/lists"))?
             .path == "lists")
+    }
+
+    @Test func aRawGitHubFolderTriesItsOwnFiles() {
+        let all = RepositorySiblings.candidates(forGitHubPage: url("https://raw.githubusercontent.com/example/ext/repo"))
+        #expect(all.last?.kind == .unsupported)
+        #expect(all.last?.urls == [url("https://raw.githubusercontent.com/example/ext/repo/index.pb")])
+        #expect(all.first?.urls == [url("https://raw.githubusercontent.com/example/ext/repo/index.json")])
+        #expect(RepositorySiblings.candidates(forGitHubPage: url("https://raw.githubusercontent.com/example/ext/repo/sub/"))
+            .last?.urls == [url("https://raw.githubusercontent.com/example/ext/repo/sub/index.pb")])
+        #expect(RepositorySiblings.candidates(forGitHubPage: url("https://raw.githubusercontent.com/example/ext")).isEmpty)
+        #expect(RepositorySiblings.candidates(
+            forGitHubPage: url("https://raw.githubusercontent.com/example/ext/repo/index.min.json")
+        ).isEmpty)
     }
 
     @Test func notARepositoryPageIsNotOne() {

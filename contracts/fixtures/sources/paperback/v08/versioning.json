@@ -1,0 +1,20 @@
+{
+  "buildTime": "2026-12-01T00:00:00.000Z",
+  "builtWith": { "toolchain": "0.8.6", "types": "0.8.7" },
+  "repository": { "name": "Example Paperback 0.8 Repository", "description": "Example sources for Yorin's tests" },
+  "sources": [
+    {
+      "id": "ExampleOld",
+      "name": "Example Old",
+      "author": "Yorin tests",
+      "desc": "A 0.8 source for the tests",
+      "website": "https://example.test",
+      "contentRating": "EVERYONE",
+      "version": "3.1.0",
+      "icon": "icon.png",
+      "tags": [],
+      "websiteBaseURL": "https://paperback08.example.test",
+      "intents": 21
+    }
+  ]
+}

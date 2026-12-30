@@ -1,5 +1,6 @@
 import Foundation
 import MangaData
+import SourceShims
 
 /// Where media repositories are remembered: the `media_source_repo` table.
 public protocol MediaRepoStore: Sendable {
@@ -291,6 +292,11 @@ public actor MediaSourceManager {
         else { throw MediaRuntimeError.load("The script is not UTF-8") }
         // Secrets need the declared settings, known only once the script ran: load with the plain
         // values, then inject the full set.
+        let shim: String? = try switch entry.format {
+        case .sora: try MediaShims.source(.sora)
+        case .seanime: try MediaShims.seanimeStreamShim()
+        default: nil
+        }
         let previous = installed[entry.id]?.description.settings ?? []
         let host = try MediaSourceHost(
             script: script,
@@ -298,13 +304,49 @@ public actor MediaSourceManager {
             name: entry.pkg ?? entry.scriptID,
             settings: settings.values(for: entry.id, definitions: previous),
             transport: transport,
-            configuration: hostConfiguration
+            configuration: hostConfiguration,
+            shim: shim
         )
         let values = settings.values(for: entry.id, definitions: host.description.settings)
         if await values != host.currentSettings {
             await host.updateSettings(values)
         }
         return Installed(entry: entry, sha256: sha256, host: host)
+    }
+
+    // MARK: Sora modules
+
+    /// Installs one Sora module: reads its JSON (fetched from `address`), downloads its script, and stores both.
+    /// The shim is not stored; it is bundled and loaded with the script every time.
+    @discardableResult
+    public func installSoraModule(json: Data, address: URL) async throws -> Installed {
+        let module = try SoraModule(json: json, address: address)
+        let request = URLRequest(url: module.scriptURL, cachePolicy: .reloadIgnoringLocalCacheData)
+        let script = try await download(request, url: module.scriptURL)
+        return try await install(script: module.bundle(script: script), entry: module.entry)
+    }
+
+    // MARK: Seanime streaming providers
+
+    /// Installs one Seanime online-streaming provider: its manifest (fetched from `address`) and its payload. The
+    /// stored
+    /// script only sets the two globals `__seanimeShim.load` takes; the shim is bundled and loads with it every time.
+    @discardableResult
+    public func installSeanimeStream(
+        manifest summary: String,
+        address: URL,
+        payload: String?
+    ) async throws -> Installed {
+        let (text, address) = try await SeanimeManifest.complete(manifest: summary, address: address)
+        let module = try SeanimeStream(manifest: text, address: address)
+        var code = payload ?? module.inlinePayload
+        if code == nil, let url = module.payloadURL {
+            code = try await String(
+                decoding: download(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData), url: url),
+                as: UTF8.self
+            )
+        }
+        return try await install(script: module.bundle(code: code ?? ""), entry: module.entry)
     }
 
     // MARK: Settings

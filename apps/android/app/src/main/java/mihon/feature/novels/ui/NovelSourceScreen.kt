@@ -42,6 +42,7 @@ import eu.kanade.presentation.components.AdaptiveSheet
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.network.resilience.SourceResilience
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -50,14 +51,17 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import mihon.feature.media.ui.MediaMode
 import mihon.feature.novels.NovelFilterDefinition
 import mihon.feature.novels.NovelFilters
 import mihon.feature.novels.NovelPluginImage
+import mihon.feature.sources.browse.SourceLanguageSwitch
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Book
 import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.Public
+import mihon.icons.materialsymbols.rounded.Refresh
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.GroupedDivider
 import tachiyomi.presentation.core.components.GroupedRow
@@ -69,6 +73,7 @@ import tachiyomi.presentation.core.components.SnackbarHost
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
+import tachiyomi.presentation.core.screens.EmptyScreenAction
 import tachiyomi.presentation.core.theme.GroupedSection
 
 /** One plugin's listing: Popular, Latest and Search, with the plugin's filters in a sheet. */
@@ -112,6 +117,11 @@ class NovelSourceScreen(private val sourceId: Long) : Screen() {
                 AppBar(
                     title = state.name.ifBlank { stringResource(MR.strings.novels_title) },
                     navigateUp = navigator::pop,
+                    titleExtra = {
+                        SourceLanguageSwitch(MediaMode.NOVELS, sourceId) {
+                            navigator.replace(NovelSourceScreen(it))
+                        }
+                    },
                     actions = {
                         val menu = buildList<AppBar.AppBarAction> {
                             if (state.definitions.isNotEmpty()) {
@@ -179,16 +189,38 @@ class NovelSourceScreen(private val sourceId: Long) : Screen() {
                         onRetry = viewModel::reload,
                         onPassed = { host, agent -> viewModel.challengePassed(host, agent) },
                     )
-                    state.items.isEmpty() -> EmptyScreen(
-                        message = stringResource(
-                            if (state.listing == NovelListing.SEARCH && state.query.isBlank()) {
-                                MR.strings.novels_search_hint
+                    state.items.isEmpty() -> {
+                        val hint = state.listing != NovelListing.SEARCH || state.query.isNotBlank()
+                        val listState = SourceResilience.listState(1, 0, state.site.isNotBlank())
+                        val checkSite = hint && listState.kind == SourceResilience.ListKind.EmptyFirstPage
+                        EmptyScreen(
+                            message = stringResource(
+                                when {
+                                    checkSite -> MR.strings.source_empty_check_in_webview
+                                    state.listing == NovelListing.SEARCH && state.query.isBlank() ->
+                                        MR.strings.novels_search_hint
+                                    else -> MR.strings.novels_no_results
+                                },
+                            ),
+                            icon = MaterialSymbols.Rounded.Book,
+                            actions = if (checkSite) {
+                                listOf(
+                                    EmptyScreenAction(
+                                        stringRes = MR.strings.action_retry,
+                                        icon = MaterialSymbols.Rounded.Refresh,
+                                        onClick = viewModel::reload,
+                                    ),
+                                    EmptyScreenAction(
+                                        stringRes = MR.strings.action_open_in_web_view,
+                                        icon = MaterialSymbols.Rounded.Public,
+                                        onClick = { navigator.push(WebViewScreen(state.site, state.name)) },
+                                    ),
+                                )
                             } else {
-                                MR.strings.novels_no_results
+                                null
                             },
-                        ),
-                        icon = MaterialSymbols.Rounded.Book,
-                    )
+                        )
+                    }
                     else -> LazyVerticalGrid(
                         state = grid,
                         columns = viewModel.columns(

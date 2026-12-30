@@ -24,13 +24,14 @@ struct MediaRouteDestination: View {
     var body: some View {
         switch route {
         case let .mediaDetail(target): MediaDetailView(target: target)
-        case let .mediaSource(id): MediaSourceView(sourceID: id)
+        case let .mediaSource(id): SwitchingSource(id) { MediaSourceView(sourceID: $0) }
         case let .mediaSourceRow(sourceID, rowID, title):
             MediaSourceRowView(sourceID: sourceID, rowID: rowID, title: title)
         case let .mediaSourceSettings(id): MediaSourceSettingsView(sourceID: id)
         case let .mediaAniList(id, title, cover): AniListInfoView(anilistID: id, title: title, cover: cover)
         case let .catalogInfo(media): CatalogInfoView(media: media)
         case let .discoverGrid(title, query): DiscoverGridView(title: title, query: query)
+        case let .mediaSearch(mode, query): ModernMediaSearchPage(mode: mode, query: query)
         case .schedule: ScheduleView()
         case let .tvCatalog(query): TVCatalogGridView(query: query)
         case let .stremioAddon(key): StremioAddonPage(key: key)

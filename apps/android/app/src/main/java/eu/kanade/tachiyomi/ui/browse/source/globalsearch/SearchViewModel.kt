@@ -23,6 +23,7 @@ import kotlinx.coroutines.withContext
 import mihon.domain.manga.model.toDomainManga
 import mihon.domain.source.health.ExtensionNeedsNewerApp
 import mihon.feature.media.ui.search.SearchTimeout
+import mihon.feature.sources.LanguageGroups
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
@@ -53,6 +54,7 @@ abstract class SearchViewModel(
     private var searchJob: Job? = null
 
     private val enabledLanguages = sourcePreferences.enabledLanguages.get()
+    private val everyLanguage = sourcePreferences.showEveryLanguage.get()
     private val disabledSources = sourcePreferences.disabledSources.get()
     protected val pinnedSources = sourcePreferences.pinnedSources.get()
 
@@ -90,7 +92,10 @@ abstract class SearchViewModel(
 
     open suspend fun getEnabledSources(): List<Source> {
         return sourceManager.getAll()
-            .filter { (it.lang in enabledLanguages || it.isLocal()) && "${it.id}" !in disabledSources }
+            .filter {
+                (LanguageGroups.shows(it.lang, enabledLanguages, everyLanguage) || it.isLocal()) &&
+                    "${it.id}" !in disabledSources
+            }
             .sortedWith(
                 compareBy(
                     { "${it.id}" !in pinnedSources },

@@ -217,8 +217,16 @@ extension MediaPlaybackBuilder {
         let database = app.database
         let mediaID = item.media.id ?? 0
         let records = try await database.episodes(mediaID: mediaID)
-        guard let host = await app.media.host(for: item.media.sourceID) else {
-            throw MediaPlaybackError.sourceMissing(app.media.sourceName(id: item.media.sourceID))
+        let streams: StreamLoader
+        if item.media.sourceID == MediaRecord.anilistSourceID {
+            // AniList only describes the title: the installed sources that match it play it.
+            await app.media.start()
+            streams = AniListStreams.loader(app: app)
+        } else {
+            guard let host = await app.media.host(for: item.media.sourceID) else {
+                throw MediaPlaybackError.sourceMissing(app.media.sourceName(id: item.media.sourceID))
+            }
+            streams = loader(host: host)
         }
         let ids = await (try? database.externalIDs(mediaID: mediaID)) ?? [:]
         let options = Options(
@@ -232,7 +240,7 @@ extension MediaPlaybackBuilder {
             episodes: records,
             options: options,
             store: MediaPlaybackStore(database: database),
-            loader: loader(host: host)
+            loader: streams
         )
         return PresentedPlayback(session: withLibraryRefresh(session))
     }

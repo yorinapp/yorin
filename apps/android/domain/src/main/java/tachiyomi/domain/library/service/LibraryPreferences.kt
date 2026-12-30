@@ -204,7 +204,14 @@ class LibraryPreferences(
     /** The details page's score, Up next, top lists and release rhythm box. */
     val detailsPersonalBox: Preference<Boolean> = preferenceStore.getBoolean("details_personal_box", false)
 
-    val detailsMoreLikeThis: Preference<Boolean> = preferenceStore.getBoolean("details_more_like_this", true)
+    /** The series page's Suggestions section (replaces "More like this", same key). Device-only. */
+    val suggestionsEnabled: Preference<Boolean> = preferenceStore.getBoolean("details_more_like_this", true)
+
+    /** Suggestions' "From <source>" row. */
+    val suggestionsFromSource: Preference<Boolean> = preferenceStore.getBoolean("suggestions_from_source", true)
+
+    /** Suggestions' "Recommended" row (AniList, MangaUpdates, MyAnimeList). */
+    val suggestionsRecommended: Preference<Boolean> = preferenceStore.getBoolean("suggestions_recommended", true)
 
     /**
      * Anime and manga show their English title from AniList or MyAnimeList everywhere, "More like this" included.
@@ -212,8 +219,8 @@ class LibraryPreferences(
      */
     val englishTitles: Preference<Boolean> = preferenceStore.getBoolean("pref_english_titles", false)
 
-    /** Whether "More like this" is expanded; one choice for every series. */
-    val detailsMoreLikeThisExpanded: Preference<Boolean> =
+    /** Whether the Suggestions section is expanded; one choice for every series. */
+    val suggestionsExpanded: Preference<Boolean> =
         preferenceStore.getBoolean("details_more_like_this_expanded", true)
 
     // region Swipe Actions

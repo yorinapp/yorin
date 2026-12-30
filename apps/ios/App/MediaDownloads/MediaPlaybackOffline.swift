@@ -1,6 +1,7 @@
 import Foundation
 import MangaData
 import MediaCore
+import MediaRuntime
 
 @MainActor
 extension MediaPlaybackBuilder {
@@ -65,6 +66,10 @@ extension MediaPlaybackBuilder {
     ) async -> StremioStreamResult {
         let hub = app.media.stremio
         await hub.start()
+        // Hayase torrent sources (docs/sources-everywhere.md, step 2) are asked beside the add-ons.
+        async let hayase = hayaseStreams(
+            app: app, mediaID: mediaID, episode: episode, movie: movie, title: title, anilistID: anilistID
+        )
         guard !hub.animeRefs.isEmpty,
               let ids = await animeIDs(
                   app: app,
@@ -75,9 +80,47 @@ extension MediaPlaybackBuilder {
                   seasonEpisode: seasonEpisode,
                   title: title
               ),
-              !ids.refs.isEmpty else { return StremioStreams.merge([]) }
+              !ids.refs.isEmpty else { return await hayase }
         let result = await hub.bridgeStreams(refs: ids.refs)
-        return AnimeStremio.classified(result, title: title, asked: asked)
+        return await StremioStreams.merge([AnimeStremio.classified(result, title: title, asked: asked), hayase])
+    }
+
+    /// Offers from the installed Hayase torrent and web-seed sources for one episode (`single`; a film asks `movie`),
+    /// as torrents for the torrent engine and TorBox like a Stremio `infoHash` stream, plus the subtitle sources' tracks
+    /// on the direct streams. Empty when none is installed. Usenet sources are never asked.
+    // swiftlint:disable:next function_parameter_count
+    static func hayaseStreams(
+        app: AppModel,
+        mediaID: Int64?,
+        episode: PlayerEpisode,
+        movie: Bool,
+        title: String?,
+        anilistID: Int64?
+    ) async -> StremioStreamResult {
+        let manager = app.media.hayase
+        guard await !manager.installed().isEmpty, let title, !title.isEmpty else { return StremioStreams.merge([]) }
+        var anilist = anilistID
+        if anilist == nil, let mediaID {
+            anilist = await app.mediaTracking.externalIDs(mediaID: mediaID)["anilist"].flatMap { Int64($0) }
+        }
+        let query = HayaseQuery(
+            anilistID: anilist, titles: [title],
+            episode: movie ? nil : Int(episode.number),
+            resolution: "1080", type: movie ? "movie" : nil
+        )
+        let (offers, problems) = await manager.offers(for: query, methods: [movie ? "movie" : "single"])
+        let subtitles = await manager.subtitles(for: query)
+        let playable = offers.direct.map { stream -> StremioPlayable in
+            var stream = stream
+            stream.subtitles = subtitles
+            return StremioPlayable(stream: stream)
+        }
+        return StremioStreamResult(
+            playable: playable,
+            hiddenTorrents: offers.torrents.count,
+            torrents: offers.torrents,
+            problems: problems
+        )
     }
 
     /// What an anime episode is asked by: the Stremio video ids the add-ons take (Kitsu, MAL, IMDb) and, when ani.zip

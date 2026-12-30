@@ -405,7 +405,10 @@ extension AppSetupDevice {
         guard let preferences = app?.setup.preferences else { return .failed("Not ready") }
         let codes = (row.data["codes"]?.array ?? []).compactMap(\.string)
         if !codes.isEmpty {
-            preferences.enabledLanguages = Set(codes)
+            preferences.languageOrder = codes
+        }
+        if let every = row.data["show_every"]?.bool {
+            preferences.showEveryLanguage = every
         }
         return .done
     }

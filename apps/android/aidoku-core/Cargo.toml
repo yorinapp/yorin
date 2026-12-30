@@ -1,0 +1,50 @@
+# Yorin for Android: Aidoku sources (.aix packages) as a JNI library (libyorin_aidoku_jni.so).
+#
+# The engine is the desktop's crate (apps/desktop/crates/yorin-aidoku: wasmi with Aidoku's imports, packages, source
+# lists, filters and settings); this crate adds the JNI functions of mihon.feature.aidoku.AidokuNative. The network,
+# the settings store and the log stay in Kotlin: the sources' requests go through the app's OkHttp client.
+#
+# Built by build-android.sh (called from the app's Gradle build) for arm64-v8a and armeabi-v7a.
+[package]
+name = "yorin-aidoku-android"
+description = "Yorin Android: the Aidoku engine (yorin-aidoku) behind JNI."
+version = "0.1.0"
+edition = "2021"
+license = "UNLICENSED"
+publish = false
+
+[lib]
+name = "yorin_aidoku_jni"
+doctest = false
+# cdylib for the app; rlib for `cargo test` on the host.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jni = { version = "=0.21.1", default-features = false }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
+yorin-aidoku = { path = "../../desktop/crates/yorin-aidoku" }
+yorin-net = { path = "../../desktop/crates/yorin-net" }
+
+# quickjs-sys ships no bindings for Android: they are generated at build time with the NDK's own libclang
+# (build-android.sh points LIBCLANG_PATH at it).
+[target.'cfg(target_os = "android")'.dependencies]
+rquickjs = { version = "0.15", features = ["bindgen"] }
+
+[dev-dependencies]
+wat = "1"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+# Its own workspace: not part of the desktop one.
+[workspace]
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
+# Unwinding stays on: a panic in the engine becomes an error for Kotlin instead of killing the app.
+panic = "unwind"
+
+[profile.dev.package."*"]
+opt-level = 2

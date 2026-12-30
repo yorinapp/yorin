@@ -31,7 +31,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import mihon.feature.media.core.AudioTrackRef
 import mihon.feature.media.core.MediaStream
@@ -148,12 +147,14 @@ class ExoEngine(
 
     /** The first-bytes request of a stream whose URL names no container; one at a time. */
     private var probe: Job? = null
+    private val probeGate = LatestOnly()
     private val probeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val main = Handler(Looper.getMainLooper())
 
     override fun load(stream: MediaStream, startPositionMs: Long) {
         readySent = false
         probe?.cancel()
+        val ticket = probeGate.begin()
         val downloadId = stream.downloadId
         val downloaded = downloadId?.let { id -> offline?.mediaItem(id) }
         val web = stream.url.startsWith("http://", true) || stream.url.startsWith("https://", true)
@@ -163,7 +164,8 @@ class ExoEngine(
             probe = probeScope.launch {
                 val found = probeContainer(stream)
                 main.post {
-                    if (!isActive) return@post
+                    // The launch above is long finished by now, so its own isActive can't tell a newer load apart
+                    if (!probeGate.isCurrent(ticket)) return@post
                     when (found) {
                         is StreamSniffer.Verdict.Html -> listener?.invoke(
                             EngineEvent.Error(NOT_A_VIDEO, PlaybackPolicy.FailureKind.UNSUPPORTED),
@@ -334,17 +336,20 @@ class ExoEngine(
 
     override fun stop() {
         probe?.cancel()
+        probeGate.cancel()
         player.stop()
     }
 
     override fun rebuild() {
         probe?.cancel()
+        probeGate.cancel()
         player.stop()
         player.clearMediaItems()
     }
 
     override fun release() {
         probe?.cancel()
+        probeGate.cancel()
         probeScope.cancel()
         player.removeListener(playerListener)
         player.release()

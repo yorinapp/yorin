@@ -153,6 +153,13 @@ extension AppDatabase {
 
     /// Stremio add-ons, media, novel and manga repos and settings, or nil when there are none.
     private static func backupExtras(options: MediaBackupOptions, db: Database) throws -> ShioriExtras? {
+        typealias Kind = BackupMangaSourceRepo.Kind
+        let novelRepos = options.includeNovels ? try novelRepoRecords(db: db) : []
+        // IReader indexes are kept with the novel repos here but travel in `mangaRepos` as kind `ireader`
+        // (docs/media-backup-format.md, "ShioriExtras"); an address the app already lists there is written once.
+        let listed = Set(options.mangaRepos.map { $0.url.trimmingCharacters(in: .whitespacesAndNewlines) })
+        let ireader = novelRepos.filter { $0.kind == Kind.ireader && !listed.contains($0.url) }
+            .map { BackupMangaSourceRepo(url: $0.url, name: $0.name, kind: Kind.ireader) }
         let extras = try ShioriExtras(
             stremioAddons: StremioAddonRecord.order(StremioAddonRecord.CodingKeys.position).fetchAll(db).map {
                 BackupStremioAddon(
@@ -167,8 +174,10 @@ extension AppDatabase {
                 BackupMediaSourceRepo(url: $0.url, name: $0.name, kind: $0.kind, signingKey: $0.signingKey)
             },
             settings: options.settings,
-            novelRepos: options.includeNovels ? novelRepos(db: db) : [],
-            mangaRepos: options.mangaRepos
+            novelRepos: novelRepos.filter { $0.kind != Kind.ireader }.map {
+                BackupNovelSourceRepo(url: $0.url, name: $0.name)
+            },
+            mangaRepos: options.mangaRepos + ireader
         )
         return extras.isEmpty ? nil : extras
     }

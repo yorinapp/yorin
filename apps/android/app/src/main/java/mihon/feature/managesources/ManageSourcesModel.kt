@@ -21,6 +21,36 @@ sealed interface ManagedRef {
         override val key get() = "js-repo:$url"
     }
 
+    /** An Aidoku source list (`index.min.json`). */
+    data class AidokuRepo(val url: String) : ManagedRef {
+        override val key get() = "aidoku-repo:$url"
+    }
+
+    /** A Shosetsu repository (`index.json` with `scripts` and `libraries`). */
+    data class ShosetsuRepo(val url: String) : ManagedRef {
+        override val key get() = "shosetsu-repo:$url"
+    }
+
+    /** An IReader repository (a list of extensions). */
+    data class IReaderRepo(val url: String) : ManagedRef {
+        override val key get() = "ireader-repo:$url"
+    }
+
+    /** A Kotatsu parser file the user added ([file] is its name in the app's storage). */
+    data class KotatsuFile(val file: String) : ManagedRef {
+        override val key get() = "kotatsu-file:$file"
+    }
+
+    /** An installed Shosetsu extension (its numeric id). */
+    data class ShosetsuExtension(val id: String) : ManagedRef {
+        override val key get() = "shosetsu-ext:$id"
+    }
+
+    /** An installed IReader extension (its package). */
+    data class IReaderExtension(val pkg: String) : ManagedRef {
+        override val key get() = "ireader-ext:$pkg"
+    }
+
     /** A media source repository (`media.json` or Zangetsu). */
     data class MediaRepo(val url: String) : ManagedRef {
         override val key get() = "media-repo:$url"
@@ -69,8 +99,18 @@ sealed interface ManagedRef {
         override val key get() = "js-ext:$pkg"
     }
 
+    /** An installed Aidoku package (`en.example`). */
+    data class AidokuExtension(val id: String) : ManagedRef {
+        override val key get() = "aidoku-ext:$id"
+    }
+
     data class MediaSource(val sourceId: Long) : ManagedRef {
         override val key get() = "media-source:$sourceId"
+    }
+
+    /** An installed Hayase torrent, subtitle or web-seed extension (`hayase.<manifest>.<id>`). */
+    data class HayaseSource(val sourceId: String) : ManagedRef {
+        override val key get() = "hayase:$sourceId"
     }
 
     data class StremioAddon(val addonKey: String) : ManagedRef {
@@ -92,7 +132,9 @@ sealed interface ManagedRef {
     }
 
     val isRepository: Boolean
-        get() = this is MangaRepo || this is JsRepo || this is MediaRepo || this is PluginRepo || this is NovelRepo ||
+        get() = this is MangaRepo || this is JsRepo || this is AidokuRepo || this is MediaRepo || this is PluginRepo ||
+            this is NovelRepo ||
+            this is ShosetsuRepo || this is IReaderRepo ||
             this is CloudStreamRepo
 
     /** Uninstalled by Android's own dialog, one confirmation each. */
@@ -277,10 +319,13 @@ object ManageSourcesGrouping {
         val url = when (ref) {
             is ManagedRef.MangaRepo -> ref.indexUrl
             is ManagedRef.JsRepo -> ref.url
+            is ManagedRef.AidokuRepo -> ref.url
             is ManagedRef.MediaRepo -> ref.url
             is ManagedRef.PluginRepo -> ref.url
             is ManagedRef.CloudStreamRepo -> ref.url
             is ManagedRef.NovelRepo -> ref.url
+            is ManagedRef.ShosetsuRepo -> ref.url
+            is ManagedRef.IReaderRepo -> ref.url
             else -> return null
         }
         return runCatching { java.net.URI(url).host }.getOrNull() ?: url

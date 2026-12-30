@@ -19,8 +19,12 @@
 
 mod aes;
 mod engine;
+pub mod hayase;
 pub mod manager;
 pub mod repo;
+pub mod seanime;
+pub mod shims;
+pub mod sora;
 
 use std::{future::Future, pin::Pin, sync::Arc, time::Duration};
 
@@ -29,7 +33,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::Sha256;
 
-pub use crate::engine::MediaSource;
+pub use crate::engine::{LoadOptions, MediaSource};
 pub use aes::handle as aes_handle;
 
 /// The media API level this host implements.

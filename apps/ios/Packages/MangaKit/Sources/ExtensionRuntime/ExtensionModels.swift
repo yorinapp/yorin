@@ -97,6 +97,14 @@ struct JSSourceInfo: Decodable {
     let preferences: [JSPreference]
     /// The source unscrambles images (API level 2).
     let hasImageTransform: Bool?
+    /// Set by the shims (`paperback`, `mana`, `suwatte`, `seanime`): the format, its version, a settings form and a
+    /// Cloudflare step the source offers.
+    let shim: String?
+    let shimVersion: Int?
+    let version: String?
+    let nsfw: Bool?
+    let settingsForm: Bool?
+    let cloudflare: Bool?
 }
 
 struct JSClientConfig: Decodable {
@@ -123,9 +131,12 @@ struct JSManga: Codable {
     var thumbnailURL: String?
     var updateStrategy: Int
     var initialized: Bool
+    /// The title's own page on the source's site (a shim's `web_url`), when the source says one.
+    var webURL: String?
 
     private enum CodingKeys: String, CodingKey {
         case url, title, artist, author, description, genre, status, initialized
+        case webURL = "web_url"
         case thumbnailURL = "thumbnail_url"
         case updateStrategy = "update_strategy"
     }

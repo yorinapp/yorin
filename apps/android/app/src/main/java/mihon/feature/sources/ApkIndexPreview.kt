@@ -18,6 +18,8 @@ data class ApkIndexEntry(
     val version: String,
     val lib: Double?,
     val nsfw: Boolean,
+    val langs: List<String> = emptyList(),
+    val icon: String? = null,
 )
 
 /**
@@ -101,6 +103,8 @@ object ApkIndexPreview {
                 version = ext.versionName,
                 lib = ext.extensionLib.toDoubleOrNull(),
                 nsfw = ext.contentWarning == NetworkExtensionStore.ContentWarning.NSFW,
+                langs = langs.toList(),
+                icon = ext.resources.iconUrl.ifBlank { null },
             )
         }
     } catch (e: CancellationException) {

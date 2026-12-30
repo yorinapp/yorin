@@ -462,6 +462,8 @@ impl YorinServerService {
         for s in self.stored_repos() {
             let read = if s.family == bridge::FAMILY_MIHON {
                 b.mihon_repo(&s.url).await
+            } else if bridge::is_hosted(&s.family) {
+                b.hosted_repo(&s.family, &s.url).await
             } else {
                 b.aniyomi_repo(&s.url).await
             };
@@ -484,7 +486,25 @@ impl YorinServerService {
                 .ok_or_else(|| AppError::NotFound("The server doesn't have that repository any more.".into())),
             bridge::FAMILY_ANIYOMI => b.aniyomi_repo(url).await.map_err(app_error),
             bridge::FAMILY_MIHON => b.mihon_repo(url).await.map_err(app_error),
+            f if bridge::is_hosted(f) => b.hosted_repo(f, url).await.map_err(app_error),
             _ => Err(AppError::NotFound("Unknown repository kind".into())),
+        }
+    }
+
+    /// Adds Kotatsu and Shosetsu repositories the backup restored (`desktop_kept_repo`) to the ones kept here.
+    pub fn adopt(&self, rows: &[(String, String, String)]) {
+        let mut list = self.stored_repos();
+        let before = list.len();
+        for (url, _, kind) in rows {
+            if !list.iter().any(|s| &s.url == url && &s.family == kind) {
+                list.push(StoredRepo {
+                    url: url.clone(),
+                    family: kind.clone(),
+                });
+            }
+        }
+        if list.len() != before {
+            self.save_repos(&list);
         }
     }
 
@@ -498,6 +518,22 @@ impl YorinServerService {
                     ));
                 }
                 b.add_repo(url).await.map_err(app_error)
+            }
+            f if bridge::is_hosted(f) => {
+                // A Kotatsu parsers file installs from its address; the others are read first, like Mihon's.
+                if f == bridge::FAMILY_KOTATSU {
+                    b.hosted_install(f, url, "").await.map_err(app_error)?;
+                }
+                let r = b.hosted_repo(f, url).await.map_err(app_error)?;
+                let mut list = self.stored_repos();
+                if !list.iter().any(|s| s.url == url && s.family == family) {
+                    list.push(StoredRepo {
+                        url: url.to_string(),
+                        family: family.to_string(),
+                    });
+                    self.save_repos(&list);
+                }
+                Ok(r)
             }
             bridge::FAMILY_ANIYOMI | bridge::FAMILY_MIHON => {
                 // Read first: a link the host can't resolve (index_v2, redirects) is never stored.
@@ -559,6 +595,20 @@ impl YorinServerService {
             }
             (bridge::FAMILY_MIHON, "remove") => {
                 b.host_uninstall(id).await.map_err(app_error)?;
+                return self.sync_mihon(app, None).await;
+            }
+            (f, "install" | "update") if bridge::is_hosted(f) => {
+                let icon = b.hosted_install(f, repo_url, id).await.map_err(app_error)?;
+                return self.sync_mihon(app, icon.as_deref().map(|i| (id, i))).await;
+            }
+            (f, "remove") if bridge::is_hosted(f) => {
+                // The host names a Shosetsu extension `shosetsu:<id>`; Kotatsu's id is its package already.
+                let pkg = if f == bridge::FAMILY_SHOSETSU {
+                    format!("shosetsu:{id}")
+                } else {
+                    id.to_string()
+                };
+                b.host_uninstall(&pkg).await.map_err(app_error)?;
                 return self.sync_mihon(app, None).await;
             }
             _ => return Err(AppError::NotFound("Unknown action".into())),
@@ -1057,8 +1107,20 @@ pub async fn yorin_server_log(svc: Svc<'_>, lines: u32) -> Result<Vec<String>, A
 
 #[tauri::command]
 #[specta::specta]
-pub async fn yorin_server_repos(svc: Svc<'_>, refresh: bool) -> Result<Vec<ServerRepo>, AppError> {
+pub async fn yorin_server_repos(
+    svc: Svc<'_>,
+    manga: State<'_, Arc<crate::manga::MangaState>>,
+    refresh: bool,
+) -> Result<Vec<ServerRepo>, AppError> {
+    adopt_kept(&svc, &manga);
     svc.repos(refresh).await
+}
+
+/// Kotatsu and Shosetsu repositories a restored backup brought (kept in `desktop_kept_repo`) run on the server now.
+fn adopt_kept(svc: &YorinServerService, manga: &crate::manga::MangaState) {
+    if let Ok(rows) = yorin_db::manga::kept_repos(&manga.conn(), &["kotatsu", "shosetsu"]) {
+        svc.adopt(&rows);
+    }
 }
 
 #[tauri::command]
@@ -1074,14 +1136,33 @@ pub async fn yorin_server_repo(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn yorin_server_add_repo(svc: Svc<'_>, family: String, url: String) -> Result<ServerRepo, AppError> {
-    svc.add_repo(&family, &url).await
+pub async fn yorin_server_add_repo(
+    svc: Svc<'_>,
+    manga: State<'_, Arc<crate::manga::MangaState>>,
+    family: String,
+    url: String,
+) -> Result<ServerRepo, AppError> {
+    let r = svc.add_repo(&family, &url).await?;
+    // Backups write Kotatsu and Shosetsu repos as `mangaRepos` kinds (an IReader index is a novel repo already).
+    if matches!(family.as_str(), "kotatsu" | "shosetsu") {
+        let _ = yorin_db::manga::keep_repo(&manga.conn(), &url, &r.name, &family);
+    }
+    Ok(r)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn yorin_server_remove_repo(svc: Svc<'_>, family: String, url: String) -> Result<(), AppError> {
-    svc.remove_repo(&family, &url).await
+pub async fn yorin_server_remove_repo(
+    svc: Svc<'_>,
+    manga: State<'_, Arc<crate::manga::MangaState>>,
+    family: String,
+    url: String,
+) -> Result<(), AppError> {
+    svc.remove_repo(&family, &url).await?;
+    if matches!(family.as_str(), "kotatsu" | "shosetsu") {
+        let _ = yorin_db::manga::drop_kept_repo(&manga.conn(), &url);
+    }
+    Ok(())
 }
 
 #[tauri::command]

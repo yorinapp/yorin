@@ -48,7 +48,9 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import mihon.feature.media.ui.MediaMode
 import mihon.feature.migration.dialog.MigrateMangaDialog
+import mihon.feature.sources.browse.SourceLanguageSwitch
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.Verified
@@ -143,6 +145,11 @@ data class BrowseSourceScreen(
                         onHelpClick = onHelpClick,
                         onSettingsClick = { navigator.push(SourcePreferencesScreen(sourceId)) },
                         onSearch = viewModel::search,
+                        titleExtra = {
+                            SourceLanguageSwitch(MediaMode.MANGA, sourceId) {
+                                navigator.replace(BrowseSourceScreen(it, listingQuery))
+                            }
+                        },
                     )
 
                     Row(

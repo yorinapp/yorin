@@ -71,6 +71,11 @@ import mihon.feature.media.ui.library.MediaLibraryEntry
 import mihon.feature.sources.SourceChoices
 import mihon.feature.sources.SourceKind
 import mihon.feature.sources.SourcesScreen
+import mihon.feature.sources.browse.choiceId
+import mihon.feature.sources.browse.choiceIds
+import mihon.feature.sources.browse.groupSections
+import mihon.feature.sources.browse.groupTiles
+import mihon.feature.sources.browse.rememberGroupedEntries
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Add
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
@@ -182,7 +187,8 @@ fun ModernAnimeContent(padding: PaddingValues, onCustomize: () -> Unit) {
     val schedule = graph.modernScheduleStore
     LaunchedEffect(Unit) { schedule.load() }
 
-    val tiles = page.sources.map { source ->
+    val entries = rememberGroupedEntries(MediaMode.ANIME)
+    val allTiles = page.sources.map { source ->
         SourceTileItem(
             id = source.id.toString(),
             name = source.entry.name,
@@ -196,6 +202,8 @@ fun ModernAnimeContent(padding: PaddingValues, onCustomize: () -> Unit) {
             pinned = source.id.toString() in pinned,
         )
     }
+    val tiles = if (entries.loaded) groupTiles(allTiles, entries.sources) else emptyList()
+    val sections = if (entries.loaded) groupSections(page.sections, entries.sources) else page.sections
     val icon: SourceIconSlot = { tile, modifier ->
         val source = installed?.get(tile.id.toLong())
         LetterIcon(tile.name, source?.icon ?: source?.entry?.iconUrl, accent, modifier)
@@ -224,7 +232,7 @@ fun ModernAnimeContent(padding: PaddingValues, onCustomize: () -> Unit) {
                     AnimeHero(viewModel, actions, accent, backdrop)
                 }
             }
-            page.sections.forEach { id ->
+            sections.forEach { id ->
                 animeSection(
                     id = id,
                     page = page,
@@ -238,7 +246,15 @@ fun ModernAnimeContent(padding: PaddingValues, onCustomize: () -> Unit) {
                     onLanguage = { language = it },
                     onMenu = { menuFor = it },
                     onMore = { navigator.push(SourcesScreen(SourceKind.ANIME)) },
-                    onOpenSource = { navigator.push(MediaSourceScreen(it)) },
+                    onOpenSource = { id ->
+                        entries.sources.firstOrNull { id in it.choiceIds }?.let { group ->
+                            val variant = group.variants.firstOrNull { it.choiceId == id }
+                            if (variant != null && group.variants.size > 1) {
+                                choices.chooseLanguage(group.groupId, variant.lang)
+                            }
+                        }
+                        navigator.push(MediaSourceScreen(id))
+                    },
                 )
             }
             item(key = "servers", contentType = "servers") {
@@ -300,7 +316,7 @@ private fun LazyListScope.animeSection(
                 key = id,
                 title = MR.strings.browse_all_sources,
                 tiles = tiles.sortedBy { it.name.lowercase() },
-                languages = tiles.mapNotNull { it.lang?.ifBlank { null } }.distinct().sorted(),
+                languages = tiles.flatMap { it.languages }.distinct().sorted(),
                 selectedLanguage = language,
                 columns = columns,
                 accent = look.accent,

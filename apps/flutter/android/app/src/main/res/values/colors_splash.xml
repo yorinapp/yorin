@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The launch animation's own background (lib/design/tokens.dart), so it starts without a jump. -->
+    <color name="splash">#F6F1E6</color>
+</resources>

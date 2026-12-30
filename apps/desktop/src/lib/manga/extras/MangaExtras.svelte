@@ -1,12 +1,10 @@
 <script lang="ts">
-  import { api, errorText } from '$lib/api';
   import type { Chapter, MangaDetails } from '$lib/api/types';
   import Button from '$lib/ds/components/Button.svelte';
   import Icon from '$lib/ds/components/Icon.svelte';
   import { menuState, type MenuItem } from '$lib/ds/components/contextmenu.svelte';
   import { ui } from '$lib/stores/ui.svelte';
-  import DiscoverPoster from '$lib/tracking/DiscoverPoster.svelte';
-  import type { DiscoverCard } from '$lib/tracking/types';
+  import Suggestions from '$lib/suggestions/Suggestions.svelte';
   import { SCORES, seriesKey } from '../personal';
   import { personal } from '../personal.svelte';
   import { inferRhythm, isFinished, rhythmSummary } from '../rhythm';
@@ -14,8 +12,8 @@
   import NoteSheet from './NoteSheet.svelte';
 
   /**
-   * What sits under a manga page's header (iOS `ReleaseRhythmRow`, `PersonalDetailsRows`, `MoreLikeThisSection`): how
-   * often it gets chapters, your score and note, the binge queue and top lists, and AniList's "More like this".
+   * What sits under a manga page's header (iOS `ReleaseRhythmRow`, `PersonalDetailsRows`, `SuggestionsSection`): how
+   * often it gets chapters, your score and note, the binge queue and top lists, and the Suggestions rows.
    */
   let { manga, chapters }: { manga: MangaDetails; chapters: Chapter[] } = $props();
 
@@ -70,34 +68,6 @@
       at.bottom + 4,
     );
   }
-
-  // More like this: AniList is only asked once the row is expanded, and the choice is remembered for every series.
-  const EXPANDED = 'yorin.moreLikeThis.expanded';
-  let expanded = $state(typeof localStorage === 'undefined' ? true : localStorage.getItem(EXPANDED) !== '0');
-  let phase = $state<'idle' | 'loading' | 'loaded' | 'empty' | 'failed'>('idle');
-  let items = $state<DiscoverCard[]>([]);
-  let loadedFor: number | null = null;
-
-  function toggle() {
-    expanded = !expanded;
-    localStorage.setItem(EXPANDED, expanded ? '1' : '0');
-  }
-
-  async function load() {
-    loadedFor = manga.id;
-    phase = 'loading';
-    try {
-      items = await api.recommendations(manga.id, manga.title);
-      phase = items.length ? 'loaded' : 'empty';
-    } catch (e) {
-      loadedFor = null;
-      phase = 'failed';
-      console.warn('recommendations:', errorText(e));
-    }
-  }
-  $effect(() => {
-    if (expanded && loadedFor !== manga.id) void load();
-  });
 </script>
 
 <div class="extras">
@@ -139,30 +109,12 @@
     </button>
   {/if}
 
-  <section class="more" aria-label="More like this">
-    <button type="button" class="head" aria-expanded={expanded} onclick={toggle}>
-      <h2 class="t-title3">More like this</h2>
-      <span class="chev" class:open={expanded}><Icon name="forward" size={15} stroke={2.4} /></span>
-    </button>
-    {#if expanded}
-      {#if phase === 'idle' || phase === 'loading'}
-        <p class="msg">Loading recommendations…</p>
-      {:else if phase === 'loaded'}
-        <div class="row" role="list">
-          {#each items as item (item.url + item.title)}
-            <DiscoverPoster {item} width={104} />
-          {/each}
-        </div>
-      {:else if phase === 'empty'}
-        <p class="msg">No recommendations on AniList</p>
-      {:else}
-        <p class="msg">
-          Couldn't load recommendations
-          <Button size="sm" variant="ghost" onclick={() => void load()}>Retry</Button>
-        </p>
-      {/if}
-    {/if}
-  </section>
+  <Suggestions
+    kind="manga"
+    mangaId={manga.id}
+    title={manga.title}
+    source={{ id: manga.sourceId, name: manga.sourceName }}
+  />
 </div>
 
 <NoteSheet
@@ -214,45 +166,5 @@
     line-clamp: 4;
     -webkit-box-orient: vertical;
     overflow: hidden;
-  }
-  .more {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    border: none;
-    background: none;
-    padding: 0;
-    color: inherit;
-    width: fit-content;
-  }
-  .head h2 {
-    margin: 0;
-  }
-  .chev {
-    display: grid;
-    color: var(--color-text-2);
-    transition: transform var(--dur-fast);
-  }
-  .chev.open {
-    transform: rotate(90deg);
-  }
-  .row {
-    display: flex;
-    gap: 14px;
-    overflow-x: auto;
-    padding-bottom: 8px;
-  }
-  .msg {
-    margin: 0;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    color: var(--color-text-2);
   }
 </style>

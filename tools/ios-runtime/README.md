@@ -44,7 +44,10 @@ readable non-ASCII output).
 The Mihon extension host (yorin-server `extension-host`, `app.yorin.extensionhost.ios.IosHost`) runs on this
 runtime in-process. `apps/ios/App/LocalExtensions/JVM/YorinJVM.m` starts the VM, registers
 `NativeHostHttp.execute0`, which sends each request with URLSession (no Java TLS or sockets), and runs each call on a
-thread with a 16 MB stack. Only Yorin Dev links it: put the runtime in `~/Library/Caches/yorin-ios-runtime/<device|simulator>/`
+thread with a 16 MB stack. It also registers `NativeWebViewHost`'s natives (when the runtime's jars have the class):
+an extension's `android.webkit.WebView` is a WKWebView on the main thread, in the key window behind everything and
+nearly transparent (an unattached one throttles its timers), with its own in-memory cookie store that the host's cookie
+jar fills before each load and reads back after each page; its events reach Java from one attached thread. Only Yorin Dev links it: put the runtime in `~/Library/Caches/yorin-ios-runtime/<device|simulator>/`
 (`static`, `include`, `home` from `build.sh`; `jars` from `./gradlew :extension-host:iosClasspath`), and
 `tools/ios-dev-device.sh` adds the settings `dev-build-settings.sh` prints. Every other build compiles the bridge
 empty. Simulator check, `IosSelfTest` against the demo site (`./gradlew :extension-host:demoSite`, then

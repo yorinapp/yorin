@@ -2,6 +2,7 @@
   import { goto } from '$app/navigation';
   import BrowseSources from '$lib/sources/BrowseSources.svelte';
   import { forBrowse } from '$lib/sources/prefs.svelte';
+  import { sourceLanguages } from '$lib/sources/languages.svelte';
   import { errorText } from '$lib/api';
   import Page from '$lib/components/Page.svelte';
   import Shelf from '$lib/components/Shelf.svelte';
@@ -71,7 +72,16 @@
       // Hidden sources left out, pinned ones first (Sources › Pin, Hide from Browse).
       const installed = await novelsApi
         .sources()
-        .then((s) => forBrowse(s.installed, (x) => x.sourceId))
+        .then((s) =>
+          forBrowse(
+            sourceLanguages
+              .group(
+                s.installed.map((x) => ({ id: x.sourceId, name: x.name, lang: x.lang, repo: x.site, x })),
+              )
+              .map((g) => sourceLanguages.open(g).x),
+            (x) => x.sourceId,
+          ),
+        )
         .catch(() => []);
       if (!alive) return;
       rows = installed.map((source) => ({ source, cards: [], state: 'loading' as const }));

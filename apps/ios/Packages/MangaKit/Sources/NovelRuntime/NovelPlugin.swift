@@ -7,8 +7,10 @@ public final class NovelPlugin: Sendable {
     public static let callTimeout: Duration = .seconds(60)
 
     public let description: NovelPluginDescription
-    private let context: NovelJSContext
+    private let context: NovelJSContext?
+    private let hosted: HostedNovelBackend?
     private let timeout: Duration
+    public let sourceID: Int64
 
     /// Loads `source` (a compiled plugin bundle) into a new context and reads `describe()`.
     public init(
@@ -18,7 +20,9 @@ public final class NovelPlugin: Sendable {
         storage: any NovelPluginStorage = UserDefaultsNovelPluginStorage(),
         timeout: Duration = NovelPlugin.callTimeout
     ) throws {
-        context = try NovelJSContext(source: source, pluginID: pluginID, transport: transport, storage: storage)
+        let context = try NovelJSContext(source: source, pluginID: pluginID, transport: transport, storage: storage)
+        self.context = context
+        hosted = nil
         self.timeout = timeout
         let json = try context.describe()
         if let error = NovelJSContext.error(in: json) {
@@ -29,14 +33,24 @@ public final class NovelPlugin: Sendable {
         } catch {
             throw NovelRuntimeError.load("describe() returned unexpected data")
         }
+        sourceID = NovelIDs.lnreaderSourceID(pluginID: description.id)
+    }
+
+    /// A novel source of the shared extension host (Shosetsu, IReader, Tsundoku): Novels calls the host instead of a
+    /// script. Filters, paged chapter lists and book files are not offered.
+    public init(hosted: HostedNovelBackend, timeout: Duration = NovelPlugin.callTimeout) throws {
+        context = nil
+        self.hosted = hosted
+        self.timeout = timeout
+        sourceID = hosted.sourceID
+        let json = try JSONSerialization.data(withJSONObject: [
+            "id": hosted.info.id, "name": hosted.info.name, "site": hosted.info.baseUrl ?? "",
+        ])
+        description = try JSONDecoder().decode(NovelPluginDescription.self, from: json)
     }
 
     deinit {
-        context.dispose()
-    }
-
-    public var sourceID: Int64 {
-        NovelIDs.lnreaderSourceID(pluginID: description.id)
+        context?.dispose()
     }
 
     // MARK: Typed calls
@@ -47,6 +61,9 @@ public final class NovelPlugin: Sendable {
         showLatest: Bool = false,
         filters: [String: NovelFilterValue] = [:]
     ) async throws -> [NovelItem] {
+        if let hosted {
+            return try await hosted.popular(page: page)
+        }
         var options: [String: NovelJSON] = [:]
         if showLatest {
             options["showLatestNovels"] = .bool(true)
@@ -58,35 +75,50 @@ public final class NovelPlugin: Sendable {
     }
 
     public func searchNovels(_ term: String, page: Int) async throws -> [NovelItem] {
-        try await call("searchNovels", [.string(term), .number(Double(page))])
+        if let hosted {
+            return try await hosted.search(term, page: page)
+        }
+        return try await call("searchNovels", [.string(term), .number(Double(page))])
     }
 
     public func parseNovel(path: String) async throws -> SourceNovel {
-        try await call("parseNovel", [.string(path)])
+        if let hosted {
+            return try await hosted.details(path: path)
+        }
+        return try await call("parseNovel", [.string(path)])
     }
 
     /// One page of chapters of a paged plugin (`pages` start at "1").
     public func parsePage(path: String, page: String) async throws -> SourcePage {
-        try await call("parsePage", [.string(path), .string(page)])
+        if hosted != nil {
+            return SourcePage(chapters: [])
+        }
+        return try await call("parsePage", [.string(path), .string(page)])
     }
 
     /// The chapter's HTML.
     public func parseChapter(path: String) async throws -> String {
-        try await call("parseChapter", [.string(path)])
+        if let hosted {
+            return try await hosted.chapterHTML(path: path)
+        }
+        return try await call("parseChapter", [.string(path)])
     }
 
     public func filterSuggestions(filterKey: String, query: String) async throws -> [NovelFilterOption] {
-        try await call("getFilterSuggestions", [.string(filterKey), .string(query)])
+        return try await call("getFilterSuggestions", [.string(filterKey), .string(query)])
     }
 
     /// The plugin's own `resolveUrl`, else `site/path`.
     public func resolveURL(path: String, isNovel: Bool = false) async throws -> String {
-        try await call("resolveUrl", [.string(path), .bool(isNovel)])
+        if hosted != nil {
+            return path
+        }
+        return try await call("resolveUrl", [.string(path), .bool(isNovel)])
     }
 
     /// The whole-novel files the plugin offers for `path` (a plugin without `getBookFiles` throws a `plugin` error).
     public func bookFiles(path: String) async throws -> [NovelBookFile] {
-        try await call("getBookFiles", [.string(path)])
+        return try await call("getBookFiles", [.string(path)])
     }
 
     /// Turns a listed candidate into the file's own address, right before a download, never cached (a plugin without
@@ -110,7 +142,9 @@ public final class NovelPlugin: Sendable {
         argumentsJSON: String,
         progress: (@Sendable (NovelResolveProgress) -> Void)? = nil
     ) async throws -> String {
-        let context = context
+        guard let context else {
+            throw NovelRuntimeError.plugin("This source of the extension host has no script to call")
+        }
         let timeout = timeout
         return try await withThrowingTaskGroup(of: String.self) { group in
             group.addTask { try await context.invoke(method, argumentsJSON: argumentsJSON, progress: progress) }

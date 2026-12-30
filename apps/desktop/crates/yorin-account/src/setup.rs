@@ -453,7 +453,7 @@ pub fn state_fields(kind: &str) -> &'static [&'static str] {
         "nuvio" => &["enabled"],
         "addon" => &["enabled", "position"],
         "source" => &["pinned", "hidden", "settings"],
-        "langs" => &["codes"],
+        "langs" => &["codes", "show_every"],
         _ => &[],
     }
 }

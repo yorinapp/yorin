@@ -654,6 +654,18 @@ class MainActivity : BaseActivity() {
                 else if (intent.data?.scheme == yorin.account.AccountConfig.SCHEME) {
                     AccountLinks.handle(this, intent.data!!, navigator)
                 }
+                // Deep link to add a novel plugin repository: the Add sheet opens on it
+                else if (intent.data?.scheme.equals("lnreader", ignoreCase = true)) {
+                    navigator.popUntilRoot()
+                    navigator.push(SourcesScreen(SourceKind.NOVELS, link = intent.data.toString()))
+                }
+                // Deep link to add an Aidoku source list
+                else if (intent.scheme == "aidoku" && intent.data?.host == "addSourceList") {
+                    intent.data?.getQueryParameter("url")?.let { listUrl ->
+                        navigator.popUntilRoot()
+                        navigator.push(SourcesScreen(SourceKind.MANGA, link = listUrl))
+                    }
+                }
                 // Deep link to add extension store
                 else if (intent.isAddExtensionStoreIntent()) {
                     intent.data?.getQueryParameter("url")?.let { repoUrl ->

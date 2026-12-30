@@ -46,11 +46,11 @@ extension AppDatabase {
         return url
     }
 
-    static func novelRepos(db: Database) throws -> [BackupNovelSourceRepo] {
+    /// The novel repos in backup order; IReader indexes among them (`kind = 'ireader'`) go in `mangaRepos`.
+    static func novelRepoRecords(db: Database) throws -> [NovelSourceRepoRecord] {
         try NovelSourceRepoRecord
             .order(NovelSourceRepoRecord.CodingKeys.position, NovelSourceRepoRecord.CodingKeys.url)
             .fetchAll(db)
-            .map { BackupNovelSourceRepo(url: $0.url, name: $0.name) }
     }
 
     private static func novelOrders(db: Database) throws -> (
@@ -239,6 +239,21 @@ extension AppDatabase {
                 db, sql: "SELECT COALESCE(MAX(position), -1) + 1 FROM novel_source_repo"
             ) ?? 0
             var record = NovelSourceRepoRecord(url: repo.url, name: repo.name, addedAt: now, position: position)
+            try record.insert(db, onConflict: .ignore)
+            if db.changesCount > 0 {
+                result.novelReposAdded += 1
+            }
+        }
+        // IReader indexes come in `mangaRepos` (kind `ireader`) and join the novel repos, where their JS sources run.
+        for repo in backup.extras?.mangaRepos ?? [] where repo.kind == BackupMangaSourceRepo.Kind.ireader {
+            let url = repo.url.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !url.isEmpty else { continue }
+            let position = try Int.fetchOne(
+                db, sql: "SELECT COALESCE(MAX(position), -1) + 1 FROM novel_source_repo"
+            ) ?? 0
+            var record = NovelSourceRepoRecord(
+                url: url, name: repo.name, kind: BackupMangaSourceRepo.Kind.ireader, addedAt: now, position: position
+            )
             try record.insert(db, onConflict: .ignore)
             if db.changesCount > 0 {
                 result.novelReposAdded += 1

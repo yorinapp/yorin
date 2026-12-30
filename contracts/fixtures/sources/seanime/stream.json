@@ -1,0 +1,13 @@
+{
+  "id": "example-stream",
+  "name": "Example Seanime Stream",
+  "version": "2.1.0",
+  "manifestURI": "https://example.test/seanime/stream.json",
+  "language": "javascript",
+  "type": "onlinestream-provider",
+  "author": "Yorin tests",
+  "website": "https://stream.seanime.example.test",
+  "lang": "en",
+  "payload": "",
+  "userConfig": { "version": 1, "fields": [{ "type": "switch", "name": "preferHls", "label": "Prefer HLS", "default": true }, { "type": "text", "name": "token", "label": "Token", "default": "" }] }
+}

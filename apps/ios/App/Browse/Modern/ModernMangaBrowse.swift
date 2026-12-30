@@ -157,21 +157,46 @@ struct ModernMangaBrowseView: View {
         store.layout(for: .manga)
     }
 
-    /// Installed sources the user hasn't hidden, in a language they read, by name.
+    /// Installed sources the user hasn't hidden, in their languages: one per source, by name.
+    private var groups: [SourceGroupRow] {
+        SourceGroupRow.make(
+            sources: app.sources.map(SourceItem.init),
+            origins: SourceGroupRow.origins(app: app),
+            hidden: preferences.hiddenSources,
+            languages: preferences.languageOrder,
+            showEvery: preferences.showEveryLanguage,
+            remembered: SourceLanguageMemory.shared.code
+        )
+    }
+
+    /// Each group as the source it opens, under the group's name.
     private var sources: [SourceItem] {
-        app.sources.map(SourceItem.init)
-            .filter {
-                !preferences.hiddenSources.contains(String($0.id))
-                    && $0.isVisible(languages: preferences.enabledLanguages)
-            }
-            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        groups.map { row in
+            let open = row.open
+            return SourceItem(
+                id: open.id, name: row.name, lang: open.lang, supportsLatest: open.supportsLatest,
+                iconURL: open.iconURL, isNSFW: open.isNSFW, runtime: open.runtime, server: open.server
+            )
+        }
+    }
+
+    private func group(_ id: Int64) -> SourceGroupRow? {
+        groups.first { $0.contains(id) }
+    }
+
+    /// The source each shelf is saved under, A to Z.
+    private var anchors: [Int64] {
+        groups.map { $0.shelfAnchor(in: layout) }
     }
 
     private var defaultShelves: Set<String> {
-        Set(BrowseLayoutLogic.defaultMangaShelves(
-            sources: sources.map(\.id),
-            pinned: preferences.pinnedSources,
-            lastUsed: preferences.lastUsedSource
+        let groups = groups
+        return Set(BrowseLayoutLogic.defaultMangaShelves(
+            sources: groups.map { $0.shelfAnchor(in: layout) },
+            pinned: Set(groups.filter { $0.isPinned(preferences.pinnedSources) }
+                .map { String($0.shelfAnchor(in: layout)) }),
+            lastUsed: groups.first { $0.contains(preferences.lastUsedSource) }?.shelfAnchor(in: layout)
+                ?? preferences.lastUsedSource
         ).map(BrowseSection.sourceShelf))
     }
 
@@ -179,7 +204,7 @@ struct ModernMangaBrowseView: View {
         let defaults = defaultShelves
         return BrowseLayoutLogic.visible(
             layout: layout,
-            available: BrowseSection.fixed(for: .manga) + sources.map { BrowseSection.sourceShelf($0.id) },
+            available: BrowseSection.fixed(for: .manga) + anchors.map(BrowseSection.sourceShelf),
             defaults: BrowseSection.defaultOrder(for: .manga)
         ) { id in
             BrowseSection.sourceID(of: id) == nil || defaults.contains(id)
@@ -188,6 +213,24 @@ struct ModernMangaBrowseView: View {
 
     private var shelfSources: [Int64] {
         sectionIDs.compactMap(BrowseSection.sourceID(of:))
+    }
+
+    /// The source a shelf shows: the picked language of the group saved under `anchor`.
+    private func shelfSource(_ anchor: Int64) -> SourceItem? {
+        guard let open = group(anchor)?.open.id else { return nil }
+        return sources.first { $0.id == open }
+    }
+
+    /// Whether the shelf saved under `anchor` shows Latest.
+    private func showsLatest(_ anchor: Int64?) -> Bool {
+        anchor.map { layout.latestShelves.contains(BrowseSection.sourceShelf($0)) } ?? false
+    }
+
+    /// The first shelf's source and listing, for loading it before it scrolls in.
+    private var shelfKeys: [String] {
+        shelfSources.compactMap { anchor in
+            shelfSource(anchor).map { MangaShelfStore.key($0.id, latest: showsLatest(anchor)) }
+        }
     }
 
     var body: some View {
@@ -220,18 +263,11 @@ struct ModernMangaBrowseView: View {
         }
         .themedBackground()
         .refreshable { await reload(force: true) }
-        .task(id: shelfSources.map { MangaShelfStore.key(
-            $0,
-            latest: layout.latestShelves.contains(BrowseSection.sourceShelf($0))
-        ) }) {
+        .task(id: shelfKeys) {
             // Shelves load as they scroll in (each shelf's task); the hero needs the first one now.
             await shelves.loadContinue(app: app)
-            if let first = shelfSources.first {
-                await shelves.load(
-                    first,
-                    latest: layout.latestShelves.contains(BrowseSection.sourceShelf(first)),
-                    app: app
-                )
+            if let anchor = shelfSources.first, let first = shelfSource(anchor) {
+                await shelves.load(first.id, latest: showsLatest(anchor), app: app)
             }
         }
         .toolbar {
@@ -284,12 +320,12 @@ struct ModernMangaBrowseView: View {
 
     /// The first shelf's titles.
     private var heroSource: SourceItem? {
-        shelfSources.first.flatMap { id in sources.first { $0.id == id } }
+        shelfSources.first.flatMap(shelfSource)
     }
 
     private var heroState: Loadable<[ShelfItem]> {
         guard let heroSource else { return .ready([]) }
-        let latest = layout.latestShelves.contains(BrowseSection.sourceShelf(heroSource.id))
+        let latest = showsLatest(shelfSources.first)
         return shelves.state(heroSource.id, latest: latest)
     }
 
@@ -412,14 +448,14 @@ struct ModernMangaBrowseView: View {
                 itemMenu: sourceMenu
             )
         default:
-            if let sourceID = BrowseSection.sourceID(of: id), let source = sources.first(where: { $0.id == sourceID }) {
-                sourceShelf(source)
+            if let anchor = BrowseSection.sourceID(of: id), let source = shelfSource(anchor) {
+                sourceShelf(source, anchor: anchor)
             }
         }
     }
 
-    private func sourceShelf(_ source: SourceItem) -> some View {
-        let id = BrowseSection.sourceShelf(source.id)
+    private func sourceShelf(_ source: SourceItem, anchor: Int64) -> some View {
+        let id = BrowseSection.sourceShelf(anchor)
         let latest = layout.latestShelves.contains(id)
         let title = latest ? "Latest on \(source.name)" : "Popular on \(source.name)"
         return ModernShelf(
@@ -435,6 +471,7 @@ struct ModernMangaBrowseView: View {
                     caption: [latest ? "Latest updates" : "Popular", SourceSections.languageName(source.lang)]
                         .joined(separator: " · "),
                     seeAll: { navigate(.source(id: source.id, listing: latest ? .latest : .popular)) },
+                    group: group(anchor),
                     icon: { SourceIcon(name: source.name, url: source.iconURL, size: 30) },
                     menu: {
                         if source.supportsLatest {
@@ -473,9 +510,13 @@ struct ModernMangaBrowseView: View {
 
     /// Last used, then pinned sources; the first few when there are neither.
     private var quickSources: [SourceTileItem] {
-        let pinned = sources.filter { preferences.pinnedSources.contains(String($0.id)) }
+        let groups = groups
+        let pinned = sources.filter { source in
+            groups.first { $0.contains(source.id) }?.isPinned(preferences.pinnedSources) == true
+        }
+        let lastUsed = groups.first { $0.contains(preferences.lastUsedSource) }?.open.id
         var list: [SourceItem] = []
-        if let last = sources.first(where: { $0.id == preferences.lastUsedSource }), !pinned.contains(last) {
+        if let last = sources.first(where: { $0.id == lastUsed }), !pinned.contains(last) {
             list.append(last)
         }
         list += pinned
@@ -484,7 +525,7 @@ struct ModernMangaBrowseView: View {
         }
         return list.map { source in
             var tile = tile(source)
-            if source.id == preferences.lastUsedSource {
+            if source.id == lastUsed {
                 tile.badge = "Last used"
             }
             return tile
@@ -492,15 +533,17 @@ struct ModernMangaBrowseView: View {
     }
 
     private func tile(_ source: SourceItem) -> SourceTileItem {
-        SourceTileItem(
+        let row = group(source.id)
+        let language = row?.languageLine ?? SourceSections.languageName(source.lang)
+        return SourceTileItem(
             id: String(source.id),
             name: source.name,
             iconURL: source.iconURL,
-            subtitle: [SourceSections.languageName(source.lang), source.runtime].compactMap(\.self)
-                .joined(separator: " · "),
+            subtitle: [language, source.runtime].compactMap(\.self).joined(separator: " · "),
             lang: source.lang,
-            pinned: preferences.pinnedSources.contains(String(source.id)),
-            isNSFW: source.isNSFW
+            pinned: row?.isPinned(preferences.pinnedSources) ?? false,
+            isNSFW: source.isNSFW,
+            group: row
         )
     }
 
@@ -513,9 +556,13 @@ struct ModernMangaBrowseView: View {
             }
             if id != app.localSource.id {
                 Button(tile.pinned ? "Unpin" : "Pin", systemImage: tile.pinned ? "pin.slash" : "pin") {
-                    preferences.togglePinned(id)
+                    // Pinning pins the source in every language.
+                    for key in group(id)?.keys ?? [String(id)]
+                        where preferences.pinnedSources.contains(key) == tile.pinned {
+                        preferences.togglePinned(key: key)
+                    }
                 }
-                let shelf = BrowseSection.sourceShelf(id)
+                let shelf = BrowseSection.sourceShelf(group(id)?.shelfAnchor(in: layout) ?? id)
                 let shown = sectionIDs.contains(shelf)
                 Button(
                     shown ? "Remove shelf" : "Add shelf",

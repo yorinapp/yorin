@@ -6,6 +6,7 @@ let package = Package(
     platforms: [.iOS(.v17), .macOS(.v14), .tvOS(.v17)],
     products: [
         .library(name: "MangaCore", targets: ["MangaCore"]),
+        .library(name: "SourceShims", targets: ["SourceShims"]),
         .library(name: "SourceRuntime", targets: ["SourceRuntime"]),
         .library(name: "ExtensionRuntime", targets: ["ExtensionRuntime"]),
         .library(name: "MangaData", targets: ["MangaData"]),
@@ -33,6 +34,17 @@ let package = Package(
         // Models, the `Source` protocol and source-ID generation.
         .target(name: "MangaCore"),
 
+        // The JS shims of contracts/source-shims for Paperback, Mana, Suwatte, Seanime and IReader (pin-checked copies;
+        // apps/ios/scripts/sync-source-shims.sh refreshes them).
+        .target(
+            name: "SourceShims",
+            resources: [
+                .copy("Resources/shim-base.js"), .copy("Resources/manga-base.js"), .copy("Resources/paperback-shim.js"),
+                .copy("Resources/mana-shim.js"), .copy("Resources/suwatte-shim.js"), .copy("Resources/seanime-shim.js"),
+                .copy("Resources/ireader-shim.js"), .copy("Resources/shims.sha256"),
+            ]
+        ),
+
         // HTTP, HTML, JavaScript, WebView and image-transform services that sources run on, and the ZIP reader.
         .target(
             name: "SourceRuntime",
@@ -43,7 +55,7 @@ let package = Package(
         // and the extension repository client. See the extension repo's README for the contract.
         .target(
             name: "ExtensionRuntime",
-            dependencies: ["MangaCore", "SourceRuntime", "SwiftSoup"]
+            dependencies: ["MangaCore", "SourceRuntime", "SwiftSoup", "SourceShims", "NovelRuntime"]
         ),
 
         // Aidoku sources (`.aix` packages): a WebAssembly host implementing the aidoku-rs ABI, the
@@ -90,7 +102,7 @@ let package = Package(
         // See docs/media-runtime.md. Also the host for Nuvio-format stream plugins (`Nuvio/`).
         .target(
             name: "MediaRuntime",
-            dependencies: ["MediaCore", "SourceRuntime", "MangaData", "SwiftSoup"],
+            dependencies: ["MediaCore", "SourceRuntime", "MangaData", "SwiftSoup", "SourceShims", "NovelRuntime"],
             resources: [
                 .copy("Resources/media-prelude.js"), .copy("Resources/media-prelude.sha256"),
                 // Nuvio-format plugins (docs/NUVIO_PLUGINS.md): the desktop's prelude and crypto-js 4.2.0, unmodified.
@@ -98,6 +110,9 @@ let package = Package(
                 .copy("Resources/crypto-js.LICENSE"),
                 // SkyStream-format plugins (docs/CLOUDSTREAM_SKYSTREAM.md): the desktop's adapter, byte for byte.
                 .copy("Resources/skystream.js"),
+                // Sora and Hayase shims (contracts/source-shims): the same bytes on every platform, pinned by
+                // shims.sha256.
+                .copy("Resources/sora-shim.js"), .copy("Resources/hayase-shim.js"), .copy("Resources/shims.sha256"),
             ]
         ),
 
@@ -110,7 +125,7 @@ let package = Package(
         // Resources are copies of shared/novel-runtime/dist (scripts/sync-novel-runtime.sh; a test pins them).
         .target(
             name: "NovelRuntime",
-            dependencies: ["NovelCore", "SourceRuntime", "MangaData"],
+            dependencies: ["MangaCore", "NovelCore", "SourceRuntime", "MangaData", "SourceShims"],
             resources: [.copy("Resources/prelude.js"), .copy("Resources/vendor.js"), .copy("Resources/runtime.js")]
         ),
 
@@ -127,14 +142,14 @@ let package = Package(
         .testTarget(name: "SourceRuntimeTests", dependencies: ["SourceRuntime", "TestSupport"]),
         .testTarget(
             name: "ExtensionRuntimeTests",
-            dependencies: ["ExtensionRuntime", "TestSupport"],
+            dependencies: ["ExtensionRuntime", "SourceRuntime", "SourceShims", "TestSupport"],
             resources: [.copy("Fixtures")]
         ),
         .testTarget(name: "MangaDataTests", dependencies: ["MangaData"]),
         .testTarget(name: "MediaCoreTests", dependencies: ["MediaCore"]),
         .testTarget(
             name: "MediaRuntimeTests",
-            dependencies: ["MediaRuntime", "MediaCore", "MangaData", "SourceRuntime", "TestSupport"],
+            dependencies: ["MediaRuntime", "MediaCore", "MangaData", "SourceRuntime", "SourceShims", "TestSupport"],
             resources: [.copy("Fixtures")]
         ),
         .testTarget(
@@ -144,7 +159,15 @@ let package = Package(
         ),
         .testTarget(
             name: "NovelRuntimeTests",
-            dependencies: ["NovelRuntime", "NovelCore", "MangaData", "SourceRuntime", "TestSupport"]
+            dependencies: ["NovelRuntime", "NovelCore", "MangaData", "SourceRuntime", "SourceShims", "TestSupport"]
+        ),
+        // Opt-in: installs and reads real sources from a list given in `YORIN_LIVE_SOURCES`; skipped without it.
+        .testTarget(
+            name: "LiveSourceTests",
+            dependencies: [
+                "MangaCore", "SourceRuntime", "ExtensionRuntime", "AixRuntime", "MediaRuntime", "NovelRuntime",
+                "MangaData",
+            ]
         ),
         .testTarget(name: "MangaSyncTests", dependencies: ["MangaSync", "MangaData"]),
         .testTarget(name: "TranslationCoreTests", dependencies: ["TranslationCore"]),

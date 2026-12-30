@@ -1,0 +1,1 @@
+[{"file":"https://subs.example.test/files/example-03.en.ass","lang":"en","release":"Example Subs","ext":"ass"},{"file":"https://subs.example.test/files/example-03.es.srt","lang":"es","release":"Ejemplo"},{"file":"ftp://subs.example.test/ignored.srt","lang":"de","release":"Not http"}]

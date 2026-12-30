@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds libyorin_torrent_jni.so for the given ABIs into <out>/<abi>/ (the layout of a jniLibs folder).
+# Builds libyorin_torrent_jni.so (or the library of the crate in $YORIN_JNI_CRATE named $YORIN_JNI_LIB, which aidoku-core/build-android.sh sets)
+# for the given ABIs into <out>/<abi>/ (the layout of a jniLibs folder).
 #   torrent-core/build-android.sh <out dir> arm64-v8a armeabi-v7a [x86_64 x86]
 # Needs the Rust targets (rustup target add aarch64-linux-android armv7-linux-androideabi …) and an NDK:
 # $ANDROID_NDK_HOME, else the newest under $ANDROID_HOME/ndk. CARGO_BUILD_JOBS defaults to 4 (a 16 GB Mac).
@@ -10,7 +11,8 @@ case ${OSTYPE:-} in msys* | cygwin*) win=1 PATH=/usr/bin:$PATH ;; esac
 # On Windows, Gradle passes Windows paths and cargo and the NDK need them; this shell works with /c/... paths.
 upath() { if [[ -n $win ]]; then cygpath -u "$1"; else printf '%s\n' "$1"; fi; }
 wpath() { if [[ -n $win ]]; then cygpath -w "$1"; else printf '%s\n' "$1"; fi; }
-here=$(cd "$(dirname "$0")" && pwd)
+here=${YORIN_JNI_CRATE:-$(cd "$(dirname "$0")" && pwd)}
+lib=${YORIN_JNI_LIB:-libyorin_torrent_jni.so}
 out=$(upath "$1")
 shift
 min_sdk=26
@@ -53,9 +55,14 @@ for abi in "$@"; do
   export "CC_${target//-/_}=$(wpath "$bin/${clang}${min_sdk}-clang$cmd")"
   export "CXX_${target//-/_}=$(wpath "$bin/${clang}${min_sdk}-clang++$cmd")"
   export "AR_${target//-/_}=$(wpath "$bin/llvm-ar$exe")"
+  # Crates that generate bindings with bindgen (rquickjs-sys) use the NDK's libclang and sysroot
+  libclang=$ndk/toolchains/llvm/prebuilt/$host/lib
+  [[ -z $win ]] || libclang=$ndk/toolchains/llvm/prebuilt/$host/bin
+  export LIBCLANG_PATH=$(wpath "$libclang")
+  export "BINDGEN_EXTRA_CLANG_ARGS_${target//-/_}=--sysroot=$(wpath "$ndk/toolchains/llvm/prebuilt/$host/sysroot")"
   ANDROID_NDK_HOME=$(wpath "$ndk") ANDROID_NDK_ROOT=$(wpath "$ndk")
   export ANDROID_NDK_HOME ANDROID_NDK_ROOT
   cargo build --manifest-path "$(wpath "$here/Cargo.toml")" --release --locked --target "$target" --lib
   mkdir -p "$out/$abi"
-  cp "$here/target/$target/release/libyorin_torrent_jni.so" "$out/$abi/"
+  cp "$here/target/$target/release/$lib" "$out/$abi/"
 done

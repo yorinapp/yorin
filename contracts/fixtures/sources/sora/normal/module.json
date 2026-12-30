@@ -1,0 +1,16 @@
+{
+  "sourceName": "Example Sora",
+  "iconUrl": "https://sora.example.test/icon.png",
+  "author": { "name": "Yorin tests", "icon": "https://sora.example.test/author.png" },
+  "version": "1.2.0",
+  "language": "English (SUB)",
+  "streamType": "HLS",
+  "quality": "1080p",
+  "baseUrl": "https://sora.example.test/",
+  "searchBaseUrl": "https://sora.example.test/search?q=%s",
+  "scriptUrl": "https://sora.example.test/module.js",
+  "asyncJS": false,
+  "softsub": false,
+  "type": "anime",
+  "downloadSupport": true
+}

@@ -6,11 +6,16 @@ import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
+import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.network.NetworkHelper
-import eu.kanade.tachiyomi.network.interceptor.CloudflareInterceptor
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
+import mihon.feature.hosts.HostedNovelSources
+import mihon.feature.hosts.IReaderManager
+import mihon.feature.hosts.ShosetsuManager
+import mihon.feature.novels.tsundoku.TsundokuNovelSources
 import shiori.domain.novel.model.NovelIds
 import shiori.domain.novel.repository.NovelSourceRepoRepository
 import tachiyomi.core.common.preference.Preference
@@ -43,13 +48,17 @@ object NovelRuntimeBindings {
         network: NetworkHelper,
         repos: NovelSourceRepoRepository,
         browser: NovelBrowser,
+        tsundoku: TsundokuNovelSources,
+        hosted: HostedNovelSources,
+        // Created here so the installed Shosetsu and IReader sources are loaded and listed from the start
+        @Suppress("UNUSED_PARAMETER") shosetsu: ShosetsuManager,
+        ireader: IReaderManager,
+        jsExtensions: mihon.feature.jssources.JsExtensionManager,
         @AppCoroutineScope scope: CoroutineScope,
     ): NovelSourceManager {
-        // The app's client (cookie jar shared with the WebView, cache, DoH) without the Cloudflare solver: a challenge
-        // must reach the plugin's caller and the user, never be solved automatically.
-        val client = network.client.newBuilder()
-            .apply { interceptors().removeAll { it is CloudflareInterceptor } }
-            .build()
+        // The app's client: cookie jar shared with the WebView, cache, DoH, the shared rate-limit pause, and no
+        // automatic site check: a check goes back to the plugin's caller and the user.
+        val client = network.pluginClient
         val environment = NovelHostEnvironment(
             client = client,
             scope = scope,
@@ -65,6 +74,7 @@ object NovelRuntimeBindings {
             },
         )
         val scripts = lazy { NovelScripts.fromAssets(context) }
+        val ireaderShim = lazy { mihon.feature.media.runtime.MediaShims.fromAssets(context, "ireader/ireader-shim.js") }
         return NovelSourceManager(
             repos = repos,
             store = NovelPluginStore(File(context.filesDir, "novel-plugins")),
@@ -76,6 +86,24 @@ object NovelRuntimeBindings {
                 )
             },
             environment = environment,
+            tsundoku = tsundoku,
+            hosted = hosted,
+            ireaderShim = { ireaderShim.value },
+            // An IReader index restored with the LNReader repos (an older backup's field 6) moves to the IReader lists.
+            onIReaderIndex = { url ->
+                jsExtensions.addShimRepository(mihon.feature.jssources.ShimFormat.IREADER, url)
+                ireader.restoreRepositories(listOf(url).filter { it !in ireader.repositories.value })
+            },
         )
+    }
+
+    /** The novel sources of the loaded Mihon extensions, kept current from the extension manager. */
+    @Provides
+    @SingleIn(AppScope::class)
+    fun providesTsundokuNovelSources(
+        extensions: ExtensionManager,
+        @AppCoroutineScope scope: CoroutineScope,
+    ): TsundokuNovelSources = TsundokuNovelSources().also { sources ->
+        scope.launch { extensions.loadedExtensionsFlow.collect { sources.update(it) } }
     }
 }

@@ -49,6 +49,13 @@
         android:protectionLevel="signature" />
     <uses-permission android:name="app.yorin.cloudstream.permission.BRIDGE" />
 
+    <!-- The Discord Social SDK's own manifest asks for a microphone, Bluetooth and voice; presence needs none of them. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" tools:node="remove" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" tools:node="remove" />
+    <uses-permission android:name="android.permission.BLUETOOTH" tools:node="remove" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" tools:node="remove" />
+
     <!-- Voice search on TV: to see whether a speech recogniser is installed (package visibility, Android 11+). -->
     <queries>
         <package android:name="app.yorin.cloudstream" />
@@ -113,6 +120,27 @@
 
                 <data android:scheme="mihon" />
                 <data android:host="extension-store" />
+            </intent-filter>
+
+            <!-- Deeplink to add a novel plugin repository -->
+            <intent-filter android:label="@string/action_addExtensionStore">
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="lnreader" />
+            </intent-filter>
+
+            <!-- Deeplink to add an Aidoku source list -->
+            <intent-filter android:label="@string/action_addAidokuList">
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="aidoku" />
+                <data android:host="addSourceList" />
             </intent-filter>
 
             <!-- Open backup files -->
@@ -249,6 +277,26 @@
                 <data android:host="login" />
             </intent-filter>
         </activity>
+
+        <!-- Discord presence: the sign-in redirect (docs/discord-presence.md), passed to the SDK's activity -->
+        <activity
+            android:name="mihon.feature.discord.DiscordRedirectActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="discord-1577687117272711278" />
+            </intent-filter>
+        </activity>
+        <service
+            android:name="com.discord.socialsdk.ForegroundService"
+            tools:node="remove" />
 
         <activity
             android:name=".ui.setting.track.TrackLoginActivity"

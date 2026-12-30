@@ -19,10 +19,12 @@ final class LocalExtensionJVM: LocalExtensionHost, @unchecked Sendable {
     ) -> UnsafeMutablePointer<CChar>?
     private typealias CallFunction = @convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?)
         -> UnsafeMutablePointer<CChar>?
+    private typealias FailureFunction = @convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?
     private typealias TimeFunction = @convention(c) () -> Double
 
     private let startFunction: StartFunction?
     private let callFunction: CallFunction?
+    private let failureFunction: FailureFunction?
     private let createTime: TimeFunction?
     private let hostTime: TimeFunction?
     private let lock = NSLock()
@@ -50,6 +52,7 @@ final class LocalExtensionJVM: LocalExtensionHost, @unchecked Sendable {
         }
         startFunction = symbol("yorin_jvm_start", as: StartFunction.self)
         callFunction = symbol("yorin_jvm_call", as: CallFunction.self)
+        failureFunction = symbol("yorin_jvm_last_failure", as: FailureFunction.self)
         createTime = symbol("yorin_jvm_create_ms", as: TimeFunction.self)
         hostTime = symbol("yorin_jvm_host_ms", as: TimeFunction.self)
     }
@@ -161,6 +164,12 @@ final class LocalExtensionJVM: LocalExtensionHost, @unchecked Sendable {
             Self.logger
                 .info("Extension runtime started: VM \(self.createTime?() ?? -1) ms, host \(self.hostTime?() ?? -1) ms")
         }
+    }
+
+    func lastFailure(host: String) -> LocalHostFailure? {
+        guard let failureFunction, let answer = failureFunction(host) else { return nil }
+        defer { free(answer) }
+        return LocalHostFailure.decode(Data(bytes: answer, count: strlen(answer)))
     }
 
     func call(_ method: String, json: Data) async throws -> Data {

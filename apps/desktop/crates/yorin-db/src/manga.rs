@@ -1029,8 +1029,45 @@ pub fn add_repo(conn: &Connection, url: &str, name: &str, kind: Option<&str>) ->
     })
 }
 
+/// The kind stored for a repo (`yorin-js`, `aidoku`, or a shim format), when it has one.
+pub fn repo_kind(conn: &Connection, url: &str) -> Option<String> {
+    conn.query_row("SELECT kind FROM desktop_repo WHERE url = ?", [url], |r| {
+        r.get::<_, Option<String>>(0)
+    })
+    .ok()
+    .flatten()
+}
+
 pub fn remove_repo(conn: &Connection, url: &str) -> Result<()> {
     conn.execute("DELETE FROM desktop_repo WHERE url = ?", [url])?;
+    Ok(())
+}
+
+/// The repos kept in `desktop_kept_repo` (backup rows of kinds that run only on the Yorin server's JVM host: Kotatsu
+/// parsers files and Shosetsu repositories) with one of `kinds`: `(url, name, kind)`.
+pub fn kept_repos(conn: &Connection, kinds: &[&str]) -> Result<Vec<(String, String, String)>> {
+    let mut stmt = conn.prepare("SELECT url, name, kind FROM desktop_kept_repo ORDER BY added_at, url")?;
+    let rows = stmt.query_map([], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))
+    })?;
+    Ok(rows
+        .collect::<rusqlite::Result<Vec<_>>>()?
+        .into_iter()
+        .filter(|(_, _, k)| kinds.contains(&k.as_str()))
+        .collect())
+}
+
+/// Keeps a Kotatsu or Shosetsu repo for backups (`ShioriExtras.mangaRepos`); an existing row stays.
+pub fn keep_repo(conn: &Connection, url: &str, name: &str, kind: &str) -> Result<()> {
+    conn.execute(
+        "INSERT OR IGNORE INTO desktop_kept_repo (url, name, kind, added_at) VALUES (?, ?, ?, ?)",
+        params![url, name, kind, now_ms()],
+    )?;
+    Ok(())
+}
+
+pub fn drop_kept_repo(conn: &Connection, url: &str) -> Result<()> {
+    conn.execute("DELETE FROM desktop_kept_repo WHERE url = ?", [url])?;
     Ok(())
 }
 

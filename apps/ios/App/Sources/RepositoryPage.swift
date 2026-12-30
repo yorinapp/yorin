@@ -60,7 +60,7 @@ struct RepositoryPage: View {
         let kinds = SourcesLogic.kinds(candidates)
         // A kind the repository does not have falls back to All.
         let active = filter.flatMap { wanted in kinds.contains { $0.tab == wanted } ? wanted : nil }
-        let yours = preferences.enabledLanguages
+        let yours = preferences.filterLanguages
         let base = SourcesLogic.lists(candidates, tab: active, languages: narrow.languagesForLists(yours))
         let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         // Everything the chips and the search leave out is cut once here, not per row.
@@ -134,7 +134,7 @@ struct RepositoryPage: View {
         #endif
             .task { await model.reloadInstalled(app: app, preferences: preferences) }
             .onChange(of: queue.finished) { Task { await model.reloadInstalled(app: app, preferences: preferences) } }
-            .sheet(isPresented: $choosingLanguages) { SourcesLanguagesSheet(available: model.available) }
+            .sheet(isPresented: $choosingLanguages) { NavigationStack { SourceLanguagesView(inSheet: true) } }
             .sheet(item: $detail) { item in
                 SourceSheet(
                     item: item,
@@ -207,7 +207,7 @@ struct RepositoryPage: View {
     private func actions(lists: SourcesLogic.Lists, byID: [String: AvailableItem]) -> some View {
         HStack(spacing: 10) {
             let missing = lists.notInstalled.compactMap { byID[$0] }
-            Button(SourcesLogic.installAllTitle(count: missing.count, languages: preferences.enabledLanguages)) {
+            Button(SourcesLogic.installAllTitle(count: missing.count, languages: preferences.filterLanguages)) {
                 installAll(missing)
             }
             .buttonStyle(SourcesPrimaryButtonStyle())
@@ -479,50 +479,5 @@ extension RepositoryPage {
                 .foregroundStyle(.secondary)
         }
         .padding(.top, 24)
-    }
-}
-
-/// Which languages count as yours: Get more, each repository and Browse show these.
-struct SourcesLanguagesSheet: View {
-    let available: [AvailableItem]
-
-    @Environment(AppPreferences.self) private var preferences
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.palette) private var palette
-
-    private var codes: [String] {
-        let offered = Set(available.map { $0.lang.lowercased() == "multi" ? "all" : $0.lang })
-        return SourceSections
-            .sortedLanguages(Set(ExtensionSettingsView.commonLanguages).union(preferences.enabledLanguages)
-                .union(offered))
-    }
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    ForEach(codes, id: \.self) { code in
-                        Toggle(SourceSections.languageName(code), isOn: Binding {
-                            preferences.enabledLanguages.contains(code)
-                        } set: { on in
-                            if on {
-                                preferences.enabledLanguages.insert(code)
-                            } else {
-                                preferences.enabledLanguages.remove(code)
-                            }
-                        })
-                        .tint(palette.primary)
-                    }
-                } footer: {
-                    Text("Get more, each repository and Browse list sources in your languages.")
-                }
-                .themedRows()
-            }
-            .themedBackground()
-            .navigationTitle("Languages")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        }
-        .presentationDetents([.medium, .large])
     }
 }

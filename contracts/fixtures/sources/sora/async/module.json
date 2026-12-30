@@ -1,0 +1,16 @@
+{
+  "sourceName": "Example Sora Async",
+  "iconUrl": "https://api.sora.example.test/icon.png",
+  "author": { "name": "Yorin tests" },
+  "version": "2.0.0",
+  "language": "Japanese (DUB)",
+  "streamType": "HLS",
+  "quality": "720p",
+  "baseUrl": "https://api.sora.example.test/",
+  "searchBaseUrl": "https://api.sora.example.test/search?q=%s",
+  "scriptUrl": "https://api.sora.example.test/module.js",
+  "asyncJS": true,
+  "softsub": true,
+  "multiStream": true,
+  "type": "shows/movies"
+}

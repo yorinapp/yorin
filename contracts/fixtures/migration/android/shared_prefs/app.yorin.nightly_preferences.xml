@@ -1,0 +1,50 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="__APP_STATE_reader_bar_buttons">readingMode,translate</string>
+    <int name="__APP_STATE_last_version_code" value="26122401" />
+    <set name="library_update_categories">
+        <string>11</string>
+    </set>
+    <string name="auto_scroll_series_speeds">1007=4</string>
+    <boolean name="__APP_STATE_incognito_mode" value="false" />
+    <string name="__PRIVATE_pref_mangasync_password_2">test-tracker-token</string>
+    <string name="reader_tapping_inverted">HORIZONTAL</string>
+    <string name="__APP_STATE_reader_minimal_buttons">rotationLock</string>
+    <boolean name="__APP_STATE_onboarding_complete" value="true" />
+    <long name="__APP_STATE_source_health_last_check" value="1798135165997" />
+    <string name="__APP_STATE_translation_mode">key</string>
+    <string name="__APP_STATE_translation_target">de</string>
+    <int name="ext_updates_count" value="0" />
+    <string name="__APP_STATE_pref_media_servers">[{&quot;sourceId&quot;:8123456789012345678,&quot;kind&quot;:&quot;jellyfin&quot;,&quot;serverId&quot;:&quot;srv-1&quot;,&quot;name&quot;:&quot;Home server&quot;,&quot;url&quot;:&quot;http://10.0.2.2:1&quot;,&quot;userId&quot;:&quot;u-1&quot;,&quot;userName&quot;:&quot;tester&quot;,&quot;addedAt&quot;:1700000000000}]</string>
+    <set name="pref_media_continue_hidden">
+        <string>2004:1720000000000</string>
+    </set>
+    <string name="__APP_STATE_source_health_records">{&quot;4507632015372617089&quot;:{&quot;outcomes&quot;:[{&quot;at&quot;:1798135166478,&quot;operation&quot;:&quot;Browse&quot;},{&quot;at&quot;:1798135170368,&quot;operation&quot;:&quot;Browse&quot;}],&quot;lastSuccess&quot;:1798135170368},&quot;1985546813390211679&quot;:{&quot;outcomes&quot;:[{&quot;at&quot;:1798135170872,&quot;operation&quot;:&quot;Browse&quot;}],&quot;lastSuccess&quot;:1798135170872},&quot;3177690218094779989&quot;:{&quot;outcomes&quot;:[{&quot;at&quot;:1798135170943,&quot;operation&quot;:&quot;Browse&quot;,&quot;error&quot;:{&quot;type&quot;:&quot;network&quot;},&quot;message&quot;:&quot;Unable to resolve host \&quot;addon.example\&quot;: No address associated with hostname&quot;}],&quot;failingSince&quot;:1798135170943}}</string>
+    <boolean name="__APP_STATE_stremio_seeded" value="true" />
+    <string name="pref_theme_mode_key">DARK</string>
+    <string name="__PRIVATE_pref_mangasync_username_2">4242</string>
+    <int name="pref_default_reading_mode_key" value="4" />
+    <int name="pref_player_watched_percent" value="90" />
+    <int name="pref_library_update_interval_key" value="12" />
+    <string name="habits_goal_mode">number</string>
+    <float name="__APP_STATE_translation_manga_min_confidence" value="0.35" />
+    <int name="__APP_STATE_last_used_category" value="0" />
+    <string name="__APP_STATE_pref_media_shares">[{&quot;sourceId&quot;:42,&quot;kind&quot;:&quot;webdav&quot;,&quot;name&quot;:&quot;Share&quot;,&quot;url&quot;:&quot;http://10.0.2.2:1/dav&quot;,&quot;userName&quot;:&quot;tester&quot;,&quot;addedAt&quot;:1700000000001}]</string>
+    <set name="pinned_catalogues">
+        <string>100</string>
+    </set>
+    <string name="anilist_score_type">POINT_100</string>
+    <long name="__APP_STATE_stremio_refreshed" value="1798135170955" />
+    <boolean name="__APP_STATE_novels_book_place_v1" value="true" />
+    <string name="__APP_STATE_pref_opds_servers">[{&quot;name&quot;:&quot;Book server&quot;,&quot;url&quot;:&quot;http://10.0.2.2:1/opds&quot;,&quot;user&quot;:&quot;tester&quot;,&quot;addedAt&quot;:1700000000006}]</string>
+    <string name="pref_novels_reader_settings_v2_3001">{&quot;fontSize&quot;:21}</string>
+    <string name="pref_media_label_1064614538">Server A</string>
+    <string name="__APP_STATE_installation_id">4c4e232b-40e1-495f-8329-87a924e478b7</string>
+    <int name="__APP_STATE_whats_new_seen_version" value="26122401" />
+    <set name="source_languages">
+        <string>ja</string>
+        <string>en</string>
+    </set>
+    <string name="pref_app_theme">TOKYONIGHT</string>
+    <string name="__APP_STATE_pref_suwayomi_servers">[{&quot;serverId&quot;:77,&quot;name&quot;:&quot;Manga server&quot;,&quot;url&quot;:&quot;http://10.0.2.2:1&quot;,&quot;userName&quot;:&quot;admin&quot;,&quot;addedAt&quot;:1700000000003,&quot;sources&quot;:[]}]</string>
+</map>

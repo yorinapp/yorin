@@ -1,5 +1,6 @@
 import { api } from '$lib/api';
 import type { ExtensionInfo } from '$lib/api/types';
+import type { ShimPreview } from '$lib/ipc/bindings';
 import { langName } from '$lib/manga/format';
 import { mediaApi } from '$lib/media';
 import type { MediaExtension } from '$lib/media/types';
@@ -30,6 +31,8 @@ export function mangaAvailable(
       id: `manga:${e.repoUrl}|${e.pkg}`,
       name: e.name,
       lang: e.lang,
+      langs: e.sources.map((s) => s.lang),
+      version: `v${e.versionName}`,
       installed: e.installed,
       runnable: true,
       updated: e.versionCode,
@@ -56,6 +59,7 @@ export function mediaAvailable(
       name: e.name,
       lang: e.lang,
       installed: e.installed,
+      version: e.versionName ? `v${e.versionName}` : '',
       runnable: e.supported,
       updated: Number.parseInt(e.versionName.replace(/\D+/g, ''), 10) || 0,
       kind: mediaKinds(e.types)[0] ?? 'anime',
@@ -79,6 +83,7 @@ export function novelAvailable(
       id: `novel:${p.pluginId}`,
       name: p.name,
       lang: p.lang,
+      version: p.version ? `v${p.version}` : '',
       installed: p.installed,
       runnable: true,
       updated: 0,
@@ -91,4 +96,37 @@ export function novelAvailable(
       install: async () => void (await novelsApi.installPlugin(p.repository, p.pluginId)),
     };
   });
+}
+
+const shimKind = (k: string) =>
+  ({ manga: 'Manga source', anime: 'Anime source', torrent: 'Torrent source', novel: 'Novel source' })[k] ??
+  'Not supported';
+
+/** What a Paperback, Mana, Suwatte, Seanime or IReader address offers; `install` gets `kind:sourceId`. */
+export function shimAvailable(p: ShimPreview, install: (id: string) => Promise<unknown>): AvailableItem[] {
+  return p.entries.map((e) => ({
+    id: `shim:${p.url}|${e.kind}:${e.sourceId}`,
+    name: e.name,
+    lang: e.lang,
+    installed: e.installed,
+    runnable: e.supported,
+    reason: e.supported ? null : (e.reason ?? 'Not supported'),
+    version: e.version ? `v${e.version}` : '',
+    kind: e.kind === 'novel' ? 'novels' : e.kind === 'manga' ? 'manga' : 'anime',
+    iconUrl: e.iconUrl ?? null,
+    nsfw: e.nsfw,
+    repoUrl: p.url,
+    repoName: p.name,
+    meta: shimKind(e.kind),
+    install: async () => void (await install(`${e.kind}:${e.sourceId}`)),
+  }));
+}
+
+/** A marketplace's streaming and torrent providers: the anime side of it (manga providers list with manga repos). */
+export function marketplaceAnime(
+  p: ShimPreview,
+  install: (url: string, id: string) => Promise<unknown>,
+): AvailableItem[] {
+  const entries = p.entries.filter((e) => e.kind === 'anime' || e.kind === 'torrent');
+  return shimAvailable({ ...p, entries }, (id) => install(p.url, id));
 }

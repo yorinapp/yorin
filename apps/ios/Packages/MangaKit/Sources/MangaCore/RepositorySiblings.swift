@@ -33,6 +33,11 @@ public enum RepositorySiblings {
         (.novelRepo, ["plugins.json", "plugins.min.json"]),
     ]
 
+    /// Mihon's protobuf store index (`index.pb`, `MihonStoreIndex`): many Mihon repositories publish only this file.
+    /// Probed on repository pages and raw folders after the other kinds; when it answers it names the repository
+    /// (its `index.json`, if any, is the same store in JSON).
+    public static let mihonStoreFile = "index.pb"
+
     /// The default branch is `HEAD` in a raw link; a branch named `repo` is where many index-only repos keep theirs.
     static let rawBranches = ["HEAD", "repo"]
 
@@ -54,18 +59,37 @@ public enum RepositorySiblings {
 
     /// Every kind's index files for a GitHub repository page: on its default branch (`HEAD`) and on a branch named
     /// `repo`, or on the branch and folder the link names. Empty when `url` is not such a page.
+    ///
+    /// A raw GitHub folder (`raw.githubusercontent.com/<owner>/<repo>/<branch>[/folder]`) gets the same files in that
+    /// folder. Mihon's `index.pb` comes last, as `.unsupported` (an APK repository).
     public static func candidates(forGitHubPage url: URL) -> [Candidate] {
-        guard let repo = githubRepo(url) else { return [] }
-        let bases: [String] = if let branch = repo.branch {
-            [rawBase(repo, branch: branch)]
+        let bases: [String]
+        if let repo = githubRepo(url) {
+            bases = if let branch = repo.branch {
+                [rawBase(repo, branch: branch)]
+            } else {
+                rawBranches.map { rawBase(repo, branch: $0) }
+            }
+        } else if let folder = rawFolder(url) {
+            bases = [folder]
         } else {
-            rawBranches.map { rawBase(repo, branch: $0) }
+            return []
         }
-        return indexFiles.map { entry in
+        let files = indexFiles + [(kind: SourceLinkKind.unsupported, names: [mihonStoreFile])]
+        return files.map { entry in
             Candidate(kind: entry.kind, urls: bases.flatMap { base in
                 entry.names.compactMap { URL(string: base + $0) }
             })
         }
+    }
+
+    /// `https://raw.githubusercontent.com/<owner>/<repo>/<branch>[/folder]/` for a raw folder link; nil for a file
+    /// (its last part has a dot) or another host.
+    static func rawFolder(_ url: URL) -> String? {
+        guard url.host?.lowercased() == "raw.githubusercontent.com" else { return nil }
+        let parts = url.path.split(separator: "/").map(String.init)
+        guard parts.count >= 3, parts.count == 3 || !(parts.last ?? "").contains(".") else { return nil }
+        return "https://raw.githubusercontent.com/" + parts.joined(separator: "/") + "/"
     }
 
     /// `github.com/<owner>/<repo>[/tree/<branch>[/folder]]` as its parts; nil for other addresses, a file link

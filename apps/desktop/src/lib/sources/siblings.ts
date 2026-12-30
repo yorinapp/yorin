@@ -95,14 +95,41 @@ export function rawUrlForBlob(url: string): string | null {
   return `https://raw.githubusercontent.com/${parts[0]}/${parts[1]}/${parts[3]}/${parts.slice(4).join('/')}`;
 }
 
-/** Every kind's index files for a GitHub repository page: default branch and `repo`, or the branch and folder named. */
+/**
+ * Mihon's protobuf store index (`index.pb`): many Mihon repositories publish only this file. Probed on repository
+ * pages and raw folders after the other kinds; when it answers it names the repository (its `index.json`, if any, is
+ * the same store in JSON).
+ */
+export const MIHON_STORE_FILE = 'index.pb';
+
+/**
+ * Every kind's index files for a GitHub repository page: default branch and `repo`, or the branch and folder named.
+ * A raw GitHub folder (`raw.githubusercontent.com/<owner>/<repo>/<branch>[/folder]`) gets the same files in that
+ * folder. Mihon's `index.pb` comes last, as `unsupported` (an APK repository).
+ */
 export function candidatesForGitHubPage(url: string): Candidate[] {
   const r = githubRepo(url);
-  if (!r) return [];
-  const base = (branch: string) =>
-    `https://raw.githubusercontent.com/${r.owner}/${r.repo}/${branch}/${r.path ? `${r.path}/` : ''}`;
-  const bases = r.branch ? [base(r.branch)] : RAW_BRANCHES.map(base);
-  return INDEX_FILES.map((f) => ({ kind: f.kind, urls: bases.flatMap((b) => f.names.map((n) => b + n)) }));
+  let bases: string[];
+  if (r) {
+    const base = (branch: string) =>
+      `https://raw.githubusercontent.com/${r.owner}/${r.repo}/${branch}/${r.path ? `${r.path}/` : ''}`;
+    bases = r.branch ? [base(r.branch)] : RAW_BRANCHES.map(base);
+  } else {
+    const folder = rawFolder(url);
+    if (!folder) return [];
+    bases = [folder];
+  }
+  const files = [...INDEX_FILES, { kind: 'unsupported' as LinkKind, names: [MIHON_STORE_FILE] }];
+  return files.map((f) => ({ kind: f.kind, urls: bases.flatMap((b) => f.names.map((n) => b + n)) }));
+}
+
+/** `https://raw.githubusercontent.com/<owner>/<repo>/<branch>[/folder]/` for a raw folder link; null for a file. */
+export function rawFolder(url: string): string | null {
+  const u = parse(url);
+  if (!u || u.hostname.toLowerCase() !== 'raw.githubusercontent.com') return null;
+  const parts = u.pathname.split('/').filter(Boolean);
+  if (parts.length < 3 || (parts.length > 3 && parts[parts.length - 1]!.includes('.'))) return null;
+  return `https://raw.githubusercontent.com/${parts.join('/')}/`;
 }
 
 /** How many sources an index lists (a list, or an object holding `sources`, `extensions` or `plugins`); 0 if none. */

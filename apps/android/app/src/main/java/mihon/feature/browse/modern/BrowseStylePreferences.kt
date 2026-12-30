@@ -41,8 +41,6 @@ class BrowseStylePreferences(preferenceStore: PreferenceStore) {
         preferenceStore.getBoolean(Preference.appStateKey("browse_sources_last_used"), true)
     val showPinned: Preference<Boolean> =
         preferenceStore.getBoolean(Preference.appStateKey("browse_sources_pinned"), true)
-    val groupByLanguage: Preference<Boolean> =
-        preferenceStore.getBoolean(Preference.appStateKey("browse_sources_group_by_language"), true)
 
     /** Also Settings › Browse › "Get more below your sources". */
     val showGetMore: Preference<Boolean> =

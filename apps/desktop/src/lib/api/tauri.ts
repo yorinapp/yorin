@@ -16,6 +16,7 @@ const cast = <T>(p: Promise<unknown>) => p as Promise<T>;
 export const tauriApi: MangaApi = {
   repos: () => cast(commands.reposList()),
   addRepo: (url) => cast(commands.repoAdd(url)),
+  previewRepo: (url) => cast(commands.repoPreview(url)),
   removeRepo: async (url) => void (await commands.repoRemove(url)),
   extensions: (refresh) => cast(commands.extensionsList(refresh)),
   installExtension: (pkg, repoUrl) => cast(commands.extensionInstall(pkg, repoUrl)),
@@ -91,6 +92,9 @@ export const tauriApi: MangaApi = {
   releaseDates: () => cast(commands.libraryReleaseDates()),
   storedSeries: (keys) => cast(commands.libraryStoredSeries(keys)),
   recommendations: (mangaId, title) => cast(commands.mangaRecommendations(mangaId, title)),
+  suggestionsSource: (mangaId, force = false) => cast(commands.suggestionsSource(mangaId, force)),
+  suggestionsRecommended: (kind, mangaId, title, altTitles, force = false) =>
+    cast(commands.suggestionsRecommended(kind, mangaId, title, altTitles, force)),
   libraryUpdateStatus: () => commands.libraryUpdateStatus(),
   onLibraryUpdate: (listener) => listen<LibraryUpdateProgress>('library-update', (e) => listener(e.payload)),
   onLibraryChanged: (listener) => listen('library-changed', () => listener()),

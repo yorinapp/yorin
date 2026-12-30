@@ -94,6 +94,7 @@ pub const MIGRATIONS: &[Migration] = &[
         "v914-desktop-update-errors",
         "desktop/914_v914-desktop-update-errors.sql"
     ),
+    migration!("v915-desktop-kept-repo", "desktop/915_v915-desktop-kept-repo.sql"),
 ];
 
 /// Desktop-only migrations live in the `v900+` namespace so iOS migrations never collide.

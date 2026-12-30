@@ -1,0 +1,56 @@
+{
+  "manifestVersion": 2,
+  "name": "Example Hayase Extensions",
+  "extensions": [
+    {
+      "id": "example-torrents",
+      "name": "Example Torrents",
+      "version": "1.0.0",
+      "type": "torrent",
+      "accuracy": "high",
+      "ratio": "perma",
+      "icon": "icons/torrents.png",
+      "media": "sub",
+      "languages": ["en", "ja"],
+      "update": "manifest.json",
+      "code": "example-torrents.js",
+      "options": {
+        "trusted": { "type": "boolean", "description": "Trusted uploads only", "default": false },
+        "mirror": { "type": "string", "description": "Mirror address", "default": "" }
+      }
+    },
+    {
+      "id": "example-subtitles",
+      "name": "Example Subtitles",
+      "version": "0.3.0",
+      "type": "subtitle",
+      "icon": "https://hayase.example.test/icons/subs.png",
+      "media": "both",
+      "languages": ["en", "es"],
+      "code": "https://hayase.example.test/ext/example-subtitles.js"
+    },
+    {
+      "id": "example-webseeds",
+      "name": "Example Web Seeds",
+      "version": "0.1.0",
+      "type": "url",
+      "accuracy": "medium",
+      "media": "both",
+      "code": "example-webseeds.js"
+    },
+    {
+      "id": "example-usenet",
+      "name": "Example Usenet",
+      "version": "1.0.0",
+      "type": "nzb",
+      "code": "example-usenet.js"
+    },
+    {
+      "id": "example-mystery",
+      "name": "Example Mystery",
+      "version": "1.0.0",
+      "type": "music",
+      "code": "example-mystery.js"
+    }
+  ]
+}
