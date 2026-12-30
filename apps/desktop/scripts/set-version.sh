@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sets the desktop app version everywhere the release workflow checks it: src-tauri/tauri.conf.json (what the app and
-# the updater report), package.json and the Cargo workspace (+ Cargo.lock, and the iOS/Android torrent libraries' locks).
+# the updater report), package.json and the Cargo workspace (+ Cargo.lock, and the phone libraries' locks).
 #
 #   scripts/set-version.sh 0.1.0
 #
@@ -16,10 +16,11 @@ sed -i.bak -E '1,/"version": "[^"]+"/s/"version": "[^"]+"/"version": "'"$v"'"/' 
 sed -i.bak -E '/^\[workspace\.package\]/,/^\[/s/^version = "[^"]+"/version = "'"$v"'"/' Cargo.toml
 rm -f src-tauri/tauri.conf.json.bak package.json.bak Cargo.toml.bak
 cargo update --workspace --offline --quiet
-# The iOS and Android torrent libraries build yorin-torrent (which takes this version) with --locked.
-# Only that entry's version line changes (a re-resolve would churn unrelated pins).
-for lock in ../ios/TorrentCore/Cargo.lock ../android/torrent-core/Cargo.lock; do
-  sed -i.bak -E '/^name = "yorin-torrent"$/{n;s/^version = "[^"]+"/version = "'"$v"'"/;}' "$lock" && rm -f "$lock.bak"
+# The phone libraries (iOS TorrentCore, Android torrent-core and aidoku-core) build workspace crates, which take
+# this version, with --locked. Only those entries' version lines change (a re-resolve would churn unrelated pins).
+crates=$(sed -n -E 's/^name = "(yorin-[a-z0-9-]+)"$/\1/p' crates/*/Cargo.toml | sort -u | paste -sd'|' -)
+for lock in ../ios/TorrentCore/Cargo.lock ../android/torrent-core/Cargo.lock ../android/aidoku-core/Cargo.lock; do
+  sed -i.bak -E '/^name = "('"$crates"')"$/{n;s/^version = "[^"]+"/version = "'"$v"'"/;}' "$lock" && rm -f "$lock.bak"
 done
 
 grep -m1 '"version"' src-tauri/tauri.conf.json
