@@ -31,6 +31,12 @@
 -keep,allowoptimization class eu.kanade.tachiyomi.network.interceptor.SpecificHostRateLimitInterceptorKt { public protected *; }
 -keep,allowoptimization class eu.kanade.tachiyomi.util.JsoupExtensionsKt { public protected *; }
 
+# Keiyoushi's extension core checks the default client's interceptors by class name
+# (UncaughtExceptionInterceptor, UserAgentInterceptor, CloudflareInterceptor) and refuses to run without them.
+-keep class eu.kanade.tachiyomi.network.interceptor.UncaughtExceptionInterceptor
+-keep class eu.kanade.tachiyomi.network.interceptor.UserAgentInterceptor
+-keep class eu.kanade.tachiyomi.network.interceptor.CloudflareInterceptor
+
 # Aniyomi anime extensions
 -keep class eu.kanade.tachiyomi.animesource.** { public protected *; }
 -keep,allowoptimization class eu.kanade.tachiyomi.util.JsonExtensionsKt { public protected *; }

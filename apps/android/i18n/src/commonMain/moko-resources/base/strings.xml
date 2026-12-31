@@ -3590,6 +3590,8 @@
     <string name="whats_new_97_suggestions">Manga and anime pages show titles from the same source and recommendations from trackers.</string>
     <string name="whats_new_97_fixes_title">Fixes</string>
     <string name="whats_new_97_fixes">WebView and the Cloudflare check open the right page, Mana sources load again, and more streams start.</string>
+    <string name="whats_new_98_sources_title">Sources work again</string>
+    <string name="whats_new_98_sources">Sources from the newest extension builds open again instead of failing with a Cloudflare error.</string>
     <string name="whats_new_83_cloudstream_title">CloudStream extensions</string>
     <string name="whats_new_83_cloudstream">Add a CloudStream repository and Yorin offers to install the Yorin CloudStream add-on. Backups keep your CloudStream repositories and extensions.</string>
     <string name="whats_new_83_stremio_title">Import from Stremio</string>

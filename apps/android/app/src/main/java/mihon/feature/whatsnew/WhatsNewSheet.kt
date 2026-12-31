@@ -1057,6 +1057,14 @@ internal val notesByVersion: List<Pair<Int, List<Highlight>>> = listOf(
             MR.strings.whats_new_97_fixes,
         ),
     ),
+    98 to listOf(
+        Highlight(
+            MaterialSymbols.Rounded.BugReport,
+            Color(0xFF8E8E93),
+            MR.strings.whats_new_98_sources_title,
+            MR.strings.whats_new_98_sources,
+        ),
+    ),
 )
 
 /** The notes to show: every release after [sinceVersion] (so a skipped update isn't missed), else the latest. */

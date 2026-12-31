@@ -5,6 +5,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.tachiyomi.network.interceptor.AndroidResilienceMessages
+import eu.kanade.tachiyomi.network.interceptor.CloudflareInterceptor
 import eu.kanade.tachiyomi.network.interceptor.UncaughtExceptionInterceptor
 import eu.kanade.tachiyomi.network.interceptor.UserAgentInterceptor
 import eu.kanade.tachiyomi.network.interceptor.WebViewChallengeEnvironment
@@ -84,7 +85,7 @@ class NetworkHelper(
 
     val client: OkHttpClient by lazy {
         clientBuilder()
-            .addInterceptor(resilienceInterceptor)
+            .addInterceptor(CloudflareInterceptor(resilienceInterceptor))
             .build()
     }
 
@@ -94,7 +95,7 @@ class NetworkHelper(
      */
     val pluginClient: OkHttpClient by lazy {
         client.newBuilder().apply {
-            interceptors().replaceAll { if (it is SourceResilienceInterceptor) it.withoutChecks() else it }
+            interceptors().replaceAll { if (it is CloudflareInterceptor) it.resilience.withoutChecks() else it }
         }.build()
     }
 
