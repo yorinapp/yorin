@@ -3592,6 +3592,14 @@
     <string name="whats_new_97_fixes">WebView and the Cloudflare check open the right page, Mana sources load again, and more streams start.</string>
     <string name="whats_new_98_sources_title">Sources work again</string>
     <string name="whats_new_98_sources">Sources from the newest extension builds open again instead of failing with a Cloudflare error.</string>
+    <string name="whats_new_99_seanime_title">Seanime in TypeScript</string>
+    <string name="whats_new_99_seanime">Seanime extensions written in TypeScript now run, and torrent extensions that need episode ids find results.</string>
+    <string name="whats_new_99_books_title">Mana books</string>
+    <string name="whats_new_99_books">Mana book sources open in Books, for HTML and text chapters.</string>
+    <string name="whats_new_99_links_title">More repository links</string>
+    <string name="whats_new_99_links">More links from the community wiki add, including lists kept on a branch or behind a repo.json.</string>
+    <string name="whats_new_99_fixes_title">Fixes</string>
+    <string name="whats_new_99_fixes">Suwatte, Mana, Paperback and Aidoku pages load again, a down site is shown as down, and IReader and Tsundoku sources no longer mix up. Mixed sources show as 18+.</string>
     <string name="whats_new_83_cloudstream_title">CloudStream extensions</string>
     <string name="whats_new_83_cloudstream">Add a CloudStream repository and Yorin offers to install the Yorin CloudStream add-on. Backups keep your CloudStream repositories and extensions.</string>
     <string name="whats_new_83_stremio_title">Import from Stremio</string>

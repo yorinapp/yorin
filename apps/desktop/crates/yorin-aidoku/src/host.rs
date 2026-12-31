@@ -384,10 +384,14 @@ impl Instance {
                 me.call_result("process_page_image", &[Val::I32(r), Val::I32(c)])
             })
         });
+        // The input is released after the result is read: a source may hand back the image it was given.
+        let result = out.and_then(|bytes| {
+            let rid = Reader::new(&bytes).i32()?;
+            self.take_image(rid)
+                .ok_or_else(|| AixError::InvalidResult("process_page_image returned no image".into()))
+        });
         self.host().descriptors.remove(image);
-        let rid = Reader::new(&out?).i32()?;
-        self.take_image(rid)
-            .ok_or_else(|| AixError::InvalidResult("process_page_image returned no image".into()))
+        result
     }
 
     /// The encoded image behind a `PageContent::Image` descriptor, which is then released.

@@ -12,6 +12,12 @@
 // host's hidden WebView. Content sources map onto browse (sort options), search (the search form
 // as filters), the series page, chapters and image pages; the preference menu onto settings rows.
 //
+// Book sources (chapters sent as a `document`, an HTML or text file) run in the novel context instead:
+// after prelude.js, vendor.js, runtime.js and shim-base.js, the host calls
+// `__manaShim.loadNovel(entryJSON, codeText)`, which loads them into `__novelRuntime` as an LNReader-shaped
+// plugin (novels list, details, chapters, chapter HTML). `__manaShim.isDocumentSource(code)` is the rule the
+// apps use to tell the two apart when a source is installed (the repository index does not say).
+//
 // Written fresh for Yorin from Mana's published MIT types (`@mana-app/types` 0.1). No Mana code is
 // copied. Every app bundles this exact file and checks its SHA-256 (shims.sha256).
 (function (g) {
@@ -20,8 +26,9 @@
   var SHIM = "mana";
   var SHIM_VERSION = 1;
   var B = g.__shimBase;
-  var M = g.__mangaShim;
-  if (!B || !M) throw new Error("mana shim: load shim-base.js and manga-base.js first");
+  // The host side: manga-base.js in a manga context, `novelBase()` in a novel context (set by the loaders).
+  var M = g.__mangaShim || null;
+  if (!B) throw new Error("mana shim: load shim-base.js first");
   var str = B.str;
   var F = B.forms;
 
@@ -410,11 +417,26 @@
         return chapterOf(mangaId, chapterId).then(function (chapter) {
           return src.getChapterData(mangaId, chapterId, chapter);
         }).then(function (d) {
-          if (d && d.document) throw new Error("Document chapters from Mana are not supported in Yorin yet");
+          if (d && d.document) throw new Error("This chapter is a text document: Yorin opens this Mana source in Novels. Remove it here and add it again from its repository");
           return ((d && d.pages) || []).map(function (p) {
             if (!p.url && p.raw) throw new Error("Pages sent as raw image data are not supported in Yorin yet");
             return { url: str(p.url) };
           });
+        });
+      },
+      // A chapter as HTML for the novel reader: a document (HTML or text), or image pages as images.
+      text: function (mangaId, chapterId) {
+        return chapterOf(mangaId, chapterId).then(function (chapter) {
+          return chapter && chapter.data && (chapter.data.document || chapter.data.pages) ? chapter.data : src.getChapterData(mangaId, chapterId, chapter);
+        }).then(function (d) {
+          if (d && d.document) return documentHtml(d.document);
+          var parts = [];
+          ((d && d.pages) || []).forEach(function (p) {
+            if (p && p.url) parts.push('<img src="' + escapeHtml(p.url) + '">');
+            else if (p && p.raw) parts.push('<img src="data:image/jpeg;base64,' + escapeHtml(p.raw) + '">');
+          });
+          if (!parts.length) throw new Error("This chapter has no text");
+          return parts.join("\n");
         });
       },
       form: typeof src.getPreferenceMenu === "function" ? function () { return Promise.resolve(src.getPreferenceMenu()).then(formRows); } : undefined,
@@ -424,12 +446,249 @@
     };
   }
 
+  // ── Documents (book chapters) → HTML ─────────────────────────────────────
+
+  function escapeHtml(t) {
+    return str(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  // A source that can send a chapter as `{document: …}` (an object key `document`, also minified or quoted).
+  var DOCUMENT_KEY = /[{,]\s*["']?document["']?\s*:/;
+
+  function isDocumentSource(code) {
+    return DOCUMENT_KEY.test(str(code));
+  }
+
+  function documentType(doc) {
+    var h = doc && doc.headers;
+    var v = null;
+    if (h && typeof h.get === "function") v = h.get("content-type");
+    else if (h && typeof h === "object") for (var k in h) if (hasOwn(h, k) && k.toLowerCase() === "content-type") v = h[k];
+    return str(v).toLowerCase();
+  }
+
+  function textHtml(text) {
+    return str(text)
+      .replace(/\r\n?/g, "\n")
+      .split(/\n[ \t]*\n/)
+      .map(function (block) { return B.trim(block); })
+      .filter(function (block) { return block !== ""; })
+      .map(function (block) { return "<p>" + escapeHtml(block).replace(/\n/g, "<br>") + "</p>"; })
+      .join("\n");
+  }
+
+  function bodyHtml(html) {
+    var s = str(html);
+    var body = /<body[^>]*>([\s\S]*?)<\/body\s*>/i.exec(s);
+    if (body) s = body[1];
+    else s = s.replace(/<!DOCTYPE[^>]*>/i, "").replace(/<head[^>]*>[\s\S]*?<\/head\s*>/i, "").replace(/<\/?html[^>]*>/gi, "");
+    return B.trim(s.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1\s*>/gi, ""));
+  }
+
+  var BOOK_FILES = "EPUB and PDF chapters from Mana are not supported in Yorin yet";
+
+  /** A chapter's `document` (an HttpResponse of the source's HTTP client) → HTML for the novel reader. */
+  function documentHtml(doc) {
+    var type = documentType(doc);
+    if (/epub|pdf|zip/.test(type)) return Promise.reject(new Error(BOOK_FILES));
+    if (!doc || typeof doc.text !== "function") return Promise.reject(new Error("This chapter's document could not be read"));
+    return Promise.resolve(doc.text()).then(function (text) {
+      var t = str(text);
+      if (/^(PK\u0003\u0004|%PDF)/.test(t)) throw new Error(BOOK_FILES);
+      var html = /html|xml/.test(type) || (!/text\/plain|markdown/.test(type) && /^\s*</.test(t));
+      var out = html ? bodyHtml(t) : textHtml(t);
+      if (!out) throw new Error("This chapter has no text");
+      return out;
+    });
+  }
+
+  // ── The novel context: the host side, and the adapter as an LNReader plugin ─
+
+  function novelBase() {
+    var H = g.__novelHost || {};
+    return {
+      request: function (o) {
+        var init = { method: str(o.method || "GET"), headers: o.headers || {} };
+        if (typeof o.body === "string") init.body = o.body;
+        else if (o.bodyBase64) init.body = B.base64ToBytes(o.bodyBase64);
+        return g.fetch(str(o.url), init).then(function (res) {
+          return res.arrayBuffer().then(function (buffer) {
+            var headers = {};
+            if (res.headers && typeof res.headers.forEach === "function") res.headers.forEach(function (v, k) { headers[k] = v; });
+            return { status: Number(res.status) || 0, url: str(res.url || o.url), headers: headers, body: B.bytesToBase64(new Uint8Array(buffer)) };
+          });
+        });
+      },
+      webview: function () {
+        return Promise.reject(new Error("Mana sources that read the site in a WebView are not supported in Novels yet"));
+      },
+      stateGet: function (key) {
+        var raw = typeof H.storageGet === "function" ? H.storageGet("shim." + key) : null;
+        if (raw === null || raw === undefined || raw === "") return undefined;
+        try {
+          return JSON.parse(raw);
+        } catch (e) {
+          return undefined;
+        }
+      },
+      stateSet: function (key, value) {
+        if (typeof H.storageSet !== "function") return;
+        H.storageSet("shim." + key, value === undefined || value === null ? "" : JSON.stringify(value));
+      },
+    };
+  }
+
+  // The adapter's status is Mihon's (shim-base `mangaStatus`).
+  var NOVEL_STATUS = { 1: "Ongoing", 2: "Completed", 5: "Cancelled", 6: "On Hiatus" };
+
+  function chapterName(c) {
+    var parts = [];
+    if (c.volume !== undefined && c.volume !== null && isFinite(Number(c.volume)) && Number(c.volume) > 0) parts.push("Vol. " + Number(c.volume));
+    if (c.number !== undefined && c.number !== null && isFinite(Number(c.number)) && Number(c.number) >= 0) parts.push("Chapter " + Number(c.number));
+    var base = parts.join(" ");
+    var title = B.trim(c.title);
+    if (!base) return title || "Chapter";
+    return title && title !== base ? base + ": " + title : base;
+  }
+
+  // A chapter's path: both ids, each URL-encoded, so the path never holds a raw "/".
+  function chapterPath(mangaId, chapterId) {
+    return encodeURIComponent(str(mangaId)) + "/" + encodeURIComponent(str(chapterId));
+  }
+
+  function splitPath(path) {
+    var p = str(path);
+    var i = p.indexOf("/");
+    if (i < 0) throw new Error("not a Mana chapter path: " + p);
+    return { mangaId: decodeURIComponent(p.slice(0, i)), chapterId: decodeURIComponent(p.slice(i + 1)) };
+  }
+
+  function novelPlugin(a, pluginId) {
+    var info = a.info;
+    var started = Promise.resolve(a.ready).then(function () {}, function (e) {
+      throw new Error("the source did not start: " + (e && e.message ? e.message : str(e)));
+    });
+    started.then(null, function () {});
+    function ready(fn) {
+      return function () {
+        var args = arguments;
+        return started.then(function () {
+          return fn.apply(null, args);
+        });
+      };
+    }
+    function novels(r) {
+      return ((r && r.items) || []).filter(function (i) { return i.id !== ""; }).map(function (i) {
+        var out = { name: i.title, path: i.id };
+        if (i.cover) out.cover = i.cover;
+        return out;
+      });
+    }
+    return {
+      id: pluginId,
+      name: info.name,
+      icon: "",
+      site: info.baseUrl,
+      version: info.version || "1.0.0",
+      lang: info.lang,
+      shim: SHIM,
+      shimVersion: SHIM_VERSION,
+      popularNovels: ready(function (pageNo, options) {
+        var page = Number(pageNo) || 1;
+        var list = options && options.showLatestNovels
+          ? a.latest(page).then(null, function () { return a.popular(page); })
+          : a.popular(page);
+        return list.then(novels);
+      }),
+      searchNovels: ready(function (term, pageNo) {
+        return a.search(Number(pageNo) || 1, str(term), []).then(novels);
+      }),
+      parseNovel: ready(function (path) {
+        var id = str(path);
+        return a.details(id).then(function (d) {
+          return a.chapters(id).then(function (chapters) {
+            var novel = { path: id, name: d.title, status: NOVEL_STATUS[d.status] || "Unknown" };
+            if (d.cover) novel.cover = d.cover;
+            if (d.description) novel.summary = d.description;
+            if (d.genres.length) novel.genres = d.genres.join(",");
+            // The adapter lists newest first; LNReader lists oldest first.
+            novel.chapters = chapters.slice().reverse().map(function (c) {
+              var out = { name: chapterName(c), path: chapterPath(id, c.id) };
+              var at = B.millis(c.date);
+              if (at > 0) out.releaseTime = new Date(at).toISOString();
+              if (c.number !== undefined && c.number !== null && isFinite(Number(c.number)) && Number(c.number) >= 0) out.chapterNumber = Number(c.number);
+              return out;
+            });
+            return novel;
+          });
+        });
+      }),
+      parseChapter: ready(function (path) {
+        var k = splitPath(path);
+        return a.text(k.mangaId, k.chapterId);
+      }),
+    };
+  }
+
+  // dayjs's UTC mode (vendor.js has dayjs without its utc plugin): `dayjs.utc(value)` parses a time without a
+  // zone as UTC and reads and formats in UTC; `.utc()`, `.local()`, `.isUTC()` on any value. dayjs core
+  // already parses with `{utc: true}` and sets fields through the UTC setters when `$u` is on.
+  function utcDays(days) {
+    if (typeof days.utc === "function" || typeof days.extend !== "function") return;
+    days.extend(function (option, Dayjs, d) {
+      var proto = Dayjs.prototype;
+      d.utc = function (value) {
+        return d(value, { utc: true, args: arguments });
+      };
+      proto.utc = function () {
+        return d(this.toDate(), { locale: this.$L, utc: true });
+      };
+      proto.local = function () {
+        return d(this.toDate(), { locale: this.$L, utc: false });
+      };
+      proto.isUTC = function () {
+        return !!this.$u;
+      };
+      var parse = proto.parse;
+      proto.parse = function (cfg) {
+        if (cfg && cfg.utc) this.$u = true;
+        parse.call(this, cfg);
+      };
+      var init = proto.init;
+      proto.init = function () {
+        if (!this.$u) return init.call(this);
+        var t = this.$d;
+        this.$y = t.getUTCFullYear();
+        this.$M = t.getUTCMonth();
+        this.$D = t.getUTCDate();
+        this.$W = t.getUTCDay();
+        this.$H = t.getUTCHours();
+        this.$m = t.getUTCMinutes();
+        this.$s = t.getUTCSeconds();
+        this.$ms = t.getUTCMilliseconds();
+      };
+      var offset = proto.utcOffset;
+      proto.utcOffset = function () {
+        return this.$u ? 0 : offset.apply(this, arguments);
+      };
+      var format = proto.format;
+      proto.format = function (pattern) {
+        return format.call(this, pattern || (this.$u ? "YYYY-MM-DDTHH:mm:ss[Z]" : undefined));
+      };
+    });
+  }
+
   function evaluate(code) {
     // Some bundles leave `moment` to the app; dayjs (vendor.js) covers what they call.
     var days = g.__vendor && g.__vendor.dayjs;
     if (!g.moment && days) {
+      utcDays(days);
       g.moment = function (value) { return days(value); };
       g.moment.ISO_8601 = "ISO_8601";
+      g.moment.utc = function (value) { return days.utc(value); };
+      g.moment.unix = function (seconds) { return days.unix(seconds); };
+      g.moment.isMoment = function (value) { return days.isDayjs(value); };
+      g.moment.isDate = function (value) { return value instanceof Date; };
     }
     var module = { exports: {} };
     var fn = new Function(
@@ -446,24 +705,44 @@
     return pkg;
   }
 
+  function create(entryJSON, codeText) {
+    var entry = typeof entryJSON === "string" ? JSON.parse(entryJSON) : entryJSON || {};
+    var e = entry.source || {};
+    if (e.environment !== undefined && e.environment !== null && String(e.environment).toLowerCase() !== "source" && Number(e.environment) !== 0) {
+      throw new Error("Mana trackers are not supported in Yorin yet");
+    }
+    var pkg = evaluate(str(codeText));
+    var Target = pkg && pkg.Target;
+    if (!Target) throw new Error("not a Mana source: the bundle has no Target");
+    var src = typeof Target === "function" ? new Target() : Target;
+    if (typeof src.getContent !== "function" || typeof src.search !== "function") {
+      throw new Error("not a Mana content source: getContent or search missing");
+    }
+    if (typeof src.getChapterData !== "function") throw new Error("Mana sources without chapters are not supported in Yorin yet");
+    return { entry: entry, adapter: adapter(src, e, entry.repoUrl) };
+  }
+
   g.__manaShim = {
     shimVersion: SHIM_VERSION,
-    /** Loads one source: entry `{source, repoUrl}`, code the bundle text. */
+    isDocumentSource: isDocumentSource,
+    plugin: null,
+    /** Loads one source into the manga context: entry `{source, repoUrl}`, code the bundle text. */
     load: function (entryJSON, codeText) {
-      var entry = typeof entryJSON === "string" ? JSON.parse(entryJSON) : entryJSON || {};
-      var e = entry.source || {};
-      if (e.environment !== undefined && e.environment !== null && String(e.environment).toLowerCase() !== "source" && Number(e.environment) !== 0) {
-        throw new Error("Mana trackers are not supported in Yorin yet");
-      }
-      var pkg = evaluate(str(codeText));
-      var Target = pkg && pkg.Target;
-      if (!Target) throw new Error("not a Mana source: the bundle has no Target");
-      var src = typeof Target === "function" ? new Target() : Target;
-      if (typeof src.getContent !== "function" || typeof src.search !== "function") {
-        throw new Error("not a Mana content source: getContent or search missing");
-      }
-      if (typeof src.getChapterData !== "function") throw new Error("Mana sources without chapters are not supported in Yorin yet");
-      return M.register(adapter(src, e, entry.repoUrl));
+      M = g.__mangaShim;
+      if (!M) throw new Error("mana shim: load manga-base.js first");
+      return M.register(create(entryJSON, codeText).adapter);
+    },
+    /**
+     * Loads one book source into the novel runtime (after runtime.js): entry `{source, repoUrl, pluginId?}`;
+     * returns what `__novelRuntime.load` returns. The plugin id is `mana.<source id>` unless the entry names one.
+     */
+    loadNovel: function (entryJSON, codeText) {
+      if (!g.__novelRuntime || typeof g.fetch !== "function") throw new Error("mana shim: load after the novel runtime (runtime.js)");
+      M = novelBase();
+      var made = create(entryJSON, codeText);
+      var id = str(made.entry.pluginId) || "mana." + made.adapter.info.key;
+      g.__manaShim.plugin = novelPlugin(made.adapter, id);
+      return g.__novelRuntime.load("exports.default = globalThis.__manaShim.plugin;", id);
     },
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

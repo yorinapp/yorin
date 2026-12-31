@@ -23,6 +23,8 @@ import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
@@ -155,6 +157,9 @@ class YorinExtensionsPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Ev
                     sourceFiles = SourcePreferenceFiles(application),
                     http = HostHttp(network),
                     hosted = hosted::call,
+                    warn = { message ->
+                        broadcast(buildJsonObject { put("type", "log"); put("level", "warn"); put("message", message) })
+                    },
                 ).also { host = it }
             }
         }

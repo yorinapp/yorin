@@ -41,6 +41,108 @@
     return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
   }
 
+  function bytesBuffer(b) {
+    return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+  }
+
+  var B64_INDEX = (function () {
+    var t = new Int16Array(256).fill(-1);
+    var abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    for (var i = 0; i < abc.length; i++) t[abc.charCodeAt(i)] = i;
+    t[45] = 62; // -
+    t[95] = 63; // _
+    return t;
+  })();
+
+  // The host's base64 body → bytes (a table, not shim-base's per-character search: pages can be large).
+  function decodeBase64(text) {
+    var s = str(text);
+    var out = new Uint8Array(Math.floor((s.length * 3) / 4) + 3);
+    var n = 0;
+    var buffer = 0;
+    var bits = 0;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      var v = c < 256 ? B64_INDEX[c] : -1;
+      if (v < 0) continue; // padding, line breaks
+      buffer = ((buffer << 6) | v) & 0xffffff;
+      bits += 6;
+      if (bits >= 8) {
+        bits -= 8;
+        out[n++] = (buffer >> bits) & 255;
+      }
+    }
+    return out.subarray(0, n);
+  }
+
+  function charsetOf(headers) {
+    var ct = "";
+    for (var k in headers || {}) if (hasOwn(headers, k) && k.toLowerCase() === "content-type") ct = str(headers[k]);
+    var m = /charset\s*=\s*"?([^";\s]+)/i.exec(ct);
+    return m ? m[1].toLowerCase() : "utf-8";
+  }
+
+  // Bytes → text in the answer's charset (UTF-8 unless the Content-Type names another), as the app reads it.
+  function decodeText(bytes, charset) {
+    var cs = str(charset || "utf-8").toLowerCase();
+    var utf8 = cs === "utf-8" || cs === "utf8";
+    if (typeof g.TextDecoder === "function") {
+      try {
+        return new g.TextDecoder(utf8 ? "utf-8" : cs).decode(bytes);
+      } catch (e) {
+        // an encoding this engine does not know: fall through
+      }
+    }
+    if (!utf8 && /^(iso-8859-1|latin1|us-ascii|ascii|windows-1252|cp1252)$/.test(cs)) {
+      var parts = [];
+      for (var i = 0; i < bytes.length; i += 8192) parts.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)));
+      return parts.join("");
+    }
+    return utf8Text(bytes);
+  }
+
+  // UTF-8 → text in chunks (fast on large pages); a broken sequence becomes U+FFFD, as hosts decode it.
+  function utf8Text(b) {
+    var parts = [];
+    var units = [];
+    var i = 0;
+    while (i < b.length) {
+      var c = b[i];
+      var need = c < 0x80 ? 0 : c >= 0xc2 && c < 0xe0 ? 1 : c >= 0xe0 && c < 0xf0 ? 2 : c >= 0xf0 && c < 0xf5 ? 3 : -1;
+      var cp = need === 0 ? c : need === 1 ? c & 31 : need === 2 ? c & 15 : c & 7;
+      var ok = need >= 0;
+      var good = 0;
+      for (var j = 1; ok && j <= need; j++) {
+        var x = i + j < b.length ? b[i + j] : -1;
+        if (x < 0 || (x & 0xc0) !== 0x80) ok = false;
+        else {
+          cp = (cp << 6) | (x & 63);
+          good++;
+        }
+      }
+      if (ok && ((need === 2 && (cp < 0x800 || (cp >= 0xd800 && cp < 0xe000))) || (need === 3 && (cp < 0x10000 || cp > 0x10ffff)))) {
+        ok = false;
+        good = 0;
+      }
+      if (!ok) {
+        units.push(0xfffd);
+        i += 1 + good;
+      } else {
+        if (cp >= 0x10000) {
+          cp -= 0x10000;
+          units.push(0xd800 + (cp >> 10), 0xdc00 + (cp & 1023));
+        } else units.push(cp);
+        i += need + 1;
+      }
+      if (units.length >= 8192) {
+        parts.push(String.fromCharCode.apply(null, units));
+        units = [];
+      }
+    }
+    if (units.length) parts.push(String.fromCharCode.apply(null, units));
+    return parts.join("");
+  }
+
   function fromBuffer(buf) {
     if (typeof buf === "string") return buf;
     if (buf instanceof ArrayBuffer) return B.utf8Decode(new Uint8Array(buf));
@@ -80,6 +182,7 @@
     if (body === undefined || body === null) return undefined;
     if (typeof body === "string") return body;
     if (body instanceof ArrayBuffer) return { base64: B.bytesToBase64(new Uint8Array(body)) };
+    if (ArrayBuffer.isView(body)) return { base64: B.bytesToBase64(new Uint8Array(body.buffer, body.byteOffset, body.byteLength)) };
     return JSON.stringify(body);
   }
 
@@ -90,10 +193,15 @@
     if (c) h.Cookie = h.Cookie ? h.Cookie + "; " + c : c;
     var b = bodyOf(body);
     lastRequestUrl = url;
-    var o = { url: url, method: method || "GET", headers: h };
+    // Always bytes: an answer can be binary (protobuf APIs), which the host's text decoding would destroy.
+    // `bytes` are the answer as sent, `body` its text.
+    var o = { url: url, method: method || "GET", headers: h, responseType: "base64" };
     if (b && typeof b === "object") o.bodyBase64 = b.base64;
     else if (b !== undefined) o.body = b;
-    return M.request(o).catch(function (e) {
+    return M.request(o).then(function (res) {
+      var bytes = decodeBase64(res.body);
+      return { status: res.status, url: res.url, headers: res.headers, bytes: bytes, body: decodeText(bytes, charsetOf(res.headers)) };
+    }).catch(function (e) {
       // The host turns a Cloudflare check into a rejected request: remember which page it was.
       if (isCloudflareText(message(e))) lastCloudflare = { url: url, method: "GET", headers: {} };
       throw e;
@@ -237,7 +345,7 @@
             mimeType: str(headers["content-type"] || headers["Content-Type"]).split(";")[0] || undefined,
             cookies: [],
           };
-          return interceptResponse(r, response, toBuffer(res.body)).then(function (data) {
+          return interceptResponse(r, response, bytesBuffer(res.bytes)).then(function (data) {
             return [response, data];
           });
         });
@@ -342,6 +450,13 @@
     return o;
   };
   App.createRequestObject = App.createRequest;
+  // 0.8 RawData and ByteArray are both the bytes here (Uint8Array).
+  App.createRawData = function (bytes) {
+    if (bytes instanceof Uint8Array) return bytes;
+    if (bytes instanceof ArrayBuffer) return new Uint8Array(bytes);
+    return new Uint8Array(bytes || []);
+  };
+  App.createByteArray = App.createRawData;
   App.createSourceStateManager = function () {
     var s = state8("pb8.");
     s.keychain = state8("pb8secure.");
@@ -361,7 +476,8 @@
         return before.then(function (r) {
           var url = str(r.url) + (r.param ? str(r.param) : "");
           return send(url, str(r.method || "GET").toUpperCase(), r.headers, r.data, r.cookies).then(function (res) {
-            var response = { data: res.body, status: res.status, headers: res.headers || {}, request: r };
+            // `rawData` is the answer's bytes (a Uint8Array, the 0.8 RawData) for binary APIs.
+            var response = { data: res.body, rawData: res.bytes, status: res.status, headers: res.headers || {}, request: r };
             return i.interceptor && typeof i.interceptor.interceptResponse === "function" ? i.interceptor.interceptResponse(response) : response;
           });
         });

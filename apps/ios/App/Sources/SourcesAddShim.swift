@@ -105,6 +105,10 @@ enum ShimPreviewLoader {
             uniquingKeysWith: { first, _ in first }
         )
         let animeInstalled = await app.media.installedSeanime()
+        // Mana book sources are installed in Novels as `mana.<id>` (`AppModel.installShimSource`).
+        let novelInstalled = Dictionary(
+            app.novels.installed.map { ($0.pluginID, $0.version) }, uniquingKeysWith: { first, _ in first }
+        )
         let entries = repository.entries.map { entry -> ShimPreview.Entry in
             var reason = entry.reason
             let work: ShimPreview.Work
@@ -122,6 +126,7 @@ enum ShimPreviewLoader {
                 reason = reason ?? "This kind of Seanime extension is not supported in Yorin yet"
             }
             let have = (entry.isAnimeProvider ? animeInstalled : installed)[entry.pkg]
+                ?? (entry.format == .mana ? novelInstalled[entry.pkg] : nil)
             let state = have.map { $0 == entry.version ? "Installed" : "Update from v\($0)" }
             let kind = switch entry.seanimeKind {
             case "stream"?: "Anime streams"
@@ -165,7 +170,7 @@ enum ShimPreviewLoader {
         for entry in chosen {
             do {
                 switch entry.work {
-                case let .manga(source): try await app.extensions.installShimSource(source)
+                case let .manga(source): try await app.installShimSource(source)
                 case let .novel(plugin): _ = try await app.novels.manager.install(plugin)
                 case let .hosted(args, repository):
                     guard let target = preview.hosted else {
@@ -196,6 +201,31 @@ enum ShimPreviewLoader {
         await app.media.refresh()
         await app.novels.refresh()
         return failed
+    }
+}
+
+extension AppModel {
+    /// Installs a manga shim source. A Mana source whose chapters are documents (a book source, `ManaBundle`'s rule
+    /// on its code) is installed in Novels instead, where it reads as text.
+    func installShimSource(_ entry: ShimRepoEntry) async throws {
+        guard entry.format == .mana, entry.supported, entry.inlineCode == nil, let codeURL = entry.codeURL else {
+            try await extensions.installShimSource(entry)
+            return
+        }
+        let (data, response) = try await URLSession.shared.data(for: URLRequest(
+            url: codeURL, cachePolicy: .reloadIgnoringLocalCacheData
+        ))
+        if let http = response as? HTTPURLResponse, !(200 ..< 300).contains(http.statusCode) {
+            throw HTTPError.status(http.statusCode, url: codeURL)
+        }
+        let code = String(decoding: data, as: UTF8.self)
+        if ManaBundle.isDocumentSource(code),
+           let novel = ManaBundle.entry(entryJSON: entry.entryJSON, codeURL: codeURL, iconURL: entry.iconURL) {
+            _ = try await novels.manager.install(novel)
+            await novels.refresh()
+            return
+        }
+        try await extensions.installShim(entry, code: code)
     }
 }
 

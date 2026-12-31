@@ -1,0 +1,75 @@
+// Example Mana book source written for Yorin's tests (not a real source): every chapter is a document
+// (`getChapterData` returns `{document: response}`), as Mana's book sources send web-novel chapters (HTML),
+// plain text and ebook files. Like example.mana it sends the bridge messages itself; `response` is the small
+// part of @mana-app/types' HttpResponse a document needs (`status`, `url`, `headers.get`, `text()`).
+// It talks only to https://books.example.test.
+var _ManaPackage = (function () {
+  "use strict";
+  var BASE = "https://books.example.test";
+  var Fetch = 0, Read = 1;
+
+  function response(native) {
+    var bridge = globalThis.__manaHTTPBridge;
+    var headers = {};
+    Object.keys(native.headers || {}).forEach(function (k) { headers[k.toLowerCase()] = native.headers[k]; });
+    return {
+      status: native.status,
+      url: native.url,
+      headers: { get: function (name) { var v = headers[String(name).toLowerCase()]; return v === undefined ? null : v; } },
+      text: function () {
+        return bridge.send({ operation: Read, bodyID: native.bodyID, reader: 0 }).then(function (v) { return v.value; });
+      },
+    };
+  }
+
+  function fetch(path) {
+    return globalThis.__manaHTTPBridge
+      .send({ operation: Fetch, url: BASE + path, method: 0, headers: { Referer: BASE + "/" } })
+      .then(response);
+  }
+
+  function json(path) {
+    return fetch(path).then(function (r) {
+      if (r.status !== 200) throw new Error("HTTP " + r.status);
+      return r.text().then(JSON.parse);
+    });
+  }
+
+  class Target {
+    constructor() {
+      this.info = { id: "app.yorin.tests.mana-books", name: "Example Mana Books", version: "1.2.0", website: BASE, supportedLanguages: ["en_US"], rating: 0 };
+    }
+    async getSortOptions() {
+      return [{ id: "popular", title: "Popular", isDefault: true }, { id: "new", title: "Newest" }];
+    }
+    async search(request) {
+      var q = [];
+      if (request.query) q.push("q=" + encodeURIComponent(request.query));
+      if (request.sort) q.push("sort=" + request.sort.id);
+      q.push("page=" + request.page);
+      var data = await json("/api/books?" + q.join("&"));
+      return { results: data.books.map(function (b) { return { id: b.id, title: b.title, cover: b.cover }; }), isLastPage: !data.more };
+    }
+    async getContent(contentId) {
+      var b = await json("/api/book/" + contentId);
+      return { title: b.title, cover: b.cover, summary: b.blurb, status: b.state, contentType: 4, tags: b.tags.map(function (t) { return { id: t, title: t }; }) };
+    }
+    async getChapters(contentId) {
+      var list = await json("/api/book/" + contentId + "/chapters");
+      return list.map(function (c, i) {
+        return { chapterId: c.id, number: c.n, index: i, date: new Date(c.at), language: "en_US", title: c.title };
+      });
+    }
+    async getChapterData(contentId, chapterId) {
+      if (chapterId === "pics") {
+        var d = await json("/api/chapter/pics");
+        return { pages: d.images.map(function (u) { return { url: u }; }) };
+      }
+      var r = await fetch("/api/chapter/" + chapterId);
+      if (r.status !== 200) throw new Error("HTTP " + r.status);
+      return { document: r };
+    }
+  }
+  return { Target: Target };
+})();
+this.ManaPackage = _ManaPackage;

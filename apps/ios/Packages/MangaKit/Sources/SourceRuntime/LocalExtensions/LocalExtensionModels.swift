@@ -19,6 +19,9 @@ public struct LocalSourceInfo: Codable, Hashable, Sendable {
     public var novel: Bool?
     /// `kotatsu`, `shosetsu` or `ireader` for a source of the hosted formats (`hosted.install`); nil for Mihon and Aniyomi.
     public var format: String?
+    /// Ids the host listed the source under before (an IReader source's own id): what is saved under one moves to
+    /// `id` (`LegacySourceIDs`). nil from hosts that report none.
+    public var legacyIds: [String]?
 
     public var isAnime: Bool {
         family == LocalExtensionFamily.anime
@@ -36,6 +39,24 @@ public struct LocalSourceInfo: Codable, Hashable, Sendable {
         self.supportsLatest = supportsLatest
         self.pkgName = pkgName
         self.baseUrl = baseUrl
+    }
+}
+
+/// Sources that changed their id (`LocalSourceInfo.legacyIds`).
+public enum LegacySourceIDs {
+    /// Legacy id to current id, without the legacy ids a loaded source has now (`owned`, and `sources` themselves):
+    /// what is saved under those is that source's.
+    public static func moves(_ sources: [LocalSourceInfo], owned: Set<Int64>) -> [Int64: Int64] {
+        let taken = owned.union(sources.compactMap { Int64($0.id) })
+        var moves: [Int64: Int64] = [:]
+        for source in sources {
+            guard let to = Int64(source.id) else { continue }
+            for from in (source.legacyIds ?? []).compactMap({ Int64($0) })
+                where !taken.contains(from) && moves[from] == nil {
+                moves[from] = to
+            }
+        }
+        return moves
     }
 }
 

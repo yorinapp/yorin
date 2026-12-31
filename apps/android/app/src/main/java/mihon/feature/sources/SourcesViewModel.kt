@@ -91,6 +91,7 @@ import mihon.feature.media.stremio.StremioSelection
 import mihon.feature.media.stremio.ui.discoverRowId
 import mihon.feature.media.ui.mediaErrorMessage
 import mihon.feature.novels.ireader.IReaderEntry
+import mihon.feature.novels.mana.ManaBooks
 import mihon.feature.novels.runtime.NovelRepoEntry
 import mihon.feature.novels.runtime.NovelRepoParser
 import mihon.feature.novels.runtime.NovelSourceManager
@@ -948,7 +949,7 @@ class SourcesViewModel(
             var error: String? = null
             for (entry in state.repo.entries.filter { it.id in ids && it.unsupported == null }) {
                 try {
-                    jsManager.installShim(entry)
+                    installShimSource(entry)
                     added++
                 } catch (e: CancellationException) {
                     throw e
@@ -957,6 +958,24 @@ class SourcesViewModel(
                 }
             }
             add.value = state.copy(busy = false, error = error, added = added.takeIf { it > 0 })
+        }
+    }
+
+    /**
+     * Installs a manga shim source. A Mana source whose chapters are documents (a book source, [ManaBooks]'s rule on
+     * its code) is installed in Novels instead, where it reads as text.
+     */
+    private suspend fun installShimSource(entry: ShimRepoEntry) {
+        val codeUrl = entry.codeUrl
+        if (entry.format != ShimFormat.MANA || entry.inlineCode != null || codeUrl == null) {
+            jsManager.installShim(entry)
+            return
+        }
+        val code = fetchBytes(codeUrl) ?: error("Couldn't read $codeUrl")
+        if (ManaBooks.isDocumentSource(code.toString(Charsets.UTF_8))) {
+            novels.installMana(ManaBooks.novelEntry(entry.raw, codeUrl, entry.iconUrl), entry.raw.toString(), code)
+        } else {
+            jsManager.installShim(entry, code)
         }
     }
 

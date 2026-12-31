@@ -278,6 +278,49 @@ class NovelRepository {
     return updated;
   });
 
+  /// Moves the novels saved under source [from] to [to], with their folder sync stamps; a source changed its id (Android
+  /// `NovelRepository.moveSource`). Where both ids have the same novel, the one with nothing of the user's is deleted;
+  /// if both have, the old one stays.
+  void moveSource(int from, int to) {
+    if (db.read((raw) => raw.select('SELECT 1 FROM novel WHERE source_id = ? LIMIT 1', [from])).isEmpty) return;
+    db.write(libraryTables, (raw) {
+      // Not the user's changes: nothing is stamped for sync, the existing stamps move with their novels.
+      raw.execute('UPDATE sync_flags SET suppress = 1 WHERE id = 1');
+      for (final row in raw.select('SELECT * FROM novel WHERE source_id = ?', [from])) {
+        final novel = NovelRecord.fromRow(row);
+        final other = _bySource(raw, to, novel.url);
+        if (other != null) {
+          final empty = [other.id!, novel.id!].where((id) => !_hasUserData(raw, id)).firstOrNull;
+          if (empty == null) continue;
+          raw.execute('DELETE FROM novel WHERE _id = ?', [empty]);
+          if (empty == novel.id) continue;
+        }
+        raw.execute('UPDATE novel SET source_id = ? WHERE _id = ?', [to, novel.id]);
+        // Keys start `source_id\nurl`: the novel's stamps, its chapters' and its tracks'.
+        final oldKey = '$from\n${novel.url}';
+        raw.execute(
+          'UPDATE OR REPLACE novel_sync_changes SET key = ? || substr(key, instr(key, char(10))) '
+          "WHERE entity != 'category' AND (key = ? OR instr(key, ? || char(10)) = 1)",
+          ['$to', oldKey, oldKey],
+        );
+        raw.execute(
+          'UPDATE OR REPLACE novel_sync_position_devices SET key = ? || substr(key, instr(key, char(10))) '
+          'WHERE key = ? OR instr(key, ? || char(10)) = 1',
+          ['$to', oldKey, oldKey],
+        );
+      }
+      raw.execute('UPDATE sync_flags SET suppress = 0 WHERE id = 1');
+    });
+  }
+
+  /// Whether deleting the novel would lose something of the user's.
+  static bool _hasUserData(Database raw, int id) => raw.select('''
+        SELECT 1 FROM novel n WHERE n._id = ? AND (n.favorite = 1 OR n.file_path IS NOT NULL OR EXISTS (
+          SELECT 1 FROM novel_chapter c WHERE c.novel_id = n._id AND (
+            c.read = 1 OR c.bookmark = 1 OR c.locator IS NOT NULL OR c.progress > 0
+            OR EXISTS (SELECT 1 FROM novel_history h WHERE h.chapter_id = c._id))))
+      ''', [id]).isNotEmpty;
+
   NovelRecord save(NovelRecord novel) => db.write({'novel'}, (raw) {
     if (novel.id == null) return _insert(raw, novel);
     _update(raw, novel);

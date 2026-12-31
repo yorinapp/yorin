@@ -46,6 +46,26 @@ FROM novel
 WHERE favorite = 1
 ORDER BY title COLLATE NOCASE;
 
+getBySource:
+SELECT *
+FROM novel
+WHERE source_id = :sourceId;
+
+setSource:
+UPDATE novel SET source_id = :sourceId WHERE _id = :id;
+
+-- Whether deleting the novel would lose something of the user's.
+hasUserData:
+SELECT n.favorite = 1 OR n.file_path IS NOT NULL OR EXISTS(
+    SELECT 1 FROM novel_chapter c
+    WHERE c.novel_id = n._id AND (
+        c.read = 1 OR c.bookmark = 1 OR c.locator IS NOT NULL OR c.progress > 0
+        OR EXISTS(SELECT 1 FROM novel_history h WHERE h.chapter_id = c._id)
+    )
+)
+FROM novel n
+WHERE n._id = :id;
+
 insert:
 INSERT INTO novel(
     source_id, url, title, author, artist, description, genre, status, cover_url, kind, favorite, date_added,

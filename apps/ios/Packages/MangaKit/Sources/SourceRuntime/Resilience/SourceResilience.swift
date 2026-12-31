@@ -29,7 +29,7 @@ public enum SourceResilience {
     ]
     private static let challengeStatuses = [403, 429, 503]
 
-    /// `classify(response)`: rules 1 to 7 of the README. Header names are matched without case.
+    /// `classify(response)`: rules 1 to 8 of the README. Header names are matched without case.
     public static func classify(
         status: Int,
         headers: [String: String],
@@ -38,6 +38,11 @@ public enum SourceResilience {
     ) -> ResponseOutcome {
         if (100 ..< 400).contains(status) {
             return .ok
+        }
+        // Cloudflare's origin errors (520 to 527): the site is down. Their pages carry `cf-error-details` like a
+        // refusal.
+        if (520 ... 527).contains(status) {
+            return .httpError(status: status)
         }
         let head = String(decoding: body.prefix(ResilienceTimings.bodySniffBytes), as: UTF8.self).lowercased()
         let checkMark = checkMarks.contains(where: head.contains)

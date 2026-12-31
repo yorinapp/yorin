@@ -17,6 +17,7 @@ const PAPERBACK: &str = include_str!("../../../../../contracts/source-shims/pape
 const MANA: &str = include_str!("../../../../../contracts/source-shims/mana/mana-shim.js");
 const SUWATTE: &str = include_str!("../../../../../contracts/source-shims/suwatte/suwatte-shim.js");
 const SEANIME: &str = include_str!("../../../../../contracts/source-shims/seanime/seanime-shim.js");
+const TS_STRIP: &str = include_str!("../../../../../contracts/source-shims/seanime/ts-strip.js");
 const PINS: &str = include_str!("../../../../../contracts/source-shims/shims.sha256");
 
 /// The manga formats that run through a shim.
@@ -91,6 +92,30 @@ pub fn preamble(format: ShimFormat) -> Result<Vec<(&'static str, &'static str)>,
         ("manga-base.js", checked("common/manga-base.js", MANGA_BASE)?),
         ("shim.js", checked(&format.path(), format.text())?),
     ])
+}
+
+/// [`preamble`] for a stored shim source: a Seanime TypeScript extension also gets `ts-strip.js` (the bundled
+/// TypeScript transform the shim converts its payload with); nothing else loads it.
+pub fn preamble_for(bundle: &ShimBundle) -> Result<Vec<(&'static str, &'static str)>, JsError> {
+    let mut files = preamble(bundle.format)?;
+    if bundle.format == ShimFormat::Seanime && seanime_is_typescript(&bundle.entry_json) {
+        files.push(("ts-strip.js", ts_strip()?));
+    }
+    Ok(files)
+}
+
+/// `ts-strip.js`, pin-checked.
+pub fn ts_strip() -> Result<&'static str, JsError> {
+    checked("seanime/ts-strip.js", TS_STRIP)
+}
+
+/// Whether a Seanime load entry (`{manifest, …}`, as JSON text) is a TypeScript extension.
+pub fn seanime_is_typescript(entry_json: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(entry_json).is_ok_and(|entry| {
+        entry["manifest"]["language"]
+            .as_str()
+            .is_some_and(|l| l.eq_ignore_ascii_case("typescript"))
+    })
 }
 
 /// The Seanime shim's script for a bare manifest-reading context (shim-base and the shim).
@@ -169,6 +194,16 @@ mod tests {
         }
         assert!(preamble(ShimFormat::Paperback).is_ok());
         assert!(seanime_media_scripts().is_ok());
+        assert!(ts_strip().is_ok());
+    }
+
+    #[test]
+    fn only_a_typescript_seanime_bundle_loads_ts_strip() {
+        let ts = ShimBundle::new(ShimFormat::Seanime, r#"{"manifest":{"language":"TypeScript"}}"#, "");
+        let js = ShimBundle::new(ShimFormat::Seanime, r#"{"manifest":{"language":"javascript"}}"#, "");
+        let names = |b: &ShimBundle| preamble_for(b).unwrap().into_iter().map(|(n, _)| n).collect::<Vec<_>>();
+        assert_eq!(names(&ts).last(), Some(&"ts-strip.js"));
+        assert!(!names(&js).contains(&"ts-strip.js"));
     }
 
     #[test]

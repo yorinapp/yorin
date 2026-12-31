@@ -1,0 +1,19 @@
+{
+  "sources": [
+    {
+      "id": "app.yorin.tests.mana-books",
+      "name": "Example Mana Books",
+      "version": "1.2.0",
+      "description": "Example book source for Yorin's tests: chapters are documents.",
+      "website": "https://books.example.test",
+      "supportedLanguages": ["en_US"],
+      "rating": 0,
+      "thumbnail": "icon.png",
+      "path": "Example Mana Books",
+      "environment": "source",
+      "intents": 3152904,
+      "hash": "2222222222222222222222222222222222222222222222222222222222222222"
+    }
+  ],
+  "repositoryName": "Example Mana Books Repository"
+}

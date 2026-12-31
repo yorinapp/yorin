@@ -506,6 +506,8 @@ fn is_installed(state: &MangaState, media: &MediaState, e: &ShimRepoEntry, novel
             .iter()
             .any(|i| i.entry.id == e.source_id && i.entry.origin == "seanime"),
         _ if e.format == "ireader" => novels.manager.installed().iter().any(|i| i.entry.id == e.source_id),
+        // A Mana book source is installed in Novels as `mana.<id>`.
+        _ if e.format == "mana" && novels.manager.installed().iter().any(|i| i.entry.id == e.pkg()) => true,
         _ => state
             .extensions
             .read()
@@ -601,6 +603,23 @@ pub async fn shim_add(
                         (None, Some(code_url)) => fetch(&state, code_url).await?,
                         (None, None) => return Err(AppError::Source(format!("{} has no code to download", e.name))),
                     };
+                    if e.format == "mana" && yorin_novel::mana::is_document_source(&code) {
+                        // A Mana book source (chapters sent as documents) reads in Novels.
+                        let plugin = yorin_novel::mana::plugin_entry(
+                            &e.entry_json,
+                            e.code_url.as_deref().unwrap_or_default(),
+                            e.icon_url.clone(),
+                        );
+                        let bundle = yorin_novel::mana::ManaBundle {
+                            entry_json: e.entry_json.clone(),
+                            code,
+                        };
+                        return novels
+                            .manager
+                            .install_script(bundle.script().as_bytes(), &plugin)
+                            .map(|_| ())
+                            .map_err(|x| AppError::Source(x.to_string()));
+                    }
                     let shim = ShimFormat::parse(&e.format).ok_or_else(|| AppError::NotFound(e.format.clone()))?;
                     state.install_shim(shim, &e, &code)
                 }

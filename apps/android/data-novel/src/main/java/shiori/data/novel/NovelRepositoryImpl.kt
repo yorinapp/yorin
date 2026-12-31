@@ -47,6 +47,28 @@ class NovelRepositoryImpl(
         }
     }
 
+    override suspend fun moveSource(from: Long, to: Long) = database.transaction {
+        val old = database.novelQueries.getBySource(from).awaitAsList()
+        if (old.isEmpty()) return@transaction
+        // Not the user's changes: nothing is stamped for sync, the existing stamps move with their novels
+        database.novel_syncQueries.setSuppressed(1)
+        old.forEach { novel ->
+            val other = database.novelQueries.getBySourceAndUrl(to, novel.url).awaitAsOneOrNull()
+            if (other != null) {
+                val empty = listOf(other._id, novel._id)
+                    .firstOrNull { !database.novelQueries.hasUserData(it).awaitAsOne() }
+                    ?: return@forEach
+                database.novelQueries.delete(empty)
+                if (empty == novel._id) return@forEach
+            }
+            database.novelQueries.setSource(to, novel._id)
+            val oldKey = "$from\n${novel.url}"
+            database.novel_syncQueries.rekeyChanges(to.toString(), oldKey)
+            database.novel_syncQueries.rekeyPositions(to.toString(), oldKey)
+        }
+        database.novel_syncQueries.setSuppressed(0)
+    }
+
     override suspend fun updateWithDetails(id: Long, details: NovelDetails, now: Long): Novel? {
         val novel = getById(id) ?: return null
         val updated = novel.copy(

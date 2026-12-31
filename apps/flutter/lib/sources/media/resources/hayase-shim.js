@@ -10,6 +10,8 @@
 // - Subtitle sources become subtitle tracks `{url, lang, label, format, default}`.
 // - Web-seed sources become offers with `webSeeds` (or direct HTTP offers when there is no hash).
 // - Usenet (NZB) sources are not supported (owner, 2026-12-29) and say so.
+// - `anidbAid`/`anidbEid` the app does not send come from the public ani.zip mapping of the
+//   AniList id, as in Hayase.
 //
 // Written fresh for Yorin from Hayase's published extension interfaces (the manifest entry, the
 // TorrentQuery and TorrentResult types). No Hayase code is copied. Every app bundles this exact
@@ -247,6 +249,65 @@
     return out;
   }
 
+  // ── AniDB ids from the ani.zip mapping ───────────────────────────────────
+  // Some extensions search by AniDB anime and episode id ("No anidbEid provided" otherwise). The
+  // apps send an AniList id; like Hayase, the shim then reads the public ani.zip mapping for it and
+  // fills `anidbAid` and `anidbEid` (the episode's) when the app sent none. One lookup per AniList id
+  // in this context; a failed lookup is retried after five minutes and leaves the ids out.
+  var ANIZIP = "https://api.ani.zip/mappings?anilist_id=";
+  var mappings = {};
+  var mappingCount = 0;
+
+  function aniMapping(anilistId) {
+    var key = String(anilistId);
+    var hit = mappings[key];
+    if (hit && (hit.value || Date.now() - hit.at < 300000)) return hit.promise;
+    if (++mappingCount > 200) {
+      mappings = {};
+      mappingCount = 1;
+    }
+    var entry = { at: Date.now(), value: null };
+    entry.promise = Promise.resolve()
+      .then(function () {
+        return g.fetch(ANIZIP + encodeURIComponent(key), { timeoutMs: 10000 });
+      })
+      .then(function (res) {
+        return res && res.status >= 200 && res.status < 300 ? res.json() : null;
+      })
+      .then(
+        function (data) {
+          entry.value = data && typeof data === "object" ? data : null;
+          return entry.value;
+        },
+        function () {
+          return null;
+        },
+      );
+    mappings[key] = entry;
+    return entry.promise;
+  }
+
+  /** The app's query with `anidbAid` and `anidbEid` filled from ani.zip where it sent none. */
+  function withAniDB(q) {
+    var r = q || {};
+    var id = Number(r.anilistId) || 0;
+    var none = function (v) { return v === undefined || v === null || v === ""; };
+    var needAid = none(r.anidbAid);
+    var needEid = none(r.anidbEid) && !none(r.episode);
+    if (id <= 0 || (!needAid && !needEid) || typeof g.fetch !== "function") return Promise.resolve(r);
+    return aniMapping(id).then(function (m) {
+      if (!m) return r;
+      var out = {};
+      for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) out[k] = r[k];
+      var aid = m.mappings ? Number(m.mappings.anidb_id) : 0;
+      if (needAid && aid > 0) out.anidbAid = aid;
+      var ep = m.episodes ? m.episodes[String(Number(r.episode))] : null;
+      var eid = ep ? Number(ep.anidbEid) : 0;
+      if (needEid && eid > 0) out.anidbEid = eid;
+      return out;
+    });
+  }
+
   var B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
   /** 40 hex (any case) or 32 base32 characters, with or without urn:btih: → lower-case hex, else null. */
@@ -449,9 +510,10 @@
               return true;
             });
           }
-          var query = queryFrom(args[0], info);
-          return Promise.resolve(impl[method](query)).then(function (results) {
-            return method === "subtitles" ? tracksFrom(results) : offersFrom(results, method, info);
+          return withAniDB(args[0]).then(function (q) {
+            return Promise.resolve(impl[method](queryFrom(q, info))).then(function (results) {
+              return method === "subtitles" ? tracksFrom(results) : offersFrom(results, method, info);
+            });
           });
         })
         .then(

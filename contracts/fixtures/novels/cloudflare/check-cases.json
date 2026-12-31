@@ -83,6 +83,16 @@
       },
       "body": "<!DOCTYPE html><html><head><title>Not found</title></head><body>No such page.</body></html>\n",
       "expected": "none"
+    },
+    {
+      "name": "site down behind Cloudflare (522) is a plain error",
+      "status": 522,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "server": "cloudflare"
+      },
+      "body": "<!DOCTYPE html><html><head><title>demo.example.test | 522: Connection timed out</title></head><body><div id=\"cf-error-details\">Connection timed out</div></body></html>",
+      "expected": "none"
     }
   ]
 }

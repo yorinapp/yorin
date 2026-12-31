@@ -89,6 +89,15 @@
     {
       "url": "https://suwatte.example.test/api/list/popular?page=1",
       "body": "{\"items\":[{\"id\":\"s1\",\"name\":\"Lantern\",\"cover\":\"/c/s1.jpg\"}]}"
+    },
+    {
+      "url": "https://suwatte.example.test/api/series?page=1&q=bell&contentRating%5B%5D=safe&contentRating%5B%5D=suggestive",
+      "file": "pages/catalog-popular.json"
+    },
+    {
+      "url": "https://suwatte.example.test/api/chapters/cf",
+      "status": 403,
+      "body": "Blocked"
     }
   ],
   "cases": [
@@ -593,6 +602,72 @@
             "imageUrl": "https://suwatte.example.test/i/c1-1.png"
           }
         ]
+      }
+    },
+    {
+      "name": "catalog source: an array parameter is sent with brackets (contentRating[]=a&contentRating[]=b)",
+      "source": "catalog",
+      "call": "getSearchManga",
+      "args": [
+        1,
+        "bell",
+        []
+      ],
+      "expect": {
+        "equals": {
+          "mangas": [
+            {
+              "url": "k1",
+              "title": "Example Bell",
+              "thumbnail_url": "https://suwatte.example.test/c/s1.png",
+              "status": 0,
+              "update_strategy": 0,
+              "initialized": false
+            }
+          ],
+          "hasNextPage": true
+        },
+        "requests": [
+          "GET https://suwatte.example.test/api/series?page=1&q=bell&contentRating%5B%5D=safe&contentRating%5B%5D=suggestive Referer=https://suwatte.example.test/"
+        ]
+      }
+    },
+    {
+      "name": "catalog source: a CloudflareError from the source names the check",
+      "source": "catalog",
+      "call": "getPageList",
+      "args": [
+        {
+          "url": "k1\tcf"
+        }
+      ],
+      "expect": {
+        "error": {
+          "contains": "Cloudflare check"
+        }
+      }
+    },
+    {
+      "name": "catalog source: after a CloudflareError, getCloudflareRequest is the page that was blocked",
+      "source": "catalog",
+      "call": "getCloudflareRequest",
+      "args": [],
+      "before": [
+        {
+          "call": "getPageList",
+          "args": [
+            {
+              "url": "k1\tcf"
+            }
+          ],
+          "expectError": true
+        }
+      ],
+      "expect": {
+        "equals": {
+          "url": "https://suwatte.example.test/api/chapters/cf",
+          "headers": {}
+        }
       }
     },
     {

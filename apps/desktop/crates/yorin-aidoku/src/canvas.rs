@@ -43,6 +43,10 @@ impl HostImage {
         self.decoded
             .get_or_init(|| {
                 let data = self.data.as_ref()?;
+                #[cfg(target_pointer_width = "64")]
+                if crate::avif::is_avif(data) {
+                    return crate::avif::decode(data);
+                }
                 image::load_from_memory(data).ok().map(|i| i.to_rgba8())
             })
             .as_ref()

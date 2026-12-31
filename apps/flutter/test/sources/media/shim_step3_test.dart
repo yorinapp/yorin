@@ -17,6 +17,7 @@ import 'package:yorin/sources/media/shim_repos.dart';
 import 'package:yorin/sources/media/source_shims.dart';
 import 'package:yorin/features/sources/sources_catalog.dart' show shimHasUpdate;
 import 'package:yorin/sources/novel/ireader_source.dart';
+import 'package:yorin/sources/novel/mana_source.dart';
 import 'package:yorin/sources/novel/novel_js_context.dart';
 import 'package:yorin/sources/novel/novel_repo.dart';
 import 'package:yorin/sources/novel/novel_storage.dart';
@@ -24,7 +25,7 @@ import 'package:yorin/sources/novel/novel_transport.dart';
 
 import 'media_test_support.dart';
 
-/// Step 3's other fixtures (contracts/fixtures/sources/{seanime,ireader}), in the real media and novel contexts the way
+/// Step 3's other fixtures (contracts/fixtures/sources/{seanime,ireader}, Mana's novel cases), in the real media and novel contexts the way
 /// `contracts/source-shims/test/run.mjs` runs them, and the repository files of every new format read into entries.
 const _fixtures = '../../contracts/fixtures/sources';
 
@@ -135,6 +136,7 @@ void main() {
               shim: shims.need(SourceShim.seanime),
               sourceId: (src['sourceId'] as String?) ?? 'seanime.example',
               entry: entry,
+              tsStrip: shims[SourceShim.tsStrip],
               code: code,
               settings: ((c['settings'] as Map?) ?? const {}).cast<String, Object?>(),
               transport: transport,
@@ -156,7 +158,13 @@ void main() {
               value = jsonDecode(context.describeJson());
             } else {
               for (final pre in ((c['before'] as List?) ?? const []).cast<Map<String, Object?>>()) {
-                await context.invoke(pre['call']! as String, jsonEncode(pre['args']));
+                // A `settings` step replaces the stored values, as the app does when the user changes one.
+                final changed = pre['settings'] as Map?;
+                if (changed != null) {
+                  context.setSettings(changed.cast<String, Object?>());
+                } else {
+                  await context.invoke(pre['call']! as String, jsonEncode(pre['args']));
+                }
               }
               value = jsonDecode(await context.invoke(c['call']! as String, jsonEncode(c['args'])));
             }
@@ -237,6 +245,73 @@ void main() {
             ),
             source: source,
             pluginId: src['id']! as String,
+            transport: _NovelRoutes(spec, dir, log),
+            storage: FileNovelPluginStorage.memory(),
+          );
+          switch (c['call']) {
+            case 'load':
+              value = {'ok': true};
+            case 'describe':
+              value = jsonDecode(context.describe());
+            default:
+              final reply = jsonDecode(await context.invoke(c['call']! as String, jsonEncode(c['args'] ?? const [])));
+              if (reply is Map && reply['error'] != null) {
+                error = jsonEncode(reply['error']);
+              } else {
+                value = reply;
+              }
+          }
+        } catch (e) {
+          error = '$e';
+        } finally {
+          context?.dispose();
+        }
+        final wanted = expected['error'] as Map?;
+        if (wanted != null) {
+          expect(error, isNotNull, reason: 'expected an error with "${wanted['contains']}"');
+          expect(error, contains(wanted['contains']! as String));
+        } else {
+          expect(error, isNull);
+          if (expected.containsKey('equals')) expect(value, expected['equals']);
+        }
+        if (expected['requests'] != null) expect(log, (expected['requests']! as List).cast<String>());
+      });
+    }
+  });
+
+  group('Mana book sources in Novels (contracts/fixtures/sources/mana/cases.json, novel and install)', () {
+    final dir = '$_fixtures/mana';
+    final spec = _json('$dir/cases.json');
+    final cases = (spec['cases']! as List).cast<Map<String, Object?>>().where((c) => c['context'] == 'novel' || c['context'] == 'install').toList();
+    test('the novel and install cases are all here', () => expect(cases.length, 13));
+    for (final c in cases) {
+      test(c['name']! as String, () async {
+        final expected = c['expect']! as Map<String, Object?>;
+        final src = (spec['sources']! as Map)[c['source']]! as Map<String, Object?>;
+        final code = File('$dir/${src['code']}').readAsStringSync();
+        if (c['context'] == 'install') {
+          expect(ManaBooks.isDocumentSource(code), expected['equals']);
+          return;
+        }
+        final list = _json('$dir/${src['list']}');
+        final sourceEntry = (list['sources']! as List).cast<Map<String, Object?>>().firstWhere((e) => e['id'] == src['id']);
+        final entry = ManaBooks.novelEntry({'source': sourceEntry, 'repoUrl': src['repoUrl']}, scriptUrl: Uri.parse('https://example.test/code.mana'));
+        final log = <String>[];
+        Object? value;
+        String? error;
+        NovelJsContext? context;
+        try {
+          context = NovelJsContext.load(
+            engines: engines,
+            scripts: NovelScripts(
+              prelude: scripts.novelPrelude,
+              vendor: scripts.novelVendor,
+              runtime: File('lib/sources/novel/resources/runtime.js').readAsStringSync(),
+              shimBase: shims.need(SourceShim.shimBase),
+              manaShim: shims.need(SourceShim.mana),
+            ),
+            source: ManaEnvelope.encode(entry: entry.manaEntry!, code: code),
+            pluginId: entry.pluginId,
             transport: _NovelRoutes(spec, dir, log),
             storage: FileNovelPluginStorage.memory(),
           );

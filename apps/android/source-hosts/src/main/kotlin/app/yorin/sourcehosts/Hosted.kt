@@ -110,6 +110,12 @@ data class HostedNovel(
 interface HostedNovelSource {
     val info: HostedSourceInfo
 
+    /**
+     * Ids this source was listed under before (an IReader source's own `id`), so saved novels that name one still find
+     * it. Not part of [info].
+     */
+    val legacyIds: List<Long> get() = emptyList()
+
     suspend fun popular(page: Int): List<HostedNovelItem>
     suspend fun search(query: String, page: Int): List<HostedNovelItem>
 
@@ -129,9 +135,11 @@ class HostedSourceException(message: String, cause: Throwable? = null) : Excepti
 
 object SourceIds {
     /**
-     * The source id of a format that has no ids of its own: Mihon's rule (the first 8 bytes of an MD5, big-endian,
-     * sign bit cleared) over `"<format>/<key>"`. Kotatsu's key is the parser's source name, Shosetsu's the
-     * extension's `id`. IReader sources keep their own `id`, like Mihon and Tsundoku sources.
+     * The source id of a hosted format: Mihon's rule (the first 8 bytes of an MD5, big-endian, sign bit cleared)
+     * over `"<format>/<key>"`. Kotatsu's key is the parser's source name, Shosetsu's the extension's `id`, IReader's
+     * the source's own `id` (IReader derives it from `"name/lang/versionId"` exactly as Mihon does, so an IReader and a
+     * Tsundoku extension for one site would otherwise share an id). Mihon and Tsundoku sources keep their own ids; a
+     * Mihon key has two slashes and these keys one, so the two never hash the same string.
      */
     fun of(format: String, key: String): Long {
         val bytes = MessageDigest.getInstance("MD5").digest("$format/$key".toByteArray())

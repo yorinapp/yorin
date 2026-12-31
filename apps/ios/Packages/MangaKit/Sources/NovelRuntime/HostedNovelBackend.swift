@@ -19,6 +19,11 @@ public struct HostedNovelBackend: Sendable {
         Int64(info.id) ?? 0
     }
 
+    /// `LocalSourceInfo.legacyIds` as ids.
+    public var legacyIDs: [Int64] {
+        (info.legacyIds ?? []).compactMap { Int64($0) }
+    }
+
     private struct ListJSON: Decodable {
         var mangas: [MangaJSON]
     }

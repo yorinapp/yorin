@@ -63,6 +63,9 @@ class NovelPlugin {
 
   int get sourceId => NovelIds.lnreaderSourceId(description.id);
 
+  /// Ids the source was listed under before ([sourceId] is the current one).
+  List<int> get legacyIds => const [];
+
   /// `showLatestNovels` and `filters` (`{key: {type, value}}`) are left out when default.
   Future<List<NovelItem>> popularNovels(
     int page, {

@@ -104,6 +104,10 @@ pub fn classify(status: u16, headers: &[(String, String)], body: &[u8], now: f64
     if (100..400).contains(&status) {
         return Outcome::Ok;
     }
+    // Cloudflare's origin errors (520 to 527): the site is down. Their pages carry `cf-error-details` like a refusal.
+    if (520..=527).contains(&status) {
+        return Outcome::HttpError { status };
+    }
     let head = String::from_utf8_lossy(&body[..body.len().min(BODY_SNIFF_BYTES)]).to_lowercase();
     let check_mark = CHECK_MARKS.iter().any(|m| head.contains(m));
     let block_page = !check_mark && BLOCK_MARKS.iter().any(|m| head.contains(m));

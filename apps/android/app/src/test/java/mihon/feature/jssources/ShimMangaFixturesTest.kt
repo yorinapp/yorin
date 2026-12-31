@@ -16,6 +16,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import mihon.feature.media.runtime.MediaSecretCipher
+import mihon.feature.media.runtime.MediaShims
 import mihon.feature.sources.ShimFixtureSupport
 import mihon.feature.sources.ShimFixtureSupport.check
 import mihon.feature.sources.ShimFixtureSupport.checkRequests
@@ -110,7 +111,14 @@ class ShimMangaFixturesTest {
             val src = spec["sources"]!!.jsonObject[case["source"]!!.jsonPrimitive.content]!!.jsonObject
             val code = src["code"]?.jsonPrimitive?.content?.let { read(File(dir, it)) } ?: ""
             val entry = ShimFixtureSupport.entry(format, src, dir)
-            val load = JsShimLoad(scripts(spec), spec["loader"]!!.jsonPrimitive.content, entry.toString(), code)
+            // A Seanime TypeScript extension also gets ts-strip.js, as JsExtensionManager.shimScripts loads it
+            val tsStrip = if (format == "seanime" && MediaShims.seanimeIsTypeScript(entry.toString())) {
+                listOf("ts-strip.js" to read(File(ShimFixtureSupport.shims, "seanime/ts-strip.js")))
+            } else {
+                emptyList()
+            }
+            val load =
+                JsShimLoad(scripts(spec) + tsStrip, spec["loader"]!!.jsonPrimitive.content, entry.toString(), code)
             var error: String? = null
             var value: JsonElement? = null
             var runtime: JsExtensionRuntime? = null
@@ -158,22 +166,22 @@ class ShimMangaFixturesTest {
 
     @Test
     fun `paperback cases run in the manga context`() {
-        runFormat("paperback") shouldBe 34
+        runFormat("paperback") shouldBe 36
     }
 
     @Test
     fun `mana cases run in the manga context`() {
-        runFormat("mana") shouldBe 18
+        runFormat("mana") shouldBe 20
     }
 
     @Test
     fun `suwatte cases run in the manga context`() {
-        runFormat("suwatte") shouldBe 19
+        runFormat("suwatte") shouldBe 22
     }
 
     @Test
     fun `seanime manga cases run in the manga context`() {
-        runFormat("seanime") shouldBe 11
+        runFormat("seanime") shouldBe 14
     }
 
     @Test

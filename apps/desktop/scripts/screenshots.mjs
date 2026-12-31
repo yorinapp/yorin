@@ -32,7 +32,7 @@ const current = { seenRelease: '2026-12-desktop-0.1.21' };
 const fresh = { seenRelease: '2026-12-desktop-0.1.21' };
 
 /** The newest release already seen (the Suggestions screens). */
-const latest = '2026-12-desktop-0.1.27';
+const latest = '2026-12-desktop-0.1.30';
 
 /** Setup sync (docs/setup-sync.md): the browser mock's account, signed in and let in from the waitlist. */
 async function signedIn(p) {

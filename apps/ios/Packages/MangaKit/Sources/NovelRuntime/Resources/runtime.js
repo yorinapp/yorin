@@ -527,7 +527,9 @@
     // answer with `cf-mitigated: challenge`, or whose page has a check's marks (contracts/fixtures/novels/cloudflare).
     var BLOCK_MARKS = ["sorry, you have been blocked", "you are unable to access", "cf-error-details", "error code: 1020", "access denied | "];
     var CHECK_MARKS = ["just a moment", "cf-chl", "challenge-platform", "turnstile"];
-    function isBlockPage(headers, text) {
+    function isBlockPage(headers, text, status) {
+        // Cloudflare's origin errors (520 to 527): the site is down, though the page has the same marks.
+        if (status >= 520 && status <= 527) return false;
         if (headerOf(headers, "cf-mitigated").toLowerCase() === "challenge") return false;
         var head = String(text || "").slice(0, 16384).toLowerCase();
         if (CHECK_MARKS.some(function (m) { return head.indexOf(m) >= 0; })) return false;
@@ -638,7 +640,7 @@
                         var sample;
                         try { sample = getText(); } catch (e) { sample = ""; }
                         if (looksLikeChallenge(res, sample)) { sawChallenge(res.url || url); response._challenge = true; }
-                        else if (isBlockPage(res.headers, sample)) { sawBlock(res.url || url); response._blocked = true; }
+                        else if (isBlockPage(res.headers, sample, response.status)) { sawBlock(res.url || url); response._blocked = true; }
                     }
                     resolve(response);
                 } catch (e) { reject(e); }

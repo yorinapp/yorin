@@ -465,7 +465,12 @@ struct NovelBrowserDataTests {
                 headerFields: headers
             ))
             let challenge = expected == "challenge"
-            #expect(CloudflareChallenge.isBlockPage(headers: headers, body: body) == (expected == "blocked"), "\(name)")
+            // A 520–527 (the site is down) is a plain error even though its page carries `cf-error-details`.
+            let down = (520 ... 527).contains(status)
+            #expect(
+                (CloudflareChallenge.isBlockPage(headers: headers, body: body) && !down) == (expected == "blocked"),
+                "\(name)"
+            )
             #expect(CloudflareChallenge.isChallenge(response, body: body) == challenge, "\(name)")
             #expect(
                 NovelBrowserMode.looksLikeCheck(status: status, headers: headers, body: body) == challenge,

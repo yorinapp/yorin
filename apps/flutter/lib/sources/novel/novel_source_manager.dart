@@ -8,6 +8,7 @@ import '../../data/db/novel_records.dart';
 import '../js/js_engine.dart';
 import '../media/source_shims.dart' show SourceShim;
 import 'ireader_source.dart';
+import 'mana_source.dart';
 import 'novel_js_context.dart';
 import 'novel_models.dart';
 import 'novel_plugin.dart';
@@ -62,6 +63,8 @@ abstract final class NovelRuntimeAssets {
       vendor: texts['vendor.js']!,
       runtime: texts['runtime.js']!,
       ireaderShim: await SourceShim.ireader.load(bundle),
+      shimBase: await SourceShim.shimBase.load(bundle),
+      manaShim: await SourceShim.mana.load(bundle),
     );
   }
 }
@@ -199,9 +202,21 @@ class NovelSourceManager {
         runtime: runtime == null ? '' : utf8.decode(await _get(runtime), allowMalformed: true),
         code: utf8.decode(script, allowMalformed: true),
       ));
+    } else if (entry.manaEntry != null) {
+      script = utf8.encode(ManaEnvelope.encode(entry: entry.manaEntry!, code: utf8.decode(script, allowMalformed: true)));
     }
     // The plugin must load before it is kept.
     _load(utf8.decode(script, allowMalformed: true), entry.pluginId).dispose();
+    final record = plugins.install(entry, script);
+    _loaded.remove(record.id)?.dispose();
+    _changes.add(null);
+    return record;
+  }
+
+  /// Test-loads and keeps a Mana book source whose [code] is already downloaded ([NovelRepoEntry.manaEntry] set).
+  Future<InstalledNovelPlugin> installManaBook(NovelRepoEntry entry, String code) async {
+    final script = utf8.encode(ManaEnvelope.encode(entry: entry.manaEntry ?? '{}', code: code));
+    _load(utf8.decode(script), entry.pluginId).dispose();
     final record = plugins.install(entry, script);
     _loaded.remove(record.id)?.dispose();
     _changes.add(null);
@@ -226,6 +241,12 @@ class NovelSourceManager {
   /// Drops the running plugin so the next call loads it again and reads its settings afresh.
   void reloadPlugin(int sourceId) => _loaded.remove(sourceId)?.dispose();
 
+  ({InstalledNovelPlugin record, NovelPlugin plugin})? _legacy(int sourceId) =>
+      _external.where((e) => e.plugin.legacyIds.contains(sourceId)).firstOrNull;
+
+  /// The source that was listed under [sourceId] before, for an id no source has now.
+  InstalledNovelPlugin? legacyRecord(int sourceId) => _legacy(sourceId)?.record;
+
   /// The running plugin for a source id; throws `notInstalled`, `integrity` or a load error.
   NovelPlugin plugin(int sourceId) {
     final loaded = _loaded[sourceId];
@@ -235,6 +256,9 @@ class NovelSourceManager {
     final scan = plugins.scan();
     final record = scan.valid.where((p) => p.id == sourceId).firstOrNull;
     if (record == null) {
+      // A saved novel not yet moved to its source's new id still opens.
+      final legacy = _legacy(sourceId);
+      if (legacy != null) return legacy.plugin;
       final corrupt = scan.corrupt.where((p) => p.id == sourceId).firstOrNull;
       if (corrupt != null) throw NovelRuntimeException(NovelFailure.integrity, corrupt.pluginId);
       throw NovelRuntimeException(NovelFailure.notInstalled, '$sourceId');

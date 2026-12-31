@@ -294,7 +294,7 @@ public actor MediaSourceManager {
         // values, then inject the full set.
         let shim: String? = try switch entry.format {
         case .sora: try MediaShims.source(.sora)
-        case .seanime: try MediaShims.seanimeStreamShim()
+        case .seanime: try MediaShims.seanimeStreamShim(for: script)
         default: nil
         }
         let previous = installed[entry.id]?.description.settings ?? []

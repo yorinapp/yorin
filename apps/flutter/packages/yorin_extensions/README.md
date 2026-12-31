@@ -25,6 +25,9 @@ Also in the Android plugin:
 - **Tsundoku** (`NovelSources.kt`): a source with `isNovelSource` true and `fetchPageText` is listed with
   `"novel": true` in `sources`; one without `fetchPageText` is not loaded (reason in `NovelSources.NO_READER`). The call
   `pageText` `{source, page}` answers `{text}`.
+- **Source ids**: in `sources` the first source with an id wins (the others are left out, with a `log` event). A hosted
+  IReader source lists `legacyIds` (strings, the ids it had before `SourceIds.of("ireader", …)`); a `source` argument
+  naming one that no source owns reaches that source. The app moves what it saved under a legacy id to `id`.
 - **Kotatsu, Shosetsu and IReader** (`hosted/`, sources step 4): `apps/android/source-hosts` is compiled in place like
   Mihon's sources, and `HostedSources` installs and loads them (files under `filesDir/yorin_sources`, read-only) as
   extensions of the host: Kotatsu parsers as manga sources (`HostedCatalogue`), Shosetsu and IReader sources as

@@ -60,6 +60,14 @@ final class NovelCatalogCovers {
         found = [:]
     }
 
+    /// "Catalog first" follows a source that changed its id.
+    func move(_ moves: [Int64: Int64]) {
+        for (from, to) in moves where NovelDetailsService.catalogFirstSources().contains(from) {
+            setCatalogFirst(false, sourceID: from)
+            setCatalogFirst(true, sourceID: to)
+        }
+    }
+
     /// The card appeared: asks for its catalog cover when its source is Catalog first.
     func visible(_ lookup: NovelCoverLookup, app: AppModel) {
         guard sources.contains(lookup.sourceID) else { return }

@@ -132,6 +132,17 @@ final class AppModel {
             guard let self else { return [] }
             return localExtensions.novelHostSources() + hostedServer.novelHostSources()
         }
+        novels.ownedSourceIDs = { [weak self] in
+            guard let self else { return [] }
+            // Every installed source, loaded into the lists yet or not.
+            let installed = localExtensions.installed.flatMap(\.info.sources)
+                + hostedServer.installed.flatMap(\.ext.sources)
+            return Set(installed.compactMap { Int64($0.id) } + sources.map(\.id) + suwayomi.sources().map(\.id))
+        }
+        novels.onSourcesMoved = { [weak self] moves in
+            self?.setup.preferences?.moveSourceChoices(moves)
+            NovelCatalogCovers.shared.move(moves)
+        }
         media.localSources = { [weak self] in self?.localExtensions.animeSources() ?? [] }
         localExtensions.resumeRuntimeUpdate()
         #if DEBUG

@@ -147,7 +147,8 @@ internal class NovelBookFileDownloader(
             ) {
                 throw NovelRuntimeException.Challenge("HTTP ${response.code}", response.request.url.toString())
             }
-            if (isBlockPage(response.header("cf-mitigated"), page)) {
+            // Not Cloudflare's origin errors (520 to 527, the site is down): their pages carry a block mark too.
+            if (response.code !in 520..527 && isBlockPage(response.header("cf-mitigated"), page)) {
                 throw NovelRuntimeException.Blocked(
                     NovelRuntimeException.BLOCKED_MESSAGE,
                     response.request.url.toString(),

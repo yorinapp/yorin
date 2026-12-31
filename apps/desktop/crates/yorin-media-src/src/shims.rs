@@ -11,6 +11,7 @@ const PINS: &str = include_str!("shims/shims.sha256");
 const CONTRACT_PINS: &str = include_str!("../../../../../contracts/source-shims/shims.sha256");
 const SHIM_BASE: &str = include_str!("../../../../../contracts/source-shims/common/shim-base.js");
 const SEANIME_SHIM: &str = include_str!("../../../../../contracts/source-shims/seanime/seanime-shim.js");
+const TS_STRIP: &str = include_str!("../../../../../contracts/source-shims/seanime/ts-strip.js");
 const NOVEL_VENDOR: &str = include_str!("../../../../../shared/novel-runtime/dist/vendor.js");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -89,6 +90,39 @@ pub fn seanime_stream_shim() -> Result<String, MediaError> {
     ))
 }
 
+/// `ts-strip.js` (the bundled TypeScript transform), pin-checked: a Seanime context loads it before
+/// `__seanimeShim.load` only when the extension is TypeScript.
+pub fn ts_strip() -> Result<&'static str, MediaError> {
+    contract_checked("seanime/ts-strip.js", TS_STRIP)?;
+    Ok(TS_STRIP)
+}
+
+/// Whether a Seanime load entry (`{manifest, manifestUrl}`) is a TypeScript extension.
+pub fn seanime_is_typescript(entry: &serde_json::Value) -> bool {
+    entry["manifest"]["language"]
+        .as_str()
+        .is_some_and(|l| l.eq_ignore_ascii_case("typescript"))
+}
+
+/// [`seanime_stream_shim`] for a stored stream script (`SeanimeStream::bundle`): with `ts-strip.js` before the
+/// `load` when its entry is TypeScript.
+pub fn seanime_stream_shim_for(script: &str) -> Result<String, MediaError> {
+    let entry = script
+        .lines()
+        .next()
+        .and_then(|line| line.strip_prefix("globalThis.__seanimeEntry = "))
+        .and_then(|rest| rest.strip_suffix(';'))
+        .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok());
+    if !entry.as_ref().is_some_and(seanime_is_typescript) {
+        return seanime_stream_shim();
+    }
+    Ok(format!(
+        "{}\n{}\n__seanimeShim.load(globalThis.__seanimeEntry, globalThis.__seanimeCode);",
+        seanime_script()?,
+        ts_strip()?
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -102,6 +136,11 @@ mod tests {
     #[test]
     fn the_seanime_shim_matches_the_contract_pins() {
         assert!(seanime_script().is_ok());
+        assert!(ts_strip().is_ok());
+        let ts = "globalThis.__seanimeEntry = {\"manifest\":{\"language\":\"typescript\"}};\nglobalThis.__seanimeCode = \"\";\n";
+        assert!(seanime_stream_shim_for(ts).unwrap().contains("__tsStrip"));
+        let js = ts.replace("typescript", "javascript");
+        assert_eq!(seanime_stream_shim_for(&js).unwrap(), seanime_stream_shim().unwrap());
         assert!(seanime_stream_shim()
             .unwrap()
             .ends_with("__seanimeShim.load(globalThis.__seanimeEntry, globalThis.__seanimeCode);"));

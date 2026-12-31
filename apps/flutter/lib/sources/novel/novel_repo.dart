@@ -25,6 +25,7 @@ class NovelRepoEntry {
     this.iconUrl,
     this.runtimeUrl,
     this.ireaderEntry,
+    this.manaEntry,
     this.unsupportedReason,
   });
 
@@ -32,6 +33,9 @@ class NovelRepoEntry {
   /// shim's `load` takes it. [scriptUrl] is then the source's own bundle.
   final Uri? runtimeUrl;
   final String? ireaderEntry;
+
+  /// A Mana book source (`mana-shim.js`'s `loadNovel`): the `sources.json` entry as `{source, repoUrl}`.
+  final String? manaEntry;
 
   /// Why this device can't run it, in words (an IReader entry that is only an APK or a JAR); null when it can.
   final String? unsupportedReason;

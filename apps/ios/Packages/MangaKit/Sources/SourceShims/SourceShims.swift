@@ -20,8 +20,18 @@ public enum SourceShims {
     /// Every shim this target bundles, by the path the pin file names it by.
     public static let paths = [
         "common/shim-base.js", "common/manga-base.js", "paperback/paperback-shim.js", "mana/mana-shim.js",
-        "suwatte/suwatte-shim.js", "seanime/seanime-shim.js", "ireader/ireader-shim.js",
+        "suwatte/suwatte-shim.js", "seanime/seanime-shim.js", "seanime/ts-strip.js", "ireader/ireader-shim.js",
     ]
+
+    /// Whether a Seanime load entry (`{manifest, …}` as JSON text) is a TypeScript extension: its context then loads
+    /// `seanime/ts-strip.js` (the bundled TypeScript transform) before `__seanimeShim.load`.
+    public static func seanimeIsTypeScript(entryJSON: String) -> Bool {
+        guard let object = try? JSONSerialization.jsonObject(with: Data(entryJSON.utf8)) as? [String: Any],
+              let manifest = object["manifest"] as? [String: Any],
+              let language = manifest["language"] as? String
+        else { return false }
+        return language.lowercased() == "typescript"
+    }
 
     /// The pins, by path (`paperback/paperback-shim.js`).
     public static let pins: [String: String] = {

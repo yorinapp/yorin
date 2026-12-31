@@ -28,7 +28,7 @@ echo "Update MediaPrelude.SHA256 if the prelude changed."
 # The source shims (contracts/source-shims) and their pins
 shims="$app/../../contracts/source-shims"
 for f in sora/sora-shim.js hayase/hayase-shim.js common/shim-base.js common/manga-base.js \
-  paperback/paperback-shim.js mana/mana-shim.js suwatte/suwatte-shim.js seanime/seanime-shim.js \
+  paperback/paperback-shim.js mana/mana-shim.js suwatte/suwatte-shim.js seanime/seanime-shim.js seanime/ts-strip.js \
   ireader/ireader-shim.js shims.sha256; do
   cp "$shims/$f" "$assets/"
 done

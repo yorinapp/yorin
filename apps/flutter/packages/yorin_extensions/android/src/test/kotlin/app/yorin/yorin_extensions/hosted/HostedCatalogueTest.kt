@@ -17,6 +17,16 @@ import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import io.kotest.matchers.shouldBe
+import java.io.File
+import org.junit.jupiter.api.io.TempDir
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.Json
+import app.yorin.yorin_extensions.host.LoadedExtension
+import app.yorin.yorin_extensions.host.ImageFiles
+import app.yorin.yorin_extensions.host.ExtensionRegistry
+import app.yorin.yorin_extensions.host.ExtensionHost
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
@@ -123,6 +133,32 @@ class HostedCatalogueTest {
         settings.value(11L, "domain") shouldBe "mirror.example.test"
 
         HostJson.source(source, "kotatsu:example")["configurable"]!!.jsonPrimitive.content shouldBe "true"
+    }
+
+    @Test
+    fun `the first source of an id is listed, and a legacy id reaches its source`(@TempDir cache: File) {
+        class Moved(val name: String) : HostedNovelSource by Novels() {
+            override val info = HostedSourceInfo(13L, name, "en", "ireader", "novels")
+            override val legacyIds = listOf(5L)
+        }
+        val sources = listOf(Moved("First"), Moved("Second")).map { HostedNovelCatalogue(it, client, headers) }
+        val extension = LoadedExtension("ireader.example", "Example", "1", 1, 1.0, "SAFE", emptyList(), sources)
+        val warnings = mutableListOf<String>()
+        val registry = object : ExtensionRegistry {
+            override fun installed() = listOf(extension)
+            override fun install(args: JsonObject) = extension
+            override fun uninstall(pkgName: String) = JsonPrimitive(true)
+            override fun repo(url: String) = JsonPrimitive(url)
+        }
+        val host = ExtensionHost(registry, ImageFiles(cache), warn = { warnings += it })
+
+        val listed = Json.parseToJsonElement(host.call("sources", "{}")).jsonObject.getValue("result").jsonArray
+        listed.map { it.jsonObject.getValue("name").jsonPrimitive.content } shouldBe listOf("First")
+        listed.single().jsonObject.getValue("legacyIds").jsonArray.map { it.jsonPrimitive.content } shouldBe listOf("5")
+        warnings.size shouldBe 1
+
+        val answer = host.call("pageText", """{"source":"5","page":{"index":0,"url":"/n/gate/1"}}""")
+        answer shouldBe """{"result":{"text":"<p>Text of /n/gate/1</p>"}}"""
     }
 }
 

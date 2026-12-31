@@ -221,6 +221,13 @@
       "expected": { "kind": "httpError", "status": 503 }
     },
     {
+      "name": "522 origin error page is the site being down, not a block",
+      "status": 522,
+      "headers": { "content-type": "text/html; charset=UTF-8", "server": "cloudflare" },
+      "body": "<!DOCTYPE html><html><head><title>example.org | 522: Connection timed out</title></head><body><div id=\"cf-wrapper\"><div id=\"cf-error-details\"><h1>Connection timed out</h1></div></div></body></html>",
+      "expected": { "kind": "httpError", "status": 522 }
+    },
+    {
       "name": "404 from a Cloudflare server",
       "status": 404,
       "headers": { "content-type": "text/html", "server": "cloudflare" },

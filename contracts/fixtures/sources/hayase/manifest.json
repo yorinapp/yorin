@@ -51,6 +51,15 @@
       "version": "1.0.0",
       "type": "music",
       "code": "example-mystery.js"
+    },
+    {
+      "id": "example-anidb",
+      "name": "Example AniDB Torrents",
+      "version": "1.0.0",
+      "type": "torrent",
+      "accuracy": "high",
+      "media": "sub",
+      "code": "example-anidb.js"
     }
   ]
 }

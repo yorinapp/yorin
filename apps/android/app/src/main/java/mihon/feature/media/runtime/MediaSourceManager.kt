@@ -86,6 +86,10 @@ class MediaSourceManager(
     private val seanimeScripts: () -> List<Pair<String, String>> = {
         throw MediaLoadException("Seanime extensions are not supported here")
     },
+    /** The pinned `ts-strip.js` (file name and text), loaded only for a Seanime TypeScript extension. */
+    private val tsStrip: () -> Pair<String, String> = {
+        throw MediaLoadException("Seanime TypeScript extensions are not supported here")
+    },
 ) {
     data class Broken(val sourceId: Long, val name: String, val reason: String)
 
@@ -373,7 +377,12 @@ class MediaSourceManager(
         if (entry.format == MediaRepoFormat.SEANIME) {
             MediaSourceHost.loadSeanime(
                 prelude = prelude(),
-                scripts = seanimeScripts(),
+                scripts =
+                seanimeScripts() + listOfNotNull(
+                    module?.takeIf(MediaShims::seanimeIsTypeScript)?.let {
+                        tsStrip()
+                    },
+                ),
                 entry = module ?: throw MediaLoadException("The Seanime manifest of ${entry.name} is missing"),
                 code = script,
                 key = entry.key,

@@ -141,7 +141,7 @@ final class SourceInstallQueue {
             if entry.isAnimeProvider {
                 try await app.media.installSeanime(entry)
             } else {
-                try await app.extensions.installShimSource(entry)
+                try await app.installShimSource(entry)
             }
         case .provider:
             break

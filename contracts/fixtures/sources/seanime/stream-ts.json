@@ -1,0 +1,12 @@
+{
+  "id": "example-stream-ts",
+  "name": "Example Seanime Stream TS",
+  "version": "2.1.0",
+  "manifestURI": "https://example.test/seanime/stream-ts.json",
+  "language": "typescript",
+  "type": "onlinestream-provider",
+  "author": "Yorin tests",
+  "website": "https://stream.seanime.example.test",
+  "lang": "en",
+  "payload": ""
+}

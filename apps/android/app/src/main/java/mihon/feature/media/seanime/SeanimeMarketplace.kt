@@ -41,9 +41,9 @@ data class SeanimeListing(
             type == "plugin" -> "Seanime plugins are not supported in Yorin"
             kind == null -> "This kind of Seanime extension ($type) is not supported in Yorin yet"
             language == "go" -> "Seanime extensions written in Go are not supported in Yorin"
-            language == "typescript" ->
-                "TypeScript extensions need converting to JavaScript, which Yorin can't do yet"
-            language != "javascript" -> "Seanime extensions in $language are not supported in Yorin"
+            // TypeScript runs: the shim strips the types with the bundled ts-strip.js
+            language != "javascript" && language != "typescript" ->
+                "Seanime extensions in $language are not supported in Yorin"
             else -> null
         }
 }

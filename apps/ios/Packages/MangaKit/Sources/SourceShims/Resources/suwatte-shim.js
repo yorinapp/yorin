@@ -36,16 +36,67 @@
 
   // ── NetworkClient ────────────────────────────────────────────────────────
 
+  // Query strings and form bodies the way the Suwatte app sends them (URL encoding with bracket arrays):
+  // an array is `k[]=a&k[]=b` (brackets escaped, `k%5B%5D`), an object `k[sub]=v`. Some APIs refuse the
+  // repeated `k=a&k=b` form.
+  function encodePairs(key, v, parts) {
+    if (v === undefined || v === null) return;
+    if (Array.isArray(v)) {
+      v.forEach(function (x) { encodePairs(key + "[]", x, parts); });
+    } else if (typeof v === "object" && !(v instanceof Date)) {
+      for (var k in v) if (hasOwn(v, k)) encodePairs(key + "[" + k + "]", v[k], parts);
+    } else {
+      parts.push(encodeURIComponent(key) + "=" + encodeURIComponent(str(v)));
+    }
+  }
+
   function query(params) {
     var parts = [];
     for (var k in params || {}) {
       if (!hasOwn(params, k) || params[k] === undefined || params[k] === null) continue;
-      var v = params[k];
-      (Array.isArray(v) ? v : [v]).forEach(function (x) {
-        parts.push(encodeURIComponent(k) + "=" + encodeURIComponent(str(x)));
-      });
+      encodePairs(k, params[k], parts);
     }
     return parts.join("&");
+  }
+
+  // ── Errors the app defines for sources ───────────────────────────────────
+
+  // The page a Cloudflare check is passed on: the source's resolution URL, else the last page asked for.
+  var lastRequestUrl = "";
+
+  function CloudflareError(url) {
+    var e = new Error(typeof url === "string" && url ? "The requested resource is blocked by Cloudflare: " + url : "The requested resource is blocked by Cloudflare");
+    if (typeof url === "string" && url) e.resolutionURL = url;
+    Object.setPrototypeOf(e, CloudflareError.prototype);
+    return e;
+  }
+  CloudflareError.prototype = Object.create(Error.prototype, { constructor: { value: CloudflareError, writable: true, configurable: true } });
+  CloudflareError.prototype.name = "CloudflareError";
+
+  function NetworkError(name, message, request, response) {
+    // `new NetworkError(name, message, req, res)` as the types declare; a lone argument is the message.
+    var one = arguments.length < 2;
+    var e = new Error(one ? str(name) : str(message));
+    e.name = one ? "NetworkError" : str(name) || "NetworkError";
+    e.req = request;
+    e.res = response;
+    if (response && response.status !== undefined) e.status = response.status;
+    Object.setPrototypeOf(e, NetworkError.prototype);
+    return e;
+  }
+  NetworkError.prototype = Object.create(Error.prototype, { constructor: { value: NetworkError, writable: true, configurable: true } });
+  NetworkError.prototype.name = "NetworkError";
+
+  g.CloudflareError = CloudflareError;
+  g.NetworkError = NetworkError;
+
+  function isCloudflare(e) {
+    return !!e && (e instanceof CloudflareError || e.name === "CloudflareError");
+  }
+
+  function sendRequest(o) {
+    lastRequestUrl = o.url;
+    return M.request(o);
   }
 
   function formBody(body) {
@@ -88,7 +139,7 @@
       }
       var o = { url: url, method: str(r.method || "GET").toUpperCase(), headers: headers };
       if (body !== undefined && body !== null) o.body = body;
-      return M.request(o).then(function (res) {
+      return sendRequest(o).then(function (res) {
         var response = { data: res.body, status: res.status, headers: res.headers || {}, request: r };
         var check = r.validateStatus || self.builder.statusValidator;
         var valid = typeof check === "function" ? check(res.status) : res.status >= 200 && res.status < 300;
@@ -259,7 +310,7 @@
           o.body = formBody(body);
         } else o.body = body;
       }
-      return M.request(o).then(function (res) {
+      return sendRequest(o).then(function (res) {
         var response = Promise.resolve(new HttpResponse(res.status, res.url, res.headers, res.body, r));
         self.after.forEach(function (fn) {
           response = response.then(function (x) { return Promise.resolve(fn(x)).then(function (y) { return y || x; }); });
@@ -748,6 +799,30 @@
     return a;
   }
 
+  // A CloudflareError thrown by the source becomes the Cloudflare step: getCloudflareRequest names the
+  // source's resolution URL, else the error's own URL, else the page that was asked for last.
+  function cloudflareAware(a) {
+    lastRequestUrl = "";
+    var fixed = !!a.cloudflareRequest;
+    ["popular", "latest", "search", "details", "chapters", "pages", "imageRequest"].forEach(function (name) {
+      var f = a[name];
+      if (typeof f !== "function") return;
+      a[name] = function () {
+        return Promise.resolve(f.apply(a, arguments)).catch(function (e) {
+          if (!isCloudflare(e)) throw e;
+          if (!fixed) {
+            var page = (e && e.resolutionURL) || g.__suwatteCloudflare || lastRequestUrl || a.info.baseUrl;
+            a.cloudflareRequest = function () {
+              return { url: str(page), headers: {} };
+            };
+          }
+          throw new Error("Cloudflare check: open the source in the WebView (" + (e && e.message ? e.message : str(e)) + ")");
+        });
+      };
+    });
+    return a;
+  }
+
   function evaluate(code) {
     // Browserify's standalone wrapper: CommonJS when `module` exists, else a global STTPackage.
     var module = { exports: {} };
@@ -777,7 +852,7 @@
             throw new Error("not a Suwatte content source: getSearchResults or getContent missing");
           }
           var config = pkg.SourceConfiguration || (typeof src.getConfiguration === "function" ? src.getConfiguration() : null);
-          return M.register(catalogAdapter(src, pkg.SourceMetadata, config));
+          return M.register(cloudflareAware(catalogAdapter(src, pkg.SourceMetadata, config)));
         }
         // Such a bundle can still carry a directory source, which the adapter below reads.
         if (!src.info) src.info = pkg.SourceMetadata;
@@ -792,7 +867,7 @@
         return typeof src[n] !== "function";
       });
       if (missing.length) throw new Error("not a Suwatte content source: " + missing.join(", ") + " missing");
-      return M.register(adapter(src, r, entry.listUrl));
+      return M.register(cloudflareAware(adapter(src, r, entry.listUrl)));
     },
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -52,4 +52,10 @@ interface NovelRepository {
      * never pinned (`contracts/fixtures/library/README.md`).
      */
     suspend fun setPinned(ids: List<Long>, pinnedAt: Long): Unit = throw UnsupportedOperationException()
+
+    /**
+     * Moves the novels saved under source [from] to [to], with their sync stamps; a source changed its id. Where both
+     * ids have the same novel, the one with nothing of the user's is deleted; if both have, the old one stays.
+     */
+    suspend fun moveSource(from: Long, to: Long): Unit = throw UnsupportedOperationException()
 }

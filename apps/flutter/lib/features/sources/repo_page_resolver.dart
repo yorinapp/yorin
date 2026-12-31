@@ -7,6 +7,7 @@ library;
 
 import 'dart:convert';
 
+import 'repo_branch_index.dart';
 import 'source_formats.dart';
 
 /// What a pasted page leads to: the index file inside it, or a message.
@@ -541,6 +542,11 @@ abstract final class RepoPageResolver {
       for (final u in guesses) probe(u),
       publishedF.then((body) => judge(publishedList, body)),
       for (final u in sites) probe(u),
+      // A published branch with `index.json` and `index.pb` but no `index.min.json`: its `repo.json` names the store.
+      get('${forge.raw('repo')}repo.json').then((body) {
+        final store = _storeOf(body);
+        return store == null ? null : PageIndex('mihon', store, '');
+      }),
       published(),
     ]);
     if (hit != null) return hit;
@@ -573,6 +579,16 @@ abstract final class RepoPageResolver {
       return found is PageIndex && found.format == 'kotatsu'
           ? parsers(found.url)
           : found;
+    }
+    if (forge.api.contains('github.com')) {
+      final branch = await publishedBranchIndex(
+        owner: forge.owner,
+        repo: forge.repo,
+        raw: forge.raw,
+        get: get,
+        first: first,
+      );
+      if (branch != null) return branch;
     }
     // A source-code repository of Kotatsu parsers ships its parsers as a release asset.
     final release = await get(forge.release);

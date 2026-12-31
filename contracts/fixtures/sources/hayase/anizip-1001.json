@@ -1,0 +1,12 @@
+{
+  "titles": { "en": "Example Show", "x-jat": "Ekusanpuru" },
+  "episodes": {
+    "1": { "episode": "1", "episodeNumber": 1, "absoluteEpisodeNumber": 1, "anidbEid": 50001 },
+    "2": { "episode": "2", "episodeNumber": 2, "absoluteEpisodeNumber": 2, "anidbEid": 50002 },
+    "3": { "episode": "3", "episodeNumber": 3, "absoluteEpisodeNumber": 3, "anidbEid": 50003 },
+    "S1": { "episode": "S1", "episodeNumber": 1, "anidbEid": 59001 }
+  },
+  "episodeCount": 12,
+  "specialCount": 1,
+  "mappings": { "anilist_id": 1001, "anidb_id": 9001, "mal_id": 1101, "thetvdb_id": 1201 }
+}

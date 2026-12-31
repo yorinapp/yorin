@@ -20,6 +20,7 @@ class SeanimeMarketplaceTest {
             row("demo", "onlinestream-provider"),
             row("demo-torrent", "anime-torrent-provider"),
             row("demo-ts", "onlinestream-provider", "typescript"),
+            row("demo-go", "onlinestream-provider", "go"),
             row("demo-plugin", "plugin"),
             row("demo-custom", "custom-source"),
         ).joinToString(",", "[", "]"),
@@ -44,14 +45,16 @@ class SeanimeMarketplaceTest {
             "demo" to SourceKind.MANGA,
             "demo" to SourceKind.ANIME,
             "demo-torrent" to SourceKind.ANIME,
+            "demo-ts" to SourceKind.ANIME,
         )
         offered.all { it.repoUrl == address } shouldBe true
     }
 
     @Test
-    fun `typescript is refused in words`() {
-        listings.single { it.id == "demo-ts" }.unsupported shouldBe
-            "TypeScript extensions need converting to JavaScript, which Yorin can't do yet"
+    fun `typescript runs and go is refused in words`() {
+        listings.single { it.id == "demo-ts" }.unsupported.shouldBeNull()
+        listings.single { it.id == "demo-go" }.unsupported shouldBe
+            "Seanime extensions written in Go are not supported in Yorin"
     }
 
     @Test
@@ -63,6 +66,6 @@ class SeanimeMarketplaceTest {
         )
         val installed = setOf(listings[1].ref.key)
 
-        seanimeOffered(listings, installed).map { it.installed } shouldBe listOf(false, true, false)
+        seanimeOffered(listings, installed).map { it.installed } shouldBe listOf(false, true, false, false)
     }
 }

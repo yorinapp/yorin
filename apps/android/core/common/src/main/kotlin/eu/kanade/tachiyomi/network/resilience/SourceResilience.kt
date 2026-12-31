@@ -45,6 +45,8 @@ object SourceResilience {
      */
     fun classify(status: Int, headers: Map<String, String>, body: String, nowSeconds: Long): ResponseOutcome {
         if (status in 100..399) return ResponseOutcome.Ok
+        // Cloudflare's origin errors (520 to 527): the site is down. Their pages carry `cf-error-details` like a refusal.
+        if (status in 520..527) return ResponseOutcome.HttpError(status)
         val lower = headers.entries.associate { it.key.lowercase(Locale.ROOT) to it.value.trim() }
         val head = body.take(ResilienceTimings.BODY_SNIFF_BYTES).lowercase(Locale.ROOT)
         val check = checkMarks.any { it in head }

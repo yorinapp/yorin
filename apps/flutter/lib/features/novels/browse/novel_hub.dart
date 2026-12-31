@@ -89,7 +89,9 @@ class NovelHub {
   InstalledNovelPlugin? source(int id) {
     final scan = _ref.read(novelPluginScanProvider).value;
     if (scan == null) return null;
-    return scan.valid.where((p) => p.id == id).firstOrNull ?? scan.corrupt.where((p) => p.id == id).firstOrNull;
+    return scan.valid.where((p) => p.id == id).firstOrNull ??
+        scan.corrupt.where((p) => p.id == id).firstOrNull ??
+        _ref.read(novelSourceManagerProvider).value?.legacyRecord(id);
   }
 
   bool isBroken(int id) => (_ref.read(novelPluginScanProvider).value?.corrupt ?? const []).any((p) => p.id == id);

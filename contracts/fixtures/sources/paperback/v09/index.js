@@ -146,6 +146,16 @@ var source = (function () {
         return { id: chapter.chapterId, mangaId: chapter.sourceManga.mangaId, pages: [BASE + "/img/" + r.result.token + ".jpg"] };
       });
     }
+    if (chapter.chapterId === "c-bin") {
+      // A binary API (think protobuf): the answer's bytes, XOR 0xAA over JSON, arrive as an ArrayBuffer.
+      return Application.scheduleRequest({ url: BASE + "/api/chapter-bin/" + chapter.chapterId, method: "GET" }).then(function (both) {
+        var bytes = new Uint8Array(both[1]);
+        var plain = new Uint8Array(bytes.length);
+        for (var i = 0; i < bytes.length; i++) plain[i] = bytes[i] ^ 0xaa;
+        var d = JSON.parse(Application.arrayBufferToUTF8String(plain.buffer));
+        return { id: chapter.chapterId, mangaId: chapter.sourceManga.mangaId, pages: d.pages };
+      });
+    }
     return get("/api/chapter/" + chapter.chapterId).then(function (d) {
       if (d.html) return { id: chapter.chapterId, mangaId: chapter.sourceManga.mangaId, type: "html", html: d.html };
       return { id: chapter.chapterId, mangaId: chapter.sourceManga.mangaId, pages: d.pages };

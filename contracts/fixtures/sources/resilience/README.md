@@ -25,17 +25,19 @@ ignore case; `body` is the first `bodySniffBytes` of the body, lower-cased for m
 
 1. 100–399 → `ok` (check words inside a normal page mean nothing).
 2. 403, 429 or 503 with `cf-mitigated: challenge` → `challenge`.
-3. Any other status ≥ 400 whose body is a **block page** → `blocked`. A block page has a block mark
+3. 520–527 (Cloudflare's origin errors: the site is down) → `httpError`, whatever the body says: their pages carry
+   `cf-error-details` too.
+4. Any other status ≥ 400 whose body is a **block page** → `blocked`. A block page has a block mark
    (`sorry, you have been blocked`, `you are unable to access`, `cf-error-details`, `error code: 1020`,
    `access denied | `) and no check mark. No check is offered for it.
-4. 403, 429 or 503 whose body has a **check mark** (`just a moment`, `cf-chl`, `challenge-platform`, `turnstile`)
+5. 403, 429 or 503 whose body has a **check mark** (`just a moment`, `cf-chl`, `challenge-platform`, `turnstile`)
    → `challenge`.
-5. 403 or 503 from a Cloudflare `server` (value contains `cloudflare`) with a `text/html` content type →
+6. 403 or 503 from a Cloudflare `server` (value contains `cloudflare`) with a `text/html` content type →
    `challenge`. Not for 429 and not for JSON.
-6. 429, or 503 with a `Retry-After` header (any value) → `rateLimited`.
-7. Otherwise → `httpError`.
+7. 429, or 503 with a `Retry-After` header (any value) → `rateLimited`.
+8. Otherwise → `httpError`.
 
-Rules 2–4 are the same marks as `contracts/fixtures/novels/cloudflare` (its `none` is `httpError` or `rateLimited` here).
+Rules 2, 4 and 5 are the same marks as `contracts/fixtures/novels/cloudflare` (its `none` is `httpError` or `rateLimited` here).
 
 `retryAfterSeconds`: `Retry-After` trimmed is either digits only (seconds) or an IMF-fixdate HTTP-date
 (`Wed, 30 Dec 2026 10:01:30 GMT`; seconds from `now`, rounded up). Missing or anything else (fractions, negative
@@ -74,7 +76,7 @@ cools down, and the screen's Open check banner opens the window when the user as
 
 `pausedUntil` per host. `request {id, kind}` with `kind` `browse` or `download`: no pause or `t >= pausedUntil`
 → `send`; paused: a download → `waitUntil {until}` (it is then sent as attempt 1), browsing → the rate-limit fail.
-`response {id, kind, attempt, status, headers}` is classified (rules 6 and 1–7 above, body ignored); not
+`response {id, kind, attempt, status, headers}` is classified (rules 1–8 above, body ignored); not
 `rateLimited` → `done`. `rateLimited` → `pausedUntil = max(pausedUntil, t + retryAfterSeconds)`, then a download
 with `attempt <= 1` → `retryAt {at: pausedUntil}`, everything else → the rate-limit fail.
 

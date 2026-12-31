@@ -1,0 +1,16 @@
+{
+  "name": "seanime-ts-strip",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pinned sucrase TypeScript transform bundled into ../ts-strip.js for Seanime TypeScript extensions",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "sucrase": "3.35.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

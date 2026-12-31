@@ -9,7 +9,10 @@ import '../../data/db/media_records.dart';
 import '../../data/db/providers.dart';
 import '../../data/db/repositories/media_repository.dart';
 import '../js/js_sources_provider.dart';
+import '../js/js_shim_scripts.dart' show MangaShimFormat;
 import '../mihon/aniyomi_media_source.dart';
+import '../novel/mana_source.dart';
+import '../novel/novel_providers.dart';
 import '../runtime/json_file_store.dart';
 import '../runtime/runtime_providers.dart';
 import 'media_errors.dart';
@@ -69,11 +72,18 @@ final mediaSourceManagerProvider = FutureProvider<MediaSourceManager>((ref) asyn
     mangaShims: (entry, code) async {
       final format = entry.mangaShimFormat;
       if (format == null) throw MediaRuntimeException.load('${entry.name} is not a manga source');
+      final shimEntry = (jsonDecode(ShimRepos.loadEntry(entry)) as Map).cast<String, Object?>();
+      if (format == MangaShimFormat.mana && ManaBooks.isDocumentSource(code)) {
+        // A Mana book source (chapters sent as documents) reads in Novels.
+        final novels = await ref.read(novelSourceManagerProvider.future);
+        await novels.installManaBook(ManaBooks.novelEntry(shimEntry, scriptUrl: entry.scriptUrl, iconUrl: entry.iconUrl), code);
+        return;
+      }
       final js = await ref.read(jsExtensionManagerProvider.future);
       await js.installShim(
         format: format,
         id: entry.scriptId,
-        entry: (jsonDecode(ShimRepos.loadEntry(entry)) as Map).cast<String, Object?>(),
+        entry: shimEntry,
         code: code,
         repository: entry.repository.toString(),
         versionName: entry.version,

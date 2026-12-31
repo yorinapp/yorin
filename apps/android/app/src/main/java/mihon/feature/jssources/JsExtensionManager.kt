@@ -376,8 +376,11 @@ class JsExtensionManager(
         if (refs.isNotEmpty()) saveShimRepositories(shimRepoList.value + refs)
     }
 
-    /** The scripts a manga shim source loads, in order, each checked against its pin. */
-    private fun shimScripts(format: ShimFormat): List<Pair<String, String>> {
+    /**
+     * The scripts a manga shim source loads, in order, each checked against its pin. A Seanime TypeScript extension
+     * ([entry] is its load entry) also gets `ts-strip.js`.
+     */
+    private fun shimScripts(format: ShimFormat, entry: String): List<Pair<String, String>> {
         val novel = NovelScripts.fromAssets(context)
         return listOf(
             "prelude.js" to novel.prelude,
@@ -385,7 +388,7 @@ class JsExtensionManager(
             "shim-base.js" to MediaShims.fromAssets(context, "common/shim-base.js"),
             "manga-base.js" to MediaShims.fromAssets(context, "common/manga-base.js"),
             format.shimPath.substringAfterLast('/') to MediaShims.fromAssets(context, format.shimPath),
-        )
+        ) + if (format == ShimFormat.SEANIME) MediaShims.tsStripFor(context, entry) else emptyList()
     }
 
     /**
@@ -401,7 +404,7 @@ class JsExtensionManager(
         mutex.withLock {
             val runtime = JsExtensionRuntime.loadShim(
                 JsShimLoad(
-                    shimScripts(entry.format),
+                    shimScripts(entry.format, entry.raw.toString()),
                     entry.format.loader,
                     entry.raw.toString(),
                     data.toString(Charsets.UTF_8),
@@ -462,7 +465,7 @@ class JsExtensionManager(
                     }
                     JsExtensionRuntime.loadShim(
                         JsShimLoad(
-                            shimScripts(format),
+                            shimScripts(format, shim.entry.toString()),
                             format.loader,
                             shim.entry.toString(),
                             code.toString(Charsets.UTF_8),

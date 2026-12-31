@@ -63,9 +63,11 @@ enum CheckKind {
 }
 
 /// The classifier of `contracts/fixtures/novels/cloudflare/check-cases.json` (MangaKit's
-/// `NovelSourceManager.checkError`): a block page is `blocked`; a 403/429/503 with a check marker or
+/// `NovelSourceManager.checkError`): a 520–527 is `none`; a block page is `blocked`; a 403/429/503 with a check marker or
 /// `cf-mitigated: challenge` is `challenge`; everything else `none`.
 CheckKind classifyCheck(int status, Map<String, String> headers, List<int> body) {
+  // Cloudflare's 520–527 pages (the site is down) carry the block page's `cf-error-details`.
+  if (status >= 520 && status <= 527) return CheckKind.none;
   if (CloudflareChallenge.isBlockPage(headers, body)) return CheckKind.blocked;
   final head = CloudflareChallenge.bodyHead(body, 4000);
   const marks = ['just a moment', 'cf-chl', 'challenge-platform', 'attention required', 'ddos-guard'];

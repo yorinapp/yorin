@@ -386,7 +386,7 @@ fn load_script(
     ctx.eval::<(), _>(PRELUDE)
         .map_err(|_| JsError::Load(describe_exception(ctx)))?;
     if let Some(bundle) = ShimBundle::parse(script) {
-        for (file, text) in shims::preamble(bundle.format)? {
+        for (file, text) in shims::preamble_for(&bundle)? {
             ctx.eval::<(), _>(text.as_bytes().to_vec())
                 .map_err(|_| JsError::Load(format!("{file}: {}", describe_exception(ctx))))?;
         }

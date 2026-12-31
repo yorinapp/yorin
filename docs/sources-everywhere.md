@@ -99,7 +99,7 @@ an example source written by us plus the expected results, and every app must pa
    sheet (unsupported rows greyed). Cloudflare: iOS turns a shim's Cloudflare error into the existing Open in WebView step
    and gives the cookies back through `saveCloudflareCookies`; desktop uses the existing challenge window, whose cookies
    the shared jar already sends. Not run, said in words: Paperback HTML and file chapters, OAuth and web-view form rows,
-   Mana bridge Decrypt and DeriveKey, trackers, Seanime plugins, Go and TypeScript payloads, IReader APK and JAR (step 4).
+   Mana bridge Decrypt and DeriveKey, trackers, Seanime plugins and Go payloads (TypeScript payloads run through the bundled `ts-strip.js`), IReader APK and JAR (step 4).
    Shim repositories are listed and managed like the others (iOS Sources page, desktop Sources list): added, refreshed with the normal pass, removed (optionally with their sources), restored from backups (kinds `paperback`, `mana`, `suwatte`, `seanime`), and an installed source with a newer version in its repository shows Update and updates in place, keeping its settings and Keychain values. Seanime streams and torrent providers update by adding their manifest again.
    The IReader bridge calls stay `confirm` until checked against a real bundle on the maintainer's machine.
    **Native Android (2026-12-29):** all five shims and `common/` are bundled in `assets/media/` and pin-checked

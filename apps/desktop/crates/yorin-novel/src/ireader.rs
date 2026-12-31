@@ -18,7 +18,7 @@ const PINS: &str = include_str!("../../../../../contracts/source-shims/shims.sha
 
 pub const MARKER: &str = "//yorin-shim:ireader";
 
-fn pinned(path: &str, text: &str) -> Result<(), NovelError> {
+pub(crate) fn pinned(path: &str, text: &str) -> Result<(), NovelError> {
     let digest = sha256_hex(text.as_bytes());
     let pin = PINS.lines().find_map(|line| {
         let mut parts = line.split_whitespace();

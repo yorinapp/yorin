@@ -10,11 +10,14 @@
 //! <token>`) holds the access key and lives in memory only. Covers and pages are fetched by the host (it applies the
 //! Referer and headers the extension needs) and come back as bytes through `yorin://`, like any other image.
 
-use std::{collections::HashMap, sync::RwLock};
+use std::{
+    collections::HashMap,
+    sync::{Arc, RwLock},
+};
 
 use serde_json::Value;
-use tauri::{AppHandle, Emitter, Runtime};
-use yorin_db::{manga as db, media as settings, rusqlite::Connection};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
+use yorin_db::{manga as db, media as settings, novels, rusqlite::Connection};
 use yorin_js::models::{MangasPage, Page, SChapter, SManga};
 use yorin_server_host::{
     bridge::{Bridge, BridgeError},
@@ -23,7 +26,11 @@ use yorin_server_host::{
 use yorin_suwayomi::BrowseType;
 
 use super::{commands::EVENT_LIBRARY_CHANGED, MangaState};
-use crate::commands::AppError;
+use crate::{
+    commands::AppError,
+    novels::{NovelsState, EVENT_NOVELS_CHANGED},
+    prefs::Prefs,
+};
 
 const SOURCES_KEY: &str = "mihonHostSources";
 
@@ -137,9 +144,53 @@ fn save(state: &MangaState, list: Vec<HostSource>) -> Result<(), AppError> {
                 let _ = db::remember_source(&conn, id, &s.name, &s.lang);
             }
         }
+        for (from, to) in legacy_moves(&list) {
+            novels::move_source(&conn, from, to)?;
+        }
     }
     state.mihon.replace(list);
     Ok(())
+}
+
+/// (legacy id, current id) of the listed sources, without the legacy ids a listed source has now: what is saved under
+/// those is that source's.
+fn legacy_moves(list: &[HostSource]) -> Vec<(i64, i64)> {
+    list.iter()
+        .flat_map(|s| s.legacy_ids.iter().map(move |old| (old, &s.id)))
+        .filter(|(old, _)| !list.iter().any(|s| s.id == **old))
+        .filter_map(|(old, new)| Some((old.parse().ok()?, new.parse().ok()?)))
+        .collect()
+}
+
+/// The per-source choices that name a source by id follow it, like its saved novels ([`legacy_moves`]).
+fn move_source_choices<R: Runtime>(app: &AppHandle<R>, list: &[HostSource]) -> Result<(), AppError> {
+    for (from, to) in legacy_moves(list) {
+        let (from, to) = (from.to_string(), to.to_string());
+        if let Some(prefs) = app.try_state::<Arc<Prefs>>() {
+            let a = prefs.get().account;
+            if [&a.pinned_sources, &a.hidden_sources, &a.chosen_sources]
+                .iter()
+                .any(|ids| ids.contains(&from))
+            {
+                prefs.update(|p| {
+                    let a = &mut p.account;
+                    for ids in [&mut a.pinned_sources, &mut a.hidden_sources, &mut a.chosen_sources] {
+                        replace_id(ids, &from, &to);
+                    }
+                })?;
+            }
+        }
+        if let Some(novels) = app.try_state::<Arc<NovelsState>>() {
+            crate::novels::details::move_cover_mode(&novels, &from, &to)?;
+        }
+    }
+    Ok(())
+}
+
+fn replace_id(ids: &mut [String], from: &str, to: &str) {
+    for id in ids.iter_mut().filter(|i| *i == from) {
+        *id = to.to_string();
+    }
 }
 
 /// Reads the host's installed manga sources and keeps them (with the icons known so far, and `icon` for `pkg`).
@@ -167,7 +218,9 @@ pub async fn refresh<R: Runtime>(
     icon: Option<(&str, &str)>,
 ) -> Result<usize, AppError> {
     let n = refresh_sources(state, icon).await?;
+    move_source_choices(app, &state.mihon.all())?;
     let _ = app.emit(EVENT_LIBRARY_CHANGED, ());
+    let _ = app.emit(EVENT_NOVELS_CHANGED, ());
     Ok(n)
 }
 
@@ -457,6 +510,24 @@ pub async fn novel_chapter_html(state: &MangaState, id: i64, chapter: &HostChapt
         texts.push(bridge.mihon_page_text(&s.id, &page).await?);
     }
     Ok(yorin_server_host::mihon::join_page_texts(&texts))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_legacy_id_moves_unless_a_listed_source_has_it() {
+        let source = |id: &str, legacy: &[&str]| {
+            serde_json::from_value::<HostSource>(serde_json::json!({
+                "id": id, "name": "N", "lang": "en", "supportsLatest": false, "pkgName": "p", "baseUrl": null,
+                "nsfw": false, "configurable": false, "novel": true, "legacyIds": legacy,
+            }))
+            .unwrap()
+        };
+        assert_eq!(legacy_moves(&[source("9", &["5"])]), vec![(5, 9)]);
+        assert!(legacy_moves(&[source("9", &["5"]), source("5", &[])]).is_empty());
+    }
 }
 
 #[cfg(test)]

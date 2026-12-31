@@ -106,6 +106,16 @@ fn module() -> Vec<u8> {
     (if (i32.ne (call $made_up) (i32.const -1)) (then unreachable))
     (i32.const 2048))
   (func (export "get_manga_update") (param i32 i32 i32) (result i32) unreachable)
+  ;; returns the image it was given: the response's last byte is that descriptor
+  (func (export "process_page_image") (param $r i32) (param $context i32) (result i32)
+    (local $len i32)
+    (local.set $len (call $buffer_len (local.get $r)))
+    (drop (call $read_buffer (local.get $r) (i32.const 8192) (local.get $len)))
+    (i32.store (i32.const 4096) (i32.const 9))
+    (i32.store (i32.const 4100) (i32.const 9))
+    (i32.store8 (i32.const 4104)
+      (i32.load8_u (i32.add (i32.const 8191) (local.get $len))))
+    (i32.const 4096))
 )"#,
         html = wat_string(html),
         html_len = html.len(),
@@ -197,6 +207,17 @@ fn runs_a_wasm_source_through_the_host() {
 }
 
 #[test]
+fn a_processed_page_may_be_the_input_image() {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let src = source(&runtime, Arc::new(Mutex::new(vec![])));
+    runtime.block_on(async {
+        let url = "https://example.invalid/page.jpg";
+        let out = src.fetch_image(url, url).await.expect("image");
+        assert_eq!(out, format!("body of {url}").into_bytes());
+    });
+}
+
+#[test]
 fn settings_and_filters_come_from_the_package() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let src = source(&runtime, Arc::default());
@@ -264,4 +285,20 @@ fn canvas_draws_scaled_crops() {
         .encoded()
         .unwrap();
     assert_eq!(&encoded[..4], b"\x89PNG");
+}
+
+#[cfg(target_pointer_width = "64")]
+#[test]
+fn avif_pages_can_be_measured_and_drawn() {
+    // 64 x 64: the left half red, the right half blue.
+    let data = include_bytes!("../testdata/two-colours.avif").to_vec();
+    let page = crate::canvas::HostImage::validating(data.clone()).expect("AVIF");
+    assert_eq!((page.width(), page.height()), (64, 64));
+    let pixels = page.image().unwrap();
+    for (x, want) in [(8, [255u8, 0, 0]), (56, [0, 0, 255])] {
+        let got = pixels.get_pixel(x, 32);
+        assert!(want.iter().zip(got.0).all(|(w, g)| w.abs_diff(g) <= 12), "{x}: {got:?}");
+    }
+    // Untouched, it goes on as the original bytes.
+    assert_eq!(page.encoded(), Some(data));
 }

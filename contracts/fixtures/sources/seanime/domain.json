@@ -1,0 +1,27 @@
+{
+  "id": "example-domain",
+  "name": "Example Seanime Mirrors",
+  "version": "1.0.0",
+  "manifestURI": "https://example.test/seanime/domain.json",
+  "language": "javascript",
+  "type": "onlinestream-provider",
+  "author": "Yorin tests",
+  "lang": "en",
+  "payload": "",
+  "userConfig": {
+    "requiresConfig": false,
+    "version": 1,
+    "fields": [
+      {
+        "name": "domain",
+        "label": "Mirror",
+        "type": "select",
+        "default": "https://one.seanime.example.test",
+        "options": [
+          { "label": "Mirror one", "value": "https://one.seanime.example.test" },
+          { "label": "Mirror two", "value": "https://two.seanime.example.test" }
+        ]
+      }
+    ]
+  }
+}

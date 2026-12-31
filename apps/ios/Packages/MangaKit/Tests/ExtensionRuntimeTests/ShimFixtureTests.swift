@@ -210,7 +210,7 @@ struct ShimFixtureTests {
     }
 
     @Test func everyMangaCaseIsListed() {
-        #expect(Self.cases.count == 34 + 18 + 19 + 11)
+        #expect(Self.cases.count == 36 + 20 + 22 + 14)
     }
 
     @Test(arguments: cases)

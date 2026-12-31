@@ -15,6 +15,8 @@ public struct NovelRepoEntry: Sendable, Hashable, Codable, Identifiable {
     /// IReader JS sources only: the shared runtime next to the source, and the index entry the shim loads with.
     public var runtimeURL: URL?
     public var ireaderEntryJSON: String?
+    /// Mana book sources only: the `sources.json` entry as `{source, repoUrl}`, which the shim loads with.
+    public var manaEntryJSON: String?
 
     public init(
         repository: URL,
@@ -26,10 +28,12 @@ public struct NovelRepoEntry: Sendable, Hashable, Codable, Identifiable {
         scriptURL: URL,
         iconURL: URL?,
         runtimeURL: URL? = nil,
-        ireaderEntryJSON: String? = nil
+        ireaderEntryJSON: String? = nil,
+        manaEntryJSON: String? = nil
     ) {
         self.runtimeURL = runtimeURL
         self.ireaderEntryJSON = ireaderEntryJSON
+        self.manaEntryJSON = manaEntryJSON
         self.repository = repository
         self.pluginID = pluginID
         self.name = name

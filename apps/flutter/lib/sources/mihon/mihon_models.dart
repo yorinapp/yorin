@@ -24,6 +24,7 @@ class MihonSourceInfo {
     this.headers = const {},
     this.novel = false,
     this.format,
+    this.legacyIds = const [],
   });
 
   factory MihonSourceInfo.fromJson(Map<String, Object?> json) => MihonSourceInfo(
@@ -37,6 +38,10 @@ class MihonSourceInfo {
         family: json['family'] as String?,
         novel: json['novel'] == true,
         format: json['format'] as String?,
+        legacyIds: [
+          for (final value in (json['legacyIds'] as List?) ?? const [])
+            if (value is String) ?int.tryParse(value),
+        ],
         headers: {
           for (final MapEntry(:key, :value) in ((json['headers'] as Map?) ?? const {}).entries)
             if (value is String) key as String: value,
@@ -60,6 +65,10 @@ class MihonSourceInfo {
   /// The source's request headers (Android's host only), sent with cover images.
   final Map<String, String> headers;
 
+  /// Ids the host listed this source under before (a hosted IReader source's own `id`): what is saved under one moves
+  /// to [id] ([legacyNovelIdMoves]).
+  final List<int> legacyIds;
+
   /// `kotatsu`, `shosetsu` or `ireader` for a source of the hosted formats (`hosted.install`); null for Mihon and Aniyomi.
   final String? format;
 
@@ -75,6 +84,7 @@ class MihonSourceInfo {
         'novel': novel,
         'format': format,
         'headers': headers,
+        if (legacyIds.isNotEmpty) 'legacyIds': [for (final id in legacyIds) id.toString()],
       };
 
   bool get isAnime => family == MihonFamily.anime;

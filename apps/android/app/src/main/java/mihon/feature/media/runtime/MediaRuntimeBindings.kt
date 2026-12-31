@@ -48,6 +48,7 @@ object MediaRuntimeBindings {
         val prelude = lazy { MediaPrelude.fromAssets(context) }
         val soraShim = lazy { MediaShims.soraFromAssets(context) }
         val seanimeScripts = lazy { MediaShims.seanimeScripts(context) }
+        val tsStrip = lazy { "ts-strip.js" to MediaShims.fromAssets(context, "seanime/ts-strip.js") }
         return MediaSourceManager(
             directory = File(context.filesDir, "media-sources"),
             repos = repos,
@@ -64,6 +65,7 @@ object MediaRuntimeBindings {
             aniyomi = aniyomi,
             soraShim = { soraShim.value },
             seanimeScripts = { seanimeScripts.value },
+            tsStrip = { tsStrip.value },
         )
     }
 
@@ -92,6 +94,7 @@ object MediaRuntimeBindings {
         val prelude = lazy { MediaPrelude.fromAssets(context) }
         val shim = lazy { MediaShims.hayaseFromAssets(context) }
         val seanimeScripts = lazy { MediaShims.seanimeScripts(context) }
+        val tsStrip = lazy { "ts-strip.js" to MediaShims.fromAssets(context, "seanime/ts-strip.js") }
         return HayaseSourceManager(
             directory = File(context.filesDir, "hayase-sources"),
             fetcher = OkHttpMediaRepoFetcher(client),
@@ -106,6 +109,7 @@ object MediaRuntimeBindings {
             },
             scope = scope,
             seanimeScripts = { seanimeScripts.value },
+            tsStrip = { tsStrip.value },
         )
     }
 }

@@ -21,6 +21,41 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    id: '2026-12-desktop-0.1.30',
+    version: '0.1.30',
+    title: 'More sources',
+    date: 'December 2026',
+    highlights: [
+      {
+        icon: 'sparkles',
+        color: 'blue',
+        title: 'Seanime in TypeScript',
+        detail:
+          'Seanime extensions written in TypeScript now run, and torrent extensions that need episode ids find results.',
+      },
+      {
+        icon: 'list',
+        color: 'purple',
+        title: 'Mana books',
+        detail: 'Mana book sources open in Books, for HTML and text chapters.',
+      },
+      {
+        icon: 'plus',
+        color: 'orange',
+        title: 'More repository links',
+        detail:
+          'More links from the community wiki add, including lists kept on a branch or behind a repo.json.',
+      },
+      {
+        icon: 'refresh',
+        color: 'green',
+        title: 'Fixes',
+        detail:
+          'Suwatte, Mana, Paperback and Aidoku pages load again, a down site is shown as down, and IReader and Tsundoku sources no longer mix up.',
+      },
+    ],
+  },
+  {
     id: '2026-12-desktop-0.1.29',
     version: '0.1.29',
     title: 'Fewer pop-ups',

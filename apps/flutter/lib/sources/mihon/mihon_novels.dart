@@ -65,6 +65,9 @@ class MihonNovelPlugin extends NovelPlugin {
   int get sourceId => info.id;
 
   @override
+  List<int> get legacyIds => info.legacyIds;
+
+  @override
   Future<Object?> call(
     String method,
     List<Object?> arguments, {

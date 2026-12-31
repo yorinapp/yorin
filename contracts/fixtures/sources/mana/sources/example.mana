@@ -65,6 +65,12 @@ var _ManaPackage = (function () {
     }
     async getChapterData(contentId, chapterId) {
       if (chapterId === "raw") return { pages: [{ raw: "aGVsbG8=" }] };
+      if (chapterId === "dated") {
+        // A bundle that leaves `moment` to the app and reads times in UTC (moment.utc, unix, isMoment).
+        var at = moment.utc("2026-05-01 22:30:00");
+        var stamp = [at.format("YYYYMMDD-HHmm"), at.valueOf(), moment.utc("2026-05-01T22:30:00+02:00").format("HH"), moment.unix(86400).valueOf(), moment.isMoment(at), moment.utc(at.valueOf()).format()];
+        return { pages: [{ url: BASE + "/img/" + encodeURIComponent(stamp.join("_")) + ".webp" }] };
+      }
       if (chapterId === "web") {
         var page = await WebViewPage.create({ timeout: 10 });
         await page.goto(BASE + "/read/" + contentId + "/" + chapterId);

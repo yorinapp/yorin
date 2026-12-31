@@ -8,6 +8,7 @@ import 'media_errors.dart';
 import 'media_models.dart';
 import 'media_prelude.dart';
 import 'media_transport.dart';
+import 'source_shims.dart';
 
 /// One media source's script scope: the `__mediaHost` bridge, the prelude, the script (MangaKit `MediaJSContext`).
 ///
@@ -115,8 +116,9 @@ class MediaJsContext {
   /// A Seanime extension's scope (contracts/source-shims/README.md, "Seanime streaming and torrent providers"): bridge,
   /// `__SOURCE_ID`, the media prelude, the novel runtime's `prelude.js` and `vendor.js` (for `LoadDoc`), `shim-base.js`,
   /// `seanime-shim.js`, then `__seanimeShim.load(entry, code)` when [entry] (`{manifest, manifestUrl, transpiled?}`
-  /// as JSON text) is given. An online-streaming provider is an ordinary media source (`__mediaRuntime`); an anime
-  /// torrent provider's calls are `__seanimeRuntime`'s, which `description` and [invoke] then use.
+  /// as JSON text) is given; [tsStrip] (`ts-strip.js`) runs first when that entry is a TypeScript extension. An
+  /// online-streaming provider is an ordinary media source (`__mediaRuntime`); an anime torrent provider's calls
+  /// are `__seanimeRuntime`'s, which `description` and [invoke] then use.
   static MediaJsContext loadSeanime({
     required JsEngines engines,
     required String prelude,
@@ -126,6 +128,7 @@ class MediaJsContext {
     required String shim,
     required String sourceId,
     String? entry,
+    String? tsStrip,
     String code = '',
     Map<String, Object?> settings = const {},
     required MediaHttpTransport transport,
@@ -140,6 +143,9 @@ class MediaJsContext {
       context._run(shimBase, 'shim-base.js');
       context._run(shim, 'seanime-shim.js', exports: const ['__seanimeShim']);
       if (entry != null) {
+        if (tsStrip != null && SourceShims.seanimeIsTypeScript(entry)) {
+          context._run(tsStrip, 'ts-strip.js', exports: const ['__tsStrip']);
+        }
         try {
           context._sandbox.execute('__seanimeShim.load(${jsonEncode(entry)}, ${jsonEncode(code)});');
         } on JsEngineException catch (e) {

@@ -51,6 +51,8 @@ final class NovelJSContext: @unchecked Sendable {
             let reply: String
             if let bundle = IReaderBundle(script: source) {
                 reply = try loadIReader(bundle)
+            } else if let bundle = ManaBundle(script: source) {
+                reply = try loadMana(bundle)
             } else {
                 reply = try call("load", [source, pluginID])
             }
@@ -156,6 +158,24 @@ final class NovelJSContext: @unchecked Sendable {
         pendingException = nil
         let result = context.evaluateScript(
             "(function(){var r=__ireaderShim.load(__shimEntry,__shimRuntime,__shimCode);delete globalThis.__shimEntry;delete globalThis.__shimRuntime;delete globalThis.__shimCode;return r;})()"
+        )?.toString() ?? ""
+        if let message = pendingException {
+            pendingException = nil
+            throw NovelRuntimeError.load(message)
+        }
+        return result
+    }
+
+    /// Runs the Mana shim, which loads a book source into the runtime as a plugin.
+    private func loadMana(_ bundle: ManaBundle) throws -> String {
+        for path in ["common/shim-base.js", "mana/mana-shim.js"] {
+            try evaluate(SourceShims.source(path), file: (path as NSString).lastPathComponent)
+        }
+        context.setObject(bundle.entryJSON, forKeyedSubscript: "__shimEntry" as NSString)
+        context.setObject(bundle.code, forKeyedSubscript: "__shimCode" as NSString)
+        pendingException = nil
+        let result = context.evaluateScript(
+            "(function(){var r=__manaShim.loadNovel(__shimEntry,__shimCode);delete globalThis.__shimEntry;delete globalThis.__shimCode;return r;})()"
         )?.toString() ?? ""
         if let message = pendingException {
             pendingException = nil

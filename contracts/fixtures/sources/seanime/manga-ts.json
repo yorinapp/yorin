@@ -1,0 +1,14 @@
+{
+  "id": "example-manga-ts",
+  "name": "Example Seanime Manga TS",
+  "version": "1.0.0",
+  "manifestURI": "https://example.test/seanime/manga-ts.json",
+  "language": "typescript",
+  "type": "manga-provider",
+  "description": "An example manga provider in TypeScript for Yorin's tests",
+  "author": "Yorin tests",
+  "website": "https://seanime.example.test",
+  "lang": "en",
+  "payloadURI": "manga-ts.ts",
+  "userConfig": { "version": 1, "requiresConfig": false, "fields": [{ "type": "select", "name": "server", "label": "Image server", "default": "main", "options": [{ "value": "main", "label": "Main" }, { "value": "mirror", "label": "Mirror" }] }] }
+}

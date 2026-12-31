@@ -16,7 +16,7 @@ struct SeanimeShimFixtureTests {
     }()
 
     @Test func countsAreNotEmpty() {
-        #expect(Self.cases.count == 12)
+        #expect(Self.cases.count == 21)
     }
 
     @Test(arguments: cases)
@@ -52,14 +52,20 @@ struct SeanimeShimFixtureTests {
                 return
             }
             for before in item["before"]?.array ?? [] {
+                // A `settings` step replaces the stored values, as the app does when the user changes one.
+                if let values = before["settings"]?.object {
+                    await host.updateSettings(values)
+                    continue
+                }
                 _ = try await host.invoke(before["call"]?.string ?? "", before["args"]?.array ?? [])
             }
             result = await Self.capture { try await host.invoke(call, item["args"]?.array ?? []) }
         } else {
             let stream = try SeanimeStream(manifest: manifestText, address: manifestURL)
+            let script = String(decoding: stream.bundle(code: code), as: UTF8.self)
             let host = try MediaSourceHost(
-                script: String(decoding: stream.bundle(code: code), as: UTF8.self), scriptID: sourceID, settings: settings,
-                transport: transport, shim: MediaShims.seanimeStreamShim()
+                script: script, scriptID: sourceID, settings: settings,
+                transport: transport, shim: MediaShims.seanimeStreamShim(for: script)
             )
             if call == "describe" {
                 let wanted = try #require(expect["equals"])
@@ -73,6 +79,11 @@ struct SeanimeShimFixtureTests {
                 return
             }
             for before in item["before"]?.array ?? [] {
+                // A `settings` step replaces the stored values, as the app does when the user changes one.
+                if let values = before["settings"]?.object {
+                    await host.updateSettings(values)
+                    continue
+                }
                 _ = try await host.invoke(before["call"]?.string ?? "", before["args"]?.array ?? [])
             }
             result = await Self.capture { try await host.invoke(call, item["args"]?.array ?? []) }

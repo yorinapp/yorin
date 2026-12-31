@@ -23,8 +23,8 @@ use tokio::sync::oneshot;
 use yorin_net::NetError;
 
 use crate::{
-    check_runtime_pins, error_of, ireader::IReaderBundle, ChapterItem, Describe, HostEnv, Limits, NovelError,
-    NovelItem, ProgressSink, ResolveProgress, SourceNovel, SourcePage, PRELUDE, RUNTIME, VENDOR,
+    check_runtime_pins, error_of, ireader::IReaderBundle, mana::ManaBundle, ChapterItem, Describe, HostEnv, Limits,
+    NovelError, NovelItem, ProgressSink, ResolveProgress, SourceNovel, SourcePage, PRELUDE, RUNTIME, VENDOR,
 };
 
 type Reply = Result<String, NovelError>;
@@ -550,25 +550,46 @@ fn load(ctx: &Ctx<'_>, shared: &Rc<Shared>, source: &str) -> Result<Describe, No
         .globals()
         .get("__novelRuntime")
         .map_err(|_| NovelError::Load("the runtime did not load".into()))?;
-    if let Some(bundle) = IReaderBundle::parse(source) {
-        // An IReader JS source: the bundled shim runs the list's runtime and the source, then loads the plugin it
-        // builds into `__novelRuntime`.
-        for code in crate::ireader::scripts()? {
-            ctx.eval::<(), _>(code.as_bytes().to_vec())
-                .map_err(|_| fail("ireader-shim.js", ctx))?;
+    // An IReader JS source or a Mana book source: the bundled shim runs the source, then loads the plugin it builds
+    // into `__novelRuntime`.
+    let shim = if let Some(bundle) = IReaderBundle::parse(source) {
+        Some((
+            "ireader",
+            crate::ireader::scripts()?,
+            bundle.entry_json,
+            bundle.runtime,
+            bundle.code,
+            "__ireaderShim.load(__shimEntry, __shimRuntime, __shimCode)",
+        ))
+    } else if let Some(bundle) = ManaBundle::parse(source) {
+        Some((
+            "mana",
+            crate::mana::scripts()?,
+            bundle.entry_json,
+            String::new(),
+            bundle.code,
+            "__manaShim.loadNovel(__shimEntry, __shimCode)",
+        ))
+    } else {
+        None
+    };
+    if let Some((format, scripts, entry_json, shared_runtime, code, loader)) = shim {
+        for script in scripts {
+            ctx.eval::<(), _>(script.as_bytes().to_vec())
+                .map_err(|_| fail(&format!("{format}-shim.js"), ctx))?;
         }
         ctx.globals()
-            .set("__shimEntry", bundle.entry_json.as_str())
-            .and_then(|()| ctx.globals().set("__shimRuntime", bundle.runtime.as_str()))
-            .and_then(|()| ctx.globals().set("__shimCode", bundle.code.as_str()))
+            .set("__shimEntry", entry_json.as_str())
+            .and_then(|()| ctx.globals().set("__shimRuntime", shared_runtime.as_str()))
+            .and_then(|()| ctx.globals().set("__shimCode", code.as_str()))
             .map_err(|e| NovelError::Load(e.to_string()))?;
         let loaded: String = ctx
-            .eval(
-                "(function(){var r = __ireaderShim.load(__shimEntry, __shimRuntime, __shimCode); \
+            .eval(format!(
+                "(function(){{var r = {loader}; \
                  delete globalThis.__shimEntry; delete globalThis.__shimRuntime; delete globalThis.__shimCode; \
-                 return typeof r === 'string' ? r : JSON.stringify(r);})()",
-            )
-            .map_err(|_| fail("ireader load", ctx))?;
+                 return typeof r === 'string' ? r : JSON.stringify(r);}})()"
+            ))
+            .map_err(|_| fail(&format!("{format} load"), ctx))?;
         let loaded: serde_json::Value = serde_json::from_str(&loaded).unwrap_or(serde_json::Value::Null);
         if let Some(error) = error_of(&loaded) {
             return Err(error);

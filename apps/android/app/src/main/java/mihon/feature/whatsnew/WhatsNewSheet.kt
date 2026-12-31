@@ -1065,6 +1065,32 @@ internal val notesByVersion: List<Pair<Int, List<Highlight>>> = listOf(
             MR.strings.whats_new_98_sources,
         ),
     ),
+    99 to listOf(
+        Highlight(
+            MaterialSymbols.Rounded.Explore,
+            Color(0xFFAF52DE),
+            MR.strings.whats_new_99_seanime_title,
+            MR.strings.whats_new_99_seanime,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.LocalLibrary,
+            Color(0xFFFF9500),
+            MR.strings.whats_new_99_books_title,
+            MR.strings.whats_new_99_books,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.Hub,
+            Color(0xFF007AFF),
+            MR.strings.whats_new_99_links_title,
+            MR.strings.whats_new_99_links,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.BugReport,
+            Color(0xFF8E8E93),
+            MR.strings.whats_new_99_fixes_title,
+            MR.strings.whats_new_99_fixes,
+        ),
+    ),
 )
 
 /** The notes to show: every release after [sinceVersion] (so a skipped update isn't missed), else the latest. */

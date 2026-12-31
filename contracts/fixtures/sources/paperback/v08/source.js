@@ -126,6 +126,15 @@
   };
 
   ExampleOld.prototype.getChapterDetails = function (mangaId, chapterId) {
+    if (chapterId === "k-bin") {
+      // A binary API: `rawData` is the answer's bytes (XOR 0xAA over JSON), read through createByteArray.
+      return this.requestManager.schedule(App.createRequest({ url: BASE, method: "GET", param: "/chapter-bin/" + mangaId + "/" + chapterId }), 1).then(function (r) {
+        var bytes = App.createByteArray(r.rawData);
+        var text = "";
+        for (var i = 0; i < bytes.length; i++) text += String.fromCharCode(bytes[i] ^ 0xaa);
+        return App.createChapterDetails({ id: chapterId, mangaId: mangaId, pages: JSON.parse(text).pages });
+      });
+    }
     return this.page("/chapter/" + mangaId + "/" + chapterId).then(function ($) {
       return App.createChapterDetails({ id: chapterId, mangaId: mangaId, pages: $("div.reader img").toArray().map(function (img) { return $(img).attr("data-src"); }) });
     });

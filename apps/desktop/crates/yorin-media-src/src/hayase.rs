@@ -211,10 +211,13 @@ impl HayaseHost {
             hayase_context(&format!("hayase.{}", entry.id), script_id, settings, env)?
         };
         let (expression, entry_json) = if seanime {
-            (
-                "(__seanimeShim.load(a0, a1), 'ok')",
-                load_entry.unwrap_or_else(|| entry.json.clone()).to_string(),
-            )
+            let load_entry = load_entry.unwrap_or_else(|| entry.json.clone());
+            if crate::shims::seanime_is_typescript(&load_entry) {
+                source
+                    .eval(&format!("{}\n;'ok'", crate::shims::ts_strip()?), &[])
+                    .await?;
+            }
+            ("(__seanimeShim.load(a0, a1), 'ok')", load_entry.to_string())
         } else {
             ("(__hayaseShim.load(a0, a1), 'ok')", entry.json.to_string())
         };

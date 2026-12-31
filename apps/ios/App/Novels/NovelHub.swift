@@ -3,6 +3,8 @@ import MangaData
 import NovelCore
 import NovelRuntime
 import Observation
+import os
+import SourceRuntime
 
 /// The app's novel side: the plugin manager and its installed plugins. Nothing starts (no files, no JavaScript)
 /// until a Novels screen asks.
@@ -18,6 +20,10 @@ final class NovelHub {
 
     @ObservationIgnored let database: AppDatabase
     @ObservationIgnored let books = NovelBookCache()
+    /// The ids of every other loaded source, and what moves the per-source choices when a host source changed its id;
+    /// set by the app.
+    @ObservationIgnored var ownedSourceIDs: (@MainActor () -> Set<Int64>)?
+    @ObservationIgnored var onSourcesMoved: (@MainActor ([Int64: Int64]) -> Void)?
     /// The saved book servers (OPDS catalogs).
     let servers = BookServerStore()
     @ObservationIgnored private let directory: URL?
@@ -62,10 +68,26 @@ final class NovelHub {
         let scan = await manager.installed()
         let hosted = localSources?() ?? []
         await manager.setHosted(hosted.map(\.backend))
+        await moveLegacySources(hosted.map(\.backend.info))
         let hostedRecords = hosted.map { InstalledNovelPlugin.hosted($0.backend, version: $0.version, format: $0.format) }
         installed = (scan.valid + hostedRecords).sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         corrupt = scan.corrupt
         started = true
+    }
+
+    /// Saved novels and choices follow a source to its new id (`LegacySourceIDs`).
+    private func moveLegacySources(_ sources: [LocalSourceInfo]) async {
+        let moves = LegacySourceIDs.moves(sources, owned: ownedSourceIDs?() ?? [])
+        guard !moves.isEmpty else { return }
+        for (from, to) in moves {
+            do {
+                try await database.moveNovelSource(from: from, to: to)
+            } catch {
+                Logger(subsystem: "Tachiyomi", category: "novels")
+                    .error("Moving saved novels to a source's new id failed: \(error.localizedDescription)")
+            }
+        }
+        onSourcesMoved?(moves)
     }
 
     func plugin(sourceID: Int64) async throws -> NovelPlugin {

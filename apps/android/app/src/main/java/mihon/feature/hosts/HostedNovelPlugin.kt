@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import logcat.LogPriority
 import mihon.feature.novels.runtime.InstalledNovelPlugin
 import mihon.feature.novels.runtime.NovelBookFile
 import mihon.feature.novels.runtime.NovelFilterOption
@@ -22,6 +23,7 @@ import mihon.feature.novels.runtime.NovelRuntimeException
 import mihon.feature.novels.runtime.PluginChapter
 import mihon.feature.novels.runtime.SourceNovel
 import mihon.feature.novels.runtime.SourcePage
+import tachiyomi.core.common.util.system.logcat
 
 /**
  * A [HostedNovelSource] (a Shosetsu script or an IReader source) read by Novels mode like a plugin. The hosted
@@ -32,6 +34,9 @@ class HostedNovelPlugin(private val hosted: HostedNovelSource) : NovelPlugin {
     override val sourceId: Long get() = hosted.info.id
 
     val lang: String get() = hosted.info.lang
+
+    /** [HostedNovelSource.legacyIds]. */
+    val legacyIds: List<Long> get() = hosted.legacyIds
 
     override val description = NovelPluginDescription(
         id = hosted.info.id.toString(),
@@ -132,11 +137,22 @@ class HostedNovelSources {
     val all: StateFlow<Map<String, List<Entry>>> = byFormat.asStateFlow()
 
     /** Replaces the sources of [format]. */
-    fun update(format: String, entries: List<Entry>) = byFormat.update { it + (format to entries) }
+    fun update(format: String, entries: List<Entry>) {
+        byFormat.update { it + (format to entries) }
+        byFormat.value.values.flatten().groupBy { it.plugin.sourceId }.values.filter { it.size > 1 }.forEach { same ->
+            logcat(LogPriority.WARN) {
+                "Source id ${same[0].plugin.sourceId} is taken by ${same[0].key}; left out: " +
+                    same.drop(1).joinToString { it.key }
+            }
+        }
+    }
 
-    private fun entries(): List<Entry> = byFormat.value.values.flatten()
+    /** The first source of an id wins; a later one with the same id is left out. */
+    private fun entries(): List<Entry> = byFormat.value.values.flatten().distinctBy { it.plugin.sourceId }
 
+    /** Falls back to a legacy id, so a saved novel not yet moved ([moveLegacyNovelIds]) still opens. */
     fun plugin(sourceId: Long): HostedNovelPlugin? = entries().firstOrNull { it.plugin.sourceId == sourceId }?.plugin
+        ?: entries().firstOrNull { sourceId in it.plugin.legacyIds }?.plugin
 
     fun entry(sourceId: Long): Entry? = entries().firstOrNull { it.plugin.sourceId == sourceId }
 

@@ -98,7 +98,7 @@ internal class NovelRepoFetcher(base: OkHttpClient) : MediaRepoFetcher {
             server: String?,
             page: String,
         ): NovelRuntimeException? = when {
-            NovelBookFileDownloader.isBlockPage(mitigated, page) ->
+            status !in 520..527 && NovelBookFileDownloader.isBlockPage(mitigated, page) ->
                 NovelRuntimeException.Blocked("${address.host} refused the request.", address.toString())
             NovelBookFileDownloader.looksLikeChallenge(status, mitigated, server, page) ->
                 NovelRuntimeException.Challenge("Blocked by a browser check at $address", address.toString())

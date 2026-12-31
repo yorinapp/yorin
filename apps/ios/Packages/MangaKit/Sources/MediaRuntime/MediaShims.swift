@@ -55,14 +55,26 @@ public enum MediaShims {
 
     /// What a Seanime media context loads before `__seanimeShim.load`: the novel runtime's vendor (`LoadDoc`), the shared
     /// base and the shim, one script. Pin-checked like the others.
-    public static func seanimeScript() throws -> String {
+    /// `typescript` adds `ts-strip.js` (the bundled TypeScript transform) for a Seanime TypeScript extension.
+    public static func seanimeScript(typescript: Bool = false) throws -> String {
         try NovelScripts.source("vendor.js") + "\n" + SourceShims.source("common/shim-base.js") + "\n"
             + SourceShims.source("seanime/seanime-shim.js")
+            + (typescript ? "\n" + SourceShims.source("seanime/ts-strip.js") : "")
     }
 
     /// The shim script of a Seanime online-streaming provider: `seanimeScript()` and the `load` of the two globals the
-    /// stored script sets (`MediaSeanime.swift`).
-    public static func seanimeStreamShim() throws -> String {
-        try seanimeScript() + "\n__seanimeShim.load(globalThis.__seanimeEntry, globalThis.__seanimeCode);"
+    /// stored script sets (`MediaSeanime.swift`). Pass the stored script so a TypeScript extension gets `ts-strip.js`.
+    public static func seanimeStreamShim(for script: String? = nil) throws -> String {
+        try seanimeScript(typescript: script.map(seanimeStreamIsTypeScript) ?? false)
+            + "\n__seanimeShim.load(globalThis.__seanimeEntry, globalThis.__seanimeCode);"
+    }
+
+    /// Whether a stored Seanime stream script (`globalThis.__seanimeEntry = {…};` first) is a TypeScript extension.
+    static func seanimeStreamIsTypeScript(_ script: String) -> Bool {
+        let prefix = "globalThis.__seanimeEntry = "
+        guard let line = script.split(separator: "\n", maxSplits: 1).first, line.hasPrefix(prefix) else { return false }
+        var json = line.dropFirst(prefix.count)
+        if json.hasSuffix(";") { json = json.dropLast() }
+        return SourceShims.seanimeIsTypeScript(entryJSON: String(json))
     }
 }

@@ -1,0 +1,22 @@
+[
+  {
+    "title": "[Example] Show - 03 (AniDB 70003)",
+    "when": "2026-10-03T12:00:00Z",
+    "bytes": 1400000000,
+    "s": 50,
+    "l": 3,
+    "d": 400,
+    "page": "https://torrents.seanime.example.test/v/70003",
+    "magnet": "magnet:?xt=urn:btih:00112233445566778899AABBCCDDEEFF00112233"
+  },
+  {
+    "title": "[Example] Show - 04 [1080p]",
+    "when": "2026-10-10T12:00:00Z",
+    "bytes": 1400000000,
+    "s": 40,
+    "l": 2,
+    "d": 300,
+    "page": "https://torrents.seanime.example.test/v/70004",
+    "magnet": "magnet:?xt=urn:btih:44112233445566778899AABBCCDDEEFF00112233"
+  }
+]

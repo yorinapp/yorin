@@ -779,7 +779,7 @@
     }
   ],
   "pageRules": [
-    "Page links (pass 2): `resolveLink(link, fetch, pageBody?)` asks at most 32 addresses (`maxRequests`), in parallel, and gives the first index whose JSON has a format's shape (never Mihon or Aniyomi: their index files are read elsewhere) or a notice, else nothing. A Pages-site folder asks its index files. A GitHub, GitLab or Codeberg repository page asks raw files on its default branch (the index file names of every format), on `repo` and on `builds`, its Pages site, the forge API's project site and the README (their links to an index file or a Pages site), then the latest release for a `.jar` asset (a Kotatsu parsers file). A forge API or README that does not answer (403, 429) only leaves less to go on. Raw files: GitHub `raw.githubusercontent.com/<o>/<r>/<branch>/`, GitLab `gitlab.com/<o>/<r>/-/raw/<branch>/`, Codeberg `codeberg.org/<o>/<r>/raw/branch/<branch>/` (default branch `main`). Pass 3: a repository page also asks `0.9/stable` and `0.8/stable` `versioning.json` (and on `gh-pages`); a `…-source` or `fonte-…` repository asks the sibling's `repo/repo.json` for its `index_v2`; `codefloe.com` is a Forgejo host. Links are also read from deep links (`url=` or `repo=`), from links nested in another link and between backticks. An APK index (`index.pb` as it is, `index.min.json` when it lists APKs) is followed only when it is the same owner's, as format `mihon` or `aniyomi`. A non-forge page's own text is read (asked when the caller has none). A Pages-site root with no index asks its `add-repo`, `add-anime-repo`, `add-manga-repo`, `docs/guides/getting-started` and `installation` pages. Kotatsu: the release's largest `.jar`, else (a parsers repository) its newest `parsers-*.zip` or `sources-*.zip`, else the releases page its README links; an asset named `tachiyomi-*.jar` or `aniyomi-*.jar` is an extension, not parsers; parsers built for Tsuki are refused (`kotatsuTsuki`), and a parsers repository with no file says so (`kotatsuNoFile`). A page with three or more `manifest.json` links and nothing else is `addonList`."
+    "Page links (pass 2): `resolveLink(link, fetch, pageBody?)` asks at most 32 addresses (`maxRequests`), in parallel, and gives the first index whose JSON has a format's shape (never Mihon or Aniyomi: their index files are read elsewhere) or a notice, else nothing. A Pages-site folder asks its index files. A GitHub, GitLab or Codeberg repository page asks raw files on its default branch (the index file names of every format), on `repo` and on `builds`, its Pages site, the forge API's project site and the README (their links to an index file or a Pages site), then the latest release for a `.jar` asset (a Kotatsu parsers file). A forge API or README that does not answer (403, 429) only leaves less to go on. Raw files: GitHub `raw.githubusercontent.com/<o>/<r>/<branch>/`, GitLab `gitlab.com/<o>/<r>/-/raw/<branch>/`, Codeberg `codeberg.org/<o>/<r>/raw/branch/<branch>/` (default branch `main`). Pass 3: a repository page also asks `0.9/stable` and `0.8/stable` `versioning.json` (and on `gh-pages`); a `…-source` or `fonte-…` repository asks the sibling's `repo/repo.json` for its `index_v2`; `codefloe.com` is a Forgejo host. Links are also read from deep links (`url=` or `repo=`), from links nested in another link and between backticks. An APK index (`index.pb` as it is, `index.min.json` when it lists APKs) is followed only when it is the same owner's, as format `mihon` or `aniyomi`. A non-forge page's own text is read (asked when the caller has none). A Pages-site root with no index asks its `add-repo`, `add-anime-repo`, `add-manga-repo`, `docs/guides/getting-started` and `installation` pages. Kotatsu: the release's largest `.jar`, else (a parsers repository) its newest `parsers-*.zip` or `sources-*.zip`, else the releases page its README links; an asset named `tachiyomi-*.jar` or `aniyomi-*.jar` is an extension, not parsers; parsers built for Tsuki are refused (`kotatsuTsuki`), and a parsers repository with no file says so (`kotatsuNoFile`). The published branch's `repo.json` (`repo`) names a Mihon store too. When nothing else answers, a GitHub repository lists its `gh-pages` branch (the API's `contents?ref=gh-pages`, else the `github.com/<owner>/<repo>/tree/gh-pages` page's `\"name\":…,\"contentType\":\"file|directory\"` entries) and asks the first index file name (`index.min.json`, `index.json`, `sources.json`, `versioning.json`, `plugins.min.json`, `main.json`, `marketplace.json`) in its root, else in up to four of its folders (not `icons`, `assets`, `images`, `sources`, `static` or a dot or underscore folder); then the newest branch named `plugins/v<version>` (API `branches?per_page=100`, else the `branches/all?query=plugins%2Fv` page) for `.dist/plugins.min.json`. A page with three or more `manifest.json` links and nothing else is `addonList`."
   ],
   "maxRequests": 32,
   "pages": [
@@ -1132,8 +1132,88 @@
       },
       "expect": null
     },
-    {"name": "GitHub repo: a template index is passed over for the built one", "link": "https://github.com/example/demo-template", "responses": {"https://raw.githubusercontent.com/example/demo-template/HEAD/index.json": "{\"sources\":[{\"id\":\"a\",\"name\":\"A\",\"url\":\"https://<your-username>.github.io/a.js\"}]}", "https://raw.githubusercontent.com/example/demo-template/HEAD/0.8/stable/versioning.json": "{\"repository\":{\"name\":\"Demo\"},\"builtWith\":{\"toolchain\":\"0.8.0\"},\"sources\":[{\"id\":\"Demo\",\"name\":\"Demo\",\"version\":\"1.0.0\",\"icon\":\"i.png\"}]}"}, "expect": {"format": "paperback", "url": "https://raw.githubusercontent.com/example/demo-template/HEAD/0.8/stable/versioning.json"}},
-    {"name": "GitHub repo: source metadata is passed over for the built index", "link": "https://github.com/example/demo-metadata", "responses": {"https://raw.githubusercontent.com/example/demo-metadata/HEAD/manifest.json": "{\"sources\":[{\"id\":\"a\",\"name\":\"A\",\"version\":\"1.0.0\",\"websiteBaseURL\":\"https://example.test\"}]}", "https://raw.githubusercontent.com/example/demo-metadata/HEAD/0.8/stable/versioning.json": "{\"repository\":{\"name\":\"Demo\"},\"builtWith\":{\"toolchain\":\"0.8.0\"},\"sources\":[{\"id\":\"Demo\",\"name\":\"Demo\",\"version\":\"1.0.0\",\"icon\":\"i.png\"}]}"}, "expect": {"format": "paperback", "url": "https://raw.githubusercontent.com/example/demo-metadata/HEAD/0.8/stable/versioning.json"}},
-    {"name": "GitHub repo: an APK list that only the repo branch has, with no index.pb", "link": "https://github.com/example/demo-ext", "responses": {"https://raw.githubusercontent.com/example/demo-ext/repo/index.min.json": "[{\"pkg\":\"test.demo\",\"apk\":\"demo-v1.apk\",\"lang\":\"en\"}]"}, "expect": {"format": "mihon", "url": "https://raw.githubusercontent.com/example/demo-ext/repo/index.min.json"}}
+    {
+      "name": "GitHub repo: a template index is passed over for the built one",
+      "link": "https://github.com/example/demo-template",
+      "responses": {
+        "https://raw.githubusercontent.com/example/demo-template/HEAD/index.json": "{\"sources\":[{\"id\":\"a\",\"name\":\"A\",\"url\":\"https://<your-username>.github.io/a.js\"}]}",
+        "https://raw.githubusercontent.com/example/demo-template/HEAD/0.8/stable/versioning.json": "{\"repository\":{\"name\":\"Demo\"},\"builtWith\":{\"toolchain\":\"0.8.0\"},\"sources\":[{\"id\":\"Demo\",\"name\":\"Demo\",\"version\":\"1.0.0\",\"icon\":\"i.png\"}]}"
+      },
+      "expect": {
+        "format": "paperback",
+        "url": "https://raw.githubusercontent.com/example/demo-template/HEAD/0.8/stable/versioning.json"
+      }
+    },
+    {
+      "name": "GitHub repo: source metadata is passed over for the built index",
+      "link": "https://github.com/example/demo-metadata",
+      "responses": {
+        "https://raw.githubusercontent.com/example/demo-metadata/HEAD/manifest.json": "{\"sources\":[{\"id\":\"a\",\"name\":\"A\",\"version\":\"1.0.0\",\"websiteBaseURL\":\"https://example.test\"}]}",
+        "https://raw.githubusercontent.com/example/demo-metadata/HEAD/0.8/stable/versioning.json": "{\"repository\":{\"name\":\"Demo\"},\"builtWith\":{\"toolchain\":\"0.8.0\"},\"sources\":[{\"id\":\"Demo\",\"name\":\"Demo\",\"version\":\"1.0.0\",\"icon\":\"i.png\"}]}"
+      },
+      "expect": {
+        "format": "paperback",
+        "url": "https://raw.githubusercontent.com/example/demo-metadata/HEAD/0.8/stable/versioning.json"
+      }
+    },
+    {
+      "name": "GitHub repo: an APK list that only the repo branch has, with no index.pb",
+      "link": "https://github.com/example/demo-ext",
+      "responses": {
+        "https://raw.githubusercontent.com/example/demo-ext/repo/index.min.json": "[{\"pkg\":\"test.demo\",\"apk\":\"demo-v1.apk\",\"lang\":\"en\"}]"
+      },
+      "expect": {
+        "format": "mihon",
+        "url": "https://raw.githubusercontent.com/example/demo-ext/repo/index.min.json"
+      }
+    },
+    {
+      "name": "GitHub repo: the index is one folder down in gh-pages (API listing)",
+      "link": "https://github.com/example/demo-ghp",
+      "responses": {
+        "https://api.github.com/repos/example/demo-ghp/contents?ref=gh-pages": "[{\"name\": \"icons\", \"type\": \"dir\"}, {\"name\": \"0.8\", \"type\": \"dir\"}]",
+        "https://api.github.com/repos/example/demo-ghp/contents/0.8?ref=gh-pages": "[{\"name\": \"index.html\", \"type\": \"file\"}, {\"name\": \"versioning.json\", \"type\": \"file\"}]",
+        "https://raw.githubusercontent.com/example/demo-ghp/gh-pages/0.8/versioning.json": "{\"builtWith\":{\"toolchain\":\"0.8.0\"},\"sources\":[{\"id\":\"demo\",\"name\":\"Demo\",\"version\":\"1.0.0\"}]}"
+      },
+      "expect": {
+        "format": "paperback",
+        "url": "https://raw.githubusercontent.com/example/demo-ghp/gh-pages/0.8/versioning.json"
+      }
+    },
+    {
+      "name": "GitHub repo: the API refuses, the gh-pages tree page lists a root index",
+      "link": "https://github.com/example/demo-tree",
+      "responses": {
+        "https://github.com/example/demo-tree/tree/gh-pages": "<script>{\"items\":[{\"name\":\"icons\",\"path\":\"icons\",\"contentType\":\"directory\"},{\"name\":\"index.min.json\",\"path\":\"index.min.json\",\"contentType\":\"file\"}]}</script>",
+        "https://raw.githubusercontent.com/example/demo-tree/gh-pages/index.min.json": "{\"name\":\"Demo Aidoku\",\"sources\":[{\"id\":\"en.demo\",\"name\":\"Demo\",\"version\":1,\"iconURL\":\"icons/demo.png\",\"downloadURL\":\"sources/demo.aix\",\"languages\":[\"en\"],\"contentRating\":0,\"baseURL\":\"https://example.test\"}]}"
+      },
+      "expect": {
+        "format": "aidoku",
+        "url": "https://raw.githubusercontent.com/example/demo-tree/gh-pages/index.min.json"
+      }
+    },
+    {
+      "name": "GitHub repo: the newest plugins/v… branch holds .dist/plugins.min.json",
+      "link": "https://github.com/example/demo-plugins",
+      "responses": {
+        "https://api.github.com/repos/example/demo-plugins/branches?per_page=100": "[{\"name\": \"master\"}, {\"name\": \"plugins/v2.9.1\"}, {\"name\": \"plugins/v3.0.0\"}]",
+        "https://raw.githubusercontent.com/example/demo-plugins/plugins/v3.0.0/.dist/plugins.min.json": "[{\"id\":\"demo\",\"name\":\"Demo\",\"site\":\"https://example.test/\",\"lang\":\"English\",\"version\":\"1.0.0\",\"url\":\"https://example.test/demo.js\",\"iconUrl\":\"https://example.test/i.png\"}]"
+      },
+      "expect": {
+        "format": "lnreader",
+        "url": "https://raw.githubusercontent.com/example/demo-plugins/plugins/v3.0.0/.dist/plugins.min.json"
+      }
+    },
+    {
+      "name": "GitHub repo: the published branch has no index.min.json, its repo.json names the store",
+      "link": "https://github.com/example/demo-pb-store",
+      "responses": {
+        "https://raw.githubusercontent.com/example/demo-pb-store/repo/repo.json": "{\"index_v2\":\"https://github.com/example/demo-pb-store/raw/repo/index.pb\",\"meta\":{\"name\":\"Demo\"}}"
+      },
+      "expect": {
+        "format": "mihon",
+        "url": "https://github.com/example/demo-pb-store/raw/repo/index.pb"
+      }
+    }
   ]
 }

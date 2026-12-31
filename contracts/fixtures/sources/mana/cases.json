@@ -1,5 +1,5 @@
 {
-  "about": "Mana shim cases (contracts/source-shims/mana). Each case: a fresh manga context (`__host`, host API 2) with shim-base.js, manga-base.js and mana-shim.js (the runner also loads the novel prelude and vendor.js, which Mana sources do not need), then `__manaShim.load(entry, code)` with `entry = {source, repoUrl}` from sources.json; `call` goes through `__extension.default.invoke(0, method, argsJSON)` (or `describe`, or `load` alone). `prefs` are stored values before the case. HTTP is answered only from `routes`; the fake WebView runs the poll script in its own context. Synthetic hosts only.",
+  "about": "Mana shim cases (contracts/source-shims/mana). Each case: a fresh manga context (`__host`, host API 2) with shim-base.js, manga-base.js and mana-shim.js (the runner also loads the novel prelude and vendor.js, which Mana sources do not need), then `__manaShim.load(entry, code)` with `entry = {source, repoUrl}` from sources.json; `call` goes through `__extension.default.invoke(0, method, argsJSON)` (or `describe`, or `load` alone). `prefs` are stored values before the case. HTTP is answered only from `routes`; the fake WebView runs the poll script in its own context. Synthetic hosts only. Cases with `context: \"novel\"` run book sources (chapters sent as documents) in a fresh novel engine context instead (`__novelHost`; prelude.js, vendor.js, runtime.js, then shim-base.js and mana-shim.js): `__manaShim.loadNovel(entry, code)`, then `__novelRuntime.describe()` or `invoke(method, argsJSON)` (LNReader plugin calls). Cases with `context: \"install\"` (`call: \"isDocumentSource\"`) run the install rule on the source's code, with no context: apps install a source whose code passes it into Novels.",
   "shim": "mana/mana-shim.js",
   "loader": "__manaShim",
   "logHeaders": [
@@ -29,6 +29,12 @@
       "id": "app.yorin.tests.mana",
       "code": "sources/exports.mana",
       "repoUrl": "https://example.test/mana/sources.json"
+    },
+    "books": {
+      "list": "books.json",
+      "id": "app.yorin.tests.mana-books",
+      "code": "sources/books.mana",
+      "repoUrl": "https://example.test/mana-books/sources.json"
     }
   },
   "routes": [
@@ -63,6 +69,51 @@
     {
       "url": "https://mana.example.test/api/chapter/k2",
       "file": "pages/chapter-k2.json"
+    },
+    {
+      "url": "https://books.example.test/api/books?sort=popular&page=1",
+      "file": "pages/books-popular-1.json"
+    },
+    {
+      "url": "https://books.example.test/api/books?sort=new&page=1",
+      "file": "pages/books-new-1.json"
+    },
+    {
+      "url": "https://books.example.test/api/books?q=quiet%20sea&page=1",
+      "file": "pages/books-search.json"
+    },
+    {
+      "url": "https://books.example.test/api/book/b1",
+      "file": "pages/book-b1.json"
+    },
+    {
+      "url": "https://books.example.test/api/book/b1/chapters",
+      "file": "pages/book-b1-chapters.json"
+    },
+    {
+      "url": "https://books.example.test/api/chapter/c1",
+      "file": "pages/book-c1.html",
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8"
+      }
+    },
+    {
+      "url": "https://books.example.test/api/chapter/c2",
+      "file": "pages/book-c2.txt",
+      "headers": {
+        "Content-Type": "text/plain; charset=utf-8"
+      }
+    },
+    {
+      "url": "https://books.example.test/api/chapter/c3",
+      "file": "pages/book-c3.epub",
+      "headers": {
+        "Content-Type": "application/epub+zip"
+      }
+    },
+    {
+      "url": "https://books.example.test/api/chapter/pics",
+      "file": "pages/chapter-pics.json"
     }
   ],
   "cases": [
@@ -436,6 +487,26 @@
       }
     },
     {
+      "name": "moment.utc, moment.unix and moment.isMoment work for bundles that leave moment to the app",
+      "source": "example",
+      "call": "getPageList",
+      "args": [
+        {
+          "url": "t1\tdated",
+          "name": "Dated"
+        }
+      ],
+      "expect": {
+        "equals": [
+          {
+            "index": 0,
+            "url": "",
+            "imageUrl": "https://mana.example.test/img/20260501-2230_1777674600000_20_86400000_true_2026-05-01T22%3A30%3A00Z.webp"
+          }
+        ]
+      }
+    },
+    {
       "name": "raw image pages say so in words",
       "source": "example",
       "call": "getPageList",
@@ -776,6 +847,240 @@
         "requests": [
           "GET https://mana.example.test/api/titles?sort=views&page=1 Referer=https://mana.example.test/"
         ]
+      }
+    },
+    {
+      "name": "install rule: a source that sends documents is a book source",
+      "context": "install",
+      "source": "books",
+      "call": "isDocumentSource",
+      "expect": {
+        "equals": true
+      }
+    },
+    {
+      "name": "install rule: an image source is not",
+      "context": "install",
+      "source": "example",
+      "call": "isDocumentSource",
+      "expect": {
+        "equals": false
+      }
+    },
+    {
+      "name": "install rule: the exports bundle is not",
+      "context": "install",
+      "source": "exports",
+      "call": "isDocumentSource",
+      "expect": {
+        "equals": false
+      }
+    },
+    {
+      "name": "a document chapter in the manga context says the source opens in Novels",
+      "source": "books",
+      "call": "getPageList",
+      "args": [
+        {
+          "url": "b1\tc1",
+          "name": "Chapter 1"
+        }
+      ],
+      "expect": {
+        "error": {
+          "contains": "Yorin opens this Mana source in Novels"
+        }
+      }
+    },
+    {
+      "name": "novel: a book source loads as an LNReader plugin",
+      "context": "novel",
+      "source": "books",
+      "call": "load",
+      "expect": {
+        "equals": {
+          "ok": true
+        }
+      }
+    },
+    {
+      "name": "novel: describe",
+      "context": "novel",
+      "source": "books",
+      "call": "describe",
+      "expect": {
+        "equals": {
+          "id": "mana.app.yorin.tests.mana-books",
+          "name": "Example Mana Books",
+          "version": "1.2.0",
+          "site": "https://books.example.test",
+          "filters": {},
+          "pluginSettings": {},
+          "hasPages": false
+        }
+      }
+    },
+    {
+      "name": "novel: popularNovels uses the popular sort",
+      "context": "novel",
+      "source": "books",
+      "call": "popularNovels",
+      "args": [
+        1,
+        {}
+      ],
+      "expect": {
+        "equals": [
+          {
+            "name": "Example Quiet Sea",
+            "path": "b1",
+            "cover": "https://books.example.test/c/b1.jpg"
+          },
+          {
+            "name": "Example Lantern Road",
+            "path": "b2"
+          }
+        ],
+        "requests": [
+          "GET https://books.example.test/api/books?sort=popular&page=1 Referer=https://books.example.test/"
+        ]
+      }
+    },
+    {
+      "name": "novel: latest novels use the sort that names new titles",
+      "context": "novel",
+      "source": "books",
+      "call": "popularNovels",
+      "args": [
+        1,
+        {
+          "showLatestNovels": true
+        }
+      ],
+      "expect": {
+        "equals": [
+          {
+            "name": "Example Lantern Road",
+            "path": "b2"
+          }
+        ]
+      }
+    },
+    {
+      "name": "novel: searchNovels",
+      "context": "novel",
+      "source": "books",
+      "call": "searchNovels",
+      "args": [
+        "quiet sea",
+        1
+      ],
+      "expect": {
+        "equals": [
+          {
+            "name": "Example Quiet Sea",
+            "path": "b1",
+            "cover": "https://books.example.test/c/b1.jpg"
+          }
+        ]
+      }
+    },
+    {
+      "name": "novel: parseNovel gives details and chapters oldest first",
+      "context": "novel",
+      "source": "books",
+      "call": "parseNovel",
+      "args": [
+        "b1"
+      ],
+      "expect": {
+        "equals": {
+          "path": "b1",
+          "name": "Example Quiet Sea",
+          "status": "Ongoing",
+          "cover": "https://books.example.test/c/b1.jpg",
+          "summary": "A placeholder sea story.",
+          "genres": "Fantasy,Slice of Life",
+          "chapters": [
+            {
+              "name": "Chapter 1: Low Tide",
+              "path": "b1/c1",
+              "releaseTime": "2026-05-01T00:00:00.000Z",
+              "chapterNumber": 1
+            },
+            {
+              "name": "Chapter 2: Notes & Letters",
+              "path": "b1/c2",
+              "releaseTime": "2026-05-08T00:00:00.000Z",
+              "chapterNumber": 2
+            },
+            {
+              "name": "Chapter 3: The Whole Book",
+              "path": "b1/c3",
+              "releaseTime": "2026-05-15T00:00:00.000Z",
+              "chapterNumber": 3
+            },
+            {
+              "name": "Chapter 4: Maps",
+              "path": "b1/pics",
+              "releaseTime": "2026-05-22T00:00:00.000Z",
+              "chapterNumber": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "novel: an HTML document becomes its body, without scripts and styles",
+      "context": "novel",
+      "source": "books",
+      "call": "parseChapter",
+      "args": [
+        "b1/c1"
+      ],
+      "expect": {
+        "equals": "<h1>Low Tide</h1><p>The water left the bay before dawn.</p><p>Gulls <em>waited</em> on the rocks.</p>",
+        "requests": [
+          "GET https://books.example.test/api/chapter/c1 Referer=https://books.example.test/"
+        ]
+      }
+    },
+    {
+      "name": "novel: a text document becomes escaped paragraphs",
+      "context": "novel",
+      "source": "books",
+      "call": "parseChapter",
+      "args": [
+        "b1/c2"
+      ],
+      "expect": {
+        "equals": "<p>Dear reader,<br>the sea is calm.</p>\n<p>P.S. 2 &lt; 3 &amp; so on.</p>"
+      }
+    },
+    {
+      "name": "novel: an EPUB document is refused in words",
+      "context": "novel",
+      "source": "books",
+      "call": "parseChapter",
+      "args": [
+        "b1/c3"
+      ],
+      "expect": {
+        "error": {
+          "contains": "EPUB and PDF chapters from Mana are not supported in Yorin yet"
+        }
+      }
+    },
+    {
+      "name": "novel: image pages become images",
+      "context": "novel",
+      "source": "books",
+      "call": "parseChapter",
+      "args": [
+        "b1/pics"
+      ],
+      "expect": {
+        "equals": "<img src=\"https://books.example.test/img/map-1.webp\">\n<img src=\"https://books.example.test/img/map-2.webp\">"
       }
     }
   ]

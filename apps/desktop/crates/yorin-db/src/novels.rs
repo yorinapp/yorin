@@ -272,6 +272,66 @@ pub fn delete_novel(conn: &Connection, id: i64) -> Result<()> {
     Ok(())
 }
 
+/// Moves the novels saved under source `from` to `to`, with their sync stamps: the source changed its id. Where both
+/// ids have the same novel, the one with nothing of the user's is deleted; if both have, the old one stays.
+pub fn move_source(conn: &Connection, from: i64, to: i64) -> Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    let old: Vec<(i64, String)> = tx
+        .prepare("SELECT _id, url FROM novel WHERE source_id = ?")?
+        .query_map([from], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<std::result::Result<_, _>>()?;
+    if old.is_empty() {
+        return Ok(());
+    }
+    // Not the user's changes: nothing is stamped for sync, the existing stamps move with their novels.
+    let suppress: i64 = tx.query_row("SELECT suppress FROM sync_flags WHERE id = 1", [], |r| r.get(0))?;
+    tx.execute("UPDATE sync_flags SET suppress = 1 WHERE id = 1", [])?;
+    for (id, url) in old {
+        if let Some(other) = novel_by_url(&tx, to, &url)? {
+            if !has_user_data(&tx, other.id)? {
+                delete_novel(&tx, other.id)?;
+            } else {
+                if !has_user_data(&tx, id)? {
+                    delete_novel(&tx, id)?;
+                }
+                continue;
+            }
+        }
+        tx.execute("UPDATE novel SET source_id = ? WHERE _id = ?", params![to, id])?;
+        let (old_key, new_key) = (format!("{from}\n{url}"), format!("{to}\n{url}"));
+        for table in ["novel_sync_changes", "novel_sync_position_devices"] {
+            let not_category = if table == "novel_sync_changes" {
+                "entity != 'category' AND "
+            } else {
+                ""
+            };
+            tx.execute(
+                &format!(
+                    "UPDATE OR REPLACE {table} SET key = ?1 || substr(key, length(?2) + 1) \
+                     WHERE {not_category}(key = ?2 OR substr(key, 1, length(?2) + 1) = ?2 || char(10))"
+                ),
+                params![new_key, old_key],
+            )?;
+        }
+    }
+    tx.execute("UPDATE sync_flags SET suppress = ? WHERE id = 1", [suppress])?;
+    tx.commit()?;
+    Ok(())
+}
+
+/// Whether deleting the novel would lose something of the user's.
+fn has_user_data(conn: &Connection, id: i64) -> Result<bool> {
+    Ok(conn.query_row(
+        "SELECT n.favorite = 1 OR n.file_path IS NOT NULL OR EXISTS(
+             SELECT 1 FROM novel_chapter c WHERE c.novel_id = n._id AND (
+                 c.read = 1 OR c.bookmark = 1 OR c.locator IS NOT NULL OR c.progress > 0 OR c.downloaded = 1
+                 OR EXISTS(SELECT 1 FROM novel_history h WHERE h.chapter_id = c._id)))
+         FROM novel n WHERE n._id = ?",
+        [id],
+        |r| r.get(0),
+    )?)
+}
+
 // ── Library ───────────────────────────────────────────────────────────────────────────────────
 
 /// A novel library entry with the counts the library shows.
@@ -1144,6 +1204,44 @@ mod tests {
             volume: -1.0,
             date_upload: 0,
         }
+    }
+
+    #[test]
+    fn a_source_that_changed_its_id_takes_its_novels_and_stamps_along() {
+        let conn = db();
+        let a = network_to_local(&conn, &new("/n/a", "Alpha")).unwrap();
+        set_favorite(&conn, a.id, true, &[], 5).unwrap();
+        // An untouched row browsed under the new id gives way.
+        let mut browsed = new("/n/a", "Alpha");
+        browsed.source_id = 9;
+        network_to_local(&conn, &browsed).unwrap();
+
+        move_source(&conn, SRC, 9).unwrap();
+        move_source(&conn, SRC, 9).unwrap();
+
+        assert_eq!(novel_by_url(&conn, 9, "/n/a").unwrap().unwrap().id, a.id);
+        assert!(novel_by_url(&conn, SRC, "/n/a").unwrap().is_none());
+        let keys: Vec<String> = conn
+            .prepare("SELECT DISTINCT key FROM novel_sync_changes WHERE entity = 'novel'")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<std::result::Result<_, _>>()
+            .unwrap();
+        assert_eq!(keys, vec!["9\n/n/a".to_string()]);
+    }
+
+    #[test]
+    fn a_novel_the_user_has_under_both_ids_stays_twice() {
+        let conn = db();
+        for source_id in [SRC, 9] {
+            let mut n = new("/n/a", "Alpha");
+            n.source_id = source_id;
+            let row = network_to_local(&conn, &n).unwrap();
+            set_favorite(&conn, row.id, true, &[], 5).unwrap();
+        }
+        move_source(&conn, SRC, 9).unwrap();
+        assert!(novel_by_url(&conn, SRC, "/n/a").unwrap().is_some());
     }
 
     #[test]

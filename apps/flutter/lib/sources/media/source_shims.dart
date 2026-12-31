@@ -17,6 +17,9 @@ enum SourceShim {
   mana('mana/mana-shim.js', 'lib/sources/media/resources/mana-shim.js'),
   suwatte('suwatte/suwatte-shim.js', 'lib/sources/media/resources/suwatte-shim.js'),
   seanime('seanime/seanime-shim.js', 'lib/sources/media/resources/seanime-shim.js'),
+
+  /// sucrase's TypeScript transform (`__tsStrip`), loaded only for a Seanime TypeScript extension.
+  tsStrip('seanime/ts-strip.js', 'lib/sources/media/resources/ts-strip.js'),
   ireader('ireader/ireader-shim.js', 'lib/sources/media/resources/ireader-shim.js');
 
   const SourceShim(this.pinPath, this.asset);
@@ -69,6 +72,22 @@ class SourceShims {
         SourceShim.hayase => hayase,
         _ => others[shim],
       };
+
+  /// Whether a Seanime load entry (`{manifest, …}`, a map or its JSON text) is a TypeScript extension: its scope then
+  /// runs `ts-strip.js` before `__seanimeShim.load`.
+  static bool seanimeIsTypeScript(Object? entry) {
+    Object? value = entry;
+    if (value is String) {
+      try {
+        value = jsonDecode(value);
+      } on FormatException {
+        return false;
+      }
+    }
+    final manifest = value is Map ? value['manifest'] : null;
+    final language = manifest is Map ? manifest['language'] : null;
+    return language is String && language.toLowerCase() == 'typescript';
+  }
 
   /// The shim's text, or [StateError] when it is not bundled (a test without it).
   String need(SourceShim shim) => this[shim] ?? (throw StateError('The ${shim.pinPath} shim is not bundled'));

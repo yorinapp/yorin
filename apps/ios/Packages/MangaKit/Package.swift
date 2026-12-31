@@ -41,7 +41,7 @@ let package = Package(
             resources: [
                 .copy("Resources/shim-base.js"), .copy("Resources/manga-base.js"), .copy("Resources/paperback-shim.js"),
                 .copy("Resources/mana-shim.js"), .copy("Resources/suwatte-shim.js"), .copy("Resources/seanime-shim.js"),
-                .copy("Resources/ireader-shim.js"), .copy("Resources/shims.sha256"),
+                .copy("Resources/ts-strip.js"), .copy("Resources/ireader-shim.js"), .copy("Resources/shims.sha256"),
             ]
         ),
 

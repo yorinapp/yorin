@@ -8,6 +8,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import java.math.BigInteger
+import java.net.URLEncoder
 import java.util.concurrent.atomic.AtomicInteger
 
 /** What a pasted page leads to: the index file inside it, or a message (`contracts/fixtures/sources/format-links.json`, `pages`). */
@@ -48,7 +50,8 @@ object SourceNotices {
 /**
  * Finds the index behind a pasted page. A Pages-site folder is asked for its index files; a GitHub, GitLab or Codeberg
  * repository page asks its raw files, Pages site, the forge API's project site, the README and the latest release (a
- * `.jar` asset is a Kotatsu parsers file). At most [MAX_REQUESTS] addresses, in parallel; an answer of 403 or 429 only
+ * `.jar` asset is a Kotatsu parsers file); before the release, a GitHub repository that gave nothing is looked up in its
+ * `gh-pages` and `plugins/v…` branches. At most [MAX_REQUESTS] addresses, in parallel; an answer of 403 or 429 only
  * leaves less to go on. Same rules as `resolveLink` on desktop and `RepoPageResolver` on iOS.
  */
 object RepoPageResolver {
@@ -280,6 +283,97 @@ object RepoPageResolver {
     /** Folders Paperback builds publish their `versioning.json` in. */
     private val buildFolders = listOf("0.9/stable", "0.8/stable")
 
+    private val branchIndexFiles = listOf(
+        "index.min.json",
+        "index.json",
+        "sources.json",
+        "versioning.json",
+        "plugins.min.json",
+        "main.json",
+        "marketplace.json",
+    )
+
+    /** `gh-pages` folders that hold assets, never an index. */
+    private val assetFolder = ci("""^(\.|icons?$|assets?$|images?$|sources$|static$|_)""")
+
+    private val treeEntry = Regex(""""name":"([^"]+)","path":"[^"]*","contentType":"(file|directory)"""")
+
+    private class Entry(val name: String, val isDirectory: Boolean)
+
+    private fun jsonArray(body: String?): List<JsonObject> =
+        (body?.let { runCatching { json.parseToJsonElement(it) }.getOrNull() } as? JsonArray)
+            .orEmpty()
+            .filterIsInstance<JsonObject>()
+
+    private fun compareVersions(a: String, b: String): Int {
+        val x = a.split('.').map { it.toBigInteger() }
+        val y = b.split('.').map { it.toBigInteger() }
+        for (i in 0 until maxOf(x.size, y.size)) {
+            val d = (x.getOrNull(i) ?: BigInteger.ZERO).compareTo(y.getOrNull(i) ?: BigInteger.ZERO)
+            if (d != 0) return d
+        }
+        return 0
+    }
+
+    /**
+     * A GitHub repository whose index sits where no fixed guess looks: in the `gh-pages` branch's root or one folder
+     * down (`generic/sources.json`, `0.8/versioning.json`), or in the newest `plugins/v…` branch
+     * (`.dist/plugins.min.json`, LNReader). Asks the GitHub API for the listings: at most four folders.
+     */
+    private suspend fun publishedBranch(
+        forge: Forge,
+        get: suspend (String) -> String?,
+        first: suspend (List<suspend () -> PageHit?>) -> PageHit?,
+    ): PageHit? {
+        if ("github.com" !in forge.api) return null
+
+        // The API, else GitHub's own tree page (the API allows 60 requests an hour without a sign-in).
+        suspend fun entriesAt(path: String): List<Entry> {
+            val q = if (path.isEmpty()) {
+                ""
+            } else {
+                "/" + path.split('/').joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+            }
+            val viaApi = jsonArray(get("${forge.api}/contents$q?ref=gh-pages")).mapNotNull { e ->
+                val name = e.text("name") ?: return@mapNotNull null
+                val type = e.text("type") ?: return@mapNotNull null
+                Entry(name, type == "dir")
+            }
+            if (viaApi.isNotEmpty()) return viaApi
+            val page = get("https://github.com/${forge.owner}/${forge.repo}/tree/gh-pages$q").orEmpty()
+            return treeEntry.findAll(page)
+                .associate { it.groupValues[1] to (it.groupValues[2] == "directory") }
+                .map { (name, isDirectory) -> Entry(name, isDirectory) }
+        }
+        fun indexIn(entries: List<Entry>) =
+            branchIndexFiles.firstOrNull { file -> entries.any { !it.isDirectory && it.name == file } }
+        suspend fun probe(branch: String, path: String): PageHit? {
+            val url = forge.raw(branch) + path
+            return judge(url, get(url))
+        }
+
+        val root = entriesAt("")
+        indexIn(root)?.let { probe("gh-pages", it) }?.let { return it }
+        val folders = root.filter { it.isDirectory && !assetFolder.containsMatchIn(it.name) }.take(4)
+        val inFolder = first(
+            folders.map { folder ->
+                suspend { indexIn(entriesAt(folder.name))?.let { probe("gh-pages", "${folder.name}/$it") } }
+            },
+        )
+        if (inFolder != null) return inFolder
+
+        var names = jsonArray(get("${forge.api}/branches?per_page=100")).mapNotNull { it.text("name") }
+        if (names.isEmpty()) {
+            val page = get("https://github.com/${forge.owner}/${forge.repo}/branches/all?query=plugins%2Fv")
+            names = Regex("""plugins/v\d+(?:\.\d+)*""").findAll(page.orEmpty()).map { it.value }.distinct().toList()
+        }
+        val versioned = Regex("""^plugins/v(\d+(?:\.\d+)*)$""")
+        val newest = names.mapNotNull { versioned.find(it) }
+            .maxWithOrNull { a, b -> compareVersions(a.groupValues[1], b.groupValues[1]) }
+            ?: return null
+        return probe(newest.value, ".dist/plugins.min.json")
+    }
+
     /** The `index_v2` address of a Mihon `repo.json`. */
     private fun storeOf(body: String?): String? =
         jsonObject(body)?.text("index_v2")?.takeIf { it.startsWith("http", ignoreCase = true) }
@@ -379,6 +473,11 @@ object RepoPageResolver {
             val jobs = guesses.map { probe(it) }.toMutableList()
             jobs += suspend { judge(publishedList, publishedAnswer.await()) }
             jobs += sites.map { probe(it) }
+            // A published branch with `index.json` and `index.pb` but no `index.min.json`: its `repo.json` names the
+            // store.
+            jobs += suspend {
+                storeOf(get(forge.raw("repo") + "repo.json"))?.let { PageHit.Index("mihon", it, "") }
+            }
             if (sibling != forge.repo && "github.com" in forge.api) {
                 val published = "https://raw.githubusercontent.com/${forge.owner}/$sibling/repo"
                 jobs += suspend {
@@ -407,6 +506,7 @@ object RepoPageResolver {
                 val kotatsu = found is PageHit.Index && found.format == "kotatsu"
                 return@coroutineScope if (kotatsu) parsers((found as PageHit.Index).url) else found
             }
+            publishedBranch(forge, get, ::first)?.let { return@coroutineScope it }
             // A source-code repository of Kotatsu parsers ships its parsers as a release asset.
             val release = get(forge.release)
             (releaseJar(release) ?: if (kotatsu) releaseBundle(release) else null)

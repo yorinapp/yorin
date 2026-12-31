@@ -605,6 +605,11 @@ export async function resolveLink(
     ...guesses.map(([b, p]) => probeUrl(forge.raw(b, p))),
     async () => judge(publishedList, await publishedP),
     ...sites.map((f) => probeUrl(`${forge.pages}/${f}`)),
+    // A published branch with `index.json` and `index.pb` but no `index.min.json`: its `repo.json` names the store.
+    async (): Promise<PageHit | null> => {
+      const store = storeOf(await get(forge.raw('repo', 'repo.json')));
+      return store ? { format: 'mihon', url: store, body: '' } : null;
+    },
     ...(published
       ? [
           async (): Promise<PageHit | null> => {
@@ -642,6 +647,8 @@ export async function resolveLink(
   const home = site ? [site] : [];
   const found = await derived(links, home, home);
   if (found) return 'format' in found && found.format === 'kotatsu' ? parsers(found.url) : found;
+  const branch = await publishedBranch(forge, get, judge, first);
+  if (branch) return branch;
   // A source-code repository of Kotatsu parsers ships its parsers as a release asset.
   const release = await get(forge.release);
   const file = releaseJar(release) ?? (kotatsu ? releaseBundle(release) : null);
@@ -654,6 +661,104 @@ export async function resolveLink(
   }
   if (tsuki && (kotatsu || other)) return { notice: KOTATSU_TSUKI_MESSAGE };
   return kotatsu ? { notice: KOTATSU_NO_FILE_MESSAGE } : null;
+}
+
+const BRANCH_INDEX_FILES = [
+  'index.min.json',
+  'index.json',
+  'sources.json',
+  'versioning.json',
+  'plugins.min.json',
+  'main.json',
+  'marketplace.json',
+];
+/** `gh-pages` folders that hold assets, never an index. */
+const ASSET_FOLDER = /^(\.|icons?$|assets?$|images?$|sources$|static$|_)/i;
+
+/**
+ * A GitHub repository whose index sits where no fixed guess looks: in the `gh-pages` branch's root or one folder down
+ * (`generic/sources.json`, `0.8/versioning.json`), or in the newest `plugins/v…` branch (`.dist/plugins.min.json`,
+ * LNReader). Asks the GitHub API for the listings: at most four folders.
+ */
+async function publishedBranch(
+  forge: Forge,
+  get: FetchText,
+  judgeFile: (url: string, body: string | null) => PageHit | null,
+  first: (jobs: (() => Promise<PageHit | null>)[]) => Promise<PageHit | null>,
+): Promise<PageHit | null> {
+  if (!/github\.com/i.test(forge.api)) return null;
+  const api = `https://api.github.com/repos/${forge.owner}/${forge.repo}`;
+  const list = (body: string | null): { name: string; type: string }[] => {
+    try {
+      const v = JSON.parse(body ?? 'null') as unknown;
+      return Array.isArray(v)
+        ? v.filter(
+            (e): e is { name: string; type: string } =>
+              !!e && typeof e.name === 'string' && typeof e.type === 'string',
+          )
+        : [];
+    } catch {
+      return [];
+    }
+  };
+  // The API, else GitHub's own tree page (the API allows 60 requests an hour without a sign-in).
+  const entriesAt = async (path: string): Promise<{ name: string; type: string }[]> => {
+    const q = path ? `/${path.split('/').map(encodeURIComponent).join('/')}` : '';
+    const viaApi = list(await get(`${api}/contents${q}?ref=gh-pages`));
+    if (viaApi.length) return viaApi;
+    const page = (await get(`https://github.com/${forge.owner}/${forge.repo}/tree/gh-pages${q}`)) ?? '';
+    const seen = new Map<string, string>();
+    for (const m of page.matchAll(/"name":"([^"]+)","path":"[^"]*","contentType":"(file|directory)"/g))
+      seen.set(m[1] ?? '', m[2] === 'directory' ? 'dir' : 'file');
+    return [...seen].map(([name, type]) => ({ name, type }));
+  };
+  const indexIn = (entries: { name: string; type: string }[]) =>
+    BRANCH_INDEX_FILES.find((n) => entries.some((e) => e.type === 'file' && e.name === n));
+  const probe = async (path: string) => {
+    const url = forge.raw('gh-pages', path);
+    return judgeFile(url, await get(url));
+  };
+  const root = await entriesAt('');
+  const top = indexIn(root);
+  const atRoot = top ? await probe(top) : null;
+  if (atRoot) return atRoot;
+  const folders = root.filter((e) => e.type === 'dir' && !ASSET_FOLDER.test(e.name)).slice(0, 4);
+  const inFolder = await first(
+    folders.map((d) => async () => {
+      const file = indexIn(await entriesAt(d.name));
+      return file ? probe(`${d.name}/${file}`) : null;
+    }),
+  );
+  if (inFolder) return inFolder;
+  let names: string[] = [];
+  try {
+    const v = JSON.parse((await get(`${api}/branches?per_page=100`)) ?? 'null') as unknown;
+    if (Array.isArray(v))
+      names = v.map((b: { name?: unknown }) => (typeof b?.name === 'string' ? b.name : ''));
+  } catch {
+    /* a rate-limit answer is no JSON */
+  }
+  if (!names.length) {
+    const page = await get(`https://github.com/${forge.owner}/${forge.repo}/branches/all?query=plugins%2Fv`);
+    names = [...new Set((page ?? '').match(/plugins\/v\d+(?:\.\d+)*/g) ?? [])];
+  }
+  const versioned = names
+    .map((n) => /^plugins\/v(\d+(?:\.\d+)*)$/.exec(n))
+    .filter((m): m is RegExpExecArray => !!m)
+    .sort((x, y) => compareVersions(y[1] ?? '', x[1] ?? ''))[0];
+  if (!versioned) return null;
+  const url = forge.raw(versioned[0], '.dist/plugins.min.json');
+  return judgeFile(url, await get(url));
+}
+
+function compareVersions(a: string, b: string): number {
+  const x = a.split('.').map(Number);
+  const y = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] ?? 0) - (y[i] ?? 0);
+    if (d) return d;
+  }
+  return 0;
 }
 
 /** Pass-1 entry point (a folder or a GitHub page, no API): kept for the index-only callers and tests. */

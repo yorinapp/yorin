@@ -191,4 +191,23 @@ class HostedSourcesFixturesTest {
         record.pluginId shouldBe "shosetsu.${loaded.info.id}"
         sources.plugin(loaded.info.id) shouldBe sources.entry(loaded.info.id)!!.plugin
     }
+
+    @Test
+    fun `a legacy id reaches its source and moves unless an installed source owns it`() {
+        val old = 5311770000000000001L
+        val source = IReaderHost.load(
+            javaClass.classLoader,
+            listOf("app.yorin.tests.ireader.ExampleIReaderNovels"),
+            IReaderEnvironment(OkHttpClient()),
+        ).sources.single()
+        val plugin = HostedNovelPlugin(source)
+        val sources = HostedNovelSources()
+        val entry = HostedNovelSources.Entry("ireader", "one", plugin, "1", "https://x.test/index.min.json")
+        sources.update("ireader", listOf(entry, entry))
+
+        sources.records().map { it.sourceId } shouldBe listOf(source.info.id)
+        sources.plugin(old) shouldBe plugin
+        legacyNovelIdMoves(listOf(plugin), emptySet()) shouldBe mapOf(old to source.info.id)
+        legacyNovelIdMoves(listOf(plugin), setOf(old)) shouldBe emptyMap()
+    }
 }

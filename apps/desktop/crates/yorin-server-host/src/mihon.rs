@@ -33,9 +33,13 @@ pub struct HostSource {
     /// `kotatsu`, `shosetsu` or `ireader` for a hosted source.
     #[serde(default)]
     pub format: Option<String>,
+    /// Ids the server listed the source under before (IReader's own id): what is saved under one moves to `id`.
+    #[serde(default)]
+    pub legacy_ids: Vec<String>,
 }
 
-/// The manga sources in the host's `installed` answer. `nsfw` is the extension's content warning.
+/// The manga sources in the host's `installed` answer. `nsfw` is the extension's content warning (`SAFE`, `MIXED` or
+/// `NSFW`): adult for the last two, as on iOS.
 pub fn parse_installed(installed: &Value) -> Vec<HostSource> {
     let mut out = vec![];
     let Some(list) = installed.as_array() else {
@@ -49,7 +53,7 @@ pub fn parse_installed(installed: &Value) -> Vec<HostSource> {
         let nsfw = ext
             .get("contentWarning")
             .and_then(Value::as_str)
-            .is_some_and(|w| !w.eq_ignore_ascii_case("none") && !w.is_empty());
+            .is_some_and(|w| w.eq_ignore_ascii_case("nsfw") || w.eq_ignore_ascii_case("mixed"));
         for s in ext.get("sources").and_then(Value::as_array).into_iter().flatten() {
             if s.get("family").and_then(Value::as_str).is_some_and(|f| f != "manga") {
                 continue;
@@ -73,6 +77,13 @@ pub fn parse_installed(installed: &Value) -> Vec<HostSource> {
                 icon_url: None,
                 novel: s.get("novel").and_then(Value::as_bool).unwrap_or(false),
                 format: s.get("format").and_then(Value::as_str).map(String::from),
+                legacy_ids: s
+                    .get("legacyIds")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|v| v.as_str().filter(|i| i.parse::<i64>().is_ok()).map(String::from))
+                    .collect(),
             });
         }
     }
@@ -355,7 +366,7 @@ mod tests {
 
     fn installed() -> Value {
         json!([
-          {"pkgName": "eu.kanade.tachiyomi.extension.en.example", "family": "manga", "contentWarning": "None",
+          {"pkgName": "eu.kanade.tachiyomi.extension.en.example", "family": "manga", "contentWarning": "SAFE",
            "sources": [
              {"id": "123456789", "name": "Example", "lang": "en", "supportsLatest": true,
               "pkgName": "eu.kanade.tachiyomi.extension.en.example", "family": "manga", "configurable": true,
@@ -363,8 +374,10 @@ mod tests {
              {"id": "not a number", "name": "Odd", "lang": "en"}]},
           {"pkgName": "eu.kanade.tachiyomi.animeextension.en.a", "family": "anime",
            "sources": [{"id": "9", "name": "Anime", "lang": "en", "family": "anime"}]},
-          {"pkgName": "eu.kanade.tachiyomi.extension.all.adult", "family": "manga", "contentWarning": "Nsfw",
-           "sources": [{"id": "-77", "name": "Adult", "lang": "all", "supportsLatest": false}]}
+          {"pkgName": "eu.kanade.tachiyomi.extension.all.adult", "family": "manga", "contentWarning": "NSFW",
+           "sources": [{"id": "-77", "name": "Adult", "lang": "all", "supportsLatest": false}]},
+          {"pkgName": "eu.kanade.tachiyomi.extension.all.mixed", "family": "manga", "contentWarning": "MIXED",
+           "sources": [{"id": "78", "name": "Mixed", "lang": "all"}]}
         ])
     }
 
@@ -386,7 +399,10 @@ mod tests {
     fn novel_sources_are_flagged_and_chapters_read_oldest_first() {
         let list = parse_installed(&json!([{"pkgName":"shosetsu:a","family":"manga","sources":[
           {"id":"5","name":"N","lang":"en","novel":true,"format":"shosetsu"}]}]));
-        assert!(list[0].novel);
+        assert!(list[0].novel && list[0].legacy_ids.is_empty());
+        let moved = parse_installed(&json!([{"pkgName":"ireader:a","family":"manga","sources":[
+          {"id":"9","name":"N","novel":true,"format":"ireader","legacyIds":["5","x"]}]}]));
+        assert_eq!(moved[0].legacy_ids, vec!["5".to_string()]);
         assert_eq!(list[0].format.as_deref(), Some("shosetsu"));
         let chapters = vec![
             HostChapter {
@@ -408,11 +424,12 @@ mod tests {
     #[test]
     fn lists_only_manga_sources_with_numeric_ids() {
         let list = parse_installed(&installed());
-        assert_eq!(list.len(), 2);
+        assert_eq!(list.len(), 3);
         assert_eq!(list[0].id, "123456789");
         assert!(list[0].supports_latest && list[0].configurable && !list[0].nsfw);
         assert_eq!(list[0].base_url.as_deref(), Some("https://example.org"));
         assert_eq!((list[1].id.as_str(), list[1].nsfw), ("-77", true));
+        assert!(list[2].nsfw);
         assert_eq!(parse_installed(&json!({})), vec![]);
     }
 

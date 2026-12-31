@@ -103,6 +103,9 @@ class HostedNovelCatalogue(
     override val supportsLatest: Boolean get() = false
     override val baseUrl: String? get() = hosted.info.baseUrl
 
+    /** [HostedNovelSource.legacyIds]: listed as `legacyIds`, and a call naming one reaches this source. */
+    val legacyIds: List<Long> get() = hosted.legacyIds
+
     @Suppress("unused")
     val isNovelSource: Boolean get() = true
 

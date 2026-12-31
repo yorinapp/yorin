@@ -41,6 +41,7 @@ class ApkIndexPreviewTest {
         listOf(
             extension("eu.kanade.tachiyomi.extension.en.sample", "en", NetworkExtensionStore.ContentWarning.SAFE),
             extension("eu.kanade.tachiyomi.extension.en.adult", "en", NetworkExtensionStore.ContentWarning.NSFW),
+            extension("eu.kanade.tachiyomi.extension.en.mixed", "en", NetworkExtensionStore.ContentWarning.MIXED),
         ),
     )
 
@@ -51,11 +52,12 @@ class ApkIndexPreviewTest {
         entries.map { it.pkg } shouldBe listOf(
             "eu.kanade.tachiyomi.extension.en.sample",
             "eu.kanade.tachiyomi.extension.en.adult",
+            "eu.kanade.tachiyomi.extension.en.mixed",
         )
         entries[0].lang shouldBe "en"
         entries[0].version shouldBe "1.5.7"
         entries[0].lib shouldBe 1.5
-        entries.map { it.nsfw } shouldBe listOf(false, true)
+        entries.map { it.nsfw } shouldBe listOf(false, true, true)
     }
 
     @Test
@@ -65,7 +67,7 @@ class ApkIndexPreviewTest {
         val asked = mutableListOf<String>()
         val entries = ApkIndexPreview.read(index) { url -> listBytes.also { asked += url } }!!
         asked shouldBe listOf("https://example.org/extensions.pb")
-        entries.size shouldBe 2
+        entries.size shouldBe 3
     }
 
     @Test
@@ -106,7 +108,7 @@ class ApkIndexPreviewTest {
     fun `a json store reads through the store reader, with blanks and a bom`() = runBlocking {
         val text = Json.encodeToString(NetworkExtensionStore.serializer(), store(list))
         val entries = ApkIndexPreview.read(("\uFEFF\n$text").toByteArray()) { null }!!
-        entries.size shouldBe 2
+        entries.size shouldBe 3
         ApkIndexPreview.read(gzip(text.toByteArray())) { null }!!.size shouldBe 2
         ApkIndexPreview.read("{\"name\":\"not a store\"}".toByteArray()) { null } shouldBe null
     }

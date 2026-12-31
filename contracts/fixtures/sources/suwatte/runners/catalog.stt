@@ -15,7 +15,10 @@ var SourcePackage = (() => {
       return Promise.resolve({ options: [{ id: "popular", title: "Popular" }, { id: "latest", title: "Latest" }] });
     }
     async getSearchResults(request, page) {
-      const data = await this.json("/api/series", { page: page, sort: request.sort && request.sort.key, q: request.query });
+      // A search sends an array parameter, which the app encodes with brackets (`contentRating[]=safe`).
+      const params = { page: page, sort: request.sort && request.sort.key, q: request.query };
+      if (request.query) params.contentRating = ["safe", "suggestive"];
+      const data = await this.json("/api/series", params);
       return { items: data.items.map((i) => ({ id: i.id, title: i.name, coverImage: BASE + i.cover, rating: 0 })), isLastPage: !data.more };
     }
     async getContent(id) {
@@ -27,6 +30,12 @@ var SourcePackage = (() => {
       return data.chapters.map((c, i) => ({ id: c.id, index: i, number: c.number, title: c.title, isLocked: !!c.locked, providers: [{ id: "g", name: "Example Group", links: [] }] }));
     }
     async getChapterPages(_contentId, chapterId) {
+      if (chapterId === "cf") {
+        // The app defines CloudflareError and NetworkError for sources; a blocked page throws the first.
+        const response = await this.client.get("/api/chapters/cf", { validateStatus: () => true });
+        if (typeof NetworkError !== "function") throw new Error("NetworkError is missing");
+        if (response.status === 403) throw new CloudflareError();
+      }
       const data = await this.json("/api/chapters/" + chapterId);
       return data.pages.map((p) => ({ url: BASE + p }));
     }

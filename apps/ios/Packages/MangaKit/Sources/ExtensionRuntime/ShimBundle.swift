@@ -64,14 +64,19 @@ public struct ShimBundle: Sendable, Equatable {
     }
 
     /// The scripts that run before the bundle's `load`: the novel runtime's prelude and vendor (an HTML parser), the
-    /// shared bases and the format's shim, in the README's order.
+    /// shared bases and the format's shim, in the README's order; a Seanime TypeScript extension also gets
+    /// `ts-strip.js`, which the shim converts its payload with.
     func preamble() throws -> [(file: String, text: String)] {
-        [
+        var files = [
             ("prelude.js", NovelScripts.source("prelude.js")),
             ("vendor.js", NovelScripts.source("vendor.js")),
             ("shim-base.js", try SourceShims.source("common/shim-base.js")),
             ("manga-base.js", try SourceShims.source("common/manga-base.js")),
             ("\(format.rawValue)-shim.js", try SourceShims.source(format.shimPath)),
         ]
+        if format == .seanime, SourceShims.seanimeIsTypeScript(entryJSON: entryJSON) {
+            files.append(("ts-strip.js", try SourceShims.source("seanime/ts-strip.js")))
+        }
+        return files
     }
 }

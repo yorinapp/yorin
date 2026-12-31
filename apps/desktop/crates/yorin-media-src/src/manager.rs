@@ -512,7 +512,7 @@ impl Manager {
         let options = LoadOptions {
             shim: match entry.format {
                 RepoFormat::Sora => Some(Shim::Sora.source()?.to_string()),
-                RepoFormat::Seanime => Some(crate::shims::seanime_stream_shim()?),
+                RepoFormat::Seanime => Some(crate::shims::seanime_stream_shim_for(script)?),
                 _ => None,
             },
             ..LoadOptions::default()

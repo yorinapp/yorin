@@ -306,22 +306,22 @@ async fn run_format(format: &str) -> usize {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn paperback_cases() {
-    assert_eq!(run_format("paperback").await, 34);
+    assert_eq!(run_format("paperback").await, 36);
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn mana_cases() {
-    assert_eq!(run_format("mana").await, 18);
+    assert_eq!(run_format("mana").await, 20);
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn suwatte_cases() {
-    assert_eq!(run_format("suwatte").await, 19);
+    assert_eq!(run_format("suwatte").await, 22);
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn seanime_manga_cases() {
-    assert_eq!(run_format("seanime").await, 11);
+    assert_eq!(run_format("seanime").await, 14);
 }
 
 #[test]

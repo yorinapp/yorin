@@ -23,6 +23,12 @@ yorin-html = { path = "../yorin-html" }
 yorin-net = { path = "../yorin-net" }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
+# AVIF pages without a system dav1d (see avif.rs): no default features, which would want nasm. 64-bit only: rav1d
+# does not build for 32-bit ARM (Android armeabi-v7a) on stable Rust; there `image` shows the page as it came.
+[target.'cfg(target_pointer_width = "64")'.dependencies]
+avif-parse = "2"
+re_rav1d = { version = "0.1", default-features = false, features = ["bitdepth_8", "bitdepth_16"] }
+
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 wat = "1"

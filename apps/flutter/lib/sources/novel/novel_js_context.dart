@@ -4,14 +4,26 @@ import 'dart:convert';
 import '../js/js_engine.dart';
 import '../runtime/js_sandbox.dart';
 import 'ireader_source.dart';
+import 'mana_source.dart';
 import 'novel_models.dart';
 import 'novel_storage.dart';
 import 'novel_transport.dart';
 
 /// The three runtime scripts (`shared/novel-runtime/dist/`) a plugin scope loads before the plugin.
 class NovelScripts {
-  const NovelScripts({required this.prelude, required this.vendor, required this.runtime, this.ireaderShim});
+  const NovelScripts({
+    required this.prelude,
+    required this.vendor,
+    required this.runtime,
+    this.ireaderShim,
+    this.shimBase,
+    this.manaShim,
+  });
   final String? ireaderShim;
+
+  /// `shim-base.js` and `mana-shim.js`, which a Mana book source loads after the runtime.
+  final String? shimBase;
+  final String? manaShim;
   final String prelude;
   final String vendor;
   final String runtime;
@@ -68,6 +80,17 @@ class NovelJsContext {
         }
         context._run(envelope.code, 'ireader-source.js', exports: IReaderEnvelope.topLevelNames(envelope.code));
         reply = context._call('__ireaderShim.load(${jsonEncode(envelope.entry)}, "", "")');
+      } else if (ManaEnvelope.isEnvelope(source)) {
+        // A Mana book source (contracts/source-shims/README.md, "Mana"): the shim loads it into the runtime as a plugin.
+        final base = scripts.shimBase;
+        final shim = scripts.manaShim;
+        if (base == null || shim == null) {
+          throw const NovelRuntimeException(NovelFailure.load, 'The Mana shim is not bundled');
+        }
+        final envelope = ManaEnvelope.decode(source);
+        context._run(base, 'shim-base.js');
+        context._run(shim, 'mana-shim.js');
+        reply = context._call('__manaShim.loadNovel(${jsonEncode(envelope.entry)}, ${jsonEncode(envelope.code)})');
       } else {
         reply = context._call('__novelRuntime.load(${jsonEncode(source)}, ${jsonEncode(pluginId)})');
       }

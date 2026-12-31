@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import '../mihon/legacy_novel_ids.dart';
 import '../mihon/mihon_novels.dart' show mihonNovelPluginsProvider;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,7 @@ import 'package:path/path.dart' as p;
 import '../../data/db/novel_records.dart';
 import '../../data/db/providers.dart';
 import '../../data/db/repositories/novel_repository.dart';
+import '../../data/settings/settings_providers.dart' show settingsStoreProvider;
 import '../js/js_sources_provider.dart';
 import '../runtime/json_file_store.dart';
 import '../runtime/runtime_providers.dart';
@@ -91,6 +93,16 @@ final novelSourceManagerProvider = FutureProvider<NovelSourceManager>((ref) asyn
   // The Tsundoku sources of installed extensions are novel sources too (a novel never takes the plugin's place: its
   // id is the source's own).
   ref.listen(mihonNovelPluginsProvider, (_, next) => manager.setExternal(next), fireImmediately: true);
+  // A source that changed its id: what was saved under the old one follows it, on every load of the source list.
+  ref.listen(legacyNovelIdMovesProvider, (_, moves) async {
+    if (moves.isEmpty) return;
+    try {
+      final store = await ref.read(settingsStoreProvider.future);
+      await moveLegacyNovelIds(moves, ref.read(novelRepositoryProvider), store);
+    } catch (e) {
+      debugPrint('[error] Could not move saved novels to their source\'s new id: $e');
+    }
+  }, fireImmediately: true);
   ref.onDispose(manager.dispose);
   return manager;
 });

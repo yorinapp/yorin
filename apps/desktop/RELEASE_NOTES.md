@@ -1,3 +1,17 @@
+More wiki repository links work, Seanime TypeScript extensions run, and Mana books open in Books.
+
+- **New · Seanime:** extensions written in TypeScript now run, for manga, streaming and torrents.
+- **New · Mana books:** Mana book sources open in Books, for HTML and text chapters.
+- **Improved · Repository links:** links from the community wiki that keep their list on a gh-pages branch, a versioned plugins branch or behind a repo.json now add, for Aidoku, LNReader, Mana, Paperback and Mihon repositories.
+- **Improved · Seanime:** extensions get the page-reading helpers they expect.
+- **Fixed · Torrent extensions:** Hayase and Seanime extensions that need AniDB episode ids now find results.
+- **Fixed · Suwatte:** searches with several options work again instead of failing, and sources that need a Cloudflare check show it.
+- **Fixed · Mana and Paperback:** sources that use UTC dates or answer with binary data load again.
+- **Fixed · Site errors:** a site that is down is shown as down, not as blocking the app on your network.
+- **Fixed · Aidoku:** pages a source passes through unchanged load again, and AVIF pages display.
+- **Fixed · IReader and Tsundoku:** sources for the same site no longer mix up, and saved novels follow their source.
+- **Fixed · Yorin Server:** its sources are no longer all marked 18+.
+
 No more pop-up check windows.
 
 - **Improved · Site checks:** the Cloudflare check window no longer opens by itself while you browse. Most checks still pass quietly; when one doesn't, the source or title page shows an Open check button.

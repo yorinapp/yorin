@@ -204,7 +204,7 @@ async fn hayase_cases() {
     let dir = fixtures().join("hayase");
     let spec = read_json(&dir.join("cases.json"));
     let cases = spec["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), 14);
+    assert_eq!(cases.len(), 18);
     let mut failures = Vec::new();
     for case in cases {
         let name = format!("hayase: {}", case["name"].as_str().unwrap());
@@ -261,7 +261,7 @@ async fn seanime_cases() {
         .iter()
         .filter(|c| matches!(c["context"].as_str(), Some("media" | "manifest")))
         .collect();
-    assert_eq!(cases.len(), 12);
+    assert_eq!(cases.len(), 21);
     let mut failures = Vec::new();
     for case in cases {
         let name = format!("seanime: {}", case["name"].as_str().unwrap());
@@ -296,6 +296,11 @@ async fn seanime_cases() {
                 .await
                 .unwrap();
             for before in case["before"].as_array().unwrap_or(&vec![]) {
+                // A `settings` step replaces the stored values, as the app does when the user changes one.
+                if let Some(values) = before["settings"].as_object() {
+                    host.set_settings(values.clone());
+                    continue;
+                }
                 let _ = host
                     .invoke(before["call"].as_str().unwrap(), before["args"].clone())
                     .await;
@@ -309,14 +314,15 @@ async fn seanime_cases() {
             let stream = SeanimeStream::parse(&manifest_text, manifest_url, env.clone())
                 .await
                 .unwrap();
+            let script = stream.bundle(&code);
             let media = MediaSource::load_with(
-                &stream.bundle(&code),
+                &script,
                 "seanime",
                 source_id,
                 settings(case),
                 env,
                 LoadOptions {
-                    shim: Some(yorin_media_src::shims::seanime_stream_shim().unwrap()),
+                    shim: Some(yorin_media_src::shims::seanime_stream_shim_for(&script).unwrap()),
                     ..LoadOptions::default()
                 },
             )
@@ -342,6 +348,11 @@ async fn seanime_cases() {
                 continue;
             }
             for before in case["before"].as_array().unwrap_or(&vec![]) {
+                // A `settings` step replaces the stored values, as the app does when the user changes one.
+                if let Some(values) = before["settings"].as_object() {
+                    media.set_settings(values.clone());
+                    continue;
+                }
                 let _ = media
                     .invoke(before["call"].as_str().unwrap(), before["args"].clone())
                     .await;

@@ -102,7 +102,8 @@ object ApkIndexPreview {
                 lang = if (langs.size == 1) langs.first() else "all",
                 version = ext.versionName,
                 lib = ext.extensionLib.toDoubleOrNull(),
-                nsfw = ext.contentWarning == NetworkExtensionStore.ContentWarning.NSFW,
+                nsfw = ext.contentWarning == NetworkExtensionStore.ContentWarning.MIXED ||
+                    ext.contentWarning == NetworkExtensionStore.ContentWarning.NSFW,
                 langs = langs.toList(),
                 icon = ext.resources.iconUrl.ifBlank { null },
             )

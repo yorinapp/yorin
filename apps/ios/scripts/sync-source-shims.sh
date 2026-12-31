@@ -11,7 +11,7 @@ dest="$here/Packages/MangaKit/Sources/SourceShims/Resources"
 (cd "$src" && shasum -a 256 -c shims.sha256 >/dev/null)
 mkdir -p "$dest"
 for path in common/shim-base.js common/manga-base.js paperback/paperback-shim.js mana/mana-shim.js \
-    suwatte/suwatte-shim.js seanime/seanime-shim.js ireader/ireader-shim.js; do
+    suwatte/suwatte-shim.js seanime/seanime-shim.js seanime/ts-strip.js ireader/ireader-shim.js; do
     cp "$src/$path" "$dest/$(basename "$path")"
 done
 cp "$src/shims.sha256" "$dest/shims.sha256"

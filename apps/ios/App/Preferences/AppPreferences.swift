@@ -482,6 +482,20 @@ final class AppPreferences {
         }
     }
 
+    /// Pins and hidden sources follow a source that changed its id.
+    func moveSourceChoices(_ moves: [Int64: Int64]) {
+        for (from, to) in moves {
+            if pinnedSources.contains(String(from)) {
+                pinnedSources.remove(String(from))
+                pinnedSources.insert(String(to))
+            }
+            if hiddenSources.contains(String(from)) {
+                hiddenSources.remove(String(from))
+                hiddenSources.insert(String(to))
+            }
+        }
+    }
+
     /// Before 2026-12-22 Modern Browse kept media pins in each mode's layout and Novels kept its hidden sources in
     /// `novels.hiddenSources`, both on this device only. Moves them into the shared sets once, so every kind pins
     /// and hides the same way and syncs through the Setup `source` rows.

@@ -4,7 +4,7 @@
 // routes), the real preludes, then the shims, exactly as the README's load order says: the media
 // context (`__mediaHost`, media-prelude.js) for Sora, Hayase and Seanime streams and torrents; the
 // manga context (`__host`, host API 2) for Paperback, Mana, Suwatte and Seanime manga; the novel
-// context (`__novelHost`, the novel runtime) for IReader JS. The apps' own tests must give the same
+// context (`__novelHost`, the novel runtime) for IReader JS and Mana book sources. The apps' own tests must give the same
 // results; this runner keeps the fixtures honest.
 //
 //   node contracts/source-shims/test/run.mjs                 # run every case, exit 1 on a failure
@@ -236,6 +236,13 @@ function mangaInvoke(g, method, args) {
   });
 }
 
+/** Seanime TypeScript extensions: the context loads ts-strip.js before the shim (README, "Seanime"). */
+function loadTsStrip(g, format, src, dir) {
+  if (format !== "seanime" || !src || !src.manifest) return;
+  if (String(readJSON(join(dir, src.manifest)).language || "").toLowerCase() !== "typescript") return;
+  vm.runInContext(read(join(shims, "seanime/ts-strip.js")), g, { filename: "ts-strip.js" });
+}
+
 /** What the host hands the format's `load(entry, code)`, from the repository file the Add sheet read. */
 const ENTRY = {
   paperback(src, dir) {
@@ -267,6 +274,7 @@ async function runMangaFormat(format, failures) {
     const { g, requests } = mangaContext(spec, dir, c.prefs);
     let got;
     try {
+      loadTsStrip(g, format, src, dir);
       vm.runInContext(read(join(shims, spec.shim)), g, { filename: spec.shim });
       const entry = ENTRY[format](src, dir);
       const code = src.code ? read(join(dir, src.code)) : "";
@@ -309,6 +317,7 @@ async function runSeanimeMedia(failures) {
     try {
       for (const f of ["prelude.js", "vendor.js"]) vm.runInContext(read(join(NOVEL, f)), g, { filename: f });
       vm.runInContext(read(join(shims, "common/shim-base.js")), g, { filename: "shim-base.js" });
+      if (c.context !== "manifest") loadTsStrip(g, format, src, dir);
       vm.runInContext(read(join(shims, spec.shim)), g, { filename: spec.shim });
       if (c.context === "manifest") {
         got = { error: null, value: JSON.parse(JSON.stringify(g.__seanimeShim.parseManifest(read(join(dir, c.manifest)), c.manifestUrl))) };
@@ -318,7 +327,11 @@ async function runSeanimeMedia(failures) {
         if (c.call === "load") got = { error: null, value: true };
         else if (c.call === "describe") got = { error: null, value: JSON.parse(runtime.describe()) };
         else {
-          for (const pre of c.before || []) await invoke(runtime, pre.call, pre.args);
+          for (const pre of c.before || []) {
+            // A `settings` step replaces the stored values, as a host does when the user changes one.
+            if (pre.settings) g.__settings = { [src.sourceId || "seanime.example"]: pre.settings };
+            else await invoke(runtime, pre.call, pre.args);
+          }
           got = await invoke(runtime, c.call, c.args);
         }
       }
@@ -326,6 +339,84 @@ async function runSeanimeMedia(failures) {
       got = { error: String(e && e.message ? e.message : e), value: null };
     }
     check(`${format}: ${c.name}`, c.expect, got, failures);
+    if (c.expect.requests && !isDeepStrictEqual(requests, c.expect.requests)) {
+      failures.push(`${format}: ${c.name}: requests differ\n  expected ${JSON.stringify(c.expect.requests)}\n  actual   ${JSON.stringify(requests)}`);
+    }
+  }
+  return count;
+}
+
+/** A fresh novel engine context (`__novelHost`, the novel runtime: prelude.js, vendor.js, runtime.js). */
+function novelContext(spec, dir) {
+  const requests = [];
+  const storage = new Map();
+  const timers = new Map();
+  let g;
+  const host = {
+    http(requestJSON, cb) {
+      const req = JSON.parse(requestJSON);
+      requests.push(logLine(req, spec));
+      const r = route(spec, req);
+      setImmediate(() => cb(r ? { status: r.status ?? 200, url: req.url, headers: r.headers ?? {}, bodyBase64: routeBody(r, dir, "base64") } : { status: 404, url: req.url, headers: {}, body: "not found" }));
+    },
+    setTimer(id, ms) {
+      timers.set(id, setTimeout(() => { timers.delete(id); g.__fireTimer(id); }, ms));
+    },
+    clearTimer(id) {
+      clearTimeout(timers.get(id));
+      timers.delete(id);
+    },
+    storageGet: (k) => (storage.has(k) ? storage.get(k) : null),
+    storageSet: (k, json) => (json === "" ? storage.delete(k) : storage.set(k, json)),
+    storageKeys: () => [...storage.keys()],
+    storageClear: () => storage.clear(),
+    log() {},
+  };
+  g = vm.createContext({ __novelHost: host });
+  for (const f of ["prelude.js", "vendor.js", "runtime.js"]) vm.runInContext(read(join(NOVEL, f)), g, { filename: f });
+  return { g, requests };
+}
+
+function novelInvoke(g, method, args) {
+  return new Promise((ok) => g.__novelRuntime.invoke(method, JSON.stringify(args ?? []), (json) => ok(JSON.parse(json)))).then((value) =>
+    value && value.error ? { error: JSON.stringify(value.error), value: null } : { error: null, value },
+  );
+}
+
+/** Mana book sources in the novel context, and the install rule (`context` novel and install). */
+async function runManaNovel(failures) {
+  const format = "mana";
+  const dir = join(fixtures, format);
+  const spec = readJSON(join(dir, "cases.json"));
+  let count = 0;
+  for (const c of spec.cases.filter((x) => x.context === "novel" || x.context === "install")) {
+    count++;
+    const src = spec.sources[c.source];
+    const code = read(join(dir, src.code));
+    let got;
+    let requests = [];
+    try {
+      if (c.context === "install") {
+        const g = vm.createContext({});
+        vm.runInContext(read(join(shims, "common/shim-base.js")), g, { filename: "shim-base.js" });
+        vm.runInContext(read(join(shims, spec.shim)), g, { filename: spec.shim });
+        got = { error: null, value: g.__manaShim.isDocumentSource(code) };
+      } else {
+        const made = novelContext(spec, dir);
+        const g = made.g;
+        requests = made.requests;
+        vm.runInContext(read(join(shims, "common/shim-base.js")), g, { filename: "shim-base.js" });
+        vm.runInContext(read(join(shims, spec.shim)), g, { filename: spec.shim });
+        const loaded = JSON.parse(g.__manaShim.loadNovel(JSON.stringify(ENTRY.mana(src, dir)), code));
+        if (c.call === "load") got = { error: null, value: loaded };
+        else if (loaded.error) got = { error: JSON.stringify(loaded.error), value: null };
+        else if (c.call === "describe") got = { error: null, value: JSON.parse(g.__novelRuntime.describe()) };
+        else got = await novelInvoke(g, c.call, c.args);
+      }
+    } catch (e) {
+      got = { error: String(e && e.message ? e.message : e), value: null };
+    }
+    check(`${format} (${c.context}): ${c.name}`, c.expect, got, failures);
     if (c.expect.requests && !isDeepStrictEqual(requests, c.expect.requests)) {
       failures.push(`${format}: ${c.name}: requests differ\n  expected ${JSON.stringify(c.expect.requests)}\n  actual   ${JSON.stringify(requests)}`);
     }
@@ -397,7 +488,7 @@ const RUNNERS = {
   sora: runSora,
   hayase: runHayase,
   paperback: (f) => runMangaFormat("paperback", f),
-  mana: (f) => runMangaFormat("mana", f),
+  mana: async (f) => (await runMangaFormat("mana", f)) + (await runManaNovel(f)),
   suwatte: (f) => runMangaFormat("suwatte", f),
   seanime: async (f) => (await runMangaFormat("seanime", f)) + (await runSeanimeMedia(f)),
   ireader: runIReader,

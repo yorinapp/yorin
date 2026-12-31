@@ -90,6 +90,8 @@ ResponseOutcome classify({
   required DateTime now,
 }) {
   if (status >= 100 && status < 400) return const ResponseOutcome(OutcomeKind.ok);
+  // Cloudflare's origin errors (520 to 527): the site is down. Their pages carry `cf-error-details` like a refusal.
+  if (status >= 520 && status <= 527) return ResponseOutcome(OutcomeKind.httpError, status: status);
   final head = (body.length > ResilienceTimings.bodySniffBytes ? body.substring(0, ResilienceTimings.bodySniffBytes) : body)
       .toLowerCase();
   final checkMark = _checkMarks.any(head.contains);

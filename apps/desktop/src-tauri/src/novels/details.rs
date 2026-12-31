@@ -531,6 +531,18 @@ fn read_cover_modes(state: &NovelsState) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// A source that changed its id keeps its "Covers" setting.
+pub fn move_cover_mode(state: &NovelsState, from: &str, to: &str) -> Result<(), AppError> {
+    let mut all = read_cover_modes(state);
+    if !all.iter().any(|s| s == from) {
+        return Ok(());
+    }
+    all.retain(|s| s != from && s != to);
+    all.push(to.to_string());
+    let bytes = serde_json::to_vec(&all).unwrap_or_default();
+    std::fs::write(cover_modes_path(state), bytes).map_err(|e| AppError::Io(e.to_string()))
+}
+
 /// Looked-up catalog covers per `<source id>|<url>` (hits and misses), `<cache>/novels/covers.json`.
 static COVERS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 

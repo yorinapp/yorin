@@ -71,7 +71,7 @@ public actor NovelSourceManager {
 
     /// Fetches an IReader repository index; its APK and JAR only entries are counted, not listed.
     public func fetchIReaderIndex(_ url: URL) async throws -> (index: NovelRepoIndex, skipped: Int) {
-        try NovelRepoParser.parseIReader(String(decoding: await get(url), as: UTF8.self), repository: url)
+        try await NovelRepoParser.parseIReader(String(decoding: get(url), as: UTF8.self), repository: url)
     }
 
     /// Fetches `url` and remembers it as an IReader repository.
@@ -99,7 +99,7 @@ public actor NovelSourceManager {
                 if repo.kind == "ireader" {
                     try await indexes.append(fetchIReaderIndex(url).index)
                 } else {
-                    let text = String(decoding: try await get(url), as: UTF8.self)
+                    let text = try await String(decoding: get(url), as: UTF8.self)
                     if Self.isIReaderIndex(url: repo.url, body: text) {
                         // An IReader index restored with the LNReader repos (an older backup's field 6) is kept as one
                         // from now on, so the next backup writes it in `mangaRepos` (repo_layout_cases.json).
@@ -133,6 +133,8 @@ public actor NovelSourceManager {
                 entryJSON: json, runtime: String(decoding: runtime, as: UTF8.self),
                 code: String(decoding: script, as: UTF8.self)
             ).script.utf8)
+        } else if let json = entry.manaEntryJSON {
+            script = Data(ManaBundle(entryJSON: json, code: String(decoding: script, as: UTF8.self)).script.utf8)
         }
         // The plugin must load before it is kept.
         _ = try NovelPlugin(
@@ -196,6 +198,10 @@ public actor NovelSourceManager {
             return plugin
         }
         guard let record = store.installed().first(where: { $0.id == sourceID }) else {
+            // A saved novel not moved to its source's new id yet still opens.
+            if let backend = hosted.values.first(where: { $0.legacyIDs.contains(sourceID) }) {
+                return try plugin(sourceID: backend.sourceID)
+            }
             if store.scan().corrupt.contains(where: { $0.id == sourceID }),
                let corrupt = store.scan().corrupt.first(where: { $0.id == sourceID }) {
                 throw NovelRuntimeError.integrity(pluginID: corrupt.pluginID)
@@ -219,7 +225,9 @@ public actor NovelSourceManager {
     static func checkError(for response: NovelHTTPResponse, requested: URL) -> NovelRuntimeError? {
         let address = URL(string: response.url) ?? requested
         let place = address.host(percentEncoded: false) ?? address.absoluteString
-        if CloudflareChallenge.isBlockPage(headers: response.headers, body: response.body) {
+        // A 520 to 527 is the site being down, though its page has a block page's marks.
+        if !(520 ... 527).contains(response.status),
+           CloudflareChallenge.isBlockPage(headers: response.headers, body: response.body) {
             return .blocked("\(place) refused the request.", url: address.absoluteString)
         }
         let head = (String(bytes: response.body.prefix(4000), encoding: .utf8) ?? "").lowercased()

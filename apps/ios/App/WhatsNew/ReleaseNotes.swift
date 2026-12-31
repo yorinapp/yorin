@@ -39,6 +39,7 @@ struct ReleaseNotes: Identifiable, Equatable {
     /// Newest first.
     static var all: [ReleaseNotes] {
         [
+            wiki0236_2026,
             sources0234_2026,
             fixes0233_2026,
             ipad0232_2026,
@@ -1335,6 +1336,45 @@ extension ReleaseNotes {
 }
 
 extension ReleaseNotes {
+    /// 0.23.6: Seanime TypeScript, Mana books, more wiki repository links, source fixes.
+    private static var wiki0236_2026: ReleaseNotes {
+        ReleaseNotes(
+            id: "2026-12-wiki-0236",
+            version: "0.23.6",
+            title: "More sources",
+            date: DateComponents(year: 2026, month: 12),
+            highlights: [
+                Highlight(
+                    systemImage: "puzzlepiece.extension.fill",
+                    color: .purple,
+                    title: "Seanime in TypeScript",
+                    detail: "Seanime extensions written in TypeScript now run, and torrent extensions that need "
+                        + "episode ids find results."
+                ),
+                Highlight(
+                    systemImage: "book.fill",
+                    color: .orange,
+                    title: "Mana books",
+                    detail: "Mana book sources open in Books, for HTML and text chapters."
+                ),
+                Highlight(
+                    systemImage: "plus.circle.fill",
+                    color: .blue,
+                    title: "More repository links",
+                    detail: "More links from the community wiki add, including lists kept on a branch or behind a "
+                        + "repo.json."
+                ),
+                Highlight(
+                    systemImage: "checkmark.shield.fill",
+                    color: .green,
+                    title: "Fixes",
+                    detail: "Suwatte, Mana and Paperback sources load again, a down site is shown as down, and "
+                        + "IReader and Tsundoku sources no longer mix up."
+                ),
+            ]
+        )
+    }
+
     /// 0.23.4: more repository links and formats, one row per source, Suggestions.
     private static var sources0234_2026: ReleaseNotes {
         ReleaseNotes(

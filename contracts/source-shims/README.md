@@ -13,9 +13,10 @@ are one small Kotlin library loaded by the existing Mihon loader. The fixtures e
 | `common/shim-base.js` | shared helpers for every step-3 shim: small web polyfills (console, TextEncoder, btoa, URL), the settings-row model |
 | `common/manga-base.js` | turns a shim adapter into a manga JS source (host API 2, `__extension.default`); timers, state, webview helpers |
 | `paperback/paperback-shim.js` | Paperback 0.9 (`Application`) and 0.8 (`App`, DUI forms) sources as manga JS sources |
-| `mana/mana-shim.js` | Mana content sources as manga JS sources (its HTTP bridge, stores, WebView page, search forms) |
+| `mana/mana-shim.js` | Mana content sources as manga JS sources (its HTTP bridge, stores, WebView page, search forms); Mana book sources (document chapters) as LNReader plugins in the novel runtime |
 | `suwatte/suwatte-shim.js` | Suwatte runners (daisuke 3) as manga JS sources (`NetworkClient`, stores, directory filters) |
 | `seanime/seanime-shim.js` | Seanime manga providers (manga JS source), online-streaming providers (media source) and anime torrent providers (Hayase-shaped runtime) |
+| `seanime/ts-strip.js` | sucrase 3.35.1's TypeScript transform (MIT, licences in its header and `ts-strip-licenses.txt`), built by `seanime/ts-strip/build.mjs`; loaded only for Seanime TypeScript extensions |
 | `ireader/ireader-shim.js` | IReader JS sources (`runtime.js` + `<source>.js`, `SourceBridge`) as LNReader plugins in the novel runtime |
 | `shims.sha256` | the pins every app checks before it loads a shim (like `media-prelude.sha256`) |
 | `test/run.mjs` | reference runner for every shim's fixtures (fake hosts, the real media prelude and novel runtime); `--only <format>`, `--print` |
@@ -29,7 +30,8 @@ Run both with Node 22+ (`.ts` imports need type stripping):
 
 Shims are written fresh against the published interfaces and docs of each format (module fields, function names,
 result types). No host code of another app is copied, ever, and in particular no GPL code (Kotatsu, Shosetsu,
-Seanime; Echo's copyleft licence). User-added extensions are downloaded at run time and never bundled or committed.
+Seanime; Echo's copyleft licence). Bundled third-party code is permissive only and keeps its notice next to it
+(`seanime/ts-strip.js`: sucrase and lines-and-columns, both MIT). User-added extensions are downloaded at run time and never bundled or committed.
 Fixtures use only example sources written by us, on `*.example.test` hosts, with mocked HTTP.
 
 ## JS shims: how they plug into the existing hosts
@@ -84,7 +86,11 @@ Load order in a fresh context: `media-prelude.js` (for `fetch`, timers, base64),
   - `test` → `true`.
   - `single`, `batch`, `movie` with `[query]` → `{offers, skipped}`. The query the app sends:
     `{anilistId, anidbAid?, anidbEid?, titles, episode?, episodeCount?, resolution ("1080" or "1080p"), exclusions,
-    type?}`; the shim adds `fetch` and the source's `settings`. Each offer is a TorrentRef plus facts:
+    type?}`; the shim adds `fetch` and the source's `settings`. When the app sends no `anidbAid` (or, with an
+    `episode`, no `anidbEid`), the shim first reads `https://api.ani.zip/mappings?anilist_id=<anilistId>` through
+    `fetch` (as Hayase does) and fills `anidbAid` from `mappings.anidb_id` and `anidbEid` from
+    `episodes["<episode>"].anidbEid`; one lookup per AniList id per context, a failure is retried after five
+    minutes and leaves the ids out. Ids the app sends are kept. Each offer is a TorrentRef plus facts:
     `{title, url (magnet), infoHash (lower-case hex; base32 converted), fileIdx: null, sources ("tracker:<url>"),
     webSeeds, torrentUrl, seeders, leechers, downloads, size (bytes), date (ISO), accuracy, batch, best, sourceId}`.
     Results without a hash are in `skipped` with the reason; duplicates by hash keep the first. Web-seed results
@@ -113,7 +119,9 @@ fresh context:
      (0.9: the IIFE `source`; 0.8: the UMD `Sources` bundle). `builtWith.types` below 0.9 picks the 0.8 API.
    - Mana: entry `{source (a sources.json entry), repoUrl}`, code `sources/<path>.mana`.
    - Suwatte: entry `{runner (a runners.json entry), listUrl}`, code `runners/<path>.stt`.
-   - Seanime: entry `{manifest, manifestUrl, transpiled?}`, code the payload (or `payloadURI`'s text).
+   - Seanime: entry `{manifest, manifestUrl, transpiled?}`, code the payload (or `payloadURI`'s text). When the
+     manifest's `language` is `typescript`, the context also loads `seanime/ts-strip.js` (any time before `load`;
+     only then, it is 187 KB) and the shim strips the types before it runs the payload; `transpiled: true` skips that.
 
 From then on it is an ordinary manga JS source (`getPopularManga`, `getLatestUpdates`, `getSearchManga`,
 `getFilterList`, `getMangaUpdate`, `getPageList`, `getImageRequest`). `describe()` adds `shim`, `shimVersion`,
@@ -127,7 +135,8 @@ From then on it is an ordinary manga JS source (`getPopularManga`, `getLatestUpd
   "Not supported in Yorin yet".
 - `getCloudflareRequest []` → `{url, headers}` or null: the page to open in the visible WebView when a call failed
   with a Cloudflare error (Paperback 0.9 `CloudflareError`, 0.8 `getCloudflareBypassRequestAsync`, Mana
-  `cloudflareResolutionURL`). The host opens it with `__host.webview` semantics (`visible: true`), lets the user
+  `cloudflareResolutionURL`, Suwatte `cloudflareResolutionURL` or a thrown `CloudflareError`: its URL, else the page
+  that was asked for last). The host opens it with `__host.webview` semantics (`visible: true`), lets the user
   pass the check, then calls
 - `saveCloudflareCookies [[{name, value, domain, path}]]` with the cookies the WebView ended with; the shim gives
   them to the source (Paperback 0.9 `saveCloudflareBypassCookies`) and the host also keeps them in its cookie jar for
@@ -140,21 +149,45 @@ String-only store keeps them). Keys that must go to the keychain instead (the ho
 and `getImageRequest` returns them.
 
 What each host must provide, per format:
-- **Paperback**: `vendor.js` before the shim (0.8 sources get `cheerio`); `__host.webview` with an `html` field
+- **Paperback**: `responseType: "base64"` on every request (answers can be binary: 0.9 gets the real bytes as the
+  `ArrayBuffer`, 0.8 `response.rawData` as a `Uint8Array` beside `data`, the text in the Content-Type's charset,
+  UTF-8 by default; `App.createRawData`/`createByteArray` pass bytes through); `vendor.js` before the shim (0.8 sources get `cheerio`); `__host.webview` with an `html` field
   (load given HTML at `url`, for `executeInWebView`) and `pollScript`; `md5` (`crypto_md5Hash`); keychain for the
   secure prefixes. Not run: `html` and `file` chapters (said in words), OAuth/web-view form rows (unsupported rows).
-- **Mana**: optional `__host.setTimer(ms, fn)` / `__host.clearTimer(id)`; without them `setTimeout` under 1 s fires on
+- **Mana**: bundles that leave `moment` to the app get dayjs (`vendor.js`) as `moment`, with `moment.utc` (UTC
+  parse, read and format, through a small UTC mode the shim adds to dayjs), `moment.unix`, `moment.isMoment`; optional `__host.setTimer(ms, fn)` / `__host.clearTimer(id)`; without them `setTimeout` under 1 s fires on
   the next turn and longer ones never fire. `__host.webview` (`WebViewPage`); keychain for `shim.manasecure.*`. Not
-  run: bridge `Decrypt`/`DeriveKey`, raw-image pages, document chapters, trackers (all said in words).
+  run: bridge `Decrypt`/`DeriveKey`, raw-image pages, trackers (all said in words). Document chapters run in Novels
+  (below, "Mana book sources"); in the manga context one says so in words.
 - **Suwatte**: `vendor.js` (`require("cheerio")`; `he` is built in; anything else, such as lodash, fails in words);
-  keychain for `shim.sttsecure.*`. Trackers are refused in words.
+  keychain for `shim.sttsecure.*`. Query parameters and form bodies are encoded as the app does (bracket arrays:
+  `k%5B%5D=a&k%5B%5D=b`, objects `k%5Bsub%5D=v`); the globals `CloudflareError` and `NetworkError` exist for sources. Trackers are refused in words.
+- **Seanime (every kind)**: the extension sees Seanime's runtime as its type definitions publish it: `fetch` answers
+  a FetchResponse whose `text()` and `json()` are synchronous (awaiting them works too), with a plain `headers`
+  object (lower-case names, plus `get`), `rawHeaders`, `cookies`, `contentType`; `LoadDoc(html)` → `$(selector)`
+  with the DocSelection API on cheerio (`attr`, `attrs`, `children`, `closest`, `contents`, `contentsFiltered`,
+  `data`, `each`, `end`, `eq`, `filter`, `find`, `first`, `has`, `hasClass`, `html` (null when empty), `is`, `last`,
+  `length()`, `map` (a plain array), `next`/`nextAll`/`nextUntil`, `not`, `parent`/`parents`/`parentsUntil`,
+  `prev`/`prevAll`/`prevUntil`, `siblings`, `text`; callbacks get selections; cheerio-style `$(el)`, `.get()` and
+  numeric `length` keep working); `$habari.parse(name)`, a small release-name parser written for Yorin (group,
+  title, season, part, episode and ranges, resolution, version, year, checksum, extension, common terms); `Doc`,
+  `__isOffline__`. `userConfig` fields are settings rows (`text` → text, `switch` → bool, `select` → enum with its
+  options); before the payload runs (and before a TypeScript payload is converted), every `{{name}}` that names a
+  field is replaced with the stored value, else the field's default, as Seanime does (other `{{…}}` stay as they
+  are). When a value changes, the provider is rebuilt from the original payload with the new value on its next
+  call, so no reload is needed. Search and smart search always get a full `media` (`id`, `idMal`, `status`, `format`,
+  `englishTitle`, `romajiTitle`, `episodeCount`, `absoluteSeasonOffset`, `synonyms`, `isAdult`, `startDate {year,
+  month, day}`): unknown numbers are null, `format`/`status` "", `startDate` always an object. Streams build it from
+  the query (or `options.media`, the third `search` argument, when a host knows the AniList entry); torrents from
+  the query and the ani.zip mapping when the shim read one.
 - **Seanime manga providers**: `vendor.js` (`LoadDoc`); nothing else new. Search only: Popular and Latest say
   "search it instead".
 
 ### Seanime streaming and torrent providers (media context)
 
 Load order in a fresh media context: `media-prelude.js`, `__SOURCE_ID`, the novel runtime's `vendor.js` (for
-`LoadDoc`), `common/shim-base.js`, `seanime-shim.js`, then `__seanimeShim.load(entryJSON, code)`.
+`LoadDoc`), `common/shim-base.js`, `seanime-shim.js`, `seanime/ts-strip.js` only for a TypeScript extension, then
+`__seanimeShim.load(entryJSON, code)`.
 `__seanimeShim.parseManifest(text, manifestUrl)` first says what an extension is: `{kind (manga, stream, torrent,
 plugin, unknown), context (manga, media, null), supported, reason, payloadUrl (resolved), settings rows}`.
 - `onlinestream-provider` sets `__mediaExtension`: an anime source driven through `__mediaRuntime` as usual.
@@ -163,9 +196,13 @@ plugin, unknown), context (manga, media, null), supported, reason, payloadUrl (r
   are the settings rows (`$getUserPreference` reads `__settings[__SOURCE_ID]`).
 - `anime-torrent-provider` sets `__seanimeRuntime`, the same protocol, query and `{offers, skipped}` shape as
   `__hayaseRuntime` (`test`, `single`, `batch`, `movie`, `latest`); `smartSearch` is used when `canSmartSearch`.
-  It plugs into the torrent list exactly like Hayase sources.
-- Not run, said in words: plugins, Go extensions, TypeScript payloads (a host that converts them to JavaScript, e.g.
-  with a bundled transpiler, passes `transpiled: true`), and the CryptoJS, `$habari`, `$torrentUtils` and ChromeDP
+  It plugs into the torrent list exactly like Hayase sources. Smart search gets `anidbAID`/`anidbEID`, filled from
+  ani.zip like Hayase's when the app sends none.
+- TypeScript payloads run: `ts-strip.js` (sucrase's `typescript` transform) removes types, interfaces, type
+  aliases, generics, `as`/`!`/`satisfies`, `declare`, access modifiers and parameter properties, turns enums into
+  objects, and lowers class fields, optional chaining and `??` to ES2017. A payload it cannot parse fails in words
+  ("could not be converted to JavaScript").
+- Not run, said in words: plugins, Go extensions, and the CryptoJS, `$torrentUtils` and ChromeDP
   helpers (ChromeDP would need a new `__mediaHost.webview`; confirm with a real provider before adding it).
 
 ### IReader JS (novel context)
@@ -179,6 +216,27 @@ runtime and the source, finds `initSource` and `SourceBridge` (anywhere in the K
 (`popularNovels` = an empty search, `searchNovels`, `parseNovel`, `parseChapter`; text pages become escaped `<p>`
 paragraphs, image pages `<img>`). Nothing new from the host. The bridge calls follow IReader's published plan for
 JavaScript sources and are `confirm` until checked against a real bundle.
+
+### Mana book sources (novel context)
+
+Mana's book sources answer `getChapterData` with `{document: HttpResponse}` (a downloaded HTML, text, EPUB or PDF
+file) instead of `{pages}`. A Mana `sources.json` entry does not say what a source holds, so the app decides at
+install from the code it downloaded: `__manaShim.isDocumentSource(code)` (an object key `document`: `{document:`,
+`, "document" :`, also minified) means a book source, installed in Novels as plugin `mana.<source id>`; any other
+source installs in the manga context as before. Each app has the same rule natively (`ManaBundle.isDocumentSource`,
+`ManaBooks.isDocumentSource`, `mana::is_document_source`), held to the `install` cases of `mana/cases.json`.
+
+The stored plugin script is a marker line `//yorin-shim:mana` and `{"entry": "<{source, repoUrl} JSON>", "code":
+"<bundle>"}` (Flutter, iOS, desktop; Android keeps the bundle as the script and the entry in `mana.json` next to it).
+Load order in a novel engine context: `prelude.js`, `vendor.js`, `runtime.js`, `common/shim-base.js`,
+`mana-shim.js`, then `__manaShim.loadNovel(entryJSON, code)`, which returns what `__novelRuntime.load` returns. The
+shim's HTTP bridge, stores and adapter are the manga ones on the novel host: requests through the runtime's `fetch`
+(so its site-check detection applies), state in the plugin storage under `shim.<key>` (secure keys too), no WebView
+(`WebViewPage` fails in words). The plugin: `popularNovels` (the popular sort; `showLatestNovels` the latest sort,
+else popular), `searchNovels`, `parseNovel` (details, chapters oldest first, chapter paths
+`<encoded content id>/<encoded chapter id>`), `parseChapter`: an HTML document gives its `<body>` without scripts
+and styles, a text document escaped `<p>` paragraphs (one per blank-line block, single breaks as `<br>`), image
+pages `<img>`. EPUB and PDF documents are refused in words for now.
 
 ## What each app must do for step 3 and 5
 

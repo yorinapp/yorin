@@ -168,14 +168,18 @@ public actor HayaseHost {
         self.entry = entry
         self.callTimeout = callTimeout
         let seanime = entry.origin == "seanime"
+        let loadEntry = seanime ? (loadEntryJSON ?? entry.json.jsonString) : entry.json.jsonString
         context = try MediaJSContext(
-            script: seanime ? MediaShims.seanimeScript() : MediaShims.source(.hayase), name: entry.origin,
+            script: seanime
+                ? MediaShims.seanimeScript(typescript: SourceShims.seanimeIsTypeScript(entryJSON: loadEntry))
+                : MediaShims.source(.hayase),
+            name: entry.origin,
             sourceID: scriptID, settings: settings, transport: transport,
             runtimeName: seanime ? "__seanimeRuntime" : "__hayaseRuntime"
         )
         _ = try await context.evaluate(
             expression: seanime ? "(__seanimeShim.load(a0, a1), 'ok')" : "(__hayaseShim.load(a0, a1), 'ok')",
-            arguments: [seanime ? (loadEntryJSON ?? entry.json.jsonString) : entry.json.jsonString, code]
+            arguments: [loadEntry, code]
         )
     }
 

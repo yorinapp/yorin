@@ -99,6 +99,9 @@ object HostJson {
         put("configurable", source is ConfigurableSource || source is app.yorin.yorin_extensions.hosted.HostedSettingsSource)
         // A Tsundoku source: its chapters are text, read with `pageText`, and the app files it under Novels.
         if (NovelSources.classify(source).route == NovelSources.Route.Novels) put("novel", true)
+        // Ids an IReader source was listed under before: the app moves what it saved under one to `id`.
+        val legacyIds = (source as? app.yorin.yorin_extensions.hosted.HostedNovelCatalogue)?.legacyIds.orEmpty()
+        if (legacyIds.isNotEmpty()) put("legacyIds", JsonArray(legacyIds.map { JsonPrimitive(it.toString()) }))
         if (source is app.yorin.yorin_extensions.hosted.HostedImages) {
             put("baseUrl", source.baseUrl)
             put("versionId", 1)

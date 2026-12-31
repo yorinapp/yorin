@@ -1,5 +1,5 @@
 {
-  "about": "Hayase shim cases (contracts/source-shims/hayase). Each case: a fresh context with media-prelude.js and hayase-shim.js. `parseManifest` cases call `__hayaseShim.parseManifest(text, manifestUrl)`. The others parse `manifest`, pick the entry `extension`, call `__hayaseShim.load(entryJSON, code)` with the file in `code`, then `__hayaseRuntime.describe()` or `invoke(call, args)`. HTTP is answered only from `routes`. `expect.equals` is the exact result JSON; `expect.error.contains` a part of the error text. Synthetic hosts only.",
+  "about": "Hayase shim cases (contracts/source-shims/hayase). Each case: a fresh context with media-prelude.js and hayase-shim.js. `parseManifest` cases call `__hayaseShim.parseManifest(text, manifestUrl)`. The others parse `manifest`, pick the entry `extension`, call `__hayaseShim.load(entryJSON, code)` with the file in `code`, then `__hayaseRuntime.describe()` or `invoke(call, args)`. HTTP is answered only from `routes`. `expect.equals` is the exact result JSON; `expect.error.contains` a part of the error text. Synthetic hosts only. A torrent or subtitle query without `anidbAid`/`anidbEid` makes the shim ask the ani.zip mapping of its `anilistId` first (answered from `routes`; no route is a 404 and leaves the ids out).",
   "manifest": {
     "file": "manifest.json",
     "url": "https://hayase.example.test/repo/manifest.json"
@@ -8,7 +8,8 @@
     "example-torrents": "example-torrents.js",
     "example-subtitles": "example-subtitles.js",
     "example-webseeds": "example-webseeds.js",
-    "example-usenet": "example-usenet.js"
+    "example-usenet": "example-usenet.js",
+    "example-anidb": "example-anidb.js"
   },
   "routes": [
     {
@@ -35,6 +36,22 @@
     {
       "url": "https://subs.example.test/find?anilist=1001&ep=3",
       "file": "subs-find.json"
+    },
+    {
+      "url": "https://api.ani.zip/mappings?anilist_id=1001",
+      "file": "anizip-1001.json"
+    },
+    {
+      "url": "https://anidb-tracker.example.test/api/episode?aid=9001&eid=50003",
+      "file": "anidb-episode.json"
+    },
+    {
+      "url": "https://anidb-tracker.example.test/api/episode?aid=4&eid=44",
+      "file": "anidb-episode.json"
+    },
+    {
+      "url": "https://anidb-tracker.example.test/api/anime?aid=9001",
+      "file": "anidb-episode.json"
     }
   ],
   "cases": [
@@ -144,6 +161,22 @@
               "languages": [],
               "media": "both",
               "accuracy": "medium",
+              "nsfw": false,
+              "settings": []
+            },
+            {
+              "id": "example-anidb",
+              "name": "Example AniDB Torrents",
+              "version": "1.0.0",
+              "kind": "torrent",
+              "supported": true,
+              "reason": null,
+              "code": "https://hayase.example.test/repo/example-anidb.js",
+              "icon": null,
+              "update": null,
+              "languages": [],
+              "media": "sub",
+              "accuracy": "high",
               "nsfw": false,
               "settings": []
             }
@@ -597,6 +630,113 @@
         "error": {
           "contains": "Usenet (NZB) sources are not supported in Yorin"
         }
+      }
+    },
+    {
+      "name": "single: AniDB ids the app does not send come from the ani.zip mapping of the AniList id",
+      "extension": "example-anidb",
+      "call": "single",
+      "args": [
+        {
+          "anilistId": 1001,
+          "titles": [
+            "Example Show"
+          ],
+          "episode": 3,
+          "resolution": "1080"
+        }
+      ],
+      "expect": {
+        "equals": {
+          "offers": [
+            {
+              "title": "[Example] Example Show - 03 [1080p] (AniDB)",
+              "url": "magnet:?xt=urn:btih:5555555555555555555555555555555555555555",
+              "infoHash": "5555555555555555555555555555555555555555",
+              "fileIdx": null,
+              "sources": [],
+              "webSeeds": [],
+              "torrentUrl": null,
+              "seeders": 30,
+              "leechers": 1,
+              "downloads": 200,
+              "size": 1300000000,
+              "date": "2024-04-05T12:00:00.000Z",
+              "accuracy": "high",
+              "batch": false,
+              "best": false,
+              "sourceId": "hayase.example"
+            }
+          ],
+          "skipped": []
+        },
+        "requests": [
+          "GET https://api.ani.zip/mappings?anilist_id=1001",
+          "GET https://anidb-tracker.example.test/api/episode?aid=9001&eid=50003"
+        ]
+      }
+    },
+    {
+      "name": "single: AniDB ids the app sends are used as they are (no lookup)",
+      "extension": "example-anidb",
+      "call": "single",
+      "args": [
+        {
+          "anilistId": 1001,
+          "anidbAid": 4,
+          "anidbEid": 44,
+          "titles": [
+            "Example Show"
+          ],
+          "episode": 3
+        }
+      ],
+      "expect": {
+        "requests": [
+          "GET https://anidb-tracker.example.test/api/episode?aid=4&eid=44"
+        ]
+      }
+    },
+    {
+      "name": "batch: only the anime id is looked up",
+      "extension": "example-anidb",
+      "call": "batch",
+      "args": [
+        {
+          "anilistId": 1001,
+          "titles": [
+            "Example Show"
+          ],
+          "episodeCount": 12
+        }
+      ],
+      "expect": {
+        "requests": [
+          "GET https://api.ani.zip/mappings?anilist_id=1001",
+          "GET https://anidb-tracker.example.test/api/anime?aid=9001"
+        ]
+      }
+    },
+    {
+      "name": "single: without a mapping the ids stay out and the source says so",
+      "extension": "example-anidb",
+      "call": "single",
+      "args": [
+        {
+          "anilistId": 2002,
+          "titles": [
+            "Broken"
+          ],
+          "episode": 1
+        }
+      ],
+      "expect": {
+        "error": {
+          "contains": "No anidbAid provided"
+        },
+        "requests": [
+          "GET https://api.ani.zip/mappings?anilist_id=2002"
+        ]
       }
     }
   ]

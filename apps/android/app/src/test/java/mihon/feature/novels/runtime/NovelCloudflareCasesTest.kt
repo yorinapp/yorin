@@ -31,7 +31,9 @@ class NovelCloudflareCasesTest {
             val challenge = expected == "challenge"
             val mitigated = headers["cf-mitigated"]
 
-            (name to NovelBookFileDownloader.isBlockPage(mitigated, body)) shouldBe (name to (expected == "blocked"))
+            // A 520–527 (the site is down) is a plain error even though its page carries `cf-error-details`.
+            val blocked = NovelBookFileDownloader.isBlockPage(mitigated, body) && status !in 520..527
+            (name to blocked) shouldBe (name to (expected == "blocked"))
             (name to NovelBookFileDownloader.looksLikeChallenge(status, mitigated, headers["server"], body)) shouldBe
                 (name to challenge)
             val check = NovelBookFileDownloader.isCheckPage(

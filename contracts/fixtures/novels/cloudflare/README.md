@@ -7,7 +7,7 @@
 - **blocked**: Cloudflare's own refusal ("Sorry, you have been blocked", error 1020 and its siblings). The body has
   one of `sorry, you have been blocked`, `you are unable to access`, `cf-error-details`, `error code: 1020`,
   `access denied | ` (case-insensitive, first 16 KB), and it is never a block when the answer carries
-  `cf-mitigated: challenge` or a check mark. Its "Attention Required!" title alone does not make it a check. No
+  `cf-mitigated: challenge` or a check mark, or a 520–527 status (Cloudflare's own "site is down" pages carry `cf-error-details` too). Its "Attention Required!" title alone does not make it a check. No
   browser is opened; the app says "<site> refused the request" with Try again and Open in browser (the system
   browser). The novel runtime reports it as `{"error":{"kind":"blocked","message":"The site refused the request.","url":...}}`.
 - **none**: any other error status: the plugin's or app's own HTTP error.

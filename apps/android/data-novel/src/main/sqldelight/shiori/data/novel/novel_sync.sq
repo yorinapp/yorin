@@ -33,3 +33,18 @@ getChanges:
 SELECT entity, key, field, updated_at
 FROM novel_sync_changes
 ORDER BY entity, key, field;
+
+setSuppressed:
+INSERT INTO sync_flags(id, suppress) VALUES (1, :suppress)
+ON CONFLICT(id) DO UPDATE SET suppress = excluded.suppress;
+
+-- Keys start `source_id\nurl`; a novel's stamps, its chapters' and its tracks' move to its new source id.
+rekeyChanges:
+UPDATE OR REPLACE novel_sync_changes
+SET key = :newSource || substr(key, instr(key, char(10)))
+WHERE entity != 'category' AND (key = :oldKey OR instr(key, :oldKey || char(10)) = 1);
+
+rekeyPositions:
+UPDATE OR REPLACE novel_sync_position_devices
+SET key = :newSource || substr(key, instr(key, char(10)))
+WHERE key = :oldKey OR instr(key, :oldKey || char(10)) = 1;

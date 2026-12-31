@@ -76,7 +76,7 @@ interface NovelPlugin : Closeable {
             pluginId: String,
             storage: NovelPluginStorage,
             environment: NovelHostEnvironment,
-            ireader: IReaderLoad? = null,
+            ireader: NovelShimLoad? = null,
         ): NovelPlugin = JsNovelPlugin.load(scripts, source, pluginId, storage, environment, ireader)
     }
 }
@@ -192,7 +192,7 @@ class JsNovelPlugin private constructor(
             pluginId: String,
             storage: NovelPluginStorage,
             environment: NovelHostEnvironment,
-            ireader: IReaderLoad? = null,
+            ireader: NovelShimLoad? = null,
         ): JsNovelPlugin {
             val context = NovelJsContext.load(scripts, source, pluginId, storage, environment, ireader)
             try {

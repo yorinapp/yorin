@@ -517,6 +517,7 @@ class MediaSourceManager {
           shim: scripts.shims.need(SourceShim.seanime),
           sourceId: entry.scriptId,
           entry: ShimRepos.loadEntry(entry),
+          tsStrip: scripts.shims[SourceShim.tsStrip],
           code: script,
           settings: await settings.values(entry.id, previous),
           transport: transport,

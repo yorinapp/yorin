@@ -96,7 +96,7 @@ struct SourceShimFixtureTests {
 
     @Test func fixtureCountsAreNotEmpty() {
         #expect(Self.soraCases.count == 13)
-        #expect(Self.hayaseCases.count == 14)
+        #expect(Self.hayaseCases.count == 18)
     }
 
     // MARK: Sora

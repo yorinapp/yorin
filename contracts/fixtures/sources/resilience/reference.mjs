@@ -31,6 +31,7 @@ export function retryAfterSeconds(value, nowMs) {
 
 export function classify({ status, headers, body }, nowMs) {
   if (status >= 100 && status < 400) return { kind: "ok" };
+  if (status >= 520 && status <= 527) return { kind: "httpError", status };
   const head = body.slice(0, T.bodySniffBytes).toLowerCase();
   const checkMark = CHECK_MARKS.some((m) => head.includes(m));
   const blockPage = !checkMark && BLOCK_MARKS.some((m) => head.includes(m));

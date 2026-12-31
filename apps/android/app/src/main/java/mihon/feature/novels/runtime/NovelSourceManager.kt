@@ -34,6 +34,10 @@ class NovelSourceManager(
      * it is then removed from these repositories (`contracts/fixtures/backup/repo_layout_cases.json`, `novelIndex`).
      */
     private val onIReaderIndex: (String) -> Unit = {},
+    /** The pinned `shim-base.js` and `mana-shim.js`; a Mana book source cannot load without them. */
+    private val manaShim: () -> Pair<String, String> = {
+        throw NovelRuntimeException.Load("Mana book sources are not supported here")
+    },
 ) : Closeable {
 
     private val storages = HashMap<String, NovelPluginStorage>()
@@ -143,6 +147,27 @@ class NovelSourceManager(
         record
     }
 
+    /**
+     * Adds a Mana book source (its chapters are documents): [manaEntry] is the `{source, repoUrl}` JSON the shim loads
+     * with, [script] the source's bundle; nothing is kept unless it loads. It is read like an LNReader plugin.
+     */
+    suspend fun installMana(entry: NovelRepoEntry, manaEntry: String, script: ByteArray): InstalledNovelPlugin =
+        mutex.withLock {
+            val (shimBase, shim) = manaShim()
+            NovelPlugin.load(
+                scripts(),
+                script.toString(Charsets.UTF_8),
+                entry.pluginId,
+                storageFor(entry.pluginId),
+                environment,
+                ManaLoad(shimBase, shim, manaEntry),
+            ).close()
+            val record = store.install(entry, script)
+            store.writeExtra(record, MANA_ENTRY, manaEntry)
+            loaded.remove(record.sourceId)?.close()
+            record
+        }
+
     /** Installed IReader sources whose index lists a newer version; an index that cannot be read is skipped. */
     suspend fun ireaderUpdates(): List<Pair<InstalledNovelPlugin, IReaderEntry>> {
         val mine = store.installed().filter { store.extra(it, IREADER_ENTRY) != null }
@@ -189,14 +214,16 @@ class NovelSourceManager(
             }?.let { throw NovelRuntimeException.Integrity(it.pluginId) }
             ?: throw NovelRuntimeException.NotInstalled(sourceId)
         val ireaderEntry = store.extra(record, IREADER_ENTRY)
-        val ireader = ireaderEntry?.let { IReaderLoad(ireaderShim(), it, store.extra(record, IREADER_RUNTIME)) }
+        val manaEntry = store.extra(record, MANA_ENTRY)
+        val shim = ireaderEntry?.let { IReaderLoad(ireaderShim(), it, store.extra(record, IREADER_RUNTIME)) }
+            ?: manaEntry?.let { manaShim().let { (base, mana) -> ManaLoad(base, mana, it) } }
         NovelPlugin.load(
             scripts(),
             store.script(record),
             record.pluginId,
             storageFor(record.pluginId),
             environment,
-            ireader,
+            shim,
         ).also { loaded[sourceId] = it }
     }
 
@@ -207,6 +234,7 @@ class NovelSourceManager(
 
         private const val IREADER_ENTRY = "ireader.json"
         private const val IREADER_RUNTIME = "ireader-runtime.js"
+        private const val MANA_ENTRY = "mana.json"
     }
 
     override fun close() {

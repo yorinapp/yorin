@@ -348,9 +348,9 @@ export const areas: Area[] = [
       {
         id: 'js-source-formats',
         name: 'Paperback, Mana, Suwatte and Seanime sources',
-        text: 'Add a repository link from these apps and use its sources for manga and anime.',
+        text: 'Add a repository link from these apps and use its sources for manga and anime; Mana book sources open in Books.',
         on: all,
-        note: 'Sources are scripts from their authors, so they are shown as unverified. Seanime plugins and trackers are not supported.',
+        note: 'Sources are scripts from their authors, so they are shown as unverified. Seanime extensions in JavaScript or TypeScript run; Seanime plugins and trackers are not supported.',
       },
       {
         id: 'local-files',

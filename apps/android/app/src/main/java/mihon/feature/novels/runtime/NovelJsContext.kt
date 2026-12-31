@@ -74,7 +74,7 @@ internal class NovelJsContext private constructor(
     @Volatile
     private var progressSink: ((NovelResolveProgress) -> Unit)? = null
 
-    private suspend fun start(scripts: NovelScripts, source: String, ireader: IReaderLoad?) {
+    private suspend fun start(scripts: NovelScripts, source: String, shim: NovelShimLoad?) {
         quickJs.define("__nnative") {
             function("http") { args -> startHttp(args.int(0), args.string(1)) }
             function("take") { args -> results.remove(args.int(0)) ?: errorJson("No result") }
@@ -92,17 +92,24 @@ internal class NovelJsContext private constructor(
         evaluate(SHIM, "novel-host.js")
         evaluate(scripts.vendor, "vendor.js")
         evaluate(scripts.runtime, "runtime.js")
-        val loaded = if (ireader == null) {
-            evaluate("__novelRuntime.load(${literal(source)}, ${literal(pluginId)})", "load.js")
-        } else {
-            // IReader JS: the shim runs the shared runtime and the source, then loads the plugin it made
-            evaluate(ireader.shim, "ireader-shim.js")
-            evaluate(
-                "__ireaderShim.load(${literal(
-                    ireader.entry,
-                )}, ${literal(ireader.runtime.orEmpty())}, ${literal(source)})",
-                "load.js",
-            )
+        val loaded = when (shim) {
+            null -> evaluate("__novelRuntime.load(${literal(source)}, ${literal(pluginId)})", "load.js")
+            is IReaderLoad -> {
+                // IReader JS: the shim runs the shared runtime and the source, then loads the plugin it made
+                evaluate(shim.shim, "ireader-shim.js")
+                evaluate(
+                    "__ireaderShim.load(${literal(
+                        shim.entry,
+                    )}, ${literal(shim.runtime.orEmpty())}, ${literal(source)})",
+                    "load.js",
+                )
+            }
+            is ManaLoad -> {
+                // A Mana book source: the shim loads it into the runtime as a plugin
+                evaluate(shim.shimBase, "shim-base.js")
+                evaluate(shim.shim, "mana-shim.js")
+                evaluate("__manaShim.loadNovel(${literal(shim.entry)}, ${literal(source)})", "load.js")
+            }
         } as? String ?: throw NovelRuntimeException.Load("load() returned nothing")
         NovelReply.error(loaded)?.let { throw NovelRuntimeException.Load(it.message ?: "$pluginId did not load") }
     }
@@ -302,7 +309,7 @@ internal class NovelJsContext private constructor(
             pluginId: String,
             storage: NovelPluginStorage,
             environment: NovelHostEnvironment,
-            ireader: IReaderLoad? = null,
+            ireader: NovelShimLoad? = null,
         ): NovelJsContext {
             val context = NovelJsContext(pluginId, environment, storage)
             try {
@@ -397,4 +404,13 @@ internal object NovelReply {
  * What an IReader JS source loads after the novel runtime (`contracts/source-shims/README.md`, IReader JS): the pinned
  * [shim], the [entry] JSON (`__ireaderShim.parseIndex`'s entry) and the list's `runtime.js` when it has one.
  */
-class IReaderLoad(val shim: String, val entry: String, val runtime: String?)
+class IReaderLoad(val shim: String, val entry: String, val runtime: String?) : NovelShimLoad
+
+/** A source the novel context loads through a pinned shim after the runtime (IReader JS, Mana book sources). */
+sealed interface NovelShimLoad
+
+/**
+ * What a Mana book source loads after the novel runtime (`contracts/source-shims/README.md`, Mana): the pinned
+ * [shimBase] and [shim], and the [entry] JSON (`{source, repoUrl}`) `__manaShim.loadNovel` takes with the code.
+ */
+class ManaLoad(val shimBase: String, val shim: String, val entry: String) : NovelShimLoad

@@ -1154,7 +1154,9 @@ mod tests {
                 .collect();
             let body = case["body"].as_str().unwrap().as_bytes();
             let expected = case["expected"].as_str().unwrap();
-            assert_eq!(is_block_page(&headers, body), expected == "blocked", "{name}");
+            // A 520–527 (the site is down) is a plain error even though its page carries `cf-error-details`.
+            let down = (520..=527).contains(&status);
+            assert_eq!(is_block_page(&headers, body) && !down, expected == "blocked", "{name}");
             let challenge = is_challenge(status, &headers) && !is_block_page(&headers, body);
             assert_eq!(challenge, expected == "challenge", "{name}");
         }

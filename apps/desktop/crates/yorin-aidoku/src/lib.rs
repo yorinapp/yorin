@@ -10,6 +10,8 @@
 //! network through the app's guarded client and the imports below; they get no file system, clock beyond the
 //! date, or other host access.
 
+#[cfg(target_pointer_width = "64")]
+mod avif;
 mod canvas;
 pub mod dates;
 pub mod defaults;

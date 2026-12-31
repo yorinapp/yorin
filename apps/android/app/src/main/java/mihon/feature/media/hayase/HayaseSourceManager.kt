@@ -30,6 +30,7 @@ import mihon.feature.media.runtime.MediaPrelude
 import mihon.feature.media.runtime.MediaRepoFetcher
 import mihon.feature.media.runtime.MediaSettingDef
 import mihon.feature.media.runtime.MediaSettingsStore
+import mihon.feature.media.runtime.MediaShims
 import mihon.feature.media.runtime.mediaInvokeError
 import mihon.feature.media.runtime.mediaJson
 import java.io.Closeable
@@ -109,6 +110,10 @@ class HayaseSourceManager(
     /** Vendor, shim-base and the pinned `seanime-shim.js` in load order, for Seanime torrent providers. */
     private val seanimeScripts: () -> List<Pair<String, String>> = {
         throw MediaLoadException("Seanime extensions are not supported here")
+    },
+    /** The pinned `ts-strip.js` (file name and text), loaded only for a Seanime TypeScript extension. */
+    private val tsStrip: () -> Pair<String, String> = {
+        throw MediaLoadException("Seanime TypeScript extensions are not supported here")
     },
 ) {
     /** [seanime] is the entry `__seanimeShim.load` takes when the source is a Seanime torrent provider. */
@@ -301,6 +306,7 @@ class HayaseSourceManager(
         val setup = if (seanime != null) {
             MediaJsSetup(
                 after = seanimeScripts() +
+                    listOfNotNull(if (MediaShims.seanimeIsTypeScript(seanime.toString())) tsStrip() else null) +
                     ("seanime-load.js" to "__seanimeShim.load(${literal(seanime.toString())}, ${literal(code)}); 0"),
                 runtime = "__seanimeRuntime",
             )

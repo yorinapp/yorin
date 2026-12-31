@@ -1,0 +1,12 @@
+{
+  "titles": { "en": "Example Show", "x-jat": "Example Show" },
+  "episodes": {
+    "1": { "episode": "1", "episodeNumber": 1, "absoluteEpisodeNumber": 1, "anidbEid": 70001 },
+    "2": { "episode": "2", "episodeNumber": 2, "absoluteEpisodeNumber": 2, "anidbEid": 70002 },
+    "3": { "episode": "3", "episodeNumber": 3, "absoluteEpisodeNumber": 3, "anidbEid": 70003 },
+    "S1": { "episode": "S1", "episodeNumber": 1, "anidbEid": 79001 }
+  },
+  "episodeCount": 3,
+  "specialCount": 1,
+  "mappings": { "anilist_id": 5151, "anidb_id": 777, "mal_id": 4343 }
+}

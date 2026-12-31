@@ -20,7 +20,8 @@ enum MangaShimFormat {
 }
 
 /// The verified scripts a manga shim extension is built from: the novel runtime's `prelude.js` and `vendor.js`
-/// (cheerio), the shared bases and the format's shim. [compose] makes the one script the JS extension loader runs.
+/// (cheerio), the shared bases and the format's shim (and `ts-strip.js` for a Seanime TypeScript extension). [compose]
+/// makes the one script the JS extension loader runs.
 class JsShimScripts {
   const JsShimScripts({required this.shims, required this.novelPrelude, required this.novelVendor});
 
@@ -38,6 +39,8 @@ class JsShimScripts {
           (file: 'shim-base.js', script: shims.need(SourceShim.shimBase), exports: const []),
           (file: 'manga-base.js', script: shims.need(SourceShim.mangaBase), exports: const []),
           (file: '${format.id}-shim.js', script: shims.need(format.shim), exports: const []),
+          if (format == MangaShimFormat.seanime && SourceShims.seanimeIsTypeScript(entry))
+            (file: 'ts-strip.js', script: shims.need(SourceShim.tsStrip), exports: const []),
           (
             file: '${format.id}-load.js',
             script: '${format.loader}.load(${jsonEncode(jsonEncode(entry))}, ${jsonEncode(code)});',

@@ -144,12 +144,12 @@ public enum RepoPageResolver {
     /// A Mihon or Aniyomi extension's own `.jar`: never a parsers file.
     private static let appJar = #"(^|/)(tachiyomi|aniyomi)-[^/]*\.jar$"#
 
-    private static func matches(_ pattern: String, _ text: String) -> Bool {
+    static func matches(_ pattern: String, _ text: String) -> Bool {
         text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     /// Every match of `pattern`, or of its first group.
-    private static func all(_ pattern: String, in text: String, group: Int = 0) -> [String] {
+    static func all(_ pattern: String, in text: String, group: Int = 0) -> [String] {
         guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return [] }
         return regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match in
             Range(match.range(at: group), in: text).map { String(text[$0]) }
@@ -343,9 +343,9 @@ public enum RepoPageResolver {
         }
     }
 
-    private typealias Job = @Sendable () async -> PageHit?
+    typealias Job = @Sendable () async -> PageHit?
 
-    private static func first(_ jobs: [Job]) async -> PageHit? {
+    static func first(_ jobs: [Job]) async -> PageHit? {
         let hits = await withTaskGroup(of: (Int, PageHit?).self) { group in
             for (index, job) in jobs.enumerated() {
                 group.addTask { await (index, job()) }
@@ -367,7 +367,7 @@ public enum RepoPageResolver {
         } ?? hits.first
     }
 
-    private static func probe(_ url: String, _ get: @escaping Fetch) -> Job {
+    static func probe(_ url: String, _ get: @escaping Fetch) -> Job {
         { await judge(url, get(url)) }
     }
 
@@ -482,7 +482,12 @@ public enum RepoPageResolver {
             .replacingOccurrences(of: "^fonte-", with: "", options: [.regularExpression, .caseInsensitive])
         guard name != forge.repo, forge.api.contains("github.com") else { return nil }
         let published = "https://raw.githubusercontent.com/\(forge.owner)/\(name)/repo"
-        return { await store(of: get("\(published)/repo.json")).map { .index(format: "mihon", url: $0, body: "") } }
+        return storeJob("\(published)/", get)
+    }
+
+    /// The Mihon store a published branch's `repo.json` names.
+    private static func storeJob(_ base: String, _ get: @escaping Fetch) -> Job {
+        { await store(of: get("\(base)repo.json")).map { .index(format: "mihon", url: $0, body: "") } }
     }
 
     private static func resolve(repository forge: Forge, get: @escaping Fetch) async -> PageHit? {
@@ -494,6 +499,8 @@ public enum RepoPageResolver {
         var jobs = raw.map { probe($0, get) }
         jobs.append { judge(publishedList, published) }
         jobs += pages.map { probe($0, get) }
+        // A published branch with `index.json` and `index.pb` but no `index.min.json`: its `repo.json` names the store.
+        jobs.append(storeJob(forge.rawBase("repo"), get))
         if let job = sibling(forge, get) {
             jobs.append(job)
         }
@@ -517,7 +524,11 @@ public enum RepoPageResolver {
         } else {
             nil as String?
         }
-        let links = derivedLinks("\(readme)\n\(homeBody ?? "")", skip: raw + [publishedList, forge.pages], owner: forge.owner)
+        let links = derivedLinks(
+            "\(readme)\n\(homeBody ?? "")",
+            skip: raw + [publishedList, forge.pages],
+            owner: forge.owner
+        )
         let words = "\(forge.repo)\n\(api?["description"] as? String ?? "")\n\(readme)"
         let kotatsu = matches(#"(kotatsu|kototoro)[-_ ]?(multi[-_ ])?parsers|manga parsers library"#, words)
         // Usagi's Tsuki parsers have another API: a file that can't load is never offered.
@@ -528,6 +539,9 @@ public enum RepoPageResolver {
                 return .notice(SourceNotices.kotatsuTsuki)
             }
             return found
+        }
+        if let hit = await publishedBranch(forge, get: get) {
+            return hit
         }
         return await parsersFile(forge, links: links, kotatsu: kotatsu, tsuki: tsuki, get: get)
     }

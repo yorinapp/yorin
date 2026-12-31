@@ -99,6 +99,20 @@
       "url": "https://nosite.example.test/read/k1",
       "status": 503,
       "body": "Just a moment..."
+    },
+    {
+      "url": "https://paperback.example.test/api/chapter-bin/c-bin",
+      "headers": {
+        "content-type": "application/x-protobuf"
+      },
+      "file": "pages/chapter-bin.bin"
+    },
+    {
+      "url": "https://paperback08.example.test/chapter-bin/o1/k-bin",
+      "headers": {
+        "content-type": "application/octet-stream"
+      },
+      "file": "pages/chapter08-bin.bin"
     }
   ],
   "cases": [
@@ -417,6 +431,31 @@
         "requests": [
           "GET https://paperback.example.test/api/manga/m1 Referer=https://paperback.example.test/",
           "WEBVIEW https://paperback.example.test/ (html)"
+        ]
+      }
+    },
+    {
+      "name": "0.9 a binary answer arrives byte for byte as the ArrayBuffer",
+      "source": "v09",
+      "call": "getPageList",
+      "args": [
+        {
+          "url": "m1\tc-bin",
+          "name": "Binary"
+        }
+      ],
+      "expect": {
+        "equals": [
+          {
+            "index": 0,
+            "url": "",
+            "imageUrl": "https://paperback.example.test/img/bin-1.jpg"
+          },
+          {
+            "index": 1,
+            "url": "",
+            "imageUrl": "https://paperback.example.test/img/bin-2.jpg"
+          }
         ]
       }
     },
@@ -1192,6 +1231,26 @@
             "index": 1,
             "url": "",
             "imageUrl": "https://paperback08.example.test/img/k2-2.png"
+          }
+        ]
+      }
+    },
+    {
+      "name": "0.8 a binary answer arrives byte for byte as response.rawData",
+      "source": "v08",
+      "call": "getPageList",
+      "args": [
+        {
+          "url": "o1\tk-bin",
+          "name": "Binary"
+        }
+      ],
+      "expect": {
+        "equals": [
+          {
+            "index": 0,
+            "url": "",
+            "imageUrl": "https://paperback08.example.test/img/bin-1.png"
           }
         ]
       }

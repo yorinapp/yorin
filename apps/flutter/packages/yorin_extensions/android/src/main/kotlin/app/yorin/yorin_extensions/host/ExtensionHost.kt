@@ -99,7 +99,9 @@ fun interface SourceSettings {
  * iOS runtime (docs/flutter-rewrite.md section 5). Every answer is `{"result": ...}` or
  * `{"error": {"code", "message"}}`. Methods:
  * - `repo` `{url}`, `install` (see [ExtensionRegistry.install]), `installed` `{}`, `uninstall` `{pkgName}`,
- *   `sources` `{}`.
+ *   `sources` `{}`. A source is `{id, name, lang, …, novel?, legacyIds?}`, ids as strings; `legacyIds` are the ids a
+ *   hosted IReader source had before. In `sources` the first source with an id wins (the others are left out and
+ *   logged), and a `source` argument naming a legacy id that no source owns reaches the source that had it.
  * - `popular`, `latest` `{source, page}`; `search` `{source, page, query, filters?}`: `{mangas, hasNextPage}`.
  * - `filters` `{source}`: [FilterJson]; `search` takes them back.
  * - `details` `{source, manga}`, `chapters` `{source, manga}`, `pages` `{source, chapter}`.
@@ -117,6 +119,8 @@ class ExtensionHost(
     private val http: HostHttp? = null,
     /** The `hosted.*` calls (Kotatsu, Shosetsu and IReader, [app.yorin.yorin_extensions.hosted.HostedSources]), when this host has them. */
     private val hosted: ((String, JsonObject) -> JsonElement)? = null,
+    /** A warning for the app's log. */
+    private val warn: (String) -> Unit = {},
 ) {
     private val anime = AnimeHost(registry, settings)
 
@@ -169,13 +173,7 @@ class ExtensionHost(
         "configure" -> registry.configure(args)
         "trust" -> registry.trust(args)
         "appInfo" -> registry.appInfo(args.string("pkgName"))
-        "sources" -> JsonArray(
-            registry.installed().flatMap { e ->
-                // A Tsundoku source without a text reader is not loaded (NovelSources); the others are listed, novels flagged.
-                e.sources.filter { NovelSources.classify(it).route != NovelSources.Route.NotLoaded }
-                    .map { HostJson.source(it, e.pkgName) } + e.animeSources.map { HostJson.animeSource(it, e.pkgName) }
-            },
-        )
+        "sources" -> sources()
         "pageText" -> {
             val source = source(args)
             val page = HostJson.pageFrom(args.obj("page"))
@@ -263,6 +261,22 @@ class ExtensionHost(
         else throw HostException("unknownMethod", "unknown method $method")
     }
 
+    private fun sources(): JsonArray {
+        val taken = HashMap<Long, String>()
+        return JsonArray(
+            registry.installed().flatMap { e ->
+                // A Tsundoku source without a text reader is not loaded (NovelSources); the others are listed, novels flagged.
+                e.sources.filter { NovelSources.classify(it).route != NovelSources.Route.NotLoaded }
+                    .filter { source ->
+                        val owner = taken.putIfAbsent(source.id, e.pkgName)
+                        if (owner != null) warn("Source id ${source.id} is taken by $owner; left out: ${source.name} (${e.pkgName})")
+                        owner == null
+                    }
+                    .map { HostJson.source(it, e.pkgName) } + e.animeSources.map { HostJson.animeSource(it, e.pkgName) }
+            },
+        )
+    }
+
     /** An installed extension's JSON with `iconPath`, the file of its package's icon, when it has one. */
     private fun withIcon(extension: JsonObject): JsonObject {
         val pkg = (extension["pkgName"] as? JsonPrimitive)?.content ?: return extension
@@ -281,7 +295,12 @@ class ExtensionHost(
 
     private fun source(args: JsonObject): Source {
         val id = (args["source"] as? JsonPrimitive)?.content ?: throw HostException("badRequest", "missing source")
-        return registry.installed().firstNotNullOfOrNull { e -> e.sources.firstOrNull { it.id.toString() == id } }
+        val all = registry.installed().flatMap { it.sources }
+        return all.firstOrNull { it.id.toString() == id }
+            // A saved novel not yet moved to the source's new id still opens.
+            ?: all.firstOrNull { source ->
+                (source as? app.yorin.yorin_extensions.hosted.HostedNovelCatalogue)?.legacyIds.orEmpty().any { it.toString() == id }
+            }
             ?: throw HostException("unknownSource", "no source $id")
     }
 
