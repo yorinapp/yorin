@@ -1,3 +1,7 @@
+No more pop-up check windows.
+
+- **Improved · Site checks:** the Cloudflare check window no longer opens by itself while you browse. Most checks still pass quietly; when one doesn't, the source or title page shows an Open check button.
+
 A fix for Home after 0.1.27.
 
 - **Fixed · Home:** the app opens again instead of showing "500 Internal Error" when Airing today or Because you liked has two shows with the same title.

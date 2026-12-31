@@ -649,27 +649,23 @@ impl Net {
                         }
                         Ok(G::StartHidden) => {
                             let ua = self.user_agent_for(&host);
-                            let mut out = solver
+                            let out = solver
                                 .solve(
                                     url.clone(),
                                     ua.clone(),
                                     SolvePhase::Hidden(resilience::HIDDEN_ATTEMPT_SECONDS as u64),
                                 )
                                 .await;
+                            // The visible window never opens by itself: background work (library updates, Home
+                            // shelves, suggestions) kept popping it up. The request fails with the check, the screen
+                            // shows its "Open check" banner, and the host cools down so nothing else retries it.
                             if out != SolveOutcome::Cleared {
-                                let show = {
-                                    let t = self.now();
-                                    self.flow
-                                        .lock()
-                                        .unwrap_or_else(|e| e.into_inner())
-                                        .gate
-                                        .show_sheet_now(&host, t)
-                                };
-                                if matches!(show, G::ShowSheet) {
-                                    out = solver
-                                        .solve(url.clone(), self.user_agent_for(&host), SolvePhase::Visible)
-                                        .await;
-                                }
+                                let t = self.now();
+                                self.flow
+                                    .lock()
+                                    .unwrap_or_else(|e| e.into_inner())
+                                    .gate
+                                    .show_sheet_now(&host, t);
                             }
                             let t = self.now();
                             let mut f = self.flow.lock().unwrap_or_else(|e| e.into_inner());

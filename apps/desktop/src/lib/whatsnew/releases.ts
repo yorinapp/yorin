@@ -21,6 +21,21 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    id: '2026-12-desktop-0.1.29',
+    version: '0.1.29',
+    title: 'Fewer pop-ups',
+    date: 'December 2026',
+    highlights: [
+      {
+        icon: 'shield',
+        color: 'blue',
+        title: 'Site checks stay out of your way',
+        detail:
+          'The check window no longer pops up by itself. When a site needs a check, the page shows an Open check button instead.',
+      },
+    ],
+  },
+  {
     id: '2026-12-desktop-0.1.28',
     version: '0.1.28',
     title: 'Home fix',

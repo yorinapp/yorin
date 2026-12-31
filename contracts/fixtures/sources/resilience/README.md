@@ -66,6 +66,9 @@ State per host: `idle`, `hidden` (a hidden WebView is trying, since `startedAt`)
 
 For a retried challenge the cooldown applies whatever the phase was. Retried ids go out again as new requests.
 The hidden WebView uses the request's User-Agent; the sheet shows only after the 10 s (rule 2 of the research).
+Desktop never opens the sheet on its own (its windows popped up over whatever the user was doing): when the hidden
+attempt fails it goes `showSheet` → `unsolved` at once, so the request fails with `challengeDismissed`, the host
+cools down, and the screen's Open check banner opens the window when the user asks.
 
 ## 4. Rate-limit pause (one per host)
 

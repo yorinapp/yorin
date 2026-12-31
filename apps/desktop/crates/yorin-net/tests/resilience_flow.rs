@@ -144,7 +144,7 @@ async fn a_hidden_solve_retries_the_request_and_queued_requests_wait() {
 }
 
 #[tokio::test]
-async fn a_check_that_never_clears_shows_the_sheet_then_cools_down() {
+async fn a_check_the_hidden_window_cannot_clear_fails_without_a_window_then_cools_down() {
     let (port, hits) = serve().await;
     let (net, mock) = net_with(false, SolveOutcome::Dismissed);
     let url = format!("http://127.0.0.1:{port}/page");
@@ -155,7 +155,8 @@ async fn a_check_that_never_clears_shows_the_sheet_then_cools_down() {
             mock.hidden_calls.load(Ordering::SeqCst),
             mock.visible_calls.load(Ordering::SeqCst)
         ),
-        (1, 1)
+        (1, 0),
+        "the visible window only opens from the screen's Open check banner"
     );
     // Within the 5-minute cooldown the next request fails at once: no request, no window.
     let before = hits.load(Ordering::SeqCst);

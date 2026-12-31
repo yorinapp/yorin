@@ -106,6 +106,7 @@ pub async fn run(
         .title(format!("{host} · this window closes when the check passes"))
         .inner_size(980.0, 760.0)
         .visible(!hidden)
+        .focused(!hidden)
         .user_agent(user_agent)
         .on_page_load(move |_, payload| {
             if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
