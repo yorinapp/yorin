@@ -1,3 +1,7 @@
+A fix for Home after 0.1.27.
+
+- **Fixed · Home:** the app opens again instead of showing "500 Internal Error" when Airing today or Because you liked has two shows with the same title.
+
 More kinds of repository links, one row per source, and Suggestions on title pages.
 
 - **New · Adding repositories:** almost every repository link now works, including folder links, project pages and app install links, with one Add screen and a pick list.

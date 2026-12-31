@@ -203,7 +203,7 @@
             onretry={() => void loadRecommended(true)}
             onseeall={() => seeAll('recommended')}
           >
-            {#each recRow.items as item (item.title)}
+            {#each recRow.items as item, i (item.title + i)}
               <SuggestionCard
                 title={item.title}
                 cover={item.cover}

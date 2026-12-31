@@ -21,6 +21,20 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    id: '2026-12-desktop-0.1.28',
+    version: '0.1.28',
+    title: 'Home fix',
+    date: 'December 2026',
+    highlights: [
+      {
+        icon: 'refresh',
+        color: 'green',
+        title: 'Home opens again',
+        detail: 'Home no longer shows a 500 error when two shows on it share a title.',
+      },
+    ],
+  },
+  {
     id: '2026-12-desktop-0.1.27',
     version: '0.1.27',
     title: 'Sources',
@@ -44,8 +58,7 @@ export const releases: Release[] = [
         icon: 'language',
         color: 'orange',
         title: 'One row per source',
-        detail:
-          'Pick its language from a button on the row. Your source languages sync with your phone.',
+        detail: 'Pick its language from a button on the row. Your source languages sync with your phone.',
       },
       {
         icon: 'sparkles',
@@ -58,8 +71,7 @@ export const releases: Release[] = [
         icon: 'refresh',
         color: 'green',
         title: 'Fixes',
-        detail:
-          'WebView and the Cloudflare check open the right page, and Mana sources load again.',
+        detail: 'WebView and the Cloudflare check open the right page, and Mana sources load again.',
       },
     ],
   },

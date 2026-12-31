@@ -2718,7 +2718,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-aidoku"
-version = "0.1.27"
+version = "0.1.28"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -2753,7 +2753,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-html"
-version = "0.1.27"
+version = "0.1.28"
 dependencies = [
  "fancy-regex",
  "html5ever",
@@ -2764,7 +2764,7 @@ dependencies = [
 
 [[package]]
 name = "yorin-net"
-version = "0.1.27"
+version = "0.1.28"
 dependencies = [
  "base64 0.22.1",
  "bytes",

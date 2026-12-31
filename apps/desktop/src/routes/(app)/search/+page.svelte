@@ -453,7 +453,7 @@
   {/each}
   {#if globalSearch.mediaFailed.length || novelRows.checks.length || novelRows.failed.length}
     <div class="issues">
-      {#each globalSearch.mediaFailed as f (f.name)}
+      {#each globalSearch.mediaFailed as f, i (f.name + i)}
         <p class="nrow"><strong>{f.name}</strong> <span class="t-2 err">Couldn’t search — {f.error}</span></p>
       {/each}
     </div>

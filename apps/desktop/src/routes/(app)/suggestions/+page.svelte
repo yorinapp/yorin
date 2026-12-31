@@ -113,7 +113,7 @@
             <span>Found by more than one site</span>
           </div>
           <div class="grid" use:gridNav>
-            {#each groups.best as item (item.title)}
+            {#each groups.best as item, i (item.title + i)}
               <SuggestionCard
                 width={128}
                 title={item.title}
@@ -135,7 +135,7 @@
             <span>{g.provider === 'mangaupdates' ? 'By agreement' : 'By rating'}</span>
           </div>
           <div class="grid" use:gridNav>
-            {#each g.items as item (item.title)}
+            {#each g.items as item, i (item.title + i)}
               <SuggestionCard
                 width={128}
                 title={item.title}

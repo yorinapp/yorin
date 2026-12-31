@@ -243,7 +243,7 @@
           <h1 class="title">{displayTitle(current)}</h1>
           {#if tags(current).length}
             <div class="tags">
-              {#each tags(current) as t (t)}<span class="tag">{t}</span>{/each}
+              {#each tags(current) as t, i (t + i)}<span class="tag">{t}</span>{/each}
             </div>
           {/if}
           {#if current.summary}<p class="blurb clamp-3">{current.summary}</p>{/if}
@@ -412,7 +412,7 @@
     {:else if row === 'airing'}
       {#if mode === 'anime' && airing.length}
         <Shelf title="Airing today" href="/discover" linkLabel="Full schedule">
-          {#each airing as a (a.at + a.item.title)}
+          {#each airing as a, i (a.at + a.item.title + i)}
             <DiscoverPoster item={a.item} badge={time(a.at)} meta="Episode {a.episode}" width={168} />
           {/each}
         </Shelf>
@@ -420,7 +420,7 @@
     {:else if row === 'because'}
       {#if because.length}
         <Shelf title="Because you liked {because[0]?.because}" href="/discover">
-          {#each because as item (item.title)}<DiscoverPoster {item} width={168} />{/each}
+          {#each because as item, i (item.title + i)}<DiscoverPoster {item} width={168} />{/each}
         </Shelf>
       {/if}
     {:else if row === 'trending'}
