@@ -503,6 +503,39 @@ fun TvSubtitlesAudioPanel(
         eyebrow = eyebrow,
         onDismissRequest = actions.close,
         initialFirstVisibleItemIndex = (selected - 2).coerceAtLeast(0),
+        footerContent = if (!audio) {
+            {
+                val locale = Locale.getDefault()
+                val seconds = remember(locale) {
+                    val number = NumberFormat.getNumberInstance(locale).apply {
+                        minimumFractionDigits = 1
+                        maximumFractionDigits = 1
+                    }
+                    MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.NARROW, number)
+                }
+                val delayMs = state.subtitleDelayMs
+                TvPanelRow(
+                    label = stringResource(MR.strings.tvui_player_timing),
+                    selected = false,
+                    trailingText = (if (delayMs >= 0) "+" else "") +
+                        seconds.format(Measure(delayMs / 1000.0, MeasureUnit.SECOND)),
+                    modifier = Modifier.onPreviewKeyEvent { event ->
+                        val step = when (event.key) {
+                            Key.DirectionLeft -> -100L
+                            Key.DirectionRight -> 100L
+                            else -> return@onPreviewKeyEvent false
+                        }
+                        if (event.type == KeyEventType.KeyDown) {
+                            actions.setSubtitleDelay((delayMs + step).coerceIn(-10_000L, 10_000L))
+                        }
+                        true
+                    },
+                    onClick = actions.resetSubtitleTiming,
+                )
+            }
+        } else {
+            null
+        },
         footerHint = stringResource(MR.strings.tvui_player_timing_hint),
         headerExtra = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -562,35 +595,6 @@ fun TvSubtitlesAudioPanel(
                         onClick = actions.searchOpenSubtitles,
                     )
                 }
-            }
-            item {
-                val locale = Locale.getDefault()
-                val seconds = remember(locale) {
-                    val number = NumberFormat.getNumberInstance(locale).apply {
-                        minimumFractionDigits = 1
-                        maximumFractionDigits = 1
-                    }
-                    MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.NARROW, number)
-                }
-                val delayMs = state.subtitleDelayMs
-                TvPanelRow(
-                    label = stringResource(MR.strings.tvui_player_timing),
-                    selected = false,
-                    trailingText = (if (delayMs >= 0) "+" else "") +
-                        seconds.format(Measure(delayMs / 1000.0, MeasureUnit.SECOND)),
-                    modifier = Modifier.onPreviewKeyEvent { event ->
-                        val step = when (event.key) {
-                            Key.DirectionLeft -> -100L
-                            Key.DirectionRight -> 100L
-                            else -> return@onPreviewKeyEvent false
-                        }
-                        if (event.type == KeyEventType.KeyDown) {
-                            actions.setSubtitleDelay((delayMs + step).coerceIn(-10_000L, 10_000L))
-                        }
-                        true
-                    },
-                    onClick = actions.resetSubtitleTiming,
-                )
             }
         }
     }

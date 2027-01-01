@@ -540,9 +540,7 @@ private fun LazyListScope.modeCards(
             leadingIcon = option.icon,
             leadingIconContainer = TvModeAccents.forMode(option.mode),
             checked = checked,
-            modifier = back
-                .switchState(checked)
-                .tvFocusGapRing(current == null && option.mode == MediaMode.MANGA, 14.dp),
+            modifier = back.switchState(checked),
             onClick = { onToggle(option.mode) },
         )
     }
@@ -594,7 +592,7 @@ private fun LazyListScope.appearanceCards(
                             .fillMaxWidth()
                             .height(64.dp)
                             .scale(scale)
-                            .tvFocusGapRing(focused || (showcase && chosen), 14.dp)
+                            .tvFocusGapRing(focused, 14.dp)
                             .background(tile.background, RoundedCornerShape(14.dp))
                             .padding(8.dp),
                     ) {
@@ -670,7 +668,7 @@ private fun LazyListScope.sourceCards(
             subtitle = stringResource(MR.strings.manage_kind_apk_repo),
             leadingIcon = MaterialSymbols.RoundedFilled.Extension,
             leadingIconContainer = if (index % 2 == 0) TvModeAccents.Anime else TvModeAccents.Movies,
-            modifier = back.tvFocusGapRing(showcase && index == 0, 14.dp),
+            modifier = back,
             onClick = onSources,
         )
     }
@@ -757,7 +755,7 @@ private fun LazyListScope.backupCards(
             leadingIconContainer = TvModeAccents.Manga,
             trailingText = status(),
             trailingTextColor = if (showcase) TvPalette.Success else valueColor(),
-            modifier = back.tvFocusGapRing(showcase, 14.dp),
+            modifier = back,
             onClick = onSync,
         )
     }

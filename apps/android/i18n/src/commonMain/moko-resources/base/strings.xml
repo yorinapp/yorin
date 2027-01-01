@@ -5007,6 +5007,7 @@
     <string name="src_get">Get</string>
     <string name="src_cant_read">Couldn\'t read this repo</string>
 
+    <string name="tvui_brand_yorin" translatable="false">Yorin</string>
     <string name="tvui_welcome_eyebrow">Yorin for TV</string>
     <string name="tvui_welcome_title">Everything you watch, in one place.</string>
     <string name="tvui_welcome_subtitle">Anime, movies, shows, manga and books, from the sources you add.</string>

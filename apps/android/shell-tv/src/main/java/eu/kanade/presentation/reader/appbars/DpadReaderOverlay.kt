@@ -358,7 +358,7 @@ private fun TvReaderActions(
             TvPillButton(
                 label = label,
                 subtitle = subtitle,
-                modifier = modifier.widthIn(max = 148.dp).height(48.dp).semantics { contentDescription = description },
+                modifier = modifier.widthIn(max = 176.dp).height(48.dp).semantics { contentDescription = description },
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                 onClick = { onAction(action) },
             )

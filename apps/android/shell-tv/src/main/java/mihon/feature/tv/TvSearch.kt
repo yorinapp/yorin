@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -403,12 +404,13 @@ internal fun TvSearchShowcase(
             )
             if (history.isNotEmpty()) {
                 Text(stringResource(MR.strings.search_recent), style = TvType.Label, color = TvPalette.TextSecondary)
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(8.dp),
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(top = 4.dp),
                 ) {
-                    items(history) { text -> TvFilterPill(text, false, { onSubmit(text) }) }
-                    item { TvFilterPill(stringResource(MR.strings.search_clear_recent), false, onClearHistory) }
+                    history.forEach { text -> TvFilterPill(text, false, { onSubmit(text) }) }
+                    TvFilterPill(stringResource(MR.strings.search_clear_recent), false, onClearHistory)
                 }
             }
         }

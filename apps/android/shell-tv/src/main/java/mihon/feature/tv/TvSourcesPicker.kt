@@ -646,6 +646,7 @@ fun TvSidePanel(
     pageWithDpad: Boolean = false,
     eyebrow: String? = null,
     headerExtra: (@Composable () -> Unit)? = null,
+    footerContent: (@Composable () -> Unit)? = null,
     footerHint: String? = null,
     initialFirstVisibleItemIndex: Int = 0,
     content: LazyListScope.(first: FocusRequester) -> Unit,
@@ -658,7 +659,7 @@ fun TvSidePanel(
             delay(50)
         }
     }
-    TvPickerPanelFrame(onDismissRequest, footerHint = footerHint) {
+    TvPickerPanelFrame(onDismissRequest, footerContent = footerContent, footerHint = footerHint) {
         if (eyebrow != null) {
             Text(
                 eyebrow,
@@ -715,6 +716,7 @@ fun TvSidePanel(
 @Composable
 private fun TvPickerPanelFrame(
     onDismissRequest: () -> Unit,
+    footerContent: (@Composable () -> Unit)? = null,
     footerHint: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -747,6 +749,9 @@ private fun TvPickerPanelFrame(
                 ) {
                     TvFocusPadding(12.dp) {
                         Column(Modifier.weight(1f).fillMaxWidth()) { content() }
+                    }
+                    if (footerContent != null) {
+                        Box(Modifier.padding(top = 10.dp).fillMaxWidth()) { footerContent() }
                     }
                     if (footerHint != null) {
                         Text(

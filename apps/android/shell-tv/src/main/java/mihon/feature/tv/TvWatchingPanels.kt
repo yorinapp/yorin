@@ -3,6 +3,8 @@ package mihon.feature.tv
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -273,13 +275,29 @@ private fun TvTrackingPanel(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     val initial = if (index == 0) Modifier.focusRequester(first) else Modifier
+                    val statusInteraction = remember { MutableInteractionSource() }
+                    val statusFocused by statusInteraction.collectIsFocusedAsState()
                     Column(
-                        Modifier.weight(1f).then(initial).trackingButton { onStatus(row) }.padding(8.dp),
+                        Modifier
+                            .weight(1f)
+                            .then(initial)
+                            .tvFocusGapRing(statusFocused, 10.dp, gap = 2.dp, gapColor = TvPalette.Panel)
+                            .background(
+                                if (statusFocused) TvPalette.FocusWhite else TvPalette.TrackOff,
+                                RoundedCornerShape(10.dp),
+                            )
+                            .clickable(interactionSource = statusInteraction, indication = null) { onStatus(row) }
+                            .padding(8.dp),
                     ) {
-                        Text(stringResource(MR.strings.tvui_tracking_status), style = TvType.Caption)
+                        Text(
+                            stringResource(MR.strings.tvui_tracking_status),
+                            style = TvType.Caption,
+                            color = if (statusFocused) TvPalette.FocusDarkSecondary else TvPalette.TextSecondary,
+                        )
                         Text(
                             stringResource(TrackingTexts.status(row.status)),
                             style = TvType.Label,
+                            color = if (statusFocused) TvPalette.FocusDarkText else TvPalette.TextPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -368,9 +386,9 @@ private fun StepButton(label: String, action: (() -> Unit)?) {
 
 @Composable
 private fun Modifier.trackingButton(action: (() -> Unit)?): Modifier {
-    var focused by remember { mutableStateOf(false) }
-    return onFocusChanged { focused = it.isFocused }
-        .tvFocusGapRing(focused, 10.dp, gap = 1.dp)
-        .background(if (focused) TvPalette.TextMuted else TvPalette.TrackOff, RoundedCornerShape(10.dp))
-        .clickable(enabled = action != null) { action?.invoke() }
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    return tvFocusGapRing(focused, 10.dp, gap = 2.dp, gapColor = TvPalette.Panel)
+        .background(if (focused) TvPalette.FocusWhite else TvPalette.TrackOff, RoundedCornerShape(10.dp))
+        .clickable(interactionSource = interaction, indication = null, enabled = action != null) { action?.invoke() }
 }

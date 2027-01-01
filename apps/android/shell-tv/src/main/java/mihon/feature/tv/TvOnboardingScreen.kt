@@ -400,7 +400,7 @@ private fun SourceSetup(
                 onClick = onRestore,
             )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(28.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             SetupPill(MR.strings.tvui_setup_skip, focusedIndex == 3, onSkip)
             Text(stringResource(MR.strings.tvui_setup_skip_hint), style = TvType.Body, color = setupHint)
@@ -418,7 +418,7 @@ private fun SourceCard(
     onClick: () -> Unit,
     extra: @Composable ColumnScope.() -> Unit = {},
 ) {
-    SetupCard(modifier.height(360.dp), accent, onClick) {
+    SetupCard(modifier.height(336.dp), accent, onClick) {
         SetupIcon(accent, icon)
         Spacer(Modifier.height(12.dp))
         Text(

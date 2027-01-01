@@ -424,7 +424,7 @@ private fun TvNavigationRail(
             TvYorinBadge(accent = accent, size = 40.dp)
             if (expanded) {
                 Text(
-                    text = stringResource(MR.strings.app_name),
+                    text = stringResource(MR.strings.tvui_brand_yorin),
                     style = TvType.RowHeader.copy(fontSize = 22.sp, fontWeight = FontWeight.ExtraBold),
                     color = TvPalette.TextPrimary,
                     maxLines = 1,
