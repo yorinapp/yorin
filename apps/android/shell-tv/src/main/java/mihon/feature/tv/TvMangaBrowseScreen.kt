@@ -42,8 +42,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -70,7 +68,6 @@ import kotlinx.coroutines.launch
 import mihon.feature.sources.SourcesScreen
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Check
-import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Refresh
@@ -312,7 +309,7 @@ internal fun TvMangaSourceContent(
             ) { model ->
                 when (model) {
                     is SourceUiModel.Header -> Text(
-                        text = model.server?.let { "Suwayomi · $it" }
+                        text = model.server?.let { "${stringResource(MR.strings.shares_kind_suwayomi)} · $it" }
                             ?: LocaleHelper.getSourceDisplayName(model.language, context),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
@@ -392,8 +389,11 @@ internal fun TvMangaBrowseBody(
             }
             .tvKeepFocus(cardFocus, actionsFocus),
     ) {
-        val columns = tvPosterColumns(maxWidth, start)
-        TvBackdrop(focusedItem)
+        val columns = tvPosterColumns(maxWidth, start).coerceAtLeast(if (maxWidth >= 1120.dp) 7 else 1)
+        val posterWidth = (maxWidth - start - YorinFocusTokens.SafeHorizontal - TvDimens.CardGap * (columns - 1)) /
+            columns
+        val controlsWidth = maxWidth * 0.65f
+        val contentInsets = Modifier.padding(start = start, end = YorinFocusTokens.SafeHorizontal)
         TvFocusPadding(36.dp) {
             LazyColumn(
                 state = listState,
@@ -403,101 +403,91 @@ internal fun TvMangaBrowseBody(
                     bottom = YorinFocusTokens.SafeVertical + 20.dp,
                 ),
             ) {
-                item(key = "spotlight") {
+                item(key = "header") {
                     Column(
-                        Modifier.padding(start = start).widthIn(max = TvDimens.TitleTextWidth),
+                        contentInsets.onFocusChanged {
+                            if (it.hasFocus) {
+                                lastCard = null
+                                scope.launch { listState.animateScrollToItem(0) }
+                            }
+                        }.focusGroup(),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Text(
-                            text = listOf(sourceName, sourceLang).filter { it.isNotBlank() }
-                                .joinToString("  ·  ") { it.uppercase() },
-                            style = TvEyebrow,
-                            color = TvAccents.Manga,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = focusedItem?.title ?: sourceName,
-                            style = MaterialTheme.typography.displaySmall,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = listOfNotNull(modeLabel, focusedItem?.meta?.takeIf { it.isNotBlank() })
-                                .joinToString("  ·  "),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                item(key = "actions") {
-                    val active = TvAccents.Manga.copy(alpha = 0.32f)
-                    LazyRow(
-                        modifier = Modifier
-                            .focusRequester(actionsFocus)
-                            .onFocusChanged {
-                                if (it.hasFocus) {
-                                    lastCard = null
-                                    scope.launch { listState.animateScrollToItem(0) }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            TvSourceBadge(sourceName, 36.dp)
+                            Text(
+                                text = sourceName,
+                                style = TvType.Title,
+                                color = TvPalette.TextPrimary,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            LazyRow(
+                                modifier = Modifier.widthIn(max = controlsWidth).tvRow().focusRestorer(),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                item(key = "search") {
+                                    TvPillButton(
+                                        label = stringResource(MR.strings.tvui_browse_search_in_source),
+                                        icon = MaterialSymbols.Rounded.Search,
+                                        onClick = { searching = !searching },
+                                        primary = searching || query.isNotBlank(),
+                                    )
+                                }
+                                if (onFilter != null) {
+                                    item(key = "filter") {
+                                        TvPillButton(
+                                            label = stringResource(MR.strings.action_filter),
+                                            onClick = onFilter,
+                                            primary = filtered,
+                                        )
+                                    }
+                                }
+                                if (onSwitchSource != null) {
+                                    item(key = "switch") {
+                                        TvPillButton(
+                                            label = stringResource(MR.strings.media_download_change_source),
+                                            onClick = onSwitchSource,
+                                            trailingIcon = MaterialSymbols.Rounded.KeyboardArrowDown,
+                                        )
+                                    }
+                                }
+                                if (onSettings != null) {
+                                    item(key = "settings") {
+                                        TvPillButton(
+                                            label = stringResource(MR.strings.action_settings),
+                                            icon = MaterialSymbols.Rounded.Settings,
+                                            onClick = onSettings,
+                                        )
+                                    }
                                 }
                             }
-                            .tvRow()
-                            .focusRestorer(),
-                        contentPadding = PaddingValues(
-                            start = start,
-                            end = YorinFocusTokens.SafeHorizontal,
-                            top = 20.dp,
-                            bottom = 22.dp,
-                        ),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        item(key = "popular") {
+                        }
+                        Row(
+                            modifier = Modifier.focusRequester(actionsFocus).tvRow().focusRestorer(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             val popular = stringResource(MR.strings.popular)
-                            TvButton(popular, null, onPopular, accent = active.takeIf { modeLabel == popular })
-                        }
-                        if (onLatest != null) {
-                            item(key = "latest") {
-                                val latest = stringResource(MR.strings.latest)
-                                TvButton(latest, null, onLatest, accent = active.takeIf { modeLabel == latest })
+                            val latest = stringResource(MR.strings.latest)
+                            TvFilterPill(label = popular, selected = modeLabel == popular, onClick = onPopular)
+                            if (onLatest != null) {
+                                TvFilterPill(label = latest, selected = modeLabel == latest, onClick = onLatest)
                             }
-                        }
-                        if (onSwitchSource != null) {
-                            item(key = "switch") {
-                                TvButton(
-                                    label = stringResource(MR.strings.media_download_change_source),
-                                    icon = null,
-                                    onClick = onSwitchSource,
-                                    trailingIcon = MaterialSymbols.Rounded.KeyboardArrowDown,
-                                )
-                            }
-                        }
-                        item(key = "search") {
-                            TvButton(
-                                label = stringResource(MR.strings.action_search),
-                                icon = MaterialSymbols.Rounded.Search,
-                                onClick = { searching = !searching },
-                                accent = active.takeIf { query.isNotBlank() || searching },
-                            )
-                        }
-                        if (onFilter != null) {
-                            item(key = "filter") {
-                                TvButton(
-                                    label = stringResource(MR.strings.action_filter),
-                                    icon = MaterialSymbols.Rounded.FilterList,
-                                    onClick = onFilter,
-                                    accent = active.takeIf { filtered },
-                                )
-                            }
-                        }
-                        if (onSettings != null) {
-                            item(key = "settings") {
-                                TvButton(
-                                    label = stringResource(MR.strings.action_settings),
-                                    icon = MaterialSymbols.Rounded.Settings,
-                                    onClick = onSettings,
+                            if (modeLabel != popular && modeLabel != latest) {
+                                Text(
+                                    text = modeLabel,
+                                    style = TvType.Caption,
+                                    color = TvPalette.TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
@@ -515,6 +505,7 @@ internal fun TvMangaBrowseBody(
                             onQuery = { draft = it },
                             onSubmit = {
                                 searching = false
+                                actionsFocus.requestFocus()
                                 onSearch(it.trim())
                             },
                             hint = stringResource(MR.strings.action_search_hint),
@@ -524,18 +515,29 @@ internal fun TvMangaBrowseBody(
                 if (itemCount == 0 && loading) {
                     items(2, key = { "placeholder-$it" }) { row ->
                         TvPosterRow(first = row == 0) {
-                            repeat(columns) { TvPlaceholderCard(TvDimens.PosterWidth, wide = false) }
+                            repeat(columns) { TvPlaceholderCard(posterWidth, wide = false) }
                         }
                     }
                 } else if (itemCount == 0 && errorMessage != null) {
                     item(key = "error") {
-                        BrowseError(errorMessage, onRetry, onWebView)
+                        TvErrorState(
+                            title = errorMessage,
+                            modifier = contentInsets,
+                            onRetry = onRetry,
+                            secondaryLabel = if (onWebView != null) {
+                                stringResource(MR.strings.action_open_in_web_view)
+                            } else {
+                                null
+                            },
+                            onSecondary = onWebView,
+                        )
                     }
                 } else if (itemCount == 0) {
                     item(key = "empty") {
-                        TvEmpty(
-                            message = stringResource(MR.strings.no_results_found),
-                            modifier = Modifier.padding(top = TvDimens.EmptyTopInline),
+                        TvEmptyState(
+                            title = stringResource(MR.strings.no_results_found),
+                            modifier = contentInsets,
+                            icon = MaterialSymbols.Rounded.Search,
                         )
                     }
                 } else {
@@ -554,7 +556,7 @@ internal fun TvMangaBrowseBody(
                                         }
                                         TvCard(
                                             item = item,
-                                            width = TvDimens.PosterWidth,
+                                            width = posterWidth,
                                             wide = false,
                                             onFocus = {
                                                 searching = false
@@ -571,7 +573,7 @@ internal fun TvMangaBrowseBody(
                     if (appending) {
                         item(key = "append-placeholder") {
                             TvPosterRow(first = false) {
-                                repeat(columns) { TvPlaceholderCard(TvDimens.PosterWidth, wide = false) }
+                                repeat(columns) { TvPlaceholderCard(posterWidth, wide = false) }
                             }
                         }
                     } else if (appendFailed) {
@@ -608,39 +610,4 @@ internal fun TvFocusPadding(padding: Dp, content: @Composable () -> Unit) {
         }
     }
     CompositionLocalProvider(LocalBringIntoViewSpec provides spec, content = content)
-}
-
-@Composable
-private fun BrowseError(message: String, onRetry: () -> Unit, onWebView: (() -> Unit)?) {
-    Column(
-        Modifier.fillMaxWidth().padding(
-            start = LocalTvContentStart.current,
-            end = YorinFocusTokens.SafeHorizontal,
-            top = TvDimens.EmptyTopInline,
-        ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(24.dp),
-    ) {
-        Text(
-            text = message,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            TvButton(
-                label = stringResource(MR.strings.action_retry),
-                icon = MaterialSymbols.Rounded.Refresh,
-                onClick = onRetry,
-                accent = TvAccents.Manga,
-            )
-            if (onWebView != null) {
-                TvButton(
-                    label = stringResource(MR.strings.action_open_in_web_view),
-                    icon = MaterialSymbols.Rounded.Public,
-                    onClick = onWebView,
-                )
-            }
-        }
-    }
 }
