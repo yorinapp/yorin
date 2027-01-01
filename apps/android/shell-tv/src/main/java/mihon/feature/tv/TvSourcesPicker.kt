@@ -1,16 +1,22 @@
 package mihon.feature.tv
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,6 +27,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -45,6 +53,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -513,7 +522,7 @@ fun TvTogglePanel(
     }
 }
 
-/** A row of a [TvSidePanel]: a title-sized label, a filled highlight while focused and an optional end icon. */
+/** A row of a [TvSidePanel]: dark rounded surface at rest, solid white with dark text when focused. */
 @Composable
 fun TvPanelRow(
     label: String,
@@ -521,35 +530,114 @@ fun TvPanelRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     supporting: String? = null,
+    leadingIcon: ImageVector? = null,
     trailing: ImageVector? = null,
+    trailingText: String? = null,
+    badge: String? = null,
+    destructive: Boolean = false,
     enabled: Boolean = true,
     headline: (@Composable () -> Unit)? = null,
 ) {
-    ListItem(
-        selected = selected,
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.focusProperties { canFocus = enabled },
-        headlineContent = headline ?: {
-            Text(label, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        },
-        supportingContent = supporting?.let { { Text(it, maxLines = 2) } },
-        trailingContent = trailing?.let { { Icon(it, null, Modifier.size(26.dp)) } },
-        shape = ListItemDefaults.shape(RoundedCornerShape(12.dp)),
-        scale = ListItemDefaults.scale(focusedScale = 1.02f),
-        colors = ListItemDefaults.colors(
-            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
-            focusedContainerColor = MaterialTheme.colorScheme.onSurface,
-            focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
-            focusedSelectedContainerColor = MaterialTheme.colorScheme.onSurface,
-            focusedSelectedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
-        ),
-    )
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val accent = LocalTvAccent.current
+    val shape = RoundedCornerShape(12.dp)
+    val bg = when {
+        !enabled -> TvPalette.CardSurface.copy(alpha = 0.45f)
+        focused -> TvPalette.FocusWhite
+        selected -> TvPalette.CardElevated
+        else -> TvPalette.CardSurface
+    }
+    val fg = when {
+        !enabled -> TvPalette.TextMuted
+        focused -> TvPalette.FocusDarkText
+        destructive -> TvPalette.Danger
+        else -> TvPalette.TextPrimary
+    }
+    val subFg = when {
+        !enabled -> TvPalette.TextMuted
+        focused -> TvPalette.FocusDarkSecondary
+        else -> TvPalette.TextSecondary
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 58.dp)
+            .focusProperties { canFocus = enabled }
+            .clip(shape)
+            .background(bg, shape)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (leadingIcon != null) {
+            Icon(leadingIcon, contentDescription = null, tint = fg, modifier = Modifier.size(22.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            CompositionLocalProvider(LocalContentColor provides fg) {
+                if (headline != null) {
+                    headline()
+                } else {
+                    Text(label, style = TvType.Label, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (supporting != null) {
+                Text(
+                    text = supporting,
+                    style = TvType.Caption,
+                    color = subFg,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (badge != null) {
+            Text(
+                text = badge,
+                style = TvType.Caption,
+                color = if (focused) TvPalette.FocusWhite else TvPalette.TextPrimary,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (focused) TvPalette.Ground else TvPalette.CardElevated)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+        if (trailingText != null) {
+            Text(
+                text = trailingText,
+                style = TvType.Label,
+                color = if (focused) TvPalette.FocusDarkText else accent,
+                maxLines = 1,
+            )
+        }
+        if (trailing != null) {
+            Icon(
+                imageVector = trailing,
+                contentDescription = null,
+                tint = if (focused) {
+                    TvPalette.FocusDarkText
+                } else if (selected) {
+                    accent
+                } else {
+                    TvPalette.TextSecondary
+                },
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
 }
 
 /**
- * The TV side panel every picker and filter sheet opens in: a dialog sliding over the right edge with a [title] and
- * a list. [content] tags the initially focused row unless [pageWithDpad] makes the list itself the reading target.
+ * The TV side panel every picker, filter, episode menu and tracking sheet opens in: slides over the right edge over a
+ * dimmed screen, with eyebrow, bold title, optional header chips and pinned footer hint.
  */
 @Composable
 fun TvSidePanel(
@@ -557,11 +645,12 @@ fun TvSidePanel(
     onDismissRequest: () -> Unit,
     pageWithDpad: Boolean = false,
     eyebrow: String? = null,
+    headerExtra: (@Composable () -> Unit)? = null,
+    footerHint: String? = null,
     initialFirstVisibleItemIndex: Int = 0,
     content: LazyListScope.(first: FocusRequester) -> Unit,
 ) {
     val first = remember { FocusRequester() }
-    // The dialog's list isn't measured on its first frame, and the tagged row isn't always the window's first one
     LaunchedEffect(Unit) {
         repeat(20) {
             withFrameNanos {}
@@ -569,19 +658,32 @@ fun TvSidePanel(
             delay(50)
         }
     }
-    TvPickerPanelFrame(onDismissRequest) {
+    TvPickerPanelFrame(onDismissRequest, footerHint = footerHint) {
         if (eyebrow != null) {
             Text(
                 eyebrow,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = TvType.Caption,
+                color = TvPalette.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        Text(title, style = MaterialTheme.typography.headlineSmall, maxLines = 2)
+        Text(
+            title,
+            style = TvType.PanelTitle,
+            color = TvPalette.TextPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = if (eyebrow != null) 4.dp else 0.dp),
+        )
+        if (headerExtra != null) {
+            Box(Modifier.padding(top = 14.dp)) { headerExtra() }
+        }
         val list = rememberLazyListState(initialFirstVisibleItemIndex)
         val navigation = if (pageWithDpad) {
             val scope = rememberCoroutineScope()
             Modifier
+                .weight(1f)
                 .focusRequester(first)
                 .onPreviewKeyEvent { event ->
                     val direction = when (event.key) {
@@ -597,13 +699,13 @@ fun TvSidePanel(
                 }
                 .focusable()
         } else {
-            Modifier.focusGroup()
+            Modifier.weight(1f).focusGroup()
         }
         LazyColumn(
             state = list,
             modifier = navigation,
             contentPadding = PanelContentPadding,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             content(first)
         }
@@ -611,7 +713,11 @@ fun TvSidePanel(
 }
 
 @Composable
-private fun TvPickerPanelFrame(onDismissRequest: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun TvPickerPanelFrame(
+    onDismissRequest: () -> Unit,
+    footerHint: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -621,30 +727,37 @@ private fun TvPickerPanelFrame(onDismissRequest: () -> Unit, content: @Composabl
                 Modifier
                     .fillMaxSize()
                     .tvFreshPress()
-                    .background(
-                        Brush.horizontalGradient(
-                            0f to Color.Transparent,
-                            0.35f to Color.Black.copy(alpha = 0.65f),
-                            1f to Color.Black.copy(alpha = 0.88f),
-                        ),
-                    ),
+                    .background(TvPalette.Scrim.copy(alpha = 0.74f)),
                 contentAlignment = Alignment.CenterEnd,
             ) {
                 Column(
                     Modifier
-                        .width(YorinFocusTokens.SidePanelWidth)
+                        .width(500.dp)
                         .fillMaxHeight()
-                        .background(Color(0xF214141B))
+                        .background(TvPalette.SidePanel)
                         .drawBehind {
-                            drawRect(Color.White.copy(alpha = 0.08f), size = Size(1.dp.toPx(), size.height))
+                            drawRect(TvPalette.Divider, size = Size(1.dp.toPx(), size.height))
                         }
                         .padding(
-                            top = YorinFocusTokens.SafeVertical,
+                            top = YorinFocusTokens.SafeVertical + 8.dp,
+                            bottom = YorinFocusTokens.SafeVertical,
                             start = 28.dp,
-                            end = YorinFocusTokens.SafeHorizontal,
+                            end = 28.dp,
                         ),
                 ) {
-                    TvFocusPadding(12.dp) { content() }
+                    TvFocusPadding(12.dp) {
+                        Column(Modifier.weight(1f).fillMaxWidth()) { content() }
+                    }
+                    if (footerHint != null) {
+                        Text(
+                            text = footerHint,
+                            style = TvType.Caption,
+                            color = TvPalette.TextMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
+                    }
                 }
             }
         }

@@ -1,10 +1,12 @@
 package mihon.feature.tv
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -52,6 +54,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -62,6 +65,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -119,6 +123,7 @@ class TvItem(
     /** A pill over the card's top-left corner ("iPhone · paused"), with a pulsing dot while [badgePlaying]. */
     val badge: String? = null,
     val badgePlaying: Boolean = false,
+    val unreadCount: Int? = null,
     val playLabel: String? = null,
     val onClick: () -> Unit,
 )
@@ -324,15 +329,15 @@ fun TvRow(
         Row(Modifier.padding(start = start), verticalAlignment = Alignment.Bottom) {
             Text(
                 text = row.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = TvType.RowHeader,
+                color = TvPalette.TextPrimary,
             )
             if (row.subtitle != null) {
                 Text(
                     text = row.subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp),
+                    style = TvType.Caption,
+                    color = TvPalette.TextSecondary,
+                    modifier = Modifier.padding(start = 14.dp, bottom = 2.dp),
                 )
             }
         }
@@ -340,12 +345,12 @@ fun TvRow(
         TvFocusPadding(48.dp) {
             LazyRow(
                 modifier = Modifier.tvRow().focusRestorer(),
-                // Room for the focused card's growth and glow, which the row would clip.
+                // Room for the focused card's outset gap-ring and gentle scale lift.
                 contentPadding = PaddingValues(
                     start = start,
                     end = YorinFocusTokens.SafeHorizontal + 16.dp,
-                    top = 34.dp,
-                    bottom = 36.dp,
+                    top = 20.dp,
+                    bottom = 24.dp,
                 ),
                 horizontalArrangement = Arrangement.spacedBy(TvDimens.CardGap),
             ) {
@@ -459,112 +464,145 @@ private fun TvRowFailed(message: String, onRetry: (() -> Unit)?, modifier: Modif
     }
 }
 
-/** A poster (or a 16:9 still when [wide]) that grows and glows in the accent while focused, its title beneath. */
+/** A poster (or a 16:9 still when [wide]) framed by Makogai's white outer gap-ring on focus. */
 @Composable
 fun TvCard(item: TvItem, width: Dp, wide: Boolean, onFocus: () -> Unit, modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val accent = item.accent ?: MaterialTheme.colorScheme.primary
-    val a11yLabel = remember(item.title, item.meta, item.badge) {
-        listOfNotNull(item.title, item.meta, item.badge).joinToString(", ")
+    val reduceMotion = LocalTvReduceMotion.current
+    val scale by animateFloatAsState(
+        targetValue = if (focused && !reduceMotion) 1.04f else 1f,
+        animationSpec = tween(140),
+        label = "tvCardScale",
+    )
+    val accent = item.accent ?: LocalTvAccent.current
+    val a11yLabel = remember(item.title, item.meta, item.badge, item.unreadCount) {
+        listOfNotNull(item.title, item.meta, item.badge, item.unreadCount?.let { "$it" }).joinToString(", ")
     }
+    val shape = RoundedCornerShape(12.dp)
     Column(modifier.width(width)) {
-        Card(
-            onClick = item.onClick,
-            onLongClick = item.onLongClick,
-            interactionSource = interaction,
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(if (wide) 16f / 9f else 2f / 3f)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .tvFocusGapRing(focused = focused, cornerRadius = 12.dp)
+                .clip(shape)
+                .background(TvPalette.Panel, shape)
                 .semantics { contentDescription = a11yLabel }
                 .onFocusChanged { if (it.isFocused) onFocus() }
-                .tvMenuKey(item.onLongClick),
-            shape = CardDefaults.shape(RoundedCornerShape(10.dp)),
-            colors = CardDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            scale = CardDefaults.scale(focusedScale = YorinFocusTokens.CardFocusScale),
-            border = tvFocusBorder(),
-            glow = tvFocusGlow(accent),
+                .tvMenuKey(item.onLongClick)
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = item.onClick,
+                ),
         ) {
-            Box(Modifier.fillMaxSize()) {
-                if (item.image != null) {
-                    AsyncImage(
-                        model = item.image,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
+            if (item.image != null) {
+                AsyncImage(
+                    model = item.image,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Text(
+                    text = item.title,
+                    style = TvType.CardTitle,
+                    color = TvPalette.TextPrimary,
+                    modifier = Modifier.align(Alignment.Center).padding(12.dp),
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (wide && (item.meta != null || (item.progress ?: 0f) > 0f)) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                1f to TvPalette.Ground.copy(alpha = 0.88f),
+                            ),
+                        ),
+                )
+                item.meta?.let { caption ->
                     Text(
-                        text = item.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.align(Alignment.Center).padding(12.dp),
-                        maxLines = 4,
+                        text = caption,
+                        style = TvType.Caption,
+                        color = TvPalette.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
                     )
                 }
-                item.progress?.takeIf { it > 0f }?.let { TvProgressBar(it, accent) }
+            }
+            item.progress?.takeIf { it > 0f }?.let { TvProgressBar(it, accent) }
+            val unread = item.unreadCount?.takeIf { it > 0 }
+            if (unread != null) {
+                TvUnreadBadge(unread, Modifier.align(Alignment.TopStart), accent = accent)
+            } else {
                 item.badge?.let { TvBadge(it, item.badgePlaying, accent, Modifier.align(Alignment.TopStart)) }
             }
         }
         Text(
             text = item.title,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (focused) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            style = TvType.CardTitle,
+            color = if (focused) TvPalette.FocusWhite else TvPalette.TextSecondary,
             maxLines = 1,
             overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis,
             modifier = Modifier
-                .padding(top = 18.dp)
+                .padding(top = 12.dp)
                 .clearAndSetSemantics {}
                 .then(if (focused) Modifier.basicMarquee(initialDelayMillis = 800) else Modifier),
         )
-        if (wide && item.meta != null) {
-            Text(
-                text = item.meta,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clearAndSetSemantics {},
-            )
-        }
     }
 }
 
-/** The card's pill: translucent black with white text and, while something plays, a pulsing dot. */
+/** The card's pill: translucent dark surface with crisp white text and, while playing, a pulsing dot. */
 @Composable
 private fun TvBadge(text: String, playing: Boolean, accent: Color, modifier: Modifier = Modifier) {
     Row(
         modifier
-            .padding(start = 12.dp, top = 10.dp)
-            .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
-            .padding(horizontal = 12.dp, vertical = 5.dp),
+            .padding(start = 8.dp, top = 8.dp)
+            .background(TvPalette.Ground.copy(alpha = 0.78f), RoundedCornerShape(999.dp))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (playing) PulsingDot(accent, size = 9.dp)
-        Text(text, style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 1)
+        if (playing) PulsingDot(accent, size = 8.dp)
+        Text(text, style = TvType.Caption, color = TvPalette.FocusWhite, maxLines = 1)
     }
 }
 
 @Composable
 fun tvFocusBorder() = CardDefaults.border(
     focusedBorder = Border(
-        border = BorderStroke(3.dp, MaterialTheme.colorScheme.onSurface),
-        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(2.5.dp, TvPalette.FocusWhite),
+        shape = RoundedCornerShape(12.dp),
     ),
 )
 
-/** The focused card's soft glow in [accent]. */
+/** Soft minimal elevation replacement for legacy Card call sites; primary cards use [tvFocusGapRing]. */
 @Composable
-fun tvFocusGlow(accent: Color) = CardDefaults.glow(focusedGlow = Glow(accent.copy(alpha = 0.50f), 18.dp))
+fun tvFocusGlow(accent: Color) = CardDefaults.glow(focusedGlow = Glow(Color.Transparent, 0.dp))
 
 @Composable
-fun BoxScope.TvProgressBar(progress: Float, accent: Color = MaterialTheme.colorScheme.primary) {
+fun BoxScope.TvProgressBar(progress: Float, accent: Color = LocalTvAccent.current) {
     Box(
         Modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
-            .height(5.dp)
-            .background(Color.Black.copy(alpha = 0.55f)),
+            .height(4.dp)
+            .background(TvPalette.FocusWhite.copy(alpha = 0.20f)),
     ) {
         Box(
             Modifier
@@ -587,48 +625,56 @@ private fun TvSeeAllTile(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    val reduceMotion = LocalTvReduceMotion.current
+    val scale by animateFloatAsState(
+        targetValue = if (focused && !reduceMotion) 1.04f else 1f,
+        animationSpec = tween(140),
+        label = "tvSeeAllScale",
+    )
+    val shape = RoundedCornerShape(12.dp)
     Column(Modifier.width(width)) {
-        Card(
-            onClick = onClick,
-            interactionSource = interaction,
+        Box(
             modifier = modifier
                 .fillMaxWidth()
                 .aspectRatio(if (wide) 16f / 9f else 2f / 3f)
-                .onFocusChanged { if (it.isFocused) onFocus() },
-            shape = CardDefaults.shape(RoundedCornerShape(10.dp)),
-            colors = CardDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                focusedContentColor = MaterialTheme.colorScheme.onSurface,
-            ),
-            scale = CardDefaults.scale(focusedScale = 1.1f),
-            border = tvFocusBorder(),
-            glow = tvFocusGlow(MaterialTheme.colorScheme.primary),
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .tvFocusGapRing(focused = focused, cornerRadius = 12.dp)
+                .clip(shape)
+                .background(if (focused) TvPalette.FocusWhite else TvPalette.Panel, shape)
+                .onFocusChanged { if (it.isFocused) onFocus() }
+                .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
         ) {
+            val fg = if (focused) TvPalette.FocusDarkText else TvPalette.TextPrimary
             Column(
-                Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
                 Box(
                     Modifier
                         .size(44.dp)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), CircleShape),
+                        .background(
+                            if (focused) TvPalette.FocusDarkText.copy(alpha = 0.10f) else TvPalette.CardSurface,
+                            CircleShape,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(MaterialSymbols.AutoMirroredRounded.ArrowForward, contentDescription = null)
+                    Icon(MaterialSymbols.AutoMirroredRounded.ArrowForward, contentDescription = null, tint = fg)
                 }
-                Spacer(Modifier.height(14.dp))
-                Text(stringResource(MR.strings.media_see_all), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(12.dp))
+                Text(stringResource(MR.strings.media_see_all), style = TvType.Label, color = fg)
             }
         }
         Text(
             text = rowTitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (focused) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            style = TvType.CardTitle,
+            color = if (focused) TvPalette.FocusWhite else TvPalette.TextSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 14.dp),
+            modifier = Modifier.padding(top = 12.dp),
         )
     }
 }
@@ -636,19 +682,17 @@ private fun TvSeeAllTile(
 @Composable
 internal fun TvPlaceholderCard(width: Dp, wide: Boolean) {
     Column(Modifier.width(width)) {
-        Box(
+        TvSkeletonBox(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(if (wide) 16f / 9f else 2f / 3f)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                .aspectRatio(if (wide) 16f / 9f else 2f / 3f),
+            cornerRadius = 12.dp,
         )
-        Box(
+        TvSkeletonBox(
             Modifier
-                .padding(top = 16.dp)
-                .size(width * 0.7f, 12.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                .padding(top = 12.dp)
+                .size(width * 0.7f, 14.dp),
+            cornerRadius = 6.dp,
         )
     }
 }
@@ -738,23 +782,38 @@ fun TvHero(
     val state = rememberCarouselState()
     val start = LocalTvContentStart.current
     val toMenu = LocalTvToMenu.current
+    val reduceMotion = LocalTvReduceMotion.current
     Carousel(
         itemCount = items.size,
         carouselState = state,
-        autoScrollDurationMillis = 9_000,
+        autoScrollDurationMillis = if (reduceMotion) Long.MAX_VALUE else 10_000,
         modifier = modifier.fillMaxWidth().height(TvDimens.HeroHeight),
         carouselIndicator = {
-            CarouselDefaults.IndicatorRow(
-                itemCount = items.size,
-                activeItemIndex = state.activeItemIndex,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = YorinFocusTokens.SafeHorizontal, bottom = 32.dp),
-            )
+            if (items.size > 1) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = YorinFocusTokens.SafeHorizontal, bottom = 30.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    repeat(items.size) { dot ->
+                        val active = dot == state.activeItemIndex
+                        Box(
+                            Modifier
+                                .size(width = if (active) 26.dp else 8.dp, height = 8.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (active) TvPalette.FocusWhite else TvPalette.FocusWhite.copy(alpha = 0.28f),
+                                ),
+                        )
+                    }
+                }
+            }
         },
     ) { index ->
         val item = items[index]
-        val accent = item.accent ?: MaterialTheme.colorScheme.primary
+        val accent = item.accent ?: LocalTvAccent.current
         val leadingAction = if (index == 0 && toMenu != null) {
             Modifier.onPreviewKeyEvent { event ->
                 if (event.key != Key.DirectionLeft || state.activeItemIndex != 0) return@onPreviewKeyEvent false
@@ -769,33 +828,35 @@ fun TvHero(
             Column(
                 Modifier
                     .align(Alignment.BottomStart)
-                    .padding(start = start, bottom = 28.dp),
+                    .padding(start = start, bottom = 26.dp),
             ) {
                 Column(Modifier.widthIn(max = TvDimens.HeroTextWidth)) {
                     item.eyebrow?.let {
-                        Text(it.uppercase(), style = TvEyebrow, color = accent)
+                        Text(it, style = TvEyebrow, color = accent)
                         Spacer(Modifier.height(6.dp))
                     }
                     Text(
                         text = item.title,
-                        style = MaterialTheme.typography.displaySmall,
+                        style = TvType.Display,
+                        color = TvPalette.TextPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     item.meta?.let {
                         Text(
                             text = it,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = TvType.Body,
+                            color = TvPalette.TextSecondary,
                             maxLines = 1,
-                            modifier = Modifier.padding(top = 6.dp),
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 8.dp),
                         )
                     }
                     item.description?.let {
                         Text(
                             text = it,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = TvType.Body,
+                            color = TvPalette.TextSecondary,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 8.dp),
@@ -803,22 +864,24 @@ fun TvHero(
                     }
                 }
                 Row(
-                    Modifier.padding(top = 18.dp).tvRow(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    Modifier.padding(top = 20.dp).tvRow(),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     item.onPlay?.let {
-                        TvButton(
+                        TvPillButton(
                             label = item.playLabel ?: stringResource(MR.strings.media_play),
                             icon = MaterialSymbols.RoundedFilled.PlayArrow,
                             onClick = it,
+                            primary = true,
                             modifier = leadingAction,
-                            accent = accent,
                         )
                     }
-                    TvButton(
-                        stringResource(MR.strings.tvui_details),
-                        MaterialSymbols.Rounded.Info,
-                        item.onClick,
+                    TvPillButton(
+                        label = stringResource(MR.strings.tvui_details),
+                        icon = MaterialSymbols.Rounded.Info,
+                        onClick = item.onClick,
+                        primary = item.onPlay == null,
                         modifier = if (item.onPlay == null) leadingAction else Modifier,
                     )
                     extraActions?.invoke(this)
@@ -828,7 +891,7 @@ fun TvHero(
     }
 }
 
-/** A pill button: translucent at rest, white with dark text while focused. */
+/** A pill button: translucent at rest, solid white with dark text and crisp outer gap-ring on focus. */
 @Composable
 fun TvButton(
     label: String,
@@ -842,39 +905,17 @@ fun TvButton(
     /** After the label: a ▾ for buttons that open a choice. */
     trailingIcon: ImageVector? = null,
 ) {
-    Button(
+    TvPillButton(
+        label = label,
         onClick = onClick,
+        modifier = modifier,
+        icon = icon,
+        trailingIcon = trailingIcon,
         onLongClick = onLongClick,
         enabled = enabled,
-        modifier = modifier,
-        colors = if (accent != null) {
-            ButtonDefaults.colors(
-                containerColor = accent,
-                contentColor = if (accent.luminance() >
-                    0.5f
-                ) {
-                    Color.Black
-                } else {
-                    Color.White
-                },
-            )
-        } else {
-            ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.14f), contentColor = Color.White)
-        },
-        scale = ButtonDefaults.scale(focusedScale = 1.06f),
-        glow = ButtonDefaults.glow(focusedGlow = Glow((accent ?: Color.White).copy(alpha = 0.36f), 16.dp)),
-        contentPadding = PaddingValues(horizontal = 26.dp, vertical = 13.dp),
-    ) {
-        if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.width(8.dp))
-        }
-        Text(label, style = MaterialTheme.typography.labelLarge)
-        if (trailingIcon != null) {
-            Spacer(Modifier.width(4.dp))
-            Icon(trailingIcon, contentDescription = null, modifier = Modifier.size(22.dp))
-        }
-    }
+        primary = accent != null,
+        accent = accent,
+    )
 }
 
 /**
