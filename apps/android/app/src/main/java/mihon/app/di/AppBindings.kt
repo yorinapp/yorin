@@ -146,7 +146,7 @@ object AppBindings {
                         countdown = upNext.countdown ?: 0,
                         episodeTitle = title,
                         metadata = meta,
-                        artwork = next.previewUrl ?: state.artworkUrl,
+                        artwork = next.still ?: state.artworkUrl,
                         onPlayNow = onPlay,
                         onWatchCredits = onCancel,
                         currentTitle = state.title,
