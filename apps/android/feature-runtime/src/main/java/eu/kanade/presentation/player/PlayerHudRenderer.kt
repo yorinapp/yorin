@@ -33,6 +33,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.ui.player.PlayerPosition
 import eu.kanade.tachiyomi.ui.player.PlayerState
+import eu.kanade.tachiyomi.ui.player.UpNext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -69,6 +70,20 @@ data class PlayerHudProps(
 fun interface PlayerHudRenderer {
     @Composable
     fun BoxScope.Render(props: PlayerHudProps)
+}
+
+interface PlayerTvOverlayRenderer {
+    @Composable
+    fun RenderSubtitlesAudio(state: PlayerState, actions: PlayerSheetActions)
+
+    @Composable
+    fun BoxScope.RenderNextEpisode(
+        upNext: UpNext,
+        state: PlayerState,
+        onPlay: () -> Unit,
+        onCancel: () -> Unit,
+        cancelFocus: FocusRequester,
+    )
 }
 
 class DpadVideoInput {

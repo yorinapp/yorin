@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -80,7 +81,10 @@ import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchViewModel
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SearchItemResult
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SearchViewModel
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SourceFilter
+import eu.kanade.tachiyomi.util.system.toast
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
 import mihon.feature.media.discover.Loadable
 import mihon.feature.media.ui.mediaErrorMessage
@@ -91,6 +95,7 @@ import mihon.feature.media.ui.search.SearchScopes
 import mihon.feature.media.ui.search.SearchSection
 import mihon.feature.media.ui.search.label
 import mihon.feature.media.ui.search.popularLabel
+import mihon.feature.novels.ui.NovelDetailScreen
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.Explore
@@ -102,6 +107,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 import tachiyomi.presentation.core.util.rememberTvFocusMemory
 import yorin.designsystem.theme.YorinFocusTokens
+import yorin.shell.tv.TvUtilityHostScreen
 
 @Composable
 fun TvSearchPage(initialScope: SearchScope = SearchScope.ALL, initialQuery: String? = null) {
@@ -114,7 +120,9 @@ fun TvSearchPage(initialScope: SearchScope = SearchScope.ALL, initialQuery: Stri
     val popular by viewModel.popular.collectAsStateWithLifecycle()
     val prefs = context.appGraph.mediaPreferences
     val storedHidden by prefs.hiddenModes.collectAsState()
-    val hidden = SearchScopes.hiddenWith(storedHidden, mediaEnabled = true, novelsEnabled = false)
+    val mediaEnabled by prefs.enabled.collectAsState()
+    val novelsEnabled by prefs.novelsEnabled.collectAsState()
+    val hidden = SearchScopes.hiddenWith(storedHidden, mediaEnabled, novelsEnabled)
     val scopes = SearchScopes.available(hidden)
     var chosen by rememberSaveable(initialScope) {
         val from = SearchScopes.mode(initialScope)
@@ -141,6 +149,8 @@ fun TvSearchPage(initialScope: SearchScope = SearchScope.ALL, initialQuery: Stri
     }
     viewModel.includeMovies = SearchSection.MOVIES in shown
     viewModel.includeAnimeAddons = SearchSection.ANIME in shown
+    viewModel.includeNovels = SearchSection.NOVELS in shown
+    val coroutines = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf(initialQuery ?: state.query) }
     val latestQuery by rememberUpdatedState(state.query.takeIf { state.searched })
     DisposableEffect(viewModel) { onDispose { latestQuery?.let(viewModel::record) } }
@@ -160,9 +170,9 @@ fun TvSearchPage(initialScope: SearchScope = SearchScope.ALL, initialQuery: Stri
     val searching = query.isNotBlank()
     // Back from a title the page is composed again: searching anew would reload the rows under the focused card.
     var searchedScope by rememberSaveable { mutableStateOf<SearchScope?>(null) }
-    LaunchedEffect(scope) {
+    LaunchedEffect(scope, shown) {
+        if (searching) viewModel.search(query)
         if (searching && searchedScope != scope) {
-            viewModel.search(query)
             manga?.updateSearchQuery(query)
             manga?.search()
             mangaSearched = query
@@ -211,6 +221,15 @@ fun TvSearchPage(initialScope: SearchScope = SearchScope.ALL, initialQuery: Stri
             return@buildList
         }
         val library = state.library.filter { it.section in shown }.mapNotNull { hit ->
+            hit.novel?.let { novel ->
+                return@mapNotNull TvItem(
+                    key = hit.key,
+                    title = novel.title,
+                    image = hit.novelCover,
+                    accent = TvAccents.Books,
+                    onClick = { navigator.push(TvUtilityHostScreen(NovelDetailScreen(novel.id))) },
+                )
+            }
             val media = hit.media ?: return@mapNotNull hit.manga?.let(items::manga)
             TvItem(
                 key = "lib:${media.id}",
@@ -256,6 +275,30 @@ fun TvSearchPage(initialScope: SearchScope = SearchScope.ALL, initialQuery: Stri
                     ),
                 )
             }
+        }
+        if (SearchSection.NOVELS in shown && state.novels.isNotEmpty()) {
+            val novels = state.novels.map { result ->
+                TvItem(
+                    key = "novel:${result.sourceId}:${result.item.path}",
+                    title = result.item.name,
+                    image = result.item.cover,
+                    accent = TvAccents.Books,
+                    onClick = {
+                        coroutines.launch {
+                            val id = try {
+                                viewModel.openNovel(result)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                with(context) { toast(e.formattedMessage) }
+                                return@launch
+                            }
+                            navigator.push(TvUtilityHostScreen(NovelDetailScreen(id)))
+                        }
+                    },
+                )
+            }
+            add(TvRowData("novels", SearchSection.NOVELS.label(), novels))
         }
         if (mangaState != null) {
             addAll(
@@ -331,12 +374,13 @@ internal fun TvSearchShowcase(
     val anime = stringResource(MR.strings.media_mode_anime)
     val movies = stringResource(MR.strings.media_mode_movies_tv)
     val manga = stringResource(MR.strings.media_mode_manga)
+    val books = stringResource(MR.strings.media_mode_novels)
     val top = if (searching) {
         (0 until 5).asSequence()
             .flatMap { index -> visible.mapNotNull { it.items.getOrNull(index) } }
             .filterNot { it.key == "more" }
             .distinctBy { it.title.lowercase() }
-            .take(10)
+            .take(5)
             .map { card ->
                 TvItem(
                     key = card.key,
@@ -344,6 +388,7 @@ internal fun TvSearchShowcase(
                     image = card.image,
                     badge = when (card.accent) {
                         TvAccents.Manga -> manga
+                        TvAccents.Books -> books
                         TvAccents.Movies -> movies
                         else -> anime
                     },
@@ -364,16 +409,16 @@ internal fun TvSearchShowcase(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             TvQueryDisplay(query, onQuery)
-            val letters = "abcdefghijklmnopqrstuvwxyz-"
+            val letters = "abcdefghijklmnopqrstuvwxyz-'"
             val symbols = "1234567890-+.,!?:;@#%&()/"
             val keys = if (numeric) symbols else letters
-            keys.chunked(6).forEachIndexed { index, line ->
+            keys.chunked(7).forEachIndexed { index, line ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     line.forEachIndexed { column, key ->
                         val modifier = if (index == 0 && column == 0) Modifier.focusRequester(first) else Modifier
                         TvKeyboardKey(key.toString(), modifier.weight(1f)) { onQuery(query + key) }
                     }
-                    repeat(6 - line.length) { Spacer(Modifier.weight(1f)) }
+                    repeat(7 - line.length) { Spacer(Modifier.weight(1f)) }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -456,6 +501,8 @@ internal fun TvSearchShowcase(
                         TvRow(
                             TvRowData("top", stringResource(MR.strings.tvui_search_top_results), top),
                             onFocus = { memory.last = "top/${it.key}" },
+                            cardWidth = 136.dp,
+                            cardGap = 14.dp,
                             restore = target?.removePrefix("top/"),
                             restoreFocus = memory.requester,
                         )
@@ -493,6 +540,7 @@ private fun TvSearchShelf(row: TvRowData, cardModifier: (TvItem) -> Modifier) {
             Text(row.title, style = TvType.Label, color = TvPalette.TextPrimary, maxLines = 2)
             val mode = when (row.items.first().accent) {
                 TvAccents.Manga -> MR.strings.media_mode_manga
+                TvAccents.Books -> MR.strings.media_mode_novels
                 TvAccents.Movies -> MR.strings.media_mode_movies_tv
                 else -> MR.strings.media_mode_anime
             }
@@ -508,7 +556,14 @@ private fun TvSearchShelf(row: TvRowData, cardModifier: (TvItem) -> Modifier) {
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             items(row.items, key = { it.key }) { card ->
-                TvCard(card, 64.dp, wide = false, onFocus = {}, modifier = cardModifier(card))
+                TvCard(
+                    card,
+                    width = 68.dp,
+                    wide = false,
+                    onFocus = {},
+                    modifier = cardModifier(card).height(100.dp),
+                    showCaption = false,
+                )
             }
         }
     }
@@ -674,7 +729,6 @@ internal fun TvSearchField(
     val shape = RoundedCornerShape(12.dp)
     val context = LocalContext.current
     val canSpeak = voice && remember(context) { speechIntent().resolveActivity(context.packageManager) != null }
-    // The recogniser's text goes straight to the search: no keyboard, and focus moves on to the results.
     val speak = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val spoken = result.data
             ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
@@ -698,12 +752,15 @@ internal fun TvSearchField(
                 .focusRequester(requester)
                 .focusProperties { canFocus = !editing }
                 .onPreviewKeyEvent { event ->
+                    val wasPressed = pressed
+                    if (event.type == KeyEventType.KeyUp) pressed = false
                     if (editing) return@onPreviewKeyEvent false
                     val ok = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter
                     // Only an OK pressed here: the one that picked Search in the menu lands its key-up on the field.
-                    if (ok && event.type == KeyEventType.KeyDown) pressed = true
-                    if (ok && event.type == KeyEventType.KeyUp && pressed) {
-                        pressed = false
+                    if (ok && event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                        pressed = true
+                    }
+                    if (ok && event.type == KeyEventType.KeyUp && wasPressed && !event.nativeKeyEvent.isCanceled) {
                         editing = true
                     }
                     ok
@@ -730,8 +787,6 @@ internal fun TvSearchField(
                     .focusProperties { canFocus = editing }
                     .onFocusChanged { if (!it.isFocused && editing) editing = false }
                     .onPreviewKeyEvent { event ->
-                        // The text field keeps these for its cursor: on the remote Down goes on to the chips and rows,
-                        // Right to the mic (the keyboard has its own cursor keys), Back out of typing.
                         val direction = when (event.key) {
                             Key.DirectionDown -> FocusDirection.Down
                             Key.DirectionRight -> if (canSpeak) FocusDirection.Right else null

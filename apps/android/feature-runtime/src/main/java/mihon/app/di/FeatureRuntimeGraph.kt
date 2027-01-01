@@ -12,6 +12,7 @@ import eu.kanade.domain.track.service.DelayedTrackingUpdateWorker
 import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.player.PlayerHudRenderer
+import eu.kanade.presentation.player.PlayerTvOverlayRenderer
 import eu.kanade.presentation.reader.appbars.ReaderHudRenderer
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateWorker
@@ -102,6 +103,7 @@ import mihon.feature.novels.NovelImporter
 import mihon.feature.novels.NovelPreferences
 import mihon.feature.novels.NovelSync
 import mihon.feature.novels.details.NovelCatalogCovers
+import mihon.feature.novels.reader.BookReaderTvHudRenderer
 import mihon.feature.novels.runtime.NovelSourceManager
 import mihon.feature.novels.tracking.NovelTrackingManager
 import mihon.feature.queue.BingeQueue
@@ -122,6 +124,7 @@ import shiori.domain.novel.repository.NovelAnnotationRepository
 import shiori.domain.novel.repository.NovelCategoryRepository
 import shiori.domain.novel.repository.NovelChapterRepository
 import shiori.domain.novel.repository.NovelRepository
+import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.domain.backup.service.BackupPreferences
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.interactor.ResetCategoryFlags
@@ -154,8 +157,11 @@ interface FeatureRuntimeGraph : ViewModelGraph {
     val routeRegistry: RouteRegistry<Screen>
     val routerIntentFactory: AppRouterIntentFactory
     val playerHudRenderer: PlayerHudRenderer
+    val playerTvOverlayRenderer: PlayerTvOverlayRenderer?
     val readerHudRenderer: ReaderHudRenderer
+    val bookReaderTvHudRenderer: BookReaderTvHudRenderer?
     val seeAllTvRenderer: SeeAllTvRenderer?
+    val preferenceStore: PreferenceStore
 
     val viewModelFactory: MetroViewModelFactory
 

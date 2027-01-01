@@ -36,6 +36,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -69,6 +70,8 @@ object TvPalette {
     val StarGold = Color(0xFFF5C542)
     val TrackOff = Color(0xFF3A3846)
     val Scrim = Color(0xFF0F0E13)
+
+    fun accentText(accent: Color): Color = lerp(accent, FocusWhite, 0.32f)
 }
 
 object TvModeAccents {
@@ -133,6 +136,7 @@ object TvType {
 
 val LocalTvAccent = compositionLocalOf { TvModeAccents.Anime }
 val LocalTvReduceMotion = compositionLocalOf { false }
+val LocalTvHeroAutoRotate = compositionLocalOf { true }
 
 /**
  * Makogai's signature TV focus ring: a dark inset gap around the focused element framed by a crisp white outer ring
@@ -142,7 +146,7 @@ fun Modifier.tvFocusGapRing(
     focused: Boolean,
     cornerRadius: Dp = 12.dp,
     gap: Dp = 3.5.dp,
-    ringWidth: Dp = 2.5.dp,
+    ringWidth: Dp = 3.dp,
     gapColor: Color = TvPalette.Ground,
     ringColor: Color = TvPalette.FocusWhite,
 ): Modifier = drawWithContent {
@@ -434,6 +438,9 @@ fun TvSwitch(
 }
 
 @Composable
+internal fun tvSettingValueColor() = lerp(LocalTvAccent.current, TvPalette.FocusWhite, 0.35f)
+
+@Composable
 fun TvSettingCard(
     title: String,
     onClick: () -> Unit,
@@ -442,7 +449,7 @@ fun TvSettingCard(
     leadingIcon: ImageVector? = null,
     leadingIconContainer: Color? = null,
     trailingText: String? = null,
-    trailingTextColor: Color = LocalTvAccent.current,
+    trailingTextColor: Color = tvSettingValueColor(),
     checked: Boolean? = null,
     enabled: Boolean = true,
     accent: Color = LocalTvAccent.current,

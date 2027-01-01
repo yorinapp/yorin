@@ -9,6 +9,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
 import mihon.feature.tv.TvAccents
@@ -29,14 +30,17 @@ fun rememberTvFriendsRow(): TvRowData {
     val enabled by account.preferences.enabled.collectPreference()
     val state by account.state.collectAsState()
     val inbox by produceState(emptyList<Recommendation>(), enabled, state.userId) {
-        value =
-            if (enabled &&
-                state.userId != null
-            ) {
-                runCatching { account.inbox() }.getOrDefault(emptyList())
-            } else {
+        value = if (enabled && state.userId != null) {
+            try {
+                account.inbox()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
                 emptyList()
             }
+        } else {
+            emptyList()
+        }
     }
     val items = inbox.map { r ->
         TvItem(
@@ -52,7 +56,15 @@ fun rememberTvFriendsRow(): TvRowData {
             },
             onClick = {
                 scope.launch {
-                    if (!r.seen) runCatching { account.markSeen(r.id) }
+                    if (!r.seen) {
+                        try {
+                            account.markSeen(r.id)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            // Best-effort read receipt; navigation still proceeds.
+                        }
+                    }
                     RecommendationOpener.open(context, navigator, r.kind, r.item)
                 }
             },

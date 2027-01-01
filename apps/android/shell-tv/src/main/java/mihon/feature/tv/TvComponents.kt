@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -297,6 +298,8 @@ fun TvBrowse(
 private const val BACKDROP_SETTLE_MILLIS = 250L
 private const val SEE_ALL_KEY = "see-all"
 
+internal val LocalTvSectionHeading = compositionLocalOf<String?> { null }
+
 /** A titled horizontal row; focus comes back to the card it left. */
 @Composable
 fun TvRow(
@@ -306,6 +309,8 @@ fun TvRow(
     /** The key of the card that takes [restoreFocus]. */
     restore: String? = null,
     restoreFocus: FocusRequester? = null,
+    cardWidth: Dp = if (row.wide) TvDimens.StillWidth else TvDimens.PosterWidth,
+    cardGap: Dp = TvDimens.CardGap,
     onSeeAllFocus: () -> Unit = {},
 ) {
     val start = LocalTvContentStart.current
@@ -326,22 +331,23 @@ fun TvRow(
         }
     }
     Column(modifier.padding(top = 2.dp)) {
-        Row(Modifier.padding(start = start), verticalAlignment = Alignment.Bottom) {
-            Text(
-                text = row.title,
-                style = TvType.RowHeader,
-                color = TvPalette.TextPrimary,
-            )
-            if (row.subtitle != null) {
+        if (row.title != LocalTvSectionHeading.current) {
+            Row(Modifier.padding(start = start), verticalAlignment = Alignment.Bottom) {
                 Text(
-                    text = row.subtitle,
-                    style = TvType.Caption,
-                    color = TvPalette.TextSecondary,
-                    modifier = Modifier.padding(start = 14.dp, bottom = 2.dp),
+                    text = row.title,
+                    style = TvType.RowHeader,
+                    color = TvPalette.TextPrimary,
                 )
+                if (row.subtitle != null) {
+                    Text(
+                        text = row.subtitle,
+                        style = TvType.Caption,
+                        color = TvPalette.TextSecondary,
+                        modifier = Modifier.padding(start = 14.dp, bottom = 2.dp),
+                    )
+                }
             }
         }
-        val width = if (row.wide) TvDimens.StillWidth else TvDimens.PosterWidth
         TvFocusPadding(48.dp) {
             LazyRow(
                 modifier = Modifier.tvRow().focusRestorer(),
@@ -352,7 +358,7 @@ fun TvRow(
                     top = 20.dp,
                     bottom = 24.dp,
                 ),
-                horizontalArrangement = Arrangement.spacedBy(TvDimens.CardGap),
+                horizontalArrangement = Arrangement.spacedBy(cardGap),
             ) {
                 if (error != null) {
                     item(key = "error") {
@@ -368,12 +374,12 @@ fun TvRow(
                         )
                     }
                 } else if (row.items.isEmpty()) {
-                    items(6) { TvPlaceholderCard(width, row.wide) }
+                    items(6) { TvPlaceholderCard(cardWidth, row.wide) }
                 } else {
                     items(row.items, key = { it.key }) { item ->
                         TvCard(
                             item,
-                            width = width,
+                            width = cardWidth,
                             wide = row.wide,
                             onFocus = { onFocus(item) },
                             modifier = Modifier
@@ -392,7 +398,7 @@ fun TvRow(
                     item(key = SEE_ALL_KEY) {
                         TvSeeAllTile(
                             rowTitle = row.title,
-                            width = width,
+                            width = cardWidth,
                             wide = row.wide,
                             onClick = onSeeAll,
                             onFocus = onSeeAllFocus,
@@ -466,7 +472,14 @@ private fun TvRowFailed(message: String, onRetry: (() -> Unit)?, modifier: Modif
 
 /** A poster (or a 16:9 still when [wide]) framed by Makogai's white outer gap-ring on focus. */
 @Composable
-fun TvCard(item: TvItem, width: Dp, wide: Boolean, onFocus: () -> Unit, modifier: Modifier = Modifier) {
+fun TvCard(
+    item: TvItem,
+    width: Dp,
+    wide: Boolean,
+    onFocus: () -> Unit,
+    modifier: Modifier = Modifier,
+    showCaption: Boolean = true,
+) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val reduceMotion = LocalTvReduceMotion.current
@@ -553,17 +566,19 @@ fun TvCard(item: TvItem, width: Dp, wide: Boolean, onFocus: () -> Unit, modifier
                 item.badge?.let { TvBadge(it, item.badgePlaying, accent, Modifier.align(Alignment.TopStart)) }
             }
         }
-        Text(
-            text = item.title,
-            style = TvType.CardTitle,
-            color = if (focused) TvPalette.FocusWhite else TvPalette.TextSecondary,
-            maxLines = 1,
-            overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis,
-            modifier = Modifier
-                .padding(top = 12.dp)
-                .clearAndSetSemantics {}
-                .then(if (focused) Modifier.basicMarquee(initialDelayMillis = 800) else Modifier),
-        )
+        if (showCaption) {
+            Text(
+                text = item.title,
+                style = TvType.CardTitle,
+                color = if (focused) TvPalette.FocusWhite else TvPalette.TextPrimary.copy(alpha = 0.85f),
+                maxLines = 1,
+                overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .padding(top = 12.dp)
+                    .clearAndSetSemantics {}
+                    .then(if (focused) Modifier.basicMarquee(initialDelayMillis = 800) else Modifier),
+            )
+        }
     }
 }
 
@@ -783,17 +798,18 @@ fun TvHero(
     val start = LocalTvContentStart.current
     val toMenu = LocalTvToMenu.current
     val reduceMotion = LocalTvReduceMotion.current
+    val autoRotate = LocalTvHeroAutoRotate.current
     Carousel(
         itemCount = items.size,
         carouselState = state,
-        autoScrollDurationMillis = if (reduceMotion) Long.MAX_VALUE else 10_000,
+        autoScrollDurationMillis = if (reduceMotion || !autoRotate) Long.MAX_VALUE else 10_000,
         modifier = modifier.fillMaxWidth().height(TvDimens.HeroHeight),
         carouselIndicator = {
             if (items.size > 1) {
                 Row(
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = YorinFocusTokens.SafeHorizontal, bottom = 30.dp),
+                        .align(Alignment.BottomStart)
+                        .padding(start = start, bottom = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -828,7 +844,7 @@ fun TvHero(
             Column(
                 Modifier
                     .align(Alignment.BottomStart)
-                    .padding(start = start, bottom = 26.dp),
+                    .padding(start = start, bottom = if (items.size > 1) 48.dp else 26.dp),
             ) {
                 Column(Modifier.widthIn(max = TvDimens.HeroTextWidth)) {
                     item.eyebrow?.let {

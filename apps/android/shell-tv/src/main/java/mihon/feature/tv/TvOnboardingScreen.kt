@@ -110,7 +110,6 @@ fun TvOnboardingScreen(onComplete: () -> Unit) {
     }
 
     fun finish(destination: Screen? = null) {
-        shown.set(true)
         onComplete()
         if (destination != null) navigator.push(TvUtilityHostScreen(destination))
     }
@@ -418,7 +417,7 @@ private fun SourceCard(
     onClick: () -> Unit,
     extra: @Composable ColumnScope.() -> Unit = {},
 ) {
-    SetupCard(modifier.height(336.dp), accent, onClick) {
+    SetupCard(modifier.height(352.dp), accent, onClick) {
         SetupIcon(accent, icon)
         Spacer(Modifier.height(12.dp))
         Text(
@@ -487,7 +486,7 @@ private fun SetupCard(
 @Composable
 private fun SetupIcon(accent: Color, icon: ImageVector?) {
     Box(
-        Modifier.size(48.dp).background(accent, RoundedCornerShape(14.dp)),
+        Modifier.size(52.dp).background(accent, RoundedCornerShape(14.dp)),
         contentAlignment = Alignment.Center,
     ) {
         if (icon != null) {

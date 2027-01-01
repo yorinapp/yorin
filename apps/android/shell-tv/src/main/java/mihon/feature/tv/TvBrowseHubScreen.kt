@@ -309,7 +309,7 @@ internal fun TvBrowseHubContent(
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(TvPalette.Ground)) {
         val tileHeight = (maxHeight * 0.15f).coerceIn(72.dp, 108.dp)
-        val posterWidth = (maxWidth - start - end) / 8 - 16.dp
+        val posterWidth = 92.dp
         Column(Modifier.fillMaxSize().padding(top = YorinFocusTokens.SafeVertical)) {
             Row(
                 Modifier.fillMaxWidth().padding(start = start, end = end),
@@ -408,7 +408,13 @@ internal fun TvBrowseHubContent(
                     ) {
                         if (preview is Loadable.Ready) {
                             items(preview.value, key = { it.key }) {
-                                TvCard(item = it, width = posterWidth, wide = false, onFocus = {})
+                                TvCard(
+                                    item = it,
+                                    width = posterWidth,
+                                    wide = false,
+                                    onFocus = {},
+                                    showCaption = false,
+                                )
                             }
                         } else {
                             items(8) { TvPlaceholderCard(posterWidth, wide = false) }
@@ -462,7 +468,7 @@ private fun SourceTile(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TvSourceBadge(entry.name, 44.dp, entry.icon)
+        TvSourceBadge(entry.name, 52.dp, entry.icon)
         Column(Modifier.weight(1f)) {
             Text(
                 entry.name,

@@ -118,7 +118,11 @@ fun IosSearchField(
                                     .onPreviewKeyEvent { event ->
                                         when (event.key) {
                                             Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
-                                                if (event.type == KeyEventType.KeyUp) keyboard?.show()
+                                                if (event.type == KeyEventType.KeyUp &&
+                                                    !event.nativeKeyEvent.isCanceled
+                                                ) {
+                                                    keyboard?.show()
+                                                }
                                                 true
                                             }
                                             else -> false

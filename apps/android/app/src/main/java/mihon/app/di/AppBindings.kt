@@ -9,7 +9,11 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.presentation.player.DpadPlayerControls
 import eu.kanade.presentation.player.PlayerHudRenderer
+import eu.kanade.presentation.player.PlayerSheetActions
+import eu.kanade.presentation.player.PlayerTvOverlayRenderer
 import eu.kanade.presentation.player.TouchPlayerControls
+import eu.kanade.presentation.player.TvNextEpisodeOverlay
+import eu.kanade.presentation.player.TvSubtitlesAudioPanel
 import eu.kanade.presentation.reader.appbars.DpadReaderOverlay
 import eu.kanade.presentation.reader.appbars.ReaderHudRenderer
 import eu.kanade.presentation.reader.appbars.TouchReaderOverlay
@@ -18,6 +22,8 @@ import eu.kanade.tachiyomi.ui.main.AppRouterIntentFactory
 import eu.kanade.tachiyomi.ui.main.DeepLinkRouterActivity
 import eu.kanade.tachiyomi.ui.main.mobileRouteRegistry
 import eu.kanade.tachiyomi.ui.main.tvRouteRegistry
+import eu.kanade.tachiyomi.ui.player.PlayerState
+import eu.kanade.tachiyomi.ui.player.UpNext
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +39,8 @@ import mihon.feature.discord.DiscordPreferences
 import mihon.feature.discord.DiscordPresence
 import mihon.feature.media.discover.seeall.SeeAllTvRenderer
 import mihon.feature.media.discover.seeall.TvSeeAll
+import mihon.feature.novels.reader.BookReaderTvHudRenderer
+import mihon.feature.tv.TvBookReaderChrome
 import nl.adaptivity.xmlutil.XmlDeclMode
 import nl.adaptivity.xmlutil.core.XmlVersion
 import nl.adaptivity.xmlutil.serialization.XML
@@ -106,6 +114,68 @@ object AppBindings {
             ReaderHudRenderer { state, onAction -> TouchReaderOverlay(state, onAction) }
         } else {
             DpadReaderOverlay
+        }
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun providesPlayerTvOverlayRenderer(capabilities: DeviceCapabilities): PlayerTvOverlayRenderer? =
+        if (capabilities.supportsTouchGestures) {
+            null
+        } else {
+            object : PlayerTvOverlayRenderer {
+                @androidx.compose.runtime.Composable
+                override fun RenderSubtitlesAudio(state: PlayerState, actions: PlayerSheetActions) {
+                    TvSubtitlesAudioPanel(state = state, actions = actions)
+                }
+
+                @androidx.compose.runtime.Composable
+                override fun androidx.compose.foundation.layout.BoxScope.RenderNextEpisode(
+                    upNext: UpNext,
+                    state: PlayerState,
+                    onPlay: () -> Unit,
+                    onCancel: () -> Unit,
+                    cancelFocus: androidx.compose.ui.focus.FocusRequester,
+                ) {
+                    val next = upNext.episode
+                    val title = next.title?.takeIf { it.isNotBlank() } ?: "E${next.number}"
+                    val meta = listOfNotNull(
+                        next.season?.let { "S$it" },
+                        state.currentSource,
+                    ).joinToString(" · ")
+                    TvNextEpisodeOverlay(
+                        countdown = upNext.countdown ?: 0,
+                        episodeTitle = title,
+                        metadata = meta,
+                        artwork = next.previewUrl ?: state.artworkUrl,
+                        onPlayNow = onPlay,
+                        onWatchCredits = onCancel,
+                        currentTitle = state.title,
+                        currentEpisode = state.episode?.title,
+                    )
+                }
+            }
+        }
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun providesBookReaderTvHudRenderer(capabilities: DeviceCapabilities): BookReaderTvHudRenderer? =
+        if (capabilities.supportsTouchGestures) {
+            null
+        } else {
+            BookReaderTvHudRenderer { visible, model, onContents, onTextSize, onTheme, onReadAloud ->
+                if (visible) {
+                    TvBookReaderChrome(
+                        bookAndVolume = model.novel?.title.orEmpty(),
+                        chapterTitle = model.chapter?.name.orEmpty(),
+                        progress = model.progression.toFloat(),
+                        minutesLeft = model.minutesLeft?.toInt() ?: 0,
+                        onContents = onContents,
+                        onTextSize = onTextSize,
+                        onTheme = onTheme,
+                        onReadAloud = onReadAloud,
+                    )
+                }
+            }
         }
 
     @Provides

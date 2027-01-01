@@ -23,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import eu.kanade.tachiyomi.data.track.anime.AnimeStatus
@@ -233,6 +232,7 @@ private fun TvTrackingPanel(
         eyebrow = title,
         title = stringResource(MR.strings.tvui_tracking_panel_title),
         footerHint = stringResource(MR.strings.tvui_tracking_hint),
+        initialFocusKey = tracks.isEmpty(),
         onDismissRequest = onDismissRequest,
     ) { first ->
         itemsIndexed(tracks, key = { _, it -> it.track.trackerId }) { index, row ->
@@ -274,34 +274,14 @@ private fun TvTrackingPanel(
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val initial = if (index == 0) Modifier.focusRequester(first) else Modifier
-                    val statusInteraction = remember { MutableInteractionSource() }
-                    val statusFocused by statusInteraction.collectIsFocusedAsState()
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .then(initial)
-                            .tvFocusGapRing(statusFocused, 10.dp, gap = 2.dp, gapColor = TvPalette.Panel)
-                            .background(
-                                if (statusFocused) TvPalette.FocusWhite else TvPalette.TrackOff,
-                                RoundedCornerShape(10.dp),
-                            )
-                            .clickable(interactionSource = statusInteraction, indication = null) { onStatus(row) }
-                            .padding(8.dp),
-                    ) {
-                        Text(
-                            stringResource(MR.strings.tvui_tracking_status),
-                            style = TvType.Caption,
-                            color = if (statusFocused) TvPalette.FocusDarkSecondary else TvPalette.TextSecondary,
-                        )
-                        Text(
-                            stringResource(TrackingTexts.status(row.status)),
-                            style = TvType.Label,
-                            color = if (statusFocused) TvPalette.FocusDarkText else TvPalette.TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    TvPanelRow(
+                        label = stringResource(MR.strings.tvui_tracking_status),
+                        supporting = stringResource(TrackingTexts.status(row.status)),
+                        selected = false,
+                        modifier = Modifier.weight(1f)
+                            .then(if (index == 0) Modifier.focusRequester(first) else Modifier),
+                        onClick = { onStatus(row) },
+                    )
                     ProgressStepper(row, Modifier.weight(1.1f)) { onProgress(row, it) }
                     TrackingStepper(
                         label = stringResource(MR.strings.tvui_tracking_score),

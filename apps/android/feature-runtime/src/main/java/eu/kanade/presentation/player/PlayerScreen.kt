@@ -268,8 +268,14 @@ fun PlayerScreen(
                             }
                         }
                     }
-                    PlayerSidePanel(sheet = sheet, onDismiss = actions.close) {
-                        sheet?.let { PlayerSheetContent(it, state, preferences, actions) }
+                    val ctx = LocalContext.current
+                    val tvOverlays = remember(ctx) { ctx.appGraph.playerTvOverlayRenderer }
+                    if (sheet == PlayerSheet.AUDIO_SUBS && tvOverlays != null) {
+                        tvOverlays.RenderSubtitlesAudio(state, actions)
+                    } else {
+                        PlayerSidePanel(sheet = sheet, onDismiss = actions.close) {
+                            sheet?.let { PlayerSheetContent(it, state, preferences, actions) }
+                        }
                     }
                 }
                 landscape -> {
@@ -284,8 +290,14 @@ fun PlayerScreen(
                         canOpenTitle = onOpenTitle != null,
                         sheet = sheet,
                     )
-                    PlayerSidePanel(sheet = sheet, onDismiss = actions.close) {
-                        sheet?.let { PlayerSheetContent(it, state, preferences, actions) }
+                    val ctx = LocalContext.current
+                    val tvOverlays = remember(ctx) { ctx.appGraph.playerTvOverlayRenderer }
+                    if (sheet == PlayerSheet.AUDIO_SUBS && tvOverlays != null) {
+                        tvOverlays.RenderSubtitlesAudio(state, actions)
+                    } else {
+                        PlayerSidePanel(sheet = sheet, onDismiss = actions.close) {
+                            sheet?.let { PlayerSheetContent(it, state, preferences, actions) }
+                        }
                     }
                 }
                 else -> {
@@ -589,20 +601,34 @@ private fun VideoArea(
                 }
             }
             val upNext = state.upNext
-            AnimatedVisibility(
-                visible = upNext?.countdown != null,
-                enter = scaleIn(initialScale = 0.92f) + fadeIn(),
-                exit = scaleOut(targetScale = 0.92f) + fadeOut(),
-                modifier = Modifier.align(Alignment.Center).padding(16.dp),
-            ) {
-                if (upNext != null) {
-                    UpNextCard(
-                        upNext,
-                        fallbackStill = state.artworkUrl,
+            val ctx = LocalContext.current
+            val tvOverlays = remember(ctx) { ctx.appGraph.playerTvOverlayRenderer }
+            if (tvOverlays != null && upNext?.countdown != null) {
+                with(tvOverlays) {
+                    RenderNextEpisode(
+                        upNext = upNext,
+                        state = state,
                         onPlay = { onAction(PlayerHudAction.PlayUpNext) },
                         onCancel = { onAction(PlayerHudAction.CancelUpNext) },
                         cancelFocus = upNextFocus,
                     )
+                }
+            } else {
+                AnimatedVisibility(
+                    visible = upNext?.countdown != null,
+                    enter = scaleIn(initialScale = 0.92f) + fadeIn(),
+                    exit = scaleOut(targetScale = 0.92f) + fadeOut(),
+                    modifier = Modifier.align(Alignment.Center).padding(16.dp),
+                ) {
+                    if (upNext != null) {
+                        UpNextCard(
+                            upNext,
+                            fallbackStill = state.artworkUrl,
+                            onPlay = { onAction(PlayerHudAction.PlayUpNext) },
+                            onCancel = { onAction(PlayerHudAction.CancelUpNext) },
+                            cancelFocus = upNextFocus,
+                        )
+                    }
                 }
             }
         }

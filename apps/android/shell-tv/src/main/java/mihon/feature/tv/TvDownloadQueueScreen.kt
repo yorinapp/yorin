@@ -1,5 +1,7 @@
 package mihon.feature.tv
 
+import android.app.usage.StorageStatsManager
+import android.os.storage.StorageManager
 import android.text.format.Formatter
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -51,6 +53,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import logcat.LogPriority
 import mihon.app.di.appGraph
 import mihon.feature.media.download.DownloadAction
 import mihon.feature.media.download.DownloadPhase
@@ -62,11 +65,13 @@ import mihon.feature.media.ui.library.episodeLabel
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Download
 import shiori.domain.media.model.MediaKind
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.tvMenuKey
 import yorin.designsystem.theme.YorinFocusTokens
+import java.io.IOException
 import kotlin.math.roundToInt
 
 class TvDownloadQueueScreen : Screen() {
@@ -312,14 +317,16 @@ internal fun TvDownloadQueueContent(
         sections.forEach { section ->
             items(section.downloads, key = { "chapter:${it.id}" }) { card ->
                 val data = liveCard(card)
+                val status = stringResource(
+                    if (data.isError) MR.strings.chapter_error else MR.strings.media_download_queued,
+                )
                 DownloadCard(
                     title = data.mangaTitle,
-                    subtitle = listOfNotNull(data.chapterName, section.name, data.detail).joinToString(" · "),
+                    subtitle = listOfNotNull(data.chapterName, section.name, data.detail?.takeUnless { it == status })
+                        .joinToString(" · "),
                     cover = data.cover,
-                    progress = data.progress?.takeUnless { data.isError },
-                    status = stringResource(
-                        if (data.isError) MR.strings.chapter_error else MR.strings.media_download_queued,
-                    ),
+                    progress = data.progress?.takeIf { !data.isError && it > 0f },
+                    status = status,
                     accent = if (data.isError) TvPalette.Danger else TvAccents.Manga,
                     onClick = { onActions(data.id) },
                 )
@@ -338,24 +345,47 @@ internal fun TvDownloadQueueContent(
 @Composable
 private fun DownloadStorage(videoBytes: Long) {
     val context = LocalContext.current
-    var storage by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+    var storage by remember { mutableStateOf<Triple<Long, Long, Long>?>(null) }
     LaunchedEffect(videoBytes / (16 * 1024 * 1024)) {
         storage = withContext(Dispatchers.IO) {
             val volume = context.getExternalFilesDir(null) ?: context.filesDir
             val total = volume.totalSpace
-            total to (total - volume.usableSpace)
+            val appBytes = try {
+                val uuid = context.getSystemService(StorageManager::class.java)?.getUuidForPath(volume)
+                val stats = context.getSystemService(StorageStatsManager::class.java)
+                if (uuid != null && stats != null) {
+                    val usage = stats.queryStatsForUid(uuid, context.applicationInfo.uid)
+                    usage.appBytes + usage.dataBytes
+                } else {
+                    videoBytes
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e)
+                videoBytes
+            }
+            Triple(total, total - volume.usableSpace, appBytes)
         }
     }
-    val (total, used) = storage ?: return
+    val (total, used, appBytes) = storage ?: return
     if (total <= 0) return
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.weight(1f).height(9.dp).clip(RoundedCornerShape(50)).background(TvPalette.Divider)) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(used.toFloat() / total).background(TvPalette.TextMuted))
-            Box(Modifier.fillMaxHeight().fillMaxWidth(videoBytes.toFloat() / total).background(LocalTvAccent.current))
+        val app = appBytes.coerceIn(0L, used)
+        val other = used - app
+        val free = total - used
+        Row(Modifier.weight(1f).height(9.dp).clip(RoundedCornerShape(50)).background(TvPalette.TrackOff)) {
+            if (app > 0) {
+                Box(Modifier.fillMaxHeight().weight(app.toFloat()).background(LocalTvAccent.current))
+            }
+            if (other > 0) {
+                Box(Modifier.fillMaxHeight().weight(other.toFloat()).background(TvPalette.TextMuted))
+            }
+            if (free > 0) Box(Modifier.fillMaxHeight().weight(free.toFloat()))
         }
         Text(
             stringResource(MR.strings.tvui_downloads_storage_used, Formatter.formatShortFileSize(context, used)),
@@ -380,8 +410,12 @@ private fun VideoDownloadCard(video: MediaDownloadItem, onClick: () -> Unit, mod
             size.takeIf { video.bytes > 0 && video.phase != DownloadPhase.DONE },
         ).joinToString(" · "),
         cover = info.still ?: info.cover,
-        progress = video.progress.takeIf { active },
-        status = if (video.phase == DownloadPhase.DONE) size else stringResource(phaseLabel(video.phase)),
+        progress = video.progress?.takeIf { active && it > 0f },
+        status = when {
+            video.phase == DownloadPhase.DONE -> size
+            active && (video.progress ?: 0f) <= 0f -> stringResource(MR.strings.media_download_queued)
+            else -> stringResource(phaseLabel(video.phase))
+        },
         accent = when {
             video.phase == DownloadPhase.FAILED -> TvPalette.Danger
             kind == MediaKind.ANIME -> TvAccents.Anime

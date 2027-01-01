@@ -13,6 +13,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -66,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
@@ -94,7 +96,6 @@ import mihon.icons.materialsymbols.rounded.Person
 import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.rounded.SmartDisplay
-import tachiyomi.core.common.preference.AndroidPreferenceStore
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -102,17 +103,14 @@ import yorin.designsystem.theme.YorinFocusTokens
 import yorin.shell.tv.TvRailContentStart
 import yorin.shell.tv.TvUtilityHostScreen
 
-/** The app on a TV: a slim floating icon rail that expands on Left beside full-bleed 10-foot screens. */
 object TvRootScreen : Screen() {
 
     private val linkEvent = Channel<TvLink>()
 
-    /** Shows [section], for a link into the app (a notification, a shortcut). */
     suspend fun open(section: TvSection) {
         linkEvent.send(TvLink(section))
     }
 
-    /** Opens Search on [query] in [scope], or in the app's mode's scope when it is null. */
     suspend fun search(query: String, scope: SearchScope?) {
         linkEvent.send(TvLink(TvSection.SEARCH, query, scope))
     }
@@ -130,16 +128,25 @@ object TvRootScreen : Screen() {
         val storedMode by mediaPrefs.mode.collectAsState()
         val activeMode = MediaModes.effective(mediaEnabled, storedMode, hidden, novelsEnabled)
 
-        val prefStore = remember(context) { AndroidPreferenceStore(context) }
-        val followMode by remember(prefStore) {
-            prefStore.getBoolean("tv_accent_follows_mode", true)
+        val store = graph.preferenceStore
+        val followMode by remember(store) {
+            store.getBoolean("tv_accent_follows_mode", true)
         }.collectAsState()
-        val reduceMotion by remember(prefStore) {
-            prefStore.getBoolean("tv_reduce_motion", false)
+        val reduceMotion by remember(store) {
+            store.getBoolean("tv_reduce_motion", false)
         }.collectAsState()
-        val accent = if (followMode) TvModeAccents.forMode(activeMode) else TvModeAccents.Anime
+        val heroAutoRotate by remember(store) {
+            store.getBoolean("tv_hero_auto_rotate", true)
+        }.collectAsState()
+        val accent = if (followMode) {
+            TvModeAccents.forMode(activeMode)
+        } else {
+            val theme by graph.uiPreferences.appTheme.collectAsState()
+            val oled by graph.uiPreferences.themeDarkAmoled.collectAsState()
+            tvSwatch(theme, oled)?.accent ?: TvModeAccents.Anime
+        }
 
-        TvTheme(accent = accent, reduceMotion = reduceMotion) {
+        TvTheme(accent = accent, reduceMotion = reduceMotion, heroAutoRotate = heroAutoRotate) {
             if (!onboarded) {
                 TvOnboardingScreen(
                     onComplete = { basePrefs.shownOnboardingFlow.set(true) },
@@ -162,8 +169,6 @@ private class TvLink(val section: TvSection, val query: String? = null, val scop
 enum class TvSection(
     val label: StringResource,
     val icon: ImageVector,
-    val mode: MediaMode? = null,
-    val accent: Color? = null,
     val inRail: Boolean = true,
 ) {
     SEARCH(MR.strings.action_search, MaterialSymbols.Rounded.Search),
@@ -174,14 +179,16 @@ enum class TvSection(
     DOWNLOADS(MR.strings.tvui_rail_downloads, MaterialSymbols.Rounded.Download),
     SETTINGS(MR.strings.label_settings, MaterialSymbols.Rounded.Settings),
 
-    // Deep-link aliases kept for launcher/shortcut compatibility; route into active mode + Home/Browse.
-    ANIME(MR.strings.media_mode_anime, MaterialSymbols.Rounded.SmartDisplay, MediaMode.ANIME, TvAccents.Anime, false),
-    MOVIES(MR.strings.media_mode_movies_tv, MaterialSymbols.Rounded.Movie, MediaMode.MOVIES_TV, TvAccents.Shows, false),
-    MANGA(MR.strings.media_mode_manga, MaterialSymbols.Rounded.Book, MediaMode.MANGA, TvAccents.Manga, false),
+    ANIME(MR.strings.media_mode_anime, MaterialSymbols.Rounded.SmartDisplay, inRail = false),
+    MOVIES(MR.strings.media_mode_movies_tv, MaterialSymbols.Rounded.Movie, inRail = false),
+    MANGA(MR.strings.media_mode_manga, MaterialSymbols.Rounded.Book, inRail = false),
     SOURCES(MR.strings.pref_media_sources, MaterialSymbols.Rounded.Hub, inRail = false),
 }
 
 internal val TvRailSections = TvSection.entries.filter { it.inRail }
+
+private val TvSection.contentStart
+    get() = if (this == TvSection.SETTINGS) YorinFocusTokens.SafeHorizontal else TvRailContentStart
 
 @Composable
 private fun TvShell(
@@ -207,7 +214,6 @@ private fun TvShell(
     val focusManager = LocalFocusManager.current
     var menuFocused by remember { mutableStateOf(false) }
 
-    // A held Left stops at the page's edge; a fresh Left press expands the rail, matching Apple TV / Google TV.
     var held by remember { mutableStateOf(false) }
     val toMenu: () -> Unit = {
         if (!held) {
@@ -215,7 +221,6 @@ private fun TvShell(
         }
     }
 
-    // Back walks out cleanly: from content to the rail, from the rail to Home, from Home's rail out of the app.
     BackHandler(enabled = !menuFocused) { toMenu() }
     BackHandler(enabled = menuFocused && section != TvSection.HOME) { section = TvSection.HOME }
 
@@ -271,7 +276,7 @@ private fun TvShell(
                 false
             },
     ) {
-        CompositionLocalProvider(LocalTvContentStart provides TvRailContentStart, LocalTvToMenu provides toMenu) {
+        CompositionLocalProvider(LocalTvContentStart provides section.contentStart, LocalTvToMenu provides toMenu) {
             Box(
                 Modifier
                     .fillMaxSize()
@@ -378,8 +383,15 @@ private fun TvNavigationRail(
         animationSpec = tween(160),
         label = "tvRailWidth",
     )
+    val closeOnRight = Modifier.onPreviewKeyEvent { event ->
+        if (event.key != Key.DirectionRight) return@onPreviewKeyEvent false
+        if (event.type == KeyEventType.KeyDown) onCloseToContent()
+        true
+    }
     Column(
         modifier = Modifier
+            // Keep focus requesters attached so Left can open the rail from Settings.
+            .zIndex(if (selectedSection == TvSection.SETTINGS && !expanded) -1f else 0f)
             .width(railWidth)
             .fillMaxHeight()
             .background(
@@ -404,11 +416,6 @@ private fun TvNavigationRail(
                 bottom = YorinFocusTokens.SafeVertical,
             )
             .onFocusChanged { onFocusChanged(it.hasFocus) }
-            .onPreviewKeyEvent { event ->
-                if (event.key != Key.DirectionRight) return@onPreviewKeyEvent false
-                if (event.type == KeyEventType.KeyDown) onCloseToContent()
-                true
-            }
             .focusProperties {
                 onEnter = { if (held() && requestedFocusDirection != FocusDirection.Enter) cancelFocusChange() }
             }
@@ -439,14 +446,15 @@ private fun TvNavigationRail(
                 color = TvPalette.TextMuted,
                 modifier = Modifier.padding(start = 6.dp, bottom = 4.dp),
             )
-            Row(
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
                     .focusGroup(),
             ) {
-                enabledModes.take(3).forEach { mode ->
+                enabledModes.forEach { mode ->
                     TvRailModeChip(
                         mode = mode,
                         selected = mode == activeMode,
@@ -457,7 +465,7 @@ private fun TvNavigationRail(
         }
 
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = closeOnRight.weight(1f),
             verticalArrangement = Arrangement.spacedBy(if (expanded) 6.dp else 10.dp),
         ) {
             TvRailSections.forEach { item ->
@@ -479,7 +487,7 @@ private fun TvNavigationRail(
         }
 
         if (expanded && showProfile) {
-            TvRailProfileCard(subtitle = profileSubtitle, onClick = onOpenProfile)
+            TvRailProfileCard(subtitle = profileSubtitle, onClick = onOpenProfile, modifier = closeOnRight)
         }
     }
 }
@@ -594,7 +602,7 @@ private fun TvRailItem(
             Text(
                 text = badge,
                 style = TvType.Caption.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                color = if (focused) TvPalette.FocusWhite else accent,
+                color = if (focused) TvPalette.FocusWhite else TvPalette.accentText(accent),
                 maxLines = 1,
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
@@ -609,6 +617,7 @@ private fun TvRailItem(
 private fun TvRailProfileCard(
     subtitle: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -617,7 +626,7 @@ private fun TvRailProfileCard(
     val fg = if (focused) TvPalette.FocusDarkText else TvPalette.TextPrimary
     val sub = if (focused) TvPalette.FocusDarkSecondary else TvPalette.TextSecondary
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(bg, shape)
@@ -698,7 +707,6 @@ private val MediaMode.tvRailLabel: StringResource
         MediaMode.NOVELS -> MR.strings.media_mode_novels
     }
 
-/** Stateless TV shell rail showcase used by Roborazzi goldens for Home, Menu open, Movies & TV, and Manga Home. */
 @Composable
 internal fun TvNavigationRailShowcase(
     expanded: Boolean,
@@ -712,7 +720,7 @@ internal fun TvNavigationRailShowcase(
     val accent = TvModeAccents.forMode(activeMode)
     TvTheme(accent = accent) {
         Box(Modifier.fillMaxSize().background(TvPalette.Ground)) {
-            CompositionLocalProvider(LocalTvContentStart provides TvRailContentStart) {
+            CompositionLocalProvider(LocalTvContentStart provides selectedSection.contentStart) {
                 content()
             }
             if (expanded) {

@@ -66,6 +66,7 @@ import eu.kanade.tachiyomi.ui.webview.WebViewActivity
 import eu.kanade.tachiyomi.util.view.setComposeContent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import mihon.app.di.appGraph
 import mihon.core.metro.metroGraph
 import mihon.feature.habits.ReadingLockGate
 import mihon.feature.novels.runtime.NovelRuntimeException
@@ -89,6 +90,18 @@ import tachiyomi.presentation.core.util.isFromGamepad
 import tachiyomi.presentation.core.util.tvFocusOnEnter
 import yorin.designsystem.theme.LocalDeviceCapabilities
 import mihon.app.di.FeatureRuntimeGraph as AppGraph
+
+fun interface BookReaderTvHudRenderer {
+    @Composable
+    fun Render(
+        visible: Boolean,
+        model: NovelReaderModel,
+        onContents: () -> Unit,
+        onTextSize: () -> Unit,
+        onTheme: () -> Unit,
+        onReadAloud: () -> Unit,
+    )
+}
 
 /** The novel reader: the shared web reader with Compose chrome around it (docs/NOVELS_PLAN.md, "Reader"). */
 class NovelReaderActivity : BaseActivity() {
@@ -458,40 +471,54 @@ private fun NovelReaderScreen(model: NovelReaderModel, webView: WebView, locked:
             }
         }
 
-        NovelReaderBars(
-            visible = model.chromeVisible,
-            model = model,
-            rotationLocked = rotationLocked,
-            actions = NovelBarActions(
-                onBack = onBack,
+        val tvBookHud = remember(context) { context.appGraph.bookReaderTvHudRenderer }
+        if (tvBookHud != null) {
+            tvBookHud.Render(
+                visible = model.chromeVisible,
+                model = model,
                 onContents = { model.contentsTab = 0 },
-                onSearch = model::openSearch,
-                onQuick = { model.quickTab = it },
-                onSettings = { model.settingsOpen = true },
-                onFullScreen = { fullScreen = !fullScreen },
-                onBookDetails = onBack,
-                onOpenInWebView = if (model.canOpenInWebView) {
-                    {
-                        scope.launch {
-                            model.chapterWebUrl()?.let {
-                                context.startActivity(WebViewActivity.newIntent(context, it, null, model.novel?.title))
+                onTextSize = { model.quickTab = 1 },
+                onTheme = { model.quickTab = 0 },
+                onReadAloud = { model.startSpeech() },
+            )
+        } else {
+            NovelReaderBars(
+                visible = model.chromeVisible,
+                model = model,
+                rotationLocked = rotationLocked,
+                actions = NovelBarActions(
+                    onBack = onBack,
+                    onContents = { model.contentsTab = 0 },
+                    onSearch = model::openSearch,
+                    onQuick = { model.quickTab = it },
+                    onSettings = { model.settingsOpen = true },
+                    onFullScreen = { fullScreen = !fullScreen },
+                    onBookDetails = onBack,
+                    onOpenInWebView = if (model.canOpenInWebView) {
+                        {
+                            scope.launch {
+                                model.chapterWebUrl()?.let {
+                                    context.startActivity(
+                                        WebViewActivity.newIntent(context, it, null, model.novel?.title),
+                                    )
+                                }
                             }
                         }
-                    }
-                } else {
-                    null
-                },
-                onTranslate = { translateSheet = true },
-                onToggleRotation = {
-                    rotationLocked = !rotationLocked
-                    activity?.requestedOrientation = if (rotationLocked) {
-                        ActivityInfo.SCREEN_ORIENTATION_LOCKED
                     } else {
-                        ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                    }
-                },
-            ),
-        )
+                        null
+                    },
+                    onTranslate = { translateSheet = true },
+                    onToggleRotation = {
+                        rotationLocked = !rotationLocked
+                        activity?.requestedOrientation = if (rotationLocked) {
+                            ActivityInfo.SCREEN_ORIENTATION_LOCKED
+                        } else {
+                            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                        }
+                    },
+                ),
+            )
+        }
         NovelTranslationBanner(
             model,
             Modifier.align(Alignment.TopCenter).systemBarsPadding().background(background.copy(alpha = 0.92f)),

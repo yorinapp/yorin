@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -277,8 +278,12 @@ internal fun TvTitleShowcase(
             }
         }
 
-        var section by remember(movie) {
-            mutableStateOf(if (movie) TvTitleSection.Similar else TvTitleSection.Episodes)
+        val trailer = state.trailer ?: info?.tmdb?.trailerYoutube
+        var selectedSection by remember(movie) { mutableStateOf<TvTitleSection?>(null) }
+        val section = selectedSection ?: when {
+            !movie -> TvTitleSection.Episodes
+            cast.isNotEmpty() -> TvTitleSection.Cast
+            else -> TvTitleSection.Similar
         }
         var more by remember { mutableStateOf(false) }
         var options by remember { mutableStateOf<EpisodeRow?>(null) }
@@ -300,16 +305,13 @@ internal fun TvTitleShowcase(
             if (state.offersMoveToAnime) {
                 choices += stringResource(MR.strings.media_move_to_anime) to actions.onMoveToAnime
             }
-            (state.trailer ?: info?.tmdb?.trailerYoutube)?.let { id ->
-                choices += stringResource(MR.strings.media_trailer) to { actions.onTrailer(id) }
-            }
             if (state.matchNote != null) {
                 choices += stringResource(MR.strings.media_match_choose_another) to actions.onChooseAnother
             }
             actions.onSuggestions?.let { open ->
                 suggestionsMenuPages().forEach { page -> choices += stringResource(page.title) to { open(page) } }
             }
-            choices += stringResource(MR.strings.tvui_tab_details) to { section = TvTitleSection.Details }
+            choices += stringResource(MR.strings.tvui_tab_details) to { selectedSection = TvTitleSection.Details }
             TvSidePanel(
                 eyebrow = title,
                 title = stringResource(MR.strings.label_more),
@@ -421,6 +423,12 @@ internal fun TvTitleShowcase(
                         onClick = actions.onToggleFavorite,
                         modifier = Modifier.focusRequester(libraryFocus),
                     )
+                    if (trailer != null) {
+                        TvPillButton(
+                            label = stringResource(MR.strings.media_trailer),
+                            onClick = { actions.onTrailer(trailer) },
+                        )
+                    }
                     TvCircleIconButton(
                         MaterialSymbols.Rounded.Sync,
                         stringResource(MR.strings.tvui_tracking_panel_title),
@@ -436,19 +444,23 @@ internal fun TvTitleShowcase(
                 }
                 Spacer(Modifier.height(50.dp))
                 val tabs = mutableListOf<TvTitleTab>()
-                if (!movie) {
+                if (movie) {
+                    tabs += TvTitleTab(stringResource(MR.strings.media_tab_cast), section == TvTitleSection.Cast) {
+                        selectedSection = TvTitleSection.Cast
+                    }
+                } else {
                     val active = section == TvTitleSection.Episodes
                     if (seasonRow != null) {
                         (seasonRow.list.seasons + seasonRow.list.extras).forEach { season ->
                             tabs += TvTitleTab(season.label, active && season.id == seasonRow.current) {
-                                section = TvTitleSection.Episodes
+                                selectedSection = TvTitleSection.Episodes
                                 actions.onAnimeSeason(season)
                             }
                         }
                     } else {
                         state.seasons.ifEmpty { listOf(1.0) }.forEach { season ->
                             tabs += TvTitleTab(seasonLabel(season), active && season == (state.shownSeason ?: 1.0)) {
-                                section = TvTitleSection.Episodes
+                                selectedSection = TvTitleSection.Episodes
                                 actions.onSourceSeason(season)
                             }
                         }
@@ -456,22 +468,19 @@ internal fun TvTitleShowcase(
                 }
                 val similar = stringResource(MR.strings.tvui_tab_more_like_this)
                 tabs += TvTitleTab(similar, section == TvTitleSection.Similar) {
-                    section = TvTitleSection.Similar
-                }
-                if (movie) {
-                    tabs += TvTitleTab(stringResource(MR.strings.media_tab_cast), section == TvTitleSection.Cast) {
-                        section = TvTitleSection.Cast
-                    }
+                    selectedSection = TvTitleSection.Similar
                 }
                 tabs += TvTitleTab(stringResource(MR.strings.tvui_tab_details), section == TvTitleSection.Details) {
-                    section = TvTitleSection.Details
+                    selectedSection = TvTitleSection.Details
                 }
                 TvTitleTabs(tabs, listOfNotNull(watching, length).joinToString(" · "))
                 when (section) {
                     TvTitleSection.Episodes -> {
-                        val list = rememberLazyListState()
-                        LaunchedEffect(state.shownSeason, episodes.isEmpty()) {
-                            list.scrollToItem(episodes.indexOfFirst { it.url == resume?.url }.coerceAtLeast(0))
+                        val resumeIndex = episodes.indexOfFirst { it.url == resume?.url }
+                        val startIndex = (resumeIndex - 1).coerceAtLeast(0)
+                        val list = rememberLazyListState(initialFirstVisibleItemIndex = startIndex)
+                        LaunchedEffect(state.shownSeason, startIndex) {
+                            list.scrollToItem(startIndex)
                         }
                         LazyRow(
                             state = list,
@@ -513,7 +522,9 @@ internal fun TvTitleShowcase(
                         } else if (suggestions == null) {
                             TvTitleEmpty()
                         }
-                        suggestions?.invoke()
+                        CompositionLocalProvider(LocalTvSectionHeading provides similar) {
+                            suggestions?.invoke()
+                        }
                     }
                     TvTitleSection.Cast -> if (cast.isEmpty()) TvTitleEmpty() else TvCastRow(cast)
                     TvTitleSection.Details -> {

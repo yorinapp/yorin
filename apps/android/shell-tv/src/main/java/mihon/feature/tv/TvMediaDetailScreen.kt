@@ -145,10 +145,11 @@ class TvMediaDetailScreen(
                 }
             }
         }
-        // "Track on AniList?" once, before the first play of an entry nothing tracks.
         val playWith: (EpisodeRow?, MediaStream?, String?) -> Unit = { row, stream, onlySource ->
             scope.launch {
-                val trackers = runCatching { viewModel.firstPlayPrompt() }.getOrDefault(emptyList())
+                val trackers = runCatching { viewModel.firstPlayPrompt() }
+                    .onFailure { if (it is CancellationException) throw it }
+                    .getOrDefault(emptyList())
                 if (trackers.isEmpty()) {
                     startPlayback(row, stream, onlySource)
                 } else {
@@ -159,7 +160,6 @@ class TvMediaDetailScreen(
         val play: (EpisodeRow?, MediaStream?) -> Unit = { row, stream -> playWith(row, stream, null) }
         val playButton by remember { context.appGraph.playerPreferences.playButton }.collectAsState()
         val playSource by viewModel.playSource.collectAsStateWithLifecycle()
-        // "When I press Play" (PlayPress): the last source, Where to watch, or the best stream.
         val pressPlay: (EpisodeRow?) -> Unit = { row ->
             val target = row ?: state.resume
             when (val action = PlayPress.decide(playButton, playSource)) {
@@ -254,7 +254,6 @@ class TvMediaDetailScreen(
                 }
             }
         }
-        // "Watching from": moves the entry to another source, or says the title isn't there.
         val switchSource: (WatchChoice) -> Unit = { choice ->
             scope.launch {
                 switchingTo = choice.name
@@ -287,7 +286,9 @@ class TvMediaDetailScreen(
         }
         val openRelation: (ShowRelation) -> Unit = { relation ->
             scope.launch {
-                val match = runCatching { viewModel.findRelation(relation) }.getOrNull()
+                val match = runCatching { viewModel.findRelation(relation) }
+                    .onFailure { if (it is CancellationException) throw it }
+                    .getOrNull()
                 navigator.push(
                     if (match != null) {
                         TvMediaDetailScreen(match.sourceId, match.item.url, match.item.title, match.item.cover)

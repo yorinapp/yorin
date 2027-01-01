@@ -214,11 +214,13 @@ private fun TvReaderHeader(
         }
         Text(
             stringResource(MR.strings.tvui_reader_hint),
-            color = TvPalette.TextSecondary,
+            color = TvPalette.TextPrimary,
             style = TvType.Caption,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 360.dp),
+            modifier = Modifier.widthIn(max = 360.dp)
+                .background(TvPalette.Ground.copy(alpha = 0.65f), CircleShape)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
         )
         Row(Modifier.tvRow(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val headerButton = Modifier.focusProperties { down = downTarget }

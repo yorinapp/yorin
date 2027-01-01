@@ -446,7 +446,7 @@ internal fun TvMangaBrowseBody(
                                         TvPillButton(
                                             label = stringResource(MR.strings.action_filter),
                                             onClick = onFilter,
-                                            primary = filtered,
+                                            accent = if (filtered) TvModeAccents.Manga.copy(alpha = 0.25f) else null,
                                         )
                                     }
                                 }

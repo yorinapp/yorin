@@ -27,9 +27,9 @@ import yorin.designsystem.theme.YorinFocusTokens
 object TvDimens {
     val PosterWidth = 148.dp
     val StillWidth = 236.dp
-    val EpisodeWidth = 236.dp
+    val EpisodeWidth = 244.dp
     val CardGap = 20.dp
-    val HeroHeight = 356.dp
+    val HeroHeight = 408.dp
 
     /** The widest a hero's or title page's text column gets, so it never runs under the artwork's subject. */
     val HeroTextWidth = 560.dp
@@ -65,6 +65,7 @@ private object TvNoOpIndication : IndicationNodeFactory {
 fun TvTheme(
     accent: Color = LocalTvAccent.current,
     reduceMotion: Boolean = LocalTvReduceMotion.current,
+    heroAutoRotate: Boolean = LocalTvHeroAutoRotate.current,
     content: @Composable () -> Unit,
 ) {
     val base = MaterialTheme.colorScheme
@@ -100,6 +101,7 @@ fun TvTheme(
             LocalIndication provides TvNoOpIndication,
             LocalTvAccent provides accent,
             LocalTvReduceMotion provides reduceMotion,
+            LocalTvHeroAutoRotate provides heroAutoRotate,
             content = content,
         )
     }

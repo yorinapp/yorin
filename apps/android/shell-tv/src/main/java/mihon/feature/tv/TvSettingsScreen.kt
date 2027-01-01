@@ -51,7 +51,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -115,7 +114,6 @@ import mihon.icons.materialsymbols.rounded.Sync
 import mihon.icons.materialsymbols.roundedfilled.Extension
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
-import tachiyomi.core.common.preference.AndroidPreferenceStore
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.i18n.MR
@@ -158,13 +156,16 @@ enum class TvSettingsSection(val title: StringResource, val description: StringR
     ABOUT(MR.strings.tvui_settings_about, MR.strings.tvui_settings_about_desc, MaterialSymbols.Rounded.Info),
 }
 
-private enum class Swatch(val label: StringResource, val theme: AppTheme, val background: Color, val accent: Color) {
+internal enum class Swatch(val label: StringResource, val theme: AppTheme, val background: Color, val accent: Color) {
     NIGHT(MR.strings.tvui_palette_night, AppTheme.DEFAULT, TvPalette.Ground, TvModeAccents.Anime),
     MIDNIGHT(MR.strings.tvui_palette_midnight, AppTheme.TOKYONIGHT, Color(0xFF0D152F), Color(0xFF5C79D8)),
     OLED(MR.strings.tvui_palette_oled, AppTheme.MONOCHROME, Color.Black, Color.White),
     FOREST(MR.strings.tvui_palette_forest, AppTheme.GREEN_APPLE, Color(0xFF101A14), Color(0xFF7FC190)),
     EMBER(MR.strings.tvui_palette_ember, AppTheme.YOTSUBA, Color(0xFF1A100C), TvModeAccents.Books),
 }
+
+internal fun tvSwatch(theme: AppTheme, oled: Boolean): Swatch? =
+    if (oled) Swatch.OLED else Swatch.entries.find { it.theme == theme }
 
 private data class ModeOption(
     val mode: MediaMode,
@@ -213,11 +214,13 @@ internal fun TvSettingsPage() {
     val ui = graph.uiPreferences
     val theme by ui.appTheme.collectAsState()
     val oled by ui.themeDarkAmoled.collectAsState()
-    val swatch = if (oled) Swatch.OLED else Swatch.entries.find { it.theme == theme }
-    val store = remember(context) { AndroidPreferenceStore(context) }
+    val swatch = tvSwatch(theme, oled)
+    val store = graph.preferenceStore
     val follow = remember(store) { store.getBoolean("tv_accent_follows_mode", true) }
+    val hero = remember(store) { store.getBoolean("tv_hero_auto_rotate", true) }
     val motion = remember(store) { store.getBoolean("tv_reduce_motion", false) }
     val followsMode by follow.collectAsState()
+    val heroAutoRotate by hero.collectAsState()
     val reduceMotion by motion.collectAsState()
     val accent = if (followsMode) TvModeAccents.forMode(current) else swatch?.accent ?: TvModeAccents.Anime
     val library = graph.libraryPreferences
@@ -276,6 +279,7 @@ internal fun TvSettingsPage() {
                     swatch = swatch,
                     followsMode = followsMode,
                     columns = columns,
+                    heroAutoRotate = heroAutoRotate,
                     reduceMotion = reduceMotion,
                     onSwatch = {
                         ui.appTheme.set(it.theme)
@@ -291,6 +295,7 @@ internal fun TvSettingsPage() {
                             },
                         )
                     },
+                    onHero = { hero.toggle() },
                     onMotion = { motion.toggle() },
                     onFull = { open(SettingsAppearanceScreen) },
                 )
@@ -522,9 +527,6 @@ private fun LazyListScope.fullSettings(back: Modifier, onClick: () -> Unit) {
     }
 }
 
-@Composable
-private fun valueColor() = lerp(LocalTvAccent.current, Color.White, 0.6f)
-
 private fun LazyListScope.modeCards(
     back: Modifier,
     visible: Set<MediaMode>,
@@ -549,7 +551,6 @@ private fun LazyListScope.modeCards(
             title = stringResource(MR.strings.tvui_settings_open_in),
             subtitle = stringResource(MR.strings.tvui_settings_open_in_desc),
             trailingText = current?.label() ?: stringResource(MR.strings.tvui_settings_last_used),
-            trailingTextColor = valueColor(),
             modifier = back.padding(top = 8.dp),
             onClick = onCycle,
         )
@@ -561,10 +562,12 @@ private fun LazyListScope.appearanceCards(
     swatch: Swatch?,
     followsMode: Boolean,
     columns: Int,
+    heroAutoRotate: Boolean,
     reduceMotion: Boolean,
     onSwatch: (Swatch) -> Unit,
     onFollow: () -> Unit,
     onColumns: () -> Unit,
+    onHero: () -> Unit,
     onMotion: () -> Unit,
     onFull: () -> Unit,
     showcase: Boolean = false,
@@ -636,9 +639,19 @@ private fun LazyListScope.appearanceCards(
                 5 -> stringResource(MR.strings.tvui_library_grid_large)
                 else -> columns.toString()
             },
-            trailingTextColor = valueColor(),
             modifier = back,
             onClick = onColumns,
+        )
+    }
+    item {
+        TvSettingCard(
+            title = stringResource(MR.strings.tvui_settings_hero_home),
+            subtitle = stringResource(MR.strings.tvui_settings_hero_home_desc),
+            trailingText = stringResource(
+                if (heroAutoRotate) MR.strings.tvui_settings_hero_rotate else MR.strings.tvui_settings_hero_still,
+            ),
+            modifier = back,
+            onClick = onHero,
         )
     }
     item {
@@ -698,7 +711,6 @@ private fun LazyListScope.sourceCards(
             subtitle = stringResource(MR.strings.tvui_settings_hidden_sources_count, sources.hidden),
             leadingIcon = MaterialSymbols.RoundedFilled.VisibilityOff,
             trailingText = stringResource(MR.strings.media_display_show),
-            trailingTextColor = valueColor(),
             modifier = back,
             onClick = onHidden,
         )
@@ -754,7 +766,7 @@ private fun LazyListScope.backupCards(
             leadingIcon = MaterialSymbols.Rounded.Sync,
             leadingIconContainer = TvModeAccents.Manga,
             trailingText = status(),
-            trailingTextColor = if (showcase) TvPalette.Success else valueColor(),
+            trailingTextColor = if (showcase) TvPalette.Success else tvSettingValueColor(),
             modifier = back,
             onClick = onSync,
         )
@@ -821,10 +833,12 @@ internal fun TvSettingsShowcase(section: TvSettingsSection, modifier: Modifier =
                 swatch = Swatch.NIGHT,
                 followsMode = true,
                 columns = 7,
+                heroAutoRotate = true,
                 reduceMotion = false,
                 onSwatch = {},
                 onFollow = {},
                 onColumns = {},
+                onHero = {},
                 onMotion = {},
                 onFull = {},
                 showcase = true,

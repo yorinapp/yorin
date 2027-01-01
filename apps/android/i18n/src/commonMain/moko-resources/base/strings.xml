@@ -5043,13 +5043,9 @@
     <string name="tvui_rail_hint">Left from any screen opens the menu · Right or Back closes it</string>
     <string name="tvui_rail_new_count">%1$d new</string>
     <string name="tvui_home_continue_mode">Continue · %1$s</string>
-    <string name="tvui_home_more_info">More info</string>
-    <string name="tvui_home_new_in_library">New in your library</string>
-    <string name="tvui_home_read_chapter">Read chapter %1$s</string>
     <string name="tvui_tab_details">Details</string>
     <string name="tvui_tab_more_like_this">More like this</string>
     <string name="tvui_episode_options">Episode options</string>
-    <string name="tvui_chapter_options">Chapter options</string>
     <string name="tvui_panel_back_closes">Back closes</string>
     <string name="tvui_panel_episode_hint">Hold OK on any episode · Back closes</string>
     <string name="tvui_panel_where_to_watch_hint">Remembered per title · Back closes</string>
@@ -5061,7 +5057,6 @@
     <string name="tvui_tracking_progress">Progress</string>
     <string name="tvui_tracking_score">Score</string>
     <string name="tvui_tracking_hint">Changes sync automatically · Back closes</string>
-    <string name="tvui_all_sources">All</string>
     <string name="tvui_library_titles_count">%1$s · %2$d titles</string>
     <string name="tvui_library_filter_display">Filter and display</string>
     <string name="tvui_library_sort_by">Sort by</string>
@@ -5077,9 +5072,6 @@
     <string name="tvui_search_top_results">Top results</string>
     <string name="tvui_search_in_sources">In your sources</string>
     <string name="tvui_search_type_to_search">Type to search across your library and sources</string>
-    <string name="tvui_history_today">Today</string>
-    <string name="tvui_history_yesterday">Yesterday</string>
-    <string name="tvui_history_earlier">Earlier</string>
     <string name="tvui_downloads_storage_used">%1$s used</string>
     <string name="tvui_downloads_empty">No downloads yet</string>
     <string name="tvui_downloads_empty_hint">Hold OK on any episode or chapter to download it for offline viewing.</string>
@@ -5119,8 +5111,6 @@
     <string name="tvui_reader_prev_chapter">Previous chapter</string>
     <string name="tvui_reader_next_chapter">Next chapter</string>
     <string name="tvui_reader_reading">Reading</string>
-    <string name="tvui_reader_fit">Fit</string>
-    <string name="tvui_reader_background">Background</string>
     <string name="tvui_reader_translate">Translate</string>
     <string name="tvui_reader_crop">Crop</string>
     <string name="tvui_book_contents">Contents</string>

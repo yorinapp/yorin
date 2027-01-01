@@ -554,6 +554,7 @@ fun TvSubtitlesAudioPanel(
             TvPanelRow(
                 label = label,
                 selected = checked,
+                compact = true,
                 modifier = if (index == selected) Modifier.focusRequester(first) else Modifier,
                 leadingIcon = if (checked) MaterialSymbols.Rounded.Check else null,
                 supporting = supporting,
@@ -609,6 +610,8 @@ fun TvNextEpisodeOverlay(
     onPlayNow: () -> Unit,
     onWatchCredits: () -> Unit,
     modifier: Modifier = Modifier,
+    currentTitle: String? = null,
+    currentEpisode: String? = null,
 ) {
     val playFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -620,6 +623,28 @@ fun TvNextEpisodeOverlay(
         modifier.fillMaxSize().padding(64.dp),
         contentAlignment = Alignment.BottomEnd,
     ) {
+        if (!currentTitle.isNullOrBlank() || !currentEpisode.isNullOrBlank()) {
+            Column(Modifier.align(Alignment.TopStart), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (!currentTitle.isNullOrBlank()) {
+                    Text(
+                        currentTitle,
+                        color = TvPalette.TextPrimary,
+                        style = TvType.Title,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (!currentEpisode.isNullOrBlank()) {
+                    Text(
+                        currentEpisode,
+                        color = TvPalette.TextPrimary,
+                        style = TvType.Label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TvPillButton(

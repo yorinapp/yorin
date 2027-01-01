@@ -45,6 +45,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -536,6 +537,7 @@ fun TvPanelRow(
     badge: String? = null,
     destructive: Boolean = false,
     enabled: Boolean = true,
+    compact: Boolean = false,
     headline: (@Composable () -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -562,7 +564,7 @@ fun TvPanelRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 58.dp)
+            .defaultMinSize(minHeight = if (compact) 50.dp else 58.dp)
             .focusProperties { canFocus = enabled }
             .clip(shape)
             .background(bg, shape)
@@ -573,7 +575,7 @@ fun TvPanelRow(
                 role = Role.Button,
                 onClick = onClick,
             )
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = if (compact) 6.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -614,7 +616,7 @@ fun TvPanelRow(
             Text(
                 text = trailingText,
                 style = TvType.Label,
-                color = if (focused) TvPalette.FocusDarkText else accent,
+                color = if (focused) TvPalette.FocusDarkText else lerp(accent, TvPalette.FocusWhite, 0.32f),
                 maxLines = 1,
             )
         }
@@ -649,17 +651,18 @@ fun TvSidePanel(
     footerContent: (@Composable () -> Unit)? = null,
     footerHint: String? = null,
     initialFirstVisibleItemIndex: Int = 0,
+    initialFocusKey: Any? = null,
     content: LazyListScope.(first: FocusRequester) -> Unit,
 ) {
-    val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        repeat(20) {
-            withFrameNanos {}
-            if (runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
-            delay(50)
-        }
-    }
     TvPickerPanelFrame(onDismissRequest, footerContent = footerContent, footerHint = footerHint) {
+        val first = remember(initialFocusKey) { FocusRequester() }
+        LaunchedEffect(first) {
+            repeat(20) {
+                withFrameNanos {}
+                if (runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+                delay(50)
+            }
+        }
         if (eyebrow != null) {
             Text(
                 eyebrow,
@@ -729,12 +732,12 @@ private fun TvPickerPanelFrame(
                 Modifier
                     .fillMaxSize()
                     .tvFreshPress()
-                    .background(TvPalette.Scrim.copy(alpha = 0.74f)),
+                    .background(TvPalette.Scrim.copy(alpha = 0.56f)),
                 contentAlignment = Alignment.CenterEnd,
             ) {
                 Column(
                     Modifier
-                        .width(500.dp)
+                        .width(520.dp)
                         .fillMaxHeight()
                         .background(TvPalette.SidePanel)
                         .drawBehind {
@@ -751,7 +754,9 @@ private fun TvPickerPanelFrame(
                         Column(Modifier.weight(1f).fillMaxWidth()) { content() }
                     }
                     if (footerContent != null) {
-                        Box(Modifier.padding(top = 10.dp).fillMaxWidth()) { footerContent() }
+                        Box(Modifier.padding(start = 14.dp, end = 14.dp, top = 8.dp).fillMaxWidth()) {
+                            footerContent()
+                        }
                     }
                     if (footerHint != null) {
                         Text(

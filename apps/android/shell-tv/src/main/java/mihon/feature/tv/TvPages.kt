@@ -416,134 +416,6 @@ private class TvSeeAllTiles(private val navigator: Navigator) {
     }
 }
 
-@Composable
-fun TvHomePage() {
-    val context = LocalContext.current
-    val items = rememberTvItems()
-    val library = libraryState()
-    val hidden by context.appGraph.mediaPreferences.hiddenModes.collectAsState()
-    val animeOn = MediaMode.ANIME.name !in hidden
-    val moviesOn = MediaMode.MOVIES_TV.name !in hidden
-    val reading = if (MediaMode.MANGA.name !in hidden) rememberTvContinueReading() else emptyList()
-    val moviesModel = if (moviesOn) metroViewModel<TvDiscoverViewModel>() else null
-    val movies = moviesModel?.state?.collectAsStateWithLifecycle()?.value
-    val animeModel = if (animeOn) metroViewModel<DiscoverViewModel>() else null
-    val anime = animeModel?.state?.collectAsStateWithLifecycle()?.value
-    val seeAll = rememberTvSeeAll()
-    val recommendedLabel = stringResource(MR.strings.tv_recommended_for_you)
-    val popularMoviesLabel = stringResource(MR.strings.tv_row_popular_movies)
-    val popularSeriesLabel = stringResource(MR.strings.tv_row_popular_series)
-    val topMoviesLabel = stringResource(MR.strings.tv_row_top_movies)
-    val recs = if (moviesOn) recommendations() else emptyList()
-    val anilist = anilistTitles()
-    val fromFriends = rememberTvFriendsRow()
-    var missingSource by remember { mutableStateOf<MissingSource?>(null) }
-    val continueOn = rememberTvContinueOnRow { missingSource = it }
-    val continueLabel = stringResource(MR.strings.media_continue_watching)
-    val featuredLabel = stringResource(MR.strings.discover_row_featured)
-    val trendingLabel = stringResource(MR.strings.discover_row_trending)
-    val continuing = library.continuing(null, rememberContinueHidden()).filter {
-        (animeOn || it.media.kind !in MediaMode.ANIME.kinds) &&
-            (moviesOn || it.media.kind !in MediaMode.MOVIES_TV.kinds)
-    }
-
-    val hero = continuing.filter { it.media.backgroundUrl != null }.take(2).map { items.library(it, continueLabel) } +
-        interleave(
-            movies?.featured?.readyOrEmpty().orEmpty().take(3).map { items.stremio(it, featuredLabel) },
-            anime?.featured?.readyOrEmpty().orEmpty().take(3).map { items.catalog(it, trendingLabel) },
-        )
-    val rows = listOfNotNull(
-        continueOn,
-        TvRowData("continue", continueLabel, continuing.map(items::continuing), wide = true),
-        TvRowData("reading", stringResource(MR.strings.library_section_continue), reading),
-        fromFriends,
-        if (animeOn) {
-            TvRowData(
-                "anime",
-                stringResource(MR.strings.tvui_your_anime),
-                recent(library.ofMode(MediaMode.ANIME)).map {
-                    items.library(it)
-                },
-            )
-        } else {
-            null
-        },
-        if (moviesOn) {
-            TvRowData(
-                "shows",
-                stringResource(MR.strings.tvui_your_shows),
-                recent(library.ofMode(MediaMode.MOVIES_TV)).map {
-                    items.library(it)
-                },
-            )
-        } else {
-            null
-        },
-        animeModel?.let { model ->
-            val title = anilist.getValue(DiscoverRow.TRENDING)
-            anime?.rows?.get(DiscoverRow.TRENDING)?.row(
-                "trending",
-                title,
-                retry = { model.loadRow(DiscoverRow.TRENDING) },
-                onSeeAll = seeAll.anime(model, DiscoverRow.TRENDING, title),
-            ) { items.catalog(it) }
-        },
-        movies?.let { state ->
-            val id = TvRow.POPULAR_MOVIES.id
-            state.items[id]?.row(
-                id,
-                popularMoviesLabel,
-                retry = { moviesModel.retry(id) },
-                onSeeAll = seeAll.catalog(state, id, popularMoviesLabel),
-            ) { items.stremio(it) }
-        },
-        movies?.let { state ->
-            val id = TvRow.POPULAR_SERIES.id
-            state.items[id]?.row(
-                id,
-                popularSeriesLabel,
-                retry = { moviesModel.retry(id) },
-                onSeeAll = seeAll.catalog(state, id, popularSeriesLabel),
-            ) { items.stremio(it) }
-        },
-        TvRowData(
-            "recommended",
-            recommendedLabel,
-            recs.map(items::recommendation),
-            onSeeAll = seeAll.recommended(recommendedLabel),
-        ),
-        animeModel?.let { model ->
-            val title = anilist.getValue(DiscoverRow.SEASON)
-            anime?.rows?.get(DiscoverRow.SEASON)?.row(
-                "season",
-                title,
-                retry = { model.loadRow(DiscoverRow.SEASON) },
-                onSeeAll = seeAll.anime(model, DiscoverRow.SEASON, title),
-            ) { items.catalog(it) }
-        },
-        movies?.let { state ->
-            val id = TvRow.TOP_MOVIES.id
-            state.items[id]?.row(
-                id,
-                topMoviesLabel,
-                retry = { moviesModel.retry(id) },
-                onSeeAll = seeAll.catalog(state, id, topMoviesLabel),
-            ) { items.stremio(it) }
-        },
-    )
-    TvBrowse(
-        hero = hero,
-        rows = rows,
-        // The add-ons' rows are listed once the add-ons are read: until then, an empty page is still loading.
-        empty = if (movies?.loaded == false) {
-            null
-        } else {
-            { TvEmpty(stringResource(MR.strings.tvui_nothing_yet)) }
-        },
-    )
-    missingSource?.let { TvMissingSourcePanel(it) { missingSource = null } }
-}
-
 /** One row per library category (Watching, Plan to watch, …), most recently watched first. */
 @Composable
 private fun libraryRows(library: MediaLibraryViewModel.State, mode: MediaMode, items: TvItems): List<TvRowData> {
@@ -577,18 +449,23 @@ fun TvAnimePage() {
     val titles = anilistTitles()
     val continueMode = stringResource(MR.strings.tvui_home_continue_mode, stringResource(MR.strings.media_mode_anime))
     val trending = stringResource(MR.strings.discover_row_trending)
+    val fromFriends = rememberTvFriendsRow()
+    var missingSource by remember { mutableStateOf<MissingSource?>(null) }
+    val continueOn = rememberTvContinueOnRow { missingSource = it }
     val continuing = library.continuing(MediaMode.ANIME, rememberContinueHidden())
     val hero = continuing.filter { it.media.backgroundUrl != null || it.media.thumbnailUrl != null }
         .take(2)
         .map { items.library(it, continueMode) } +
         anime.featured.readyOrEmpty().take(5).map { items.catalog(it, trending) }
-    val rows = listOf(
+    val rows = listOfNotNull(
+        continueOn,
         TvRowData(
             "continue",
             stringResource(MR.strings.media_continue_watching),
             continuing.map(items::continuing),
             wide = true,
         ),
+        fromFriends,
     ) + libraryRows(library, MediaMode.ANIME, items) +
         listOf(DiscoverRow.TRENDING, DiscoverRow.SEASON, DiscoverRow.POPULAR, DiscoverRow.TOP_RATED).map { row ->
             val title = titles.getValue(row)
@@ -606,6 +483,7 @@ fun TvAnimePage() {
             )
         },
     )
+    missingSource?.let { TvMissingSourcePanel(it) { missingSource = null } }
 }
 
 @Composable
@@ -628,18 +506,23 @@ fun TvMoviesPage() {
     val recommendedLabel = stringResource(MR.strings.tv_recommended_for_you)
     val fixed =
         setOf(TvDiscoverRows.FEATURED, TvDiscoverRows.CONTINUE, TvDiscoverRows.GENRES, TvDiscoverRows.RECOMMENDED)
+    val fromFriends = rememberTvFriendsRow()
+    var missingSource by remember { mutableStateOf<MissingSource?>(null) }
+    val continueOn = rememberTvContinueOnRow { missingSource = it }
     val continuing = library.continuing(MediaMode.MOVIES_TV, rememberContinueHidden())
     val hero = continuing.filter { it.media.backgroundUrl != null || it.media.thumbnailUrl != null }
         .take(2)
         .map { items.library(it, continueMode) } +
         movies.featured.readyOrEmpty().take(5).map { items.stremio(it, featured) }
-    val rows = listOf(
+    val rows = listOfNotNull(
+        continueOn,
         TvRowData(
             "continue",
             stringResource(MR.strings.media_continue_watching),
             continuing.map(items::continuing),
             wide = true,
         ),
+        fromFriends,
     ) + libraryRows(library, MediaMode.MOVIES_TV, items) +
         TvRowData(
             "recommended",
@@ -667,6 +550,7 @@ fun TvMoviesPage() {
             null
         },
     )
+    missingSource?.let { TvMissingSourcePanel(it) { missingSource = null } }
 }
 
 @Composable
@@ -674,7 +558,13 @@ fun TvBooksPage() {
     val context = LocalContext.current
     val navigator = LocalNavigator.currentOrThrow
     val novels by produceState(emptyList<shiori.domain.novel.model.LibraryNovel>()) {
-        value = runCatching { context.appGraph.novelRepository.getLibrary() }.getOrDefault(emptyList())
+        value = try {
+            context.appGraph.novelRepository.getLibrary()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
     val files = remember(context) { context.appGraph.novelFiles }
     val bookItems = remember(novels) {

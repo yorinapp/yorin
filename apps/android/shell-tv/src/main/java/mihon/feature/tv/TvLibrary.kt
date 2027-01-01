@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -43,11 +44,16 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.util.formattedMessage
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import mihon.app.di.appGraph
 import mihon.feature.media.download.DownloadPhase
 import mihon.feature.media.jellyfin.ui.AddServerSheet
 import mihon.feature.media.ui.MediaLibrarySort
 import mihon.feature.media.ui.MediaMode
+import mihon.feature.media.ui.MediaModes
 import mihon.feature.media.ui.TvFilter
 import mihon.feature.media.ui.library.LibraryServers
 import mihon.feature.media.ui.library.MediaLibraryGrouping
@@ -57,8 +63,10 @@ import mihon.feature.media.ui.library.SourceFilter
 import mihon.feature.media.ui.library.rememberLibraryServers
 import mihon.feature.media.ui.library.rememberServerLibrary
 import mihon.feature.media.ui.library.screen
+import mihon.feature.novels.ui.NovelDetailScreen
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.FilterList
+import shiori.domain.novel.model.LibraryNovel
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -72,8 +80,11 @@ fun TvLibraryPage(activeMode: MediaMode? = null) {
     val context = LocalContext.current
     val items = rememberTvItems()
     val library = libraryState()
-    val hidden by context.appGraph.mediaPreferences.hiddenModes.collectAsState()
-    val modes = listOf(MediaMode.ANIME, MediaMode.MOVIES_TV, MediaMode.MANGA).filter { it.name !in hidden }
+    val prefs = context.appGraph.mediaPreferences
+    val hidden by prefs.hiddenModes.collectAsState()
+    val mediaEnabled by prefs.enabled.collectAsState()
+    val novelsEnabled by prefs.novelsEnabled.collectAsState()
+    val modes = MediaModes.visible(hidden, mediaEnabled, novelsEnabled)
     var modeName by rememberSaveable { mutableStateOf<String?>(null) }
     val preferred = activeMode ?: modes.firstOrNull { it.name == modeName }
         ?: modes.firstOrNull { mode ->
@@ -110,7 +121,12 @@ fun TvLibraryPage(activeMode: MediaMode? = null) {
     val manga = mangaLibrary.takeIf { mode == MediaMode.MANGA }
 
     var panel by rememberSaveable { mutableStateOf(false) }
-    var columns by rememberSaveable(mode) { mutableStateOf(7) }
+    val columnPreference = context.appGraph.libraryPreferences.landscapeColumns
+    val savedColumns by columnPreference.collectAsState()
+    val columns = when (savedColumns) {
+        5, 7, 8 -> savedColumns
+        else -> 7
+    }
     var sort by rememberSaveable(mode) { mutableStateOf(MediaLibrarySort.LAST_WATCHED) }
     var unread by rememberSaveable(mode) { mutableStateOf(false) }
     var downloaded by rememberSaveable(mode) { mutableStateOf(false) }
@@ -119,10 +135,50 @@ fun TvLibraryPage(activeMode: MediaMode? = null) {
     val categories: List<TvLibraryCategory>
     val titles: List<TvItem>
     val total: Int
+    val books = if (mode == MediaMode.NOVELS) {
+        produceState<Result<Map<LibraryNovel, Any?>>?>(null, context, downloaded) {
+            value = runCatching {
+                withContext(Dispatchers.IO) {
+                    val files = context.appGraph.novelFiles
+                    context.appGraph.novelRepository.getLibrary()
+                        .filter { !downloaded || it.novel.filePath != null || files.hasDownloads(it.id) }
+                        .associateWith { files.cover(it.novel) }
+                }
+            }.onFailure { if (it is CancellationException) throw it }
+        }.value
+    } else {
+        null
+    }
+    val bookError = books?.exceptionOrNull()
     if (mode == null) {
         categories = emptyList()
         titles = emptyList()
         total = 0
+    } else if (mode == MediaMode.NOVELS) {
+        val covers = books?.getOrNull().orEmpty()
+        val entries = covers.keys.filter { !unread || it.unread > 0 }
+        val sorted = when (sort) {
+            MediaLibrarySort.TITLE -> entries.sortedBy { it.novel.title.lowercase() }
+            MediaLibrarySort.LAST_WATCHED -> entries.sortedByDescending { it.lastRead }
+            MediaLibrarySort.DATE_ADDED -> entries.sortedByDescending { it.novel.dateAdded }
+            MediaLibrarySort.NEW_EPISODES -> entries.sortedByDescending { it.latestFetch }
+            MediaLibrarySort.UNWATCHED_EPISODES -> entries.sortedByDescending { it.unread }
+        }
+        categories = emptyList()
+        total = entries.size
+        titles = sorted.sortedByDescending { it.pinnedAt }.map { entry ->
+            val novel = entry.novel
+            TvItem(
+                key = "novel:${novel.id}",
+                title = novel.title,
+                image = covers[entry],
+                meta = novel.author,
+                accent = accent,
+                progress = entry.progress.toFloat().takeIf { it > 0f && it < 1f },
+                unreadCount = entry.unread.toInt().takeIf { badges && it > 0 },
+                onClick = { navigator.push(TvUtilityHostScreen(NovelDetailScreen(novel.id))) },
+            )
+        }
     } else if (manga != null) {
         val default = stringResource(MR.strings.label_default)
         val groups = manga.state.displayedCategories.associateWith { category ->
@@ -251,7 +307,11 @@ fun TvLibraryPage(activeMode: MediaMode? = null) {
                         onOpen = { navigator.push(TvUtilityHostScreen(shownServer.screen())) },
                     )
                 }
-            } else if (titles.isEmpty() && !library.loading && mangaLibrary?.loading != true) {
+            } else if (bookError != null) {
+                item("error") { TvEmpty(with(context) { bookError.formattedMessage }) }
+            } else if (titles.isEmpty() && !library.loading && mangaLibrary?.loading != true &&
+                (mode != MediaMode.NOVELS || books != null)
+            ) {
                 item("empty") {
                     TvEmpty(
                         stringResource(
@@ -291,7 +351,7 @@ fun TvLibraryPage(activeMode: MediaMode? = null) {
                 first = first,
                 server = shownServer != null,
                 onSort = { sort = it },
-                onColumns = { columns = it },
+                onColumns = { columnPreference.set(it) },
                 onUnread = { unread = !unread },
                 onDownloaded = { downloaded = !downloaded },
                 onBadges = { badges = !badges },
@@ -415,7 +475,7 @@ internal fun TvLibraryShowcase(
 
 @Composable
 private fun MediaLibrarySort.label(mode: MediaMode?): String {
-    val manga = mode == MediaMode.MANGA
+    val manga = mode == MediaMode.MANGA || mode == MediaMode.NOVELS
     return when (this) {
         MediaLibrarySort.TITLE ->
             stringResource(MR.strings.media_library_sort_title) + " " + stringResource(MR.strings.src_sort_az)
@@ -485,7 +545,7 @@ internal fun TvLibraryFilterShowcase(
             Text(stringResource(MR.strings.action_filter), style = TvType.Caption, color = TvPalette.TextSecondary)
             TvSettingCard(
                 stringResource(
-                    if (mode == MediaMode.MANGA) {
+                    if (mode == MediaMode.MANGA || mode == MediaMode.NOVELS) {
                         MR.strings.action_filter_unread
                     } else {
                         MR.strings.media_library_sort_unwatched
@@ -495,18 +555,21 @@ internal fun TvLibraryFilterShowcase(
                 modifier = initial,
                 checked = unread,
                 accent = accent,
+                gapColor = TvPalette.SidePanel,
             )
             TvSettingCard(
                 stringResource(MR.strings.label_downloaded),
                 onDownloaded,
                 checked = downloaded,
                 accent = accent,
+                gapColor = TvPalette.SidePanel,
             )
             TvSettingCard(
                 stringResource(MR.strings.tvui_library_sort_by),
                 onClick = { onSort(MediaLibrarySort.entries[(sort.ordinal + 1) % MediaLibrarySort.entries.size]) },
                 trailingText = sort.label(mode),
                 trailingTextColor = accent,
+                gapColor = TvPalette.SidePanel,
             )
         }
         Text(stringResource(MR.strings.tvui_library_grid_size), style = TvType.Caption, color = TvPalette.TextSecondary)
@@ -528,7 +591,7 @@ internal fun TvLibraryFilterShowcase(
         if (!server) {
             TvSettingCard(
                 stringResource(
-                    if (mode == MediaMode.MANGA) {
+                    if (mode == MediaMode.MANGA || mode == MediaMode.NOVELS) {
                         MR.strings.action_display_unread_badge
                     } else {
                         MR.strings.media_library_sort_new_episodes
@@ -537,6 +600,7 @@ internal fun TvLibraryFilterShowcase(
                 onBadges,
                 checked = badges,
                 accent = accent,
+                gapColor = TvPalette.SidePanel,
             )
         }
     }
