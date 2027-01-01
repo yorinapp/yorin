@@ -55,6 +55,24 @@ pub async fn tmdb_list(ctx: &Ctx<'_>, key: &str, kind: Kind, path: &str) -> Resu
         .collect())
 }
 
+/// One page of "In cinemas soon" (`see_all::tmdb_upcoming_url`): the movies, how many rows TMDB sent and its page
+/// count.
+pub async fn tmdb_upcoming(ctx: &Ctx<'_>, key: &str, url: &str) -> Result<(Vec<SearchHit>, usize, u32)> {
+    let resp = check(
+        "TMDB",
+        ctx.http.send(HttpRequest::get(url.replace("{key}", key))).await?,
+    )?;
+    let body = resp.json();
+    let rows = body["results"].as_array().cloned().unwrap_or_default();
+    let hits = rows
+        .iter()
+        .filter(|v| v["adult"].as_bool() != Some(true))
+        .map(|v| tmdb_hit(v, Kind::Movie))
+        .collect();
+    let pages = body["total_pages"].as_u64().unwrap_or(1) as u32;
+    Ok((hits, rows.len(), pages))
+}
+
 /// The IMDb id for a TMDB title (Cinemeta and the add-ons key titles by IMDb id).
 pub async fn tmdb_imdb_id(ctx: &Ctx<'_>, key: &str, kind: Kind, tmdb_id: i64) -> Result<Option<String>> {
     let path = if kind == Kind::Movie { "movie" } else { "tv" };

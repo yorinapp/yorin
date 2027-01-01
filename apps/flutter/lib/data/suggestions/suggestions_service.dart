@@ -19,10 +19,13 @@ class SuggestionIds {
   final int? mangaupdates;
 }
 
-/// The Recommended row's answer: the merged cards, and the providers that did not answer.
+/// The Recommended answer: every merged card (up to [suggestionsFullCap]) and the providers that did not answer.
 class RecommendedResult {
   const RecommendedResult(this.items, [this.failed = const []]);
   final List<MergedRecommendation> items;
+
+  /// What the row shows.
+  List<MergedRecommendation> get row => items.take(suggestionsRowCap).toList();
   final List<SuggestionProvider> failed;
 }
 
@@ -129,7 +132,8 @@ class SuggestionsService {
     final cacheKey = recommendedCacheKey(kind, anilistId: anilistId, malId: malId, mangaupdatesId: muId);
     if (failed.isEmpty && cacheKey != null) {
       final saved = _cache.read(cacheKey, now: _clock());
-      if (saved != null) return RecommendedResult(_decodeMerged(saved));
+      // A bare list is an older save that kept only the row's 20: ask again.
+      if (saved is Map) return RecommendedResult(_decodeMerged(saved['full']));
     }
 
     final lists = <SuggestionProvider, List<SuggestionRecommendation>>{};
@@ -152,10 +156,10 @@ class SuggestionsService {
     if (asked.isNotEmpty && lists.isEmpty) {
       throw const SuggestionProviderException(SuggestionProvider.anilist, 'every provider failed');
     }
-    final items = mergeRecommendations(lists);
+    final items = mergeRecommendations(lists, cap: suggestionsFullCap);
     final result = RecommendedResult(items, [for (final p in SuggestionProvider.values) if (failed.contains(p)) p]);
     if (cacheKey != null && failed.isEmpty) {
-      _save(cacheKey, [for (final m in items) _encodeMerged(m)], suggestionsTtl(SuggestionRow.recommended, empty: items.isEmpty));
+      _save(cacheKey, {'full': [for (final m in items) _encodeMerged(m)]}, suggestionsTtl(SuggestionRow.recommended, empty: items.isEmpty));
     }
     return result;
   }
@@ -168,7 +172,7 @@ class SuggestionsService {
     'score': m.score,
   };
 
-  static List<MergedRecommendation> _decodeMerged(Object saved) {
+  static List<MergedRecommendation> _decodeMerged(Object? saved) {
     if (saved is! List) return const [];
     final out = <MergedRecommendation>[];
     for (final item in saved) {
@@ -192,8 +196,7 @@ class SuggestionsService {
     return out;
   }
 
-  /// The From <source> row: keyword searches in the series' own source, at most [suggestionsMaxConcurrent] at a
-  /// time, merged and ranked. Throws when every search failed.
+  /// The From <source> row: the first page of the keyword searches in the series' own source, merged and ranked. Throws when every search failed.
   Future<List<SourceSuggestionItem>> fromSource({
     required MangaSource source,
     required SourceManga series,
@@ -211,6 +214,23 @@ class SuggestionsService {
             ),
       ];
     }
+    final pager = await fromSourcePager(source: source, series: series, altTitles: altTitles);
+    final items = pager.items(suggestionsRowCap);
+    _save(
+      cacheKey,
+      [for (final i in items) {'manga': i.manga.toJson(), 'hits': i.hits}],
+      suggestionsTtl(SuggestionRow.source, empty: items.isEmpty),
+    );
+    return items;
+  }
+
+  /// The full From <source> list: the related list and each query's first page, then further pages on demand. Not
+  /// cached. Throws when every search failed.
+  Future<FromSourcePager> fromSourcePager({
+    required MangaSource source,
+    required SourceManga series,
+    List<String> altTitles = const [],
+  }) async {
     // The extension's own related list comes first, when it has one.
     final related = <SourceManga>[];
     if (source is RelatedListSource && !unsupportedRelated.contains(source.id)) {
@@ -222,51 +242,117 @@ class SuggestionsService {
         // A failing related call is not a failing row: the searches still run.
       }
     }
-    final queries = suggestionKeywords(series.title, altTitles);
-    final results = List<List<SourceManga>?>.filled(queries.length, null);
+    final pager = FromSourcePager._(source, series, related, [
+      for (final query in suggestionKeywords(series.title, altTitles)) _SourceQuery(query),
+    ]);
+    await pager.loadMore();
+    if (pager._queries.isNotEmpty && pager._queries.every((q) => q.failed)) {
+      throw StateError('every search failed');
+    }
+    return pager;
+  }
+}
+
+/// One keyword query and what its pages have answered so far.
+class _SourceQuery {
+  _SourceQuery(this.text);
+
+  final String text;
+  final List<SourceManga> results = [];
+  final Set<String> urls = {};
+  int pages = 0;
+  bool failed = false;
+  bool done = false;
+
+  /// The first page needed the source's default filters (not the retry without them); later pages ask the same way.
+  bool filtered = false;
+}
+
+/// The From <source> searches, one page of every live query at a time. An empty page, a page with nothing new for
+/// its query, a failed page or the [suggestionsFullPages]th page ends that query.
+class FromSourcePager {
+  FromSourcePager._(this._source, this._series, this._related, this._queries);
+
+  final MangaSource _source;
+  final SourceManga _series;
+  final List<SourceManga> _related;
+  final List<_SourceQuery> _queries;
+
+  bool get hasMore => _queries.any((q) => !q.done);
+
+  /// The next page of every live query, at most [suggestionsMaxConcurrent] at a time.
+  Future<void> loadMore() async {
+    final live = [for (final q in _queries) if (!q.done) q];
     var next = 0;
     Future<void> worker() async {
-      while (next < queries.length) {
-        final index = next++;
-        try {
-          results[index] = await _search(source, queries[index]);
-        } catch (_) {
-          results[index] = null;
-        }
+      while (next < live.length) {
+        await _load(live[next++]);
       }
     }
 
     await Future.wait([for (var i = 0; i < suggestionsMaxConcurrent; i++) worker()]);
-    if (queries.isNotEmpty && results.every((r) => r == null)) {
-      throw StateError('every search failed');
+  }
+
+  Future<void> _load(_SourceQuery query) async {
+    final page = query.pages + 1;
+    final List<SourceManga> found;
+    try {
+      found = await _search(query, page);
+    } catch (_) {
+      query.failed = page == 1;
+      query.done = true;
+      return;
     }
-    final entries = [if (related.isNotEmpty) related, for (final r in results) r ?? const <SourceManga>[]];
+    query.pages = page;
+    var fresh = false;
+    for (final m in found) {
+      if (query.urls.add(m.url)) {
+        query.results.add(m);
+        fresh = true;
+      }
+    }
+    if (!fresh || page >= suggestionsFullPages) query.done = true;
+  }
+
+  /// The first page with the source's default filters, tried once without them when empty.
+  Future<List<SourceManga>> _search(_SourceQuery query, int page) async {
+    final source = _source;
+    if (source is FilterableSource && (page == 1 || query.filtered)) {
+      final found = await source.searchWithFilters(query.text, page, await source.filters());
+      if (page > 1 || found.mangas.isNotEmpty) {
+        query.filtered = true;
+        return found.mangas;
+      }
+    }
+    return (await source.search(query.text, page)).mangas;
+  }
+
+  /// Everything so far, merged and ranked, at most [cap].
+  List<SourceSuggestionItem> items(int cap) {
+    final lists = [if (_related.isNotEmpty) _related, for (final q in _queries) q.results];
     final byUrl = <String, SourceManga>{};
-    for (final list in entries) {
+    for (final list in lists) {
       for (final m in list) {
         byUrl.putIfAbsent(m.url, () => m);
       }
     }
     final merged = mergeSourceResults(
-      SuggestionSourceEntry(url: series.url, title: series.title),
-      [for (final list in entries) [for (final m in list) SuggestionSourceEntry(url: m.url, title: m.title)]],
+      SuggestionSourceEntry(url: _series.url, title: _series.title),
+      [for (final list in lists) [for (final m in list) SuggestionSourceEntry(url: m.url, title: m.title)]],
       const {},
+      cap: cap,
     );
     final items = [for (final s in merged) SourceSuggestionItem(manga: byUrl[s.url]!, hits: s.hits)];
-    _save(
-      cacheKey,
-      [for (final i in items) {'manga': i.manga.toJson(), 'hits': i.hits}],
-      suggestionsTtl(SuggestionRow.source, empty: items.isEmpty),
-    );
-    return items;
+    if (cap < suggestionsFullCap) return items;
+    // The full list: titles already shown keep their place and later pages only add at the end, so nothing jumps
+    // while scrolling (contracts/fixtures/suggestions/README.md).
+    final byItem = {for (final i in items) i.manga.url: i};
+    final kept = [for (final url in _shown) ?byItem[url]];
+    final known = {for (final i in kept) i.manga.url};
+    final ordered = [...kept, ...items.where((i) => !known.contains(i.manga.url))].take(cap).toList();
+    _shown = [for (final i in ordered) i.manga.url];
+    return ordered;
   }
 
-  /// One search with the source's default filters; an empty answer is tried once without filters.
-  Future<List<SourceManga>> _search(MangaSource source, String query) async {
-    if (source is FilterableSource) {
-      final filtered = await source.searchWithFilters(query, 1, await source.filters());
-      if (filtered.mangas.isNotEmpty) return filtered.mangas;
-    }
-    return (await source.search(query, 1)).mangas;
-  }
+  List<String> _shown = const [];
 }

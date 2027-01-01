@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import tachiyomi.core.common.preference.Preference
+import java.io.Serializable
 
 /** What a tap on a suggestion asks the screen to do. */
 sealed interface SuggestionsEvent {
@@ -28,7 +29,7 @@ data class SuggestionsSeries(
     val anilistId: Long? = null,
     val malId: Long? = null,
     val synonyms: List<String> = emptyList(),
-)
+) : Serializable
 
 /** What the Suggestions section, the sheet and See all need from a page's view model (manga or anime). */
 interface SuggestionsHost {
@@ -44,6 +45,7 @@ interface SuggestionsHost {
     val source: StateFlow<RowState<SourceCard>>
     val recommended: StateFlow<RowState<RecommendedCard>>
     val info: StateFlow<SuggestionsInfo?>
+    val fullSource: StateFlow<SourceFullState>
     val working: MutableStateFlow<Boolean>
     val library: StateFlow<LibraryMarks>
     val eventFlow: Flow<SuggestionsEvent>
@@ -54,6 +56,12 @@ interface SuggestionsHost {
     fun loadVisible()
     fun retrySource()
     fun retryRecommended()
+
+    /** The full lists' own loads: each page asks only for what it shows. */
+    fun loadFullSource()
+    fun loadMoreSource()
+    fun retryFullSource()
+    fun loadRecommendations()
     fun open(card: SourceCard)
 
     /** Long press on a From <source> card; false when the app can't add this kind of title from here. */

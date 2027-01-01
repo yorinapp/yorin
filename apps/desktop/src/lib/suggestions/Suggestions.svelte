@@ -5,7 +5,7 @@
   import { menuState, type MenuItem } from '$lib/ds/components/contextmenu.svelte';
   import { settings } from '$lib/settings/settings.svelte';
   import { ui } from '$lib/stores/ui.svelte';
-  import { failureNote, marks, recommendedCaption, recommendedPhase, seeAllHref } from './logic';
+  import { failureNote, marks, recommendedCaption, recommendedPhase, ROW_CAP, seeAllHref } from './logic';
   import { recommendationMenu } from './open';
   import { visibleRows } from './prefs';
   import SuggestionCard from './SuggestionCard.svelte';
@@ -203,7 +203,7 @@
             onretry={() => void loadRecommended(true)}
             onseeall={() => seeAll('recommended')}
           >
-            {#each recRow.items as item, i (item.title + i)}
+            {#each recRow.items.slice(0, ROW_CAP) as item, i (item.title + i)}
               <SuggestionCard
                 title={item.title}
                 cover={item.cover}

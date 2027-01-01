@@ -1,6 +1,7 @@
 //! Yorin Web: watching anime from Yorin media sources (mediaApi 1) in a browser. The sources run here, on the same
 //! runtime as the desktop app; the browser only ever talks to this server.
 
+mod anilist;
 mod api;
 mod auth;
 mod proxy;
@@ -30,6 +31,7 @@ pub struct Inner {
     sources: Manager,
     links: proxy::Links,
     auth: auth::Auth,
+    net: Arc<Net>,
 }
 
 #[derive(Clone)]
@@ -59,11 +61,16 @@ impl App {
         let jar = Arc::new(yorin_net::Jar::in_memory());
         let net = Arc::new(Net::new(jar).map_err(|e: NetError| e.to_string())?);
         let store = Arc::new(store::FileStore::open(&config.data));
-        let env = HostEnv::new(Arc::new(net), tokio::runtime::Handle::current());
+        let env = HostEnv::new(Arc::new(net.clone()), tokio::runtime::Handle::current());
         let sources = Manager::new(config.data.join("media-sources"), store.clone(), store, env);
         let auth = auth::Auth::new(config.password.clone(), sign::Signer::new(session_key(&config.data)?));
         let links = proxy::Links::start(sign::Signer::random()).await?;
-        Ok(App(Arc::new(Inner { sources, links, auth })))
+        Ok(App(Arc::new(Inner {
+            sources,
+            links,
+            auth,
+            net,
+        })))
     }
 
     /// Loads the installed sources (blocking: each load runs its script).

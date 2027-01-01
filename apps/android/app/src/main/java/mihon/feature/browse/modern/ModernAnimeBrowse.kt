@@ -50,9 +50,10 @@ import mihon.feature.media.discover.DiscoverViewModel
 import mihon.feature.media.discover.LibraryLinks
 import mihon.feature.media.discover.Loadable
 import mihon.feature.media.discover.schedule.ScheduleScreen
+import mihon.feature.media.discover.seeall.SeeAllScreen
+import mihon.feature.media.discover.seeall.SeeAllSource
 import mihon.feature.media.discover.ui.CatalogActions
 import mihon.feature.media.discover.ui.CatalogInfoScreen
-import mihon.feature.media.discover.ui.DiscoverGridScreen
 import mihon.feature.media.discover.ui.catalogSubtitle
 import mihon.feature.media.discover.ui.rememberCatalogActions
 import mihon.feature.media.discover.ui.rowTitles
@@ -330,10 +331,12 @@ private fun LazyListScope.animeSection(
                 .collectAsStateWithLifecycle(emptyList())
             val links by remember(viewModel) { viewModel.state.map { it.links }.distinctUntilChanged() }
                 .collectAsStateWithLifecycle(LibraryLinks())
+            val navigator = LocalNavigator.currentOrThrow
             Column {
                 because.forEach { (seed, loadable) ->
+                    val title = stringResource(MR.strings.discover_because_you_watched, seed.title)
                     CatalogShelf(
-                        title = stringResource(MR.strings.discover_because_you_watched, seed.title),
+                        title = title,
                         caption = null,
                         state = loadable,
                         links = links,
@@ -341,6 +344,9 @@ private fun LazyListScope.animeSection(
                         actions = actions,
                         onMenu = onMenu,
                         onRetry = { viewModel.loadBecause(seed) },
+                        onSeeAll = {
+                            navigator.push(SeeAllScreen(title, SeeAllSource.Because(seed.anilistId)))
+                        },
                     )
                 }
             }
@@ -350,9 +356,8 @@ private fun LazyListScope.animeSection(
             Column(Modifier.padding(top = ModernMetrics.SectionSpacing)) {
                 ModernSectionHeader(stringResource(MR.strings.discover_row_genres), look.accent)
                 GenreCapsules(AniListQueries.GENRES) { genre ->
-                    navigator.push(
-                        DiscoverGridScreen(genre, viewModel.queryFor(DiscoverRow.POPULAR).copy(genre = genre)),
-                    )
+                    val query = viewModel.queryFor(DiscoverRow.POPULAR).copy(genre = genre)
+                    navigator.push(SeeAllScreen(genre, SeeAllSource.AniList(query)))
                 }
             }
         }
@@ -375,7 +380,9 @@ private fun LazyListScope.animeSection(
                 actions = actions,
                 onMenu = onMenu,
                 onRetry = { viewModel.loadRow(row) },
-                onSeeAll = { navigator.push(DiscoverGridScreen(title, viewModel.queryFor(row))) },
+                onSeeAll = {
+                    navigator.push(SeeAllScreen(title, SeeAllSource.AniList(viewModel.queryFor(row))))
+                },
             )
         }
         sourceId != null -> item(key = id, contentType = "shelf") {

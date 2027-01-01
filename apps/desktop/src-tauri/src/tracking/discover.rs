@@ -20,7 +20,7 @@ use crate::{commands::AppError, manga::protocol::img_url, media::commands::Media
 
 type St<'a> = State<'a, Arc<TrackingState>>;
 
-const TTL: i64 = 6 * 3_600_000;
+pub(super) const TTL: i64 = 6 * 3_600_000;
 const SCHEDULE_TTL: i64 = 3_600_000;
 pub const TMDB_ACCOUNT: &str = "discover/tmdb-key";
 
@@ -61,7 +61,7 @@ pub struct AiringSlot {
     pub item: DiscoverCard,
 }
 
-fn card(hit: &SearchHit, kind: Kind, because: Option<String>) -> DiscoverCard {
+pub(super) fn card(hit: &SearchHit, kind: Kind, because: Option<String>) -> DiscoverCard {
     let mut caption = vec![];
     if let Some(f) = hit.format.as_deref().filter(|f| !f.is_empty()) {
         caption.push(f.to_string());
@@ -113,6 +113,29 @@ fn card(hit: &SearchHit, kind: Kind, because: Option<String>) -> DiscoverCard {
     }
 }
 
+impl From<MediaCard> for DiscoverCard {
+    /// An add-on catalog's card: it opens as a title.
+    fn from(c: MediaCard) -> Self {
+        DiscoverCard {
+            title: c.title.clone(),
+            english_title: None,
+            cover: c.thumbnail_url.clone(),
+            year: c.year,
+            caption: c.caption.clone(),
+            summary: None,
+            kind: match c.kind {
+                yorin_db::media::MediaKind::Anime => Kind::Anime,
+                yorin_db::media::MediaKind::Movie => Kind::Movie,
+                _ => Kind::Tv,
+            },
+            query: c.title.clone(),
+            url: String::new(),
+            because: None,
+            card: Some(c),
+        }
+    }
+}
+
 /// The cache key under the current shape of what's cached. Bumped when `SearchHit` gains a field (v2: English
 /// titles), so older lists are fetched again rather than shown without it (iOS `anilist_recommendations_v2`).
 fn cache_key(key: &str) -> String {
@@ -120,19 +143,19 @@ fn cache_key(key: &str) -> String {
 }
 
 impl TrackingState {
-    fn cached<T: for<'de> Deserialize<'de>>(&self, key: &str, ttl: i64) -> Option<T> {
+    pub(super) fn cached<T: for<'de> Deserialize<'de>>(&self, key: &str, ttl: i64) -> Option<T> {
         let json = tdb::cache_get(&self.conn(), &cache_key(key), ttl, now_ms())
             .ok()
             .flatten()?;
         serde_json::from_str(&json).ok()
     }
 
-    fn stale<T: for<'de> Deserialize<'de>>(&self, key: &str) -> Option<T> {
+    pub(super) fn stale<T: for<'de> Deserialize<'de>>(&self, key: &str) -> Option<T> {
         let json = tdb::cache_get_stale(&self.conn(), &cache_key(key)).ok().flatten()?;
         serde_json::from_str(&json).ok()
     }
 
-    fn store<T: Serialize>(&self, key: &str, v: &T) {
+    pub(super) fn store<T: Serialize>(&self, key: &str, v: &T) {
         if let Ok(json) = serde_json::to_string(v) {
             let _ = tdb::cache_put(&self.conn(), &cache_key(key), &json, now_ms());
         }
@@ -161,7 +184,7 @@ impl TrackingState {
     }
 }
 
-fn season_now() -> (&'static str, i64) {
+pub(super) fn season_now() -> (&'static str, i64) {
     let days = now_ms() / 86_400_000;
     // Civil month from days since the epoch (good enough for a season pick).
     let date = yorin_track::model::iso_date(days * 86_400_000 + 1).unwrap_or_default();
@@ -176,7 +199,7 @@ fn season_now() -> (&'static str, i64) {
     (season, year)
 }
 
-fn season_title(s: &str, y: i64) -> String {
+pub(super) fn season_title(s: &str, y: i64) -> String {
     let name = match s {
         "WINTER" => "Winter",
         "SPRING" => "Spring",
@@ -396,11 +419,12 @@ pub async fn discover_rows(state: St<'_>, mode: String) -> Result<Vec<DiscoverRo
                 }
             }
             if let Some(key) = state.tmdb_key() {
+                let today = yorin_track::model::iso_date(now_ms()).unwrap_or_default();
+                let url = yorin_track::see_all::tmdb_upcoming_url(&today, None, 1);
                 let hits = state
-                    .hits(
-                        "tmdb:upcoming",
-                        tdiscover::tmdb_list(&ctx, &key, Kind::Movie, "movie/upcoming"),
-                    )
+                    .hits("tmdb:cinemas", async {
+                        tdiscover::tmdb_upcoming(&ctx, &key, &url).await.map(|p| p.0)
+                    })
                     .await;
                 // TMDB has no IMDb id in lists: these open the TMDB page until matched.
                 rows.extend(row(

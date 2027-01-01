@@ -20,11 +20,11 @@ import '../detail/media_detail_screen.dart' show pushDiscoverGrid, pushSchedule,
 import '../media_target.dart';
 import '../media_widgets.dart';
 import 'catalog_actions.dart';
-import 'discover_grid_screen.dart';
 import 'discover_layout.dart';
 import 'discover_model.dart';
 import 'discover_screen.dart' show AniListGenres, MediaItemCaption;
 import 'schedule_model.dart';
+import 'see_all/see_all_feed.dart';
 import '../../../design/widgets/yorin_page_route.dart';
 import '../../sources/source_group_rows.dart';
 import '../../../l10n/l10n.dart';
@@ -118,6 +118,8 @@ class ModernAnimeSection extends ConsumerWidget {
             title: context.l10n.mediaBecauseYouWatched(row.seed.title),
             state: row.state,
             retry: () => model.loadBecause(row.seed),
+            seeAll: () => pushDiscoverGrid(
+                context, BecauseFeed(context.l10n.mediaBecauseYouWatched(row.seed.title), row.seed.anilistId)),
           ),
       ];
       if (shelves.isEmpty) return const SizedBox.shrink();
@@ -128,8 +130,7 @@ class ModernAnimeSection extends ConsumerWidget {
         ModernSectionHeader(title: context.l10n.mediaGenres),
         GenreChips(
           genres: AniListGenres.all,
-          onPick: (genre) => pushDiscoverGrid(context, DiscoverGridArgs(title: genre, query: model.query(DiscoverRow.popular).copyWith(genre: genre)),
-          ),
+          onPick: (genre) => pushDiscoverGrid(context, AniListFeed(genre, model.query(DiscoverRow.popular).copyWith(genre: genre))),
         ),
       ]));
     }
@@ -140,7 +141,7 @@ class ModernAnimeSection extends ConsumerWidget {
         caption: row == DiscoverRow.season ? state.seasonCaption : null,
         state: state.rows[row] ?? const LoadPending(),
         retry: () => model.loadRow(row),
-        seeAll: () => pushDiscoverGrid(context, DiscoverGridArgs(title: row.title, query: model.query(row))),
+        seeAll: () => pushDiscoverGrid(context, AniListFeed(row.title, model.query(row))),
       );
       return shelf == null ? const SizedBox.shrink() : _spaced(shelf);
     }

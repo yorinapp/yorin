@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
+import mihon.feature.media.discover.seeall.SeeAllScreen
+import mihon.feature.media.discover.seeall.SeeAllSource
 import mihon.feature.media.discover.ui.DiscoverHeader
 import mihon.feature.media.tracking.tv.TvRec
 import mihon.feature.media.ui.MediaCarouselPoster
@@ -25,14 +27,14 @@ import tachiyomi.presentation.core.i18n.stringResource
 
 /** A row of movie / show posters; tapping one opens its Stremio page (resolving a TMDB-only pick first). */
 @Composable
-fun TvRecRow(title: String, caption: String?, items: List<TvRec>) {
+fun TvRecRow(title: String, caption: String?, items: List<TvRec>, onSeeAll: (() -> Unit)? = null) {
     if (items.isEmpty()) return
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     val scope = rememberCoroutineScope()
     val recommendations = remember { context.appGraph.tvRecommendations }
     Column {
-        DiscoverHeader(title = title, caption = caption)
+        DiscoverHeader(title = title, caption = caption, onSeeAll = onSeeAll)
         LazyRow(
             contentPadding = PaddingValues(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -64,9 +66,12 @@ fun TvRecommendedForYou() {
     val items by produceState(emptyList<TvRec>(), trackers.traktAccount.isLoggedIn) {
         value = recommendations.recommendedForYou()
     }
+    val navigator = LocalNavigator.current
+    val title = stringResource(MR.strings.tv_recommended_for_you)
     TvRecRow(
-        stringResource(MR.strings.tv_recommended_for_you),
+        title,
         stringResource(MR.strings.tv_recommended_from_trakt),
         items,
+        onSeeAll = { navigator?.push(SeeAllScreen(title, SeeAllSource.TraktRecommendations)) },
     )
 }

@@ -11232,6 +11232,10 @@
   "@detailsSuggestionsProviderMal": {
     "description": "Series page, Suggestions section: short name of MyAnimeList on the View on button."
   },
+  "detailsSuggestionsRecommendations": "Recommendations",
+  "@detailsSuggestionsRecommendations": {
+    "description": "Series page: title of the full page of community recommendations, and the series menu item that opens it."
+  },
   "detailsSuggestionsRecommended": "Recommended",
   "@detailsSuggestionsRecommended": {
     "description": "Series page, Suggestions section: title of the row of community recommendations."
@@ -18969,6 +18973,65 @@
   "mediaSeeAll": "See all",
   "@mediaSeeAll": {
     "description": "Link at the end of a row header that opens the whole list."
+  },
+  "mediaSeeAllClearFilters": "Clear filters",
+  "@mediaSeeAllClearFilters": {
+    "description": "See all: removes the year and genre filters."
+  },
+  "mediaSeeAllDecade": "{decade}s",
+  "@mediaSeeAllDecade": {
+    "description": "See all's Year menu: a decade, as 1990s.",
+    "placeholders": {
+      "decade": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaSeeAllEmptyGenreMessage": "Try another genre.",
+  "@mediaSeeAllEmptyGenreMessage": {
+    "description": "See all: under the empty title of an add-on catalog, which only filters by genre."
+  },
+  "mediaSeeAllEmptyListMessage": "There's nothing in this list.",
+  "@mediaSeeAllEmptyListMessage": {
+    "description": "See all: under the empty title when no filter is set."
+  },
+  "mediaSeeAllEmptyMessage": "Try another year or genre.",
+  "@mediaSeeAllEmptyMessage": {
+    "description": "See all: under the empty title."
+  },
+  "mediaSeeAllEmptyTitle": "No titles match these filters",
+  "@mediaSeeAllEmptyTitle": {
+    "description": "See all: nothing came back."
+  },
+  "mediaSeeAllEnd": "{count, plural, =1{End of the list · 1 title} other{End of the list · {count} titles}}",
+  "@mediaSeeAllEnd": {
+    "description": "See all: under the last posters.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mediaSeeAllPressBack": "Press Back to return to the top",
+  "@mediaSeeAllPressBack": {
+    "description": "See all on TV: under the end of the list."
+  },
+  "mediaSeeAllSort": "Sort",
+  "@mediaSeeAllSort": {
+    "description": "See all on TV: the name of the sort filter button."
+  },
+  "mediaSeeAllSourceError": "{source} didn't answer. Check your connection and try again.",
+  "@mediaSeeAllSourceError": {
+    "description": "See all: a page failed to load.",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaSeeAllType": "Type",
+  "@mediaSeeAllType": {
+    "description": "See all: the name of the Movies or Shows filter."
   },
   "mediaSeenOfTotalWatched": "{seen}/{total} watched",
   "@mediaSeenOfTotalWatched": {

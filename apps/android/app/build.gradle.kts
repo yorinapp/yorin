@@ -284,8 +284,8 @@ android {
             else -> "app.yorin"
         }
 
-        versionCode = if (yorinNightly) nightlyVersionCode else 99
-        versionName = if (yorinNightly) nightlyVersionName else "0.23.6"
+        versionCode = if (yorinNightly) nightlyVersionCode else 100
+        versionName = if (yorinNightly) nightlyVersionName else "0.23.7"
 
         buildConfigField("boolean", "YORIN_NIGHTLY", "$yorinNightly")
         buildConfigField("boolean", "DISCORD_SDK", "${discordSdkAar != null}")

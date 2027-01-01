@@ -1,11 +1,12 @@
 import MediaCore
 import SwiftUI
 
-/// See all (board `i-iphone-sugg-seeall`): opens on the row it was tapped from. From <source> is a grid, Recommended
-/// is grouped: best matches (found by more than one site), then one shelf per provider.
+/// A row in full, from its See all or the series menu (board `i-iphone-sugg-seeall`, without its tabs): Suggestions
+/// is From <source> as a grid that pages as it is scrolled, Recommendations is Recommended grouped: best matches
+/// (found by more than one site), then one shelf per provider.
 struct SuggestionsSeeAllView: View {
     let context: SuggestionsContext
-    @State var row: SuggestionsRow
+    let row: SuggestionsRow
 
     @Environment(AppModel.self) private var app
     @Environment(\.navigate) private var navigate
@@ -15,7 +16,7 @@ struct SuggestionsSeeAllView: View {
 
     init(context: SuggestionsContext, row: SuggestionsRow) {
         self.context = context
-        _row = State(initialValue: row)
+        self.row = row
     }
 
     private var backend: SuggestionsBackend {
@@ -35,13 +36,11 @@ struct SuggestionsSeeAllView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                if context.searchesSource {
-                    Picker("Row", selection: $row) {
-                        Text("Recommended").tag(SuggestionsRow.recommended)
-                        Text("From \(context.sourceName)").tag(SuggestionsRow.source)
-                    }
-                    .pickerStyle(.segmented)
-                    .padding(.horizontal, 16)
+                if row == .source {
+                    Text("From \(context.sourceName)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 20)
                 }
                 switch row {
                 case .recommended: recommended
@@ -50,10 +49,10 @@ struct SuggestionsSeeAllView: View {
             }
             .padding(.vertical, 8)
         }
-        .navigationTitle("Suggestions")
+        .navigationTitle(row.pageTitle)
         .navigationBarTitleDisplayMode(.large)
         .themedBackground()
-        .task(id: row) { await load() }
+        .task { await load() }
         .sheet(item: $chosen) { card in
             SuggestionSheet(card: card, context: context)
                 .presentationDetents([.height(470)])
@@ -63,7 +62,7 @@ struct SuggestionsSeeAllView: View {
 
     private func load() async {
         switch row {
-        case .source: await model.loadSource(context, backend: backend)
+        case .source: await model.loadFullSource(context, backend: backend)
         case .recommended: await model.loadRecommended(context, backend: backend)
         }
     }
@@ -77,27 +76,34 @@ struct SuggestionsSeeAllView: View {
             SuggestionsSkeleton()
         case let .loaded(cards):
             LazyVGrid(columns: columns, spacing: 16) {
-                ForEach(cards) { card in
-                    SuggestionCard(
-                        title: card.title,
-                        cover: card.cover,
-                        referer: app.referer(sourceID: context.sourceID),
-                        inLibrary: model.isInLibrary(card),
-                        busy: opening == card.url,
-                        width: 104
-                    )
-                    .onTapGesture {
-                        Haptics.play(.press)
-                        opening = card.url
-                        Task {
-                            defer { opening = nil }
-                            if let route = await SuggestionsActions.route(for: card, context: context, app: app) {
-                                navigate(route)
+                Section {
+                    ForEach(cards) { card in
+                        SuggestionCard(
+                            title: card.title,
+                            cover: card.cover,
+                            referer: app.referer(sourceID: context.sourceID),
+                            inLibrary: model.isInLibrary(card),
+                            busy: opening == card.url,
+                            width: 104
+                        )
+                        .onTapGesture {
+                            Haptics.play(.press)
+                            opening = card.url
+                            Task {
+                                defer { opening = nil }
+                                if let route = await SuggestionsActions.route(for: card, context: context, app: app) {
+                                    navigate(route)
+                                }
                             }
                         }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityAddTraits(.isButton)
                     }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isButton)
+                } footer: {
+                    // On screen means the end is near: ask for the next pages, again after each round while it stays.
+                    Color.clear
+                        .frame(height: 1)
+                        .task(id: model.fullList?.page) { model.loadMoreSource(backend: backend) }
                 }
             }
             .padding(.horizontal, 20)
@@ -105,7 +111,7 @@ struct SuggestionsSeeAllView: View {
             SuggestionsMessage("Nothing similar on \(context.sourceName)")
         case .failed:
             SuggestionsRetryLine("Couldn't search \(context.sourceName)") {
-                Task { await model.loadSource(context, backend: backend, force: true) }
+                Task { await model.loadFullSource(context, backend: backend, force: true) }
             }
         }
     }

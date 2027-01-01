@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::{json, Value};
 use yorin_media_core::suggestions::{
-    match_anilist, merge_recommendations, AniListCandidate, MergedRecommendation, Provider, Recommendation,
+    match_anilist, merge_recommendations, AniListCandidate, MergedRecommendation, Provider, Recommendation, FULL_CAP,
 };
 
 use crate::{
@@ -288,7 +288,7 @@ pub async fn recommended(ctx: &Ctx<'_>, req: &Request<'_>) -> Outcome {
     failed.sort();
     failed.dedup();
     Outcome {
-        items: merge_recommendations(&lists),
+        items: merge_recommendations(&lists, FULL_CAP),
         failed,
         ids,
     }

@@ -404,8 +404,17 @@ class ManageSourcesViewModel(
                 icon = extension,
                 siteUrl = (extension as? Extension.Loaded)?.sources
                     ?.firstNotNullOfOrNull { (it as? eu.kanade.tachiyomi.source.online.HttpSource)?.baseUrl },
-                problem = context.stringResource(MR.strings.ext_untrusted)
-                    .takeIf { (extension as? Extension.NotLoaded)?.reason is Extension.NotLoaded.Reason.Untrusted },
+                problem = (extension as? Extension.NotLoaded)?.reason?.let { reason ->
+                    when (reason) {
+                        is Extension.NotLoaded.Reason.Untrusted -> context.stringResource(MR.strings.ext_untrusted)
+                        Extension.NotLoaded.Reason.UnsupportedLibVersion -> "Made for an older extension version"
+                        Extension.NotLoaded.Reason.Unsigned -> "Not signed"
+                        Extension.NotLoaded.Reason.Malformed -> "Package is incomplete"
+                        is Extension.NotLoaded.Reason.Failed -> reason.message.ifBlank { "Failed to load" }
+                        Extension.NotLoaded.Reason.Filtered -> null
+                    }
+                },
+                untrusted = (extension as? Extension.NotLoaded)?.reason is Extension.NotLoaded.Reason.Untrusted,
             )
         }
         val jsRows = jsInstalled.values.map { installed ->
@@ -583,6 +592,7 @@ class ManageSourcesViewModel(
                     sourceIds = sourceIds,
                     icon = listing?.iconUrl,
                     problem = problem,
+                    untrusted = extension is AniyomiExtension.Untrusted,
                 )
             }
         return installed.values.map { row(it, it.signatures, it.sources.mapTo(HashSet()) { s -> s.id }, null) } +

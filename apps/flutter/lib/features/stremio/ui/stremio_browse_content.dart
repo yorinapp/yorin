@@ -13,6 +13,7 @@ import '../../media_show/media_widgets.dart' show GenreChips;
 import '../../settings/browse_layout.dart' show BrowseSectionEntry, browseLayoutProvider;
 import '../core/stremio_addons.dart' show StremioAddonRef;
 import '../core/stremio_models.dart' show StremioMetaPreview;
+import '../../media_show/discover/see_all/see_all_feed.dart';
 import '../core/tv_discover_rows.dart';
 import '../../sources/repositories.dart';
 import 'addons_ui.dart';
@@ -124,28 +125,6 @@ class _TvModernSectionState extends ConsumerState<TvModernSection> {
     ));
   }
 
-  /// See all, when the catalog pages with `skip` or the row has 10+ items (as Traditional's Discover).
-  VoidCallback? _seeAll(String id, TvDiscoverState model, TvDiscoverNotifier notifier) {
-    final row = model.row(id);
-    final count = switch (model.rows[id]) {
-      Ready(:final value) => value.length,
-      _ => 0,
-    };
-    if (row == null || !(row.catalog.pagesWithSkip || count >= 10)) return null;
-    return () => pushStremioPage(
-          context,
-          TvCatalogGridScreen(
-            query: TvCatalogQuery(
-              title: notifier.title(id),
-              addonKey: row.addon.manifestUrl,
-              type: row.catalog.type,
-              catalogId: row.catalog.id,
-              genre: row.extras['genre'],
-            ),
-          ),
-        );
-  }
-
   @override
   Widget build(BuildContext context) {
     final model = ref.watch(tvDiscoverProvider);
@@ -159,7 +138,13 @@ class _TvModernSectionState extends ConsumerState<TvModernSection> {
         return TvContinueRow(items: model.continueWatching, modern: true);
       case TvDiscoverRows.recommended:
         if (model.recommended.isEmpty) return const SizedBox.shrink();
-        return _shelf(id, title: notifier.title(id), caption: 'Trakt', state: Ready(model.recommended));
+        return _shelf(
+          id,
+          title: notifier.title(id),
+          caption: 'Trakt',
+          state: Ready(model.recommended),
+          seeAll: () => pushSeeAll(context, TraktRecommendedFeed(notifier.title(id))),
+        );
       case TvDiscoverRows.genres:
         if (model.genres.isEmpty) return const SizedBox.shrink();
         return _spaced(Column(
@@ -171,18 +156,7 @@ class _TvModernSectionState extends ConsumerState<TvModernSection> {
               onPick: (genre) {
                 final row = model.catalogRows.where((r) => r.fixed == TvFixedRow.popularMovies).firstOrNull;
                 if (row == null) return;
-                pushStremioPage(
-                  context,
-                  TvCatalogGridScreen(
-                    query: TvCatalogQuery(
-                      title: genre,
-                      addonKey: row.addon.manifestUrl,
-                      type: row.catalog.type,
-                      catalogId: row.catalog.id,
-                      genre: genre,
-                    ),
-                  ),
-                );
+                pushSeeAll(context, stremioRowFeed(row, genre, genre: genre));
               },
             ),
           ],
@@ -190,7 +164,14 @@ class _TvModernSectionState extends ConsumerState<TvModernSection> {
       default:
         final state = model.rows[id];
         if (state == null) return const SizedBox.shrink();
-        return _shelf(id, title: notifier.title(id), caption: notifier.caption(id), state: state, seeAll: _seeAll(id, model, notifier));
+        final row = model.row(id);
+        return _shelf(
+          id,
+          title: notifier.title(id),
+          caption: notifier.caption(id),
+          state: state,
+          seeAll: row == null ? null : () => pushSeeAll(context, stremioRowFeed(row, notifier.title(id))),
+        );
     }
   }
 }

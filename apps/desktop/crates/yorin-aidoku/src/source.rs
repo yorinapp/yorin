@@ -8,7 +8,9 @@
 //! list needs its manga's key too, so a chapter's `url` holds both, joined by a tab.
 
 use std::{
+    any::Any,
     collections::{BTreeMap, HashMap, HashSet},
+    panic::{catch_unwind, AssertUnwindSafe},
     sync::{mpsc, Arc, Mutex},
 };
 
@@ -275,7 +277,11 @@ impl AixSource {
     ) -> Result<T, AixError> {
         let (tx, rx) = oneshot::channel();
         let job: Job = Box::new(move |state: &mut WorkerState| {
-            let result = state.ready().and_then(body);
+            // A panic must not end the source's thread: the call fails with the reason and the next one starts afresh.
+            let result = catch_unwind(AssertUnwindSafe(|| state.ready().and_then(body))).unwrap_or_else(|panic| {
+                state.instance = None;
+                Err(AixError::Aborted(panic_text(panic.as_ref())))
+            });
             if state.instance.as_ref().is_none_or(|i| i.aborted()) {
                 state.instance = None;
             }
@@ -569,6 +575,15 @@ impl Services {
         }
         self.net.send(req).await.map_err(AixError::Net)
     }
+}
+
+fn panic_text(panic: &(dyn Any + Send)) -> String {
+    panic
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .or_else(|| panic.downcast_ref::<&str>().copied())
+        .unwrap_or("panic")
+        .to_string()
 }
 
 fn data_url(s: &str) -> Option<Vec<u8>> {

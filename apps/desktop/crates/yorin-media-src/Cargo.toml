@@ -24,6 +24,7 @@ url = "2"
 yorin-net = { path = "../yorin-net" }
 
 [dev-dependencies]
+yorin-media-core = { path = "../yorin-media-core" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 regex = "1"
 url = "2"

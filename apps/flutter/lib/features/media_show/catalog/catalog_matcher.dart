@@ -8,6 +8,7 @@ import '../../../sources/media/media_models.dart';
 import '../../../sources/media/media_source_host.dart';
 import '../media_target.dart';
 import 'catalog_models.dart';
+import 'seanime_media.dart';
 
 class CatalogMatch {
   const CatalogMatch({
@@ -42,7 +43,11 @@ class MatchableSource {
   final String name;
   final MediaSourceHost host;
 
-  Future<List<MediaItem>> search(String query) => host.search(query);
+  /// [media] is the AniList entry the words are searched for, when it is known.
+  Future<List<MediaItem>> search(String query, {CatalogMedia? media}) => host.search(
+        query,
+        options: media == null ? MediaCallOptions.none : MediaCallOptions(media: SeanimeMedia.of(media)),
+      );
 
   Future<int?> malId(String url) async => (await host.getDetail(url)).malId;
 }
@@ -80,7 +85,7 @@ abstract final class CatalogMatchScoring {
     final items = <MediaItem>[];
     for (final query in id.queries()) {
       try {
-        items.addAll((await source.search(query)).take(8));
+        items.addAll((await source.search(query, media: media)).take(8));
       } on Object {
         // A failing source is skipped.
       }

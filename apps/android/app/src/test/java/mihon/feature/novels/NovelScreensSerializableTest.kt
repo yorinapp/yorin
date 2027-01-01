@@ -4,8 +4,9 @@ import cafe.adriel.voyager.core.screen.Screen
 import io.kotest.matchers.shouldBe
 import mihon.feature.media.discover.CatalogMedia
 import mihon.feature.media.discover.CatalogQuery
+import mihon.feature.media.discover.seeall.SeeAllScreen
+import mihon.feature.media.discover.seeall.SeeAllSource
 import mihon.feature.media.discover.ui.CatalogInfoScreen
-import mihon.feature.media.discover.ui.DiscoverGridScreen
 import mihon.feature.novels.opds.Gutenberg
 import mihon.feature.novels.ui.GutenbergScreen
 import mihon.feature.novels.ui.NovelDetailScreen
@@ -39,6 +40,9 @@ class NovelScreensSerializableTest {
     @Test
     fun `discover screens serialize`() {
         assertSerializable(CatalogInfoScreen(CatalogMedia(id = 1, synonyms = listOf("a"))))
-        assertSerializable(DiscoverGridScreen("Trending", CatalogQuery()))
+        assertSerializable(SeeAllScreen("Trending", SeeAllSource.AniList(CatalogQuery())))
+        assertSerializable(SeeAllScreen("Popular", SeeAllSource.Catalog("addon", "movie/top", "Drama")))
+        assertSerializable(SeeAllScreen("Recommended", SeeAllSource.TraktRecommendations))
+        assertSerializable(SeeAllScreen("Because", SeeAllSource.Because(1)))
     }
 }

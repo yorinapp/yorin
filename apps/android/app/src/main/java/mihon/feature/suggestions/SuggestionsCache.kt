@@ -30,7 +30,7 @@ private data class StoredEntry(val storedAt: Long, val ttl: Long, val payload: S
 /** [SuggestionsCache] in an app-state preference, so it survives launches without joining backups or sync. */
 class PreferenceSuggestionsCache(preferenceStore: PreferenceStore, private val json: Json) : SuggestionsCache {
     private val store = preferenceStore.getObjectFromString(
-        key = Preference.appStateKey("suggestions_cache_v1"),
+        key = Preference.appStateKey("suggestions_cache_v2"),
         defaultValue = emptyMap<String, StoredEntry>(),
         serializer = { json.encodeToString(it) },
         deserializer = {

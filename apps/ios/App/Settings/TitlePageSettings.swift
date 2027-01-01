@@ -132,6 +132,8 @@ struct TitleMenuItem: Identifiable, Hashable {
                 item("edit", "Edit", "pencil"),
                 item("sourceSettings", "Source settings", "gearshape"),
                 item("migrate", "Migrate", "arrow.left.arrow.right"),
+                item("suggestions", "Suggestions", "square.grid.2x2"),
+                item("recommendations", "Recommendations", "sparkles"),
                 item("social", "Suggest to a friend", "person.2"),
                 item("recommend", "Recommend to a friend", "paperplane"),
                 item("markAllRead", "Mark all as read", "eye"),
@@ -140,17 +142,21 @@ struct TitleMenuItem: Identifiable, Hashable {
             // The plain build has no social features, so its menu has no friend entry.
             return Social.features == nil ? manga.filter { $0.id != "social" } : manga
         case .anime, .movies:
-            return [
+            let video = [
                 item("refresh", "Refresh", "arrow.clockwise"),
                 item("markWatched", "Mark as watched", "checkmark.circle"),
                 item("download", "Download", "arrow.down.circle"),
                 item("editCategories", "Edit categories", "folder"),
                 item("tracking", "Tracking", "arrow.triangle.2.circlepath"),
                 item("matchAniList", "Match with AniList", "link"),
+                item("suggestions", "Suggestions", "square.grid.2x2"),
+                item("recommendations", "Recommendations", "sparkles"),
                 item("recommend", "Recommend to a friend", "paperplane"),
                 item("share", "Share", "square.and.arrow.up"),
                 item("openBrowser", "Open in browser", "safari"),
             ]
+            // Suggestions is on anime pages only.
+            return kind == .anime ? video : video.filter { !["suggestions", "recommendations"].contains($0.id) }
         case .books:
             return [
                 item("webView", "Open in WebView", "globe"),

@@ -11,9 +11,9 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use yorin_media_core::{ranker, StreamContainer, StreamKind};
-use yorin_media_src::{manager::Installed, CallOptions, MediaError};
+use yorin_media_src::{manager::Installed, repo::RepoFormat, CallOptions, MediaError};
 
-use crate::App;
+use crate::{anilist, App};
 
 pub struct Failure(StatusCode, String);
 
@@ -219,9 +219,19 @@ pub struct Search {
 
 pub async fn search(State(app): State<App>, Path(id): Path<String>, Query(query): Query<Search>) -> Answer<Value> {
     let installed = source(&app, &id)?;
+    let words = query.q.trim();
+    // Seanime's providers look titles up by AniList id.
+    let media = match installed.entry.format {
+        RepoFormat::Seanime => anilist::media_for_search(&app.net, words).await,
+        _ => None,
+    };
+    let options = CallOptions {
+        media,
+        ..Default::default()
+    };
     let results = installed
         .source
-        .search(query.q.trim(), query.page.unwrap_or(1).max(1), &CallOptions::default())
+        .search(words, query.page.unwrap_or(1).max(1), &options)
         .await?;
     Ok(Json(json!({ "items": cards(&app, &results) })))
 }
@@ -237,6 +247,7 @@ pub async fn title(State(app): State<App>, Path(id): Path<String>, Query(target)
     // Some sources list the episodes of the asked audio only, so the category goes into both calls.
     let options = CallOptions {
         category: category(target.category),
+        ..Default::default()
     };
     let detail = installed.source.get_detail(&target.url, &options).await?;
     let mut list = detail["episodes"].as_array().cloned().unwrap_or_default();
@@ -311,6 +322,7 @@ pub async fn streams(State(app): State<App>, Path(id): Path<String>, Query(targe
             &target.url,
             &CallOptions {
                 category: category.clone(),
+                ..Default::default()
             },
         )
         .await?;

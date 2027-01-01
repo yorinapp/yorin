@@ -1,5 +1,18 @@
 import type { ProviderKey, RecommendedItem } from './types';
 
+/** Cards in either row on the title page; the full pages hold up to 300. */
+export const ROW_CAP = 20;
+
+/**
+ * The full list after another page: what is on screen stays where it is (a later page can raise a title's rank), with
+ * fresh details, and new titles follow in the merged order.
+ */
+export function appendNew<T extends { id: number }>(shown: T[], next: T[]): T[] {
+  const fresh = new Map(next.map((i) => [i.id, i]));
+  const have = new Set(shown.map((i) => i.id));
+  return [...shown.map((i) => fresh.get(i.id) ?? i), ...next.filter((i) => !have.has(i.id))];
+}
+
 /** The small marks on a Recommended card and in the See all groups. */
 export const PROVIDER_MARK: Record<ProviderKey, string> = {
   anilist: 'AL',
@@ -50,7 +63,7 @@ export interface RecommendedGroups {
   byProvider: { provider: ProviderKey; name: string; items: RecommendedItem[] }[];
 }
 
-/** See all's Recommended page: "Best matches" first, then one group per provider (a title can sit in several). */
+/** The Recommendations page: "Best matches" first, then one group per provider (a title can sit in several). */
 export function groupRecommended(items: RecommendedItem[]): RecommendedGroups {
   return {
     best: items.filter((i) => i.providers.length > 1),
@@ -89,7 +102,7 @@ export function recommendedPhase(items: RecommendedItem[], failed: string[]): 'r
   return failed.length > 0 ? 'failed' : 'empty';
 }
 
-/** The See all page for a row: it opens on the row it was tapped from. */
+/** The full page of one row: `source` is Suggestions, `recommended` is Recommendations. */
 export function seeAllHref(args: {
   row: 'source' | 'recommended';
   kind: 'manga' | 'anime';

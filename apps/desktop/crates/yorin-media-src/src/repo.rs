@@ -58,6 +58,23 @@ impl RepoEntry {
         media_source_id(&self.repository, &self.script_id)
     }
 
+    /// The page of a title of this source, for "Open in browser" and Share. A Seanime provider's ids are its own keys,
+    /// not paths of its site, so only one that is a link has a page.
+    pub fn page_url(&self, url: &str) -> Option<String> {
+        if url.starts_with("https://") || url.starts_with("http://") {
+            return Some(url.to_string());
+        }
+        if self.format == RepoFormat::Seanime {
+            return None;
+        }
+        let base = self.base_url.as_deref()?;
+        Some(format!(
+            "{}/{}",
+            base.trim_end_matches('/'),
+            url.trim_start_matches('/')
+        ))
+    }
+
     pub fn is_verified(&self) -> bool {
         self.format == RepoFormat::Shiori
     }

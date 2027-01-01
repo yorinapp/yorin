@@ -158,6 +158,8 @@ data class ManagedItem(
     val icon: Any? = null,
     /** Shown in red: installed but not loadable. */
     val problem: String? = null,
+    /** Installed but its signature is not trusted yet: the fix is Trust, not a reinstall. */
+    val untrusted: Boolean = false,
     /** From a repository Yorin does not check. */
     val unverified: Boolean = false,
     /** The source's own site, for "Open site". */

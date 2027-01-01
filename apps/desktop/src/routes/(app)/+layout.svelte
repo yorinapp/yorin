@@ -144,7 +144,7 @@
   // Pages that start with a full-bleed hero get a light toolbar until scrolled.
   const heroRoute = $derived(
     page.url.pathname === '/' ||
-      page.url.pathname.startsWith('/discover') ||
+      page.url.pathname === '/discover' ||
       page.url.pathname.startsWith('/title') ||
       page.url.pathname.startsWith('/manga/'),
   );

@@ -107,6 +107,9 @@ class JsExtensionManager(
     /** The `index.json` URLs the user added; none are built in. */
     val repositories: StateFlow<List<String>> = repoList.asStateFlow()
 
+    /** The repository that lists [pkg], if any (the first one read when several do). */
+    fun listUrlOf(pkg: String): String? = listedIn[pkg]
+
     /** Null until the installed extensions have loaded. */
     val installed: StateFlow<Map<String, Installed>?> = installedMap.asStateFlow()
     val broken: StateFlow<Map<String, Broken>> = brokenMap.asStateFlow()

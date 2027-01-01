@@ -485,7 +485,8 @@ final novelRepoIndexesProvider = FutureProvider<List<RepoIndexLoad<NovelRepoInde
 
 /// A media repository's source as a catalog entry (iOS `AvailableItem(MediaRepoEntry)`): Anime unless its types
 /// are only films and series, Movies & TV when it has those.
-CatalogEntry mediaCatalogEntry(MediaRepoEntry entry, {required bool installed, bool hasUpdate = false}) {
+/// [listedIn] is the repository that offers it: a Seanime marketplace's entry keeps its own manifest's address.
+CatalogEntry mediaCatalogEntry(MediaRepoEntry entry, {required bool installed, bool hasUpdate = false, String? listedIn}) {
   final types = {for (final t in entry.types) t.toLowerCase()};
   final anime = (types.isEmpty || types.contains('anime')) && !entry.isMangaShim;
   return CatalogEntry(
@@ -495,7 +496,7 @@ CatalogEntry mediaCatalogEntry(MediaRepoEntry entry, {required bool installed, b
     name: entry.name,
     lang: entry.lang,
     versionName: entry.version,
-    repository: entry.repository.toString(),
+    repository: listedIn ?? entry.repository.toString(),
     tabs: {
       if (anime) SourcesTab.anime,
       if (entry.isMangaShim) SourcesTab.manga,
@@ -637,6 +638,7 @@ final catalogProvider = Provider<List<CatalogEntry>>((ref) {
       final shimExtension = shim == null ? null : installedShims[JsExtensionManager.shimPackage(shim, entry.scriptId)];
       entries.add(mediaCatalogEntry(
         entry,
+        listedIn: load.url,
         installed: installed != null || shimExtension != null,
         // A shim source is a JS extension that remembers the repository version it was installed from.
         hasUpdate: installed != null ? entry.isNewerThan(installed) : shimExtension != null && shimHasUpdate(entry, shimExtension.info.versionName),

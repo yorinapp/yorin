@@ -207,6 +207,19 @@ fn runs_a_wasm_source_through_the_host() {
 }
 
 #[test]
+fn a_panic_fails_the_call_and_leaves_the_source_usable() {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let src = source(&runtime, Arc::new(Mutex::new(vec![])));
+    runtime.block_on(async {
+        match src.run(|_| -> Result<(), AixError> { panic!("boom") }).await {
+            Err(AixError::Aborted(reason)) => assert_eq!(reason, "boom"),
+            other => panic!("unexpected {other:?}"),
+        }
+        assert_eq!(src.listings().await.unwrap().len(), 2);
+    });
+}
+
+#[test]
 fn a_processed_page_may_be_the_input_image() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let src = source(&runtime, Arc::new(Mutex::new(vec![])));

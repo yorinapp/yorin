@@ -1,4 +1,4 @@
-/** The shapes of `suggestions_source` and `suggestions_recommended` (`src-tauri/src/tracking/suggestions.rs`). */
+/** The shapes of `suggestions_source`, `suggestions_source_full` and `suggestions_recommended` (`src-tauri/src/tracking/suggestions.rs`). */
 export interface SourceSuggestion {
   id: number;
   title: string;
@@ -11,6 +11,12 @@ export interface SourceRow {
   supported: boolean;
   sourceName: string;
   items: SourceSuggestion[];
+}
+
+/** `suggestions_source_full`: the Suggestions page's list so far. */
+export interface SourceList extends SourceRow {
+  /** There are further pages to ask for. */
+  more: boolean;
 }
 
 export type ProviderKey = 'anilist' | 'mangaupdates' | 'myanimelist';

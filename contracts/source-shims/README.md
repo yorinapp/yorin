@@ -178,7 +178,10 @@ What each host must provide, per format:
   call, so no reload is needed. Search and smart search always get a full `media` (`id`, `idMal`, `status`, `format`,
   `englishTitle`, `romajiTitle`, `episodeCount`, `absoluteSeasonOffset`, `synonyms`, `isAdult`, `startDate {year,
   month, day}`): unknown numbers are null, `format`/`status` "", `startDate` always an object. Streams build it from
-  the query (or `options.media`, the third `search` argument, when a host knows the AniList entry); torrents from
+  the query (or `options.media`, the third `search` argument, when a host knows the AniList entry: pass it whenever
+  searching a source for a known title, as providers look titles up by `media.id`/`idMal`; every app does, for a typed
+  search too, with the AniList entry the words name). A streaming provider's ids are its
+  own keys, not paths: never open one as a page; torrents from
   the query and the ani.zip mapping when the shim read one.
 - **Seanime manga providers**: `vendor.js` (`LoadDoc`); nothing else new. Search only: Popular and Latest say
   "search it instead".

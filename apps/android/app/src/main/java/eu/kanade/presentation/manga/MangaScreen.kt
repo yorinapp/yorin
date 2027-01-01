@@ -80,6 +80,7 @@ import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import mihon.feature.foldersync.MangaContinueElsewhere
 import mihon.feature.habits.CatchUpBanner
+import mihon.feature.suggestions.SuggestionsSeeAllScreen
 import mihon.feature.titles.TitleKind
 import mihon.feature.titles.displayTitle
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -140,6 +141,7 @@ fun MangaScreen(
     onSuggestClicked: (() -> Unit)?,
     onRecommendClicked: (() -> Unit)?,
     onEditNotesClicked: () -> Unit,
+    onSuggestionsClicked: ((SuggestionsSeeAllScreen.Page) -> Unit)?,
 
     // For bottom action menu
     onMultiBookmarkClicked: (List<Chapter>, bookmarked: Boolean) -> Unit,
@@ -194,6 +196,7 @@ fun MangaScreen(
             onSuggestClicked = onSuggestClicked,
             onRecommendClicked = onRecommendClicked,
             onEditNotesClicked = onEditNotesClicked,
+            onSuggestionsClicked = onSuggestionsClicked,
             onMultiBookmarkClicked = onMultiBookmarkClicked,
             onMultiMarkAsReadClicked = onMultiMarkAsReadClicked,
             onMarkPreviousAsReadClicked = onMarkPreviousAsReadClicked,
@@ -235,6 +238,7 @@ fun MangaScreen(
             onSuggestClicked = onSuggestClicked,
             onRecommendClicked = onRecommendClicked,
             onEditNotesClicked = onEditNotesClicked,
+            onSuggestionsClicked = onSuggestionsClicked,
             onMultiBookmarkClicked = onMultiBookmarkClicked,
             onMultiMarkAsReadClicked = onMultiMarkAsReadClicked,
             onMarkPreviousAsReadClicked = onMarkPreviousAsReadClicked,
@@ -286,6 +290,7 @@ private fun MangaScreenSmallImpl(
     onSuggestClicked: (() -> Unit)?,
     onRecommendClicked: (() -> Unit)?,
     onEditNotesClicked: () -> Unit,
+    onSuggestionsClicked: ((SuggestionsSeeAllScreen.Page) -> Unit)?,
 
     // For bottom action menu
     onMultiBookmarkClicked: (List<Chapter>, bookmarked: Boolean) -> Unit,
@@ -365,6 +370,7 @@ private fun MangaScreenSmallImpl(
                 onClickSuggest = onSuggestClicked,
                 onClickRecommend = onRecommendClicked,
                 onClickEditNotes = onEditNotesClicked,
+                onClickSuggestions = onSuggestionsClicked,
                 actionModeCounter = state.selectedChapters.size,
                 onCancelActionMode = { onAllChapterSelected(false) },
                 onSelectAll = { onAllChapterSelected(true) },
@@ -560,6 +566,7 @@ fun MangaScreenLargeImpl(
     onSuggestClicked: (() -> Unit)?,
     onRecommendClicked: (() -> Unit)?,
     onEditNotesClicked: () -> Unit,
+    onSuggestionsClicked: ((SuggestionsSeeAllScreen.Page) -> Unit)?,
 
     // For bottom action menu
     onMultiBookmarkClicked: (List<Chapter>, bookmarked: Boolean) -> Unit,
@@ -632,6 +639,7 @@ fun MangaScreenLargeImpl(
                 onClickSuggest = onSuggestClicked,
                 onClickRecommend = onRecommendClicked,
                 onClickEditNotes = onEditNotesClicked,
+                onClickSuggestions = onSuggestionsClicked,
                 onCancelActionMode = { onAllChapterSelected(false) },
                 actionModeCounter = state.selectedChapters.size,
                 onSelectAll = { onAllChapterSelected(true) },

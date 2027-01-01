@@ -1,4 +1,33 @@
 import Foundation
+import MediaCore
+import MediaRuntime
+
+extension CatalogMedia {
+    /// The entry as the shared matching rules see it (`docs/anime-match.md`).
+    var animeIdentity: AnimeMatch.Identity {
+        AnimeMatch.Identity(
+            anilistID: id,
+            malID: idMal,
+            romaji: romaji ?? userPreferred ?? (english == nil ? title : nil),
+            english: english,
+            native: native,
+            synonyms: synonyms,
+            year: startYear,
+            format: format,
+            episodes: episodes
+        )
+    }
+
+    /// The `options.media` of a source search for this entry.
+    var seanimeMedia: JSONValue {
+        animeIdentity.seanimeMedia(status: status)
+    }
+
+    /// `seanimeMedia` when `query` is one of the entry's titles; nil leaves the source host to look the words up.
+    func seanimeMedia(for query: String) -> JSONValue? {
+        animeIdentity.isNamed(query) ? seanimeMedia : nil
+    }
+}
 
 /// One AniList anime as Discover, Schedule and the matcher see it.
 struct CatalogMedia: Codable, Hashable, Sendable, Identifiable {
@@ -155,6 +184,8 @@ struct CatalogQuery: Codable, Hashable, Sendable {
     var sort: CatalogSort = .popularity
     var season: CatalogSeason?
     var year: Int?
+    /// A whole decade by its first year (1990), instead of `year`.
+    var decade: Int?
     var format: CatalogFormat?
     var genre: String?
     var search: String?
@@ -172,10 +203,12 @@ enum AniListQueries {
 
     private static let browseQuery = """
     query ($page: Int, $perPage: Int, $sort: [MediaSort], $season: MediaSeason, $seasonYear: Int, \
-    $format: MediaFormat, $genre: String, $search: String, $isAdult: Boolean) { \
+    $format: MediaFormat, $genre: String, $search: String, $isAdult: Boolean, $startDate_greater: FuzzyDateInt, \
+    $startDate_lesser: FuzzyDateInt) { \
     Page(page: $page, perPage: $perPage) { pageInfo { hasNextPage } \
     media(type: ANIME, sort: $sort, season: $season, seasonYear: $seasonYear, format: $format, \
-    genre: $genre, search: $search, isAdult: $isAdult) { \(fields) } } }
+    genre: $genre, search: $search, isAdult: $isAdult, startDate_greater: $startDate_greater, \
+    startDate_lesser: $startDate_lesser) { \(fields) } } }
     """
 
     private static let recommendationsQuery = """
@@ -195,6 +228,10 @@ enum AniListQueries {
         var variables: [String: Any] = ["page": page, "perPage": perPage, "sort": [query.sort.rawValue]]
         variables["season"] = query.season?.rawValue
         variables["seasonYear"] = query.year
+        if let range = query.decade.map(SeeAll.aniListDecadeRange) {
+            variables["startDate_greater"] = range.greater
+            variables["startDate_lesser"] = range.lesser
+        }
         variables["format"] = query.format?.rawValue
         variables["genre"] = query.genre
         if let search = query.search, !search.trimmingCharacters(in: .whitespaces).isEmpty {

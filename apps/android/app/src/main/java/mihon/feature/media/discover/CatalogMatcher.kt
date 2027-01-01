@@ -9,6 +9,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import mihon.feature.media.runtime.InstalledMediaSource
 import mihon.feature.media.runtime.MediaItem
+import mihon.feature.media.runtime.MediaOptions
 import mihon.feature.media.runtime.MediaSourceManager
 import mihon.feature.tracklibrary.TitleMatcher
 import shiori.domain.media.model.MediaMapping
@@ -148,7 +149,7 @@ class CatalogMatcher(
     /** The saved match, else a fresh search of every anime source; null when none has it. */
     suspend fun match(media: CatalogMedia): CatalogMatch? {
         stored(media)?.let { return it }
-        val found = findBest(media, animeSources().map(::matchable)) ?: return null
+        val found = findBest(media, animeSources().map { matchable(it, media) }) ?: return null
         remember(media, found.sourceId, found.url)
         return found
     }
@@ -160,7 +161,7 @@ class CatalogMatcher(
     suspend fun matchAll(media: CatalogMedia): List<CatalogMatch> = coroutineScope {
         val saved = stored(media)
         val found = animeSources().filter { it.id != saved?.sourceId }
-            .map { source -> async { bestOn(media, matchable(source))?.first } }
+            .map { source -> async { bestOn(media, matchable(source, media))?.first } }
             .awaitAll()
             .filterNotNull()
         listOfNotNull(saved) + found
@@ -169,7 +170,7 @@ class CatalogMatcher(
     /** [sourceId]'s strict match for [media], searched fresh; null when that source doesn't have it. */
     suspend fun matchOn(media: CatalogMedia, sourceId: Long): CatalogMatch? {
         val source = animeSources().firstOrNull { it.id == sourceId } ?: return null
-        return bestOn(media, matchable(source))?.first
+        return bestOn(media, matchable(source, media))?.first
     }
 
     /** The remembered match for AniList title [anilistId] on [sourceId], if any. */
@@ -218,10 +219,12 @@ class CatalogMatcher(
         repository.upsertMapping(MediaMapping(PROVIDER, media.id.toString(), sourceId, url, now))
     }
 
-    private fun matchable(source: InstalledMediaSource) = object : MatchableSource {
+    private fun matchable(source: InstalledMediaSource, media: CatalogMedia) = object : MatchableSource {
+        private val options = MediaOptions(extra = mapOf("media" to AnimeIdentity.from(media).mediaObject()))
+
         override val id = source.id
         override val name = source.entry.name
-        override suspend fun search(query: String) = source.host.search(query)
+        override suspend fun search(query: String) = source.host.search(query, options = options)
         override suspend fun malId(url: String) = source.host.getDetail(url).malId
     }
 

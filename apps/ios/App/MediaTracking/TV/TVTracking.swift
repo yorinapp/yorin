@@ -220,6 +220,14 @@ final class TVTracking {
         return Self.interleave(shows.compactMap { TVRecommendation($0) }, movies.compactMap { TVRecommendation($0) })
     }
 
+    /// Recommended for you's See all: up to 100 of each, interleaved as the row is; empty when not logged in.
+    func allRecommendations() async throws -> [TVRecommendation] {
+        guard trakt.isLoggedIn else { return [] }
+        let shows = try await trakt.allRecommendations(kind: .tv)
+        let movies = try await trakt.allRecommendations(kind: .movie)
+        return Self.interleave(shows.compactMap { TVRecommendation($0) }, movies.compactMap { TVRecommendation($0) })
+    }
+
     /// "More like this": Trakt's related titles for an IMDb id (no login needed).
     func related(imdbID: String, movie: Bool) async -> [TVRecommendation] {
         let kind: MediaKind = movie ? .movie : .tv

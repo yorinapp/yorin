@@ -48,6 +48,7 @@ class MediaDetailState {
     this.infoLoading = false,
     this.sourceExtras = const {},
     this.baseUrl,
+    this.opaqueIds = false,
     this.query = '',
     this.selecting = false,
     this.selected = const {},
@@ -71,6 +72,9 @@ class MediaDetailState {
   final bool infoLoading;
   final Map<String, EpisodeExtra> sourceExtras;
   final String? baseUrl;
+
+  /// The source's ids are not paths of its site ([MediaSourceHost.opaqueIds]).
+  final bool opaqueIds;
   final String query;
   final bool selecting;
   final Set<int> selected;
@@ -100,6 +104,7 @@ class MediaDetailState {
     bool? infoLoading,
     Map<String, EpisodeExtra>? sourceExtras,
     String? baseUrl,
+    bool? opaqueIds,
     String? query,
     bool? selecting,
     Set<int>? selected,
@@ -121,6 +126,7 @@ class MediaDetailState {
         infoLoading: infoLoading ?? this.infoLoading,
         sourceExtras: sourceExtras ?? this.sourceExtras,
         baseUrl: baseUrl ?? this.baseUrl,
+        opaqueIds: opaqueIds ?? this.opaqueIds,
         query: query ?? this.query,
         selecting: selecting ?? this.selecting,
         selected: selected ?? this.selected,
@@ -308,6 +314,8 @@ class MediaDetailModel extends Notifier<MediaDetailState> {
   String? webUrl(String Function(String entryUrl) stremioWebUrl) {
     if (isStremio) return stremioWebUrl(target.url);
     final url = target.url;
+    // A Seanime provider's ids are its own keys (`ani:1|...`), not paths of its site: only a link has a page.
+    if (state.opaqueIds) return url.startsWith('https://') || url.startsWith('http://') ? url : null;
     if (Uri.tryParse(url)?.hasScheme ?? false) return url;
     var base = state.baseUrl;
     if (base == null || base.isEmpty) return null;
@@ -398,7 +406,12 @@ class MediaDetailModel extends Notifier<MediaDetailState> {
       return;
     }
     final installed = ref.read(installedSourceNameProvider(target.sourceId));
-    state = state.copyWith(loading: true, baseUrl: host.description.info.baseUrl, sourceName: installed);
+    state = state.copyWith(
+      loading: true,
+      baseUrl: host.description.info.baseUrl,
+      opaqueIds: host.opaqueIds,
+      sourceName: installed,
+    );
     try {
       final (fresh, list) = await MediaStore.fetch(host, target.url);
       if (!ref.mounted) return;

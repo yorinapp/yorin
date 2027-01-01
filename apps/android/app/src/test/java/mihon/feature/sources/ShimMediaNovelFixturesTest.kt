@@ -76,7 +76,7 @@ class ShimMediaNovelFixturesTest {
         val spec = ShimFixtureSupport.json(File(dir, "cases.json"))
         val cases = spec["cases"]!!.jsonArray.map { it.jsonObject }
             .filter { it["context"]?.jsonPrimitive?.content in setOf("media", "manifest") }
-        cases.size shouldBe 21
+        cases.size shouldBe 22
         val failures = mutableListOf<String>()
         for (case in cases) {
             val name = "seanime: ${case["name"]!!.jsonPrimitive.content}"

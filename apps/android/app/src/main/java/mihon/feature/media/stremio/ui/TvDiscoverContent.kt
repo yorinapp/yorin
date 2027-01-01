@@ -33,6 +33,8 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
 import mihon.feature.media.discover.Loadable
+import mihon.feature.media.discover.seeall.SeeAllScreen
+import mihon.feature.media.discover.seeall.SeeAllSource
 import mihon.feature.media.discover.ui.DiscoverHeader
 import mihon.feature.media.discover.ui.DiscoverHeroSkeleton
 import mihon.feature.media.discover.ui.DiscoverLayoutPreferences
@@ -45,6 +47,7 @@ import mihon.feature.media.stremio.StremioMetaPreview
 import mihon.feature.media.stremio.TvCatalogRow
 import mihon.feature.media.stremio.TvDiscoverRows
 import mihon.feature.media.stremio.TvRow
+import mihon.feature.media.stremio.seeAllSource
 import mihon.feature.media.tracking.tv.ui.TvRecommendedForYou
 import mihon.feature.media.ui.MediaCarouselPoster
 import mihon.feature.media.ui.detail.MediaDetailScreen
@@ -139,7 +142,9 @@ fun TvDiscoverContent(contentPadding: PaddingValues) {
                         val row = state.row(TvRow.POPULAR_MOVIES.id) ?: state.catalogRows.firstOrNull {
                             it.catalog.genres.contains(genre)
                         } ?: return@GenreCapsules
-                        navigator.push(StremioCatalogScreen(row.addon.key, row.catalog.key, genre, genre))
+                        navigator.push(
+                            SeeAllScreen(genre, SeeAllSource.Catalog(row.addon.key, row.catalog.key, genre)),
+                        )
                     }
                 }
                 else -> state.row(id)?.let { row ->
@@ -147,22 +152,12 @@ fun TvDiscoverContent(contentPadding: PaddingValues) {
                     if (loadable is Loadable.Ready && loadable.value.isEmpty()) return@let
                     item(key = id) {
                         CatalogRow(
-                            row = row,
                             title = titles[id].orEmpty(),
                             caption = rowCaption(row, state.year),
                             loadable = loadable,
                             onOpen = open,
                             onRetry = { viewModel.retry(id) },
-                            onSeeAll = {
-                                navigator.push(
-                                    StremioCatalogScreen(
-                                        addonKey = row.addon.key,
-                                        catalogKey = row.catalog.key,
-                                        title = titles[id].orEmpty(),
-                                        genre = row.extra.firstOrNull { it.first == "genre" }?.second,
-                                    ),
-                                )
-                            },
+                            onSeeAll = { navigator.push(SeeAllScreen(titles[id].orEmpty(), row.seeAllSource())) },
                         )
                     }
                 }
@@ -201,7 +196,6 @@ fun TvDiscoverContent(contentPadding: PaddingValues) {
 
 @Composable
 private fun CatalogRow(
-    row: TvCatalogRow,
     title: String,
     caption: String?,
     loadable: Loadable<List<StremioMetaPreview>>,
@@ -216,13 +210,7 @@ private fun CatalogRow(
             PosterRowSkeleton()
         }
         is Loadable.Ready -> {
-            DiscoverHeader(
-                title,
-                caption,
-                onSeeAll.takeIf {
-                    row.catalog.supports("skip") || loadable.value.size >= 10
-                },
-            )
+            DiscoverHeader(title, caption, onSeeAll)
             StremioPosterRow(loadable.value, onOpen)
         }
     }

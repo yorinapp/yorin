@@ -16,7 +16,7 @@ struct SeanimeShimFixtureTests {
     }()
 
     @Test func countsAreNotEmpty() {
-        #expect(Self.cases.count == 21)
+        #expect(Self.cases.count == 22)
     }
 
     @Test(arguments: cases)

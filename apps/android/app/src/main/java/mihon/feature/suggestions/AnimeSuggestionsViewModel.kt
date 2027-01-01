@@ -83,6 +83,21 @@ class AnimeSuggestionsViewModel(
     private val events = Channel<SuggestionsEvent>(Channel.UNLIMITED)
     override val eventFlow: Flow<SuggestionsEvent> = events.receiveAsFlow()
 
+    private val full = SourceFullRows(viewModelScope) {
+        val current = series.value
+        val host = manager.source(sourceId)
+        if (current == null || host == null) return@SourceFullRows null
+        SourceFullList(SourceHit(url, current.title, null), current.synonyms) { query, page, filtered ->
+            // No filters on a media source: see the row's loader.
+            if (!filtered) {
+                emptyList()
+            } else {
+                host.search(query, page).map { SourceHit(it.url, it.title, it.cover) }
+            }
+        }
+    }
+    override val fullSource = full.state
+
     override fun provide(series: SuggestionsSeries) {
         this.series.value = series
     }
@@ -96,6 +111,11 @@ class AnimeSuggestionsViewModel(
     override fun retrySource() = loadSource(retry = true)
 
     override fun retryRecommended() = loadRecommended(retry = true)
+
+    override fun loadFullSource() = full.load(retry = false)
+    override fun loadMoreSource() = full.loadMore()
+    override fun retryFullSource() = full.load(retry = true)
+    override fun loadRecommendations() = loadRecommended(retry = false)
 
     private fun loadSource(retry: Boolean) {
         val state = mutableSource.value

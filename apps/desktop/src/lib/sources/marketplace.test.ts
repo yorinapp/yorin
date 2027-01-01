@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ShimPreview } from '$lib/ipc/bindings';
 import { mergeByLanguage } from './available';
-import { marketplaceAnime, shimAvailable } from './builders';
+import { marketplaceAnime, repoCounts, shimAvailable } from './builders';
 
 const entry = (sourceId: string, kind: string, lang = 'en', supported = true) => ({
   sourceId,
@@ -43,5 +43,12 @@ describe('Seanime marketplace', () => {
     expect(rows.map((r) => r.kind)).toEqual(['manga', 'anime']);
     const italian = marketplaceAnime(market, async () => {}).filter((i) => i.lang === 'it');
     expect(mergeByLanguage(italian, ['en'])).toEqual([]);
+  });
+
+  it("counts the streaming and torrent providers in the repository's line", () => {
+    const manga = [{ installed: true }, { installed: false }];
+    expect(repoCounts([...manga, ...marketplaceAnime(market, async () => {})])).toBe(
+      '1 installed · 4 available',
+    );
   });
 });

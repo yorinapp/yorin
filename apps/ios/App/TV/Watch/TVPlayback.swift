@@ -129,17 +129,7 @@ enum TVPlayback {
     // MARK: Anime on a media extension
 
     static func identity(_ media: CatalogMedia) -> AnimeMatch.Identity {
-        AnimeMatch.Identity(
-            anilistID: media.id,
-            malID: media.idMal,
-            romaji: media.romaji ?? media.userPreferred ?? (media.english == nil ? media.title : nil),
-            english: media.english,
-            native: media.native,
-            synonyms: media.synonyms,
-            year: media.startYear,
-            format: media.format,
-            episodes: media.episodes
-        )
+        media.animeIdentity
     }
 
     static func candidate(_ item: MediaItem) -> AnimeMatch.Candidate {
@@ -155,7 +145,8 @@ enum TVPlayback {
 
     /// The source's own search results for `query`, best AniList score first.
     static func search(host: MediaSourceHost, query: String, catalog: CatalogMedia?) async throws -> [MediaItem] {
-        let found = try await host.search(query: query, page: 1)
+        let options = MediaCallOptions(media: catalog?.seanimeMedia(for: query))
+        let found = try await host.search(query: query, page: 1, options: options)
         guard let catalog else { return found }
         let ranked = AnimeMatch.rank(identity(catalog), found.map(candidate))
         return ranked.compactMap { entry in found.first { $0.url == entry.candidate.url } }
@@ -176,7 +167,10 @@ enum TVPlayback {
         }
         let who = identity(catalog)
         for query in who.queries(max: 3) {
-            let found = try await recording(sourceID, app: app) { try await host.search(query: query, page: 1) }
+            let options = MediaCallOptions(media: catalog.seanimeMedia)
+            let found = try await recording(sourceID, app: app) {
+                try await host.search(query: query, page: 1, options: options)
+            }
             let ranked = AnimeMatch.rank(who, found.map(candidate))
             if let best = ranked.first, best.score >= AnimeMatch.accept,
                let item = found.first(where: { $0.url == best.candidate.url }) {

@@ -8,6 +8,8 @@ import 'package:path/path.dart' as p;
 import '../../data/db/media_records.dart';
 import '../../data/db/providers.dart';
 import '../../data/db/repositories/media_repository.dart';
+import '../../features/media_show/catalog/catalog_providers.dart' show aniListClientProvider;
+import '../../features/media_show/catalog/seanime_media.dart';
 import '../js/js_sources_provider.dart';
 import '../js/js_shim_scripts.dart' show MangaShimFormat;
 import '../mihon/aniyomi_media_source.dart';
@@ -95,6 +97,7 @@ final mediaSourceManagerProvider = FutureProvider<MediaSourceManager>((ref) asyn
       ref.watch(mediaSecretStoreProvider),
     ),
     downloads: clients.client(),
+    mediaLookup: (query) => SeanimeMedia.forSearch(ref.read(aniListClientProvider), query),
     log: (level, message) => debugPrint('[$level] $message'),
   );
   ref.onDispose(manager.dispose);

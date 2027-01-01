@@ -142,7 +142,13 @@ struct ModernTVBrowseView: View {
             }
         case TvDiscoverRows.recommended:
             if !model.recommended.isEmpty {
-                shelf(id, title: model.title(id), caption: "Trakt", state: .ready(model.recommended))
+                shelf(
+                    id,
+                    title: model.title(id),
+                    caption: "Trakt",
+                    state: .ready(model.recommended),
+                    seeAll: { navigate(.seeAll(title: model.title(id), list: .traktRecommendations)) }
+                )
             }
         case TvDiscoverRows.genres:
             if !model.genres.isEmpty {
@@ -198,9 +204,9 @@ struct ModernTVBrowseView: View {
         )
     }
 
-    /// See all, when the catalog pages with `skip` or the row has 10+ items (as Traditional's Discover).
+    /// See all for a catalog row that has something in it (as Traditional's Discover).
     private func seeAll(_ id: String) -> (() -> Void)? {
-        guard let row = model.row(id), row.catalog.pagesWithSkip || (model.rows[id]?.value?.count ?? 0) >= 10 else {
+        guard let row = model.row(id), model.rows[id]?.value?.isEmpty == false else {
             return nil
         }
         return {

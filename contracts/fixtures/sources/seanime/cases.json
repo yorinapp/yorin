@@ -6,6 +6,7 @@
     "Referer"
   ],
   "sources": {
+    "by-id": { "manifest": "stream.json", "manifestUrl": "https://example.test/seanime/stream.json", "code": "by-id.js", "sourceId": "seanime.example-stream" },
     "manga": {
       "manifest": "manga.json",
       "manifestUrl": "https://example.test/seanime/manga.json",
@@ -61,6 +62,7 @@
     }
   },
   "routes": [
+    { "url": "https://stream.seanime.example.test/by-id?anilist=4242&mal=77&year=2023&q=example%20show", "body": [{ "id": "ex-show", "title": "Example Show", "url": "https://stream.seanime.example.test/a/ex-show", "subOrDub": "sub" }] },
     {
       "url": "https://seanime.example.test/manga/search?q=example%20compass",
       "file": "pages/search.html"
@@ -610,6 +612,17 @@
             "getSettings"
           ]
         }
+      }
+    },
+    {
+      "name": "stream search hands the host's options.media to the provider (a provider that looks a title up by its AniList id)",
+      "context": "media",
+      "source": "by-id",
+      "call": "search",
+      "args": ["example show", 1, { "media": { "id": 4242, "idMal": 77, "romajiTitle": "Example Show", "englishTitle": null, "synonyms": [], "format": "TV", "episodeCount": 12, "startDate": { "year": 2023 } } }],
+      "expect": {
+        "equals": [{ "id": "ex-show", "url": "ex-show", "title": "Example Show", "cover": null, "type": "anime", "sourceId": "seanime.example-stream", "subOrDub": "sub" }],
+        "requests": ["GET https://stream.seanime.example.test/by-id?anilist=4242&mal=77&year=2023&q=example%20show"]
       }
     },
     {

@@ -21,11 +21,13 @@ import '../../l10n/l10n.dart';
 import '../media_show/discover/catalog_actions.dart';
 import '../media_show/discover/discover_layout.dart';
 import '../media_show/discover/discover_model.dart';
+import '../media_show/discover/see_all/see_all_feed.dart';
 import '../stremio/core/stremio_models.dart';
 import '../stremio/core/tv_discover_rows.dart';
 import '../stremio/ui/tv_discover_model.dart' as stremio;
 import 'tv_items.dart';
 import 'tv_models.dart';
+import 'tv_see_all_page.dart';
 import 'tv_rules.dart';
 import 'tv_state.dart';
 import 'tv_widgets.dart';
@@ -34,19 +36,46 @@ TvRowData _libraryRow(String key, String title, Iterable<LibraryMedia> entries, 
     TvRowData(key: key, title: title, items: [for (final e in entries) items.library(e)]);
 
 /// An AniList row: placeholders while it loads, left out when it fails.
-TvRowData? _catalogRow(String key, String title, Loadable<List<CatalogMedia>>? state, TvItems items) => switch (state) {
-      null || LoadPending() => TvRowData(key: key, title: title, items: const [], loading: true),
-      LoadReady(:final value) => TvRowData(key: key, title: title, items: [for (final m in value) items.catalog(m)]),
+TvRowData? _catalogRow(DiscoverRow row, String title, Loadable<List<CatalogMedia>>? state, TvItems items) => switch (state) {
+      null || LoadPending() => TvRowData(key: row.rawValue, title: title, items: const [], loading: true),
+      LoadReady(:final value) => TvRowData(
+          key: row.rawValue,
+          title: title,
+          items: [for (final m in value) items.catalog(m)],
+          onSeeAll: () => openTvSeeAll(
+              items.context, AniListFeed(title, items.ref.read(discoverModelProvider.notifier).query(row))),
+        ),
       LoadFailed() => null,
     };
 
 /// An add-on catalog row.
-TvRowData? _stremioRow(String key, String title, stremio.Loadable<List<StremioMetaPreview>>? state, TvItems items) =>
+TvRowData? _stremioRow(
+  String key,
+  String title,
+  stremio.Loadable<List<StremioMetaPreview>>? state,
+  TvItems items,
+  TvCatalogRow? row,
+) =>
     switch (state) {
       null || stremio.Loading() => TvRowData(key: key, title: title, items: const [], loading: true),
-      stremio.Ready(:final value) => TvRowData(key: key, title: title, items: [for (final m in value) items.stremio(m)]),
+      stremio.Ready(:final value) => TvRowData(
+          key: key,
+          title: title,
+          items: [for (final m in value) items.stremio(m)],
+          onSeeAll: row == null ? null : () => openTvSeeAll(items.context, stremioRowFeed(row, title)),
+        ),
       stremio.Failed() => null,
     };
+
+TvRowData _recommendedRow(List<StremioMetaPreview> recommended, TvItems items) {
+  final title = items.context.l10n.tvRecommendedForYou;
+  return TvRowData(
+    key: 'recommended',
+    title: title,
+    items: [for (final m in recommended) items.stremio(m)],
+    onSeeAll: () => openTvSeeAll(items.context, TraktRecommendedFeed(title)),
+  );
+}
 
 TvRowData _continueRow(Iterable<MediaHistoryItem> history, TvItems items) => TvRowData(
       key: 'continue',
@@ -111,18 +140,14 @@ class _TvHomePageState extends ConsumerState<TvHomePage> {
       _continueRow(continuing, items),
       if (animeOn) _libraryRow('anime', context.l10n.tvYourAnime, TvRules.recent(animeLibrary), items),
       if (moviesOn) _libraryRow('shows', context.l10n.tvYourShows, TvRules.recent(showsLibrary), items),
-      if (anime != null) _catalogRow('trending', context.l10n.tvTrendingNow, anime.rows[DiscoverRow.trending], items),
+      if (anime != null) _catalogRow(DiscoverRow.trending, context.l10n.tvTrendingNow, anime.rows[DiscoverRow.trending], items),
       if (movies != null) ...[
-        _stremioRow('popular_movies', context.l10n.tvPopularMovies, movies.rows['popular_movies'], items),
-        _stremioRow('popular_series', context.l10n.tvPopularShows, movies.rows['popular_series'], items),
-        TvRowData(
-          key: 'recommended',
-          title: context.l10n.tvRecommendedForYou,
-          items: [for (final m in movies.recommended) items.stremio(m)],
-        ),
+        _stremioRow('popular_movies', context.l10n.tvPopularMovies, movies.rows['popular_movies'], items, movies.row('popular_movies')),
+        _stremioRow('popular_series', context.l10n.tvPopularShows, movies.rows['popular_series'], items, movies.row('popular_series')),
+        _recommendedRow(movies.recommended, items),
       ],
-      if (anime != null) _catalogRow('season', context.l10n.tvThisSeason, anime.rows[DiscoverRow.season], items),
-      if (movies != null) _stremioRow('top_movies', context.l10n.tvTopRatedMovies, movies.rows['top_movies'], items),
+      if (anime != null) _catalogRow(DiscoverRow.season, context.l10n.tvThisSeason, anime.rows[DiscoverRow.season], items),
+      if (movies != null) _stremioRow('top_movies', context.l10n.tvTopRatedMovies, movies.rows['top_movies'], items, movies.row('top_movies')),
     ]);
     return TvBrowse(
       hero: hero,
@@ -162,7 +187,7 @@ class TvAnimePage extends ConsumerWidget {
       _continueRow(TvRules.continuing(history, kinds: const {MediaKind.anime}, hides: hides), items),
       for (final row in TvRules.categoryRows(library, categories, defaultName: context.l10n.tvLibraryRow))
         _libraryRow(row.key, row.name, row.entries, items),
-      for (final row in DiscoverRow.catalogRows) _catalogRow(row.rawValue, row.title, anime.rows[row], items),
+      for (final row in DiscoverRow.catalogRows) _catalogRow(row, row.title, anime.rows[row], items),
     ]);
     return TvBrowse(
       hero: [for (final m in (anime.featured.value ?? const <CatalogMedia>[]).take(6)) items.catalog(m, eyebrow: context.l10n.tvTrendingNow)],
@@ -207,13 +232,9 @@ class _TvMoviesPageState extends ConsumerState<TvMoviesPage> {
       _continueRow(TvRules.continuing(history, kinds: kinds, hides: hides), items),
       for (final row in TvRules.categoryRows(library, categories, defaultName: context.l10n.tvLibraryRow))
         _libraryRow(row.key, row.name, row.entries, items),
-      TvRowData(
-        key: 'recommended',
-        title: context.l10n.tvRecommendedForYou,
-        items: [for (final m in model.recommended) items.stremio(m)],
-      ),
+      _recommendedRow(model.recommended, items),
       for (final id in notifier.available())
-        if (!_fixedRows.contains(id) && !prefs.hidden.contains(id)) _stremioRow(id, notifier.title(id), model.rows[id], items),
+        if (!_fixedRows.contains(id) && !prefs.hidden.contains(id)) _stremioRow(id, notifier.title(id), model.rows[id], items, model.row(id)),
     ]);
     return TvBrowse(
       hero: [for (final m in featured) items.stremio(m, eyebrow: context.l10n.tvFeatured)],

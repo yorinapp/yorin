@@ -231,3 +231,49 @@ export interface AiringSlot {
   episode: number;
   item: DiscoverCard;
 }
+
+export interface SeeAllOption {
+  id: string;
+  label: string;
+}
+
+/** A See all page's header and the filter capsules its row has (an empty list: no capsule). */
+export interface SeeAllInfo {
+  title: string;
+  source: string;
+  sorts: SeeAllOption[];
+  kinds: SeeAllOption[];
+  /** The row's own sort and type. */
+  sort: string;
+  kind: string;
+  genres: SeeAllOption[];
+  seasons: SeeAllOption[];
+  formats: SeeAllOption[];
+  /** The season and year the row opens with ("This season"). */
+  season: string | null;
+  year: number | null;
+  years: number[];
+  decades: number[];
+  /** Picking a year clears the genre and the other way round. */
+  exclusive: boolean;
+}
+
+/** null: the row's own setting. */
+export interface SeeAllFilters {
+  sort: string | null;
+  kind: string | null;
+  year: number | null;
+  decade: number | null;
+  genre: string | null;
+  season: string | null;
+  format: string | null;
+  /** The time, format and genre filters are the user's: the row's preset no longer applies. */
+  custom: boolean;
+}
+
+export interface SeeAllPage {
+  items: DiscoverCard[];
+  more: boolean;
+  /** Rows the source sent; add-on catalogs skip the sum of these. */
+  received: number;
+}

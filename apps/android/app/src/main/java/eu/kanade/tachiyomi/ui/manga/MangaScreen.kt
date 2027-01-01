@@ -65,6 +65,8 @@ import mihon.feature.friends.ui.SuggestToFriendViewModel
 import mihon.feature.migration.config.MigrationConfigScreen
 import mihon.feature.migration.dialog.MigrateMangaDialog
 import mihon.feature.ratings.TopListsScreen
+import mihon.feature.suggestions.SuggestionsSeeAllScreen
+import mihon.feature.suggestions.SuggestionsTarget
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.library.service.LibraryPreferences
@@ -179,6 +181,10 @@ class MangaScreen(
             onSuggestClicked = { showSuggestSheet = true }.takeIf { canSuggest && !successState.source.isLocal() },
             onRecommendClicked = { showRecommend = true }.takeIf { canRecommend && !successState.source.isLocal() },
             onEditNotesClicked = { navigator.push(MangaNotesScreen(manga = successState.manga)) },
+            onSuggestionsClicked = { page: SuggestionsSeeAllScreen.Page ->
+                val target = SuggestionsTarget.Manga(successState.manga.id)
+                navigator.push(SuggestionsSeeAllScreen(target, page))
+            }.takeIf { !successState.source.isLocalOrStub() },
             onMultiBookmarkClicked = viewModel::bookmarkChapters,
             onMultiMarkAsReadClicked = { chapters, read ->
                 viewModel.markChaptersRead(chapters, read)

@@ -68,6 +68,7 @@ object SourcesPageBuilder {
         return SourceHealthWords.of(
             HealthFacts(
                 broken = broken,
+                untrusted = item.untrusted,
                 hasUpdate = hasUpdate,
                 unverified = item.unverified,
                 slow = worst == SourceHealthStatus.Degraded,

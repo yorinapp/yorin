@@ -15,13 +15,13 @@ extension SuggestionsBackend {
         let mangaID = context.libraryID
         let sourceID = context.sourceID
         return SuggestionsBackend(
-            search: { query, useFilters in
+            search: { query, page, useFilters in
                 guard let source else { return [] }
                 let filters = useFilters ? source.filterList() : []
-                let page = try await StremioClient.withTimeout(searchTimeout) {
-                    try await source.search(page: 1, query: query, filters: filters)
+                let found = try await StremioClient.withTimeout(searchTimeout) {
+                    try await source.search(page: page, query: query, filters: filters)
                 }
-                return page.mangas.map { SourceFound(url: $0.url, title: $0.title, cover: $0.thumbnailURL) }
+                return found.mangas.map { SourceFound(url: $0.url, title: $0.title, cover: $0.thumbnailURL) }
             },
             libraryURLs: { await (try? database.favoriteURLs(source: sourceID)) ?? [] },
             libraryTitles: {
@@ -44,9 +44,12 @@ extension SuggestionsBackend {
         let sourceID = context.sourceID
         let mediaID = context.libraryID
         return SuggestionsBackend(
-            search: { query, _ in
+            search: { query, page, _ in
                 guard let host = await media.host(for: sourceID) else { return [] }
-                let items = try await StremioClient.withTimeout(searchTimeout) { try await host.search(query: query) }
+                let items = try await StremioClient.withTimeout(searchTimeout) { try await host.search(
+                    query: query,
+                    page: page
+                ) }
                 return items.map { SourceFound(url: $0.url, title: $0.title, cover: $0.cover) }
             },
             libraryURLs: { await (try? database.favoriteMediaURLs(sourceID: sourceID)) ?? [] },

@@ -101,7 +101,8 @@ enum AnimeSourceMatch {
 
     /// The source's own search results for `query`, best score first when AniList knew the title.
     static func search(host: MediaSourceHost, query: String, catalog: CatalogMedia?) async throws -> [MediaItem] {
-        let found = try await host.search(query: query, page: 1)
+        let options = MediaCallOptions(media: catalog?.seanimeMedia(for: query))
+        let found = try await host.search(query: query, page: 1, options: options)
         guard let catalog else { return found }
         let identity = CatalogMatchScoring.identity(catalog)
         return AnimeMatch.rank(identity, found.map(CatalogMatchScoring.candidate))

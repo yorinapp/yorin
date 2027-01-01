@@ -56,8 +56,10 @@ import mihon.feature.media.seasons.animeSeasonItems
 import mihon.feature.media.tracking.tv.TvRec
 import mihon.feature.media.ui.library.remainingText
 import mihon.feature.suggestions.SuggestionsSection
+import mihon.feature.suggestions.SuggestionsSeeAllScreen
 import mihon.feature.suggestions.SuggestionsSeries
 import mihon.feature.suggestions.SuggestionsTarget
+import mihon.feature.suggestions.suggestionsMenuEntries
 import mihon.feature.titlepage.TitleAction
 import mihon.feature.titlepage.TitleActionBar
 import mihon.feature.titlepage.TitleBarActionColor
@@ -223,7 +225,26 @@ class ShowPageActions(
     val onRecommend: (() -> Unit)? = null,
     /** "Move to Anime", for a library title saved as TV or a movie that is anime. */
     val onMoveToAnime: (() -> Unit)? = null,
+    /** The full Suggestions and Recommendations pages, for an anime with that section. */
+    val onSuggestions: ((SuggestionsSeeAllScreen.Page) -> Unit)? = null,
 )
+
+/** What the title's Suggestions are for: a media source's own entry, else null. The caller checks it is anime. */
+internal fun MediaDetailViewModel.State.suggestionsTarget(): SuggestionsTarget.Anime? {
+    val media = media?.takeUnless { fromStremio } ?: return null
+    val anilist = info?.anilist
+    return SuggestionsTarget.Anime(
+        sourceId = media.sourceId,
+        url = media.url,
+        series = SuggestionsSeries(
+            title = media.title,
+            sourceName = sourceName.orEmpty(),
+            anilistId = currentAnilistId,
+            malId = anilist?.malId,
+            synonyms = anilist?.synonyms.orEmpty(),
+        ),
+    )
+}
 
 /**
  * The source's show page in its kind's identity: anime and TV get the manga-style header and Episodes; movies get
@@ -306,14 +327,16 @@ fun ShowPage(
         layout = layout,
         inBar = inBar.map { it.action },
         entries = showMenu(state, actions),
-        onShare = actions.onShare,
+        onShare = actions.onShare.takeIf { state.hasWebPage },
         onCustomize = { customizing = true },
         actionEntries = buildMap {
             put(
                 TitleAction.LIBRARY,
                 libraryMenuEntries(state.favorite, actions.onToggleFavorite, actions.onEditCategories),
             )
-            put(TitleAction.WEB_VIEW, listOf(actionMenuEntry(TitleAction.WEB_VIEW, onClick = actions.onWebView)))
+            if (state.hasWebPage) {
+                put(TitleAction.WEB_VIEW, listOf(actionMenuEntry(TitleAction.WEB_VIEW, onClick = actions.onWebView)))
+            }
             if (TitleAction.TRAILER in barButtons) {
                 put(
                     TitleAction.TRAILER,
@@ -371,24 +394,8 @@ fun ShowPage(
         }
         if (genres.isNotEmpty()) item(key = "genreChips") { GenreChips(genres) }
         // Anime on a media source: From <source> and Recommended (AniList, Jikan). Movies & TV keep their tab.
-        if (kind == ShowKind.ANIME && state.media != null && !state.fromStremio) {
-            val media = state.media
-            item(key = "suggestions") {
-                SuggestionsSection(
-                    SuggestionsTarget.Anime(
-                        sourceId = media.sourceId,
-                        url = media.url,
-                        series = SuggestionsSeries(
-                            title = media.title,
-                            sourceName = state.sourceName.orEmpty(),
-                            anilistId = state.currentAnilistId,
-                            malId = anilist?.malId,
-                            synonyms = anilist?.synonyms.orEmpty(),
-                        ),
-                    ),
-                )
-            }
-        }
+        val suggestions = state.suggestionsTarget().takeIf { kind == ShowKind.ANIME }
+        if (suggestions != null) item(key = "suggestions") { SuggestionsSection(suggestions) }
         item(key = "tabsGap") { Box(Modifier.height(14.dp)) }
         showTabs(scope, showTabs)
         if (selected == ShowTab.EPISODES) animeSeasonItems(seasonRow, seasonActions)
@@ -527,25 +534,27 @@ private fun barButtons(
             ),
         )
     }
-    put(
-        TitleAction.WEB_VIEW,
-        TitleBarButton(
-            action = TitleAction.WEB_VIEW,
-            label = stringResource(MR.strings.action_web_view),
-            icon = MaterialSymbols.Rounded.Public,
-            onLongClick = actions.onOpenBrowser,
-            onClick = actions.onWebView,
-        ),
-    )
-    put(
-        TitleAction.SHARE,
-        TitleBarButton(
-            action = TitleAction.SHARE,
-            label = stringResource(MR.strings.action_share),
-            icon = MaterialSymbols.Rounded.Share,
-            onClick = actions.onShare,
-        ),
-    )
+    if (state.hasWebPage) {
+        put(
+            TitleAction.WEB_VIEW,
+            TitleBarButton(
+                action = TitleAction.WEB_VIEW,
+                label = stringResource(MR.strings.action_web_view),
+                icon = MaterialSymbols.Rounded.Public,
+                onLongClick = actions.onOpenBrowser,
+                onClick = actions.onWebView,
+            ),
+        )
+        put(
+            TitleAction.SHARE,
+            TitleBarButton(
+                action = TitleAction.SHARE,
+                label = stringResource(MR.strings.action_share),
+                icon = MaterialSymbols.Rounded.Share,
+                onClick = actions.onShare,
+            ),
+        )
+    }
 }
 
 /** The top bar's ⋯ entries, in the manga menu's order where it applies; the layout arranges and hides them. */
@@ -586,17 +595,22 @@ private fun showMenu(
         if (match != null && state.kind == MediaKind.ANIME && state.info != null && !state.anilistLinked) {
             add(TitleMenuEntry("matchAniList", stringResource(MR.strings.media_match_anilist), onClick = match))
         }
-        add(TitleMenuEntry("share", stringResource(MR.strings.action_share), onClick = actions.onShare))
+        if (state.hasWebPage) {
+            add(TitleMenuEntry("share", stringResource(MR.strings.action_share), onClick = actions.onShare))
+        }
+        actions.onSuggestions?.let { addAll(suggestionsMenuEntries(it)) }
         actions.onRecommend?.let {
             add(TitleMenuEntry("recommend", stringResource(MR.strings.account_recommend), onClick = it))
         }
-        add(
-            TitleMenuEntry(
-                "openBrowser",
-                stringResource(MR.strings.action_open_in_browser),
-                onClick = actions.onOpenBrowser,
-            ),
-        )
+        if (state.hasWebPage) {
+            add(
+                TitleMenuEntry(
+                    "openBrowser",
+                    stringResource(MR.strings.action_open_in_browser),
+                    onClick = actions.onOpenBrowser,
+                ),
+            )
+        }
     }
 }
 

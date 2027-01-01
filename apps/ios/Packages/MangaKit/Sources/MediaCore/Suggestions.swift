@@ -10,6 +10,10 @@ public enum Suggestions {
     public static let maxConcurrent = 3
     /// Cards in either row.
     public static let rowCap = 20
+    /// Titles in a full list (See all and the series menu's pages).
+    public static let fullCap = 300
+    /// Result pages a keyword query gives the full list, the first one included.
+    public static let fullPages = 5
     /// The lowest AniList match score that counts.
     public static let anilistThreshold = 0.8
     /// Score added per extra provider recommending the same title.
@@ -104,12 +108,13 @@ public enum Suggestions {
         }
     }
 
-    /// One row from the related list (if any, first) and the keyword searches: the series dropped, deduped by URL and
+    /// One list from the related list (if any, first) and the keyword searches: the series dropped, deduped by URL and
     /// title, ranked by hits then source order.
     public static func mergeSourceResults(
         series: SourceEntry,
         searches: [[SourceEntry]],
-        library: Set<String>
+        library: Set<String>,
+        cap: Int = rowCap
     ) -> [SourceSuggestion] {
         struct Group {
             var entry: SourceEntry
@@ -149,7 +154,7 @@ public enum Suggestions {
         }
         return groups
             .sorted { $0.hits.count != $1.hits.count ? $0.hits.count > $1.hits.count : $0.order < $1.order }
-            .prefix(rowCap)
+            .prefix(cap)
             .map {
                 SourceSuggestion(
                     url: $0.entry.url,
@@ -281,8 +286,11 @@ public enum Suggestions {
         public var score: Int
     }
 
-    /// One Recommended row from the providers' lists.
-    public static func mergeRecommendations(_ providers: [Provider: [Recommendation]]) -> [MergedRecommendation] {
+    /// One Recommended list from the providers' lists.
+    public static func mergeRecommendations(
+        _ providers: [Provider: [Recommendation]],
+        cap: Int = rowCap
+    ) -> [MergedRecommendation] {
         struct Group {
             var title: String
             var cover: String?
@@ -351,7 +359,7 @@ public enum Suggestions {
         merged.sort { lhs, rhs in
             lhs.row.score != rhs.row.score ? lhs.row.score > rhs.row.score : lhs.order < rhs.order
         }
-        return merged.prefix(rowCap).map(\.row)
+        return merged.prefix(cap).map(\.row)
     }
 
     // MARK: Caches

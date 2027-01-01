@@ -5561,6 +5561,10 @@
   "@detailsSuggestionsRecommendedSubtitle": {
     "description": "Series page, Suggestions section: line under the Recommended row's title; the three service names."
   },
+  "detailsSuggestionsRecommendations": "Recommendations",
+  "@detailsSuggestionsRecommendations": {
+    "description": "Series page: title of the full page of community recommendations, and the series menu item that opens it."
+  },
   "detailsSuggestionsSeeAll": "See all",
   "@detailsSuggestionsSeeAll": {
     "description": "Series page, Suggestions section: button that opens the full page of a row."

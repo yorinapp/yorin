@@ -64,6 +64,13 @@ data class MediaRepoEntry(
     val verified: Boolean get() = format != MediaRepoFormat.ZANGETSU && format != MediaRepoFormat.SORA &&
         format != MediaRepoFormat.SEANIME
 
+    /**
+     * Whether the title at [url] has a web page to open or share. A Seanime provider's ids are its own keys, not paths
+     * of its site, so only one that is a link has one.
+     */
+    fun hasPage(url: String): Boolean =
+        format != MediaRepoFormat.SEANIME || url.startsWith("https://") || url.startsWith("http://")
+
     /** True when this entry is newer than [installed] (same source). */
     fun isNewerThan(installed: MediaRepoEntry): Boolean {
         if (versionCode != null && installed.versionCode != null && versionCode != installed.versionCode) {

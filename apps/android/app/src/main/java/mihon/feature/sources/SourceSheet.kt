@@ -69,8 +69,8 @@ fun SourceSheet(
         else -> false
     }
     var confirmTrust by remember { mutableStateOf(false) }
-    val untrustedAnime = item.ref is ManagedRef.AniyomiExtension && item.section == ManageSection.INSTALLED &&
-        item.sourceIds.isEmpty() && item.problem != null
+    val untrustedAnime = item.ref is ManagedRef.AniyomiExtension && item.section == ManageSection.INSTALLED && item.untrusted
+    val untrustedManga = item.ref is ManagedRef.MangaExtension && item.section == ManageSection.INSTALLED && item.untrusted
     val settings = remember(item.ref) { settingsScreen(item.ref) }
     val shareUrl = remember(item) {
         SourcesPageBuilder.repoUrl(item.ref)
@@ -79,6 +79,7 @@ fun SourceSheet(
 
     if (confirmTrust) {
         val pkg = (item.ref as? ManagedRef.AniyomiExtension)?.pkgName
+        val mangaPkg = (item.ref as? ManagedRef.MangaExtension)?.pkgName
         AlertDialog(
             onDismissRequest = { confirmTrust = false },
             title = { Text(stringResource(MR.strings.untrusted_extension)) },
@@ -87,6 +88,7 @@ fun SourceSheet(
                 TextButton(onClick = {
                     confirmTrust = false
                     if (pkg != null) context.appGraph.aniyomiExtensionManager.trust(pkg)
+                    if (mangaPkg != null) context.appGraph.extensionManager.trustInstalled(mangaPkg)
                     onDismiss()
                 }) { Text(stringResource(MR.strings.ext_trust)) }
             },
@@ -123,7 +125,7 @@ fun SourceSheet(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (untrustedAnime) {
+                if (untrustedAnime || untrustedManga) {
                     Button(onClick = { confirmTrust = true }) { Text(stringResource(MR.strings.ext_trust)) }
                 }
                 if (hasUpdate) {

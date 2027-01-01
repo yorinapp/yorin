@@ -59,6 +59,7 @@ class TvRowData {
     this.wide = false,
     this.loading = false,
     this.initialIndex = 0,
+    this.onSeeAll,
   });
 
   final String key;
@@ -72,6 +73,9 @@ class TvRowData {
 
   /// The card the row starts scrolled to (the episode to resume).
   final int initialIndex;
+
+  /// A "See all" tile ends the row.
+  final VoidCallback? onSeeAll;
 
   bool get visible => loading || items.isNotEmpty;
 }

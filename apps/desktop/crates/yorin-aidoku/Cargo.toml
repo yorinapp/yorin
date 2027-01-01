@@ -18,7 +18,9 @@ serde_json.workspace = true
 thiserror.workspace = true
 tokio = { version = "1", features = ["sync", "time", "rt"] }
 url = "2"
-wasmi = "2"
+# Loop dispatch: wasmi's default needs LLVM to turn its handler calls into jumps, which the size-optimised release
+# builds don't get (on Android every instruction then took a stack frame, and a long loop overflowed and crashed).
+wasmi = { version = "2", features = ["portable-dispatch"] }
 yorin-html = { path = "../yorin-html" }
 yorin-net = { path = "../yorin-net" }
 zip = { version = "9", default-features = false, features = ["deflate"] }

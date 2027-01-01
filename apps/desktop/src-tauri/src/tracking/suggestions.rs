@@ -4,7 +4,10 @@
 //! (keywords, merging, matching, cache keys and lifetimes) are `yorin_media_core::suggestions`; the providers are
 //! `yorin_track::suggestions`. The webview only loads a row once it is visible and expanded.
 
-use std::{collections::HashSet, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::{Arc, LazyLock, Mutex},
+};
 
 use futures_util::future::join_all;
 use serde::{Deserialize, Serialize};
@@ -12,7 +15,8 @@ use specta::Type;
 use tauri::State;
 use yorin_db::{custom_info, manga as db, track as tdb};
 use yorin_media_core::suggestions::{
-    self as rules, MergedRecommendation, Provider, Row, SourceEntry, MAX_CONCURRENT, MAX_SEARCHES,
+    self as rules, FullSearch, MergedRecommendation, Provider, Row, SourceEntry, FULL_CAP, MAX_CONCURRENT,
+    MAX_SEARCHES, ROW_CAP,
 };
 use yorin_track::{
     model::{now_ms, Kind, TrackerId},
@@ -49,6 +53,18 @@ pub struct SourceRow {
     pub supported: bool,
     pub source_name: String,
     pub items: Vec<SourceSuggestion>,
+}
+
+/// The full From <source> list so far (the **Suggestions** page).
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceList {
+    /// False for Local and sources that cannot search.
+    pub supported: bool,
+    pub source_name: String,
+    pub items: Vec<SourceSuggestion>,
+    /// There are further pages to ask for.
+    pub more: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -138,6 +154,94 @@ fn titles_in_library(state: &MangaState) -> HashSet<String> {
         .unwrap_or_default()
 }
 
+/// What the From <source> searches of one title need.
+struct Series {
+    source: i64,
+    source_name: String,
+    url: String,
+    title: String,
+    queries: Vec<String>,
+}
+
+fn series(state: &MangaState, manga_id: u32) -> Result<Series, AppError> {
+    let conn = state.conn();
+    let m = db::manga(&conn, i64::from(manga_id))?.ok_or_else(|| AppError::NotFound(format!("manga {manga_id}")))?;
+    let source_title = custom_info::source_manga(&conn, i64::from(manga_id))?.map(|s| s.title);
+    let source_name = db::source_name(&conn, m.source_id.parse().unwrap_or(-1))?.unwrap_or_else(|| m.source_id.clone());
+    let alts: Vec<String> = source_title.into_iter().filter(|t| t != &m.title).collect();
+    Ok(Series {
+        source: m.source_id.parse().unwrap_or(-1),
+        source_name,
+        queries: rules::keywords(&m.title, &alts)
+            .into_iter()
+            .take(MAX_SEARCHES)
+            .collect(),
+        url: m.url,
+        title: m.title,
+    })
+}
+
+impl Series {
+    fn supported(&self) -> bool {
+        self.source != LOCAL_SOURCE_ID && self.source >= 0
+    }
+}
+
+/// One page of several keyword searches, [`MAX_CONCURRENT`] at a time; `None` for a search that failed.
+async fn search_round(
+    state: &MangaState,
+    source: i64,
+    page: u32,
+    queries: &[(usize, String)],
+) -> Vec<(usize, Option<Vec<MangaCard>>)> {
+    let mut out = vec![];
+    for chunk in queries.chunks(MAX_CONCURRENT) {
+        out.extend(
+            join_all(chunk.iter().map(|(i, q)| async move {
+                let answer = search_page(state, source, page, q, &serde_json::Value::Null).await;
+                (*i, answer.ok().map(|p| p.mangas))
+            }))
+            .await,
+        );
+    }
+    out
+}
+
+fn entries(cards: &[MangaCard]) -> Vec<SourceEntry> {
+    cards
+        .iter()
+        .map(|c| SourceEntry {
+            url: c.url.clone(),
+            title: c.title.clone(),
+        })
+        .collect()
+}
+
+/// The merged titles' stored ids, best first.
+fn merged_ids(series: &Series, lists: &[Vec<SourceEntry>], ids: &HashMap<String, u32>, cap: usize) -> Vec<u32> {
+    let own = SourceEntry {
+        url: series.url.clone(),
+        title: series.title.clone(),
+    };
+    rules::merge_source_results(&own, lists, &HashSet::new(), cap)
+        .iter()
+        .filter_map(|m| ids.get(&m.url).copied())
+        .collect()
+}
+
+fn cards_of(state: &MangaState, ids: &[u32]) -> Vec<SourceSuggestion> {
+    let conn = state.conn();
+    ids.iter()
+        .filter_map(|id| db::manga(&conn, i64::from(*id)).ok().flatten())
+        .map(|m| SourceSuggestion {
+            id: m.id,
+            title: m.title,
+            cover: MangaState::cover_url(m.id, m.thumbnail_url.as_deref()),
+            in_library: m.favorite,
+        })
+        .collect()
+}
+
 /// **From <source>** for a title: its source's own results for keyword searches, merged and ranked.
 #[tauri::command]
 #[specta::specta]
@@ -147,97 +251,114 @@ pub async fn suggestions_source(
     manga_id: u32,
     force: bool,
 ) -> Result<SourceRow, AppError> {
-    let (row, source_title) = {
-        let conn = state.conn();
-        let m =
-            db::manga(&conn, i64::from(manga_id))?.ok_or_else(|| AppError::NotFound(format!("manga {manga_id}")))?;
-        let source_title = custom_info::source_manga(&conn, i64::from(manga_id))?.map(|s| s.title);
-        let name = db::source_name(&conn, m.source_id.parse().unwrap_or(-1))?.unwrap_or_else(|| m.source_id.clone());
-        (
-            (
-                m.source_id.parse::<i64>().unwrap_or(-1),
-                m.url.clone(),
-                m.title.clone(),
-                name,
-            ),
-            source_title,
-        )
+    let series = series(&state, manga_id)?;
+    let row = |items| SourceRow {
+        supported: series.supported(),
+        source_name: series.source_name.clone(),
+        items,
     };
-    let (source, url, title, source_name) = row;
-    if source == LOCAL_SOURCE_ID || source < 0 {
-        return Ok(SourceRow {
-            supported: false,
-            source_name,
-            items: vec![],
-        });
+    if !series.supported() {
+        return Ok(row(vec![]));
     }
-    let key = rules::source_cache_key(&source.to_string(), &url);
-    let cards_of = |ids: &[u32]| -> Vec<SourceSuggestion> {
-        let conn = state.conn();
-        ids.iter()
-            .filter_map(|id| db::manga(&conn, i64::from(*id)).ok().flatten())
-            .map(|m| SourceSuggestion {
-                id: m.id,
-                title: m.title,
-                cover: MangaState::cover_url(m.id, m.thumbnail_url.as_deref()),
-                in_library: m.favorite,
-            })
-            .collect()
-    };
+    let key = rules::source_cache_key(&series.source.to_string(), &series.url);
     if !force {
         if let Some(ids) = cache_get::<Vec<u32>>(&tracking, &key, Row::Source, Vec::is_empty) {
-            return Ok(SourceRow {
-                supported: true,
-                source_name,
-                items: cards_of(&ids),
-            });
+            return Ok(row(cards_of(&state, &ids)));
         }
     }
-    let alts: Vec<String> = source_title.into_iter().filter(|t| t != &title).collect();
-    let queries: Vec<String> = rules::keywords(&title, &alts).into_iter().take(MAX_SEARCHES).collect();
-    let mut searches: Vec<Option<Vec<MangaCard>>> = vec![];
-    for chunk in queries.chunks(MAX_CONCURRENT) {
-        let answers = join_all(
-            chunk
-                .iter()
-                .map(|q| search_page(&state, source, 1, q, &serde_json::Value::Null)),
-        )
-        .await;
-        searches.extend(answers.into_iter().map(|a| a.ok().map(|p| p.mangas)));
+    let queries: Vec<(usize, String)> = series.queries.iter().cloned().enumerate().collect();
+    let searches = search_round(&state, series.source, 1, &queries).await;
+    if !searches.is_empty() && searches.iter().all(|(_, a)| a.is_none()) {
+        return Err(AppError::Network(format!("{} didn't answer", series.source_name)));
     }
-    if !searches.is_empty() && searches.iter().all(Option::is_none) {
-        return Err(AppError::Network(format!("{source_name} didn't answer")));
-    }
-    let lists: Vec<Vec<MangaCard>> = searches.into_iter().flatten().collect();
-    let library: HashSet<String> = lists
-        .iter()
-        .flatten()
-        .filter(|c| c.in_library)
-        .map(|c| c.url.clone())
-        .collect();
-    let entries: Vec<Vec<SourceEntry>> = lists
-        .iter()
-        .map(|l| {
-            l.iter()
-                .map(|c| SourceEntry {
-                    url: c.url.clone(),
-                    title: c.title.clone(),
-                })
-                .collect()
-        })
-        .collect();
-    let merged = rules::merge_source_results(&SourceEntry { url, title }, &entries, &library);
-    let by_url: std::collections::HashMap<&str, &MangaCard> =
-        lists.iter().flatten().map(|c| (c.url.as_str(), c)).collect();
-    let ids: Vec<u32> = merged
-        .iter()
-        .filter_map(|m| by_url.get(m.url.as_str()).map(|c| c.id))
-        .collect();
+    let lists: Vec<Vec<MangaCard>> = searches.into_iter().filter_map(|(_, a)| a).collect();
+    let by_url: HashMap<String, u32> = lists.iter().flatten().map(|c| (c.url.clone(), c.id)).collect();
+    let lists: Vec<Vec<SourceEntry>> = lists.iter().map(|l| entries(l)).collect();
+    let ids = merged_ids(&series, &lists, &by_url, ROW_CAP);
     cache_put(&tracking, &key, &ids);
-    Ok(SourceRow {
+    Ok(row(cards_of(&state, &ids)))
+}
+
+/// A full list being paged through; kept in memory so coming back to the page shows it as it was.
+struct FullSession {
+    search: FullSearch,
+    ids: HashMap<String, u32>,
+    started: i64,
+}
+
+type Session = Arc<tokio::sync::Mutex<Option<FullSession>>>;
+
+/// Open full lists by source cache key; forgotten all at once past [`SESSIONS_KEPT`].
+static SESSIONS: LazyLock<Mutex<HashMap<String, Session>>> = LazyLock::new(Default::default);
+const SESSIONS_KEPT: usize = 8;
+
+fn session(key: String) -> Session {
+    let mut all = SESSIONS.lock().unwrap_or_else(|e| e.into_inner());
+    if all.len() >= SESSIONS_KEPT && !all.contains_key(&key) {
+        all.clear();
+    }
+    all.entry(key).or_default().clone()
+}
+
+/// The full From <source> list: the first page of every keyword query, then with `more` each next page (up to
+/// `FULL_PAGES` per query), merged by the row's rule, up to `FULL_CAP` titles. `force` starts over.
+#[tauri::command]
+#[specta::specta]
+pub async fn suggestions_source_full(
+    state: Manga<'_>,
+    manga_id: u32,
+    more: bool,
+    force: bool,
+) -> Result<SourceList, AppError> {
+    let series = series(&state, manga_id)?;
+    if !series.supported() {
+        return Ok(SourceList {
+            supported: false,
+            source_name: series.source_name,
+            items: vec![],
+            more: false,
+        });
+    }
+    let session = session(rules::source_cache_key(&series.source.to_string(), &series.url));
+    let mut slot = session.lock().await;
+    let stale = slot.as_ref().is_some_and(|s| {
+        let found = !s.ids.is_empty();
+        !rules::is_fresh(s.started / 1000, now_ms() / 1000, rules::ttl(Row::Source, !found))
+    });
+    if force || stale {
+        *slot = None;
+    }
+    let first = slot.is_none();
+    let current = slot.get_or_insert_with(|| FullSession {
+        search: FullSearch::new(series.queries.clone()),
+        ids: HashMap::new(),
+        started: now_ms(),
+    });
+    if first || more {
+        if let Some((page, queries)) = current.search.next_page() {
+            let answers = search_round(&state, series.source, page, &queries).await;
+            for card in answers.iter().filter_map(|(_, a)| a.as_ref()).flatten() {
+                current.ids.insert(card.url.clone(), card.id);
+            }
+            let answers = answers
+                .into_iter()
+                .map(|(i, a)| (i, a.map(|cards| entries(&cards))))
+                .collect();
+            if !current.search.add_page(answers) {
+                if first {
+                    *slot = None;
+                }
+                return Err(AppError::Network(format!("{} didn't answer", series.source_name)));
+            }
+        }
+    }
+    let ids = merged_ids(&series, current.search.lists(), &current.ids, FULL_CAP);
+    let more = ids.len() < FULL_CAP && current.search.next_page().is_some();
+    Ok(SourceList {
         supported: true,
-        source_name,
-        items: cards_of(&ids),
+        items: cards_of(&state, &ids),
+        source_name: series.source_name,
+        more,
     })
 }
 
@@ -276,6 +397,8 @@ pub async fn suggestions_recommended(
     let label = providers::kind_key(kind);
     let key = rules::recommended_cache_key(label, known.anilist, known.mal, known.mangaupdates)
         .unwrap_or_else(|| format!("suggestions:rec:{label}:title:{}", rules::normalise(&title)));
+    // The stored list is the full one; entries from before, cut to the row's 20, are left to expire.
+    let key = format!("{key}:full");
     let mark = |mut row: RecommendedRow| {
         let library = titles_in_library(&state);
         for i in &mut row.items {

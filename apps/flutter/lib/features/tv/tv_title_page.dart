@@ -119,6 +119,7 @@ class TvTitleActions {
     this.onChooseAnother,
     this.onMoveToAnime,
     this.onTrailer,
+    this.onRecommendations,
   });
 
   final VoidCallback onPlay;
@@ -133,6 +134,9 @@ class TvTitleActions {
   final VoidCallback? onChooseAnother;
   final VoidCallback? onMoveToAnime;
   final VoidCallback? onTrailer;
+
+  /// The full Recommendations list; null while that row is off.
+  final VoidCallback? onRecommendations;
 }
 
 class TvTitlePage extends StatefulWidget {
@@ -323,6 +327,8 @@ class _TvTitlePageState extends State<TvTitlePage> {
                             ),
                             if (d.hasTrailer && a.onTrailer != null)
                               TvButton(label: l10n.mediaTrailer, icon: CupertinoIcons.film, onSelect: a.onTrailer),
+                            if (a.onRecommendations != null)
+                              TvButton(label: l10n.detailsSuggestionsRecommendations, icon: CupertinoIcons.sparkles, onSelect: a.onRecommendations),
                           ],
                         ),
                       ),

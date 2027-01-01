@@ -221,8 +221,13 @@ enum AnimeSeasonFinder {
         }
         await media.start()
         guard let host = await media.host(for: sourceID) else { return nil }
+        let options = MediaCallOptions(media: AnimeMatch.Identity(
+            anilistID: Int(season.id), malID: season.malID.map(Int.init), romaji: season.title,
+            english: season.englishTitle, synonyms: season.synonyms, year: season.year, format: season.format,
+            episodes: season.episodes
+        ).seanimeMedia())
         for query in season.searchTitles.prefix(maxQueries) {
-            let items = await search(host, query: query)
+            let items = await search(host, query: query, options: options)
             if let match = best(season, siblings: list.all, candidates: Array(items.prefix(20))) {
                 let hit = AnimeSeasonSourceMap.Hit(url: match.url, title: match.title, cover: match.cover)
                 AnimeSeasonSourceMap.remember(sourceID: sourceID, anilistID: season.id, hit: hit)
@@ -233,9 +238,13 @@ enum AnimeSeasonFinder {
         return nil
     }
 
-    private static func search(_ host: MediaSourceHost, query: String) async -> [MediaItem] {
+    private static func search(
+        _ host: MediaSourceHost,
+        query: String,
+        options: MediaCallOptions
+    ) async -> [MediaItem] {
         await withTaskGroup(of: [MediaItem]?.self) { group in
-            group.addTask { try? await host.search(query: query) }
+            group.addTask { try? await host.search(query: query, options: options) }
             group.addTask {
                 try? await Task.sleep(for: searchTimeout)
                 return nil

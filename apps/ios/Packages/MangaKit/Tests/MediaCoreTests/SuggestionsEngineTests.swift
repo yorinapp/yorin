@@ -229,6 +229,42 @@ struct SuggestionsEngineTests {
         #expect(cards.map(\.url) == ["/x"])
     }
 
+    @Test func fullListPagesEachQueryUntilEmptyOrRepeated() async throws {
+        let log = Log()
+        var list = SourceFullList(series: .init(url: "/s", title: "Lantern Atelier"), altTitles: [], library: [])
+        let search: SourceFullList.Search = { query, page, filters in
+            await log.add("\(query)|\(page)|\(filters)")
+            switch query {
+            case "Lantern Atelier": // a new page every time
+                return (0 ..< 30).map { .init(url: "/a\(page)-\($0)", title: "A \(page) \($0)", cover: nil) }
+            case "lantern": // only answers unfiltered, then repeats itself
+                return filters ? [] : [.init(url: "/b", title: "B", cover: nil)]
+            default: // one page
+                return page == 1 ? [.init(url: "/c", title: "C", cover: nil)] : []
+            }
+        }
+        while list.hasMore {
+            try await list.loadNext(search: search)
+        }
+        #expect(list.page == Suggestions.fullPages)
+        #expect(list.cards.count == 30 * Suggestions.fullPages + 2)
+        let calls = await log.items
+        #expect(calls.filter { $0.hasPrefix("lantern|") }.sorted()
+            == ["lantern|1|false", "lantern|1|true", "lantern|2|false"])
+        #expect(calls.filter { $0.hasPrefix("atelier|") }.sorted() == ["atelier|1|true", "atelier|2|true"])
+    }
+
+    @Test func fullListStopsAtItsCap() async throws {
+        var list = SourceFullList(series: .init(url: "/s", title: "Lantern"), altTitles: [], library: [])
+        while list.hasMore {
+            try await list.loadNext { _, page, _ in
+                (0 ..< 200).map { .init(url: "/\(page)-\($0)", title: "T \(page) \($0)", cover: nil) }
+            }
+        }
+        #expect(list.page == 2)
+        #expect(list.cards.count == Suggestions.fullCap)
+    }
+
     actor Log {
         var items: [String] = []
         func add(_ item: String) {

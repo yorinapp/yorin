@@ -113,6 +113,7 @@ import mihon.feature.media.ui.library.MediaSections
 import mihon.feature.media.ui.library.episodeLabel
 import mihon.feature.media.ui.library.formatNumber
 import mihon.feature.media.ui.mediaErrorMessage
+import mihon.feature.suggestions.SuggestionsSeeAllScreen
 import mihon.feature.tv.TvSourcesPicker
 import mihon.feature.tv.TvTitleActions
 import mihon.feature.tv.TvTitlePage
@@ -441,6 +442,11 @@ class MediaDetailScreen(
             }
         }
         val isTv = LocalIsTv.current
+        val suggestions = state.suggestionsTarget()
+            ?.takeIf { state.showKind == ShowKind.ANIME && viewModel.host != null }
+        val openSuggestions: ((SuggestionsSeeAllScreen.Page) -> Unit)? = suggestions?.let { target ->
+            { page -> navigator.push(SuggestionsSeeAllScreen(target, page)) }
+        }
         ShowKindTheme(state.showKind) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 when {
@@ -469,6 +475,7 @@ class MediaDetailScreen(
                             onTrailer = { openUrl("https://www.youtube.com/watch?v=$it") },
                             onOpenRelation = openRelation,
                             onOpenRec = openRec,
+                            onSuggestions = openSuggestions,
                         ),
                         switching = switchingTo,
                     )
@@ -502,6 +509,7 @@ class MediaDetailScreen(
                                 sourceId != MediaSources.STREMIO_ID && sourceId != MediaSources.ANILIST_ID
                             },
                             onRecommend = { recommending = true }.takeIf { canRecommend },
+                            onSuggestions = openSuggestions,
                         ),
                         resolving = resolving,
                         episodeActions = EpisodesTabActions(

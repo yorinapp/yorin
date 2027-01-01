@@ -23,6 +23,7 @@
   import { tooltip } from '$lib/ds/components/tooltip.svelte';
   import DiscoverPoster from '$lib/tracking/DiscoverPoster.svelte';
   import { openDiscover, startOfToday } from '$lib/tracking/open';
+  import { seeAllHref } from '$lib/tracking/see-all';
   import { displayTitle, libraryTitle } from '$lib/tracking/titles';
   import { trackingApi, type AiringSlot, type DiscoverCard } from '$lib/tracking';
 
@@ -49,6 +50,8 @@
   let airing = $state<AiringSlot[]>([]);
   let because = $state<DiscoverCard[]>([]);
   let trending = $state<DiscoverCard[]>([]);
+  /** The Discover row `trending` came from (its See all page). */
+  let trendingRow = $state('');
 
   const load = async () => {
     const [h, a, v] = await Promise.all([
@@ -85,7 +88,11 @@
       .catch(() => {});
     void trackingApi
       .discoverRows(m)
-      .then((r) => alive && (trending = r[0]?.items ?? []))
+      .then((r) => {
+        if (!alive) return;
+        trending = r[0]?.items ?? [];
+        trendingRow = r[0]?.id ?? '';
+      })
       .catch(() => {});
     if (m === 'anime') {
       void trackingApi
@@ -419,13 +426,13 @@
       {/if}
     {:else if row === 'because'}
       {#if because.length}
-        <Shelf title="Because you liked {because[0]?.because}" href="/discover">
+        <Shelf title="Because you liked {because[0]?.because}" href={seeAllHref('because', mode, 'home')}>
           {#each because as item, i (item.title + i)}<DiscoverPoster {item} width={168} />{/each}
         </Shelf>
       {/if}
     {:else if row === 'trending'}
       {#if trending.length > slides.length || ((!slides.length || !showHero) && trending.length)}
-        <Shelf title="Trending in {info.label}" href="/discover">
+        <Shelf title="Trending in {info.label}" href={seeAllHref(trendingRow, mode, 'home')}>
           {#each trending as item, i (item.title + i)}<DiscoverPoster
               {item}
               rank={i + 1}

@@ -153,10 +153,14 @@ enum RelationFinder {
             }
         }
         let query = relation.title
+        let options = MediaCallOptions(media: AnimeMatch.Identity(
+            anilistID: Int(relation.anilistID), malID: relation.malID.map(Int.init), romaji: relation.title,
+            english: relation.altTitle, year: relation.year, format: relation.format, episodes: relation.episodes
+        ).seanimeMedia(status: relation.status))
         let candidates = await withTaskGroup(of: [Match].self) { group in
             for (id, host) in hosts {
                 group.addTask {
-                    let items = await search(host, query: query)
+                    let items = await search(host, query: query, options: options)
                     return items.prefix(10).map { Match(sourceID: id, item: $0) }
                 }
             }
@@ -170,9 +174,13 @@ enum RelationFinder {
     }
 
     /// One source's results, or none after 12 s.
-    private static func search(_ host: MediaSourceHost, query: String) async -> [MediaItem] {
+    private static func search(
+        _ host: MediaSourceHost,
+        query: String,
+        options: MediaCallOptions
+    ) async -> [MediaItem] {
         await withTaskGroup(of: [MediaItem]?.self) { group in
-            group.addTask { try? await host.search(query: query) }
+            group.addTask { try? await host.search(query: query, options: options) }
             group.addTask {
                 try? await Task.sleep(for: searchTimeout)
                 return nil

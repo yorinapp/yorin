@@ -31,6 +31,7 @@ struct MediaRouteDestination: View {
         case let .mediaAniList(id, title, cover): AniListInfoView(anilistID: id, title: title, cover: cover)
         case let .catalogInfo(media): CatalogInfoView(media: media)
         case let .discoverGrid(title, query): DiscoverGridView(title: title, query: query)
+        case let .seeAll(title, list): SeeAllListView(title: title, list: list)
         case let .mediaSearch(mode, query): ModernMediaSearchPage(mode: mode, query: query)
         case .schedule: ScheduleView()
         case let .tvCatalog(query): TVCatalogGridView(query: query)

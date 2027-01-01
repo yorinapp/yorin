@@ -35,7 +35,7 @@ object SourcesSettingsPlanner {
         updates: List<SourceUpdate>,
     ): RepoProgress {
         val kinds = kindsOf(mode)
-        val listed = available.filter { it.repoUrl == repoUrl && it.kind in kinds && it.runnable }
+        val listed = available.filter { it.isListedBy(repoUrl) && it.kind in kinds && it.runnable }
         val members = items.filter { !it.ref.isRepository && it.repo == repo.ref && it.kinds.any { k -> k in kinds } }
         val updateKeys = updates.mapTo(HashSet()) { it.rowKey }
         return RepoProgress(

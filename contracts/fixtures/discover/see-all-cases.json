@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "about": "See all: the full-list page behind a Home/Discover row. What each row's source can filter, the genre names per source, the year menu, and the exact request for each page. See README.md.",
+  "genres": [
+    { "id": "action", "label": "Action", "trakt": "action", "tmdbMovie": 28, "tmdbTv": 10759, "cinemeta": "Action" },
+    { "id": "adventure", "label": "Adventure", "trakt": "adventure", "tmdbMovie": 12, "tmdbTv": 10759, "cinemeta": "Adventure" },
+    { "id": "animation", "label": "Animation", "trakt": "animation", "tmdbMovie": 16, "tmdbTv": 16, "cinemeta": "Animation" },
+    { "id": "comedy", "label": "Comedy", "trakt": "comedy", "tmdbMovie": 35, "tmdbTv": 35, "cinemeta": "Comedy" },
+    { "id": "crime", "label": "Crime", "trakt": "crime", "tmdbMovie": 80, "tmdbTv": 80, "cinemeta": "Crime" },
+    { "id": "documentary", "label": "Documentary", "trakt": "documentary", "tmdbMovie": 99, "tmdbTv": 99, "cinemeta": "Documentary" },
+    { "id": "drama", "label": "Drama", "trakt": "drama", "tmdbMovie": 18, "tmdbTv": 18, "cinemeta": "Drama" },
+    { "id": "family", "label": "Family", "trakt": "family", "tmdbMovie": 10751, "tmdbTv": 10751, "cinemeta": "Family" },
+    { "id": "fantasy", "label": "Fantasy", "trakt": "fantasy", "tmdbMovie": 14, "tmdbTv": 10765, "cinemeta": "Fantasy" },
+    { "id": "history", "label": "History", "trakt": "history", "tmdbMovie": 36, "tmdbTv": null, "cinemeta": "History" },
+    { "id": "horror", "label": "Horror", "trakt": "horror", "tmdbMovie": 27, "tmdbTv": null, "cinemeta": "Horror" },
+    { "id": "music", "label": "Music", "trakt": "music", "tmdbMovie": 10402, "tmdbTv": null, "cinemeta": null },
+    { "id": "mystery", "label": "Mystery", "trakt": "mystery", "tmdbMovie": 9648, "tmdbTv": 9648, "cinemeta": "Mystery" },
+    { "id": "romance", "label": "Romance", "trakt": "romance", "tmdbMovie": 10749, "tmdbTv": null, "cinemeta": "Romance" },
+    { "id": "science-fiction", "label": "Science fiction", "trakt": "science-fiction", "tmdbMovie": 878, "tmdbTv": 10765, "cinemeta": "Sci-Fi" },
+    { "id": "thriller", "label": "Thriller", "trakt": "thriller", "tmdbMovie": 53, "tmdbTv": null, "cinemeta": "Thriller" },
+    { "id": "war", "label": "War", "trakt": "war", "tmdbMovie": 10752, "tmdbTv": 10768, "cinemeta": "War" },
+    { "id": "western", "label": "Western", "trakt": "western", "tmdbMovie": 37, "tmdbTv": 37, "cinemeta": "Western" }
+  ],
+  "yearMenu": [
+    {
+      "name": "decades first, then single years from next year down to 1950",
+      "currentYear": 2027,
+      "out": {
+        "decades": [2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950],
+        "firstYear": 2028,
+        "lastYear": 1950
+      }
+    }
+  ],
+  "capabilities": [
+    {
+      "name": "Trakt public lists",
+      "row": { "source": "trakt", "list": "trending" },
+      "out": { "sorts": ["trending", "popular", "anticipated"], "kinds": ["movie", "show"], "year": true, "decade": true, "genre": "trakt", "exclusive": false, "pageSize": 30 }
+    },
+    {
+      "name": "Trakt recommendations are one list with no filters",
+      "row": { "source": "trakt", "list": "recommendations" },
+      "out": { "sorts": [], "kinds": [], "year": false, "decade": false, "genre": null, "exclusive": false, "pageSize": 100 }
+    },
+    {
+      "name": "TMDB In cinemas soon filters by genre only",
+      "row": { "source": "tmdb", "list": "upcoming" },
+      "out": { "sorts": [], "kinds": [], "year": false, "decade": false, "genre": "tmdbMovie", "exclusive": false, "pageSize": 20 }
+    },
+    {
+      "name": "Cinemeta takes a genre or a year, not both",
+      "row": { "source": "cinemeta", "list": "top" },
+      "out": { "sorts": ["popular", "rating"], "kinds": [], "year": true, "decade": false, "genre": "cinemeta", "exclusive": true, "pageSize": 0 }
+    },
+    {
+      "name": "Because you watched is one merged list with no filters",
+      "row": { "source": "because" },
+      "out": { "sorts": [], "kinds": [], "year": false, "decade": false, "genre": null, "exclusive": false, "pageSize": 0 }
+    }
+  ],
+  "requests": [
+    {
+      "name": "Trakt trending movies, first page",
+      "in": { "source": "trakt", "sort": "trending", "kind": "movie", "page": 1 },
+      "out": "https://api.trakt.tv/movies/trending?page=1&limit=30&extended=full"
+    },
+    {
+      "name": "Trakt popular shows of one year in one genre, page 2",
+      "in": { "source": "trakt", "sort": "popular", "kind": "show", "year": 2026, "genre": "drama", "page": 2 },
+      "out": "https://api.trakt.tv/shows/popular?page=2&limit=30&extended=full&years=2026&genres=drama"
+    },
+    {
+      "name": "Trakt anticipated movies of a decade",
+      "in": { "source": "trakt", "sort": "anticipated", "kind": "movie", "decade": 1990, "genre": "science-fiction", "page": 1 },
+      "out": "https://api.trakt.tv/movies/anticipated?page=1&limit=30&extended=full&years=1990-1999&genres=science-fiction"
+    },
+    {
+      "name": "Trakt recommendations: one page of 100",
+      "in": { "source": "trakt", "sort": "recommendations", "kind": "movie", "page": 1 },
+      "out": "https://api.trakt.tv/recommendations/movies?limit=100&ignore_collected=true&ignore_watchlisted=true&extended=full"
+    },
+    {
+      "name": "Trakt recommendations have no second page",
+      "in": { "source": "trakt", "sort": "recommendations", "kind": "show", "page": 2 },
+      "out": null
+    },
+    {
+      "name": "TMDB In cinemas soon: discover/movie from today to 90 days on",
+      "in": { "source": "tmdb", "list": "upcoming", "today": "2027-01-01", "page": 1 },
+      "out": "https://api.themoviedb.org/3/discover/movie?api_key={key}&language=en-US&include_adult=false&page=1&sort_by=popularity.desc&primary_release_date.gte=2027-01-01&primary_release_date.lte=2027-04-01&with_release_type=2%7C3"
+    },
+    {
+      "name": "TMDB In cinemas soon in one genre, page 3",
+      "in": { "source": "tmdb", "list": "upcoming", "today": "2027-01-01", "genre": "science-fiction", "page": 3 },
+      "out": "https://api.themoviedb.org/3/discover/movie?api_key={key}&language=en-US&include_adult=false&page=3&sort_by=popularity.desc&primary_release_date.gte=2027-01-01&primary_release_date.lte=2027-04-01&with_release_type=2%7C3&with_genres=878"
+    },
+    {
+      "name": "Cinemeta popular movies",
+      "in": { "source": "cinemeta", "sort": "popular", "kind": "movie", "loaded": 0 },
+      "out": "https://v3-cinemeta.strem.io/catalog/movie/top.json"
+    },
+    {
+      "name": "Cinemeta popular movies in one genre",
+      "in": { "source": "cinemeta", "sort": "popular", "kind": "movie", "genre": "science-fiction", "loaded": 0 },
+      "out": "https://v3-cinemeta.strem.io/catalog/movie/top/genre=Sci-Fi.json"
+    },
+    {
+      "name": "Cinemeta next page skips what is loaded",
+      "in": { "source": "cinemeta", "sort": "popular", "kind": "movie", "genre": "action", "loaded": 100 },
+      "out": "https://v3-cinemeta.strem.io/catalog/movie/top/genre=Action&skip=100.json"
+    },
+    {
+      "name": "Cinemeta top rated shows",
+      "in": { "source": "cinemeta", "sort": "rating", "kind": "series", "loaded": 0 },
+      "out": "https://v3-cinemeta.strem.io/catalog/series/imdbRating.json"
+    },
+    {
+      "name": "Cinemeta by year uses its year catalog",
+      "in": { "source": "cinemeta", "sort": "popular", "kind": "series", "year": 2020, "loaded": 0 },
+      "out": "https://v3-cinemeta.strem.io/catalog/series/year/genre=2020.json"
+    },
+    {
+      "name": "Cinemeta year wins when both are set (the UI never sends both)",
+      "in": { "source": "cinemeta", "sort": "rating", "kind": "movie", "year": 2019, "genre": "drama", "loaded": 50 },
+      "out": "https://v3-cinemeta.strem.io/catalog/movie/year/genre=2019&skip=50.json"
+    },
+    {
+      "name": "Cinemeta has no Music genre",
+      "in": { "source": "cinemeta", "sort": "popular", "kind": "movie", "genre": "music", "loaded": 0 },
+      "out": "https://v3-cinemeta.strem.io/catalog/movie/top.json"
+    },
+    {
+      "name": "TMDB window crosses into the next year",
+      "in": { "source": "tmdb", "list": "upcoming", "today": "2027-12-15", "genre": "music", "page": 1 },
+      "out": "https://api.themoviedb.org/3/discover/movie?api_key={key}&language=en-US&include_adult=false&page=1&sort_by=popularity.desc&primary_release_date.gte=2027-12-15&primary_release_date.lte=2028-03-14&with_release_type=2%7C3&with_genres=10402"
+    }
+  ],
+  "anilistDecade": [
+    {
+      "name": "A decade is a start-date range; a single year stays seasonYear",
+      "in": { "decade": 1990 },
+      "out": { "startDate_greater": 19899999, "startDate_lesser": 20000000 }
+    },
+    {
+      "name": "The current decade",
+      "in": { "decade": 2020 },
+      "out": { "startDate_greater": 20199999, "startDate_lesser": 20300000 }
+    }
+  ],
+  "paging": [
+    { "name": "a full page means there may be more", "in": { "pageSize": 30, "got": 30, "page": 1, "totalPages": null }, "out": { "more": true } },
+    { "name": "a short page is the end", "in": { "pageSize": 30, "got": 12, "page": 3, "totalPages": null }, "out": { "more": false } },
+    { "name": "an empty page is the end", "in": { "pageSize": 0, "got": 0, "page": 2, "totalPages": null }, "out": { "more": false } },
+    { "name": "Stremio pages have no fixed size: any items mean try again", "in": { "pageSize": 0, "got": 7, "page": 2, "totalPages": null }, "out": { "more": true } },
+    { "name": "TMDB stops at total_pages", "in": { "pageSize": 20, "got": 20, "page": 4, "totalPages": 4 }, "out": { "more": false } },
+    { "name": "TMDB never goes past page 500", "in": { "pageSize": 20, "got": 20, "page": 500, "totalPages": 812 }, "out": { "more": false } }
+  ]
+}

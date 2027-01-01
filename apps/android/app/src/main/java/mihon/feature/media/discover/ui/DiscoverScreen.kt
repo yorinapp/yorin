@@ -43,6 +43,8 @@ import mihon.feature.media.discover.DiscoverRow
 import mihon.feature.media.discover.DiscoverViewModel
 import mihon.feature.media.discover.Loadable
 import mihon.feature.media.discover.schedule.ScheduleScreen
+import mihon.feature.media.discover.seeall.SeeAllScreen
+import mihon.feature.media.discover.seeall.SeeAllSource
 import mihon.feature.media.ui.MediaCarouselPoster
 import mihon.feature.media.ui.browse.MediaRowScreen
 import mihon.feature.media.ui.browse.itemSubtitle
@@ -71,7 +73,9 @@ fun DiscoverContent(contentPadding: PaddingValues) {
     val actions = rememberCatalogActions()
     var editing by rememberSaveable { mutableStateOf(false) }
     val info: (CatalogMedia) -> Unit = { navigator.push(CatalogInfoScreen(it)) }
-    val seeAll: (String, CatalogQuery) -> Unit = { title, query -> navigator.push(DiscoverGridScreen(title, query)) }
+    val seeAll: (String, CatalogQuery) -> Unit = { title, query ->
+        navigator.push(SeeAllScreen(title, SeeAllSource.AniList(query)))
+    }
 
     val titles = rowTitles(state)
     val seasonText = seasonCaption(state.season)
@@ -119,13 +123,17 @@ fun DiscoverContent(contentPadding: PaddingValues) {
                     AiringTodayRow(state.airingToday, titles.getValue(id), actions.open, viewModel::loadAiringToday)
                 }
                 row == DiscoverRow.BECAUSE -> state.because.forEach { (seed, loadable) ->
+                    val title = becauseTitles[seed.anilistId].orEmpty()
                     catalogRow(
                         key = "$id:${seed.anilistId}",
-                        title = becauseTitles[seed.anilistId].orEmpty(),
+                        title = title,
                         caption = null,
                         loadable = loadable,
                         actions = actions,
                         onRetry = { viewModel.loadBecause(seed) },
+                        onSeeAll = {
+                            navigator.push(SeeAllScreen(title, SeeAllSource.Because(seed.anilistId)))
+                        },
                     )
                 }
                 row == DiscoverRow.GENRES -> item(key = id) {

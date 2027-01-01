@@ -218,18 +218,24 @@ fn lenient_string<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::E
     })
 }
 
-/// `options` of every call: `{category?: "sub" | "dub"}`.
+/// `options` of every call: `{category?: "sub" | "dub", media?: {...}}`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CallOptions {
     pub category: Option<String>,
+    /// The AniList entry a search is for (`AnimeIdentity::media_object`); Seanime providers match by its ids.
+    pub media: Option<Value>,
 }
 
 impl CallOptions {
     pub fn json(&self) -> Value {
-        match &self.category {
-            Some(c) => serde_json::json!({ "category": c }),
-            None => serde_json::json!({}),
+        let mut o = serde_json::Map::new();
+        if let Some(c) = &self.category {
+            o.insert("category".into(), Value::String(c.clone()));
         }
+        if let Some(m) = &self.media {
+            o.insert("media".into(), m.clone());
+        }
+        Value::Object(o)
     }
 }
 

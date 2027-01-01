@@ -199,15 +199,18 @@ final class TVDiscoverModel {
     /// Trakt's "Recommended for you"; empty when not logged in.
     func loadRecommended(app: AppModel) async {
         let items = await app.tvTracking.recommendations()
-        recommended = items.map { item in
-            StremioMetaPreview(
-                id: item.imdbID,
-                type: item.type == "movie" ? "movie" : "series",
-                name: item.title,
-                poster: StremioPosters.poster(imdbID: item.imdbID),
-                releaseInfo: item.year.map(String.init)
-            )
-        }
+        recommended = items.map(Self.preview)
+    }
+
+    /// A Trakt pick as a poster that opens through the add-ons.
+    static func preview(_ item: TVRecommendation) -> StremioMetaPreview {
+        StremioMetaPreview(
+            id: item.imdbID,
+            type: item.type == "movie" ? "movie" : "series",
+            name: item.title,
+            poster: StremioPosters.poster(imdbID: item.imdbID),
+            releaseInfo: item.year.map(String.init)
+        )
     }
 
     /// `2010 · ★ 8.8`.

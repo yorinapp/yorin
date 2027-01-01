@@ -5,6 +5,7 @@
 pub mod commands;
 pub mod discover;
 pub mod import;
+pub mod see_all;
 pub mod suggestions;
 pub mod titles;
 pub mod web_login;

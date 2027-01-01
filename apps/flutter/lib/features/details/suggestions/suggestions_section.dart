@@ -17,15 +17,13 @@ import '../../../design/widgets/yorin_page_route.dart';
 import '../../../data/settings/settings_providers.dart';
 import '../../../domain/suggestions/suggestions.dart';
 import '../../../l10n/l10n.dart';
-import '../../../sources/local/local_source.dart' show LocalMangaSource;
 import '../../../sources/manga_source.dart';
 import '../../search/search_navigation.dart' show openMangaDetails;
-import '../../settings/settings_keys.dart';
 import '../details_model.dart' show sourceDisplayName;
 import 'suggestion_actions.dart';
 import 'suggestion_widgets.dart';
 import 'suggestions_providers.dart';
-import 'suggestions_see_all.dart';
+import 'suggestions_full_pages.dart';
 
 class SuggestionsSection extends ConsumerWidget {
   const SuggestionsSection({super.key, required this.series});
@@ -35,12 +33,8 @@ class SuggestionsSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
-    if (!ref.watch(boolSettingProvider(AppSettingKeys.suggestions))) return const SizedBox.shrink();
+    final (:fromSource, :recommended) = ref.watch(suggestionsRowsProvider(series.sourceId));
     final source = ref.watch(sourceByIdProvider(series.sourceId));
-    final fromSource = ref.watch(boolSettingProvider(AppSettingKeys.suggestionsFromSource)) &&
-        source != null &&
-        source is! LocalMangaSource;
-    final recommended = ref.watch(boolSettingProvider(AppSettingKeys.suggestionsRecommended));
     if (!fromSource && !recommended) return const SizedBox.shrink();
     final expanded = ref.watch(boolSettingProvider(suggestionsExpandedKey));
     final header = Semantics(
@@ -89,7 +83,7 @@ class SuggestionsSection extends ConsumerWidget {
         children: [
           header,
           if (expanded) ...[
-            if (fromSource) FromSourceRow(series: series, source: source),
+            if (fromSource) FromSourceRow(series: series, source: source!),
             if (fromSource && recommended) const SizedBox(height: 16),
             if (recommended) RecommendedRow(series: series),
             const SizedBox(height: 6),
@@ -126,7 +120,7 @@ class FromSourceRow extends ConsumerWidget {
       emptyText: context.l10n.detailsSuggestionsNothingOn(name),
       errorText: context.l10n.detailsSuggestionsRowFailed,
       onRetry: () => ref.invalidate(fromSourceProvider(series)),
-      onSeeAll: () => openSuggestionsSeeAll(context, series: series, row: SuggestionRow.source),
+      onSeeAll: () => openSuggestionsPage(context, series),
       cards: [
         for (final item in items)
           sourceSuggestionCard(context, ref, item, source, library.hasUrl(item.manga.url)),
@@ -173,7 +167,7 @@ class RecommendedRow extends ConsumerWidget {
     final state = ref.watch(recommendedProvider(series));
     final library = ref.watch(suggestionsLibraryProvider(series.sourceId));
     final result = state.value;
-    final items = result?.items ?? const <MergedRecommendation>[];
+    final items = result?.row ?? const <MergedRecommendation>[];
     final phase = switch (state) {
       AsyncData() => items.isEmpty ? SuggestionRowPhase.empty : SuggestionRowPhase.loaded,
       AsyncError() => SuggestionRowPhase.failed,
@@ -186,7 +180,7 @@ class RecommendedRow extends ConsumerWidget {
       emptyText: context.l10n.detailsSuggestionsNoRecommended,
       errorText: context.l10n.detailsSuggestionsRowFailed,
       onRetry: () => ref.invalidate(recommendedProvider(series)),
-      onSeeAll: () => openSuggestionsSeeAll(context, series: series, row: SuggestionRow.recommended),
+      onSeeAll: () => openRecommendationsPage(context, series),
       notes: [
         for (final provider in result?.failed ?? const <SuggestionProvider>[])
           SuggestionRowNote(
@@ -216,9 +210,32 @@ Widget recommendationCard(
   onTap: () => openRecommendation(context, ref, item: item, series: series),
 );
 
-/// Pushes the See all page in the current tab.
-void openSuggestionsSeeAll(BuildContext context, {required SuggestionsSeries series, required SuggestionRow row}) {
+/// Pushes the full From <source> list (See all, and the series menu's Suggestions) in the current tab.
+void openSuggestionsPage(BuildContext context, SuggestionsSeries series) {
+  Navigator.of(context).push(YorinPageRoute<void>(builder: (_) => SuggestionsPage(series: series)));
+}
+
+/// Pushes the full Recommended list (See all, and the series menu's Recommendations) in the current tab.
+void openRecommendationsPage(BuildContext context, SuggestionsSeries series) {
   Navigator.of(context).push(
-    YorinPageRoute<void>(builder: (_) => SuggestionsSeeAllPage(series: series, initial: row)),
+    YorinPageRoute<void>(
+      builder: (_) => Consumer(
+        builder: (context, ref, _) {
+          final library = ref.watch(suggestionsLibraryProvider(series.sourceId));
+          return RecommendationsPage(
+            result: ref.watch(recommendedProvider(series)),
+            onRetry: () => ref.invalidate(recommendedProvider(series)),
+            card: (item) => recommendationCard(
+              context,
+              ref,
+              item,
+              series,
+              library.hasTitle(item.title),
+              width: SuggestionMetrics.gridCardWidth,
+            ),
+          );
+        },
+      ),
+    ),
   );
 }

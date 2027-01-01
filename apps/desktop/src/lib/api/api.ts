@@ -1,4 +1,4 @@
-import type { RecommendedRow, SourceRow } from '$lib/suggestions/types';
+import type { RecommendedRow, SourceList, SourceRow } from '$lib/suggestions/types';
 import type { PaceSample } from '$lib/manga/readingPace';
 import type {
   BackupPreview,
@@ -150,6 +150,8 @@ export interface MangaApi {
   recommendations(mangaId: number, title: string): Promise<DiscoverCard[]>;
   /** Suggestions › From <source>: the series' own source, searched by keywords (1-day cache; `force` skips it). */
   suggestionsSource(mangaId: number, force?: boolean): Promise<SourceRow>;
+  /** The full From <source> list; `more` asks the next page of each search first, `force` starts over. */
+  suggestionsSourceFull(mangaId: number, more?: boolean, force?: boolean): Promise<SourceList>;
   /** Suggestions › Recommended: AniList, MangaUpdates and MyAnimeList merged; `mangaId` supplies tracker ids. */
   suggestionsRecommended(
     kind: 'manga' | 'anime',

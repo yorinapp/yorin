@@ -47,6 +47,8 @@ class SuggestionsTest {
         limits["maxSearches"].int() shouldBe Suggestions.MAX_SEARCHES
         limits["maxConcurrent"].int() shouldBe Suggestions.MAX_CONCURRENT
         limits["rowCap"].int() shouldBe Suggestions.ROW_CAP
+        limits["fullCap"].int() shouldBe Suggestions.FULL_CAP
+        limits["fullPages"].int() shouldBe Suggestions.FULL_PAGES
         (limits["anilistThreshold"] as JsonPrimitive).doubleOrNull shouldBe Suggestions.ANILIST_THRESHOLD
         limits["agreeBonus"].int() shouldBe Suggestions.AGREE_BONUS
         limits["rankWeightTop"].int() shouldBe Suggestions.RANK_WEIGHT_TOP
@@ -72,6 +74,7 @@ class SuggestionsTest {
                 series = entry(case["self"]!!),
                 searches = case["searches"]!!.jsonArray.map { s -> s.jsonArray.map(::entry) },
                 library = case["library"].strings().toSet(),
+                cap = if (case["cap"].text() == "full") Suggestions.FULL_CAP else Suggestions.ROW_CAP,
             )
             val want = case["expect"]!!.jsonArray.map { it.jsonObject }.map {
                 Suggestions.SourceSuggestion(

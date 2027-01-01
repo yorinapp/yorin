@@ -498,6 +498,14 @@ struct MangaDetailsView: View {
                 }
             })
         }
+        if let manga = model.manga, let context = suggestionsContext(manga) {
+            entries.append(TitleMenuEntry("suggestions") {
+                SuggestionsMenuItem(context: context, row: .source) { navigate($0) }
+            })
+            entries.append(TitleMenuEntry("recommendations") {
+                SuggestionsMenuItem(context: context, row: .recommended) { navigate($0) }
+            })
+        }
         entries.append(TitleMenuEntry("social") {
             Social.features?.mangaMenu(manga: model.manga, sourceName: model.sourceName) { socialSheet = $0 }
         })
@@ -669,9 +677,13 @@ struct MangaDetailsView: View {
 
     private func webURL(for manga: MangaRecord) -> URL? {
         guard let source = app.source(id: manga.source) else { return nil }
-        if manga.url.hasPrefix("http") { return URL(string: manga.url) }
+        if manga.url.hasPrefix("http") {
+            return URL(string: manga.url)
+        }
         // A shim source reports the title's own page; else the site plus the url, and nothing when no site is known.
-        if let link = source.webURL(forMangaURL: manga.url) { return URL(string: link) }
+        if let link = source.webURL(forMangaURL: manga.url) {
+            return URL(string: link)
+        }
         return ReaderModel.webURL(chapterURL: manga.url, baseURL: source.baseURL)
     }
 }

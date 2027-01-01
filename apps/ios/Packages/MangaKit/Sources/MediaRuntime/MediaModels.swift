@@ -28,11 +28,15 @@ public struct MediaSourceInfo: Sendable, Hashable {
 public struct MediaCallOptions: Sendable, Hashable {
     /// The cut the user picked (`sub` or `dub`); sources listing them separately use it.
     public var category: String?
+    /// The AniList entry a search is for (`AnimeMatch.Identity.seanimeMedia`). Seanime providers look titles up by
+    /// its `id`/`idMal`.
+    public var media: JSONValue?
     /// Anything later mediaApi levels add.
     public var extra: [String: JSONValue]
 
-    public init(category: String? = nil, extra: [String: JSONValue] = [:]) {
+    public init(category: String? = nil, media: JSONValue? = nil, extra: [String: JSONValue] = [:]) {
         self.category = category
+        self.media = media
         self.extra = extra
     }
 
@@ -42,6 +46,9 @@ public struct MediaCallOptions: Sendable, Hashable {
         var object = extra
         if let category {
             object["category"] = .string(category)
+        }
+        if let media {
+            object["media"] = media
         }
         return .object(object)
     }

@@ -14,6 +14,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+import mihon.feature.media.discover.seeall.SeeAll
 import java.time.LocalDate
 
 /** One AniList anime as Discover, Schedule and the matcher see it. [nextAiringAtMs] is epoch milliseconds. */
@@ -80,6 +81,8 @@ data class CatalogQuery(
     val sort: CatalogSort = CatalogSort.POPULARITY_DESC,
     val season: CatalogSeason? = null,
     val year: Int? = null,
+    /** The first year of a decade, instead of [year]. */
+    val decade: Int? = null,
     val format: CatalogFormat? = null,
     val genre: String? = null,
     val search: String? = null,
@@ -97,10 +100,12 @@ object AniListQueries {
 
     private const val BROWSE =
         "query (\$page: Int, \$perPage: Int, \$sort: [MediaSort], \$season: MediaSeason, \$seasonYear: Int, " +
-            "\$format: MediaFormat, \$genre: String, \$search: String, \$isAdult: Boolean) { " +
+            "\$format: MediaFormat, \$genre: String, \$search: String, \$isAdult: Boolean, " +
+            "\$after: FuzzyDateInt, \$before: FuzzyDateInt) { " +
             "Page(page: \$page, perPage: \$perPage) { pageInfo { hasNextPage } " +
             "media(type: ANIME, sort: \$sort, season: \$season, seasonYear: \$seasonYear, format: \$format, " +
-            "genre: \$genre, search: \$search, isAdult: \$isAdult) { $FIELDS } } }"
+            "genre: \$genre, search: \$search, isAdult: \$isAdult, startDate_greater: \$after, " +
+            "startDate_lesser: \$before) { $FIELDS } } }"
 
     private const val RECOMMENDATIONS =
         "query (\$id: Int) { Media(id: \$id, type: ANIME) { recommendations(sort: RATING_DESC, perPage: 15) " +
@@ -120,6 +125,11 @@ object AniListQueries {
         query.season?.let { put("season", it.name) }
         query.year?.let { put("seasonYear", it) }
         query.format?.let { put("format", it.name) }
+        query.decade?.let {
+            val (after, before) = SeeAll.anilistDecade(it)
+            put("after", after)
+            put("before", before)
+        }
         query.genre?.let { put("genre", it) }
         query.search?.takeIf(String::isNotBlank)?.let { put("search", it) }
         // Unset means both; the adult switch is off unless the user turned it on.

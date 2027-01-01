@@ -5680,5 +5680,27 @@
   "mediaWatchFromPanelTitle": "Watch from",
   "@mediaWatchFromPanelTitle": {
     "description": "Heading of the source list in the tablet title page panel, with Sub | Dub beside it."
-  }
+  },
+  "mediaSeeAllSort": "Sort",
+  "@mediaSeeAllSort": {"description": "See all on TV: the name of the sort filter button."},
+  "mediaSeeAllType": "Type",
+  "@mediaSeeAllType": {"description": "See all: the name of the Movies or Shows filter."},
+  "mediaSeeAllDecade": "{decade}s",
+  "@mediaSeeAllDecade": {"description": "See all's Year menu: a decade, as 1990s.", "placeholders": {"decade": {"type": "String"}}},
+  "mediaSeeAllClearFilters": "Clear filters",
+  "@mediaSeeAllClearFilters": {"description": "See all: removes the year and genre filters."},
+  "mediaSeeAllEmptyTitle": "No titles match these filters",
+  "@mediaSeeAllEmptyTitle": {"description": "See all: nothing came back."},
+  "mediaSeeAllEmptyMessage": "Try another year or genre.",
+  "@mediaSeeAllEmptyMessage": {"description": "See all: under the empty title."},
+  "mediaSeeAllEmptyGenreMessage": "Try another genre.",
+  "@mediaSeeAllEmptyGenreMessage": {"description": "See all: under the empty title of an add-on catalog, which only filters by genre."},
+  "mediaSeeAllEmptyListMessage": "There's nothing in this list.",
+  "@mediaSeeAllEmptyListMessage": {"description": "See all: under the empty title when no filter is set."},
+  "mediaSeeAllSourceError": "{source} didn't answer. Check your connection and try again.",
+  "@mediaSeeAllSourceError": {"description": "See all: a page failed to load.", "placeholders": {"source": {"type": "String"}}},
+  "mediaSeeAllEnd": "{count, plural, =1{End of the list · 1 title} other{End of the list · {count} titles}}",
+  "@mediaSeeAllEnd": {"description": "See all: under the last posters.", "placeholders": {"count": {"type": "int"}}},
+  "mediaSeeAllPressBack": "Press Back to return to the top",
+  "@mediaSeeAllPressBack": {"description": "See all on TV: under the end of the list."}
 }

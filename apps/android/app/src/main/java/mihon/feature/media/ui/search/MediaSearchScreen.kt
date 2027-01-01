@@ -80,7 +80,8 @@ import mihon.feature.media.discover.CatalogQuery
 import mihon.feature.media.discover.CatalogSort
 import mihon.feature.media.discover.DiscoverPreferences
 import mihon.feature.media.discover.Loadable
-import mihon.feature.media.discover.ui.DiscoverGridScreen
+import mihon.feature.media.discover.seeall.SeeAllScreen
+import mihon.feature.media.discover.seeall.SeeAllSource
 import mihon.feature.media.discover.ui.openCatalogTitle
 import mihon.feature.media.runtime.MediaItem
 import mihon.feature.media.runtime.MediaSourceManager
@@ -91,7 +92,6 @@ import mihon.feature.media.stremio.StremioProvider
 import mihon.feature.media.stremio.StremioSearchSection
 import mihon.feature.media.stremio.TvDiscoverRows
 import mihon.feature.media.stremio.TvRow
-import mihon.feature.media.stremio.ui.StremioCatalogScreen
 import mihon.feature.media.stremio.ui.StremioSearchResults
 import mihon.feature.media.ui.MediaCarouselPoster
 import mihon.feature.media.ui.MediaPreferences
@@ -713,7 +713,9 @@ private fun popularCards(
             }.ifEmpty { return@mapNotNull null }
             is Loadable.Failed -> return@mapNotNull null
         }
-        PopularRowCards(section, cards) { navigator.push(DiscoverGridScreen(title, popular.animeQuery)) }
+        PopularRowCards(section, cards) {
+            navigator.push(SeeAllScreen(title, SeeAllSource.AniList(popular.animeQuery)))
+        }
     } else {
         when (val row = popular.rows[section]) {
             null, Loadable.Loading -> PopularRowCards(section, null) {}
@@ -729,7 +731,8 @@ private fun popularCards(
                     null
                 } else {
                     PopularRowCards(section, cards) {
-                        navigator.push(StremioCatalogScreen(catalog.addonKey, catalog.catalogKey, title))
+                        val source = SeeAllSource.Catalog(catalog.addonKey, catalog.catalogKey)
+                        navigator.push(SeeAllScreen(title, source))
                     }
                 }
             }

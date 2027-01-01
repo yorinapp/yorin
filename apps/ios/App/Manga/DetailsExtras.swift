@@ -25,8 +25,15 @@ extension MangaDetailsView {
     /// in Settings › Library.
     @ViewBuilder
     func suggestionsSection(_ manga: MangaRecord) -> some View {
-        if let id = manga.id {
-            SuggestionsSection(context: SuggestionsContext(
+        if let context = suggestionsContext(manga) {
+            SuggestionsSection(context: context)
+        }
+    }
+
+    /// What Suggestions needs to know of the series; the ⋯ menu's two pages take it too.
+    func suggestionsContext(_ manga: MangaRecord) -> SuggestionsContext? {
+        manga.id.map { id in
+            SuggestionsContext(
                 mode: .manga,
                 title: manga.title,
                 sourceID: manga.source,
@@ -34,7 +41,7 @@ extension MangaDetailsView {
                 url: manga.url,
                 libraryID: id,
                 searchesSource: manga.source != LocalSource.sourceID
-            ))
+            )
         }
     }
 

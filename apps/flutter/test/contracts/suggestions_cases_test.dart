@@ -23,6 +23,8 @@ void main() {
     expect(limits['maxSearches'], suggestionsMaxSearches);
     expect(limits['maxConcurrent'], suggestionsMaxConcurrent);
     expect(limits['rowCap'], suggestionsRowCap);
+    expect(limits['fullCap'], suggestionsFullCap);
+    expect(limits['fullPages'], suggestionsFullPages);
     expect(
       (limits['anilistThreshold'] as num).toDouble(),
       suggestionsAniListThreshold,
@@ -68,7 +70,7 @@ void main() {
         final got = mergeSourceResults(entry(c['self']), [
           for (final s in c['searches'] as List)
             [for (final e in s as List) entry(e)],
-        ], strings(c['library']).toSet());
+        ], strings(c['library']).toSet(), cap: c['cap'] == 'full' ? suggestionsFullCap : suggestionsRowCap);
         expect([
           for (final r in got)
             {
@@ -134,7 +136,7 @@ void main() {
               ],
         };
         final got = [
-          for (final m in mergeRecommendations(providers))
+          for (final m in mergeRecommendations(providers, cap: c['cap'] == 'full' ? suggestionsFullCap : suggestionsRowCap))
             {
               'title': m.title,
               'anilistId': m.ids[SuggestionProvider.anilist],

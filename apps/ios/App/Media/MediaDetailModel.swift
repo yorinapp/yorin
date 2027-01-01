@@ -26,6 +26,8 @@ final class MediaDetailModel {
     var sourceExtras: [String: EpisodeExtra] = [:]
     /// The source's site, for Open on web.
     var baseURL: String?
+    /// `MediaSourceHost.opaqueIDs` of the loaded source.
+    var opaqueIDs = false
     var display: EpisodeDisplay
     var displayIsOwn: Bool
     var query = ""
@@ -232,6 +234,7 @@ final class MediaDetailModel {
         loading = true
         defer { loading = false }
         baseURL = host.description.info.baseUrl
+        opaqueIDs = host.opaqueIDs
         do {
             let (fresh, list) = try await MediaUpdateStore.fetch(host: host, url: target.url)
             detail = fresh

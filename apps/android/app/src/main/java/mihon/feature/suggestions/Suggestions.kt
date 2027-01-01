@@ -15,6 +15,12 @@ object Suggestions {
     /** Cards in either row. */
     const val ROW_CAP = 20
 
+    /** Titles in a full list (See all and the series menu's pages). */
+    const val FULL_CAP = 300
+
+    /** Pages of each keyword query the full From <source> list asks for. */
+    const val FULL_PAGES = 5
+
     /** The lowest AniList match score that counts. */
     const val ANILIST_THRESHOLD = 0.8
 
@@ -81,12 +87,13 @@ object Suggestions {
 
     /**
      * One row from the related list (if any, first) and the keyword searches: the series dropped, deduped by URL and
-     * title, ranked by hits then source order.
+     * title, ranked by hits then source order, at most [cap].
      */
     fun mergeSourceResults(
         series: SourceEntry,
         searches: List<List<SourceEntry>>,
         library: Set<String>,
+        cap: Int = ROW_CAP,
     ): List<SourceSuggestion> {
         class Group(val entry: SourceEntry, val order: Int) {
             val hits = mutableSetOf<Int>()
@@ -109,7 +116,7 @@ object Suggestions {
         }
         return groups
             .sortedWith(compareByDescending<Group> { it.hits.size }.thenBy { it.order })
-            .take(ROW_CAP)
+            .take(cap)
             .map { SourceSuggestion(it.entry.url, it.entry.title, it.hits.size, it.entry.url in library) }
     }
 
@@ -192,8 +199,11 @@ object Suggestions {
         val score: Int,
     )
 
-    /** One Recommended row from the providers' lists. */
-    fun mergeRecommendations(providers: Map<Provider, List<Recommendation>>): List<MergedRecommendation> {
+    /** The providers' lists as one, at most [cap]. */
+    fun mergeRecommendations(
+        providers: Map<Provider, List<Recommendation>>,
+        cap: Int = ROW_CAP,
+    ): List<MergedRecommendation> {
         class Group(val title: String, val order: Int) {
             var cover: String? = null
             val ids = mutableMapOf<Provider, Int>()
@@ -239,7 +249,7 @@ object Suggestions {
                 )
             }
             .sortedWith(compareByDescending<Pair<Int, MergedRecommendation>> { it.second.score }.thenBy { it.first })
-            .take(ROW_CAP)
+            .take(cap)
             .map { it.second }
     }
 

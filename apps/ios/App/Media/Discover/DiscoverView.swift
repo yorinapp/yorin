@@ -45,10 +45,12 @@ struct DiscoverView: View {
             airingToday
         case .because:
             ForEach(model.because) { row in
+                let title = "Because you watched \(row.seed.title)"
                 catalogRow(
-                    title: "Because you watched \(row.seed.title)",
+                    title: title,
                     state: row.state,
-                    retry: { model.loadBecause(row.seed) }
+                    retry: { model.loadBecause(row.seed) },
+                    seeAll: { navigate(.seeAll(title: title, list: .anime(row.state.value ?? []))) }
                 )
             }
         case .genres:
@@ -198,9 +200,13 @@ struct DiscoverView: View {
             EmptyView()
         case let .ready(latest):
             VStack(alignment: .leading, spacing: 10) {
-                DiscoverHeader(title: title, caption: latest.title, seeAll: latest.rowID.map { rowID in
-                    { navigate(.mediaSourceRow(sourceID: sourceID, rowID: rowID, title: latest.title)) }
-                })
+                DiscoverHeader(title: title, caption: latest.title) {
+                    if let rowID = latest.rowID {
+                        navigate(.mediaSourceRow(sourceID: sourceID, rowID: rowID, title: latest.title))
+                    } else {
+                        navigate(.seeAll(title: title, list: .media(latest.items, sourceID: sourceID)))
+                    }
+                }
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: 12) {
                         ForEach(latest.items) { item in

@@ -8,12 +8,13 @@ use std::{
 };
 
 use serde_json::{json, Map, Value};
+use yorin_media_core::anime_match::AnimeIdentity;
 use yorin_media_src::{
     hayase::{parse_manifest, HayaseEntry, HayaseHost},
     seanime::{self, SeanimeStream},
     shims::Shim,
     sora::SoraModule,
-    BoxFuture, HostEnv, LoadOptions, MediaSource, Transport,
+    BoxFuture, CallOptions, HostEnv, LoadOptions, MediaSource, Transport,
 };
 use yorin_net::{NetError, Request, Response};
 
@@ -249,6 +250,59 @@ async fn hayase_cases() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+/// A provider that looks titles up by AniList id finds the one the app is matching: the options the desktop matcher
+/// passes (`AnimeIdentity::media_object`) reach `opts.media`; without them it finds nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_seanime_search_carries_the_anilist_entry() {
+    let dir = fixtures().join("seanime");
+    let spec = read_json(&dir.join("cases.json"));
+    let (env, _) = env(&spec, &dir);
+    let stream = SeanimeStream::parse(
+        &read(&dir.join("stream.json")),
+        "https://example.test/seanime/stream.json",
+        env.clone(),
+    )
+    .await
+    .unwrap();
+    let script = stream.bundle(&read(&dir.join("by-id.js")));
+    let media = MediaSource::load_with(
+        &script,
+        "seanime",
+        "seanime.example-stream",
+        Map::new(),
+        env,
+        LoadOptions {
+            shim: Some(yorin_media_src::shims::seanime_stream_shim_for(&script).unwrap()),
+            ..LoadOptions::default()
+        },
+    )
+    .unwrap();
+    let bare = media.search("example show", 1, &CallOptions::default()).await.unwrap();
+    assert_eq!(bare, json!([]));
+    let identity = AnimeIdentity {
+        anilist_id: 4242,
+        mal_id: Some(77),
+        romaji: Some("Example Show".into()),
+        year: Some(2023),
+        ..Default::default()
+    };
+    let options = CallOptions {
+        media: Some(identity.media_object()),
+        ..Default::default()
+    };
+    let found = media.search("example show", 1, &options).await.unwrap();
+    assert_eq!(found[0]["title"], "Example Show");
+    // Its ids are the provider's keys, never paths of the site: no page to open unless an id is a link.
+    assert_eq!(stream.entry.page_url("ani:4242|mal:77|eps:12|aud:sub"), None);
+    assert_eq!(
+        stream
+            .entry
+            .page_url("https://stream.seanime.example.test/a/ex-show")
+            .as_deref(),
+        Some("https://stream.seanime.example.test/a/ex-show")
+    );
+}
+
 /// Seanime: the media-context cases (an online-streaming provider on the media prelude, an anime torrent provider on
 /// the Hayase-shaped runtime) and the manifest cases; the manga cases run in `yorin-js`.
 #[tokio::test(flavor = "multi_thread")]
@@ -261,7 +315,7 @@ async fn seanime_cases() {
         .iter()
         .filter(|c| matches!(c["context"].as_str(), Some("media" | "manifest")))
         .collect();
-    assert_eq!(cases.len(), 21);
+    assert_eq!(cases.len(), 22);
     let mut failures = Vec::new();
     for case in cases {
         let name = format!("seanime: {}", case["name"].as_str().unwrap());

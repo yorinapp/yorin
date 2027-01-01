@@ -122,8 +122,8 @@ public struct RecommendedResult: Equatable, Sendable {
 public enum SuggestionsEngine {
     // MARK: Recommended
 
-    /// Runs the providers in parallel and merges what they return. A provider that fails is listed in `failed`
-    /// and leaves the others untouched.
+    /// Runs the providers in parallel and merges what they return, up to the full list's cap (the row shows the first
+    /// `rowCap`). A provider that fails is listed in `failed` and leaves the others untouched.
     public static func recommended(
         _ query: RecommendedQuery,
         fetch: @escaping SuggestionsFetch
@@ -141,7 +141,7 @@ public enum SuggestionsEngine {
             case .none: break
             }
         }
-        let cards = Suggestions.mergeRecommendations(lists).map { merged in
+        let cards = Suggestions.mergeRecommendations(lists, cap: Suggestions.fullCap).map { merged in
             RecommendedCard(
                 title: merged.title,
                 cover: merged.cover,
@@ -225,7 +225,8 @@ public enum SuggestionsEngine {
                 id = best?.0.id
             }
             guard let id else { return nil }
-            let data = try await RecommendationClients.checked(fetch(RecommendationClients.mangaUpdatesSeriesRequest(id: id)))
+            let data = try await RecommendationClients
+                .checked(fetch(RecommendationClients.mangaUpdatesSeriesRequest(id: id)))
             return try .success(RecommendationClients.parseMangaUpdatesRecommendations(data))
         } catch {
             return .failure(error)
@@ -234,7 +235,7 @@ public enum SuggestionsEngine {
 
     // MARK: From <source>
 
-    /// The From <source> row: keyword searches, 3 at a time, each retried once without filters when empty.
+    /// The From <source> row: the first `rowCap` of the first pages (see `SourceFullList`).
     /// `search(query, useFilters)` is the source's own search. Throws only when every search failed.
     public static func sourceRow(
         series: Suggestions.SourceEntry,
@@ -242,24 +243,134 @@ public enum SuggestionsEngine {
         library: Set<String>,
         search: @escaping @Sendable (String, Bool) async throws -> [SourceFound]
     ) async throws -> [SourceCard] {
-        let queries = Suggestions.keywords(title: series.title, altTitles: altTitles)
-        guard !queries.isEmpty else { return [] }
-        let outcomes = await withTaskGroup(of: (Int, Result<[SourceFound], Error>).self) { group in
-            var results = [Result<[SourceFound], Error>?](repeating: nil, count: queries.count)
+        var list = SourceFullList(series: series, altTitles: altTitles, library: library)
+        try await list.loadNext { query, _, useFilters in try await search(query, useFilters) }
+        return Array(list.cards.prefix(Suggestions.rowCap))
+    }
+}
+
+/// From <source>'s full list: each `loadNext` asks every query still going for its next result page (3 at a time)
+/// and merges everything so far by the row's rule. The first call is page 1, with the retry without filters on an
+/// empty answer. A query ends on an empty, repeated or failed page; all end after `fullPages` or at `fullCap` titles.
+public struct SourceFullList: Sendable {
+    /// `search(query, page, useFilters)`, the source's own search; pages count from 1.
+    public typealias Search = @Sendable (String, Int, Bool) async throws -> [SourceFound]
+
+    public private(set) var cards: [SourceCard] = []
+    /// Pages asked for so far.
+    public private(set) var page = 0
+    private let series: Suggestions.SourceEntry
+    private let library: Set<String>
+    private let queries: [String]
+    /// What each query has returned, its pages in order: one "search" to the merge.
+    private var results: [[SourceFound]]
+    private var filtered: [Bool]
+    private var going: [Int]
+
+    public init(series: Suggestions.SourceEntry, altTitles: [String], library: Set<String>) {
+        self.series = series
+        self.library = library
+        queries = Suggestions.keywords(title: series.title, altTitles: altTitles)
+        results = queries.map { _ in [] }
+        filtered = queries.map { _ in true }
+        going = Array(queries.indices)
+    }
+
+    public var hasMore: Bool {
+        !going.isEmpty && page < Suggestions.fullPages && cards.count < Suggestions.fullCap
+    }
+
+    /// Throws only when every search of the first page failed.
+    public mutating func loadNext(search: @escaping Search) async throws {
+        guard hasMore else { return }
+        let next = page + 1
+        let outcomes = await Self.ask(
+            going.map { Ask(index: $0, query: queries[$0], useFilters: filtered[$0]) },
+            page: next,
+            search: search
+        )
+        var firstError: Error?
+        var answered = false
+        var still: [Int] = []
+        for index in going {
+            switch outcomes[index] {
+            case let .success(answer):
+                let found = answer.found
+                answered = true
+                filtered[index] = answer.useFilters
+                let known = Set(results[index].map(\.url))
+                if found.contains(where: { !known.contains($0.url) }) {
+                    results[index] += found
+                    still.append(index)
+                }
+            case let .failure(error):
+                firstError = firstError ?? error
+            case nil:
+                break
+            }
+        }
+        if next == 1, !answered, let firstError {
+            throw firstError
+        }
+        page = next
+        going = still
+        merge()
+    }
+
+    private mutating func merge() {
+        var covers: [String: String] = [:]
+        for found in results.joined() where covers[found.url] == nil {
+            covers[found.url] = found.cover
+        }
+        let merged = Suggestions.mergeSourceResults(
+            series: series,
+            searches: results.map { $0.map { Suggestions.SourceEntry(url: $0.url, title: $0.title) } },
+            library: library,
+            cap: Suggestions.fullCap
+        ).map { SourceCard(url: $0.url, title: $0.title, cover: covers[$0.url], hits: $0.hits) }
+        // Titles already on screen keep their place; a later page only adds at the end, so nothing jumps while scrolling.
+        let byURL = Dictionary(merged.map { ($0.url, $0) }, uniquingKeysWith: { first, _ in first })
+        var kept = cards.compactMap { byURL[$0.url] }
+        let shown = Set(kept.map(\.url))
+        kept += merged.filter { !shown.contains($0.url) }
+        cards = Array(kept.prefix(Suggestions.fullCap))
+    }
+
+    private struct Ask {
+        var index: Int
+        var query: String
+        var useFilters: Bool
+    }
+
+    private struct Answer {
+        var found: [SourceFound]
+        var useFilters: Bool
+    }
+
+    /// One page of each query, `maxConcurrent` in flight; each answer says whether it used the filters.
+    private static func ask(
+        _ asks: [Ask],
+        page: Int,
+        search: @escaping Search
+    ) async -> [Int: Result<Answer, Error>] {
+        await withTaskGroup(of: (Int, Result<Answer, Error>).self) { group in
+            var results: [Int: Result<Answer, Error>] = [:]
             var next = 0
             func start() {
-                guard next < queries.count else { return }
-                let index = next
+                guard next < asks.count else { return }
+                let ask = asks[next]
                 next += 1
                 group.addTask {
                     do {
-                        var found = try await search(queries[index], true)
-                        if found.isEmpty {
-                            found = try await search(queries[index], false)
+                        var useFilters = ask.useFilters
+                        var found = try await search(ask.query, page, useFilters)
+                        if found.isEmpty, page == 1 {
+                            useFilters = false
+                            found = try await search(ask.query, page, useFilters)
                         }
-                        return (index, .success(found))
+                        return (ask.index, .success(Answer(found: found, useFilters: useFilters)))
                     } catch {
-                        return (index, .failure(error))
+                        return (ask.index, .failure(error))
                     }
                 }
             }
@@ -270,30 +381,8 @@ public enum SuggestionsEngine {
                 results[index] = result
                 start()
             }
-            return results.compactMap(\.self)
+            return results
         }
-        var lists: [[SourceFound]] = []
-        var firstError: Error?
-        for outcome in outcomes {
-            switch outcome {
-            case let .success(found): lists.append(found)
-            case let .failure(error): firstError = firstError ?? error
-            }
-        }
-        if lists.isEmpty, let firstError {
-            throw firstError
-        }
-        var covers: [String: String] = [:]
-        for found in lists.joined() {
-            if covers[found.url] == nil, let cover = found.cover {
-                covers[found.url] = cover
-            }
-        }
-        return Suggestions.mergeSourceResults(
-            series: series,
-            searches: lists.map { $0.map { Suggestions.SourceEntry(url: $0.url, title: $0.title) } },
-            library: library
-        ).map { SourceCard(url: $0.url, title: $0.title, cover: covers[$0.url], hits: $0.hits) }
     }
 }
 

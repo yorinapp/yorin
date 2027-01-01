@@ -2,12 +2,14 @@ package mihon.feature.sources
 
 enum class HealthTone { OK, INFO, WARN, BAD }
 
-enum class HealthAction { UPDATE, REINSTALL, OPEN_SITE, RETRY, ADD_LINK, SIGN_IN }
+enum class HealthAction { UPDATE, TRUST, REINSTALL, OPEN_SITE, RETRY, ADD_LINK, SIGN_IN }
 
 /** What the app already knows about a source: nothing new is measured (`docs/sources-page.md`). */
 data class HealthFacts(
     /** An installed script or extension that can't load, with the reason. */
     val broken: String? = null,
+    /** Installed but not trusted yet; Trust fixes it. */
+    val untrusted: Boolean = false,
     val hasUpdate: Boolean = false,
     /** From a repo Yorin does not check. */
     val unverified: Boolean = false,
@@ -38,6 +40,7 @@ object SourceHealthWords {
         f.signedOut -> SourceHealth(HealthTone.WARN, HealthLabel.SIGNED_OUT, action = HealthAction.SIGN_IN)
         f.unreachable -> SourceHealth(HealthTone.BAD, HealthLabel.CANT_REACH, action = HealthAction.RETRY)
         f.needsLink -> SourceHealth(HealthTone.WARN, HealthLabel.NEEDS_LINK, action = HealthAction.ADD_LINK)
+        f.untrusted -> SourceHealth(HealthTone.WARN, HealthLabel.NOT_LOADING, f.broken?.let(::short), HealthAction.TRUST)
         f.broken != null -> {
             val site = !f.siteUrl.isNullOrEmpty() && challenge.containsMatchIn(f.broken)
             SourceHealth(

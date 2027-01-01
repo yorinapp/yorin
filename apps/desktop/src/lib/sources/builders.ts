@@ -19,6 +19,15 @@ const nameOf = (repos: { url: string; name: string }[], url: string) =>
 const meta = (lang: string, repo: string, version?: string) =>
   [langLabel(lang), version ? `v${version}` : '', `from ${repo}`].filter(Boolean).join(' · ');
 
+/**
+ * A repository card's line. `mine` is the repository's extensions; a Seanime marketplace also offers streaming and
+ * torrent providers (`marketplaceAnime`), which count with them.
+ */
+export function repoCounts(mine: { installed?: boolean }[]): string {
+  const installed = mine.filter((e) => e.installed).length;
+  return `${installed} installed · ${mine.length - installed} available`;
+}
+
 /** Manga extensions as available sources (installed ones are marked; callers filter when they want to). */
 export function mangaAvailable(
   exts: ExtensionInfo[],

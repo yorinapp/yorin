@@ -251,6 +251,10 @@ class TraktApi(
     suspend fun recommendations(kind: MediaKind): List<TraktItem> =
         TraktRequests.parseItems(call(TraktRequests.recommendations(kind)), kind)
 
+    /** A public or personal Trakt list of [kind] at [url]. */
+    suspend fun items(url: String, kind: MediaKind): List<TraktItem> =
+        TraktRequests.parseItems(call(Request.Builder().url(url).build()), kind)
+
     // region Helpers
 
     private suspend fun syncRating(kind: MediaKind, id: Long, wanted: Int?) {

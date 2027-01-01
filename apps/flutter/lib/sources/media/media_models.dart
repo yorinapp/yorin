@@ -26,15 +26,19 @@ class MediaSourceInfo {
 
 /// Options passed to browse and detail calls.
 class MediaCallOptions {
-  const MediaCallOptions({this.category, this.extra = const {}});
+  const MediaCallOptions({this.category, this.media, this.extra = const {}});
 
   static const none = MediaCallOptions();
 
   /// The cut the user picked (`sub` or `dub`).
   final String? category;
+
+  /// The AniList entry a search is for, in Seanime's field names: its providers look titles up by `media.id`/`idMal`
+  /// (contracts/source-shims/README.md).
+  final Map<String, Object?>? media;
   final Map<String, Object?> extra;
 
-  Map<String, Object?> toJson() => {...extra, 'category': ?category};
+  Map<String, Object?> toJson() => {...extra, 'category': ?category, 'media': ?media};
 }
 
 /// A card: one show or movie in a list.

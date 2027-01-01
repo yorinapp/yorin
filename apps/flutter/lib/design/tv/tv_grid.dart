@@ -15,6 +15,7 @@ class TvGrid extends StatefulWidget {
     this.childAspectRatio = TvMetrics.posterWidth / TvMetrics.posterHeight,
     this.spacing,
     this.padding,
+    this.footer,
   });
 
   final int itemCount;
@@ -29,6 +30,9 @@ class TvGrid extends StatefulWidget {
 
   /// Defaults to the safe margins at the top, right and bottom; the shell already insets the left.
   final EdgeInsets? padding;
+
+  /// Scrolls in after the last row.
+  final Widget? footer;
 
   @override
   State<TvGrid> createState() => _TvGridState();
@@ -71,18 +75,29 @@ class _TvGridState extends State<TvGrid> with TvIndexedFocus<TvGrid> {
         builder: (context, constraints) {
           final width = constraints.maxWidth - padding.horizontal - spacing * (widget.columns - 1);
           _rowExtent = width / widget.columns / widget.childAspectRatio + spacing;
-          return GridView.builder(
+          return CustomScrollView(
             controller: scrollController,
             clipBehavior: Clip.none,
-            padding: padding,
-            itemCount: widget.itemCount,
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: widget.columns,
-              mainAxisSpacing: spacing,
-              crossAxisSpacing: spacing,
-              childAspectRatio: widget.childAspectRatio,
-            ),
-            itemBuilder: (context, index) => slot(index, widget.itemBuilder(context, index)),
+            slivers: [
+              SliverPadding(
+                padding: widget.footer == null ? padding : padding.copyWith(bottom: 0),
+                sliver: SliverGrid.builder(
+                  itemCount: widget.itemCount,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: widget.columns,
+                    mainAxisSpacing: spacing,
+                    crossAxisSpacing: spacing,
+                    childAspectRatio: widget.childAspectRatio,
+                  ),
+                  itemBuilder: (context, index) => slot(index, widget.itemBuilder(context, index)),
+                ),
+              ),
+              if (widget.footer != null)
+                SliverPadding(
+                  padding: padding.copyWith(top: 0),
+                  sliver: SliverToBoxAdapter(child: widget.footer),
+                ),
+            ],
           );
         },
       ),

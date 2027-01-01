@@ -660,6 +660,14 @@ struct MediaDetailPage: View {
                 Button("Match with AniList", systemImage: "link") { matchingAniList = true }
             })
         }
+        if kind.isAnime, let context = suggestionsContext {
+            entries.append(TitleMenuEntry("suggestions") {
+                SuggestionsMenuItem(context: context, row: .source) { navigate($0) }
+            })
+            entries.append(TitleMenuEntry("recommendations") {
+                SuggestionsMenuItem(context: context, row: .recommended) { navigate($0) }
+            })
+        }
         if app.account.isSignedIn, let media = model.media {
             entries.append(TitleMenuEntry("recommend") {
                 Button("Recommend to a friend", systemImage: "paperplane") { recommend(media) }
@@ -1265,22 +1273,25 @@ extension MediaDetailPage {
     /// Suggestions (anime): From <source> and Recommended, under the details or in the iPad's side panel.
     @ViewBuilder
     private var suggestions: some View {
-        if let media = model.media, let id = media.id {
-            SuggestionsSection(
-                context: SuggestionsContext(
-                    mode: .anime,
-                    title: model.title,
-                    altTitles: model.anilist?.synonyms ?? [],
-                    sourceID: model.target.sourceID,
-                    sourceName: app.media.sourceName(id: model.target.sourceID),
-                    url: model.target.url,
-                    libraryID: id,
-                    anilistID: model.anilist.map { Int($0.id) },
-                    searchesSource: !model.isStremio && model.target.sourceID != MediaRecord.stremioSourceID
-                ),
-                inList: false
-            )
+        if let context = suggestionsContext {
+            SuggestionsSection(context: context, inList: false)
         }
+    }
+
+    /// What Suggestions needs to know of the title; the ⋯ menu's two pages take it too.
+    private var suggestionsContext: SuggestionsContext? {
+        guard let id = model.media?.id else { return nil }
+        return SuggestionsContext(
+            mode: .anime,
+            title: model.title,
+            altTitles: model.anilist?.synonyms ?? [],
+            sourceID: model.target.sourceID,
+            sourceName: app.media.sourceName(id: model.target.sourceID),
+            url: model.target.url,
+            libraryID: id,
+            anilistID: model.anilist.map { Int($0.id) },
+            searchesSource: !model.isStremio && model.target.sourceID != MediaRecord.stremioSourceID
+        )
     }
 
     /// "Watch from": the sources the title can play from, Sub | Dub beside it, in the panel instead of the floating

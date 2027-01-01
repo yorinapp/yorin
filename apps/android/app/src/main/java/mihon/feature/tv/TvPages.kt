@@ -49,12 +49,15 @@ import mihon.feature.media.discover.CatalogMedia
 import mihon.feature.media.discover.DiscoverRow
 import mihon.feature.media.discover.DiscoverViewModel
 import mihon.feature.media.discover.Loadable
+import mihon.feature.media.discover.seeall.SeeAllScreen
+import mihon.feature.media.discover.seeall.SeeAllSource
 import mihon.feature.media.discover.ui.CatalogActions
 import mihon.feature.media.discover.ui.rememberCatalogActions
 import mihon.feature.media.runtime.MediaItem
 import mihon.feature.media.stremio.StremioMetaPreview
 import mihon.feature.media.stremio.TvDiscoverRows
 import mihon.feature.media.stremio.TvRow
+import mihon.feature.media.stremio.seeAllSource
 import mihon.feature.media.stremio.ui.TvDiscoverViewModel
 import mihon.feature.media.stremio.ui.tvRowTitles
 import mihon.feature.media.tracking.tv.TvRec
@@ -255,9 +258,14 @@ fun rememberTvItems(): TvItems {
 fun plainText(html: String): String =
     HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_LEGACY).toString().replace(Regex("\\s+"), " ").trim()
 
-private fun <T> Loadable<List<T>>?.row(key: String, title: String, map: (T) -> TvItem): TvRowData? = when (this) {
+private fun <T> Loadable<List<T>>?.row(
+    key: String,
+    title: String,
+    onSeeAll: (() -> Unit)? = null,
+    map: (T) -> TvItem,
+): TvRowData? = when (this) {
     null, Loadable.Loading -> TvRowData(key, title, emptyList(), loading = true)
-    is Loadable.Ready -> TvRowData(key, title, value.map(map))
+    is Loadable.Ready -> TvRowData(key, title, value.map(map), onSeeAll = onSeeAll)
     is Loadable.Failed -> null
 }
 
@@ -310,6 +318,26 @@ private fun recommendations(): List<TvRec> {
     return produceState(emptyList<TvRec>()) { value = context.appGraph.tvRecommendations.recommendedForYou() }.value
 }
 
+/** The See all tiles of the Discover rows. */
+@Composable
+private fun rememberTvSeeAll(): TvSeeAllTiles {
+    val navigator = LocalNavigator.currentOrThrow
+    return remember(navigator) { TvSeeAllTiles(navigator) }
+}
+
+private class TvSeeAllTiles(private val navigator: Navigator) {
+    fun anime(viewModel: DiscoverViewModel, row: DiscoverRow, title: String): () -> Unit = {
+        navigator.push(SeeAllScreen(title, SeeAllSource.AniList(viewModel.queryFor(row))))
+    }
+
+    fun catalog(state: TvDiscoverViewModel.State, rowId: String, title: String): (() -> Unit)? =
+        state.row(rowId)?.let { row -> { navigator.push(SeeAllScreen(title, row.seeAllSource())) } }
+
+    fun recommended(title: String): () -> Unit = {
+        navigator.push(SeeAllScreen(title, SeeAllSource.TraktRecommendations))
+    }
+}
+
 @Composable
 fun TvHomePage() {
     val context = LocalContext.current
@@ -319,7 +347,13 @@ fun TvHomePage() {
     val animeOn = MediaMode.ANIME.name !in hidden
     val moviesOn = MediaMode.MOVIES_TV.name !in hidden
     val movies = if (moviesOn) metroViewModel<TvDiscoverViewModel>().state.collectAsStateWithLifecycle().value else null
-    val anime = if (animeOn) metroViewModel<DiscoverViewModel>().state.collectAsStateWithLifecycle().value else null
+    val animeModel = if (animeOn) metroViewModel<DiscoverViewModel>() else null
+    val anime = animeModel?.state?.collectAsStateWithLifecycle()?.value
+    val seeAll = rememberTvSeeAll()
+    val recommendedLabel = stringResource(MR.strings.tv_recommended_for_you)
+    val popularMoviesLabel = stringResource(MR.strings.tv_row_popular_movies)
+    val popularSeriesLabel = stringResource(MR.strings.tv_row_popular_series)
+    val topMoviesLabel = stringResource(MR.strings.tv_row_top_movies)
     val recs = if (moviesOn) recommendations() else emptyList()
     val anilist = anilistTitles()
     val fromFriends = rememberTvFriendsRow()
@@ -364,16 +398,38 @@ fun TvHomePage() {
         } else {
             null
         },
-        anime?.rows?.get(DiscoverRow.TRENDING).takeIf { animeOn }
-            ?.row("trending", anilist.getValue(DiscoverRow.TRENDING)) { items.catalog(it) },
-        movies?.items?.get(TvRow.POPULAR_MOVIES.id)
-            ?.row(TvRow.POPULAR_MOVIES.id, stringResource(MR.strings.tv_row_popular_movies)) { items.stremio(it) },
-        movies?.items?.get(TvRow.POPULAR_SERIES.id)
-            ?.row(TvRow.POPULAR_SERIES.id, stringResource(MR.strings.tv_row_popular_series)) { items.stremio(it) },
-        TvRowData("recommended", stringResource(MR.strings.tv_recommended_for_you), recs.map(items::recommendation)),
-        anime?.rows?.get(DiscoverRow.SEASON)?.row("season", anilist.getValue(DiscoverRow.SEASON)) { items.catalog(it) },
-        movies?.items?.get(TvRow.TOP_MOVIES.id)
-            ?.row(TvRow.TOP_MOVIES.id, stringResource(MR.strings.tv_row_top_movies)) { items.stremio(it) },
+        animeModel?.let { model ->
+            val title = anilist.getValue(DiscoverRow.TRENDING)
+            anime?.rows?.get(DiscoverRow.TRENDING)
+                ?.row("trending", title, seeAll.anime(model, DiscoverRow.TRENDING, title)) { items.catalog(it) }
+        },
+        movies?.let { state ->
+            val id = TvRow.POPULAR_MOVIES.id
+            state.items[id]?.row(id, popularMoviesLabel, seeAll.catalog(state, id, popularMoviesLabel)) {
+                items.stremio(it)
+            }
+        },
+        movies?.let { state ->
+            val id = TvRow.POPULAR_SERIES.id
+            state.items[id]?.row(id, popularSeriesLabel, seeAll.catalog(state, id, popularSeriesLabel)) {
+                items.stremio(it)
+            }
+        },
+        TvRowData(
+            "recommended",
+            recommendedLabel,
+            recs.map(items::recommendation),
+            onSeeAll = seeAll.recommended(recommendedLabel),
+        ),
+        animeModel?.let { model ->
+            val title = anilist.getValue(DiscoverRow.SEASON)
+            anime?.rows?.get(DiscoverRow.SEASON)
+                ?.row("season", title, seeAll.anime(model, DiscoverRow.SEASON, title)) { items.catalog(it) }
+        },
+        movies?.let { state ->
+            val id = TvRow.TOP_MOVIES.id
+            state.items[id]?.row(id, topMoviesLabel, seeAll.catalog(state, id, topMoviesLabel)) { items.stremio(it) }
+        },
     )
     TvBrowse(hero = hero, rows = rows)
     missingSource?.let { TvMissingSourcePanel(it) { missingSource = null } }
@@ -396,7 +452,9 @@ private fun libraryRows(library: MediaLibraryViewModel.State, mode: MediaMode, i
 fun TvAnimePage() {
     val items = rememberTvItems()
     val library = libraryState()
-    val anime by metroViewModel<DiscoverViewModel>().state.collectAsStateWithLifecycle()
+    val viewModel = metroViewModel<DiscoverViewModel>()
+    val anime by viewModel.state.collectAsStateWithLifecycle()
+    val seeAll = rememberTvSeeAll()
     val titles = anilistTitles()
     val trending = stringResource(MR.strings.discover_row_trending)
     val rows = listOf(
@@ -408,7 +466,8 @@ fun TvAnimePage() {
         ),
     ) + libraryRows(library, MediaMode.ANIME, items) +
         listOf(DiscoverRow.TRENDING, DiscoverRow.SEASON, DiscoverRow.POPULAR, DiscoverRow.TOP_RATED).mapNotNull { row ->
-            anime.rows[row].row(row.id, titles.getValue(row)) { items.catalog(it) }
+            val title = titles.getValue(row)
+            anime.rows[row].row(row.id, title, seeAll.anime(viewModel, row, title)) { items.catalog(it) }
         }
     TvBrowse(
         hero = anime.featured.readyOrEmpty().take(6).map { items.catalog(it, trending) },
@@ -428,6 +487,8 @@ fun TvMoviesPage() {
     }
     val titles = tvRowTitles(movies)
     val featured = stringResource(MR.strings.discover_row_featured)
+    val seeAll = rememberTvSeeAll()
+    val recommendedLabel = stringResource(MR.strings.tv_recommended_for_you)
     val fixed =
         setOf(TvDiscoverRows.FEATURED, TvDiscoverRows.CONTINUE, TvDiscoverRows.GENRES, TvDiscoverRows.RECOMMENDED)
     val rows = listOf(
@@ -440,11 +501,13 @@ fun TvMoviesPage() {
     ) + libraryRows(library, MediaMode.MOVIES_TV, items) +
         TvRowData(
             "recommended",
-            stringResource(MR.strings.tv_recommended_for_you),
+            recommendedLabel,
             recommendations().map(items::recommendation),
+            onSeeAll = seeAll.recommended(recommendedLabel),
         ) +
         movies.order.filter { it !in fixed }.mapNotNull { id ->
-            movies.items[id]?.row(id, titles[id].orEmpty()) { items.stremio(it) }
+            val title = titles[id].orEmpty()
+            movies.items[id]?.row(id, title, seeAll.catalog(movies, id, title)) { items.stremio(it) }
         }
     TvBrowse(
         hero = movies.featured.readyOrEmpty().map { items.stremio(it, featured) },

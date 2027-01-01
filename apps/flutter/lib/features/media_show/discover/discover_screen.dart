@@ -27,13 +27,13 @@ import '../media_target.dart';
 import '../media_widgets.dart';
 import 'catalog_actions.dart';
 import '../../../design/widgets/gap_column.dart';
-import 'discover_grid_screen.dart';
 import 'discover_hero.dart';
 import 'discover_layout.dart';
 import 'discover_model.dart';
 import 'edit_discover_sheet.dart';
 import 'modern_anime_sections.dart';
 import 'schedule_model.dart';
+import 'see_all/see_all_feed.dart';
 import '../../../design/widgets/bottom_inset.dart';
 import '../../browse/modern_shelves.dart' show ModernMetrics, ModernSectionHeader;
 import '../../settings/browse_layout.dart' show BrowseSection;
@@ -93,6 +93,8 @@ class DiscoverScreen extends ConsumerWidget {
                           state: b.state,
                           retry: () => model.loadBecause(b.seed),
                           links: links,
+                          seeAll: () => pushDiscoverGrid(
+                              context, BecauseFeed(context.l10n.mediaBecauseYouWatched(b.seed.title), b.seed.anilistId)),
                         )
                     else
                       _row(context, ref, id, state, model, links, installed),
@@ -139,8 +141,7 @@ class DiscoverScreen extends ConsumerWidget {
           const SizedBox(height: 10),
           GenreChips(
             genres: AniListGenres.all,
-            onPick: (genre) => pushDiscoverGrid(context, DiscoverGridArgs(title: genre, query: model.query(DiscoverRow.popular).copyWith(genre: genre)),
-            ),
+            onPick: (genre) => pushDiscoverGrid(context, AniListFeed(genre, model.query(DiscoverRow.popular).copyWith(genre: genre))),
           ),
         ]);
       case DiscoverRow.trending || DiscoverRow.season || DiscoverRow.popular || DiscoverRow.topRated:
@@ -150,8 +151,7 @@ class DiscoverScreen extends ConsumerWidget {
           state: state.rows[row] ?? const LoadPending(),
           retry: () => model.loadRow(row),
           links: links,
-          seeAll: () => pushDiscoverGrid(context, DiscoverGridArgs(title: row.title, query: model.query(row)),
-          ),
+          seeAll: () => pushDiscoverGrid(context, AniListFeed(row.title, model.query(row))),
         );
       case null:
         final sourceId = DiscoverLayout.sourceIdOf(id);

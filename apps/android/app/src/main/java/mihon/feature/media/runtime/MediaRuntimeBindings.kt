@@ -11,6 +11,9 @@ import kotlinx.coroutines.CoroutineScope
 import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
 import mihon.feature.media.aniyomi.AniyomiExtensionManager
+import mihon.feature.media.discover.AniListCatalogClient
+import mihon.feature.media.discover.AnimeLookup
+import mihon.feature.media.discover.DiscoverPreferences
 import mihon.feature.media.hayase.HayaseSourceManager
 import shiori.domain.media.repository.MediaSourceRepoRepository
 import tachiyomi.core.common.util.system.logcat
@@ -28,6 +31,8 @@ object MediaRuntimeBindings {
         repos: MediaSourceRepoRepository,
         @AppCoroutineScope scope: CoroutineScope,
         aniyomi: AniyomiExtensionManager,
+        catalog: AniListCatalogClient,
+        discoverPreferences: DiscoverPreferences,
     ): MediaSourceManager {
         // The app's client: cookie jar shared with the WebView, cache, DoH, default User-Agent, and the shared
         // site-check gate.
@@ -66,6 +71,9 @@ object MediaRuntimeBindings {
             soraShim = { soraShim.value },
             seanimeScripts = { seanimeScripts.value },
             tsStrip = { tsStrip.value },
+            seanimeSearchMedia = { query ->
+                AnimeLookup.searchMedia(query) { catalog.search(it, discoverPreferences.adult.get()) }
+            },
         )
     }
 

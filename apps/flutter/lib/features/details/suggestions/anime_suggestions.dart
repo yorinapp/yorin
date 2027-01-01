@@ -6,9 +6,11 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/suggestions/suggestions_service.dart';
+import '../../../design/widgets/yorin_page_route.dart';
 import '../../../domain/suggestions/suggestions.dart';
 import '../../../l10n/l10n.dart';
 import 'suggestion_widgets.dart';
+import 'suggestions_full_pages.dart';
 import 'suggestions_providers.dart';
 
 /// An anime page's identity for the row.
@@ -33,7 +35,7 @@ class AnimeSuggestionsTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(animeRecommendedProvider(series));
     final result = state.value;
-    final items = result?.items ?? const <MergedRecommendation>[];
+    final items = result?.row ?? const <MergedRecommendation>[];
     final phase = switch (state) {
       AsyncData() => items.isEmpty ? SuggestionRowPhase.empty : SuggestionRowPhase.loaded,
       AsyncError() => SuggestionRowPhase.failed,
@@ -49,6 +51,7 @@ class AnimeSuggestionsTab extends ConsumerWidget {
         emptyText: context.l10n.detailsSuggestionsNoRecommended,
         errorText: context.l10n.detailsSuggestionsRowFailed,
         onRetry: retry,
+        onSeeAll: () => openAnimeRecommendationsPage(context, series: series, onOpen: onOpen),
         notes: [
           for (final p in result?.failed ?? const <SuggestionProvider>[])
             SuggestionRowNote(context.l10n.detailsSuggestionsProviderFailed(suggestionProviderName(p)), retry),
@@ -65,4 +68,29 @@ class AnimeSuggestionsTab extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The anime title's full Recommendations list (See all, and the ⋯ menu's Recommendations).
+void openAnimeRecommendationsPage(
+  BuildContext context, {
+  required AnimeSuggestionsSeries series,
+  required void Function(MergedRecommendation item) onOpen,
+}) {
+  Navigator.of(context).push(
+    YorinPageRoute<void>(
+      builder: (_) => Consumer(
+        builder: (context, ref, _) => RecommendationsPage(
+          result: ref.watch(animeRecommendedProvider(series)),
+          onRetry: () => ref.invalidate(animeRecommendedProvider(series)),
+          card: (item) => SuggestionCard(
+            title: item.title,
+            cover: item.cover,
+            marks: item.providers.map(suggestionMark).join(' · '),
+            width: SuggestionMetrics.gridCardWidth,
+            onTap: () => onOpen(item),
+          ),
+        ),
+      ),
+    ),
+  );
 }

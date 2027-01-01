@@ -393,6 +393,12 @@ export const areas: Area[] = [
         note: 'On the desktop app, movies and shows need a free TMDB key.',
       },
       {
+        id: 'see-all',
+        name: 'See all',
+        text: 'Open any Discover row as a full grid, filtered by sort, year or decade, and genre.',
+        on: all,
+      },
+      {
         id: 'show-page',
         name: 'Show pages',
         text: 'Seasons, episodes and details for every title.',

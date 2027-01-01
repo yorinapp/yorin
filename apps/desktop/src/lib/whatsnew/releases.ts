@@ -21,6 +21,33 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    id: '2027-01-desktop-0.1.31',
+    version: '0.1.31',
+    title: 'See all',
+    date: 'January 2027',
+    highlights: [
+      {
+        icon: 'grid',
+        color: 'blue',
+        title: 'See all',
+        detail: 'Every Discover row opens its full list as a poster grid that keeps loading as you scroll.',
+      },
+      {
+        icon: 'filter',
+        color: 'purple',
+        title: 'Filters',
+        detail:
+          'Sort, movies or shows, year or decade, and genre, as each list allows. Anime keeps Season and Format, and In cinemas soon filters by genre.',
+      },
+      {
+        icon: 'refresh',
+        color: 'green',
+        title: 'No more pop-up windows',
+        detail: 'On Windows, hidden source windows and Cloudflare checks stay hidden.',
+      },
+    ],
+  },
+  {
     id: '2026-12-desktop-0.1.30',
     version: '0.1.30',
     title: 'More sources',

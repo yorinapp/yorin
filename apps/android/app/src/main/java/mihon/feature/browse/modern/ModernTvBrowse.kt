@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
 import mihon.feature.media.discover.Loadable
+import mihon.feature.media.discover.seeall.SeeAllScreen
+import mihon.feature.media.discover.seeall.SeeAllSource
 import mihon.feature.media.servers.ConnectedServersSection
 import mihon.feature.media.servers.ServerScope
 import mihon.feature.media.stremio.InstalledAddon
@@ -36,8 +38,8 @@ import mihon.feature.media.stremio.StremioMetaPreview
 import mihon.feature.media.stremio.TvCatalogRow
 import mihon.feature.media.stremio.TvDiscoverRows
 import mihon.feature.media.stremio.TvRow
+import mihon.feature.media.stremio.seeAllSource
 import mihon.feature.media.stremio.ui.StremioAddonScreen
-import mihon.feature.media.stremio.ui.StremioCatalogScreen
 import mihon.feature.media.stremio.ui.TvDiscoverViewModel
 import mihon.feature.media.stremio.ui.posterFacts
 import mihon.feature.media.stremio.ui.tvRowTitles
@@ -204,7 +206,9 @@ private fun LazyListScope.tvSection(
                     val row = catalogRows.firstOrNull { it.id == TvRow.POPULAR_MOVIES.id }
                         ?: catalogRows.firstOrNull { genre in it.catalog.genres }
                         ?: return@GenreCapsules
-                    navigator.push(StremioCatalogScreen(row.addon.key, row.catalog.key, genre, genre))
+                    navigator.push(
+                        SeeAllScreen(genre, SeeAllSource.Catalog(row.addon.key, row.catalog.key, genre)),
+                    )
                 }
             }
         }
@@ -258,16 +262,7 @@ private fun CatalogRowShelf(row: TvCatalogRow, title: String, viewModel: TvDisco
             title = title,
             accent = look.accent,
             caption = caption,
-            onSeeAll = {
-                navigator.push(
-                    StremioCatalogScreen(
-                        addonKey = row.addon.key,
-                        catalogKey = row.catalog.key,
-                        title = title,
-                        genre = row.extra.firstOrNull { it.first == "genre" }?.second,
-                    ),
-                )
-            }.takeIf { state is Loadable.Ready },
+            onSeeAll = { navigator.push(SeeAllScreen(title, row.seeAllSource())) }.takeIf { state is Loadable.Ready },
         )
         ShelfRow(
             state = items,

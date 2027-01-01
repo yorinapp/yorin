@@ -19,7 +19,7 @@ Two rows replace it, under the series header and above the chapters, one collaps
    alternative title, then title words (punctuation stripped, stopwords, numbers and one-letter words dropped, longest
    first). Each search uses the source's default filters; an empty answer is tried once with no filters.
 3. Merge: drop the series itself, dedupe by URL and by normalised title, rank by how many searches found a title, then
-   by the order the source gave. Up to 20 in the row.
+   by the order the source gave. Up to 20 in the row; See all is the full list (below).
 4. Results are that source's own entries: a tap opens their page directly; long press (right-click on desktop) adds
    to the library. Titles already in the library carry the usual In library mark.
 
@@ -44,6 +44,15 @@ remembered and applies to every series. **See all** opens a full page on the row
 a grid, Recommended grouped by provider. Loading is a row of skeleton cards whose covers fade in, never a spinner; an
 empty row says why in one line ("Nothing similar on Example Source"); a failed row shows one line with **Retry** and
 the other row stays. Titles already in the library carry the In library mark in both rows and in See all.
+
+**Full list** (2027-01-01, from a Discord request: another app showed 151 suggestions where Yorin showed 20): the row
+stays at 20, but See all is the whole list. From <source> keeps asking each keyword query for its next pages while
+the user scrolls (up to 5 pages per query; an empty or repeated page ends that query), merged by the same rule, up
+to 300. Recommended shows every merged recommendation, up to 300. The two lists are separate pages (a
+second Discord request): **Suggestions** holds From <source> only and **Recommendations** holds Recommended only, no
+tab switch between them; each row's See all opens its own page. The series page's overflow menu (⋮; the title menu
+on desktop, the actions panel on TV) has both items, **Suggestions** and **Recommendations**, each following its
+setting: a row that is off has no menu item, and with Suggestions off both are gone.
 
 **Settings** (Settings › Library, next to the other series page items): **Suggestions** on by default, and under it
 **From the source** and **Recommended**, each on by default. A row that is off is neither shown nor loaded; with both

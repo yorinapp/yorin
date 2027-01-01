@@ -117,6 +117,19 @@ class SuggestionsViewModel(
     private val events = Channel<SuggestionsEvent>(Channel.UNLIMITED)
     override val eventFlow: Flow<SuggestionsEvent> = events.receiveAsFlow()
 
+    private val full = SourceFullRows(viewModelScope) {
+        val manga = awaitSeries()
+        val source = seriesSource?.takeUnless { manga.isLocal() } ?: return@SourceFullRows null
+        SourceFullList(
+            series = SourceHit(manga.url, manga.title, manga.thumbnailUrl),
+            altTitles = getTracks.await(mangaId).map { it.title },
+        ) { query, page, filtered ->
+            val filters = if (filtered) source.getFilterList() else FilterList()
+            source.getSearchManga(page, query, filters).mangas.map { SourceHit(it.url, it.title, it.thumbnail_url) }
+        }
+    }
+    override val fullSource = full.state
+
     private var series: Manga? = null
     private var seriesSource: Source? = null
 
@@ -144,6 +157,11 @@ class SuggestionsViewModel(
     override fun retrySource() = loadSource(retry = true)
 
     override fun retryRecommended() = loadRecommended(retry = true)
+
+    override fun loadFullSource() = full.load(retry = false)
+    override fun loadMoreSource() = full.loadMore()
+    override fun retryFullSource() = full.load(retry = true)
+    override fun loadRecommendations() = loadRecommended(retry = false)
 
     private fun loadSource(retry: Boolean) {
         val state = mutableSource.value

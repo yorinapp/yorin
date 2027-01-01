@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { sanitizeSuggestionsPrefs, suggestionsDefaults, visibleRows } from './prefs';
-import { failureNote, groupRecommended, marks, recommendedPhase, seeAllHref, confidentMatch } from './logic';
+import {
+  appendNew,
+  failureNote,
+  groupRecommended,
+  marks,
+  recommendedPhase,
+  seeAllHref,
+  confidentMatch,
+} from './logic';
 import type { RecommendedItem } from './types';
 
 const rec = (title: string, providers: RecommendedItem['providers']): RecommendedItem => ({
@@ -89,5 +97,20 @@ describe('suggestions logic', () => {
     expect(confidentMatch('Lantern', [r('Lantern'), r('lantern')])).toBeNull();
     expect(confidentMatch('Lantern', [r('Lantern Atelier')])).toBeNull();
     expect(confidentMatch('', [r('')])).toBeNull();
+  });
+});
+
+describe('appendNew', () => {
+  it('keeps what is on screen in place and adds new titles after it', () => {
+    const shown = [
+      { id: 1, inLibrary: false },
+      { id: 2, inLibrary: false },
+    ];
+    const next = [
+      { id: 3, inLibrary: false },
+      { id: 2, inLibrary: true },
+      { id: 1, inLibrary: false },
+    ];
+    expect(appendNew(shown, next)).toEqual([next[2], next[1], next[0]]);
   });
 });

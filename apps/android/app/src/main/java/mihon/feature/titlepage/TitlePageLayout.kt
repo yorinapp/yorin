@@ -51,27 +51,34 @@ enum class TitleAction(val id: String) {
 
 /** The ids of the ⋯ menu entries each kind of page has, in their default order; a page leaves out those that don't apply. */
 object TitleMenuIds {
+    private val video = listOf(
+        "refresh",
+        "markWatched",
+        "editCategories",
+        "tracking",
+        "matchAniList",
+        "recommend",
+        "share",
+        "openBrowser",
+    )
+
     fun forKind(kind: TitlePageKind): List<String> = when (kind) {
         TitlePageKind.MANGA -> listOf(
             "refresh",
             "editCategories",
             "migrate",
+            "suggestions",
+            "recommendations",
             "share",
             "suggest",
             "recommend",
             "notes",
             "download",
         )
-        TitlePageKind.ANIME, TitlePageKind.MOVIES -> listOf(
-            "refresh",
-            "markWatched",
-            "editCategories",
-            "tracking",
-            "matchAniList",
-            "recommend",
-            "share",
-            "openBrowser",
-        )
+        TitlePageKind.ANIME -> video.toMutableList().apply {
+            addAll(indexOf("recommend"), listOf("suggestions", "recommendations"))
+        }
+        TitlePageKind.MOVIES -> video
         TitlePageKind.BOOKS -> listOf(
             "webView", "searchElsewhere", "details", "unlink", "editCategories", "refresh", "markRead",
             "bookFiles", "markAs", "share", "download",

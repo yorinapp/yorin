@@ -58,6 +58,8 @@
   import { chapterEstimates } from './readingPace';
   import { range } from './library';
   import { checkItem, openMenu } from './menu';
+  import { seeAllHref } from '$lib/suggestions/logic';
+  import { visibleRows } from '$lib/suggestions/prefs';
   import { libraryOtherTitle, libraryTitle } from '$lib/tracking/titles';
   import { migrateHref } from '$lib/migrate/store.svelte';
   import { library, libraryPrefs, mangaHref, readerHref } from './stores.svelte';
@@ -561,6 +563,23 @@
     ]);
   }
 
+  /** Which full pages the menu offers; Local has no From <source>. */
+  function suggestionRows(m: MangaDetails) {
+    return visibleRows(settings.value.suggestions, m.sourceId !== '0');
+  }
+  function openSuggestions(m: MangaDetails, row: 'source' | 'recommended') {
+    void goto(
+      seeAllHref({
+        row,
+        kind: 'manga',
+        title: m.title,
+        mangaId: m.id,
+        source: { id: m.sourceId, name: m.sourceName },
+        altTitles: [],
+      }),
+    );
+  }
+
   function moreMenu(e: MouseEvent) {
     if (!manga) return;
     const m = manga;
@@ -572,6 +591,12 @@
         icon: 'check-circle',
         run: selectChapters,
       },
+      suggestions: suggestionRows(m).source
+        ? { label: 'Suggestions', icon: 'sparkles', run: () => openSuggestions(m, 'source') }
+        : undefined,
+      recommendations: suggestionRows(m).recommended
+        ? { label: 'Recommendations', icon: 'star', run: () => openSuggestions(m, 'recommended') }
+        : undefined,
       editCategories: m.inLibrary
         ? { label: 'Edit categories…', icon: 'tag', run: () => (pickerOpen = true) }
         : undefined,

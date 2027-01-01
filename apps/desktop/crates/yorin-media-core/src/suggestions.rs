@@ -10,6 +10,10 @@ pub const MAX_SEARCHES: usize = 6;
 pub const MAX_CONCURRENT: usize = 3;
 /// Cards in either row.
 pub const ROW_CAP: usize = 20;
+/// Titles in a full list (See all and the series menu's pages).
+pub const FULL_CAP: usize = 300;
+/// Pages each keyword query is asked for in the full From <source> list.
+pub const FULL_PAGES: u32 = 5;
 /// The lowest AniList match score that counts.
 pub const ANILIST_THRESHOLD: f64 = 0.8;
 /// Score added per extra provider recommending the same title.
@@ -88,12 +92,74 @@ pub struct SourceSuggestion {
     pub in_library: bool,
 }
 
-/// One row from the related list (if any, first) and the keyword searches: the series dropped, deduped by URL and
-/// title, ranked by hits then source order.
+/// The paging of the full From <source> list: each keyword query's results so far, and which queries still have pages.
+#[derive(Debug, Clone)]
+pub struct FullSearch {
+    queries: Vec<String>,
+    lists: Vec<Vec<SourceEntry>>,
+    open: Vec<bool>,
+    asked: u32,
+}
+
+impl FullSearch {
+    pub fn new(queries: Vec<String>) -> Self {
+        let n = queries.len();
+        Self {
+            queries,
+            lists: vec![Vec::new(); n],
+            open: vec![true; n],
+            asked: 0,
+        }
+    }
+
+    /// The next page to ask for and the queries (with their index) to ask it of; `None` when the list is complete.
+    pub fn next_page(&self) -> Option<(u32, Vec<(usize, String)>)> {
+        if self.asked >= FULL_PAGES {
+            return None;
+        }
+        let open: Vec<(usize, String)> = self
+            .queries
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| self.open[*i])
+            .map(|(i, q)| (i, q.clone()))
+            .collect();
+        (!open.is_empty()).then_some((self.asked + 1, open))
+    }
+
+    /// Takes the answers to [`Self::next_page`] (`None` for a failed search). An empty page, a repeated one (nothing
+    /// the query had not already answered) or a failure ends that query. When every search failed nothing changes, so
+    /// the same page can be asked again, and this returns false.
+    pub fn add_page(&mut self, answers: Vec<(usize, Option<Vec<SourceEntry>>)>) -> bool {
+        if !answers.is_empty() && answers.iter().all(|(_, a)| a.is_none()) {
+            return false;
+        }
+        for (index, answer) in answers {
+            let entries = answer.unwrap_or_default();
+            let seen: HashSet<&str> = self.lists[index].iter().map(|e| e.url.as_str()).collect();
+            if entries.iter().all(|e| seen.contains(e.url.as_str())) {
+                self.open[index] = false;
+            } else {
+                self.lists[index].extend(entries);
+            }
+        }
+        self.asked += 1;
+        true
+    }
+
+    /// One list per query, in query order, for [`merge_source_results`].
+    pub fn lists(&self) -> &[Vec<SourceEntry>] {
+        &self.lists
+    }
+}
+
+/// One list from the related list (if any, first) and the keyword searches: the series dropped, deduped by URL and
+/// title, ranked by hits then source order, at most `cap` ([`ROW_CAP`] or [`FULL_CAP`]).
 pub fn merge_source_results(
     series: &SourceEntry,
     searches: &[Vec<SourceEntry>],
     library: &HashSet<String>,
+    cap: usize,
 ) -> Vec<SourceSuggestion> {
     struct Group<'a> {
         entry: &'a SourceEntry,
@@ -134,7 +200,7 @@ pub fn merge_source_results(
     ranked.sort_by(|a, b| b.1.hits.len().cmp(&a.1.hits.len()).then(a.0.cmp(&b.0)));
     ranked
         .into_iter()
-        .take(ROW_CAP)
+        .take(cap)
         .map(|(_, g)| SourceSuggestion {
             url: g.entry.url.clone(),
             title: g.entry.title.clone(),
@@ -269,8 +335,11 @@ impl MergedRecommendation {
     }
 }
 
-/// One Recommended row from the providers' lists.
-pub fn merge_recommendations(providers: &HashMap<Provider, Vec<Recommendation>>) -> Vec<MergedRecommendation> {
+/// One Recommended list from the providers' lists, at most `cap` ([`ROW_CAP`] or [`FULL_CAP`]).
+pub fn merge_recommendations(
+    providers: &HashMap<Provider, Vec<Recommendation>>,
+    cap: usize,
+) -> Vec<MergedRecommendation> {
     struct Group {
         title: String,
         cover: Option<String>,
@@ -354,7 +423,7 @@ pub fn merge_recommendations(providers: &HashMap<Provider, Vec<Recommendation>>)
         })
         .collect();
     merged.sort_by(|a, b| b.1.score.cmp(&a.1.score).then(a.0.cmp(&b.0)));
-    merged.into_iter().take(ROW_CAP).map(|(_, m)| m).collect()
+    merged.into_iter().take(cap).map(|(_, m)| m).collect()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

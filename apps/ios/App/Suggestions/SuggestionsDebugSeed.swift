@@ -34,7 +34,7 @@
             let partial = scene == "partial"
             let empty = scene == "empty"
             return SuggestionsBackend(
-                search: { _, _ in
+                search: { _, _, _ in
                     guard !empty else { return [] }
                     return similar
                         .map { SourceFound(url: $0.url, title: $0.title, cover: covers[$0.title] ?? nil) }

@@ -8,6 +8,9 @@ import type {
   ImportProgress,
   ImportReport,
   ImportResult,
+  SeeAllFilters,
+  SeeAllInfo,
+  SeeAllPage,
   LoginEvent,
   LoginStart,
   Owner,
@@ -57,6 +60,16 @@ export interface TrackingApi {
   because(mode: string): Promise<DiscoverCard[]>;
   /** AniList trending for `anime` or `manga`, one 1-based page (Search's "Popular anime"). */
   trending(mode: string, page: number): Promise<DiscoverCard[]>;
+  /** The header and filters of a row's See all page. */
+  seeAllInfo(mode: string, row: string): Promise<SeeAllInfo>;
+  /** One 1-based page of that list; `loaded` is the sum of `received` so far. */
+  seeAll(
+    mode: string,
+    row: string,
+    filters: SeeAllFilters,
+    page: number,
+    loaded: number,
+  ): Promise<SeeAllPage>;
   tmdbKeySet(): Promise<boolean>;
   setTmdbKey(key: string | null): Promise<void>;
 

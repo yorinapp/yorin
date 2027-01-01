@@ -15,6 +15,7 @@ import 'discover/discover_modern_hero.dart';
 import 'discover/discover_screen.dart';
 import 'discover/schedule_model.dart' show modernScheduleProvider;
 import 'discover/schedule_screen.dart';
+import 'discover/see_all/see_all_feed.dart';
 import 'catalog/catalog_models.dart';
 import 'media_show_paths.dart';
 import 'media_target.dart';
@@ -42,7 +43,7 @@ List<GoRoute> mediaShowRoutes(GlobalKey<NavigatorState> rootKey) => [
         parentNavigatorKey: rootKey,
         pageBuilder: (context, state) => YorinPage(
           key: state.pageKey,
-          child: DiscoverGridScreen(args: state.extra! as DiscoverGridArgs),
+          child: DiscoverGridScreen(feed: state.extra! as SeeAllFeed),
         ),
       ),
       GoRoute(

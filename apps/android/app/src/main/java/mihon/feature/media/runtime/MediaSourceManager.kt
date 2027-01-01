@@ -16,6 +16,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 import mihon.feature.media.aniyomi.AniyomiExtensionManager
 import mihon.feature.media.aniyomi.GitHubRepoLinks
 import okhttp3.CacheControl
@@ -90,6 +91,8 @@ class MediaSourceManager(
     private val tsStrip: () -> Pair<String, String> = {
         throw MediaLoadException("Seanime TypeScript extensions are not supported here")
     },
+    /** The AniList entry a Seanime provider's typed search names (`options.media`). */
+    private val seanimeSearchMedia: suspend (String) -> JsonObject? = { null },
 ) {
     data class Broken(val sourceId: Long, val name: String, val reason: String)
 
@@ -389,6 +392,7 @@ class MediaSourceManager(
                 id = entry.sourceId,
                 settings = settings(entry.sourceId),
                 environment = environment,
+                searchMedia = seanimeSearchMedia,
             )
         } else if (entry.format == MediaRepoFormat.SORA) {
             MediaSourceHost.loadSora(

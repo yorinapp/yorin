@@ -204,7 +204,7 @@ class SourcesViewModel(
                     runnable = true,
                     installed = info.pkg in current,
                     kind = SourceKind.MANGA,
-                    repoUrl = jsManager.repositories.value.firstOrNull() ?: "",
+                    repoUrl = jsManager.listUrlOf(info.pkg) ?: jsManager.repositories.value.firstOrNull() ?: "",
                     version = info.versionName,
                     icon = jsManager.iconUrl(info),
                     nsfw = info.nsfw,
@@ -218,7 +218,8 @@ class SourcesViewModel(
 
     private val aidoku = combine(aidokuManager.available, aidokuManager.installed) { available, installed ->
         val current = installed.orEmpty()
-        val offered = available.map { entry ->
+        val offered = available.entries.map { entry ->
+            val lists = available.listedIn[entry.id].orEmpty()
             AvailableSource(
                 id = "aidoku:${entry.id}",
                 name = entry.name,
@@ -226,7 +227,8 @@ class SourcesViewModel(
                 runnable = aidokuManager.isAvailable,
                 installed = entry.id in current,
                 kind = SourceKind.MANGA,
-                repoUrl = aidokuManager.repositories.value.firstOrNull() ?: "",
+                repoUrl = lists.firstOrNull() ?: "",
+                alsoIn = lists.drop(1),
                 version = entry.version.toString(),
                 icon = entry.iconUrl,
                 unverified = true,
@@ -570,7 +572,7 @@ class SourcesViewModel(
             }
             key.startsWith("aidoku-ext:") -> {
                 val id = key.removePrefix("aidoku-ext:")
-                aidokuManager.available.value.firstOrNull { it.id == id }?.let { aidokuManager.install(it) }
+                aidokuManager.available.value.entries.firstOrNull { it.id == id }?.let { aidokuManager.install(it) }
             }
             key.startsWith("shosetsu-ext:") -> {
                 val id = key.removePrefix("shosetsu-ext:")
@@ -1485,7 +1487,7 @@ class SourcesViewModel(
             }
             RepoFlavor.AIDOKU -> {
                 aidokuManager.addRepository(state.link)
-                aidokuManager.available.value.filter { "aidoku:${it.id}" in ids }
+                aidokuManager.available.value.entries.filter { "aidoku:${it.id}" in ids }
                     .map { entry ->
                         picked.first { it.id == "aidoku:${entry.id}" }.copy(origin = SourceOrigin.Aidoku(entry))
                     }

@@ -75,6 +75,8 @@ enum Route: Hashable {
     case catalogInfo(CatalogMedia)
     case discoverGrid(title: String, query: CatalogQuery)
     case schedule
+    /// A See-all grid for a row without filters.
+    case seeAll(title: String, list: SeeAllList)
     /// Movies & TV: an add-on catalog's See-all grid, and one installed Stremio add-on's page.
     case tvCatalog(TVCatalogQuery)
     /// Modern Browse's search field: the section's own search, opened on the query.
@@ -174,7 +176,8 @@ struct RouteDestination: View {
         case .topLists: TopListsView()
         case let .topList(id): TopListView(listID: id)
         case .mediaDetail, .mediaSource, .mediaSourceRow, .mediaSourceSettings, .mediaAniList, .catalogInfo,
-             .discoverGrid, .schedule, .tvCatalog, .mediaSearch, .stremioAddon, .stremioAddonBrowse, .mediaServer,
+             .discoverGrid, .schedule, .seeAll, .tvCatalog, .mediaSearch, .stremioAddon, .stremioAddonBrowse,
+             .mediaServer,
              .mediaShare:
             MediaRouteDestination(route: route)
         case .watchingSettings: WatchingSettingsView()

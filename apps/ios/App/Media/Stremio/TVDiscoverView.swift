@@ -62,7 +62,9 @@ struct TVDiscoverView: View {
         case TvDiscoverRows.recommended:
             if !model.recommended.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
-                    DiscoverHeader(title: model.title(id), caption: "Trakt")
+                    DiscoverHeader(title: model.title(id), caption: "Trakt") {
+                        navigate(.seeAll(title: model.title(id), list: .traktRecommendations))
+                    }
                     TVPosterRow(items: model.recommended)
                 }
             }
@@ -92,7 +94,7 @@ struct TVDiscoverView: View {
         switch model.rows[id] {
         case let .ready(items) where !items.isEmpty:
             VStack(alignment: .leading, spacing: 10) {
-                DiscoverHeader(title: title, caption: model.caption(id), seeAll: seeAll(id, count: items.count))
+                DiscoverHeader(title: title, caption: model.caption(id), seeAll: seeAll(id))
                 TVPosterRow(items: items)
             }
         case .loading:
@@ -107,9 +109,8 @@ struct TVDiscoverView: View {
         }
     }
 
-    /// See all, when the catalog pages with `skip` or the row has 10+ items.
-    private func seeAll(_ id: String, count: Int) -> (() -> Void)? {
-        guard let row = model.row(id), row.catalog.pagesWithSkip || count >= 10 else { return nil }
+    private func seeAll(_ id: String) -> (() -> Void)? {
+        guard let row = model.row(id) else { return nil }
         return {
             navigate(.tvCatalog(TVCatalogQuery(
                 title: model.title(id),
@@ -398,15 +399,12 @@ struct TVEditDiscoverSheet: View {
     }
 }
 
-/// See all for an add-on catalog: an adaptive 112 grid paged with `skip`, capsules for the type (when the add-on
-/// has the same catalog for the other type) and the genre (when the catalog has genre options).
+/// See all for an add-on catalog, paged with `skip`. Cinemeta's rows sort by popularity or rating and take a year or
+/// a genre; another add-on's catalog switches type (when it has the same one for the other type) and takes its own
+/// genres.
 struct TVCatalogGridView: View {
     @Environment(AppModel.self) private var app
     @State private var query: TVCatalogQuery
-    @State private var items: [StremioMetaPreview] = []
-    @State private var loading = false
-    @State private var exhausted = false
-    @State private var failed: String?
 
     init(query: TVCatalogQuery) {
         _query = State(initialValue: query)
@@ -416,123 +414,154 @@ struct TVCatalogGridView: View {
         app.media.stremio.refs.first { $0.manifestURL == query.addonKey }
     }
 
-    private var catalog: StremioCatalog? {
-        addon?.manifest.catalogs.first { $0.type == query.type && $0.id == query.catalogID }
+    private func catalog(_ id: String) -> StremioCatalog? {
+        addon?.manifest.catalogs.first { $0.type == query.type && $0.id == id }
+    }
+
+    private var isCinemeta: Bool {
+        addon?.manifest.id == TvDiscoverRows.cinemetaID && ["top", "imdbRating", "year"].contains(query.catalogID)
+    }
+
+    /// Cinemeta's year, which its year catalog takes as the genre.
+    private var year: Int? {
+        isCinemeta && query.catalogID == "year" ? query.genre.flatMap(Int.init) : nil
+    }
+
+    private var genre: String? {
+        isCinemeta && query.catalogID == "year" ? nil : query.genre
+    }
+
+    private var sort: String {
+        query.catalogID == "imdbRating" ? "rating" : "popular"
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                filters
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 12, alignment: .top)], spacing: 16) {
-                    ForEach(items, id: \.ref) { item in
-                        TVPosterButton(item: item)
-                            .onAppear {
-                                if item.ref == items.last?.ref {
-                                    Task { await loadMore() }
-                                }
-                            }
-                    }
-                }
-                .padding(.horizontal, 16)
-                if loading {
-                    ProgressView().frame(maxWidth: .infinity).padding()
-                } else if let failed, items.isEmpty {
-                    RowFailedLine(title: failed) { Task { await reload() } }
-                }
-            }
-            .padding(.vertical, 10)
-        }
-        .themedBackground()
-        .navigationTitle(query.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .task(id: query) { await reload() }
+        SeeAllGrid(
+            title: query.title,
+            sourceName: addon?.name ?? "The add-on",
+            query: query,
+            hasFilters: year != nil || genre != nil && catalog(query.catalogID)?.genreRequired != true,
+            emptyHint: isCinemeta ? "Try another year or genre." : "Try another genre.",
+            clear: clear,
+            itemID: { (item: StremioMetaPreview) in item.ref },
+            load: load,
+            filters: showsFilters ? filters : nil,
+            cell: { TVPosterButton(item: $0) }
+        )
+    }
+
+    /// Cinemeta always has its capsules; another add-on only with a second type or genres.
+    private var showsFilters: Bool {
+        guard let addon, let current = catalog(query.catalogID) else { return false }
+        return isCinemeta || TvDiscoverRows.sibling(addon, of: current) != nil || !current.genreOptions.isEmpty
     }
 
     @ViewBuilder
     private var filters: some View {
-        if let addon, let catalog {
-            let sibling = TvDiscoverRows.sibling(addon, of: catalog)
-            let genres = catalog.genreOptions
-            if sibling != nil || !genres.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        if let sibling {
-                            capsule(TVDiscoverModel.typeName(catalog.type), selected: true) {}
-                            capsule(TVDiscoverModel.typeName(sibling.type), selected: false) {
-                                query.type = sibling.type
-                                if !sibling.genreOptions.contains(query.genre ?? "") {
-                                    query.genre = nil
-                                }
-                            }
-                        }
-                        if !genres.isEmpty {
-                            Menu {
-                                if !catalog.genreRequired {
-                                    Button("Any") { query.genre = nil }
-                                }
-                                ForEach(genres, id: \.self) { genre in
-                                    Button(genre) { query.genre = genre }
-                                }
-                            } label: {
-                                Label(query.genre ?? "Any genre", systemImage: "chevron.down")
-                                    .labelStyle(.titleAndIcon)
-                                    .font(.subheadline.weight(.medium))
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 8)
-                                    .background(.primary.opacity(0.07), in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, 16)
+        if isCinemeta {
+            cinemetaFilters
+        } else if let addon, let current = catalog(query.catalogID) {
+            addonFilters(current, sibling: TvDiscoverRows.sibling(addon, of: current))
+        }
+    }
+
+    @ViewBuilder
+    private var cinemetaFilters: some View {
+        let capabilities = SeeAll.capabilities(source: "cinemeta", list: "top")
+        if year != nil || genre != nil {
+            SeeAllClearButton(action: clear)
+        }
+        SeeAllMenu(title: Self.sortTitle(sort), tinted: true) {
+            ForEach(capabilities.sorts, id: \.self) { value in
+                SeeAllChoice(title: Self.sortTitle(value), selected: sort == value) {
+                    // The year catalog has no order of its own, so Top rated leaves the year.
+                    setCinemeta(sort: value, year: value == "rating" ? nil : year, genre: genre)
+                }
+            }
+        }
+        if catalog("year") != nil {
+            SeeAllYearMenu(year: year) { picked, _ in
+                setCinemeta(sort: sort, year: picked, genre: picked == nil ? genre : nil)
+            }
+        }
+        let genres = SeeAll.genres(for: .cinemeta)
+        SeeAllMenu(
+            title: genre.map { value in genres.first { $0.cinemeta == value }?.label ?? value } ?? "Genre",
+            filled: genre != nil
+        ) {
+            SeeAllChoice(title: "Any", selected: genre == nil) { setCinemeta(sort: sort, year: year, genre: nil) }
+            ForEach(genres) { entry in
+                SeeAllChoice(title: entry.label, selected: genre == entry.cinemeta) {
+                    setCinemeta(sort: sort, year: nil, genre: entry.cinemeta)
                 }
             }
         }
     }
 
-    private func capsule(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(selected ? Color(uiColor: .systemBackground) : .primary)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(selected ? AnyShapeStyle(.primary) : AnyShapeStyle(.primary.opacity(0.07)), in: Capsule())
+    @ViewBuilder
+    private func addonFilters(_ current: StremioCatalog, sibling: StremioCatalog?) -> some View {
+        let genres = current.genreOptions
+        if query.genre != nil, !current.genreRequired {
+            SeeAllClearButton(action: clear)
         }
-        .buttonStyle(.plain)
+        if let sibling {
+            SeeAllMenu(title: TVDiscoverModel.typeName(current.type)) {
+                SeeAllChoice(title: TVDiscoverModel.typeName(current.type), selected: true) {}
+                SeeAllChoice(title: TVDiscoverModel.typeName(sibling.type), selected: false) {
+                    var next = query
+                    next.type = sibling.type
+                    if !sibling.genreOptions.contains(next.genre ?? "") {
+                        next.genre = sibling.genreRequired ? sibling.genreOptions.first : nil
+                    }
+                    query = next
+                }
+            }
+        }
+        if !genres.isEmpty {
+            SeeAllMenu(title: query.genre ?? "Genre", filled: query.genre != nil) {
+                if !current.genreRequired {
+                    SeeAllChoice(title: "Any", selected: query.genre == nil) { query.genre = nil }
+                }
+                ForEach(genres, id: \.self) { genre in
+                    SeeAllChoice(title: genre, selected: query.genre == genre) { query.genre = genre }
+                }
+            }
+        }
     }
 
-    private func reload() async {
-        items = []
-        exhausted = false
-        failed = nil
-        await loadMore()
+    private static func sortTitle(_ sort: String) -> String {
+        sort == "rating" ? "Top rated" : "Popular"
     }
 
-    private func loadMore() async {
-        guard !loading, !exhausted, let addon, let catalog else { return }
-        loading = true
-        defer { loading = false }
+    private func setCinemeta(sort: String, year: Int?, genre: String?) {
+        let request = SeeAll.cinemetaCatalog(sort: sort, year: year, genre: genre)
+        var next = query
+        next.catalogID = request.id
+        next.genre = request.genre
+        query = next
+    }
+
+    private func clear() {
+        if isCinemeta {
+            setCinemeta(sort: sort, year: nil, genre: nil)
+        } else {
+            query.genre = nil
+        }
+    }
+
+    private func load(page: Int, loaded: Int) async throws -> SeeAllPage<StremioMetaPreview> {
+        guard let addon, let catalog = catalog(query.catalogID) else {
+            return SeeAllPage(items: [], more: false)
+        }
         var extras: [StremioExtraValue] = []
         if let genre = query.genre {
             extras.append((name: "genre", value: genre))
         }
-        if !items.isEmpty {
-            guard catalog.pagesWithSkip else {
-                exhausted = true
-                return
-            }
-            extras.append((name: "skip", value: String(items.count)))
+        if loaded > 0 {
+            extras.append((name: "skip", value: String(loaded)))
         }
-        do {
-            let page = try await app.media.stremio.catalog(addon, catalog, extras: extras)
-            let known = Set(items.map(\.ref))
-            let fresh = page.filter { !known.contains($0.ref) }
-            items += fresh
-            exhausted = fresh.isEmpty || !catalog.pagesWithSkip
-        } catch {
-            failed = error.localizedDescription
-        }
+        let items = try await app.media.stremio.catalog(addon, catalog, extras: extras)
+        let more = catalog.pagesWithSkip && SeeAll.hasMore(pageSize: 0, got: items.count, page: page)
+        return SeeAllPage(items: items, more: more)
     }
 }

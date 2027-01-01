@@ -520,6 +520,12 @@ pub struct Browse<'a> {
     pub season: Option<(&'a str, i64)>,
     pub status: Option<&'a str>,
     pub genre: Option<&'a str>,
+    /// `TV`, `MOVIE`, `OVA`…
+    pub format: Option<&'a str>,
+    /// `seasonYear` without a season.
+    pub year: Option<i64>,
+    /// `startDate_greater` and `startDate_lesser` (fuzzy date ints, both exclusive).
+    pub started: Option<(i64, i64)>,
     pub per_page: i64,
     /// 1-based; 0 is the first page.
     pub page: i64,
@@ -527,7 +533,7 @@ pub struct Browse<'a> {
 
 pub async fn browse(ctx: &Ctx<'_>, kind: Kind, b: &Browse<'_>) -> Result<Vec<SearchHit>> {
     let q = format!(
-        "query ($type: MediaType, $sort: [MediaSort], $season: MediaSeason, $year: Int, $status: MediaStatus, $genre: String, $page: Int, $perPage: Int) {{ Page (page: $page, perPage: $perPage) {{ media(type: $type, sort: $sort, season: $season, seasonYear: $year, status: $status, genre: $genre, isAdult: false, format_not_in: [NOVEL]) {{ {MEDIA} }} }} }}"
+        "query ($type: MediaType, $sort: [MediaSort], $season: MediaSeason, $year: Int, $status: MediaStatus, $genre: String, $format: MediaFormat, $from: FuzzyDateInt, $to: FuzzyDateInt, $page: Int, $perPage: Int) {{ Page (page: $page, perPage: $perPage) {{ media(type: $type, sort: $sort, season: $season, seasonYear: $year, status: $status, genre: $genre, format: $format, startDate_greater: $from, startDate_lesser: $to, isAdult: false, format_not_in: [NOVEL]) {{ {MEDIA} }} }} }}"
     );
     let mut vars = json!({
         "type": media_type(kind),
@@ -539,11 +545,21 @@ pub async fn browse(ctx: &Ctx<'_>, kind: Kind, b: &Browse<'_>) -> Result<Vec<Sea
         vars["season"] = json!(season);
         vars["year"] = json!(year);
     }
+    if let Some(year) = b.year {
+        vars["year"] = json!(year);
+    }
+    if let Some((from, to)) = b.started {
+        vars["from"] = json!(from);
+        vars["to"] = json!(to);
+    }
     if let Some(s) = b.status {
         vars["status"] = json!(s);
     }
     if let Some(g) = b.genre {
         vars["genre"] = json!(g);
+    }
+    if let Some(f) = b.format {
+        vars["format"] = json!(f);
     }
     let data = run(ctx, None, &q, vars).await?;
     Ok(data["Page"]["media"]

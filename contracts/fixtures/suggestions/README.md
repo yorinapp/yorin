@@ -26,7 +26,9 @@ The queries for the From <source> searches, in order, at most `limits.maxSearche
    repeats; longest first, equal lengths in title order. Words are lowercase.
 
 A query whose normalised form is empty or equals an earlier query's is skipped. An empty title starts at step 2.
-The searches run at most `limits.maxConcurrent` (3) at a time; the retry without filters on an empty answer is the
+The full list also asks each query for its next pages while the user scrolls, up to `limits.fullPages` (5) pages
+per query; an empty or repeated page ends that query. After each round the titles already shown keep their order and
+place; titles new to the list are added after them in merge order, so nothing moves while the user scrolls. The searches run at most `limits.maxConcurrent` (3) at a time; the retry without filters on an empty answer is the
 app's job, not part of this function.
 
 ## mergeSourceResults(self, searches, library)
@@ -36,7 +38,8 @@ first list (decision: it gets no extra weight). Entries with a blank URL are ski
 when its URL matches or its normalised title equals the series' normalised title. An entry joins an earlier entry
 with the same URL, else with the same normalised title; the first one seen keeps its URL and title. `hits` is the
 number of distinct searches that found it (twice in one list counts once). Order: `hits` descending, then first
-seen (list order, then position). At most `limits.rowCap` (20). `inLibrary` is true when the kept URL is in
+seen (list order, then position). At most `limits.rowCap` (20) for the row; a case with `"cap": "full"` is the full
+list (See all, the series menu's Suggestions), at most `limits.fullCap` (300). `inLibrary` is true when the kept URL is in
 `library`; library titles are marked, not removed (the spec says they carry the In library mark).
 
 ## matchAniList(candidates, title, synonyms)
@@ -62,7 +65,7 @@ list in the provider's own order (AniList asked with rating order). Per item:
    from 0.
 
 A group's score is the sum of its weights plus `limits.agreeBonus` (10) per provider beyond the first. Order: score
-descending, then group creation order; at most 20. A group shows the first item's title, the first non-null `cover`,
+descending, then group creation order; at most 20 in the row, `limits.fullCap` (300) in the full list. A group shows the first item's title, the first non-null `cover`,
 the ids per provider (`malId` from either AniList or MyAnimeList) and `providers` in the fixed order.
 
 ## Caches (outside backups)

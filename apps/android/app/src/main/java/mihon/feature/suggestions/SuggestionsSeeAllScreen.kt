@@ -2,23 +2,22 @@ package mihon.feature.suggestions
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -30,48 +29,54 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.Screen
 import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.components.FilterPill
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
-import tachiyomi.presentation.core.util.tvInitialFocus
+import tachiyomi.presentation.core.util.tvFocusOnEnter
 
-/** See all: the full page of the row it was tapped from, with the other row one tab away. */
-class SuggestionsSeeAllScreen(private val target: SuggestionsTarget, private val start: Tab) : Screen() {
+/**
+ * The full list of one row, from its See all and from the series menu: Suggestions is From <source>,
+ * Recommendations is Recommended.
+ */
+class SuggestionsSeeAllScreen(private val target: SuggestionsTarget, private val page: Page) : Screen() {
 
-    enum class Tab { RECOMMENDED, SOURCE }
+    enum class Page(val menuId: String) { SOURCE("suggestions"), RECOMMENDED("recommendations") }
 
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         val viewModel = rememberSuggestionsHost(target)
         val info by viewModel.info.collectAsStateWithLifecycle()
-        val source by viewModel.source.collectAsStateWithLifecycle()
+        val source by viewModel.fullSource.collectAsStateWithLifecycle()
         val recommended by viewModel.recommended.collectAsStateWithLifecycle()
         val library by viewModel.library.collectAsStateWithLifecycle()
         val lastAction by viewModel.lastAction.collectAsState()
         val english by viewModel.englishTitles.collectAsState()
         val working by viewModel.working.collectAsStateWithLifecycle()
-        var tab by rememberSaveable { mutableStateOf(start) }
         var sheet by remember { mutableStateOf<RecommendedCard?>(null) }
 
         SuggestionsEvents(viewModel)
-        // Both rows come from the cache after the page's own load; a failed one is asked again here.
-        LaunchedEffect(Unit) { viewModel.loadVisible() }
+        LaunchedEffect(Unit) {
+            when (page) {
+                Page.SOURCE -> viewModel.loadFullSource()
+                Page.RECOMMENDED -> viewModel.loadRecommendations()
+            }
+        }
 
         val sourceName = info?.sourceName.orEmpty()
         Scaffold(
             topBar = { scrollBehavior ->
                 AppBar(
-                    title = stringResource(MR.strings.suggestions),
+                    title = stringResource(page.title),
+                    subtitle = info?.takeIf { page == Page.SOURCE }
+                        ?.let { stringResource(MR.strings.suggestions_from_source, it.sourceName) },
                     navigateUp = navigator::pop,
                     scrollBehavior = scrollBehavior,
                 )
             },
         ) { padding ->
             SuggestionsSeeAllContent(
-                tab = tab,
-                onTab = { tab = it },
+                page = page,
                 padding = padding,
                 sourceName = sourceName,
                 sourceId = info?.sourceId ?: 0L,
@@ -83,13 +88,14 @@ class SuggestionsSeeAllScreen(private val target: SuggestionsTarget, private val
                     onToggle = {},
                     onSeeAllSource = {},
                     onSeeAllRecommended = {},
-                    onRetrySource = viewModel::retrySource,
+                    onRetrySource = viewModel::retryFullSource,
                     onRetryRecommended = viewModel::retryRecommended,
                     onOpenSource = viewModel::open,
                     onAddSource = viewModel::addToLibrary.takeIf { viewModel.canAdd },
                     onSearchSource = { viewModel.searchAll(it) },
                     onOpenRecommended = { sheet = it },
                 ),
+                onLoadMore = viewModel::loadMoreSource,
             )
         }
 
@@ -99,23 +105,41 @@ class SuggestionsSeeAllScreen(private val target: SuggestionsTarget, private val
     }
 }
 
-/** See all's grid for the given states; the screen and the debug preview share it. */
+/** How many cards from the end the next pages are asked for. */
+private const val LOAD_MORE_MARGIN = 12
+
+/** A full list's grid for the given states; the screen and the debug preview share it. */
 @Composable
 fun SuggestionsSeeAllContent(
-    tab: SuggestionsSeeAllScreen.Tab,
-    onTab: (SuggestionsSeeAllScreen.Tab) -> Unit,
+    page: SuggestionsSeeAllScreen.Page,
     padding: PaddingValues,
     sourceName: String,
     sourceId: Long,
-    source: RowState<SourceCard>,
+    source: SourceFullState,
     recommended: RowState<RecommendedCard>,
     library: LibraryMarks,
     english: Boolean,
     actions: SuggestionsActions,
+    onLoadMore: () -> Unit = {},
 ) {
+    val gridState = rememberLazyGridState()
+    val nearEnd by remember {
+        derivedStateOf {
+            val layout = gridState.layoutInfo
+            (layout.visibleItemsInfo.lastOrNull()?.index ?: 0) >= layout.totalItemsCount - LOAD_MORE_MARGIN
+        }
+    }
+    LaunchedEffect(nearEnd, source.round, source.hasMore) {
+        if (page == SuggestionsSeeAllScreen.Page.SOURCE && nearEnd && source.hasMore) onLoadMore()
+    }
+    val row = if (page == SuggestionsSeeAllScreen.Page.SOURCE) source.row else recommended
+    val answered = row != RowState.Idle && row != RowState.Loading
+
     LazyVerticalGrid(
         columns = GridCells.Adaptive(100.dp),
-        modifier = Modifier.fillMaxSize().then(tvInitialFocus()),
+        state = gridState,
+        // On TV the focus waits for the answer: the skeletons have nothing to take it.
+        modifier = Modifier.fillMaxSize().then(if (answered) Modifier.tvFocusOnEnter() else Modifier),
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
@@ -125,23 +149,12 @@ fun SuggestionsSeeAllContent(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                FilterPill(
-                    selected = tab == SuggestionsSeeAllScreen.Tab.RECOMMENDED,
-                    onClick = { onTab(SuggestionsSeeAllScreen.Tab.RECOMMENDED) },
-                    label = { Text(stringResource(MR.strings.suggestions_recommended)) },
-                )
-                FilterPill(
-                    selected = tab == SuggestionsSeeAllScreen.Tab.SOURCE,
-                    onClick = { onTab(SuggestionsSeeAllScreen.Tab.SOURCE) },
-                    label = { Text(stringResource(MR.strings.suggestions_from_source, sourceName)) },
-                )
+        when (page) {
+            SuggestionsSeeAllScreen.Page.SOURCE -> {
+                sourcePage(source.row, library, sourceId, sourceName, actions)
+                if (source.loadingMore) fullWidth { SuggestionSkeletonRow() }
             }
-        }
-        when (tab) {
-            SuggestionsSeeAllScreen.Tab.SOURCE -> sourceTab(source, library, sourceId, sourceName, actions)
-            SuggestionsSeeAllScreen.Tab.RECOMMENDED -> recommendedTab(recommended, library, english, actions)
+            SuggestionsSeeAllScreen.Page.RECOMMENDED -> recommendedPage(recommended, library, english, actions)
         }
     }
 }
@@ -149,7 +162,7 @@ fun SuggestionsSeeAllContent(
 private fun LazyGridScope.fullWidth(content: @Composable () -> Unit) =
     item(span = { GridItemSpan(maxLineSpan) }) { content() }
 
-private fun LazyGridScope.sourceTab(
+private fun LazyGridScope.sourcePage(
     state: RowState<SourceCard>,
     library: LibraryMarks,
     sourceId: Long,
@@ -175,7 +188,7 @@ private fun LazyGridScope.sourceTab(
     }
 }
 
-private fun LazyGridScope.recommendedTab(
+private fun LazyGridScope.recommendedPage(
     state: RowState<RecommendedCard>,
     library: LibraryMarks,
     english: Boolean,

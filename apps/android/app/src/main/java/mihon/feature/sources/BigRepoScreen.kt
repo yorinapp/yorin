@@ -95,10 +95,7 @@ class BigRepoScreen(private val repoUrl: String?, private val kind: SourceKind) 
         var uninstalling by remember { mutableStateOf<mihon.feature.managesources.ManagedItem?>(null) }
 
         val inRepo = remember(data.available, repoUrl) {
-            data.available.filter {
-                repoUrl == null ||
-                    it.repoUrl == repoUrl
-            }
+            data.available.filter { repoUrl == null || it.isListedBy(repoUrl) }
         }
         val kinds = remember(inRepo) { inRepo.map { it.kind }.distinct() }
         var filter by rememberSaveable(kinds) { mutableStateOf(kind.takeIf { it in kinds } ?: SourceKind.ALL) }

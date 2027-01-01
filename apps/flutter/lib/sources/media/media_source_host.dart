@@ -13,13 +13,20 @@ abstract interface class MediaNativeBackend {
   Future<Object?> invoke(String method, List<Object?> arguments);
 }
 
+/// The `media` of a search for [query]: the AniList entry the words name, else AniList's first answer.
+typedef MediaSearchLookup = Future<Map<String, Object?>?> Function(String query);
+
 /// One loaded media source and the calls the app makes (docs/MEDIA-HOST.md "Calls"; MangaKit `MediaSourceHost`).
 ///
 /// Errors: [ChallengeRequired] (offer the WebView, never solve it), [MediaSourceException] (the script failed),
 /// [MediaRuntimeException] with `timeout`, [MediaCallCancelled] when the caller's `cancel` future completed first.
 class MediaSourceHost {
-  MediaSourceHost.script(MediaJsContext context, {this.configuration = const MediaHostConfiguration()})
-      : _context = context,
+  MediaSourceHost.script(
+    MediaJsContext context, {
+    this.configuration = const MediaHostConfiguration(),
+    this.opaqueIds = false,
+    this.mediaLookup,
+  })  : _context = context,
         _native = null,
         scriptId = context.sourceId,
         description = context.description;
@@ -30,7 +37,15 @@ class MediaSourceHost {
     required this.description,
     this.configuration = const MediaHostConfiguration(),
   })  : _context = null,
-        _native = backend;
+        _native = backend,
+        opaqueIds = false,
+        mediaLookup = null;
+
+  /// The source's title ids are its own keys, not paths of its site (a Seanime provider): only a link has a web page.
+  final bool opaqueIds;
+
+  /// Set for a Seanime provider: a search that names no `media` looks one up for its words.
+  final MediaSearchLookup? mediaLookup;
 
   /// The source's `__SOURCE_ID` (`id` in the repository index).
   final String scriptId;
@@ -64,8 +79,18 @@ class MediaSourceHost {
     int page = 1,
     MediaCallOptions options = MediaCallOptions.none,
     Future<void>? cancel,
-  }) async =>
-      MediaItem.list(_list(await invoke('search', [query, page, options.toJson()], cancel: cancel), 'search'));
+  }) async {
+    final json = options.toJson();
+    if (options.media == null && mediaLookup != null && query.trim().isNotEmpty) {
+      try {
+        final media = await mediaLookup!(query);
+        if (media != null) json['media'] = media;
+      } on Object {
+        // AniList can't be asked: the provider searches by the words alone.
+      }
+    }
+    return MediaItem.list(_list(await invoke('search', [query, page, json], cancel: cancel), 'search'));
+  }
 
   Future<MediaDetail> getDetail(String url, {MediaCallOptions options = MediaCallOptions.none, Future<void>? cancel}) async {
     final result = await invoke('getDetail', [url, options.toJson()], cancel: cancel);

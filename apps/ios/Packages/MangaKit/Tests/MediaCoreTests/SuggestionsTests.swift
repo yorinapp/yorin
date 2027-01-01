@@ -1,6 +1,6 @@
 import Foundation
-@testable import MediaCore
 import Testing
+@testable import MediaCore
 
 /// `contracts/fixtures/suggestions/cases.json` (Android `SuggestionsTest`, desktop `tests/suggestions.rs` and the
 /// Flutter `suggestions_cases_test.dart` run the same cases).
@@ -23,6 +23,8 @@ struct SuggestionsTests {
         #expect(JSONValue.int(limits["maxSearches"]) == Suggestions.maxSearches)
         #expect(JSONValue.int(limits["maxConcurrent"]) == Suggestions.maxConcurrent)
         #expect(JSONValue.int(limits["rowCap"]) == Suggestions.rowCap)
+        #expect(JSONValue.int(limits["fullCap"]) == Suggestions.fullCap)
+        #expect(JSONValue.int(limits["fullPages"]) == Suggestions.fullPages)
         #expect(JSONValue.double(limits["anilistThreshold"]) == Suggestions.anilistThreshold)
         #expect(JSONValue.int(limits["agreeBonus"]) == Suggestions.agreeBonus)
         #expect(JSONValue.int(limits["rankWeightTop"]) == Suggestions.rankWeightTop)
@@ -53,7 +55,8 @@ struct SuggestionsTests {
             let got = Suggestions.mergeSourceResults(
                 series: Self.entry(item["self"]),
                 searches: JSONValue.array(item["searches"]).map { JSONValue.array($0).map(Self.entry) },
-                library: Set(Self.strings(item["library"]))
+                library: Set(Self.strings(item["library"])),
+                cap: JSONValue.string(item["cap"]) == "full" ? Suggestions.fullCap : Suggestions.rowCap
             )
             let want = JSONValue.array(item["expect"]).map { value -> Suggestions.SourceSuggestion in
                 let object = JSONValue.object(value) ?? [:]

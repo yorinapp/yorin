@@ -4,6 +4,8 @@
     "maxSearches": 6,
     "maxConcurrent": 3,
     "rowCap": 20,
+    "fullCap": 300,
+    "fullPages": 5,
     "anilistThreshold": 0.8,
     "agreeBonus": 10,
     "rankWeightTop": 25
@@ -623,6 +625,247 @@
           "inLibrary": false
         }
       ]
+    },
+    {
+      "name": "full-list-keeps-everything",
+      "self": {
+        "url": "/m/x",
+        "title": "Grid Test"
+      },
+      "library": [],
+      "searches": [
+        [
+          {
+            "url": "/m/1",
+            "title": "Example 1"
+          },
+          {
+            "url": "/m/2",
+            "title": "Example 2"
+          },
+          {
+            "url": "/m/3",
+            "title": "Example 3"
+          },
+          {
+            "url": "/m/4",
+            "title": "Example 4"
+          },
+          {
+            "url": "/m/5",
+            "title": "Example 5"
+          },
+          {
+            "url": "/m/6",
+            "title": "Example 6"
+          },
+          {
+            "url": "/m/7",
+            "title": "Example 7"
+          },
+          {
+            "url": "/m/8",
+            "title": "Example 8"
+          },
+          {
+            "url": "/m/9",
+            "title": "Example 9"
+          },
+          {
+            "url": "/m/10",
+            "title": "Example 10"
+          },
+          {
+            "url": "/m/11",
+            "title": "Example 11"
+          },
+          {
+            "url": "/m/12",
+            "title": "Example 12"
+          }
+        ],
+        [
+          {
+            "url": "/m/13",
+            "title": "Example 13"
+          },
+          {
+            "url": "/m/14",
+            "title": "Example 14"
+          },
+          {
+            "url": "/m/15",
+            "title": "Example 15"
+          },
+          {
+            "url": "/m/16",
+            "title": "Example 16"
+          },
+          {
+            "url": "/m/17",
+            "title": "Example 17"
+          },
+          {
+            "url": "/m/18",
+            "title": "Example 18"
+          },
+          {
+            "url": "/m/19",
+            "title": "Example 19"
+          },
+          {
+            "url": "/m/20",
+            "title": "Example 20"
+          },
+          {
+            "url": "/m/21",
+            "title": "Example 21"
+          },
+          {
+            "url": "/m/22",
+            "title": "Example 22"
+          },
+          {
+            "url": "/m/12",
+            "title": "Example 12"
+          }
+        ]
+      ],
+      "expect": [
+        {
+          "url": "/m/12",
+          "title": "Example 12",
+          "hits": 2,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/1",
+          "title": "Example 1",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/2",
+          "title": "Example 2",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/3",
+          "title": "Example 3",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/4",
+          "title": "Example 4",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/5",
+          "title": "Example 5",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/6",
+          "title": "Example 6",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/7",
+          "title": "Example 7",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/8",
+          "title": "Example 8",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/9",
+          "title": "Example 9",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/10",
+          "title": "Example 10",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/11",
+          "title": "Example 11",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/13",
+          "title": "Example 13",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/14",
+          "title": "Example 14",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/15",
+          "title": "Example 15",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/16",
+          "title": "Example 16",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/17",
+          "title": "Example 17",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/18",
+          "title": "Example 18",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/19",
+          "title": "Example 19",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/20",
+          "title": "Example 20",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/21",
+          "title": "Example 21",
+          "hits": 1,
+          "inLibrary": false
+        },
+        {
+          "url": "/m/22",
+          "title": "Example 22",
+          "hits": 1,
+          "inLibrary": false
+        }
+      ],
+      "cap": "full"
     }
   ],
   "anilistMatch": [

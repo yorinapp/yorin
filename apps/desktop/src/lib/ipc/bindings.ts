@@ -765,6 +765,11 @@ export const commands = {
 	/**  **From <source>** for a title: its source's own results for keyword searches, merged and ranked. */
 	suggestionsSource: (mangaId: number, force: boolean, options?: InvokeOptions) => __TAURI_INVOKE<SourceRow_Serialize>("suggestions_source", { mangaId, force }, options),
 	/**
+	 *  The full From <source> list: the first page of every keyword query, then with `more` each next page (up to
+	 *  `FULL_PAGES` per query), merged by the row's rule, up to `FULL_CAP` titles. `force` starts over.
+	 */
+	suggestionsSourceFull: (mangaId: number, more: boolean, force: boolean, options?: InvokeOptions) => __TAURI_INVOKE<SourceList_Serialize>("suggestions_source_full", { mangaId, more, force }, options),
+	/**
 	 *  **Recommended** for a manga (`kind` `manga`, with its library id for tracker ids) or an anime (`anime`, by title):
 	 *  AniList, MangaUpdates and MyAnimeList merged; providers that failed are named so the row can offer Retry.
 	 */
@@ -781,6 +786,10 @@ export const commands = {
 	 *  1-based page of 30 at a time (cached like the Discover rows).
 	 */
 	discoverTrending: (mode: string, page: number, options?: InvokeOptions) => __TAURI_INVOKE<DiscoverCard_Serialize[]>("discover_trending", { mode, page }, options),
+	/**  The header and filters of a row's See all page. */
+	discoverSeeAllInfo: (mode: string, row: string, options?: InvokeOptions) => __TAURI_INVOKE<SeeAllInfo_Serialize>("discover_see_all_info", { mode, row }, options),
+	/**  One page of a row's full list. `page` is 1-based; `loaded` is the sum of `received` so far (add-on catalogs). */
+	discoverSeeAll: (mode: string, row: string, filters: SeeAllFilters_Deserialize, page: number, loaded: number, options?: InvokeOptions) => __TAURI_INVOKE<SeeAllPage_Serialize>("discover_see_all", { mode, row, filters, page, loaded }, options),
 	discoverTmdbKeySet: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("discover_tmdb_key_set", undefined, options),
 	/**  Stores (or clears) the user's own TMDB v3 key in the keychain. */
 	discoverSetTmdbKey: (key: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("discover_set_tmdb_key", { key }, options),
@@ -5339,6 +5348,100 @@ export type SeasonArt_Serialize = {
 	posterUrl: string | null,
 };
 
+export type SeeAllFilters = SeeAllFilters_Serialize | SeeAllFilters_Deserialize;
+
+export type SeeAllFilters_Deserialize = {
+	sort?: string | null,
+	kind?: string | null,
+	year?: number | null,
+	decade?: number | null,
+	genre?: string | null,
+	season?: string | null,
+	format?: string | null,
+	/**  The time, format and genre filters are the user's: the row's preset no longer applies. */
+	custom: boolean,
+};
+
+export type SeeAllFilters_Serialize = {
+	sort: string | null,
+	kind: string | null,
+	year: number | null,
+	decade: number | null,
+	genre: string | null,
+	season: string | null,
+	format: string | null,
+	/**  The time, format and genre filters are the user's: the row's preset no longer applies. */
+	custom: boolean,
+};
+
+/**  The page's header and the filter capsules its row has. An empty list means no capsule. */
+export type SeeAllInfo = SeeAllInfo_Serialize | SeeAllInfo_Deserialize;
+
+/**  The page's header and the filter capsules its row has. An empty list means no capsule. */
+export type SeeAllInfo_Deserialize = {
+	title: string,
+	/**  Who the list is from ("Trakt", "AniList", the add-on). */
+	source: string,
+	sorts: SeeAllOption[],
+	kinds: SeeAllOption[],
+	/**  The row's own sort and type, selected on opening. */
+	sort: string,
+	kind: string,
+	genres: SeeAllOption[],
+	seasons: SeeAllOption[],
+	formats: SeeAllOption[],
+	/**  The season and year the row opens with ("This season"). */
+	season?: string | null,
+	year?: number | null,
+	years: number[],
+	decades: number[],
+	/**  Picking a year clears the genre and the other way round. */
+	exclusive: boolean,
+};
+
+/**  The page's header and the filter capsules its row has. An empty list means no capsule. */
+export type SeeAllInfo_Serialize = {
+	title: string,
+	/**  Who the list is from ("Trakt", "AniList", the add-on). */
+	source: string,
+	sorts: SeeAllOption[],
+	kinds: SeeAllOption[],
+	/**  The row's own sort and type, selected on opening. */
+	sort: string,
+	kind: string,
+	genres: SeeAllOption[],
+	seasons: SeeAllOption[],
+	formats: SeeAllOption[],
+	/**  The season and year the row opens with ("This season"). */
+	season: string | null,
+	year: number | null,
+	years: number[],
+	decades: number[],
+	/**  Picking a year clears the genre and the other way round. */
+	exclusive: boolean,
+};
+
+export type SeeAllOption = {
+	id: string,
+	label: string,
+};
+
+export type SeeAllPage = SeeAllPage_Serialize | SeeAllPage_Deserialize;
+
+export type SeeAllPage_Deserialize = {
+	items: DiscoverCard_Deserialize[],
+	more: boolean,
+	/**  Rows the source sent; add-on catalogs skip the sum of these. */
+	received: number,
+};
+
+export type SeeAllPage_Serialize = {
+	items: DiscoverCard_Serialize[],
+	more: boolean,
+	/**  Rows the source sent; add-on catalogs skip the sum of these. */
+	received: number,
+};
+
 /**  One series' reading record for its page (iOS `SeriesReadingRecord`). */
 export type SeriesReading = SeriesReading_Serialize | SeriesReading_Deserialize;
 
@@ -5720,6 +5823,29 @@ export type SourceInfo_Serialize = {
 	serverName: string | null,
 	/**  An Aidoku source with a settings screen (`aidoku_settings`). */
 	hasSettings: boolean,
+};
+
+/**  The full From <source> list so far (the **Suggestions** page). */
+export type SourceList = SourceList_Serialize | SourceList_Deserialize;
+
+/**  The full From <source> list so far (the **Suggestions** page). */
+export type SourceList_Deserialize = {
+	/**  False for Local and sources that cannot search. */
+	supported: boolean,
+	sourceName: string,
+	items: SourceSuggestion_Deserialize[],
+	/**  There are further pages to ask for. */
+	more: boolean,
+};
+
+/**  The full From <source> list so far (the **Suggestions** page). */
+export type SourceList_Serialize = {
+	/**  False for Local and sources that cannot search. */
+	supported: boolean,
+	sourceName: string,
+	items: SourceSuggestion_Serialize[],
+	/**  There are further pages to ask for. */
+	more: boolean,
 };
 
 /**  "Matched: <title> · <source>" with its note, or "Couldn't find it on <source>" (`title` none). */

@@ -12459,6 +12459,12 @@ abstract class L10n {
   /// **'MAL'**
   String get detailsSuggestionsProviderMal;
 
+  /// Series page: title of the full page of community recommendations, and the series menu item that opens it.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommendations'**
+  String get detailsSuggestionsRecommendations;
+
   /// Series page, Suggestions section: title of the row of community recommendations.
   ///
   /// In en, this message translates to:
@@ -20665,6 +20671,72 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'See all'**
   String get mediaSeeAll;
+
+  /// See all: removes the year and genre filters.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filters'**
+  String get mediaSeeAllClearFilters;
+
+  /// See all's Year menu: a decade, as 1990s.
+  ///
+  /// In en, this message translates to:
+  /// **'{decade}s'**
+  String mediaSeeAllDecade(String decade);
+
+  /// See all: under the empty title of an add-on catalog, which only filters by genre.
+  ///
+  /// In en, this message translates to:
+  /// **'Try another genre.'**
+  String get mediaSeeAllEmptyGenreMessage;
+
+  /// See all: under the empty title when no filter is set.
+  ///
+  /// In en, this message translates to:
+  /// **'There\'s nothing in this list.'**
+  String get mediaSeeAllEmptyListMessage;
+
+  /// See all: under the empty title.
+  ///
+  /// In en, this message translates to:
+  /// **'Try another year or genre.'**
+  String get mediaSeeAllEmptyMessage;
+
+  /// See all: nothing came back.
+  ///
+  /// In en, this message translates to:
+  /// **'No titles match these filters'**
+  String get mediaSeeAllEmptyTitle;
+
+  /// See all: under the last posters.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{End of the list · 1 title} other{End of the list · {count} titles}}'**
+  String mediaSeeAllEnd(int count);
+
+  /// See all on TV: under the end of the list.
+  ///
+  /// In en, this message translates to:
+  /// **'Press Back to return to the top'**
+  String get mediaSeeAllPressBack;
+
+  /// See all on TV: the name of the sort filter button.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get mediaSeeAllSort;
+
+  /// See all: a page failed to load.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} didn\'t answer. Check your connection and try again.'**
+  String mediaSeeAllSourceError(String source);
+
+  /// See all: the name of the Movies or Shows filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get mediaSeeAllType;
 
   /// Caption under a library poster.
   ///

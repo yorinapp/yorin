@@ -103,6 +103,7 @@ fun healthText(health: SourceHealth): String {
 
 fun actionLabel(action: HealthAction): StringResource = when (action) {
     HealthAction.UPDATE -> MR.strings.src_sheet_update
+    HealthAction.TRUST -> MR.strings.ext_trust
     HealthAction.REINSTALL -> MR.strings.src_action_reinstall
     HealthAction.OPEN_SITE -> MR.strings.src_action_open_site
     HealthAction.RETRY -> MR.strings.action_retry

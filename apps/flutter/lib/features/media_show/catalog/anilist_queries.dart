@@ -3,6 +3,7 @@ library;
 
 import 'dart:convert';
 
+import '../../../domain/discover/see_all.dart' show anilistDecadeRange;
 import 'catalog_models.dart';
 
 abstract final class AniListQueries {
@@ -12,7 +13,7 @@ abstract final class AniListQueries {
 id idMal title { romaji english native userPreferred } synonyms format status episodes season seasonYear startDate { year } averageScore popularity genres isAdult coverImage { extraLarge large color } bannerImage description(asHtml: false) nextAiringEpisode { episode airingAt }''';
 
   static const _browse = '''
-query (\$page: Int, \$perPage: Int, \$sort: [MediaSort], \$season: MediaSeason, \$seasonYear: Int, \$format: MediaFormat, \$genre: String, \$search: String, \$isAdult: Boolean) { Page(page: \$page, perPage: \$perPage) { pageInfo { hasNextPage } media(type: ANIME, sort: \$sort, season: \$season, seasonYear: \$seasonYear, format: \$format, genre: \$genre, search: \$search, isAdult: \$isAdult) { $_fields } } }''';
+query (\$page: Int, \$perPage: Int, \$sort: [MediaSort], \$season: MediaSeason, \$seasonYear: Int, \$format: MediaFormat, \$genre: String, \$search: String, \$isAdult: Boolean, \$startDate_greater: FuzzyDateInt, \$startDate_lesser: FuzzyDateInt) { Page(page: \$page, perPage: \$perPage) { pageInfo { hasNextPage } media(type: ANIME, sort: \$sort, season: \$season, seasonYear: \$seasonYear, format: \$format, genre: \$genre, search: \$search, isAdult: \$isAdult, startDate_greater: \$startDate_greater, startDate_lesser: \$startDate_lesser) { $_fields } } }''';
 
   static const _recommendations = '''
 query (\$id: Int) { Media(id: \$id, type: ANIME) { recommendations(sort: RATING_DESC, perPage: 15) { nodes { mediaRecommendation { $_fields } } } } }''';
@@ -29,6 +30,11 @@ query (\$ids: [Int]) { Page(perPage: 50) { media(id_in: \$ids, type: ANIME) { id
     final v = <String, Object?>{'page': page, 'perPage': perPage, 'sort': [query.sort.rawValue]};
     if (query.season != null) v['season'] = query.season!.rawValue;
     if (query.year != null) v['seasonYear'] = query.year;
+    if (query.decade != null) {
+      final range = anilistDecadeRange(query.decade!);
+      v['startDate_greater'] = range.greater;
+      v['startDate_lesser'] = range.lesser;
+    }
     if (query.format != null) v['format'] = query.format!.rawValue;
     if (query.genre != null) v['genre'] = query.genre;
     final s = query.search;

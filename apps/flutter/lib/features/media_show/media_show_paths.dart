@@ -8,7 +8,7 @@ abstract final class MediaShowPaths {
   /// The AniList info page of a catalog title: `CatalogMedia` as `extra`.
   static const catalogInfo = '/media/catalog';
 
-  /// A See-all grid: `DiscoverGridArgs` as `extra`.
+  /// A See-all grid: `SeeAllFeed` as `extra`.
   static const grid = '/media/grid';
 
   /// The airing schedule.

@@ -1,3 +1,13 @@
+Every Discover row now has See all, with filters, and Windows no longer shows hidden check windows.
+
+- **New · See all:** every Discover and Home row opens its full list as a poster grid that keeps loading as you scroll.
+- **New · Filters:** sort, movies or shows, year or decade, and genre, depending on what the row's list supports. Anime grids also keep Season and Format.
+- **Improved · In cinemas soon:** it can now be filtered by genre.
+- **New · Suggestions and Recommendations:** each has its own page, from its row's See all or the title menu. From a source lists up to 300 titles as you scroll.
+- **Fixed · Windows:** hidden source windows and Cloudflare checks no longer pop up.
+- **Fixed · Seanime streaming extensions:** they now get the anime you're looking for, so they find episodes instead of nothing; their links no longer open a broken page, and a repository no longer shows 0 installed and 0 available.
+- **Fixed · Aidoku:** a crash in a source's engine is fixed, and a source error no longer stops that source.
+
 More wiki repository links work, Seanime TypeScript extensions run, and Mana books open in Books.
 
 - **New · Seanime:** extensions written in TypeScript now run, for manga, streaming and torrents.

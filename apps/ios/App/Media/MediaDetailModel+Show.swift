@@ -1,6 +1,7 @@
 import Foundation
 import MangaData
 import MediaCore
+import MediaRuntime
 
 /// The show page's tabs, in order. A tab with nothing to show is left out.
 enum ShowTab: String, CaseIterable, Identifiable {
@@ -227,14 +228,7 @@ extension MediaDetailModel {
         if isStremio {
             return URL(string: StremioLibrary.webURL(entryURL: target.url))
         }
-        if let url = URL(string: target.url), url.scheme != nil {
-            return url
-        }
-        guard var base = baseURL, !base.isEmpty else { return nil }
-        while base.hasSuffix("/") {
-            base.removeLast()
-        }
-        return URL(string: base + (target.url.hasPrefix("/") ? "" : "/") + target.url)
+        return MediaPageURL.url(item: target.url, baseURL: baseURL, opaqueIDs: opaqueIDs)
     }
 
     // MARK: Actions

@@ -350,6 +350,11 @@ class ExtensionManager(
         trustExtension.trust(extension.pkgName, extension.versionCode, reason.signatureHash)
     }
 
+    /** [trust] for the installed, untrusted extension [pkgName]. */
+    fun trustInstalled(pkgName: String) {
+        notLoadedExtensionMapFlow.value[pkgName]?.let(::trust)
+    }
+
     /**
      * Registers the given extension in this and the source managers.
      *

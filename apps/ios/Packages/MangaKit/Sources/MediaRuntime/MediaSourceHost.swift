@@ -19,11 +19,19 @@ public actor MediaSourceHost {
         }
     }
 
+    /// The `options.media` of a typed search: the AniList entry the words name, nil when there is none.
+    public typealias SearchMedia = @Sendable (String) async -> JSONValue?
+
+    private static let searchMediaTimeout: Duration = .seconds(8)
+
     /// The source's `__SOURCE_ID` (`id` in the repository index).
     public nonisolated let scriptID: String
     /// What `describe()` reported at load: format, info, declared settings, methods.
     public nonisolated let description: MediaSourceDescription
     public nonisolated let configuration: Configuration
+    /// The source's title and episode ids are its own keys (a Seanime provider's), not paths of its site.
+    public nonisolated let opaqueIDs: Bool
+    private let searchMedia: SearchMedia?
     private let context: MediaJSContext?
     private let native: (any MediaNativeBackend)?
     private var settings: [String: JSONValue]
@@ -33,6 +41,8 @@ public actor MediaSourceHost {
     /// - Parameters:
     ///   - scriptID: the `__SOURCE_ID` the script sees.
     ///   - settings: the user's values for the keys the source declares (secrets included).
+    ///   - opaqueIDs: true for a Seanime provider.
+    ///   - searchMedia: asked for `options.media` when a search has none (Seanime providers).
     public init(
         script: String,
         scriptID: String,
@@ -40,7 +50,9 @@ public actor MediaSourceHost {
         settings: [String: JSONValue] = [:],
         transport: any MediaHTTPTransport = URLSessionMediaTransport(),
         configuration: Configuration = Configuration(),
-        shim: String? = nil
+        shim: String? = nil,
+        opaqueIDs: Bool = false,
+        searchMedia: SearchMedia? = nil
     ) throws {
         let context = try MediaJSContext(
             script: script,
@@ -55,6 +67,8 @@ public actor MediaSourceHost {
         native = nil
         self.settings = settings
         self.configuration = configuration
+        self.opaqueIDs = opaqueIDs
+        self.searchMedia = searchMedia
         description = context.description
     }
 
@@ -68,6 +82,8 @@ public actor MediaSourceHost {
         self.scriptID = scriptID
         self.description = description
         self.configuration = configuration
+        opaqueIDs = false
+        searchMedia = nil
         context = nil
         self.native = native
         settings = [:]
@@ -93,6 +109,11 @@ public actor MediaSourceHost {
     }
 
     public func search(query: String, page: Int = 1, options: MediaCallOptions = .none) async throws -> [MediaItem] {
+        var options = options
+        if options.media == nil, page == 1, let searchMedia, !query.trimmingCharacters(in: .whitespaces).isEmpty {
+            options.media = await Self.lookUp(query, with: searchMedia)
+            try Task.checkCancellation()
+        }
         let result = try await invoke("search", [.string(query), .number(Double(page)), options.json])
         return try MediaItem.list(.array(list(result, method: "search")))
     }
@@ -182,6 +203,20 @@ public actor MediaSourceHost {
         guard let array = value.array
         else { throw MediaRuntimeError.invalidResult(method: method, reason: "not a list") }
         return array
+    }
+
+    /// A slow or failing AniList never holds the search back: it then goes with the words alone.
+    private static func lookUp(_ query: String, with searchMedia: @escaping SearchMedia) async -> JSONValue? {
+        await withTaskGroup(of: JSONValue?.self) { group in
+            group.addTask { await searchMedia(query) }
+            group.addTask {
+                try? await Task.sleep(for: searchMediaTimeout)
+                return nil
+            }
+            let first = await group.next()
+            group.cancelAll()
+            return first.flatMap(\.self)
+        }
     }
 
     private static func seconds(_ duration: Duration) -> Double {

@@ -85,6 +85,7 @@ public actor MediaSourceManager {
     private let session: URLSession
     private let transport: any MediaHTTPTransport
     private let hostConfiguration: MediaSourceHost.Configuration
+    private let searchMedia: MediaSourceHost.SearchMedia?
     private var installed: [Int64: Installed] = [:]
     private var broken: [Int64: Broken] = [:]
 
@@ -94,7 +95,8 @@ public actor MediaSourceManager {
         settings: MediaSettingsStore = MediaSettingsStore(),
         session: URLSession = .shared,
         transport: any MediaHTTPTransport = URLSessionMediaTransport(),
-        hostConfiguration: MediaSourceHost.Configuration = MediaSourceHost.Configuration()
+        hostConfiguration: MediaSourceHost.Configuration = MediaSourceHost.Configuration(),
+        searchMedia: MediaSourceHost.SearchMedia? = nil
     ) {
         self.directory = directory
         self.store = store
@@ -102,6 +104,7 @@ public actor MediaSourceManager {
         self.session = session
         self.transport = transport
         self.hostConfiguration = hostConfiguration
+        self.searchMedia = searchMedia
     }
 
     /// `Application Support/MediaSources`.
@@ -305,7 +308,9 @@ public actor MediaSourceManager {
             settings: settings.values(for: entry.id, definitions: previous),
             transport: transport,
             configuration: hostConfiguration,
-            shim: shim
+            shim: shim,
+            opaqueIDs: entry.format == .seanime,
+            searchMedia: entry.format == .seanime ? searchMedia : nil
         )
         let values = settings.values(for: entry.id, definitions: host.description.settings)
         if await values != host.currentSettings {

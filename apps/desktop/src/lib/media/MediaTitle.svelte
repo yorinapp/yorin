@@ -62,6 +62,8 @@
     type TitleButton,
   } from '$lib/titlepage/layout';
   import Suggestions from '$lib/suggestions/Suggestions.svelte';
+  import { seeAllHref } from '$lib/suggestions/logic';
+  import { visibleRows } from '$lib/suggestions/prefs';
   import SourceMark from './SourceMark.svelte';
   import { kindForChoiceKey, lineSource, sourceOfChoice } from './watch-source';
   import type { Episode, MediaCard, MediaCategory, StreamOption, WatchChoice, WatchChoices } from './types';
@@ -468,6 +470,24 @@
                 !episodes.every((x) => x.seen),
               ),
           },
+      recommendations:
+        kind === 'anime' && visibleRows(settings.value.suggestions, false).recommended
+          ? {
+              label: 'Recommendations',
+              icon: 'star',
+              run: () =>
+                void goto(
+                  seeAllHref({
+                    row: 'recommended',
+                    kind: 'anime',
+                    title: m.title,
+                    mangaId: null,
+                    source: null,
+                    altTitles: [],
+                  }),
+                ),
+            }
+          : undefined,
       editCategories: m.favorite
         ? { label: 'Edit categories…', icon: 'tag', run: () => (categoriesOpen = true) }
         : undefined,

@@ -18,6 +18,7 @@ import '../../media_show/catalog/catalog_models.dart';
 import '../../media_show/catalog/catalog_providers.dart';
 import '../../media_show/discover/discover_layout.dart';
 import '../../media_show/discover/discover_grid_screen.dart';
+import '../../media_show/discover/see_all/see_all_feed.dart';
 import '../../media_show/media_show_paths.dart';
 import '../../novels/books/book_metadata_client.dart';
 import '../../settings/settings_keys.dart';
@@ -28,8 +29,6 @@ import '../../stremio/core/tv_discover_rows.dart';
 import '../../stremio/data/anime_detect_store.dart';
 import '../../stremio/data/stremio_hub.dart';
 import '../../stremio/ui/stremio_nav.dart' show pushStremioPage;
-import '../../stremio/ui/tv_discover_model.dart' show TvCatalogQuery;
-import '../../stremio/ui/tv_discover_screen.dart' show TvCatalogGridScreen;
 import '../media_search_service.dart';
 import '../search_hit.dart';
 import '../search_logic.dart';
@@ -200,15 +199,7 @@ class RealMediaSearchService implements MediaSearchService {
         // "Show all": the catalog's paged grid (iOS `.tvCatalog(TVCatalogQuery)`).
         showAll: (context) => pushStremioPage(
           context,
-          TvCatalogGridScreen(
-            query: TvCatalogQuery(
-              title: title,
-              addonKey: catalog.addon.manifestUrl,
-              type: catalog.catalog.type,
-              catalogId: catalog.catalog.id,
-              genre: catalog.extras['genre'],
-            ),
-          ),
+          DiscoverGridScreen(feed: stremioRowFeed(catalog, title)),
         ),
       );
 
@@ -216,9 +207,9 @@ class RealMediaSearchService implements MediaSearchService {
         title: currentL10n().browsePopularAnime,
         hits: hits,
         showAllLocation: MediaShowPaths.grid,
-        showAllExtra: DiscoverGridArgs(
-          title: currentL10n().browsePopularAnime,
-          query: CatalogQuery(sort: CatalogSort.trending, adult: adult),
+        showAllExtra: AniListFeed(
+          currentL10n().browsePopularAnime,
+          CatalogQuery(sort: CatalogSort.trending, adult: adult),
         ),
       );
 

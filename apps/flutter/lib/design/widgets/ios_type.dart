@@ -13,6 +13,7 @@ abstract final class IosType {
   static const title3 = TextStyle(fontSize: 20, fontWeight: FontWeight.w400, letterSpacing: -0.45, height: 25 / 20);
   static const headline = TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.43, height: 22 / 17);
   static const body = TextStyle(fontSize: 17, letterSpacing: -0.43, height: 22 / 17);
+  static const callout = TextStyle(fontSize: 16, letterSpacing: -0.31, height: 21 / 16);
   static const subheadline = TextStyle(fontSize: 15, letterSpacing: -0.23, height: 20 / 15);
   static const footnote = TextStyle(fontSize: 13, letterSpacing: -0.08, height: 18 / 13);
   static const caption = TextStyle(fontSize: 12, letterSpacing: 0, height: 16 / 12);

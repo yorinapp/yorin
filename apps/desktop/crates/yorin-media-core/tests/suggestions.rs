@@ -35,6 +35,8 @@ fn constants_match_the_fixture() {
     assert_eq!(l["maxSearches"].as_u64(), Some(s::MAX_SEARCHES as u64));
     assert_eq!(l["maxConcurrent"].as_u64(), Some(s::MAX_CONCURRENT as u64));
     assert_eq!(l["rowCap"].as_u64(), Some(s::ROW_CAP as u64));
+    assert_eq!(l["fullCap"].as_u64(), Some(s::FULL_CAP as u64));
+    assert_eq!(l["fullPages"].as_u64(), Some(u64::from(s::FULL_PAGES)));
     assert_eq!(l["anilistThreshold"].as_f64(), Some(s::ANILIST_THRESHOLD));
     assert_eq!(l["agreeBonus"].as_i64(), Some(s::AGREE_BONUS));
     assert_eq!(l["rankWeightTop"].as_i64(), Some(s::RANK_WEIGHT_TOP));
@@ -71,12 +73,53 @@ fn merge_source_results() {
             .map(|list| list.as_array().unwrap().iter().map(entry).collect())
             .collect();
         let library: HashSet<String> = strings(&c["library"]).into_iter().collect();
-        let got: Vec<Value> = s::merge_source_results(&entry(&c["self"]), &searches, &library)
+        let cap = cap_of(c);
+        let got: Vec<Value> = s::merge_source_results(&entry(&c["self"]), &searches, &library, cap)
             .into_iter()
             .map(|r| json!({ "url": r.url, "title": r.title, "hits": r.hits, "inLibrary": r.in_library }))
             .collect();
         assert_eq!(Value::Array(got), c["expect"], "{}", c["name"]);
     }
+}
+
+/// A case with `"cap": "full"` is the full list.
+fn cap_of(case: &Value) -> usize {
+    if case["cap"] == "full" {
+        s::FULL_CAP
+    } else {
+        s::ROW_CAP
+    }
+}
+
+#[test]
+fn full_search_pages() {
+    let page = |urls: &[&str]| {
+        Some(
+            urls.iter()
+                .map(|u| SourceEntry {
+                    url: u.to_string(),
+                    title: u.to_string(),
+                })
+                .collect::<Vec<_>>(),
+        )
+    };
+    let mut full = s::FullSearch::new(vec!["a".into(), "b".into()]);
+    assert_eq!(full.next_page().map(|(p, q)| (p, q.len())), Some((1, 2)));
+    assert!(full.add_page(vec![(0, page(&["1"])), (1, page(&["2"]))]));
+    // A repeated page ends its query; the other one goes on.
+    assert!(full.add_page(vec![(0, page(&["3"])), (1, page(&["2"]))]));
+    assert_eq!(full.next_page(), Some((3, vec![(0, "a".to_string())])));
+    // Nothing answered: the page is asked again.
+    assert!(!full.add_page(vec![(0, None)]));
+    assert_eq!(full.next_page().map(|(p, _)| p), Some(3));
+    for n in 3..=s::FULL_PAGES {
+        assert!(full.add_page(vec![(0, page(&[&format!("p{n}")]))]));
+    }
+    assert_eq!(full.next_page(), None);
+
+    let mut empty = s::FullSearch::new(vec!["a".into()]);
+    assert!(empty.add_page(vec![(0, page(&[]))]));
+    assert_eq!(empty.next_page(), None);
 }
 
 #[test]
@@ -139,7 +182,7 @@ fn merge_recommendations() {
                 providers.insert(p, items);
             }
         }
-        let got: Vec<Value> = s::merge_recommendations(&providers)
+        let got: Vec<Value> = s::merge_recommendations(&providers, cap_of(c))
             .into_iter()
             .map(|m| {
                 json!({

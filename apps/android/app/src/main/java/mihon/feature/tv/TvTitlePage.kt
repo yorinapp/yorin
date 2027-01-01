@@ -81,12 +81,15 @@ import mihon.feature.media.ui.detail.SeasonCards
 import mihon.feature.media.ui.detail.detailRows
 import mihon.feature.media.ui.detail.rememberMoreLikeThis
 import mihon.feature.media.ui.detail.seasonLabel
+import mihon.feature.media.ui.detail.suggestionsTarget
 import mihon.feature.media.ui.library.episodeLabel
 import mihon.feature.media.ui.library.formatNumber
 import mihon.feature.media.ui.library.remainingText
 import mihon.feature.suggestions.SuggestionsSection
-import mihon.feature.suggestions.SuggestionsSeries
-import mihon.feature.suggestions.SuggestionsTarget
+import mihon.feature.suggestions.SuggestionsSeeAllScreen
+import mihon.feature.suggestions.icon
+import mihon.feature.suggestions.suggestionsMenuPages
+import mihon.feature.suggestions.title
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredroundedfilled.ViewList
 import mihon.icons.materialsymbols.rounded.Add
@@ -126,6 +129,8 @@ class TvTitleActions(
     val onOpenRelation: (ShowRelation) -> Unit = {},
     /** Opens a "More like this" title. */
     val onOpenRec: (TvRec) -> Unit = {},
+    /** The full Suggestions and Recommendations pages, for an anime with that section. */
+    val onSuggestions: ((SuggestionsSeeAllScreen.Page) -> Unit)? = null,
 )
 
 /**
@@ -399,6 +404,15 @@ fun TvTitlePage(
                             onClick = { actions.onTrailer(trailer) },
                         )
                     }
+                    actions.onSuggestions?.let { open ->
+                        suggestionsMenuPages().forEach { page ->
+                            TvButton(
+                                label = stringResource(page.title),
+                                icon = page.icon,
+                                onClick = { open(page) },
+                            )
+                        }
+                    }
                 }
                 if (hint != null && hintShown) {
                     Text(
@@ -472,22 +486,8 @@ fun TvTitlePage(
                         modifier = Modifier.padding(top = 6.dp),
                     )
                 }
-                val animeMedia = state.media
-                if (state.kind == MediaKind.ANIME && animeMedia != null && !state.fromStremio) {
-                    SuggestionsSection(
-                        SuggestionsTarget.Anime(
-                            sourceId = animeMedia.sourceId,
-                            url = animeMedia.url,
-                            series = SuggestionsSeries(
-                                title = animeMedia.title,
-                                sourceName = state.sourceName.orEmpty(),
-                                anilistId = state.currentAnilistId,
-                                malId = anilist?.malId,
-                                synonyms = anilist?.synonyms.orEmpty(),
-                            ),
-                        ),
-                    )
-                }
+                val suggestions = state.suggestionsTarget().takeIf { state.kind == MediaKind.ANIME }
+                if (suggestions != null) SuggestionsSection(suggestions)
                 if (relations.isNotEmpty()) {
                     TvRow(
                         TvRowData(

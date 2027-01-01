@@ -424,4 +424,8 @@
         <item quantity="one">%d language</item>
         <item quantity="other">%d languages</item>
     </plurals>
+    <plurals name="see_all_end">
+        <item quantity="one">End of the list · %d title</item>
+        <item quantity="other">End of the list · %d titles</item>
+    </plurals>
 </resources>

@@ -63,6 +63,8 @@ fun titleMenuLabel(id: String): StringResource = when (id) {
     "refresh" -> MR.strings.action_webview_refresh
     "editCategories" -> MR.strings.action_edit_categories
     "migrate" -> MR.strings.action_migrate
+    "suggestions" -> MR.strings.suggestions
+    "recommendations" -> MR.strings.suggestions_recommendations
     "share" -> MR.strings.action_share
     "suggest" -> MR.strings.friends_suggest_to_friend
     "recommend" -> MR.strings.account_recommend

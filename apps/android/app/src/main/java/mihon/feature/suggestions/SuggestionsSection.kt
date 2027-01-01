@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
@@ -39,21 +40,27 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import dev.icerock.moko.resources.StringResource
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceScreen
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.util.system.toast
+import mihon.app.di.appGraph
 import mihon.feature.media.ui.browse.MediaSourceScreen
 import mihon.feature.media.ui.detail.MediaDetailScreen
+import mihon.feature.titlepage.TitleMenuEntry
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.ChevronRight
+import mihon.icons.materialsymbols.rounded.Explore
+import mihon.icons.materialsymbols.roundedfilled.Star
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
+import java.io.Serializable
 
 /** The page a Suggestions section belongs to: a manga, or an anime on a media source. */
-sealed interface SuggestionsTarget {
+sealed interface SuggestionsTarget : Serializable {
     data class Manga(val mangaId: Long) : SuggestionsTarget
     data class Anime(val sourceId: Long, val url: String, val series: SuggestionsSeries) : SuggestionsTarget
 }
@@ -67,6 +74,45 @@ fun rememberSuggestionsHost(target: SuggestionsTarget): SuggestionsHost = when (
             create(target.sourceId, target.url)
         }.also { it.provide(target.series) }
 }
+
+/** The full pages the series menu offers: one per row that is on, none with Suggestions off. */
+@Composable
+fun suggestionsMenuPages(): List<SuggestionsSeeAllScreen.Page> {
+    val context = LocalContext.current
+    val preferences = remember { context.appGraph.libraryPreferences }
+    val enabled by preferences.suggestionsEnabled.collectAsState()
+    val fromOn by preferences.suggestionsFromSource.collectAsState()
+    val recommendedOn by preferences.suggestionsRecommended.collectAsState()
+    if (!enabled) return emptyList()
+    return listOfNotNull(
+        SuggestionsSeeAllScreen.Page.SOURCE.takeIf { fromOn },
+        SuggestionsSeeAllScreen.Page.RECOMMENDED.takeIf { recommendedOn },
+    )
+}
+
+/** [suggestionsMenuPages] as entries of the title page's menu. */
+@Composable
+fun suggestionsMenuEntries(onOpen: (SuggestionsSeeAllScreen.Page) -> Unit): List<TitleMenuEntry> =
+    suggestionsMenuPages().map { page ->
+        TitleMenuEntry(
+            id = page.menuId,
+            title = stringResource(page.title),
+            icon = page.icon,
+            onClick = { onOpen(page) },
+        )
+    }
+
+val SuggestionsSeeAllScreen.Page.title: StringResource
+    get() = when (this) {
+        SuggestionsSeeAllScreen.Page.SOURCE -> MR.strings.suggestions
+        SuggestionsSeeAllScreen.Page.RECOMMENDED -> MR.strings.suggestions_recommendations
+    }
+
+val SuggestionsSeeAllScreen.Page.icon: ImageVector
+    get() = when (this) {
+        SuggestionsSeeAllScreen.Page.SOURCE -> MaterialSymbols.Rounded.Explore
+        SuggestionsSeeAllScreen.Page.RECOMMENDED -> MaterialSymbols.RoundedFilled.Star
+    }
 
 /** Runs what a tap asked for: open a page, search, open a provider's site, toast. */
 @Composable
@@ -138,9 +184,9 @@ fun SuggestionsSection(target: SuggestionsTarget) {
         english = english,
         actions = SuggestionsActions(
             onToggle = viewModel::toggleExpanded,
-            onSeeAllSource = { navigator.push(SuggestionsSeeAllScreen(target, SuggestionsSeeAllScreen.Tab.SOURCE)) },
+            onSeeAllSource = { navigator.push(SuggestionsSeeAllScreen(target, SuggestionsSeeAllScreen.Page.SOURCE)) },
             onSeeAllRecommended = {
-                navigator.push(SuggestionsSeeAllScreen(target, SuggestionsSeeAllScreen.Tab.RECOMMENDED))
+                navigator.push(SuggestionsSeeAllScreen(target, SuggestionsSeeAllScreen.Page.RECOMMENDED))
             },
             onRetrySource = viewModel::retrySource,
             onRetryRecommended = viewModel::retryRecommended,
@@ -329,7 +375,7 @@ private fun RecommendedRow(
     when (state) {
         RowState.Idle, RowState.Loading -> SuggestionSkeletonRow()
         is RowState.Loaded -> {
-            RecommendedCardsRow(state.items, marks, english, actions.onOpenRecommended)
+            RecommendedCardsRow(state.items.take(Suggestions.ROW_CAP), marks, english, actions.onOpenRecommended)
             if (state.failed.isNotEmpty()) {
                 SuggestionNote(providerFailureText(state.failed), onRetry = actions.onRetryRecommended)
             }

@@ -24,7 +24,7 @@ use yorin_media_core::{
     sub_dub, MediaStream, StreamContainer, StreamKind,
 };
 use yorin_media_src::CallOptions;
-use yorin_stremio::{addons, anime, browse, library as slib, models::Ref, routes, AddonRef};
+use yorin_stremio::{addons, anime, browse, library as slib, manifest::Catalog, models::Ref, routes, AddonRef};
 
 use super::quick::{QualityPref, ReleaseKey};
 use super::{
@@ -791,22 +791,7 @@ pub async fn media_source_home(state: St<'_>, provider: String) -> Result<Vec<Me
 #[tauri::command]
 #[specta::specta]
 pub async fn media_catalog_page(state: St<'_>, row_id: String, skip: u32) -> Result<Vec<MediaCard>, AppError> {
-    let missing = || AppError::NotFound(format!("Catalog {row_id}"));
-    let mut parts = row_id.strip_prefix("catalog:").ok_or_else(missing)?.splitn(3, '/');
-    let (Some(addon_id), Some(kind), Some(catalog_id)) = (parts.next(), parts.next(), parts.next()) else {
-        return Err(missing());
-    };
-    let addons = state.addons();
-    let addon = addons
-        .iter()
-        .find(|a| a.is_usable() && a.manifest.id == addon_id)
-        .ok_or_else(missing)?;
-    let catalog = addon
-        .manifest
-        .catalogs
-        .iter()
-        .find(|c| c.kind == kind && c.id == catalog_id)
-        .ok_or_else(missing)?;
+    let (addon, catalog) = catalog_row(&state, &row_id)?;
     if skip > 0 && !catalog.pages_with_skip() {
         return Ok(vec![]);
     }
@@ -816,15 +801,47 @@ pub async fn media_catalog_page(state: St<'_>, row_id: String, skip: u32) -> Res
     } else {
         vec![]
     };
+    catalog_cards(state.inner(), &addon, &catalog, &extras).await
+}
+
+/// The add-on and catalog behind a `catalog:<addon>/<type>/<id>` Discover row.
+pub(crate) fn catalog_row(state: &MediaState, row_id: &str) -> Result<(AddonRef, Catalog), AppError> {
+    let missing = || AppError::NotFound(format!("Catalog {row_id}"));
+    let mut parts = row_id.strip_prefix("catalog:").ok_or_else(missing)?.splitn(3, '/');
+    let (Some(addon_id), Some(kind), Some(catalog_id)) = (parts.next(), parts.next(), parts.next()) else {
+        return Err(missing());
+    };
+    let addon = state
+        .addons()
+        .into_iter()
+        .find(|a| a.is_usable() && a.manifest.id == addon_id)
+        .ok_or_else(missing)?;
+    let catalog = addon
+        .manifest
+        .catalogs
+        .iter()
+        .find(|c| c.kind == kind && c.id == catalog_id)
+        .cloned()
+        .ok_or_else(missing)?;
+    Ok((addon, catalog))
+}
+
+/// One request to an add-on catalog as cards.
+pub(crate) async fn catalog_cards(
+    state: &Arc<MediaState>,
+    addon: &AddonRef,
+    catalog: &Catalog,
+    extras: &[(&str, &str)],
+) -> Result<Vec<MediaCard>, AppError> {
     let metas = state
         .stremio
-        .catalog(&addon.manifest_url, catalog, &extras)
+        .catalog(&addon.manifest_url, catalog, extras)
         .await
         .map_err(|e| AppError::Source(e.to_string()))?;
-    anime_detect::warm(state.inner().clone(), metas.iter().map(stremio_title).collect());
+    anime_detect::warm(state.clone(), metas.iter().map(stremio_title).collect());
     Ok(metas
         .iter()
-        .map(|m| stremio_card(&state, m, Some(&addon_key(&addon.manifest_url))))
+        .map(|m| stremio_card(state, m, Some(&addon_key(&addon.manifest_url))))
         .collect())
 }
 
@@ -1022,7 +1039,11 @@ async fn search_provider(
         .sources
         .get(source_id)
         .ok_or(AppError::NotFound(provider.to_string()))?;
-    let results = installed.source.search(query, page, &CallOptions::default()).await?;
+    let options = CallOptions {
+        media: anilist::media_for_search(state, &installed.entry, query).await,
+        ..Default::default()
+    };
+    let results = installed.source.search(query, page, &options).await?;
     Ok(results
         .as_array()
         .into_iter()
@@ -2199,9 +2220,10 @@ pub async fn refresh_media(state: &MediaState, id: i64) -> Result<usize, AppErro
             .into_iter()
             .chain(extras.links)
             .collect(),
-        web_url: base_url
-            .as_ref()
-            .map(|b| format!("{}/{}", b.trim_end_matches('/'), m.url.trim_start_matches('/'))),
+        web_url: match state.sources.get(m.source_id) {
+            Some(installed) => installed.entry.page_url(&m.url),
+            None => base_url.map(|b| format!("{}/{}", b.trim_end_matches('/'), m.url.trim_start_matches('/'))),
+        },
         has_dub,
         status: text(&detail, "status"),
         version: META_VERSION,
@@ -3391,6 +3413,7 @@ async fn ask_providers(l: &Lookup<'_>) {
                     .ok_or_else(|| format!("{} has no episode {number}", found.title))?;
                 let options = CallOptions {
                     category: l.category.clone(),
+                    ..Default::default()
                 };
                 let value = installed
                     .source
@@ -3432,6 +3455,7 @@ async fn ask_providers(l: &Lookup<'_>) {
         l.ask(pid.clone(), name.clone(), icon.clone(), order, async {
             let options = CallOptions {
                 category: l.category.clone(),
+                ..Default::default()
             };
             match installed.source.get_video_sources(&l.e.url, &options).await {
                 Ok(value) => Ok(l.found_part(&pid, &name, icon, None, source_found(&value))),

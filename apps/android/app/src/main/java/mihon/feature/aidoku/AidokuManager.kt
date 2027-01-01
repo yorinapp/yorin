@@ -62,13 +62,15 @@ class AidokuManager(
 
     private val installedMap = MutableStateFlow<Map<String, Installed>?>(null)
     private val brokenMap = MutableStateFlow<Map<String, Broken>>(emptyMap())
-    private val availableList = MutableStateFlow<List<AidokuEntry>>(emptyList())
+
+    // One state: a list that repeats another's entries changes only who lists them
+    private val mergedLists = MutableStateFlow(MergedAidokuLists())
     private val listPreferences = context.getSharedPreferences("aidoku_lists", Context.MODE_PRIVATE)
     private val listUrls = MutableStateFlow(readLists().orEmpty())
 
-    /** Package id → the list whose index named it in the last refresh. */
+    /** List address → what it named when it was last read. */
     @Volatile
-    private var listedIn: Map<String, String> = emptyMap()
+    private var catalogs: Map<String, List<AidokuEntry>> = emptyMap()
 
     /** The source list addresses the user added; none are built in. */
     val repositories: StateFlow<List<String>> = listUrls.asStateFlow()
@@ -76,7 +78,7 @@ class AidokuManager(
     /** Null until the installed sources have loaded. */
     val installed: StateFlow<Map<String, Installed>?> = installedMap.asStateFlow()
     val broken: StateFlow<Map<String, Broken>> = brokenMap.asStateFlow()
-    val available: StateFlow<List<AidokuEntry>> = availableList.asStateFlow()
+    val available: StateFlow<MergedAidokuLists> = mergedLists.asStateFlow()
 
     val sources: Flow<List<AidokuSource>> = installedMap.filterNotNull().map { map -> map.values.map { it.source } }
 
@@ -125,30 +127,35 @@ class AidokuManager(
     /** Forgets a list; sources installed from it stay installed. */
     suspend fun removeRepository(url: String) = withContext(Dispatchers.IO) {
         saveLists(listUrls.value - url)
-        availableList.update { list -> list.filter { listedIn[it.id] != url } }
-        listedIn = listedIn.filterValues { it != url }
+        publish(catalogs - url)
     }
 
-    /** Reads every list again; one that fails doesn't hide the others, and the first failure is rethrown. */
+    /**
+     * Reads every list again; one that fails keeps what it named before, doesn't hide the others, and the first
+     * failure is rethrown.
+     */
     suspend fun refresh(reload: Boolean = false) = withContext(Dispatchers.IO) {
-        val entries = mutableListOf<AidokuEntry>()
-        val from = mutableMapOf<String, String>()
+        val read = mutableMapOf<String, List<AidokuEntry>>()
         var failure: Exception? = null
         for (list in listUrls.value) {
             try {
-                fetchList(list, reload).filter { it.id !in from }.forEach {
-                    entries += it
-                    from[it.id] = list
-                }
+                read[list] = fetchList(list, reload)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "Couldn't read an Aidoku source list" }
+                catalogs[list]?.let { read[list] = it }
                 failure = failure ?: e
             }
         }
-        listedIn = from
-        availableList.value = entries
+        publish(read)
         failure?.let { throw it }
+    }
+
+    private fun publish(read: Map<String, List<AidokuEntry>>) {
+        val merged = mergeAidokuLists(read)
+        catalogs = read
+        mergedLists.value = merged
     }
 
     private suspend fun fetchList(url: String, reload: Boolean): List<AidokuEntry> {
@@ -170,12 +177,12 @@ class AidokuManager(
     }
 
     fun hasUpdate(installed: Installed): Boolean =
-        availableList.value.any { it.id == installed.entry.id && it.version > installed.entry.version }
+        mergedLists.value.entries.any { it.id == installed.entry.id && it.version > installed.entry.version }
 
     /** Downloads, loads once (so a package this engine can't run is refused) and installs [entry]. */
     suspend fun install(entry: AidokuEntry) = withContext(Dispatchers.IO) {
         start()
-        val listUrl = listedIn[entry.id] ?: installedMap.value?.get(entry.id)?.listUrl
+        val listUrl = mergedLists.value.listedIn[entry.id]?.first() ?: installedMap.value?.get(entry.id)?.listUrl
             ?: error("No source list names ${entry.id}")
         val data = download(entry.packageUrl)
         mutex.withLock {

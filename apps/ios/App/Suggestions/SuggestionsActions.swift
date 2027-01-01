@@ -7,6 +7,11 @@ import SwiftUI
 enum SuggestionsRow: Hashable {
     case source
     case recommended
+
+    /// The full page's title and its series menu item.
+    var pageTitle: String {
+        self == .source ? "Suggestions" : "Recommendations"
+    }
 }
 
 /// What a tap on a suggestion does: open the title, add it, or look for a recommendation in the sources.
@@ -63,7 +68,7 @@ enum SuggestionsActions {
                 context,
                 app: app
             )
-        let results = await (try? backend.search(card.title, true)) ?? []
+        let results = await (try? backend.search(card.title, 1, true)) ?? []
         if let match = confidentMatch(card.title, in: results) {
             return await route(
                 for: SourceCard(url: match.url, title: match.title, cover: match.cover, hits: 1),

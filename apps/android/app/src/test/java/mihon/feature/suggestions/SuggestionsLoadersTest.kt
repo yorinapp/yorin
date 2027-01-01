@@ -290,4 +290,47 @@ class SuggestionsLoadersTest {
         }
         someFail.load("2", SourceHit("/s", "Lantern Atelier", null), emptyList()).map { it.url } shouldBe listOf("/x")
     }
+
+    // The full From <source> list
+
+    @Test
+    fun `the full list pages each query until an empty or repeated page and keeps what it showed in place`() = runTest {
+        val asked = mutableListOf<Pair<String, Int>>()
+        val list = SourceFullList(SourceHit("/self", "Lantern Atelier", null), emptyList()) { query, page, _ ->
+            asked += query to page
+            when {
+                query == "Lantern Atelier" && page < 3 -> listOf(hit("/a$page", "First $page"))
+                query == "Lantern Atelier" -> emptyList()
+                // The other queries ignore the page number.
+                else -> listOf(hit("/$query", "Word $query"))
+            }
+        }
+        val first = list.loadNext()
+        val second = list.loadNext()
+        second.take(first.size) shouldBe first
+        second.drop(first.size).map { it.url } shouldBe listOf("/a2")
+        list.hasMore shouldBe true
+        list.loadNext() shouldBe second
+        list.hasMore shouldBe false
+        asked.count { it.first == "Lantern Atelier" } shouldBe 3
+        asked.filter { it.first != "Lantern Atelier" }.maxOf { it.second } shouldBe 2
+    }
+
+    @Test
+    fun `the full list stops at its page and title caps`() = runTest {
+        var size = 1
+        fun list() = SourceFullList(SourceHit("/self", "Lantern", null), emptyList()) { _, page, _ ->
+            List(size) { hit("/$page-$it", "Title $page $it") }
+        }
+        val few = list()
+        repeat(Suggestions.FULL_PAGES + 1) { few.loadNext() }
+        few.loadNext().size shouldBe Suggestions.FULL_PAGES
+        few.hasMore shouldBe false
+
+        size = 200
+        val many = list()
+        many.loadNext()
+        many.loadNext().size shouldBe Suggestions.FULL_CAP
+        many.hasMore shouldBe false
+    }
 }

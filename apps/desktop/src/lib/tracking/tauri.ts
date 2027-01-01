@@ -38,6 +38,9 @@ export const tauriTrackingApi: TrackingApi = {
   schedule: (from, days) => cast(commands.discoverSchedule(from, days)),
   because: (mode) => cast(commands.discoverBecause(mode)),
   trending: (mode, page) => cast(commands.discoverTrending(mode, page)),
+  seeAllInfo: (mode, row) => cast(commands.discoverSeeAllInfo(mode, row)),
+  seeAll: (mode, row, filters, page, loaded) =>
+    cast(commands.discoverSeeAll(mode, row, filters, page, loaded)),
   tmdbKeySet: () => cast(commands.discoverTmdbKeySet()),
   setTmdbKey: (key) => done(commands.discoverSetTmdbKey(key)),
 

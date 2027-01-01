@@ -18,7 +18,7 @@ import tachiyomi.presentation.core.util.LocalIsTv
 
 /**
  * Debug only: the Suggestions section on made-up data. Extras: `state` is `series` (both rows), `sheet` (the tap
- * sheet over it), `seeall` (See all, `tab` source or recommended), `states` (loading, empty, one site failed, collapsed, one under the other); `tv` is true for the
+ * sheet over it), `seeall` (a full page, `tab` source or recommended), `states` (loading, empty, one site failed, collapsed, one under the other); `tv` is true for the
  * TV look.
  *
  * adb shell am start -n app.yorin.friends.debug/mihon.feature.suggestions.SuggestionsPreviewActivity --es state series
@@ -66,16 +66,15 @@ class SuggestionsPreviewActivity : BaseActivity() {
                 ) {
                     when (state) {
                         "seeall" -> SuggestionsSeeAllContent(
-                            tab = if (intent.getStringExtra("tab") == "source") {
-                                SuggestionsSeeAllScreen.Tab.SOURCE
+                            page = if (intent.getStringExtra("tab") == "source") {
+                                SuggestionsSeeAllScreen.Page.SOURCE
                             } else {
-                                SuggestionsSeeAllScreen.Tab.RECOMMENDED
+                                SuggestionsSeeAllScreen.Page.RECOMMENDED
                             },
-                            onTab = {},
                             padding = PaddingValues(top = 56.dp),
                             sourceName = "Example Source",
                             sourceId = 1L,
-                            source = source,
+                            source = SourceFullState(source),
                             recommended = RowState.Loaded(
                                 recommendedCards + recommendedCards.take(2).map {
                                     it.copy(title = it.title + " II")

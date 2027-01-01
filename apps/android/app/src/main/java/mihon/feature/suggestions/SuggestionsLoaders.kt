@@ -62,6 +62,84 @@ class SourceRowLoader(
     }
 }
 
+/**
+ * The full From <source> list: the row's keyword searches, then their next pages a round at a time, merged by the
+ * same rule up to `Suggestions.FULL_CAP`. An empty or repeated page ends its query. Titles already listed keep their
+ * place and new ones follow, so the grid never moves under the user.
+ */
+class SourceFullList(
+    private val series: SourceHit,
+    altTitles: List<String>,
+    private val search: suspend (query: String, page: Int, filtered: Boolean) -> List<SourceHit>,
+) {
+    private class Query(val text: String) {
+        val hits = mutableListOf<SourceHit>()
+        val urls = mutableSetOf<String>()
+        var filtered = true
+        var done = false
+    }
+
+    private val queries = Suggestions.keywords(series.title, altTitles).map(::Query)
+    private var page = 0
+    private var cards = emptyList<SourceCard>()
+
+    val hasMore: Boolean
+        get() = cards.size < Suggestions.FULL_CAP && page < Suggestions.FULL_PAGES && queries.any { !it.done }
+
+    /** The list with the next page of every live query; throws only when every search of the first page fails. */
+    suspend fun loadNext(): List<SourceCard> {
+        if (!hasMore) return cards
+        val next = page + 1
+        val live = queries.filterNot { it.done }
+        val gate = Semaphore(Suggestions.MAX_CONCURRENT)
+        val answers = coroutineScope {
+            live.map { query ->
+                async {
+                    gate.withPermit {
+                        runCatching {
+                            val hits = search(query.text, next, query.filtered)
+                            if (next > 1 || hits.isNotEmpty()) {
+                                hits
+                            } else {
+                                query.filtered = false
+                                search(query.text, next, false)
+                            }
+                        }.onFailure { if (it is CancellationException) throw it }
+                    }
+                }
+            }.awaitAll()
+        }
+        if (next == 1 && answers.isNotEmpty() && answers.all { it.isFailure }) {
+            throw answers.first().exceptionOrNull()!!
+        }
+        page = next
+        live.zip(answers).forEach { (query, answer) ->
+            val hits = answer.getOrNull().orEmpty()
+            val unseen = hits.filter { query.urls.add(it.url) }
+            if (unseen.isEmpty()) query.done = true else query.hits += unseen
+        }
+        append()
+        return cards
+    }
+
+    private fun append() {
+        val covers = mutableMapOf<String, String?>()
+        queries.forEach { query -> query.hits.forEach { covers.putIfAbsent(it.url, it.cover) } }
+        val urls = cards.mapTo(HashSet()) { it.url }
+        val titles = cards.mapTo(HashSet()) { Suggestions.normalise(it.title) }
+        titles.remove("")
+        val added = Suggestions.mergeSourceResults(
+            series = Suggestions.SourceEntry(series.url, series.title),
+            searches = queries.map { query -> query.hits.map { Suggestions.SourceEntry(it.url, it.title) } },
+            library = emptySet(),
+            cap = Suggestions.FULL_CAP,
+        )
+            .filter { it.url !in urls && Suggestions.normalise(it.title) !in titles }
+            .map { SourceCard(it.url, it.title, covers[it.url], it.hits) }
+        cards = (cards + added).take(Suggestions.FULL_CAP)
+    }
+}
+
 /** What the Recommended row needs to know about the series; ids come from its trackers. */
 data class RecommendedInput(
     val kind: SuggestionKind,
@@ -161,7 +239,7 @@ class RecommendedLoader(
                 if (provider == Suggestions.Provider.ANILIST) english = it.english
             }.onFailure { failed += provider }
         }
-        val items = Suggestions.mergeRecommendations(lists).map { merged ->
+        val items = Suggestions.mergeRecommendations(lists, Suggestions.FULL_CAP).map { merged ->
             RecommendedCard(
                 title = merged.title,
                 cover = merged.cover,

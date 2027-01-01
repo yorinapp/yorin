@@ -52,8 +52,11 @@ class AniListAnimeProvider(
     override val name: String get() = NAME
     override val info: MediaSourceInfo get() = sourceInfo
 
-    private val matches = object : LinkedHashMap<Int, List<CatalogMatch>>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, List<CatalogMatch>>?) = size > 20
+    /** A title's matches, and the sources (id, script hash) that were searched for them. */
+    private class Searched(val sources: Set<Pair<Long, String>>, val found: List<CatalogMatch>)
+
+    private val matches = object : LinkedHashMap<Int, Searched>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Searched>?) = size > 20
     }
     private val sourceEpisodes = object : LinkedHashMap<String, List<MediaEpisode>>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<MediaEpisode>>?) = size > 40
@@ -118,9 +121,13 @@ class AniListAnimeProvider(
 
     /** The anime sources that have the title (strict title match, MAL id checked when the source gives one). */
     suspend fun sourceMatches(id: Int): List<CatalogMatch> {
-        synchronized(matches) { matches[id] }?.let { return it }
+        // A source installed or updated since was never asked: the title is searched again.
+        val sources = matcher.animeSources().map { it.id to it.sha256 }.toSet()
+        synchronized(matches) { matches[id] }?.takeIf { it.sources.containsAll(sources) }?.let { return it.found }
         val media = catalog.media(id) ?: return emptyList()
-        return matcher.matchAll(media).also { found -> synchronized(matches) { matches[id] = found } }
+        return matcher.matchAll(media).also { found ->
+            synchronized(matches) { matches[id] = Searched(sources, found) }
+        }
     }
 
     private suspend fun sourceOffer(match: CatalogMatch, number: Int, options: MediaOptions): StreamOffer {

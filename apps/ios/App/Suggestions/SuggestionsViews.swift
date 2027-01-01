@@ -246,7 +246,7 @@ struct SuggestionsSection: View {
             case let .loaded(cards):
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: 10) {
-                        ForEach(cards) { card in
+                        ForEach(cards.prefix(Suggestions.rowCap)) { card in
                             SuggestionCard(
                                 title: card.title,
                                 cover: card.cover,
@@ -310,6 +310,30 @@ private struct SuggestionsListRow: ViewModifier {
 }
 
 // MARK: Pieces
+
+/// The series menu's Suggestions or Recommendations: opens that row's full page. Empty when the row is off.
+struct SuggestionsMenuItem: View {
+    let context: SuggestionsContext
+    let row: SuggestionsRow
+    let navigate: (Route) -> Void
+
+    @AppStorage(SuggestionsSettings.enabledKey) private var enabled = true
+    @AppStorage(SuggestionsSettings.fromSourceKey) private var showFromSource = true
+    @AppStorage(SuggestionsSettings.recommendedKey) private var showRecommended = true
+
+    var body: some View {
+        let rows = SuggestionsSettings.menuRows(
+            enabled: enabled,
+            fromSource: showFromSource && context.searchesSource,
+            recommended: showRecommended
+        )
+        if rows.contains(row) {
+            Button(row.pageTitle, systemImage: row == .source ? "square.grid.2x2" : "sparkles") {
+                navigate(.suggestionsSeeAll(context, row))
+            }
+        }
+    }
+}
 
 /// "From <source>" or "Recommended", a line under it, and See all.
 struct SuggestionsRowHeader: View {

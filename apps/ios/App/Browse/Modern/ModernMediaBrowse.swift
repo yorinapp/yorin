@@ -276,10 +276,14 @@ struct ModernAnimeBrowseView: View {
             ModernScheduleShelf(style: layout.cardStyle, size: layout.coverSize) { model.links.inLibrary[$0] != nil }
         case DiscoverRow.because.rawValue:
             ForEach(model.because) { row in
+                let title = "Because you watched \(row.seed.title)"
                 catalogShelf(
-                    title: "Because you watched \(row.seed.title)",
+                    title: title,
                     state: row.state,
-                    retry: { model.loadBecause(row.seed) }
+                    retry: { model.loadBecause(row.seed) },
+                    seeAll: row.state.value?.isEmpty == false
+                        ? { navigate(.seeAll(title: title, list: .anime(row.state.value ?? []))) }
+                        : nil
                 )
             }
         case DiscoverRow.genres.rawValue:
@@ -375,8 +379,13 @@ struct ModernAnimeBrowseView: View {
                     ModernSectionHeader(
                         title: name,
                         caption: latest?.title.isEmpty == false ? latest?.title : "Latest",
-                        seeAll: latest?.rowID.map { rowID in
-                            { navigate(.mediaSourceRow(sourceID: sourceID, rowID: rowID, title: latest?.title ?? name))
+                        seeAll: latest.flatMap { latest in
+                            latest.items.isEmpty ? nil : {
+                                if let rowID = latest.rowID {
+                                    navigate(.mediaSourceRow(sourceID: sourceID, rowID: rowID, title: latest.title))
+                                } else {
+                                    navigate(.seeAll(title: name, list: .media(latest.items, sourceID: sourceID)))
+                                }
                             }
                         },
                         group: group,

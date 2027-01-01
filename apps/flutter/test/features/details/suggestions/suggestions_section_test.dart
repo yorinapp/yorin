@@ -273,4 +273,19 @@ void main() {
     await tester.tap(find.text('Brushfire Saga'));
     expect(tapped?.title, 'Brushfire Saga');
   });
+
+  testWidgets('each See all opens its own full page; the row stays at 20', (tester) async {
+    final items = [for (var i = 0; i < 25; i++) _rec('Saga $i', [SuggestionProvider.anilist])];
+    await _pump(
+      tester,
+      _Service(recommendedItems: items),
+      settings: {AppSettingKeys.suggestionsFromSource: false},
+    );
+    expect(tester.widget<SuggestionRowView>(find.byType(SuggestionRowView)).cards, hasLength(suggestionsRowCap));
+    await tester.tap(find.text('See all'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recommendations'), findsWidgets);
+    expect(find.text('By rating'), findsOneWidget);
+    expect(find.byType(CupertinoSlidingSegmentedControl<SuggestionRow>), findsNothing);
+  });
 }

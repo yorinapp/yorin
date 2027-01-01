@@ -24,8 +24,16 @@ protocol MatchableSource: Sendable {
     var id: Int64 { get }
     var name: String { get }
     func search(_ query: String) async throws -> [MediaItem]
+    /// The same search for a known AniList entry (`MediaCallOptions.media`).
+    func search(_ query: String, media: JSONValue) async throws -> [MediaItem]
     /// The MAL id the source's detail page reports, if any.
     func malID(url: String) async throws -> Int?
+}
+
+extension MatchableSource {
+    func search(_ query: String, media _: JSONValue) async throws -> [MediaItem] {
+        try await search(query)
+    }
 }
 
 /// Scores a source's search result against an AniList entry with the shared rules, `AnimeMatch`
@@ -40,17 +48,7 @@ enum CatalogMatchScoring {
     }
 
     static func identity(_ media: CatalogMedia) -> AnimeMatch.Identity {
-        AnimeMatch.Identity(
-            anilistID: media.id,
-            malID: media.idMal,
-            romaji: media.romaji ?? media.userPreferred ?? (media.english == nil ? media.title : nil),
-            english: media.english,
-            native: media.native,
-            synonyms: media.synonyms,
-            year: media.startYear,
-            format: media.format,
-            episodes: media.episodes
-        )
+        media.animeIdentity
     }
 
     static func candidate(_ item: MediaItem) -> AnimeMatch.Candidate {
@@ -112,7 +110,7 @@ enum CatalogMatchScoring {
         let identity = identity(media)
         var items: [MediaItem] = []
         for query in identity.queries() {
-            let results = await (try? source.search(query)) ?? []
+            let results = await (try? source.search(query, media: media.seanimeMedia)) ?? []
             items += results.prefix(8)
             if items.contains(where: { AnimeMatch.score(identity, candidate($0)) >= accept }) || Task.isCancelled {
                 break
@@ -142,6 +140,10 @@ private struct HostSource: MatchableSource {
 
     func search(_ query: String) async throws -> [MediaItem] {
         try await host.search(query: query, page: 1)
+    }
+
+    func search(_ query: String, media: JSONValue) async throws -> [MediaItem] {
+        try await host.search(query: query, page: 1, options: MediaCallOptions(media: media))
     }
 
     func malID(url: String) async throws -> Int? {
@@ -237,9 +239,10 @@ struct CatalogMatcher {
                 hosts.append((source, host))
             }
         }
+        let options = MediaCallOptions(media: catalog.seanimeMedia(for: query))
         let results = await withTaskGroup(of: (Int64, [MediaItem]).self) { group in
             for (source, host) in hosts {
-                group.addTask { await (source.id, (try? host.search(query: query, page: 1)) ?? []) }
+                group.addTask { await (source.id, (try? host.search(query: query, page: 1, options: options)) ?? []) }
             }
             var found: [Int64: [MediaItem]] = [:]
             for await (id, items) in group {

@@ -28,7 +28,7 @@ import type {
   UpdatePreviewEntry,
 } from './types';
 import type { DiscoverCard } from '$lib/tracking/types';
-import type { RecommendedRow, SourceRow } from '$lib/suggestions/types';
+import type { RecommendedRow, SourceList, SourceRow } from '$lib/suggestions/types';
 
 /**
  * The browser implementation of `MangaApi`: an invented, original catalogue held in memory so every action
@@ -502,6 +502,9 @@ type Rec = {
 };
 
 const recs = new Map<number, Rec>();
+/** Pages of the full From <source> list handed out per title. */
+const fullPages = new Map<number, number>();
+
 /** `?sugg=loading|empty|error|partial` shows one state of the Suggestions rows in the browser (screenshots). */
 function suggestionsState(): string {
   return typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('sugg') ?? '');
@@ -1645,6 +1648,27 @@ export const mockApi: MangaApi = {
       });
     }
     return { supported: true, sourceName: rec?.d.sourceName ?? 'Example Source', items };
+  },
+  async suggestionsSourceFull(mangaId, more = false) {
+    const state = suggestionsState();
+    await latency(state === 'loading' ? 600000 : 350, 300);
+    if (state === 'error') return fail({ kind: 'Network', message: 'The source did not answer' });
+    const rec = recs.get(mangaId);
+    const pages = more ? Math.min((fullPages.get(mangaId) ?? 1) + 1, 3) : (fullPages.get(mangaId) ?? 1);
+    fullPages.set(mangaId, pages);
+    const pool = [...recs.values()].filter((r) => r.d.id !== mangaId).slice(0, state === 'empty' ? 0 : 72);
+    const items: SourceList['items'] = pool.slice(0, pages * 24).map((r) => ({
+      id: r.d.id,
+      title: r.d.title,
+      cover: r.d.thumbnailUrl,
+      inLibrary: r.d.inLibrary,
+    }));
+    return {
+      supported: true,
+      sourceName: rec?.d.sourceName ?? 'Example Source',
+      items,
+      more: pages < 3 && items.length < pool.length,
+    };
   },
   async suggestionsRecommended(_kind, mangaId, title) {
     const state = suggestionsState();

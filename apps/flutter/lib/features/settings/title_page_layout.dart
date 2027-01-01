@@ -158,6 +158,8 @@ class TitleMenuItem {
     'editCategories' => l10n.settingsTitleMenuEditCategories,
     'edit' => l10n.commonEdit,
     'sourceSettings' => l10n.settingsTitleMenuSourceSettings,
+    'suggestions' => l10n.detailsSuggestions,
+    'recommendations' => l10n.detailsSuggestionsRecommendations,
     'migrate' => l10n.settingsTitleMenuMigrate,
     'social' => l10n.settingsTitleMenuSuggest,
     'recommend' => l10n.settingsTitleMenuRecommend,
@@ -189,6 +191,8 @@ class TitleMenuItem {
           const TitleMenuItem('edit', CupertinoIcons.pencil),
           const TitleMenuItem('sourceSettings', CupertinoIcons.gear),
           const TitleMenuItem('migrate', CupertinoIcons.arrow_right_arrow_left),
+          const TitleMenuItem('suggestions', CupertinoIcons.square_grid_2x2),
+          const TitleMenuItem('recommendations', CupertinoIcons.sparkles),
           if (social) const TitleMenuItem('social', CupertinoIcons.person_2),
           const TitleMenuItem('recommend', CupertinoIcons.paperplane),
           const TitleMenuItem('markAllRead', CupertinoIcons.eye),
@@ -196,16 +200,18 @@ class TitleMenuItem {
         ];
       case TitlePageKind.anime:
       case TitlePageKind.movies:
-        return const [
-          TitleMenuItem('refresh', CupertinoIcons.refresh),
-          TitleMenuItem('markWatched', CupertinoIcons.checkmark_circle),
-          TitleMenuItem('download', CupertinoIcons.arrow_down_circle),
-          TitleMenuItem('editCategories', CupertinoIcons.folder),
-          TitleMenuItem('tracking', CupertinoIcons.arrow_2_circlepath),
-          TitleMenuItem('matchAniList', CupertinoIcons.link),
-          TitleMenuItem('recommend', CupertinoIcons.paperplane),
-          TitleMenuItem('share', CupertinoIcons.share),
-          TitleMenuItem('openBrowser', CupertinoIcons.compass),
+        return [
+          const TitleMenuItem('refresh', CupertinoIcons.refresh),
+          const TitleMenuItem('markWatched', CupertinoIcons.checkmark_circle),
+          const TitleMenuItem('download', CupertinoIcons.arrow_down_circle),
+          const TitleMenuItem('editCategories', CupertinoIcons.folder),
+          const TitleMenuItem('tracking', CupertinoIcons.arrow_2_circlepath),
+          const TitleMenuItem('matchAniList', CupertinoIcons.link),
+          // Anime pages only; From <source> is not on the Flutter anime page yet.
+          if (kind == TitlePageKind.anime) const TitleMenuItem('recommendations', CupertinoIcons.sparkles),
+          const TitleMenuItem('recommend', CupertinoIcons.paperplane),
+          const TitleMenuItem('share', CupertinoIcons.share),
+          const TitleMenuItem('openBrowser', CupertinoIcons.compass),
         ];
       case TitlePageKind.books:
         return const [

@@ -15,7 +15,10 @@ use yorin_media_core::{
     anime_match::{self, AnimeCandidate, AnimeIdentity},
     titles::{match_score, CandidateTitle, CatalogTitle, MATCH_ACCEPT},
 };
-use yorin_media_src::CallOptions;
+use yorin_media_src::{
+    repo::{RepoEntry, RepoFormat},
+    CallOptions,
+};
 
 use super::MediaState;
 
@@ -333,6 +336,23 @@ pub async fn identify(state: &MediaState, id: Option<i64>, title: &str, year: Op
     }
 }
 
+/// The `media` of a typed search on a Seanime provider, which looks titles up by AniList id: the entry the words name,
+/// else AniList's first answer. `None` for other sources, and when AniList has nothing or can't be asked.
+pub async fn media_for_search(state: &MediaState, source: &RepoEntry, query: &str) -> Option<Value> {
+    if source.format != RepoFormat::Seanime || query.trim().is_empty() {
+        return None;
+    }
+    media_of_results(search(state, query).await.ok()?, query)
+}
+
+fn media_of_results(found: Vec<Value>, query: &str) -> Option<Value> {
+    let first = found.first().map(identity_of);
+    match identity_from_search(Ok(found), query, None) {
+        Identity::Known(identity) => Some(identity.media_object()),
+        _ => first.map(|identity| identity.media_object()),
+    }
+}
+
 /// A source search result as the matcher sees it.
 pub fn candidate(item: &Value) -> Option<AnimeCandidate> {
     let (title, url) = (s(item, "title")?, s(item, "url")?);
@@ -353,7 +373,10 @@ pub fn candidate(item: &Value) -> Option<AnimeCandidate> {
 /// strong hit), the ranked results, then the MAL ids of the best two.
 pub async fn match_on(state: &MediaState, identity: &AnimeIdentity, source_id: i64) -> Option<Match> {
     let installed = state.sources.get(source_id)?;
-    let options = CallOptions::default();
+    let options = CallOptions {
+        media: Some(identity.media_object()),
+        ..Default::default()
+    };
     let mut candidates: Vec<AnimeCandidate> = vec![];
     for query in identity.queries(3) {
         let Ok(results) = installed.source.search(&query, 1, &options).await else {
@@ -418,8 +441,22 @@ pub async fn search_match_on(state: &MediaState, title: &str, year: Option<i64>,
     })
 }
 
-fn cache() -> &'static Mutex<HashMap<i64, Vec<Match>>> {
-    static CACHE: OnceLock<Mutex<HashMap<i64, Vec<Match>>>> = OnceLock::new();
+/// A title's automatic matches, and the sources (id, script hash) that were searched for them.
+#[derive(Clone)]
+struct Searched {
+    sources: Vec<(i64, String)>,
+    found: Vec<Match>,
+}
+
+impl Searched {
+    /// A source installed or updated since was never asked: the title is searched again.
+    fn covers(&self, sources: &[(i64, String)]) -> bool {
+        sources.iter().all(|s| self.sources.contains(s))
+    }
+}
+
+fn cache() -> &'static Mutex<HashMap<i64, Searched>> {
+    static CACHE: OnceLock<Mutex<HashMap<i64, Searched>>> = OnceLock::new();
     CACHE.get_or_init(Default::default)
 }
 
@@ -440,16 +477,18 @@ pub struct Matches {
 /// The catalog provider the user's own picks are kept under (`media_mapping`, catalog id = the AniList id).
 pub const MAPPING_PROVIDER: &str = "anilist";
 
-/// Every installed anime source's match for the AniList title `id` (automatic ones searched once per launch); the
-/// user's picks win. Without AniList, each source is searched for `title` (`docs/anime-match.md` section 4).
+/// Every installed anime source's match for the AniList title `id` (automatic ones searched once per launch, again
+/// after a source is installed or updated); the user's picks win. Without AniList, each source is searched for `title`
+/// (`docs/anime-match.md` section 4).
 pub async fn matches(state: &MediaState, id: i64, title: &str, year: Option<i64>) -> Matches {
-    let sources: Vec<(i64, String)> = state
+    let installed: Vec<_> = state
         .sources
         .installed()
         .into_iter()
         .filter(|i| i.entry.types.iter().any(|t| t == "anime"))
-        .map(|i| (i.id(), i.entry.name.clone()))
         .collect();
+    let sources: Vec<(i64, String)> = installed.iter().map(|i| (i.id(), i.entry.name.clone())).collect();
+    let versions: Vec<(i64, String)> = installed.iter().map(|i| (i.id(), i.sha256.clone())).collect();
     let manual: HashMap<i64, String> = {
         let conn = state.conn();
         sources
@@ -462,7 +501,12 @@ pub async fn matches(state: &MediaState, id: i64, title: &str, year: Option<i64>
             })
             .collect()
     };
-    let cached = cache().lock().unwrap_or_else(|e| e.into_inner()).get(&id).cloned();
+    let cached = cache()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&id)
+        .filter(|c| c.covers(&versions))
+        .map(|c| c.found.clone());
     let (identity, auto) = match cached {
         Some(found) => (IdentityState::Known, found),
         None => {
@@ -482,10 +526,13 @@ pub async fn matches(state: &MediaState, id: i64, title: &str, year: Option<i64>
             .collect();
             // Only AniList's answers are kept: a fallback is asked again next time.
             if matches!(identity, Identity::Known(_)) && manual.is_empty() {
-                cache()
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .insert(id, found.clone());
+                cache().lock().unwrap_or_else(|e| e.into_inner()).insert(
+                    id,
+                    Searched {
+                        sources: versions.clone(),
+                        found: found.clone(),
+                    },
+                );
             }
             (identity.state(), found)
         }
@@ -712,5 +759,30 @@ mod tests {
             Some("2023-10-01")
         );
         assert!(candidate(&json!({ "title": "No url" })).is_none());
+    }
+
+    #[test]
+    fn a_source_installed_after_a_title_was_matched_is_searched_too() {
+        let cached = super::Searched {
+            sources: vec![(1, "a".into())],
+            found: vec![],
+        };
+        assert!(cached.covers(&[(1, "a".into())]));
+        assert!(cached.covers(&[]));
+        assert!(!cached.covers(&[(1, "a".into()), (2, "b".into())]));
+        assert!(!cached.covers(&[(1, "updated".into())]));
+    }
+
+    #[test]
+    fn a_typed_search_takes_the_entry_the_words_name_else_anilists_first() {
+        let found = vec![
+            serde_json::json!({ "id": 1, "title": { "romaji": "Example Show Specials" } }),
+            serde_json::json!({ "id": 2, "idMal": 7, "title": { "romaji": "Example Show" } }),
+        ];
+        let named = super::media_of_results(found.clone(), "example show").unwrap();
+        assert_eq!((named["id"].as_i64(), named["idMal"].as_i64()), (Some(2), Some(7)));
+        let partial = super::media_of_results(found, "exam").unwrap();
+        assert_eq!(partial["id"].as_i64(), Some(1));
+        assert_eq!(super::media_of_results(vec![], "exam"), None);
     }
 }

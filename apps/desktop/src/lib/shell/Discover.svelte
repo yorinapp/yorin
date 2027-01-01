@@ -13,6 +13,7 @@
   import PageDots from '$lib/sheets/PageDots.svelte';
   import DiscoverPoster from '$lib/tracking/DiscoverPoster.svelte';
   import { openDiscover, startOfToday } from '$lib/tracking/open';
+  import { seeAllHref } from '$lib/tracking/see-all';
   import { displayTitle } from '$lib/tracking/titles';
   import { trackingApi, type AiringSlot, type DiscoverCard, type DiscoverRow } from '$lib/tracking';
   import { commands } from '$lib/ipc/bindings';
@@ -211,13 +212,17 @@
   <BrowseSources {mode} />
 
   {#if because.length}
-    <Shelf title="Because you liked {because[0]?.because}" subtitle="From what you track">
+    <Shelf
+      title="Because you liked {because[0]?.because}"
+      subtitle="From what you track"
+      href={seeAllHref('because', mode)}
+    >
       {#each because as item, i (item.title + i)}<DiscoverPoster {item} width={150} />{/each}
     </Shelf>
   {/if}
 
   {#each rows.slice(0, 1) as r (r.id)}
-    <Shelf title={r.title} subtitle={r.caption ?? undefined}>
+    <Shelf title={r.title} subtitle={r.caption ?? undefined} href={seeAllHref(r.id, mode)}>
       {#each r.items as item, i (item.title + i)}<DiscoverPoster {item} width={168} rank={i + 1} />{/each}
     </Shelf>
   {/each}
@@ -275,7 +280,7 @@
   {/if}
 
   {#each rows.slice(1) as r (r.id)}
-    <Shelf title={r.title} subtitle={r.caption ?? undefined}>
+    <Shelf title={r.title} subtitle={r.caption ?? undefined} href={seeAllHref(r.id, mode)}>
       {#each r.items as item, i (item.title + i)}<DiscoverPoster {item} width={150} />{/each}
     </Shelf>
   {/each}

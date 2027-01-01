@@ -99,6 +99,7 @@ class MediaSourceManager {
     this.shims,
     this.shimScripts,
     this.mangaShims,
+    this.mediaLookup,
     this.log,
   })  : settings = settings ?? MediaSettingsStore.memory(),
         _downloads = downloads ?? SourceHttpClient();
@@ -127,6 +128,9 @@ class MediaSourceManager {
   /// extension: [entry] and its downloaded code. Those sources are listed by the JS extension manager, not here.
   final Future<void> Function(MediaRepoEntry entry, String code)? mangaShims;
   final void Function(String level, String message)? log;
+
+  /// AniList's entry for a searched title, for the Seanime providers ([MediaSourceHost.mediaLookup]).
+  final MediaSearchLookup? mediaLookup;
 
   /// Repository indexes and scripts: addresses the user added, so not guarded (as on iOS).
   final SourceHttpClient _downloads;
@@ -537,7 +541,13 @@ class MediaSourceManager {
           log: log,
         );
     }
-    final host = MediaSourceHost.script(context, configuration: hostConfiguration);
+    final seanime = entry.format == MediaRepoFormat.seanime;
+    final host = MediaSourceHost.script(
+      context,
+      configuration: hostConfiguration,
+      opaqueIds: seanime,
+      mediaLookup: seanime ? mediaLookup : null,
+    );
     host.updateSettings(await settings.values(entry.id, host.description.settings));
     return InstalledMediaSource(entry: entry, sha256: sha256, host: host);
   }

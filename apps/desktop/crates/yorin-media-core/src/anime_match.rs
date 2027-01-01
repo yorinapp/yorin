@@ -42,6 +42,21 @@ impl AnimeIdentity {
             .collect()
     }
 
+    /// The entry as the `media` a Seanime provider's search reads (AniList id, MAL id, titles, year), which a host
+    /// passes as the search's `options.media` (`contracts/source-shims/README.md`).
+    pub fn media_object(&self) -> serde_json::Value {
+        serde_json::json!({
+            "id": self.anilist_id,
+            "idMal": self.mal_id,
+            "romajiTitle": self.romaji,
+            "englishTitle": self.english,
+            "synonyms": self.synonyms,
+            "format": self.format,
+            "episodeCount": self.episodes,
+            "startDate": { "year": self.year },
+        })
+    }
+
     /// What to search a source for: romaji, English, then synonyms, at most `max`, skipping ones with the same words.
     pub fn queries(&self, max: usize) -> Vec<String> {
         let mut seen = std::collections::HashSet::new();

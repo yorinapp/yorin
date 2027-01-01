@@ -113,6 +113,8 @@ export function deviceCard(key: Exclude<DeviceKey, 'unknown'>, d: DownloadData):
   const tvUrl = and?.tvFile?.url ?? and?.file.url ?? links.androidLatest;
   const apkName = and?.file.name ?? 'Yorin-arm64.apk';
   const tvName = and?.tvFile?.name ?? 'Yorin-armeabi-v7a.apk';
+  /** The Downloader app's code (go.aftvnews.com) for the newest TV APK; yorin.app/tv leads to the same file. */
+  const tvCode = '2326377';
   const andVer = mobileVersion(and);
   const deskUrl = (a: { url: string } | null | undefined) => a?.url ?? desk?.url ?? links.desktopLatest;
   const deskName = (a: { url: string } | null | undefined, fallback: string) => (a ? base(a.url) : fallback);
@@ -232,14 +234,13 @@ export function deviceCard(key: Exclude<DeviceKey, 'unknown'>, d: DownloadData):
         help: 'Already using Yorin on your phone? After installing, use Send to TV on the phone to move your library across in one go.',
         stepsTitle: 'Four steps',
         steps: [
-          { text: 'On the TV, open a downloader app or a file manager.' },
-          { text: `Download ${tvName} from yorin.app/download, or copy it over on a USB stick.` },
-          { text: 'Allow installs from that app when Android TV asks.' },
+          { text: 'On the TV, install Downloader (by AFTVnews) from the app store.' },
+          { text: `In Downloader, type the code ${tvCode} and press Go, or enter yorin.app/tv.` },
+          { text: 'Allow installs from Downloader when the TV asks, then choose Install.' },
           { text: 'Open Yorin from your apps row.' },
         ],
         notes: ['Books stay on your phone, tablet and computer; the TV is for manga, anime, movies and TV.'],
-        popNote:
-          'Install it with a file manager or a downloader app on the TV. Already on your phone? Send to TV moves your library across.',
+        popNote: `On the TV, open the Downloader app and type ${tvCode}. Already on your phone? Send to TV moves your library across.`,
         extras: [],
       };
     case 'mac-arm':

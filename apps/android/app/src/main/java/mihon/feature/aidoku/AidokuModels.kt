@@ -35,6 +35,26 @@ data class AidokuEntry(
 @Serializable
 internal data class AidokuList(val name: String? = null, val sources: List<AidokuEntry>)
 
+/** What the added lists name: one entry per package id, and the lists that name each. */
+data class MergedAidokuLists(
+    val entries: List<AidokuEntry> = emptyList(),
+    val listedIn: Map<String, List<String>> = emptyMap(),
+)
+
+/**
+ * One entry per package id over [lists] (address → entries, in the order they were added): the newest version, whose
+ * list comes first in [MergedAidokuLists.listedIn].
+ */
+internal fun mergeAidokuLists(lists: Map<String, List<AidokuEntry>>): MergedAidokuLists {
+    val named = lists.flatMap { (url, entries) -> entries.map { url to it } }
+        .groupBy { (_, entry) -> entry.id }
+        .mapValues { (_, found) -> found.sortedByDescending { (_, entry) -> entry.version } }
+    return MergedAidokuLists(
+        entries = named.values.map { it.first().second },
+        listedIn = named.mapValues { (_, found) -> found.map { (url, _) -> url }.distinct() },
+    )
+}
+
 /** What the engine says about a loaded package. */
 @Serializable
 internal data class AidokuSourceInfo(

@@ -12,6 +12,8 @@ import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.AppBarTitle
 import eu.kanade.presentation.components.DownloadDropdownMenu
 import eu.kanade.presentation.manga.DownloadAction
+import mihon.feature.suggestions.SuggestionsSeeAllScreen
+import mihon.feature.suggestions.suggestionsMenuEntries
 import mihon.feature.titlepage.TitleAction
 import mihon.feature.titlepage.TitleBarActionColor
 import mihon.feature.titlepage.TitleMenuEntry
@@ -50,6 +52,7 @@ fun MangaToolbar(
     onClickSuggest: (() -> Unit)?,
     onClickRecommend: (() -> Unit)?,
     onClickEditNotes: () -> Unit,
+    onClickSuggestions: ((SuggestionsSeeAllScreen.Page) -> Unit)?,
 
     // For action mode
     actionModeCounter: Int,
@@ -114,6 +117,7 @@ fun MangaToolbar(
                         ),
                     )
                 }
+                if (onClickSuggestions != null) addAll(suggestionsMenuEntries(onClickSuggestions))
                 if (onClickShare != null) {
                     add(
                         TitleMenuEntry(

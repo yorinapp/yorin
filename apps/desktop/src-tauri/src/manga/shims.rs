@@ -98,7 +98,6 @@ impl WebViewRunner for TauriWebView {
                     parsed.host_str().unwrap_or("page")
                 ))
                 .visible(visible)
-                .focused(visible)
                 .inner_size(980.0, 760.0)
                 .initialization_script(init)
                 .on_page_load(move |_, p| {
@@ -114,7 +113,14 @@ impl WebViewRunner for TauriWebView {
             if let Some(agent) = payload["userAgent"].as_str() {
                 builder = builder.user_agent(agent);
             }
+            // On Windows `focused(false)` shows a window built invisible, so focus is only ever asked for.
+            if visible {
+                builder = builder.focused(true);
+            }
             let window = builder.build().map_err(|e| e.to_string())?;
+            if !visible {
+                let _ = window.hide();
+            }
             let tx_close = tx.clone();
             window.on_window_event(move |event| {
                 if matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
@@ -292,7 +298,7 @@ pub async fn fetch_index(
         .into_iter()
         .filter(|e| e.supported && matches!(e.seanime_kind.as_deref(), None | Some("manga")))
         .collect();
-    let index = entries
+    let index: Vec<super::IndexEntry> = entries
         .iter()
         .map(|e| super::IndexEntry {
             name: e.name.clone(),
@@ -317,7 +323,7 @@ pub async fn fetch_index(
         .indexes
         .write()
         .unwrap_or_else(|e| e.into_inner())
-        .insert(url.to_string(), vec![]);
+        .insert(url.to_string(), index.clone());
     Ok(index)
 }
 

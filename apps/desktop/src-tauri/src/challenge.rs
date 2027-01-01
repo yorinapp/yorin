@@ -102,11 +102,13 @@ pub async fn run(
     let loads = Arc::new(AtomicU32::new(0));
     let closed = Arc::new(AtomicBool::new(false));
     let (loaded_w, loads_w) = (loaded.clone(), loads.clone());
-    let built = tauri::WebviewWindowBuilder::new(app, &label, tauri::WebviewUrl::External(parsed.clone()))
+    let builder = tauri::WebviewWindowBuilder::new(app, &label, tauri::WebviewUrl::External(parsed.clone()))
         .title(format!("{host} · this window closes when the check passes"))
         .inner_size(980.0, 760.0)
-        .visible(!hidden)
-        .focused(!hidden)
+        .visible(!hidden);
+    // On Windows `focused(false)` shows a window built invisible, so focus is only ever asked for.
+    let builder = if hidden { builder } else { builder.focused(true) };
+    let built = builder
         .user_agent(user_agent)
         .on_page_load(move |_, payload| {
             if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
@@ -118,6 +120,9 @@ pub async fn run(
     let Ok(window) = built else {
         return SolveOutcome::Unsolved;
     };
+    if hidden {
+        let _ = window.hide();
+    }
     let closed_w = closed.clone();
     let w = window.clone();
     window.on_window_event(move |event| {

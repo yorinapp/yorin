@@ -39,6 +39,7 @@ struct ReleaseNotes: Identifiable, Equatable {
     /// Newest first.
     static var all: [ReleaseNotes] {
         [
+            seeAll0237_2027,
             wiki0236_2026,
             sources0234_2026,
             fixes0233_2026,
@@ -1329,6 +1330,33 @@ extension ReleaseNotes {
                         + "another one. Add-ons get more time to answer, anime add-ons try another id when one "
                         + "finds nothing, TorBox picks the right episode in a season pack, and links that aren't "
                         + "cached yet are never autoplayed."
+                ),
+            ]
+        )
+    }
+}
+
+extension ReleaseNotes {
+    /// 0.23.7: See all for every Discover row, with filters.
+    private static var seeAll0237_2027: ReleaseNotes {
+        ReleaseNotes(
+            id: "2027-01-see-all-0237",
+            version: "0.23.7",
+            title: "See all",
+            date: DateComponents(year: 2027, month: 1),
+            highlights: [
+                Highlight(
+                    systemImage: "square.grid.3x3.fill",
+                    color: .blue,
+                    title: "See all",
+                    detail: "Every Discover row opens its full list as a poster grid that keeps loading as you scroll."
+                ),
+                Highlight(
+                    systemImage: "line.3.horizontal.decrease.circle.fill",
+                    color: .purple,
+                    title: "Filters",
+                    detail: "Sort, movies or shows, year or decade, and genre, as each list allows. Anime keeps "
+                        + "Season and Format."
                 ),
             ]
         )

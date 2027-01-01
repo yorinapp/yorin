@@ -3,8 +3,13 @@ package mihon.feature.media.discover
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.put
 import mihon.feature.media.anilist.AniListMatchRanking
 import mihon.feature.media.runtime.MediaItem
 import mihon.feature.tracklibrary.TitleMatcher
@@ -20,6 +25,8 @@ data class AnimeIdentity(
     val year: Int? = null,
     val format: String? = null,
     val episodes: Int? = null,
+    val status: String? = null,
+    val isAdult: Boolean = false,
 ) {
     /** Romaji, English, native, then synonyms; trimmed, empty ones and case-insensitive repeats dropped. */
     val titles: List<String>
@@ -34,6 +41,23 @@ data class AnimeIdentity(
         .distinctBy { TitleMatcher.tokens(it) }
         .take(max)
 
+    /**
+     * The entry as the `media` a Seanime provider's search reads, passed as the search's `options.media`
+     * (`contracts/source-shims/README.md`).
+     */
+    fun mediaObject(): JsonObject = buildJsonObject {
+        put("id", anilistId)
+        put("idMal", malId)
+        put("romajiTitle", romaji)
+        put("englishTitle", english)
+        put("synonyms", JsonArray(synonyms.map(::JsonPrimitive)))
+        put("status", status)
+        put("format", format)
+        put("episodeCount", episodes)
+        put("isAdult", isAdult)
+        put("startDate", buildJsonObject { put("year", year) })
+    }
+
     companion object {
         fun from(media: CatalogMedia) = AnimeIdentity(
             anilistId = media.id,
@@ -45,6 +69,8 @@ data class AnimeIdentity(
             year = media.startYear,
             format = media.format,
             episodes = media.episodes,
+            status = media.status,
+            isAdult = media.isAdult,
         )
     }
 }
@@ -156,6 +182,23 @@ sealed interface AnimeLookup {
 
     companion object {
         const val TIMEOUT_MS = 10_000L
+
+        /**
+         * The `media` of a search for [query] alone: the entry the words name, else AniList's first answer; null when
+         * AniList has nothing or can't be asked.
+         */
+        suspend fun searchMedia(query: String, search: suspend (String) -> List<CatalogMedia>): JsonObject? {
+            val found = try {
+                withTimeoutOrNull(TIMEOUT_MS) { search(query) }.orEmpty()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+            val named = AniListMatchRanking.ranked(found, listOf(query)).firstOrNull()
+                ?.takeIf { AniListMatchRanking.isConfident(it.second) }
+            return (named?.first ?: found.firstOrNull())?.let { AnimeIdentity.from(it).mediaObject() }
+        }
 
         /**
          * The entry by [anilistId], else AniList's best search result for [titles] (the first is searched) when it

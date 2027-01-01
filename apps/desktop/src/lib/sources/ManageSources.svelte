@@ -73,7 +73,14 @@
   import AddDialog from './AddDialog.svelte';
   import { KIND_TAG, mergeByLanguage, type AvailableItem } from './available';
   import BigRepo from './BigRepo.svelte';
-  import { langLabel, mangaAvailable, marketplaceAnime, mediaAvailable, novelAvailable } from './builders';
+  import {
+    langLabel,
+    mangaAvailable,
+    marketplaceAnime,
+    mediaAvailable,
+    novelAvailable,
+    repoCounts,
+  } from './builders';
   import { looksLikeLink } from './detect';
   import { groupAvailable } from './group';
   import { healthMonitor } from './monitor.svelte';
@@ -1178,9 +1185,7 @@
   function repoStats(r: { url: string; domain: string }): string {
     if (repoCheck(r)) return 'Needs a quick check before it can list its plugins';
     if (r.domain === 'serverRepo') {
-      const mine = serverRepos.find((x) => x.url === r.url)?.extensions ?? [];
-      const inst = mine.filter((e) => e.installed).length;
-      return `${inst} installed · ${mine.length - inst} available`;
+      return repoCounts(serverRepos.find((x) => x.url === r.url)?.extensions ?? []);
     }
     if (r.domain === 'plugin') {
       const pr = plugins?.find((x) => x.url === r.url);
@@ -1192,9 +1197,13 @@
         : r.domain === 'media'
           ? (mediaExts ?? [])
           : (novelCatalog?.plugins ?? []).map((p) => ({ repoUrl: p.repository, installed: p.installed }));
-    const mine = list.filter((e) => sameRepo(e.repoUrl, r.url));
-    const inst = mine.filter((e) => e.installed).length;
-    return `${inst} installed · ${mine.length - inst} available`;
+    const anime =
+      r.domain === 'manga'
+        ? marketplaces
+            .filter((p) => sameRepo(p.url, r.url))
+            .flatMap((p) => marketplaceAnime(p, mediaApi.installMarketplace))
+        : [];
+    return repoCounts([...list.filter((e) => sameRepo(e.repoUrl, r.url)), ...anime]);
   }
   const originServers = $derived(
     kind === 'manga'

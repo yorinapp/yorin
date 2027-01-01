@@ -125,6 +125,10 @@
   .all:hover {
     background: var(--color-fill-2);
   }
+  .all:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
   .track {
     display: flex;
     overflow-x: auto;

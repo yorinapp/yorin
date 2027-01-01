@@ -93,6 +93,7 @@ interface MediaSourceHost : Closeable, MediaProvider {
             id: Long,
             settings: MediaSettingsStore,
             environment: MediaHostEnvironment,
+            searchMedia: suspend (String) -> JsonObject?,
         ): JsMediaSourceHost {
             val load = "__seanimeShim.load(${mediaJson.encodeToString(String.serializer(), entry)}, " +
                 "${mediaJson.encodeToString(String.serializer(), code)}); 0"
@@ -113,6 +114,7 @@ interface MediaSourceHost : Closeable, MediaProvider {
                 settings,
                 environment.callTimeoutMs,
                 environment.videoSourcesTimeoutMs,
+                searchMedia,
             )
         }
 
@@ -168,6 +170,8 @@ class JsMediaSourceHost internal constructor(
     private val settings: MediaSettingsStore,
     private val callTimeoutMs: Long,
     private val videoSourcesTimeoutMs: Long,
+    /** Seanime only: the AniList entry the words of a search name, for a search that doesn't bring its own. */
+    private val searchMedia: (suspend (String) -> JsonObject?)? = null,
 ) : MediaSourceHost {
 
     override suspend fun getInfo(): MediaSourceInfo = MediaSourceInfo.from(call("getInfo"))
@@ -178,8 +182,12 @@ class JsMediaSourceHost internal constructor(
     override suspend fun getHomePage(rowId: String, page: Int, options: MediaOptions): List<MediaItem> =
         MediaItem.list(call("getHomePage", JsonPrimitive(rowId), JsonPrimitive(page), options.toJson()))
 
-    override suspend fun search(query: String, page: Int, options: MediaOptions): List<MediaItem> =
-        MediaItem.list(call("search", JsonPrimitive(query), JsonPrimitive(page), options.toJson()))
+    override suspend fun search(query: String, page: Int, options: MediaOptions): List<MediaItem> {
+        // Seanime providers look titles up by AniList id; only the first page reaches them.
+        val found = searchMedia?.takeIf { "media" !in options.extra && page == 1 && query.isNotBlank() }?.invoke(query)
+        val sent = if (found == null) options else options.copy(extra = options.extra + ("media" to found))
+        return MediaItem.list(call("search", JsonPrimitive(query), JsonPrimitive(page), sent.toJson()))
+    }
 
     override suspend fun getDetail(url: String, options: MediaOptions): MediaDetail =
         MediaDetail.from(call("getDetail", JsonPrimitive(url), options.toJson()))

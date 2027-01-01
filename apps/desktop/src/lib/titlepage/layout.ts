@@ -87,6 +87,8 @@ export function menuItems(kind: TitlePageKind): TitleMenuItem[] {
     case 'manga':
       return [
         item('selectChapters', 'Select chapters', 'check-circle'),
+        item('suggestions', 'Suggestions', 'sparkles'),
+        item('recommendations', 'Recommendations', 'star'),
         item('editCategories', 'Edit categories', 'folder'),
         item('edit', 'Edit', 'pencil'),
         item('updateFrequency', 'Update frequency', 'calendar'),
@@ -98,6 +100,8 @@ export function menuItems(kind: TitlePageKind): TitleMenuItem[] {
     case 'anime':
     case 'movies':
       return [
+        // Movies & TV keep TMDB's "More like this" instead.
+        ...(kind === 'anime' ? [item('recommendations', 'Recommendations', 'star')] : []),
         item('refresh', 'Refresh', 'refresh'),
         item('markWatched', 'Mark as watched', 'check-circle'),
         item('download', 'Download', 'download'),

@@ -13,6 +13,7 @@ import 'package:yorin/sources/js/js_webview.dart';
 import 'package:yorin/sources/media/media_js_context.dart';
 import 'package:yorin/sources/media/media_repo.dart';
 import 'package:yorin/sources/media/media_transport.dart';
+import 'package:yorin/sources/media/media_source_host.dart';
 import 'package:yorin/sources/media/shim_repos.dart';
 import 'package:yorin/sources/media/source_shims.dart';
 import 'package:yorin/features/sources/sources_catalog.dart' show shimHasUpdate;
@@ -187,6 +188,35 @@ void main() {
         if (expected['requests'] != null) expect(transport.requests, (expected['requests']! as List).cast<String>());
       });
     }
+  });
+
+  test('a typed search on a Seanime provider looks its AniList entry up; ids get no web page', () async {
+    final dir = '$_fixtures/seanime';
+    final spec = _json('$dir/cases.json');
+    final src = ((spec['sources']! as Map)['by-id']! as Map).cast<String, Object?>();
+    final transport = _MediaRoutes(spec, dir);
+    final host = MediaSourceHost.script(
+      MediaJsContext.loadSeanime(
+        engines: engines,
+        prelude: prelude,
+        novelPrelude: scripts.novelPrelude,
+        novelVendor: scripts.novelVendor,
+        shimBase: shims.need(SourceShim.shimBase),
+        shim: shims.need(SourceShim.seanime),
+        sourceId: src['sourceId']! as String,
+        entry: jsonEncode({'manifest': _json('$dir/${src['manifest']}'), 'manifestUrl': src['manifestUrl']}),
+        tsStrip: shims[SourceShim.tsStrip],
+        code: File('$dir/${src['code']}').readAsStringSync(),
+        settings: const {},
+        transport: transport,
+      ),
+      opaqueIds: true,
+      mediaLookup: (query) async => {'id': 4242, 'idMal': 77, 'startDate': {'year': 2023}},
+    );
+    final found = await host.search('example show');
+    host.dispose();
+    expect(found.single.url, 'ex-show');
+    expect(transport.requests, ['GET https://stream.seanime.example.test/by-id?anilist=4242&mal=77&year=2023&q=example%20show']);
   });
 
   group('IReader JS (contracts/fixtures/sources/ireader/cases.json)', () {

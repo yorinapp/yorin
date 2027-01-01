@@ -672,6 +672,21 @@ pub async fn discover(ctx: &Ctx<'_>, session: Option<&Session>, kind: Kind, list
     Ok(hits(kind, &get(ctx, token, &path).await?))
 }
 
+/// One page of a list, by the URL `see_all::trakt_url` built: the titles and how many rows Trakt sent.
+pub async fn page(
+    ctx: &Ctx<'_>,
+    session: Option<&Session>,
+    kind: Kind,
+    url: String,
+) -> Result<(Vec<SearchHit>, usize)> {
+    supported(kind)?;
+    let token = session.map(|s| s.access_token.as_str()).filter(|t| !t.is_empty());
+    let req = request(ctx, "GET", url, token)?;
+    let rows = send_checked(ctx.http, NAME, req).await?.json();
+    let got = rows.as_array().map_or(0, Vec::len);
+    Ok((hits(kind, &rows), got))
+}
+
 /// Titles related to a show or movie (by Trakt id or slug). No login needed.
 pub async fn related(ctx: &Ctx<'_>, kind: Kind, trakt_id_or_slug: &str) -> Result<Vec<SearchHit>> {
     supported(kind)?;

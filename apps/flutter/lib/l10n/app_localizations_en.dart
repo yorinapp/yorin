@@ -8168,6 +8168,9 @@ class L10nEn extends L10n {
   String get detailsSuggestionsProviderMal => 'MAL';
 
   @override
+  String get detailsSuggestionsRecommendations => 'Recommendations';
+
+  @override
   String get detailsSuggestionsRecommended => 'Recommended';
 
   @override
@@ -13558,6 +13561,51 @@ class L10nEn extends L10n {
 
   @override
   String get mediaSeeAll => 'See all';
+
+  @override
+  String get mediaSeeAllClearFilters => 'Clear filters';
+
+  @override
+  String mediaSeeAllDecade(String decade) {
+    return '${decade}s';
+  }
+
+  @override
+  String get mediaSeeAllEmptyGenreMessage => 'Try another genre.';
+
+  @override
+  String get mediaSeeAllEmptyListMessage => 'There\'s nothing in this list.';
+
+  @override
+  String get mediaSeeAllEmptyMessage => 'Try another year or genre.';
+
+  @override
+  String get mediaSeeAllEmptyTitle => 'No titles match these filters';
+
+  @override
+  String mediaSeeAllEnd(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'End of the list · $count titles',
+      one: 'End of the list · 1 title',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mediaSeeAllPressBack => 'Press Back to return to the top';
+
+  @override
+  String get mediaSeeAllSort => 'Sort';
+
+  @override
+  String mediaSeeAllSourceError(String source) {
+    return '$source didn\'t answer. Check your connection and try again.';
+  }
+
+  @override
+  String get mediaSeeAllType => 'Type';
 
   @override
   String mediaSeenOfTotalWatched(int seen, int total) {

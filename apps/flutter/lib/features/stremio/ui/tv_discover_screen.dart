@@ -17,12 +17,12 @@ import '../../../design/widgets/sf_symbol.dart';
 import '../../../data/db/repositories/media_repository.dart' show MediaHistoryItem;
 import '../../../design/widgets/yorin_menu.dart';
 import '../../media_show/detail/media_playback.dart' show MediaPlayback;
+import '../../media_show/discover/discover_grid_screen.dart' show DiscoverGridScreen;
 import '../../media_show/discover/discover_screen.dart' show ContinueWatchingRemoveX, ContinueWatchingRow;
+import '../../media_show/discover/see_all/see_all_feed.dart';
 import '../../media_show/media_target.dart';
 import '../../media_show/media_widgets.dart';
 import '../../tv/tv_state.dart' show continueWatchingHiddenProvider;
-import '../core/stremio_addons.dart';
-import '../core/stremio_manifest.dart';
 import '../core/stremio_models.dart';
 import '../core/tv_discover_rows.dart';
 import '../data/anime_detect_store.dart';
@@ -579,165 +579,9 @@ class _SwitchRowsList extends StatelessWidget {
 
 /// See all for an add-on catalog: an adaptive 112 grid paged with `skip`, capsules for the type (when the add-on has
 /// the same catalog for the other type) and the genre (when the catalog has genre options).
-class TvCatalogGridScreen extends ConsumerStatefulWidget {
-  const TvCatalogGridScreen({super.key, required this.query});
-  final TvCatalogQuery query;
-
-  @override
-  ConsumerState<TvCatalogGridScreen> createState() => _TvCatalogGridScreenState();
-}
-
-class _TvCatalogGridScreenState extends ConsumerState<TvCatalogGridScreen> {
-  late TvCatalogQuery _query = widget.query;
-  final _scroll = ScrollController();
-
-  @override
-  void initState() {
-    super.initState();
-    _scroll.addListener(() {
-      if (_scroll.position.extentAfter < 600) ref.read(tvCatalogGridProvider(_query).notifier).loadMore();
-    });
-    Future.microtask(() => ref.read(tvCatalogGridProvider(_query).notifier).reload());
-  }
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  void _change(TvCatalogQuery next) {
-    setState(() => _query = next);
-    Future.microtask(() => ref.read(tvCatalogGridProvider(next).notifier).reload());
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final state = ref.watch(tvCatalogGridProvider(_query));
-    // iOS `TVPosterButton` captions through `TVDiscoverModel.caption`, which leads with "Anime" in the grid too.
-    final anime = ref.watch(animeDetectStoreProvider);
-    final notifier = ref.read(tvCatalogGridProvider(_query).notifier);
-    final addon = notifier.addon;
-    final catalog = notifier.catalog;
-    // LazyVGrid(.adaptive(minimum: 112), spacing 12) inside 16-point padding: as many columns as fit 112 points
-    // with 12 between them.
-    final width = MediaQuery.sizeOf(context).width - 32;
-    final columns = TvCatalogGridLayout.columns(width);
-    final tile = (width - 12 * (columns - 1)) / columns;
-    final scaler = MediaQuery.textScalerOf(context);
-    // MediaPosterCell's natural height: the 2:3 poster, 6 points, two caption lines and the caption2 subtitle.
-    final height = tile * 1.5 + 6 + scaler.scale(12) * 1.2 * 2 + 2 + scaler.scale(11) * 1.2;
-    return CupertinoPageScaffold(
-      backgroundColor: palette.background,
-      navigationBar: YorinNavigationBar(
-        middle: Text(_query.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        backgroundColor: palette.background.withValues(alpha: 0.92),
-      ),
-      child: CustomScrollView(
-        controller: _scroll,
-        slivers: [
-          SliverToBoxAdapter(child: _filters(addon, catalog)),
-          SliverPadding(
-            padding: const EdgeInsets.all(16),
-            sliver: SliverGrid.builder(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: columns,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 16,
-                mainAxisExtent: height,
-              ),
-              itemCount: state.items.length,
-              itemBuilder: (context, index) => TvPosterButton(item: state.items[index], isAnime: anime.isAnime(state.items[index].id)),
-            ),
-          ),
-          if (state.loading) const SliverToBoxAdapter(child: LoadingPad()),
-          if (state.failed != null && state.items.isEmpty)
-            SliverToBoxAdapter(child: RowFailedLine(title: state.failed!, onRetry: notifier.reload)),
-          SliverPadding(padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 16)),
-        ],
-      ),
-    );
-  }
-
-  Widget _filters(StremioAddonRef? addon, StremioCatalog? catalog) {
-    if (addon == null || catalog == null) return const SizedBox.shrink();
-    final sibling = TvDiscoverRows.sibling(addon, catalog);
-    final genres = catalog.genreOptions;
-    if (sibling == null && genres.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: SizedBox(
-        height: 36,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          children: [
-            if (sibling != null) ...[
-              _GridCapsule(label: TvDiscoverText.typeName(catalog.type), selected: true, onTap: () {}),
-              const SizedBox(width: 8),
-              _GridCapsule(
-                label: TvDiscoverText.typeName(sibling.type),
-                onTap: () => _change(
-                  _query.copyWith(type: sibling.type, genre: sibling.genreOptions.contains(_query.genre ?? '') ? _query.genre : null),
-                ),
-              ),
-              const SizedBox(width: 8),
-            ],
-            // iOS `Menu`: a pull-down anchored to the capsule, "Any" unless the catalog requires a genre.
-            if (genres.isNotEmpty)
-              Center(
-                child: YorinMenuButton(
-                  entries: () => [
-                    if (!catalog.genreRequired) YorinMenuAction(label: context.l10n.browseAny, onTap: () => _change(_query.copyWith(genre: null))),
-                    for (final genre in catalog.genreOptions)
-                      YorinMenuAction(label: genre, onTap: () => _change(_query.copyWith(genre: genre))),
-                  ],
-                  child: _GridCapsule(label: _query.genre ?? context.l10n.browseAnyGenre, trailing: CupertinoIcons.chevron_down),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// iOS `TVCatalogGridView`'s grid: `GridItem(.adaptive(minimum: 112), spacing: 12)`.
 abstract final class TvCatalogGridLayout {
   static int columns(double width) => ((width + 12) / (112 + 12)).floor().clamp(1, 12);
-}
-
-/// iOS `TVCatalogGridView.capsule`: subheadline medium, 14 by 8 points, the label colour when selected and 7 % of
-/// it otherwise. With [trailing], the genre menu's label (title and a chevron).
-class _GridCapsule extends StatelessWidget {
-  const _GridCapsule({required this.label, this.onTap, this.selected = false, this.trailing});
-  final String label;
-  final VoidCallback? onTap;
-  final bool selected;
-  final IconData? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final color = selected ? palette.background : palette.onSurface;
-    final body = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: ShapeDecoration(
-        shape: const StadiumBorder(),
-        color: selected ? palette.onSurface : palette.onSurface.withValues(alpha: 0.07),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Text(label, style: IosType.subheadline.copyWith(fontWeight: FontWeight.w500, color: color)),
-        if (trailing != null) ...[
-          const SizedBox(width: 6),
-          Icon(trailing, size: 13, color: color),
-        ],
-      ]),
-    );
-    if (onTap == null) return body;
-    return GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: body);
-  }
 }
 
 /// A spinner with room around it.
@@ -772,7 +616,11 @@ List<Widget> tvDiscoverRowWidgets(BuildContext context, String id, TvDiscoverSta
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              DiscoverHeader(title: notifier.title(id), caption: 'Trakt'),
+              DiscoverHeader(
+                title: notifier.title(id),
+                caption: 'Trakt',
+                onSeeAll: () => pushSeeAll(context, TraktRecommendedFeed(notifier.title(id))),
+              ),
               const SizedBox(height: 10),
               TvPosterRow(items: model.recommended),
             ],
@@ -794,18 +642,7 @@ List<Widget> tvDiscoverRowWidgets(BuildContext context, String id, TvDiscoverSta
                   Haptics.play(HapticEvent.selection);
                   final row = model.catalogRows.where((r) => r.fixed == TvFixedRow.popularMovies).firstOrNull;
                   if (row == null) return;
-                  pushStremioPage(
-                    context,
-                    TvCatalogGridScreen(
-                      query: TvCatalogQuery(
-                        title: genre,
-                        addonKey: row.addon.manifestUrl,
-                        type: row.catalog.type,
-                        catalogId: row.catalog.id,
-                        genre: genre,
-                      ),
-                    ),
-                  );
+                  pushSeeAll(context, stremioRowFeed(row, genre, genre: genre));
                 },
               ),
             ],
@@ -822,20 +659,7 @@ Widget _catalogRow(BuildContext context, String id, TvDiscoverState model, TvDis
   switch (model.rows[id]) {
     case Ready(:final value) when value.isNotEmpty:
       final row = model.row(id);
-      final seeAll = row != null && (row.catalog.pagesWithSkip || value.length >= 10)
-          ? () => pushStremioPage(
-              context,
-              TvCatalogGridScreen(
-                query: TvCatalogQuery(
-                  title: title,
-                  addonKey: row.addon.manifestUrl,
-                  type: row.catalog.type,
-                  catalogId: row.catalog.id,
-                  genre: row.extras['genre'],
-                ),
-              ),
-            )
-          : null;
+      final seeAll = row == null ? null : () => pushSeeAll(context, stremioRowFeed(row, title));
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -859,3 +683,6 @@ Widget _catalogRow(BuildContext context, String id, TvDiscoverState model, TvDis
       return const SizedBox.shrink();
   }
 }
+
+/// Opens a Movies & TV See all grid on the current tab's stack.
+void pushSeeAll(BuildContext context, SeeAllFeed feed) => pushStremioPage(context, DiscoverGridScreen(feed: feed));

@@ -63,6 +63,7 @@ import 'details_rows.dart';
 import 'details_sheets.dart';
 import 'duplicate_manga.dart';
 import 'manga_header.dart';
+import 'suggestions/suggestions_providers.dart' show SuggestionsSeries, suggestionsRowsProvider;
 import 'suggestions/suggestions_section.dart';
 import 'reading_pace.dart';
 import 'title_action_bar.dart';
@@ -558,6 +559,23 @@ class _MangaDetailsScreenState extends ConsumerState<MangaDetailsScreen> {
           symbol: 'arrow.left.arrow.right',
           onTap: () => pushMigration(context, ref, mangaRow),
         ),
+      // The full lists of the section's two rows, each while its row is on.
+      if (_suggestionsSeries(state) case final series?) ...{
+        if (ref.read(suggestionsRowsProvider(widget.sourceId)).fromSource)
+          'suggestions': YorinMenuAction(
+            label: context.l10n.detailsSuggestions,
+            icon: CupertinoIcons.square_grid_2x2,
+            symbol: 'square.grid.2x2',
+            onTap: () => openSuggestionsPage(context, series),
+          ),
+        if (ref.read(suggestionsRowsProvider(widget.sourceId)).recommended)
+          'recommendations': YorinMenuAction(
+            label: context.l10n.detailsSuggestionsRecommendations,
+            icon: CupertinoIcons.sparkles,
+            symbol: 'sparkles',
+            onTap: () => openRecommendationsPage(context, series),
+          ),
+      },
       // Friends builds: social's entries ("Suggest to a friend").
       if (social != null)
         for (final (i, action) in social
@@ -602,6 +620,14 @@ class _MangaDetailsScreenState extends ConsumerState<MangaDetailsScreen> {
         onTap: () => TitlePageEditorSheet.show(context, TitlePageKind.manga, content: _previewContent(state)),
       ),
     ];
+  }
+
+  /// What Suggestions needs to know of the series: the section and the menu's two pages.
+  SuggestionsSeries? _suggestionsSeries(DetailsState state) {
+    final manga = state.manga;
+    final id = manga?.id;
+    if (manga == null || id == null) return null;
+    return (mangaId: id, sourceId: widget.sourceId, url: manga.url, title: state.shown.title);
   }
 
   /// The open series, for Customize page's preview (iOS `previewContent`).

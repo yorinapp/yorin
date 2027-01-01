@@ -15,8 +15,10 @@ import '../../../data/suggestions/suggestions_service.dart';
 import '../../../domain/manga.dart';
 import '../../../domain/media/media_http.dart';
 import '../../../domain/suggestions/suggestions.dart';
+import '../../../sources/local/local_source.dart' show LocalMangaSource;
 import '../../../sources/manga_source.dart';
 import '../../library/title_aliases.dart' show titleAliasesProvider;
+import '../../settings/settings_keys.dart';
 import '../details_database.dart';
 
 /// Whether the section is expanded; one choice for every series, kept under the iPhone app's key
@@ -53,6 +55,64 @@ final fromSourceProvider = FutureProvider.autoDispose.family<List<SourceSuggesti
     altTitles: [?other],
   );
 }, retry: (_, _) => null);
+
+/// The Suggestions page's state: everything found so far, and whether scrolling can bring more.
+typedef FullSourceList = ({List<SourceSuggestionItem> items, bool hasMore});
+
+class FullFromSourceList extends AsyncNotifier<FullSourceList> {
+  FullFromSourceList(this.series);
+
+  final SuggestionsSeries series;
+  FromSourcePager? _pager;
+  bool _loading = false;
+
+  @override
+  Future<FullSourceList> build() async {
+    _pager = null;
+    _loading = false;
+    final source = ref.read(sourceByIdProvider(series.sourceId));
+    if (source == null) return (items: const <SourceSuggestionItem>[], hasMore: false);
+    final other = ref.read(titleAliasesProvider).otherName(series.title);
+    final pager = await ref.read(suggestionsServiceProvider).fromSourcePager(
+      source: source,
+      series: SourceManga(url: series.url, title: series.title),
+      altTitles: [?other],
+    );
+    _pager = pager;
+    return (items: pager.items(suggestionsFullCap), hasMore: pager.hasMore);
+  }
+
+  /// The next page of each query; called while the end of the list is on screen.
+  Future<void> loadMore() async {
+    final pager = _pager;
+    if (pager == null || _loading || !pager.hasMore || (state.value?.items.length ?? 0) >= suggestionsFullCap) return;
+    _loading = true;
+    await pager.loadMore();
+    if (!ref.mounted || pager != _pager) return;
+    _loading = false;
+    final items = pager.items(suggestionsFullCap);
+    state = AsyncData((items: items, hasMore: pager.hasMore && items.length < suggestionsFullCap));
+  }
+}
+
+final fullFromSourceProvider = AsyncNotifierProvider.autoDispose.family<FullFromSourceList, FullSourceList, SuggestionsSeries>(
+  FullFromSourceList.new,
+  retry: (_, _) => null,
+);
+
+/// Which rows a series of a source offers, by Settings › Library; both false with Suggestions off. Drives the
+/// section and the series menu's Suggestions and Recommendations.
+final suggestionsRowsProvider = Provider.autoDispose.family<({bool fromSource, bool recommended}), int>((ref, sourceId) {
+  final on = ref.watch(boolSettingProvider(AppSettingKeys.suggestions));
+  final source = ref.watch(sourceByIdProvider(sourceId));
+  return (
+    fromSource: on &&
+        ref.watch(boolSettingProvider(AppSettingKeys.suggestionsFromSource)) &&
+        source != null &&
+        source is! LocalMangaSource,
+    recommended: on && ref.watch(boolSettingProvider(AppSettingKeys.suggestionsRecommended)),
+  );
+});
 
 /// The Recommended row for a series: ids from its trackers first (AniList 2, MyAnimeList 1, MangaUpdates 7).
 final recommendedProvider = FutureProvider.autoDispose.family<RecommendedResult, SuggestionsSeries>((ref, series) async {

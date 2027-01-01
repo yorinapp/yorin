@@ -1,5 +1,7 @@
 import CryptoKit
 import Foundation
+import MediaCore
+import MediaRuntime
 
 /// AniList asked us to slow down and nothing cached could stand in. `retryAt` is when it accepts requests again.
 struct AniListRateLimited: LocalizedError, Equatable {
@@ -255,5 +257,15 @@ actor AniListCatalogClient {
             retryAfter: http?.value(forHTTPHeaderField: "Retry-After"),
             body: data
         )
+    }
+}
+
+extension AniListCatalogClient {
+    /// The `options.media` of a typed search on a Seanime source (`MediaSourceManager`).
+    static let seanimeSearchMedia: MediaSourceHost.SearchMedia = { query in
+        guard let found = try? await shared.search(query, adult: false),
+              let index = AnimeMatch.Identity.searched(query, among: found.map(\.animeIdentity))
+        else { return nil }
+        return found[index].seanimeMedia
     }
 }

@@ -71,7 +71,8 @@ import 'watch_from_sheet.dart';
 import 'anilist_info_screen.dart';
 import 'anilist_title.dart';
 import '../discover/catalog_info_screen.dart' show CatalogInfoScreen;
-import '../discover/discover_grid_screen.dart' show DiscoverGridArgs, DiscoverGridScreen;
+import '../discover/discover_grid_screen.dart' show DiscoverGridScreen;
+import '../discover/see_all/see_all_feed.dart' show SeeAllFeed;
 import '../discover/schedule_screen.dart' show ScheduleScreen;
 import '../../../app/shell_navigation.dart' show ShellNavigation;
 import '../../../app/tv/is_television.dart' show isTelevisionProvider;
@@ -498,6 +499,7 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
         },
         onChooseAnother: () => unawaited(_matchAniList(state)),
         onMoveToAnime: () => unawaited(_moveToAnime()),
+        onRecommendations: model.isAnime && model.showsSuggestions ? () => _openRecommendations(state) : null,
         onTrailer: () {
           final url = model.trailerUrl;
           if (url != null) unawaited(launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication));
@@ -693,7 +695,7 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
         ));
       case 'Suggestions':
         return box(AnimeSuggestionsTab(
-          series: (title: model.title, anilistId: _currentAniListId(state)),
+          series: _suggestionsSeries(state),
           onOpen: (item) => unawaited(_openSuggestion(item)),
         ));
       case 'Cast':
@@ -1322,6 +1324,14 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
     }));
   }
 
+  AnimeSuggestionsSeries _suggestionsSeries(MediaDetailState state) => (title: _model.title, anilistId: _currentAniListId(state));
+
+  void _openRecommendations(MediaDetailState state) => openAnimeRecommendationsPage(
+    context,
+    series: _suggestionsSeries(state),
+    onOpen: (item) => unawaited(_openSuggestion(item)),
+  );
+
   /// A tap on a recommendation: the sheet (View on, Search all sources), then the title in an anime source, else
   /// AniList's info page. The sheet has no Open in <source>: that row is for manga.
   Future<void> _openSuggestion(MergedRecommendation item) async {
@@ -1588,6 +1598,15 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
         'matchAniList': [
           YorinMenuAction(label: context.l10n.mediaMatchWithAniList, icon: CupertinoIcons.link, onTap: () => _matchAniList(state)),
         ],
+      if (hasMedia && model.isAnime && model.showsSuggestions)
+        'recommendations': [
+          YorinMenuAction(
+            label: context.l10n.detailsSuggestionsRecommendations,
+            icon: CupertinoIcons.sparkles,
+            symbol: 'sparkles',
+            onTap: () => _openRecommendations(state),
+          ),
+        ],
       if (hasMedia && ref.read(accountControllerProvider).isSignedIn)
         'recommend': [
           YorinMenuAction(label: context.l10n.mediaRecommendToFriend, icon: CupertinoIcons.paperplane, onTap: () => _recommend(state)),
@@ -1797,9 +1816,9 @@ void pushCatalogInfo(BuildContext context, CatalogMedia media) {
 
 /// Pushes a Discover See-all grid on the current tab's stack (iOS `Route.discoverGrid`, `Routes.swift:66`): the tab bar
 /// stays, a re-tap pops it, and the tab keeps it across a mode switch.
-void pushDiscoverGrid(BuildContext context, DiscoverGridArgs args) {
+void pushDiscoverGrid(BuildContext context, SeeAllFeed feed) {
   ShellNavigation.tabNavigator(context)
-      .push(YorinPageRoute<void>(builder: (_) => DiscoverGridScreen(args: args)));
+      .push(YorinPageRoute<void>(builder: (_) => DiscoverGridScreen(feed: feed)));
 }
 
 /// Pushes the airing schedule on the current tab's stack (iOS `Route.schedule`, `Routes.swift:67`).
@@ -1808,11 +1827,11 @@ void pushSchedule(BuildContext context) {
 }
 
 /// Opens a media route ([MediaShowPaths.detail] with a [MediaTarget], [MediaShowPaths.catalogInfo] with a
-/// [CatalogMedia], [MediaShowPaths.grid] with [DiscoverGridArgs], [MediaShowPaths.schedule]) on the current tab's
+/// [CatalogMedia], [MediaShowPaths.grid] with [SeeAllFeed], [MediaShowPaths.schedule]) on the current tab's
 /// stack, as SwiftUI's `NavigationLink`, so the tab bar stays; other paths go through the router. Returns false
 /// when [location] isn't one of these.
 bool pushMediaPath(BuildContext context, String location, Object? extra) {
-  if (location == MediaShowPaths.grid && extra is DiscoverGridArgs) {
+  if (location == MediaShowPaths.grid && extra is SeeAllFeed) {
     pushDiscoverGrid(context, extra);
     return true;
   }

@@ -85,6 +85,7 @@ class TvButton extends StatefulWidget {
     this.enabled = true,
     this.focusNode,
     this.autofocus = false,
+    this.highlighted = false,
   });
 
   final String label;
@@ -101,6 +102,9 @@ class TvButton extends StatefulWidget {
   final bool enabled;
   final FocusNode? focusNode;
   final bool autofocus;
+
+  /// A set filter: tinted in the section's accent, with its border.
+  final bool highlighted;
 
   @override
   State<TvButton> createState() => _TvButtonState();
@@ -148,8 +152,16 @@ class _TvButtonState extends State<TvButton> {
                 duration: TvMotion.focus,
                 padding: EdgeInsets.symmetric(horizontal: layout.px(32), vertical: layout.px(16)),
                 decoration: ShapeDecoration(
-                  shape: const StadiumBorder(),
-                  color: _focused ? const Color(0xF2FFFFFF) : const Color(0x33FFFFFF),
+                  shape: StadiumBorder(
+                    side: widget.highlighted && !_focused
+                        ? BorderSide(color: TvAccent.of(context), width: layout.px(3))
+                        : BorderSide.none,
+                  ),
+                  color: _focused
+                      ? const Color(0xF2FFFFFF)
+                      : widget.highlighted
+                          ? TvAccent.of(context).withValues(alpha: 0.22)
+                          : const Color(0x33FFFFFF),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -410,7 +422,8 @@ class TvTitledRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final layout = TvLayout.of(context);
     final width = layout.px(row.wide ? TvSizes.stillWidth : TvMetrics.posterWidth);
-    final count = row.items.isEmpty ? 6 : row.items.length;
+    final seeAll = row.items.isEmpty ? null : row.onSeeAll;
+    final count = row.items.isEmpty ? 6 : row.items.length + (seeAll == null ? 0 : 1);
     final height = TvCard.height(layout, width, row.wide) + layout.px(TvSizes.rowPad) * 2;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -441,9 +454,47 @@ class TvTitledRow extends StatelessWidget {
           initialIndex: row.initialIndex,
           itemBuilder: (context, index) => row.items.isEmpty
               ? TvPlaceholderCard(width: width, wide: row.wide)
+              : index == row.items.length
+              ? _SeeAllTile(width: width, wide: row.wide, onSelect: seeAll!)
               : TvCard(item: row.items[index], width: width, wide: row.wide, onFocus: onFocus),
         ),
       ],
+    );
+  }
+}
+
+/// The tile that ends a row with a full list.
+class _SeeAllTile extends StatelessWidget {
+  const _SeeAllTile({required this.width, required this.wide, required this.onSelect});
+
+  final double width;
+  final bool wide;
+  final VoidCallback onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final layout = TvLayout.of(context);
+    return Align(
+      alignment: Alignment.topLeft,
+      child: TvFocusable(
+        accent: TvAccent.of(context),
+        semanticLabel: context.l10n.mediaSeeAll,
+        onSelect: onSelect,
+        child: Container(
+          width: width,
+          height: TvCard.imageHeight(width, wide),
+          color: TvMetrics.surface,
+          alignment: Alignment.center,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: layout.px(TvSizes.titleGap),
+            children: [
+              Icon(CupertinoIcons.chevron_right_circle, size: layout.px(TvRailMetrics.icon), color: TvMetrics.text),
+              Text(context.l10n.mediaSeeAll, style: TextStyle(fontSize: layout.px(TvSizes.cardTitle), color: TvMetrics.text)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

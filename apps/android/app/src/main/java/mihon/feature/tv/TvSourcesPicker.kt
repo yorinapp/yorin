@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -411,6 +412,8 @@ fun TvChoicePanel(
     current: String?,
     onDismissRequest: () -> Unit,
     sources: Map<String, WatchChoice> = emptyMap(),
+    /** What the choices are for, above [title]. */
+    eyebrow: String? = null,
     onPick: (String) -> Unit,
 ) {
     val first = remember { FocusRequester() }
@@ -436,10 +439,22 @@ fun TvChoicePanel(
                         .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
                         .padding(top = TvDimens.SafeVertical, start = 28.dp, end = TvDimens.SafeHorizontal),
                 ) {
+                    if (eyebrow != null) {
+                        Text(
+                            eyebrow,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Text(title, style = MaterialTheme.typography.headlineSmall, maxLines = 2)
                     val focusKey =
                         current?.takeIf { key -> choices.any { it.first == key } } ?: choices.firstOrNull()?.first
+                    // A long list (the years) opens at the current choice, so it can take focus.
+                    val listState = rememberLazyListState(
+                        (choices.indexOfFirst { it.first == focusKey } - 3).coerceAtLeast(0),
+                    )
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier.focusGroup(),
                         contentPadding = PaddingValues(top = 16.dp, bottom = TvDimens.SafeVertical),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -450,13 +465,24 @@ fun TvChoicePanel(
                                 onClick = { onPick(key) },
                                 modifier = if (key == focusKey) Modifier.focusRequester(first) else Modifier,
                                 headlineContent = {
-                                    val source = sources[key]
-                                    SourceLabel(
-                                        label,
-                                        source?.kind,
-                                        source?.icon,
-                                        textStyle = MaterialTheme.typography.titleLarge,
-                                    )
+                                    if (sources.isEmpty()) {
+                                        Text(
+                                            label,
+                                            style = MaterialTheme.typography.titleLarge,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    } else {
+                                        val source = sources[key]
+                                        SourceLabel(
+                                            label,
+                                            source?.kind,
+                                            source?.icon,
+                                            textStyle = MaterialTheme.typography.titleLarge,
+                                            // Its text is not the TV list item's, which turns dark when focused.
+                                            color = LocalContentColor.current,
+                                        )
+                                    }
                                 },
                                 trailingContent = if (key == current) {
                                     { Icon(MaterialSymbols.Rounded.Check, null, Modifier.size(26.dp)) }

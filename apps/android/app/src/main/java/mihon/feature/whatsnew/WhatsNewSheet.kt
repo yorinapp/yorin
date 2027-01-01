@@ -41,6 +41,7 @@ import mihon.icons.materialsymbols.rounded.Dns
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Explore
 import mihon.icons.materialsymbols.rounded.Favorite
+import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.Group
 import mihon.icons.materialsymbols.rounded.Hub
 import mihon.icons.materialsymbols.rounded.Info
@@ -1089,6 +1090,26 @@ internal val notesByVersion: List<Pair<Int, List<Highlight>>> = listOf(
             Color(0xFF8E8E93),
             MR.strings.whats_new_99_fixes_title,
             MR.strings.whats_new_99_fixes,
+        ),
+    ),
+    100 to listOf(
+        Highlight(
+            MaterialSymbols.Rounded.Explore,
+            Color(0xFF007AFF),
+            MR.strings.whats_new_100_see_all_title,
+            MR.strings.whats_new_100_see_all,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.FilterList,
+            Color(0xFFAF52DE),
+            MR.strings.whats_new_100_filters_title,
+            MR.strings.whats_new_100_filters,
+        ),
+        Highlight(
+            MaterialSymbols.Rounded.BugReport,
+            Color(0xFF8E8E93),
+            MR.strings.whats_new_100_fixes_title,
+            MR.strings.whats_new_100_fixes,
         ),
     ),
 )

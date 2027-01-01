@@ -9,10 +9,8 @@ import '../../../data/db/media_records.dart';
 import '../../../data/db/providers.dart';
 import '../../../data/db/repositories/media_repository.dart';
 import '../../media_show/media_target.dart';
-import '../core/stremio_addons.dart';
 import '../core/stremio_anime_kind.dart';
 import '../core/stremio_library.dart';
-import '../core/stremio_manifest.dart';
 import '../core/stremio_models.dart';
 import '../core/tv_discover_rows.dart';
 import '../data/anime_detect_store.dart';
@@ -40,40 +38,6 @@ class Failed<T> extends Loadable<T> {
   const Failed(this.message);
   final String message;
 }
-
-/// A See-all grid for one add-on catalog, with its type and genre.
-class TvCatalogQuery {
-  const TvCatalogQuery({required this.title, required this.addonKey, required this.type, required this.catalogId, this.genre});
-  final String title;
-
-  /// The add-on's manifest url (as the hub's refs have it).
-  final String addonKey;
-  final String type;
-  final String catalogId;
-  final String? genre;
-
-  TvCatalogQuery copyWith({String? type, Object? genre = _keep}) => TvCatalogQuery(
-    title: title,
-    addonKey: addonKey,
-    type: type ?? this.type,
-    catalogId: catalogId,
-    genre: identical(genre, _keep) ? this.genre : genre as String?,
-  );
-
-  @override
-  bool operator ==(Object other) =>
-      other is TvCatalogQuery &&
-      other.addonKey == addonKey &&
-      other.type == type &&
-      other.catalogId == catalogId &&
-      other.genre == genre &&
-      other.title == title;
-
-  @override
-  int get hashCode => Object.hash(title, addonKey, type, catalogId, genre);
-}
-
-const Object _keep = Object();
 
 /// Discover's row order and hidden rows (`pref_tv_discover_order`, `pref_tv_discover_hidden`), as the Android app keeps
 /// them.
@@ -347,61 +311,6 @@ class TvDiscoverNotifier extends Notifier<TvDiscoverState> {
       return true;
     } catch (_) {
       return false;
-    }
-  }
-}
-
-/// A See-all grid's paging state.
-class TvCatalogGridState {
-  const TvCatalogGridState({this.items = const [], this.loading = false, this.exhausted = false, this.failed});
-  final List<StremioMetaPreview> items;
-  final bool loading;
-  final bool exhausted;
-  final String? failed;
-}
-
-final tvCatalogGridProvider = NotifierProvider.autoDispose.family<TvCatalogGridNotifier, TvCatalogGridState, TvCatalogQuery>(
-  TvCatalogGridNotifier.new,
-);
-
-class TvCatalogGridNotifier extends Notifier<TvCatalogGridState> {
-  TvCatalogGridNotifier(this.query);
-  final TvCatalogQuery query;
-
-  @override
-  TvCatalogGridState build() => const TvCatalogGridState();
-
-  StremioAddonRef? get addon => ref.read(stremioHubProvider).refs.where((a) => a.manifestUrl == query.addonKey).firstOrNull;
-
-  StremioCatalog? get catalog =>
-      addon?.manifest.catalogs.where((c) => c.type == query.type && c.id == query.catalogId).firstOrNull;
-
-  Future<void> reload() async {
-    state = const TvCatalogGridState();
-    await loadMore();
-  }
-
-  Future<void> loadMore() async {
-    final addon = this.addon;
-    final catalog = this.catalog;
-    if (state.loading || state.exhausted || addon == null || catalog == null) return;
-    state = TvCatalogGridState(items: state.items, loading: true, exhausted: state.exhausted);
-    final extras = <StremioExtraValue>[if (query.genre != null) (name: 'genre', value: query.genre!)];
-    if (state.items.isNotEmpty) {
-      if (!catalog.pagesWithSkip) {
-        state = TvCatalogGridState(items: state.items, exhausted: true);
-        return;
-      }
-      extras.add((name: 'skip', value: '${state.items.length}'));
-    }
-    try {
-      final page = await ref.read(stremioHubProvider.notifier).catalog(addon, catalog, extras: extras);
-      if (!ref.mounted) return;
-      final known = {for (final i in state.items) i.ref};
-      final fresh = [for (final i in page) if (!known.contains(i.ref)) i];
-      state = TvCatalogGridState(items: [...state.items, ...fresh], exhausted: fresh.isEmpty || !catalog.pagesWithSkip);
-    } catch (error) {
-      if (ref.mounted) state = TvCatalogGridState(items: state.items, failed: '$error');
     }
   }
 }

@@ -16,6 +16,12 @@ enum SuggestionsSettings {
         enabled && (fromSource || recommended)
     }
 
+    /// The series menu's items: one per row that is on, none with Suggestions off.
+    static func menuRows(enabled: Bool, fromSource: Bool, recommended: Bool) -> [SuggestionsRow] {
+        guard enabled else { return [] }
+        return (fromSource ? [.source] : []) + (recommended ? [.recommended] : [])
+    }
+
     /// The last choice in a recommendation's sheet, per mode.
     static func lastActionKey(_ mode: SuggestionsContext.Mode) -> String {
         "suggestions.lastAction.\(mode.rawValue)"
@@ -55,7 +61,8 @@ struct SuggestionsContext: Hashable {
 
 /// What the model needs from the app: the source's search, the library and the trackers, so tests run without them.
 struct SuggestionsBackend: Sendable {
-    var search: @Sendable (String, Bool) async throws -> [SourceFound]
+    /// The source's search: query, page (from 1), whether to use the default filters.
+    var search: SourceFullList.Search
     var libraryURLs: @Sendable () async -> Set<String>
     var libraryTitles: @Sendable () async -> Set<String>
     var trackerIDs: @Sendable () async -> (anilist: Int?, mal: Int?, mangaUpdates: Int?)
@@ -69,6 +76,12 @@ extension SuggestionsCache {
         file: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
             .appendingPathComponent("suggestions.json")
     )
+}
+
+/// The cached Recommended list, whole. Its own shape, so an entry from a version that cached only the row's 20 is
+/// not read.
+private struct CachedRecommendations: Codable {
+    var cards: [RecommendedCard]
 }
 
 /// Where one row of the section is.
@@ -93,6 +106,9 @@ final class SuggestionsModel {
     private(set) var libraryTitles: Set<String> = []
     @ObservationIgnored private var loadedSource: SuggestionsContext?
     @ObservationIgnored private var loadedRecommended: SuggestionsContext?
+    /// The Suggestions page's list and its paging; the row does not page.
+    private(set) var fullList: SourceFullList?
+    @ObservationIgnored private var loadingMore = false
 
     func isInLibrary(_ card: SourceCard) -> Bool {
         libraryURLs.contains(card.url)
@@ -121,7 +137,7 @@ final class SuggestionsModel {
                 series: .init(url: context.url, title: context.title),
                 altTitles: context.altTitles,
                 library: libraryURLs,
-                search: backend.search
+                search: { query, useFilters in try await backend.search(query, 1, useFilters) }
             )
             await backend.cache.store(cards, key: key, row: .source, empty: cards.isEmpty)
             source = cards.isEmpty ? .empty : .loaded(cards)
@@ -131,6 +147,45 @@ final class SuggestionsModel {
         }
     }
 
+    /// The Suggestions page: the first page of every search. Not cached (the cache holds the row).
+    func loadFullSource(_ context: SuggestionsContext, backend: SuggestionsBackend, force: Bool = false) async {
+        guard force || source == .idle else { return }
+        source = .loading
+        libraryURLs = await backend.libraryURLs()
+        var list = SourceFullList(
+            series: .init(url: context.url, title: context.title),
+            altTitles: context.altTitles,
+            library: libraryURLs
+        )
+        do {
+            try await list.loadNext(search: backend.search)
+            guard !Task.isCancelled else {
+                source = .idle
+                return
+            }
+            fullList = list
+            source = list.cards.isEmpty ? .empty : .loaded(list.cards)
+        } catch {
+            source = Task.isCancelled ? .idle : .failed
+        }
+    }
+
+    /// The next page of each search, asked for when the Suggestions page's end comes on screen. It runs to the end
+    /// even if the reader scrolls away.
+    func loadMoreSource(backend: SuggestionsBackend) {
+        guard !loadingMore, let current = fullList, current.hasMore else { return }
+        loadingMore = true
+        Task {
+            var list = current
+            // Only a first page throws.
+            try? await list.loadNext(search: backend.search)
+            fullList = list
+            source = .loaded(list.cards)
+            loadingMore = false
+        }
+    }
+
+    /// Both the row (which shows the first `rowCap`) and the Recommendations page.
     func loadRecommended(_ context: SuggestionsContext, backend: SuggestionsBackend, force: Bool = false) async {
         guard force || loadedRecommended != context || recommended == .idle else { return }
         loadedRecommended = context
@@ -145,10 +200,10 @@ final class SuggestionsModel {
             mangaUpdatesID: tracked.mangaUpdates
         )
         if !force, let cached = await backend.cache.value(
-            [RecommendedCard].self,
+            CachedRecommendations.self,
             key: query.cacheKey,
             row: .recommended
-        ) {
+        )?.cards {
             failedProviders = []
             recommended = cached.isEmpty ? .empty : .loaded(cached)
             return
@@ -158,7 +213,12 @@ final class SuggestionsModel {
         let result = await SuggestionsEngine.recommended(query, fetch: backend.fetch)
         // A load the page cancelled (collapsed or scrolled away) still finishes: the answer is cached either way.
         if result.failed.isEmpty {
-            await backend.cache.store(result.cards, key: query.cacheKey, row: .recommended, empty: result.cards.isEmpty)
+            await backend.cache.store(
+                CachedRecommendations(cards: result.cards),
+                key: query.cacheKey,
+                row: .recommended,
+                empty: result.cards.isEmpty
+            )
         }
         failedProviders = result.failed
         if result.cards.isEmpty {

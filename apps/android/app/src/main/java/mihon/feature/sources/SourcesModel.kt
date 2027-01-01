@@ -73,7 +73,11 @@ data class AvailableSource(
     val origin: SourceOrigin? = null,
     /** Every language of an extension that has several; empty when [lang] is the only one. */
     val langs: List<String> = emptyList(),
-) : Offered
+    /** Further repositories that list this same source. */
+    val alsoIn: List<String> = emptyList(),
+) : Offered {
+    fun isListedBy(url: String?): Boolean = repoUrl == url || url in alsoIn
+}
 
 /** Where one install is. */
 enum class InstallStep { QUEUED, WORKING, DONE, FAILED }

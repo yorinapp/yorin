@@ -196,6 +196,7 @@ class MediaDetailViewModel(
         val dubAvailable: Boolean = false,
         val sourceName: String? = null,
         val baseUrl: String? = null,
+        val hasWebPage: Boolean = true,
         val tracks: List<TrackRow> = emptyList(),
         /** Logged-in trackers for this kind of entry that it isn't linked to yet. */
         val unlinked: List<AnimeTrackerApi> = emptyList(),
@@ -415,6 +416,8 @@ class MediaDetailViewModel(
             try {
                 val host = providers.require(sourceId)
                 providerInfo = host.info
+                val hasWebPage = manager.installed.value?.get(sourceId)?.entry?.hasPage(url) ?: true
+                _state.update { it.copy(hasWebPage = hasWebPage) }
                 val options = MediaOptions(category = _state.value.category)
                 val detail = host.getDetail(url, options)
                 remoteEpisodes = detail.episodes.ifEmpty { host.episodesOf(url, options) }

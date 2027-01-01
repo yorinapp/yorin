@@ -1,6 +1,7 @@
 import AuthenticationServices
 import Foundation
 import MangaData
+import MediaCore
 import Observation
 import SwiftUI
 
@@ -538,6 +539,13 @@ extension TraktClient {
 
     func recommendations(kind: MediaKind) async throws -> [TraktItem] {
         try await TraktRequests.parseItems(call(TraktRequests.recommendations(kind)), kind: kind)
+    }
+
+    /// Trakt's one page of up to 100 recommendations.
+    func allRecommendations(kind: MediaKind) async throws -> [TraktItem] {
+        let type = kind == .movie ? "movie" : "show"
+        guard let url = SeeAll.traktURL(sort: "recommendations", kind: type) else { return [] }
+        return try await TraktRequests.parseItems(call(TraktRequests.get(url)), kind: kind)
     }
 }
 

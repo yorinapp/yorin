@@ -20,6 +20,7 @@ pub mod novellist;
 pub mod novelupdates;
 pub mod oauth;
 pub mod rules;
+pub mod see_all;
 pub mod simkl;
 pub mod suggestions;
 pub mod titles;

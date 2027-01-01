@@ -1,22 +1,22 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
+  import { untrack } from 'svelte';
   import { api, errorText } from '$lib/api';
   import Page from '$lib/components/Page.svelte';
   import Button from '$lib/ds/components/Button.svelte';
-  import Segmented from '$lib/ds/components/Segmented.svelte';
   import { gridNav } from '$lib/ds/components/gridnav';
   import { ui } from '$lib/stores/ui.svelte';
-  import { failureNote, groupRecommended, marks, recommendedPhase } from '$lib/suggestions/logic';
+  import { appendNew, failureNote, groupRecommended, marks, recommendedPhase } from '$lib/suggestions/logic';
   import { recommendationMenu } from '$lib/suggestions/open';
   import SuggestionCard from '$lib/suggestions/SuggestionCard.svelte';
-  import type { RecommendedRow, SourceRow } from '$lib/suggestions/types';
+  import type { RecommendedRow, SourceList } from '$lib/suggestions/types';
   import { menuState, type MenuItem } from '$lib/ds/components/contextmenu.svelte';
 
   /**
-   * See all (`docs/suggestions.md`): a full page on the row it was opened from. From <source> is a grid; Recommended is
-   * grouped, "Best matches" (found by more than one site) first, then one group per provider. The rows come from the
-   * core's cache, so this opens instantly after the title page.
+   * The full list of one Suggestions row (`docs/suggestions.md`), opened by its See all or the title menu: two separate
+   * pages. **Suggestions** (`row=source`) is From <source> as a grid that asks for further pages while scrolled;
+   * **Recommendations** is grouped, "Best matches" (found by more than one site) first, then one group per provider.
    */
   const q = $derived(page.url.searchParams);
   const kind = $derived<'manga' | 'anime'>(q.get('kind') === 'anime' ? 'anime' : 'manga');
@@ -28,23 +28,38 @@
     return id ? { id, name: name.join('|') } : null;
   });
 
-  let row = $state<'source' | 'recommended'>(
-    page.url.searchParams.get('row') === 'source' ? 'source' : 'recommended',
-  );
+  const row = $derived<'source' | 'recommended'>(q.get('row') === 'source' ? 'source' : 'recommended');
 
-  let src = $state<SourceRow | null>(null);
+  let src = $state<SourceList | null>(null);
   let srcFailed = $state(false);
+  let loadingMore = $state(false);
+  let moreFailed = $state(false);
   let rec = $state<RecommendedRow | null>(null);
   let recFailed = $state(false);
 
   async function loadSource(force = false) {
     srcFailed = false;
+    moreFailed = false;
+    src = null;
     try {
-      src = await api.suggestionsSource(mangaId!, force);
+      src = await api.suggestionsSourceFull(mangaId!, false, force);
     } catch (e) {
       console.warn('suggestions (source):', errorText(e));
       srcFailed = true;
     }
+  }
+  async function loadMore() {
+    if (!src?.more || loadingMore) return;
+    loadingMore = true;
+    moreFailed = false;
+    try {
+      const next = await api.suggestionsSourceFull(mangaId!, true);
+      src = { ...next, items: appendNew(src.items, next.items) };
+    } catch (e) {
+      console.warn('suggestions (more):', errorText(e));
+      moreFailed = true;
+    }
+    loadingMore = false;
   }
   async function loadRec(force = false) {
     recFailed = false;
@@ -56,11 +71,26 @@
     }
   }
   $effect(() => {
-    if (mangaId !== null && !src) void loadSource();
-    if (!rec) void loadRec();
+    if (row === 'source') {
+      if (mangaId !== null) untrack(() => void loadSource());
+    } else untrack(() => void loadRec());
   });
 
-  const hasSource = $derived(kind === 'manga' && mangaId !== null && (src?.supported ?? true));
+  /** Mounted under the grid while there is more: scrolling it into view asks for the next page. */
+  function nextPage(node: HTMLElement) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          io.disconnect();
+          void loadMore();
+        }
+      },
+      { rootMargin: '400px' },
+    );
+    io.observe(node);
+    return { destroy: () => io.disconnect() };
+  }
+
   const sourceName = $derived(src?.sourceName ?? source?.name ?? 'the source');
   const groups = $derived(rec ? groupRecommended(rec.items) : null);
   const ctx = $derived({ kind, source });
@@ -80,23 +110,8 @@
   }
 </script>
 
-<Page title="Suggestions" eyebrow={title} width="wide">
-  {#snippet actions()}
-    {#if hasSource}
-      <Segmented
-        label="Row"
-        size="sm"
-        value={row}
-        onchange={(v) => (row = v)}
-        options={[
-          { value: 'recommended', label: 'Recommended' },
-          { value: 'source', label: `From ${sourceName}` },
-        ]}
-      />
-    {/if}
-  {/snippet}
-
-  {#if row === 'recommended' || !hasSource}
+<Page title={row === 'source' ? 'Suggestions' : 'Recommendations'} eyebrow={title} width="wide">
+  {#if row === 'recommended'}
     {#if recFailed || (rec && recommendedPhase(rec.items, rec.failed) === 'failed')}
       <p class="msg">
         {rec && rec.failed.length ? failureNote(rec.failed) : "Recommendations didn't answer"} ·
@@ -167,7 +182,7 @@
       </Button>
     </p>
   {:else if src}
-    {#if src.items.length === 0}
+    {#if src.items.length === 0 && !src.more}
       <p class="msg">Nothing similar on {sourceName}</p>
     {:else}
       <section>
@@ -197,6 +212,17 @@
           {/each}
         </div>
       </section>
+      {#if moreFailed}
+        <p class="msg">
+          {sourceName} didn't answer · <Button size="sm" variant="ghost" onclick={() => void loadMore()}>
+            Retry
+          </Button>
+        </p>
+      {:else if loadingMore}
+        <p class="msg">Searching {sourceName}…</p>
+      {:else if src.more}
+        <div class="sentinel" use:nextPage></div>
+      {/if}
     {/if}
   {:else}
     <p class="msg">Searching {sourceName}…</p>
@@ -226,6 +252,9 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, 128px);
     gap: 16px;
+  }
+  .sentinel {
+    height: 1px;
   }
   .msg {
     margin: 22px 0 0;

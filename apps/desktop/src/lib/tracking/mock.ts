@@ -477,6 +477,60 @@ export const mockTrackingApi: TrackingApi = {
         item: card(n, 'anime'),
       })),
     ),
+  seeAllInfo: async (mode, row) => {
+    const trakt = mode === 'movies' && row !== 'because' && !row.startsWith('catalog:');
+    const years = row === 'because' ? [] : Array.from({ length: 79 }, (_, i) => 2028 - i);
+    return {
+      title: row === 'because' ? 'Because you liked Sintel' : trakt ? 'Trending movies' : 'Trending now',
+      source: trakt ? 'Trakt' : mode === 'movies' ? 'Mock' : 'AniList',
+      sorts:
+        row === 'because'
+          ? []
+          : [
+              { id: 'trending', label: 'Trending' },
+              { id: 'popular', label: 'Popular' },
+              { id: 'anticipated', label: 'Anticipated' },
+            ],
+      kinds: trakt
+        ? [
+            { id: 'movie', label: 'Movies' },
+            { id: 'show', label: 'Shows' },
+          ]
+        : [],
+      sort: 'trending',
+      kind: trakt ? 'movie' : '',
+      genres:
+        row === 'because'
+          ? []
+          : ['Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Western'].map((g) => ({
+              id: g.toLowerCase(),
+              label: g,
+            })),
+      seasons:
+        mode === 'anime'
+          ? ['Winter', 'Spring', 'Summer', 'Fall'].map((s) => ({ id: s.toUpperCase(), label: s }))
+          : [],
+      formats: mode === 'anime' ? ['TV', 'Movie', 'OVA'].map((f) => ({ id: f.toUpperCase(), label: f })) : [],
+      season: mode === 'anime' && row === 'season' ? 'WINTER' : null,
+      year: mode === 'anime' && row === 'season' ? 2027 : null,
+      years,
+      decades: years.length ? [2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950] : [],
+      exclusive: false,
+    };
+  },
+  // Three pages of 30; "Western" has nothing (the empty state) and the row "broken" fails (the error state).
+  seeAll: async (mode, row, filters, page) => {
+    await new Promise((r) => setTimeout(r, 300));
+    if (row === 'broken') throw new Error('offline');
+    const kind: TrackKind = mode === 'manga' ? 'manga' : mode === 'anime' ? 'anime' : 'movie';
+    const size = filters.genre === 'western' ? 0 : page < 3 && row !== 'because' ? 30 : 12;
+    const items = Array.from({ length: size }, (_, i) => card(`Open title ${(page - 1) * 30 + i + 1}`, kind));
+    return {
+      items: items.map((c, i) => ({ ...c, url: `https://example.org/${page}/${i}` })),
+      more: size === 30,
+      received: size,
+    };
+  },
   because: async (mode) =>
     ['Spring', 'Agent 327'].map((n) => card(n, mode === 'manga' ? 'manga' : 'anime', 'Sintel')),
   trending: async (mode, page) => {

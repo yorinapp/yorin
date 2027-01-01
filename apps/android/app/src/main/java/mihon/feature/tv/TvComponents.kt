@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -77,6 +78,7 @@ import coil3.request.ImageRequest
 import kotlinx.coroutines.delay
 import mihon.feature.account.continueon.PulsingDot
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.ArrowForward
 import mihon.icons.materialsymbols.rounded.Info
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.i18n.MR
@@ -115,6 +117,8 @@ class TvRowData(
     val loading: Boolean = false,
     /** Beside the title, in the muted colour ("From your other devices"). */
     val subtitle: String? = null,
+    /** Ends the row with a "See all" tile. */
+    val onSeeAll: (() -> Unit)? = null,
 )
 
 /**
@@ -187,6 +191,7 @@ fun TvBrowse(
                         focused = it
                         lastCard = "${row.key}/${it.key}"
                     },
+                    onSeeAllFocus = { lastCard = "${row.key}/$SEE_ALL_KEY" },
                     restore = lastCard?.takeIf { it.startsWith("${row.key}/") }?.removePrefix("${row.key}/"),
                     restoreFocus = cardFocus,
                 )
@@ -197,6 +202,7 @@ fun TvBrowse(
 }
 
 private const val BACKDROP_SETTLE_MILLIS = 250L
+private const val SEE_ALL_KEY = "see-all"
 
 /** A titled horizontal row; focus comes back to the card it left. */
 @Composable
@@ -207,6 +213,7 @@ fun TvRow(
     /** The key of the card that takes [restoreFocus]. */
     restore: String? = null,
     restoreFocus: FocusRequester? = null,
+    onSeeAllFocus: () -> Unit = {},
 ) {
     val start = LocalTvContentStart.current
     Column(modifier.padding(top = 10.dp)) {
@@ -247,6 +254,22 @@ fun TvRow(
                             Modifier
                         },
                     )
+                }
+                row.onSeeAll?.let { onSeeAll ->
+                    item(key = SEE_ALL_KEY) {
+                        TvSeeAllTile(
+                            rowTitle = row.title,
+                            width = width,
+                            wide = row.wide,
+                            onClick = onSeeAll,
+                            onFocus = onSeeAllFocus,
+                            modifier = if (restore == SEE_ALL_KEY && restoreFocus != null) {
+                                Modifier.focusRequester(restoreFocus)
+                            } else {
+                                Modifier
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -362,8 +385,66 @@ fun BoxScope.TvProgressBar(progress: Float, accent: Color = MaterialTheme.colorS
     }
 }
 
+/** The tile after a row's last title that opens the whole list, named after its row. */
 @Composable
-private fun TvPlaceholderCard(width: Dp, wide: Boolean) {
+private fun TvSeeAllTile(
+    rowTitle: String,
+    width: Dp,
+    wide: Boolean,
+    onClick: () -> Unit,
+    onFocus: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    Column(Modifier.width(width)) {
+        Card(
+            onClick = onClick,
+            interactionSource = interaction,
+            modifier = modifier
+                .fillMaxWidth()
+                .aspectRatio(if (wide) 16f / 9f else 2f / 3f)
+                .onFocusChanged { if (it.isFocused) onFocus() },
+            shape = CardDefaults.shape(RoundedCornerShape(10.dp)),
+            colors = CardDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                focusedContentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+            scale = CardDefaults.scale(focusedScale = 1.1f),
+            border = tvFocusBorder(),
+            glow = tvFocusGlow(MaterialTheme.colorScheme.primary),
+        ) {
+            Column(
+                Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(MaterialSymbols.AutoMirroredRounded.ArrowForward, contentDescription = null)
+                }
+                Spacer(Modifier.height(14.dp))
+                Text(stringResource(MR.strings.media_see_all), style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        Text(
+            text = rowTitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (focused) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 14.dp),
+        )
+    }
+}
+
+@Composable
+internal fun TvPlaceholderCard(width: Dp, wide: Boolean) {
     Column(Modifier.width(width)) {
         Box(
             Modifier

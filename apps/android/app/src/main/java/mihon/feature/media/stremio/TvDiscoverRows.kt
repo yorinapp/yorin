@@ -1,5 +1,7 @@
 package mihon.feature.media.stremio
 
+import mihon.feature.media.discover.seeall.SeeAllSource
+
 /** The Cinemeta-backed rows of Movies & TV Discover. */
 enum class TvRow(val id: String, val type: String, val catalogId: String, val thisYear: Boolean = false) {
     POPULAR_MOVIES("popular_movies", "movie", "top"),
@@ -19,6 +21,10 @@ data class TvCatalogRow(
     /** Set for the Cinemeta rows (their titles are ours); null for an add-on's own catalog. */
     val fixed: TvRow?,
 )
+
+/** What the row's See all opens. */
+fun TvCatalogRow.seeAllSource() =
+    SeeAllSource.Catalog(addon.key, catalog.key, extra.firstOrNull { it.first == "genre" }?.second)
 
 /**
  * Builds Movies & TV Discover from the installed add-ons: the hero, Continue watching, Trakt's recommendations,

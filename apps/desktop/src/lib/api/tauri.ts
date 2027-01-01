@@ -93,6 +93,8 @@ export const tauriApi: MangaApi = {
   storedSeries: (keys) => cast(commands.libraryStoredSeries(keys)),
   recommendations: (mangaId, title) => cast(commands.mangaRecommendations(mangaId, title)),
   suggestionsSource: (mangaId, force = false) => cast(commands.suggestionsSource(mangaId, force)),
+  suggestionsSourceFull: (mangaId, more = false, force = false) =>
+    cast(commands.suggestionsSourceFull(mangaId, more, force)),
   suggestionsRecommended: (kind, mangaId, title, altTitles, force = false) =>
     cast(commands.suggestionsRecommended(kind, mangaId, title, altTitles, force)),
   libraryUpdateStatus: () => commands.libraryUpdateStatus(),

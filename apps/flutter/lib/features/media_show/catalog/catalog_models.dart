@@ -204,6 +204,7 @@ class CatalogQuery {
     this.sort = CatalogSort.popularity,
     this.season,
     this.year,
+    this.decade,
     this.format,
     this.genre,
     this.search,
@@ -213,6 +214,9 @@ class CatalogQuery {
   final CatalogSort sort;
   final CatalogSeason? season;
   final int? year;
+
+  /// A decade's first year, instead of [year].
+  final int? decade;
   final CatalogFormat? format;
   final String? genre;
   final String? search;
@@ -222,12 +226,14 @@ class CatalogQuery {
     CatalogSort? sort,
     CatalogSeason? season,
     int? year,
+    int? decade,
     CatalogFormat? format,
     String? genre,
     String? search,
     bool? adult,
     bool clearSeason = false,
     bool clearYear = false,
+    bool clearDecade = false,
     bool clearFormat = false,
     bool clearGenre = false,
   }) =>
@@ -235,6 +241,7 @@ class CatalogQuery {
         sort: sort ?? this.sort,
         season: clearSeason ? null : season ?? this.season,
         year: clearYear ? null : year ?? this.year,
+        decade: clearDecade ? null : decade ?? this.decade,
         format: clearFormat ? null : format ?? this.format,
         genre: clearGenre ? null : genre ?? this.genre,
         search: search ?? this.search,
@@ -247,13 +254,14 @@ class CatalogQuery {
       other.sort == sort &&
       other.season == season &&
       other.year == year &&
+      other.decade == decade &&
       other.format == format &&
       other.genre == genre &&
       other.search == search &&
       other.adult == adult;
 
   @override
-  int get hashCode => Object.hash(sort, season, year, format, genre, search, adult);
+  int get hashCode => Object.hash(sort, season, year, decade, format, genre, search, adult);
 }
 
 /// Loading, ready or failed, for rows that load on their own.

@@ -95,7 +95,9 @@ final class MediaHub {
         }
         let folder = directory ?? (try? MediaSourceManager.defaultDirectory())
             ?? FileManager.default.temporaryDirectory.appendingPathComponent("MediaSources")
-        let manager = MediaSourceManager(directory: folder, store: database)
+        let manager = MediaSourceManager(
+            directory: folder, store: database, searchMedia: AniListCatalogClient.seanimeSearchMedia
+        )
         managerStorage = manager
         return manager
     }

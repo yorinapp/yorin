@@ -41,7 +41,9 @@ final class TVMedia {
         let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
             .appendingPathComponent("Yorin/MediaSources", isDirectory: true)
             ?? FileManager.default.temporaryDirectory.appendingPathComponent("MediaSources")
-        manager = MediaSourceManager(directory: folder, store: database)
+        manager = MediaSourceManager(
+            directory: folder, store: database, searchMedia: AniListCatalogClient.seanimeSearchMedia
+        )
     }
 
     private var phoneOnly: Set<Int64> {

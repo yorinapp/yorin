@@ -11,6 +11,12 @@ const int suggestionsMaxConcurrent = 3;
 /// Cards in either row.
 const int suggestionsRowCap = 20;
 
+/// Titles in a full list (the Suggestions and Recommendations pages).
+const int suggestionsFullCap = 300;
+
+/// Pages the full From <source> list asks each keyword query for.
+const int suggestionsFullPages = 5;
+
 /// The lowest AniList match score that counts.
 const double suggestionsAniListThreshold = 0.8;
 
@@ -150,12 +156,13 @@ class _SourceGroup {
 }
 
 /// One row from the related list (if any, first) and the keyword searches: the series dropped, deduped by URL and
-/// title, ranked by hits then source order.
+/// title, ranked by hits then source order, at most [cap] ([suggestionsFullCap] for the full list).
 List<SourceSuggestion> mergeSourceResults(
   SuggestionSourceEntry series,
   List<List<SuggestionSourceEntry>> searches,
-  Set<String> library,
-) {
+  Set<String> library, {
+  int cap = suggestionsRowCap,
+}) {
   final selfKey = normaliseSuggestionTitle(series.title);
   final groups = <_SourceGroup>[];
   final byUrl = <String, _SourceGroup>{};
@@ -183,7 +190,7 @@ List<SourceSuggestion> mergeSourceResults(
     return byHits != 0 ? byHits : a.order.compareTo(b.order);
   });
   return [
-    for (final g in groups.take(suggestionsRowCap))
+    for (final g in groups.take(cap))
       SourceSuggestion(
         url: g.entry.url,
         title: g.entry.title,
@@ -344,10 +351,11 @@ class _RecGroup {
   int weight = 0;
 }
 
-/// One Recommended row from the providers' lists.
+/// The Recommended list from the providers' lists, at most [cap] (the row, or [suggestionsFullCap]).
 List<MergedRecommendation> mergeRecommendations(
-  Map<SuggestionProvider, List<SuggestionRecommendation>> providers,
-) {
+  Map<SuggestionProvider, List<SuggestionRecommendation>> providers, {
+  int cap = suggestionsRowCap,
+}) {
   final groups = <_RecGroup>[];
   for (final provider in SuggestionProvider.values) {
     var position = 0;
@@ -413,7 +421,7 @@ List<MergedRecommendation> mergeRecommendations(
         final byScore = b.$2.score.compareTo(a.$2.score);
         return byScore != 0 ? byScore : a.$1.compareTo(b.$1);
       });
-  return [for (final (_, m) in merged.take(suggestionsRowCap)) m];
+  return [for (final (_, m) in merged.take(cap)) m];
 }
 
 enum SuggestionRow { recommended, source }

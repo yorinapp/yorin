@@ -1716,6 +1716,7 @@
     <string name="suggestions_from_source">From %s</string>
     <string name="suggestions_from_source_subtitle">Similar titles on this source</string>
     <string name="suggestions_recommended">Recommended</string>
+    <string name="suggestions_recommendations">Recommendations</string>
     <string name="suggestions_see_all">See all</string>
     <string name="suggestions_in_library">In library</string>
     <string name="suggestions_empty_source">Nothing similar on %s</string>
@@ -2561,6 +2562,13 @@
     <string name="discover_sort_trending">Trending</string>
     <string name="discover_sort_score">Top rated</string>
     <string name="discover_sort_newest">Newest</string>
+    <string name="see_all_sort">Sort</string>
+    <string name="see_all_type">Type</string>
+    <string name="see_all_decade">%1$ds</string>
+    <string name="see_all_clear">Clear filters</string>
+    <string name="see_all_empty">No titles match these filters</string>
+    <string name="see_all_empty_hint">Try another year or genre.</string>
+    <string name="see_all_error_hint">%1$s didn\'t answer. Check your connection and try again.</string>
     <string name="schedule_title">Schedule</string>
     <string name="schedule_my_library">My library</string>
     <string name="schedule_morning">Morning</string>
@@ -3600,6 +3608,12 @@
     <string name="whats_new_99_links">More links from the community wiki add, including lists kept on a branch or behind a repo.json.</string>
     <string name="whats_new_99_fixes_title">Fixes</string>
     <string name="whats_new_99_fixes">Suwatte, Mana, Paperback and Aidoku pages load again, a down site is shown as down, and IReader and Tsundoku sources no longer mix up. Mixed sources show as 18+.</string>
+    <string name="whats_new_100_see_all_title">See all</string>
+    <string name="whats_new_100_see_all">Every Discover row opens its full list as a poster grid that keeps loading as you scroll.</string>
+    <string name="whats_new_100_filters_title">Filters</string>
+    <string name="whats_new_100_filters">Sort, movies or shows, year or decade, and genre, as each list allows. Anime keeps Season and Format.</string>
+    <string name="whats_new_100_fixes_title">Fixes</string>
+    <string name="whats_new_100_fixes">Untrusted manga extensions can be trusted from their sheet in Sources, and each Aidoku repository lists its own sources.</string>
     <string name="whats_new_83_cloudstream_title">CloudStream extensions</string>
     <string name="whats_new_83_cloudstream">Add a CloudStream repository and Yorin offers to install the Yorin CloudStream add-on. Backups keep your CloudStream repositories and extensions.</string>
     <string name="whats_new_83_stremio_title">Import from Stremio</string>
