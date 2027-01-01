@@ -14,7 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
 import eu.kanade.tachiyomi.util.view.setComposeContent
-import tachiyomi.presentation.core.util.LocalIsTv
+import yorin.core.capabilities.DeviceCapabilities
+import yorin.designsystem.theme.LocalDeviceCapabilities
 
 /**
  * Debug only: the Suggestions section on made-up data. Extras: `state` is `series` (both rows), `sheet` (the tap
@@ -56,7 +57,8 @@ class SuggestionsPreviewActivity : BaseActivity() {
         val state = intent.getStringExtra("state") ?: "series"
         val tv = intent.getBooleanExtra("tv", false)
         setComposeContent {
-            CompositionLocalProvider(LocalIsTv provides tv) {
+            val capabilities = if (tv) DeviceCapabilities.TvDefault else DeviceCapabilities.MobileDefault
+            CompositionLocalProvider(LocalDeviceCapabilities provides capabilities) {
                 Column(
                     Modifier
                         .fillMaxSize()

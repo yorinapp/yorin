@@ -86,6 +86,14 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
+-keep,includedescriptorclasses class yorin.account.**$$serializer { *; }
+-keepclassmembers class yorin.account.** {
+    *** Companion;
+}
+-keepclasseswithmembers class yorin.account.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
 -keep class kotlinx.serialization.**
 -keepclassmembers class kotlinx.serialization.** {
     <methods>;

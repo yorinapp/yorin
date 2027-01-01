@@ -3,11 +3,14 @@ package mihon.feature.habits
 import android.os.Bundle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import cafe.adriel.voyager.navigator.Navigator
+import androidx.compose.ui.platform.LocalContext
+import cafe.adriel.voyager.core.screen.Screen
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.more.settings.screen.SettingsMainScreen
+import eu.kanade.presentation.util.DefaultNavigatorScreenTransition
 import eu.kanade.presentation.util.LocalBackPress
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
+import eu.kanade.tachiyomi.ui.main.mobileRouteRegistry
 import eu.kanade.tachiyomi.util.view.setComposeContent
 import mihon.app.di.appGraph
 import mihon.feature.queue.ReorderableSeriesList
@@ -16,6 +19,7 @@ import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
+import yorin.shell.mobile.MobileNavigationRoot
 import java.time.LocalDate
 
 /**
@@ -31,7 +35,8 @@ class HabitsPreviewActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         val preferences = appGraph.habitsPreferences
         val lock = appGraph.readingLock
-        when (val state = intent.getStringExtra("state") ?: "settings-off") {
+        val state = intent.getStringExtra("state") ?: "settings-off"
+        val root = when (state) {
             "settings-off", "reset" -> {
                 preferences.dailyGoalEnabled.set(false)
                 preferences.goalMode.set(ReadingPlan.MODE_NUMBER)
@@ -44,46 +49,24 @@ class HabitsPreviewActivity : BaseActivity() {
                     finish()
                     return
                 }
-                setComposeContent { Navigator(SettingsHabitsScreen) }
+                SettingsHabitsScreen
             }
-            "settings-root" -> setComposeContent {
-                CompositionLocalProvider(LocalBackPress provides ::finish) { Navigator(SettingsMainScreen) }
-            }
+            "settings-root" -> SettingsMainScreen
             "settings-on" -> {
                 seed()
-                setComposeContent { Navigator(SettingsHabitsScreen) }
+                SettingsHabitsScreen
             }
-            "queue" -> setComposeContent { QueuePreview() }
-            "nudge" -> setComposeContent {
-                PlanNudgeSheet(
-                    nudge = PlanNudge(
-                        series = series(0, "One Piece", 4, 4, "Chapter 1092"),
-                        next = series(1, "Goodnight Punpun", 4, 2, "Chapter 41"),
-                        done = 8,
-                        target = 11,
-                    ),
-                    onNext = {},
-                    onKeepReading = {},
-                )
-            }
+            "queue", "nudge" -> SamplePreview(state)
             "lock" -> {
                 seed()
-                setComposeContent {
-                    ReadingLockSheet(
-                        lock = lock,
-                        day = DaySnapshot(
-                            enabled = true,
-                            planMode = true,
-                            done = 11,
-                            target = 11,
-                            met = true,
-                            streak = ReadingPlan.Streak(13, 30),
-                            series = emptyList(),
-                            reads = emptyList(),
-                        ),
-                        onUnlocked = {},
-                        onClose = ::finish,
-                    )
+                SamplePreview(state)
+            }
+            else -> return
+        }
+        setComposeContent {
+            CompositionLocalProvider(LocalBackPress provides ::finish) {
+                MobileNavigationRoot(root, mobileRouteRegistry) { navigator ->
+                    DefaultNavigatorScreenTransition(navigator = navigator)
                 }
             }
         }
@@ -98,6 +81,48 @@ class HabitsPreviewActivity : BaseActivity() {
         if (!lock.hasPin) lock.setPin(PIN)
         preferences.readingLock.set(true)
         preferences.lockUnlockedUntil.set(0L)
+    }
+
+    private companion object {
+        const val PIN = "1234"
+    }
+}
+
+private class SamplePreview(private val state: String) : Screen {
+    @Composable
+    override fun Content() {
+        when (state) {
+            "queue" -> QueuePreview()
+            "nudge" -> {
+                PlanNudgeSheet(
+                    nudge = PlanNudge(
+                        series = series(0, "One Piece", 4, 4, "Chapter 1092"),
+                        next = series(1, "Goodnight Punpun", 4, 2, "Chapter 41"),
+                        done = 8,
+                        target = 11,
+                    ),
+                    onNext = {},
+                    onKeepReading = {},
+                )
+            }
+            "lock" -> {
+                ReadingLockSheet(
+                    lock = LocalContext.current.appGraph.readingLock,
+                    day = DaySnapshot(
+                        enabled = true,
+                        planMode = true,
+                        done = 11,
+                        target = 11,
+                        met = true,
+                        streak = ReadingPlan.Streak(13, 30),
+                        series = emptyList(),
+                        reads = emptyList(),
+                    ),
+                    onUnlocked = {},
+                    onClose = requireNotNull(LocalBackPress.current),
+                )
+            }
+        }
     }
 
     private fun series(id: Long, title: String, count: Int?, done: Int, next: String?, skipped: Boolean = false) =
@@ -131,7 +156,9 @@ class HabitsPreviewActivity : BaseActivity() {
         )
         val byId = series.associateBy { it.manga.id }
         Scaffold(
-            topBar = { AppBar(title = stringResource(MR.strings.binge_queue_title), navigateUp = ::finish) },
+            topBar = {
+                AppBar(title = stringResource(MR.strings.binge_queue_title), navigateUp = LocalBackPress.current)
+            },
         ) { padding ->
             ReorderableSeriesList(
                 entries = series.map { it.manga },
@@ -146,9 +173,5 @@ class HabitsPreviewActivity : BaseActivity() {
                 detail = { manga -> byId[manga.id]?.let { PlanRowDetail(it, onCount = {}) } },
             )
         }
-    }
-
-    private companion object {
-        const val PIN = "1234"
     }
 }
