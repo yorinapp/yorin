@@ -558,6 +558,16 @@ private fun libraryRows(library: MediaLibraryViewModel.State, mode: MediaMode, i
 }
 
 @Composable
+fun TvModeHomePage(mode: MediaMode) {
+    when (mode) {
+        MediaMode.ANIME -> TvAnimePage()
+        MediaMode.MOVIES_TV -> TvMoviesPage()
+        MediaMode.MANGA -> TvMangaPage()
+        MediaMode.NOVELS -> TvBooksPage()
+    }
+}
+
+@Composable
 fun TvAnimePage() {
     val items = rememberTvItems()
     val library = libraryState()
@@ -565,12 +575,18 @@ fun TvAnimePage() {
     val anime by viewModel.state.collectAsStateWithLifecycle()
     val seeAll = rememberTvSeeAll()
     val titles = anilistTitles()
+    val continueMode = stringResource(MR.strings.tvui_home_continue_mode, stringResource(MR.strings.media_mode_anime))
     val trending = stringResource(MR.strings.discover_row_trending)
+    val continuing = library.continuing(MediaMode.ANIME, rememberContinueHidden())
+    val hero = continuing.filter { it.media.backgroundUrl != null || it.media.thumbnailUrl != null }
+        .take(2)
+        .map { items.library(it, continueMode) } +
+        anime.featured.readyOrEmpty().take(5).map { items.catalog(it, trending) }
     val rows = listOf(
         TvRowData(
             "continue",
             stringResource(MR.strings.media_continue_watching),
-            library.continuing(MediaMode.ANIME, rememberContinueHidden()).map(items::continuing),
+            continuing.map(items::continuing),
             wide = true,
         ),
     ) + libraryRows(library, MediaMode.ANIME, items) +
@@ -581,9 +597,14 @@ fun TvAnimePage() {
             }
         }
     TvBrowse(
-        hero = anime.featured.readyOrEmpty().take(6).map { items.catalog(it, trending) },
+        hero = hero,
         rows = rows,
-        empty = { TvEmpty(stringResource(MR.strings.tvui_nothing_yet)) },
+        empty = {
+            TvEmptyState(
+                title = stringResource(MR.strings.tvui_nothing_yet),
+                accent = TvModeAccents.Anime,
+            )
+        },
     )
 }
 
@@ -598,16 +619,25 @@ fun TvMoviesPage() {
         onPauseOrDispose {}
     }
     val titles = tvRowTitles(movies)
+    val continueMode = stringResource(
+        MR.strings.tvui_home_continue_mode,
+        stringResource(MR.strings.media_mode_movies_tv),
+    )
     val featured = stringResource(MR.strings.discover_row_featured)
     val seeAll = rememberTvSeeAll()
     val recommendedLabel = stringResource(MR.strings.tv_recommended_for_you)
     val fixed =
         setOf(TvDiscoverRows.FEATURED, TvDiscoverRows.CONTINUE, TvDiscoverRows.GENRES, TvDiscoverRows.RECOMMENDED)
+    val continuing = library.continuing(MediaMode.MOVIES_TV, rememberContinueHidden())
+    val hero = continuing.filter { it.media.backgroundUrl != null || it.media.thumbnailUrl != null }
+        .take(2)
+        .map { items.library(it, continueMode) } +
+        movies.featured.readyOrEmpty().take(5).map { items.stremio(it, featured) }
     val rows = listOf(
         TvRowData(
             "continue",
             stringResource(MR.strings.media_continue_watching),
-            library.continuing(MediaMode.MOVIES_TV, rememberContinueHidden()).map(items::continuing),
+            continuing.map(items::continuing),
             wide = true,
         ),
     ) + libraryRows(library, MediaMode.MOVIES_TV, items) +
@@ -624,12 +654,75 @@ fun TvMoviesPage() {
             }
         }
     TvBrowse(
-        hero = movies.featured.readyOrEmpty().map { items.stremio(it, featured) },
+        hero = hero,
         rows = rows,
         empty = if (movies.loaded) {
-            { TvEmpty(stringResource(MR.strings.tvui_nothing_yet)) }
+            {
+                TvEmptyState(
+                    title = stringResource(MR.strings.tvui_nothing_yet),
+                    accent = TvModeAccents.Movies,
+                )
+            }
         } else {
             null
+        },
+    )
+}
+
+@Composable
+fun TvBooksPage() {
+    val context = LocalContext.current
+    val navigator = LocalNavigator.currentOrThrow
+    val novels by produceState(emptyList<shiori.domain.novel.model.LibraryNovel>()) {
+        value = runCatching { context.appGraph.novelRepository.getLibrary() }.getOrDefault(emptyList())
+    }
+    val files = remember(context) { context.appGraph.novelFiles }
+    val bookItems = remember(novels) {
+        novels.map { entry ->
+            val novel = entry.novel
+            TvItem(
+                key = "novel:${novel.id}",
+                title = novel.title,
+                image = files.cover(novel),
+                meta = novel.author,
+                accent = TvModeAccents.Books,
+                progress = entry.progress.toFloat().takeIf { it > 0f && it < 1f },
+                unreadCount = entry.unread.toInt().takeIf { it > 0 },
+                onClick = {
+                    navigator.push(
+                        yorin.shell.tv.TvUtilityHostScreen(
+                            mihon.feature.novels.ui.NovelDetailScreen(novel.id),
+                        ),
+                    )
+                },
+            )
+        }
+    }
+    val booksEyebrow = stringResource(MR.strings.media_mode_novels)
+    val hero = bookItems.take(3).map { item ->
+        TvItem(
+            key = "hero:${item.key}",
+            title = item.title,
+            image = item.image,
+            meta = item.meta,
+            eyebrow = booksEyebrow,
+            accent = TvModeAccents.Books,
+            onClick = item.onClick,
+        )
+    }
+    val rows = if (bookItems.isNotEmpty()) {
+        listOf(TvRowData("books-library", stringResource(MR.strings.label_library), bookItems))
+    } else {
+        emptyList()
+    }
+    TvBrowse(
+        hero = hero,
+        rows = rows,
+        empty = {
+            TvEmptyState(
+                title = stringResource(MR.strings.tvui_library_empty),
+                accent = TvModeAccents.Books,
+            )
         },
     )
 }
