@@ -6,7 +6,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -15,17 +17,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,16 +45,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
@@ -82,26 +91,17 @@ import mihon.feature.media.ui.search.SearchSection
 import mihon.feature.media.ui.search.label
 import mihon.feature.media.ui.search.popularLabel
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.Explore
-import mihon.icons.materialsymbols.rounded.History
 import mihon.icons.materialsymbols.rounded.Mic
 import mihon.icons.materialsymbols.rounded.Search
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
-import tachiyomi.presentation.core.util.tvRow
+import tachiyomi.presentation.core.util.rememberTvFocusMemory
 import yorin.designsystem.theme.YorinFocusTokens
 
-/**
- * Search on TV: one field (the system keyboard, with its voice input, opens on OK), scope chips (Everything and the
- * sections that are on), the recent searches and the scope's popular rows, then the results split by type (In your
- * library, Movies, TV shows, Anime) and each anime and manga source's row.
- *
- * It opens on the current mode's scope ([initialScope]: the section you came from, else the app's mode), never on
- * Everything, which stays the first chip for a manual pick. A link into the app (an assistant's search) passes
- * [initialQuery], which the page searches when it opens.
- */
 @Composable
 fun TvSearchPage(initialScope: SearchScope = SearchScope.ALL, initialQuery: String? = null) {
     val context = LocalContext.current
@@ -148,11 +148,13 @@ fun TvSearchPage(initialScope: SearchScope = SearchScope.ALL, initialQuery: Stri
         viewModel.setQuery(it)
         manga?.updateSearchQuery(it)
     }
+    var mangaSearched by rememberSaveable { mutableStateOf<String?>(null) }
     val submit: (String) -> Unit = {
         search(it)
         viewModel.record(it)
         viewModel.search(it)
         manga?.search()
+        mangaSearched = it
     }
     val searching = query.isNotBlank()
     // Back from a title the page is composed again: searching anew would reload the rows under the focused card.
@@ -162,11 +164,11 @@ fun TvSearchPage(initialScope: SearchScope = SearchScope.ALL, initialQuery: Stri
             viewModel.search(query)
             manga?.updateSearchQuery(query)
             manga?.search()
+            mangaSearched = query
         }
         searchedScope = scope
     }
     if (manga != null) {
-        var mangaSearched by rememberSaveable { mutableStateOf<String?>(null) }
         LaunchedEffect(query) {
             if (query.isBlank() || query == mangaSearched) return@LaunchedEffect
             delay(MediaSearchRanking.SEARCH_DEBOUNCE_MS)
@@ -215,6 +217,7 @@ fun TvSearchPage(initialScope: SearchScope = SearchScope.ALL, initialQuery: Stri
                 image = media.thumbnailUrl,
                 backdrop = media.backgroundUrl,
                 meta = hit.section.label(),
+                accent = if (hit.section == SearchSection.ANIME) TvAccents.Anime else TvAccents.Movies,
                 onClick = {
                     navigator.push(TvMediaDetailScreen(media.sourceId, media.url, media.title, media.thumbnailUrl))
                 },
@@ -261,55 +264,311 @@ fun TvSearchPage(initialScope: SearchScope = SearchScope.ALL, initialQuery: Stri
             )
         }
     }
-    TvBrowse(
-        hero = emptyList(),
+    val speak = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            ?.firstOrNull { it.isNotBlank() }?.let(submit)
+    }
+    val voice = remember(context) { speechIntent().resolveActivity(context.packageManager) != null }
+    var numeric by rememberSaveable { mutableStateOf(false) }
+    TvSearchShowcase(
+        query = query,
         rows = rows,
-        requestFocus = false,
-        // Not with failed rows: they show their own cards, each retried in its own source.
-        empty = if (searching && rows.none { it.error != null }) {
-            { TvEmpty(stringResource(MR.strings.no_results_found)) }
-        } else {
-            null
-        },
-        header = {
-            Column {
-                TvSearchField(
-                    query = query,
-                    onQuery = search,
-                    onSubmit = submit,
-                    hint = if (scope == SearchScope.MANGA) {
-                        stringResource(MR.strings.bs_search_hint, scope.label())
-                    } else {
-                        stringResource(MR.strings.tvui_search_hint)
+        history = history,
+        scopes = scopes,
+        scope = scope,
+        numeric = numeric,
+        onQuery = search,
+        onSubmit = submit,
+        onScope = { chosen = it },
+        onToggle = { numeric = !numeric },
+        onClearHistory = viewModel::clearHistory,
+        onSpeak = if (voice) ({ speak.launch(speechIntent()) }) else null,
+        extra = {
+            if (searching && manga != null && mangaState != null && hasPinned) {
+                TvMangaSourceFilter(mangaState.sourceFilter, manga::setSourceFilter)
+            }
+            if (!searching && scope == SearchScope.MANGA) {
+                TvPillButton(
+                    label = stringResource(MR.strings.tvui_browse_sources),
+                    icon = MaterialSymbols.Rounded.Explore,
+                    onClick = {
+                        browsed = true
+                        navigator.push(TvMangaBrowseScreen())
                     },
+                    modifier = Modifier.focusRequester(browseFocus),
                 )
-                if (scopes.size > 2) TvScopeChips(scopes, scope) { chosen = it }
-                if (searching && manga != null && mangaState != null && hasPinned) {
-                    TvMangaSourceFilter(mangaState.sourceFilter, manga::setSourceFilter)
-                }
-                if (!searching && history.isNotEmpty()) {
-                    TvRecentSearches(
-                        history,
-                        onPick = submit,
-                        onClear = viewModel::clearHistory,
-                    )
-                }
-                if (!searching && scope == SearchScope.MANGA) {
-                    TvButton(
-                        label = stringResource(MR.strings.tvui_browse_sources),
-                        icon = MaterialSymbols.Rounded.Explore,
-                        onClick = {
-                            browsed = true
-                            navigator.push(TvMangaBrowseScreen())
-                        },
-                        modifier = Modifier
-                            .padding(start = LocalTvContentStart.current, top = 8.dp, bottom = 24.dp)
-                            .focusRequester(browseFocus),
-                    )
-                }
             }
         },
     )
+}
+
+@Composable
+internal fun TvSearchShowcase(
+    query: String,
+    rows: List<TvRowData>,
+    history: List<String> = emptyList(),
+    scopes: List<SearchScope> = emptyList(),
+    scope: SearchScope = SearchScope.ALL,
+    numeric: Boolean = false,
+    onQuery: (String) -> Unit = {},
+    onSubmit: (String) -> Unit = onQuery,
+    onScope: (SearchScope) -> Unit = {},
+    onToggle: () -> Unit = {},
+    onClearHistory: () -> Unit = {},
+    onSpeak: (() -> Unit)? = null,
+    extra: @Composable () -> Unit = {},
+) {
+    val focusManager = LocalFocusManager.current
+    val memory = rememberTvFocusMemory()
+    val target = remember { memory.last }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        if (target == null || !memory.restore()) first.requestFocus()
+    }
+    val searching = query.isNotBlank()
+    val visible = rows.filter { it.loading || it.items.isNotEmpty() || it.error != null }
+    val anime = stringResource(MR.strings.media_mode_anime)
+    val movies = stringResource(MR.strings.media_mode_movies_tv)
+    val manga = stringResource(MR.strings.media_mode_manga)
+    val top = if (searching) {
+        (0 until 5).asSequence()
+            .flatMap { index -> visible.mapNotNull { it.items.getOrNull(index) } }
+            .filterNot { it.key == "more" }
+            .distinctBy { it.title.lowercase() }
+            .take(10)
+            .map { card ->
+                TvItem(
+                    key = card.key,
+                    title = card.title,
+                    image = card.image,
+                    badge = when (card.accent) {
+                        TvAccents.Manga -> manga
+                        TvAccents.Movies -> movies
+                        else -> anime
+                    },
+                    onClick = card.onClick,
+                    onLongClick = card.onLongClick,
+                )
+            }.toList()
+    } else {
+        emptyList()
+    }
+    Row(
+        Modifier.fillMaxSize().padding(start = LocalTvContentStart.current),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        Column(
+            Modifier.width(360.dp).verticalScroll(rememberScrollState())
+                .padding(vertical = YorinFocusTokens.SafeVertical),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            TvQueryDisplay(query, onQuery)
+            val letters = "abcdefghijklmnopqrstuvwxyz-"
+            val symbols = "1234567890-+.,!?:;@#%&()/"
+            val keys = if (numeric) symbols else letters
+            keys.chunked(6).forEachIndexed { index, line ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    line.forEachIndexed { column, key ->
+                        val modifier = if (index == 0 && column == 0) Modifier.focusRequester(first) else Modifier
+                        TvKeyboardKey(key.toString(), modifier.weight(1f)) { onQuery(query + key) }
+                    }
+                    repeat(6 - line.length) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TvKeyboardKey(stringResource(MR.strings.tvui_search_keyboard_space), Modifier.weight(1f)) {
+                    onQuery("$query ")
+                }
+                TvKeyboardKey(stringResource(MR.strings.tvui_search_keyboard_delete), Modifier.weight(1f)) {
+                    if (query.isNotEmpty()) {
+                        val end = Character.offsetByCodePoints(query, query.length, -1)
+                        onQuery(query.substring(0, end))
+                    }
+                }
+                val toggle = if (numeric) letters.take(3) else symbols.take(3)
+                TvKeyboardKey(toggle, Modifier.weight(1f), onToggle)
+                if (onSpeak != null) {
+                    TvCircleIconButton(
+                        MaterialSymbols.Rounded.Mic,
+                        stringResource(MR.strings.tvui_voice_search),
+                        onSpeak,
+                        size = 44.dp,
+                    )
+                }
+            }
+            Text(
+                stringResource(MR.strings.tvui_search_keyboard_mic_hint),
+                style = TvType.Caption,
+                color = TvPalette.TextSecondary,
+            )
+            if (history.isNotEmpty()) {
+                Text(stringResource(MR.strings.search_recent), style = TvType.Label, color = TvPalette.TextSecondary)
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(8.dp),
+                ) {
+                    items(history) { text -> TvFilterPill(text, false, { onSubmit(text) }) }
+                    item { TvFilterPill(stringResource(MR.strings.search_clear_recent), false, onClearHistory) }
+                }
+            }
+        }
+        CompositionLocalProvider(LocalTvContentStart provides 12.dp) {
+            LazyColumn(
+                modifier = Modifier.weight(1f).onKeyEvent { event ->
+                    if (event.key != Key.DirectionLeft || event.type != KeyEventType.KeyDown) {
+                        return@onKeyEvent false
+                    }
+                    if (!focusManager.moveFocus(FocusDirection.Left)) first.requestFocus()
+                    true
+                },
+                contentPadding = PaddingValues(vertical = YorinFocusTokens.SafeVertical),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (scopes.size > 2) {
+                    item("scope") {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            items(scopes) { option ->
+                                TvFilterPill(option.label(), option == scope, { onScope(option) })
+                            }
+                        }
+                    }
+                }
+                item("extra") { extra() }
+                if (!searching || visible.isEmpty()) {
+                    item("prompt") {
+                        Text(
+                            stringResource(
+                                if (searching) MR.strings.no_results_found else MR.strings.tvui_search_type_to_search,
+                            ),
+                            style = TvType.Body,
+                            color = TvPalette.TextSecondary,
+                            modifier = Modifier.padding(start = 12.dp),
+                        )
+                    }
+                }
+                if (top.isNotEmpty()) {
+                    item("top") {
+                        TvRow(
+                            TvRowData("top", stringResource(MR.strings.tvui_search_top_results), top),
+                            onFocus = { memory.last = "top/${it.key}" },
+                            restore = target?.removePrefix("top/"),
+                            restoreFocus = memory.requester,
+                        )
+                    }
+                    item("sources") {
+                        Text(
+                            stringResource(MR.strings.tvui_search_in_sources),
+                            style = TvType.RowHeader,
+                            color = TvPalette.TextPrimary,
+                            modifier = Modifier.padding(start = 12.dp),
+                        )
+                    }
+                }
+                items(visible, key = { it.key }) { row ->
+                    if (searching && row.items.isNotEmpty() && row.error == null) {
+                        TvSearchShelf(row) { card -> memory.modifier("${row.key}/${card.key}", target) }
+                    } else {
+                        TvRow(
+                            row,
+                            onFocus = { memory.last = "${row.key}/${it.key}" },
+                            restore = target?.takeIf { it.startsWith("${row.key}/") }?.substringAfter('/'),
+                            restoreFocus = memory.requester,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TvSearchShelf(row: TvRowData, cardModifier: (TvItem) -> Modifier) {
+    Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.width(162.dp)) {
+            Text(row.title, style = TvType.Label, color = TvPalette.TextPrimary, maxLines = 2)
+            val mode = when (row.items.first().accent) {
+                TvAccents.Manga -> MR.strings.media_mode_manga
+                TvAccents.Movies -> MR.strings.media_mode_movies_tv
+                else -> MR.strings.media_mode_anime
+            }
+            val count = row.items.count { it.key != "more" }
+            Text(
+                stringResource(MR.strings.tvui_library_titles_count, stringResource(mode), count),
+                style = TvType.Caption,
+                color = TvPalette.TextSecondary,
+            )
+        }
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            items(row.items, key = { it.key }) { card ->
+                TvCard(card, 64.dp, wide = false, onFocus = {}, modifier = cardModifier(card))
+            }
+        }
+    }
+}
+
+@Composable
+private fun TvQueryDisplay(query: String, onQuery: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(56.dp).background(TvPalette.Panel, RoundedCornerShape(12.dp))
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(MaterialSymbols.Rounded.Search, contentDescription = null, tint = TvPalette.TextSecondary)
+        Row(
+            Modifier.weight(1f).horizontalScroll(rememberScrollState(), reverseScrolling = true),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(query, style = TvType.RowHeader, color = TvPalette.TextPrimary, maxLines = 1)
+            val reduce = LocalTvReduceMotion.current
+            var cursor by remember(query) { mutableStateOf(true) }
+            LaunchedEffect(query, reduce) {
+                cursor = true
+                while (!reduce) {
+                    delay(550)
+                    cursor = !cursor
+                }
+            }
+            Spacer(
+                Modifier.padding(start = 4.dp).size(2.dp, 24.dp)
+                    .background(LocalTvAccent.current.copy(alpha = if (cursor) 1f else 0f)),
+            )
+        }
+        TvCircleIconButton(
+            MaterialSymbols.Rounded.Close,
+            stringResource(MR.strings.tvui_search_keyboard_clear),
+            { onQuery("") },
+            size = 32.dp,
+            iconSize = 18.dp,
+        )
+    }
+}
+
+@Composable
+private fun TvKeyboardKey(label: String, modifier: Modifier, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    Box(
+        modifier.height(44.dp)
+            .tvFocusGapRing(focused, cornerRadius = 10.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (focused) TvPalette.FocusWhite else TvPalette.Panel)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            style = if (label.length == 1) TvType.RowHeader else TvType.Label,
+            color = if (focused) TvPalette.FocusDarkText else TvPalette.TextPrimary,
+            maxLines = 1,
+        )
+    }
 }
 
 @Composable
@@ -326,7 +585,6 @@ internal fun tvMangaSearchRows(
         .filterValues { it > 1 }
         .keys
     val seeAll = stringResource(MR.strings.media_see_all)
-    // Empty sources become rows with nothing to show, which TvBrowse leaves out; failed ones say why.
     return state.filteredItems.map { (source, result) ->
         val found = (result as? SearchItemResult.Success)?.result.orEmpty()
             .map { items.manga(it, fromSource = true, onSelect = onSelect) }
@@ -359,55 +617,6 @@ internal fun TvMangaSourceFilter(selected: SourceFilter, onSelect: (SourceFilter
         selected = selected,
         onSelect = onSelect,
     )
-}
-
-/** Everything first, then the sections; Down from the field lands on the chosen one, Left reaches Everything. */
-@Composable
-private fun TvScopeChips(scopes: List<SearchScope>, selected: SearchScope, onSelect: (SearchScope) -> Unit) {
-    val selectedRequester = remember { FocusRequester() }
-    LazyRow(
-        modifier = Modifier.tvRow().focusRestorer(selectedRequester),
-        contentPadding = tvChipPadding(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        items(scopes, key = { it.name }) { scope ->
-            TvChip(
-                label = scope.label(),
-                selected = scope == selected,
-                onClick = { onSelect(scope) },
-                modifier = if (scope == selected) Modifier.focusRequester(selectedRequester) else Modifier,
-            )
-        }
-    }
-}
-
-/** The recent searches as chips: OK searches one again; the last chip clears them. */
-@Composable
-private fun TvRecentSearches(history: List<String>, onPick: (String) -> Unit, onClear: () -> Unit) {
-    Column {
-        Text(
-            stringResource(MR.strings.search_recent),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = LocalTvContentStart.current),
-        )
-        LazyRow(
-            modifier = Modifier.tvRow(),
-            contentPadding = tvChipPadding(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            items(history, key = { "query:$it" }) { text ->
-                TvChip(
-                    label = text,
-                    onClick = { onPick(text) },
-                    leadingIcon = { Icon(MaterialSymbols.Rounded.History, null, Modifier.size(18.dp)) },
-                )
-            }
-            item(key = "clear") {
-                TvChip(stringResource(MR.strings.search_clear_recent), onClick = onClear)
-            }
-        }
-    }
 }
 
 @Composable
