@@ -5,28 +5,25 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -71,21 +68,17 @@ import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.reader.ReaderHudAction
 import eu.kanade.presentation.reader.components.ChapterNavigatorType
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderBarButton
-import mihon.feature.tv.TvAccents
-import mihon.icons.custommaterialsymbols.CustomMaterialSymbols
-import mihon.icons.custommaterialsymbols.rounded.CropOff
+import mihon.feature.tv.TvCircleIconButton
+import mihon.feature.tv.TvHudActions
+import mihon.feature.tv.TvHudTrack
+import mihon.feature.tv.TvModeAccents
+import mihon.feature.tv.TvPalette
+import mihon.feature.tv.TvPillButton
+import mihon.feature.tv.TvType
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Bookmark
-import mihon.icons.materialsymbols.rounded.Crop
-import mihon.icons.materialsymbols.rounded.FormatListNumbered
 import mihon.icons.materialsymbols.rounded.Public
-import mihon.icons.materialsymbols.rounded.Settings
-import mihon.icons.materialsymbols.rounded.Translate
 import mihon.icons.materialsymbols.roundedfilled.Bookmark
-import mihon.icons.materialsymbols.roundedfilled.Pause
-import mihon.icons.materialsymbols.roundedfilled.PlayArrow
-import mihon.icons.materialsymbols.roundedfilled.SkipNext
-import mihon.icons.materialsymbols.roundedfilled.SkipPrevious
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.tvRow
@@ -127,7 +120,6 @@ object DpadReaderOverlay : ReaderHudRenderer {
                 val pageLabel = stringResource(MR.strings.reader_page_slider, state.currentPage, state.totalPages)
                 TvReaderHeader(
                     state = state,
-                    pageLabel = pageLabel,
                     topActionFocus = topActionFocus,
                     downTarget = initialFocus,
                     onAction = onAction,
@@ -137,11 +129,7 @@ object DpadReaderOverlay : ReaderHudRenderer {
                     Modifier
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
-                        .padding(
-                            start = YorinFocusTokens.SafeHorizontal,
-                            end = YorinFocusTokens.SafeHorizontal,
-                            bottom = YorinFocusTokens.SafeVertical,
-                        ),
+                        .padding(bottom = 34.dp),
                 ) {
                     if (hasScrubber) {
                         TvPageScrubber(
@@ -149,6 +137,7 @@ object DpadReaderOverlay : ReaderHudRenderer {
                             pageLabel = pageLabel,
                             onAction = onAction,
                             modifier = Modifier
+                                .padding(horizontal = 64.dp)
                                 .focusRequester(scrubberFocus)
                                 .focusProperties {
                                     up = topActionFocus
@@ -192,78 +181,68 @@ object DpadReaderOverlay : ReaderHudRenderer {
 @Composable
 private fun TvReaderHeader(
     state: RegularBarsState,
-    pageLabel: String,
     topActionFocus: FocusRequester,
     downTarget: FocusRequester,
     onAction: (ReaderHudAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier
-            .fillMaxWidth()
-            .padding(horizontal = YorinFocusTokens.SafeHorizontal, vertical = YorinFocusTokens.SafeVertical),
+        modifier.fillMaxWidth().padding(horizontal = 64.dp, vertical = 36.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Column(Modifier.weight(1f).padding(end = 24.dp)) {
-            Text(
-                state.mangaTitle.orEmpty(),
-                color = Color.White,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            state.chapterTitle?.takeIf { it.isNotBlank() }?.let {
+        Column(Modifier.weight(1f)) {
+            val chapter = state.chapterTitle?.takeIf { it.isNotBlank() }
+            if (chapter != null) {
                 Text(
-                    it,
-                    color = Color.White.copy(alpha = 0.76f),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 3.dp),
-                )
-            }
-        }
-        Row(
-            modifier = Modifier.tvRow(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (state.totalPages > 0) {
-                Text(
-                    pageLabel,
-                    color = Color.White,
+                    state.mangaTitle.orEmpty(),
+                    color = TvPalette.TextSecondary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
-                    modifier = Modifier
-                        .align(Alignment.Top)
-                        .padding(top = 5.dp)
-                        .background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(50))
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
+            Text(
+                chapter ?: state.mangaTitle.orEmpty(),
+                color = TvPalette.TextPrimary,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(
+            stringResource(MR.strings.tvui_reader_hint),
+            color = TvPalette.TextSecondary,
+            style = TvType.Caption,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 360.dp),
+        )
+        Row(Modifier.tvRow(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val headerButton = Modifier.focusProperties { down = downTarget }
-            TvReaderButton(
+            TvCircleIconButton(
                 icon = if (state.bookmarked) {
                     MaterialSymbols.RoundedFilled.Bookmark
                 } else {
                     MaterialSymbols.Rounded.Bookmark
                 },
-                label = stringResource(
+                contentDescription = stringResource(
                     if (state.bookmarked) MR.strings.action_remove_bookmark else MR.strings.action_bookmark,
                 ),
                 modifier = headerButton.focusRequester(topActionFocus),
+                size = 40.dp,
                 active = state.bookmarked,
-                labelAlignment = if (state.isHttpSource) Alignment.CenterHorizontally else Alignment.End,
+                accent = TvModeAccents.Manga,
                 onClick = { onAction(ReaderHudAction.ToggleBookmark) },
             )
             if (state.isHttpSource) {
-                TvReaderButton(
+                TvCircleIconButton(
                     icon = MaterialSymbols.Rounded.Public,
-                    label = stringResource(MR.strings.action_open_in_web_view),
+                    contentDescription = stringResource(MR.strings.action_open_in_web_view),
                     modifier = headerButton,
-                    labelAlignment = Alignment.End,
+                    size = 40.dp,
                     onClick = { onAction(ReaderHudAction.ToggleWebView) },
                 )
             }
@@ -283,9 +262,10 @@ private fun TvPageScrubber(
     val isRtl = state.chapterNavigatorType == ChapterNavigatorType.HORIZONTAL_RTL
     val fraction = ((state.currentPage - 1).toFloat() / (state.totalPages - 1).coerceAtLeast(1)).coerceIn(0f, 1f)
     CompositionLocalProvider(LocalLayoutDirection provides if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-        Column(
+        Row(
             modifier
                 .fillMaxWidth()
+                .height(48.dp)
                 .semantics {
                     contentDescription = pageLabel
                     progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
@@ -310,51 +290,25 @@ private fun TvPageScrubber(
                     true
                 }
                 .focusable(interactionSource = interaction),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            BoxWithConstraints(
-                Modifier.fillMaxWidth().height(34.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(if (focused) 8.dp else 5.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.24f)),
-                ) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(Color.White))
-                }
-                if (focused) {
-                    val knob = 18.dp
-                    Box(
-                        Modifier
-                            .offset(x = (maxWidth * fraction - knob / 2).coerceIn(0.dp, maxWidth - knob))
-                            .size(knob)
-                            .background(Color.White, CircleShape),
-                    )
-                }
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    state.currentPage.toString(),
-                    color = if (focused) YorinFocusTokens.FocusContent else Color.White,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .background(
-                            if (focused) YorinFocusTokens.FocusFill else Color.Transparent,
-                            RoundedCornerShape(6.dp),
-                        )
-                        .padding(horizontal = if (focused) 8.dp else 0.dp, vertical = 2.dp),
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    state.totalPages.toString(),
-                    color = Color.White.copy(alpha = 0.72f),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
+            Text(
+                stringResource(MR.strings.tvui_reader_page_n, state.currentPage),
+                color = TvPalette.TextPrimary,
+                style = TvType.Label,
+            )
+            TvHudTrack(
+                fraction = fraction,
+                accent = TvModeAccents.Manga,
+                modifier = Modifier.weight(1f),
+                focused = focused,
+            )
+            Text(
+                stringResource(MR.strings.tvui_reader_of_n, state.totalPages),
+                color = TvPalette.TextPrimary.copy(alpha = 0.8f),
+                style = TvType.Label,
+            )
         }
     }
 }
@@ -366,25 +320,20 @@ private fun TvReaderActions(
     upTarget: FocusRequester,
     onAction: (ReaderHudAction) -> Unit,
 ) {
-    Row(
-        Modifier.fillMaxWidth().tvRow().padding(top = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    TvHudActions {
         val button = Modifier.focusProperties { up = upTarget }
         if (state.showChapterButtons) {
-            TvReaderButton(
-                icon = MaterialSymbols.RoundedFilled.SkipPrevious,
-                label = stringResource(MR.strings.action_previous_chapter),
-                modifier = button,
+            val previous = stringResource(MR.strings.action_previous_chapter)
+            val next = stringResource(MR.strings.action_next_chapter)
+            TvPillButton(
+                label = stringResource(MR.strings.tvui_reader_prev_chapter),
+                modifier = button.width(186.dp).height(50.dp).semantics { contentDescription = previous },
                 enabled = state.enabledPrevious,
-                labelAlignment = Alignment.Start,
                 onClick = { onAction(ReaderHudAction.PreviousChapter) },
             )
-            TvReaderButton(
-                icon = MaterialSymbols.RoundedFilled.SkipNext,
-                label = stringResource(MR.strings.action_next_chapter),
-                modifier = button,
+            TvPillButton(
+                label = stringResource(MR.strings.tvui_reader_next_chapter),
+                modifier = button.width(156.dp).height(50.dp).semantics { contentDescription = next },
                 enabled = state.enabledNext,
                 onClick = { onAction(ReaderHudAction.NextChapter) },
             )
@@ -398,69 +347,70 @@ private fun TvReaderActions(
             return button.focusRequester(primaryActionFocus)
         }
 
+        @Composable
+        fun Tool(
+            modifier: Modifier,
+            label: String,
+            action: ReaderHudAction,
+            subtitle: String? = null,
+            description: String = label,
+        ) {
+            TvPillButton(
+                label = label,
+                subtitle = subtitle,
+                modifier = modifier.widthIn(max = 148.dp).height(48.dp).semantics { contentDescription = description },
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                onClick = { onAction(action) },
+            )
+        }
+
+        @Composable
+        fun toggleLabel(active: Boolean) = stringResource(if (active) MR.strings.on else MR.strings.off)
+
         state.barButtons.forEach { slot ->
             when (slot) {
-                ReaderBarButton.READING_MODE -> TvReaderButton(
-                    icon = state.readingMode.icon,
-                    label = stringResource(MR.strings.viewer),
+                ReaderBarButton.READING_MODE -> Tool(
                     modifier = toolModifier(),
-                    onClick = { onAction(ReaderHudAction.OpenReadingMode) },
+                    label = stringResource(MR.strings.tvui_reader_reading),
+                    action = ReaderHudAction.OpenReadingMode,
+                    subtitle = stringResource(state.readingMode.stringRes),
+                    description = stringResource(MR.strings.viewer),
                 )
                 ReaderBarButton.TRANSLATE -> {
                     val translateModifier = toolModifier()
                     Box(contentAlignment = Alignment.Center) {
-                        TvReaderButton(
-                            icon = MaterialSymbols.Rounded.Translate,
-                            label = stringResource(MR.strings.translation_manga_translate_page),
+                        Tool(
                             modifier = translateModifier,
-                            active = state.translated,
-                            onClick = { onAction(ReaderHudAction.OpenTranslate) },
+                            label = stringResource(MR.strings.tvui_reader_translate),
+                            action = ReaderHudAction.OpenTranslate,
+                            subtitle = toggleLabel(state.translated),
+                            description = stringResource(MR.strings.translation_manga_translate_page),
                         )
                         state.translateTip?.invoke()
                     }
                 }
                 ReaderBarButton.CROP_BORDERS -> if (state.showCrop) {
-                    TvReaderButton(
-                        icon = if (state.cropEnabled) {
-                            MaterialSymbols.Rounded.Crop
-                        } else {
-                            CustomMaterialSymbols.Rounded.CropOff
-                        },
-                        label = stringResource(MR.strings.pref_crop_borders),
+                    Tool(
                         modifier = toolModifier(),
-                        active = state.cropEnabled,
-                        onClick = { onAction(ReaderHudAction.ToggleCropBorders) },
+                        label = stringResource(MR.strings.tvui_reader_crop),
+                        action = ReaderHudAction.ToggleCropBorders,
+                        subtitle = toggleLabel(state.cropEnabled),
+                        description = stringResource(MR.strings.pref_crop_borders),
                     )
                 }
                 ReaderBarButton.AUTO_SCROLL -> state.autoScrolling?.let { scrolling ->
-                    TvReaderButton(
-                        icon = if (scrolling) {
-                            MaterialSymbols.RoundedFilled.Pause
-                        } else {
-                            MaterialSymbols.RoundedFilled.PlayArrow
-                        },
-                        label = stringResource(MR.strings.auto_scroll),
+                    Tool(
                         modifier = toolModifier(),
-                        active = scrolling,
-                        onClick = { onAction(ReaderHudAction.ToggleAutoScroll) },
+                        label = stringResource(MR.strings.auto_scroll),
+                        action = ReaderHudAction.ToggleAutoScroll,
+                        subtitle = toggleLabel(scrolling),
                     )
                 }
                 ReaderBarButton.ROTATION_LOCK, ReaderBarButton.SCREENSHOT -> Unit
             }
         }
-        TvReaderButton(
-            icon = MaterialSymbols.Rounded.FormatListNumbered,
-            label = stringResource(MR.strings.chapters),
-            modifier = toolModifier(),
-            onClick = { onAction(ReaderHudAction.OpenChapters) },
-        )
-        TvReaderButton(
-            icon = MaterialSymbols.Rounded.Settings,
-            label = stringResource(MR.strings.action_settings),
-            modifier = button,
-            labelAlignment = Alignment.End,
-            onClick = { onAction(ReaderHudAction.OpenSettings) },
-        )
+        Tool(toolModifier(), stringResource(MR.strings.chapters), ReaderHudAction.OpenChapters)
+        Tool(button, stringResource(MR.strings.action_settings), ReaderHudAction.OpenSettings)
     }
 }
 
@@ -470,22 +420,13 @@ private fun TvReaderButton(
     label: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    active: Boolean = false,
     showLabel: Boolean = true,
-    labelAlignment: Alignment.Horizontal = Alignment.CenterHorizontally,
     restColor: Color = Color.White.copy(alpha = 0.14f),
     iconModifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     val progress by animateFloatAsState(if (focused) 1f else 0f, tween(150), label = "readerBarFocus")
-    val restBg = if (active) TvAccents.Manga.copy(alpha = 0.28f) else restColor
-    val border = if (active && progress < 1f) {
-        val stroke = BorderStroke(1.5.dp, TvAccents.Manga.copy(alpha = 0.8f * (1f - progress)))
-        Modifier.border(stroke, CircleShape)
-    } else {
-        Modifier
-    }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = modifier
@@ -496,8 +437,7 @@ private fun TvReaderButton(
                 .size(48.dp)
                 .onFocusChanged { focused = it.isFocused }
                 .clip(CircleShape)
-                .background(lerp(restBg, YorinFocusTokens.FocusFill, progress))
-                .then(border)
+                .background(lerp(restColor, YorinFocusTokens.FocusFill, progress))
                 .clickable(
                     enabled = enabled,
                     interactionSource = null,
@@ -524,14 +464,13 @@ private fun TvReaderButton(
                 maxLines = 1,
                 softWrap = false,
                 modifier = Modifier
-                    .align(labelAlignment)
                     .padding(top = 6.dp)
                     // Reserve label height without letting translated text shift neighbouring buttons.
                     .layout { measurable, constraints ->
                         val placeable = measurable.measure(
                             constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity),
                         )
-                        val x = labelAlignment.align(placeable.width, 0, layoutDirection)
+                        val x = Alignment.CenterHorizontally.align(placeable.width, 0, layoutDirection)
                         layout(0, placeable.height) { placeable.place(x, 0) }
                     }
                     .graphicsLayer { alpha = progress }
