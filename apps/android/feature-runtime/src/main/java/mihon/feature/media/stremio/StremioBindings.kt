@@ -7,10 +7,10 @@ import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
-import mihon.app.AppBuildConfig
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.player.OkHttpMediaHttp
 import kotlinx.coroutines.CoroutineScope
+import mihon.app.AppBuildConfig
 import mihon.core.metro.AppCoroutineScope
 import mihon.core.metro.IsDebugBuild
 import mihon.feature.media.cloudstream.CloudStreamCompanion

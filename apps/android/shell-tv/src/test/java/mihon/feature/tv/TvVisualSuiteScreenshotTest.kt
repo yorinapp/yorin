@@ -343,7 +343,7 @@ class TvVisualSuiteScreenshotTest {
                 chapters = chapters,
                 unreadCount = 10,
                 totalChapterCount = chapters.size,
-                moreLikeThis = TvRowData("more", "More like this", recs),
+                suggestions = { TvRow(TvRowData("more", "More like this", recs), onFocus = {}) },
                 nextChapterId = 15L,
                 actions = TvMangaTitleActions(onDownload = {}),
             )

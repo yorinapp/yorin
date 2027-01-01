@@ -68,8 +68,10 @@ fun SourceSheet(
         else -> false
     }
     var confirmTrust by remember { mutableStateOf(false) }
-    val untrustedAnime = item.ref is ManagedRef.AniyomiExtension && item.section == ManageSection.INSTALLED && item.untrusted
-    val untrustedManga = item.ref is ManagedRef.MangaExtension && item.section == ManageSection.INSTALLED && item.untrusted
+    val untrustedAnime =
+        item.ref is ManagedRef.AniyomiExtension && item.section == ManageSection.INSTALLED && item.untrusted
+    val untrustedManga =
+        item.ref is ManagedRef.MangaExtension && item.section == ManageSection.INSTALLED && item.untrusted
     val settings = remember(item.ref) { settingsScreen(item.ref) }
     val shareUrl = remember(item) {
         SourcesPageBuilder.repoUrl(item.ref)

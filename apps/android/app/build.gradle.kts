@@ -161,6 +161,7 @@ val buildAidokuCore = tasks.register<BuildTorrentCoreTask>("buildAidokuCore") {
     abis.set(torrentAbis)
     outputDir.set(layout.buildDirectory.dir("aidoku-jni"))
 }
+
 /** Copies the shared novel reader (`shared/novel-reader/dist`) into the app's assets; its fonts are in `assets/novel-fonts`. */
 abstract class CopyNovelReaderTask : DefaultTask() {
     @get:InputDirectory

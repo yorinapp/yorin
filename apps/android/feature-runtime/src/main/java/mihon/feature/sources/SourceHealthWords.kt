@@ -40,7 +40,12 @@ object SourceHealthWords {
         f.signedOut -> SourceHealth(HealthTone.WARN, HealthLabel.SIGNED_OUT, action = HealthAction.SIGN_IN)
         f.unreachable -> SourceHealth(HealthTone.BAD, HealthLabel.CANT_REACH, action = HealthAction.RETRY)
         f.needsLink -> SourceHealth(HealthTone.WARN, HealthLabel.NEEDS_LINK, action = HealthAction.ADD_LINK)
-        f.untrusted -> SourceHealth(HealthTone.WARN, HealthLabel.NOT_LOADING, f.broken?.let(::short), HealthAction.TRUST)
+        f.untrusted -> SourceHealth(
+            HealthTone.WARN,
+            HealthLabel.NOT_LOADING,
+            f.broken?.let(::short),
+            HealthAction.TRUST,
+        )
         f.broken != null -> {
             val site = !f.siteUrl.isNullOrEmpty() && challenge.containsMatchIn(f.broken)
             SourceHealth(

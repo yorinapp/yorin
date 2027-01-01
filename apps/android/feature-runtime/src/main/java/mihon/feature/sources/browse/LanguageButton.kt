@@ -32,12 +32,12 @@ import eu.kanade.tachiyomi.util.system.LocaleHelper
 import mihon.app.di.appGraph
 import mihon.feature.media.ui.MediaMode
 import mihon.feature.sources.LanguageGroups
-import tachiyomi.presentation.core.util.focusRing
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.focusRing
 
 /** "EN ▾": the language a grouped source opens in, with a menu of its others. */
 @Composable

@@ -30,7 +30,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import tachiyomi.presentation.core.components.AdaptiveSheet
 import kotlinx.coroutines.launch
 import mihon.feature.media.core.StreamLane
 import mihon.feature.media.switcher.MatchNote
@@ -43,6 +42,7 @@ import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.ChevronRight
 import mihon.icons.materialsymbols.roundedfilled.Star
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.AdaptiveSheet
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 
