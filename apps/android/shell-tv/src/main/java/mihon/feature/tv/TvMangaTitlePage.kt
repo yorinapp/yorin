@@ -1,7 +1,9 @@
 package mihon.feature.tv
 
+import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,10 +15,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -41,7 +45,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -85,6 +88,7 @@ import mihon.icons.materialsymbols.rounded.MoreHoriz
 import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.SwapHoriz
+import mihon.icons.materialsymbols.roundedfilled.Bookmark
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
@@ -93,6 +97,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
+import tachiyomi.presentation.core.util.tvMenuKey
 import tachiyomi.presentation.core.util.tvRow
 import tachiyomi.source.local.isLocal
 import yorin.designsystem.navigation.LocalAppNavigator
@@ -126,7 +131,7 @@ fun TvMangaTitlePage(
     onSuggest: (() -> Unit)?,
     onFindElsewhere: () -> Unit,
 ) {
-    TvTheme {
+    TvTheme(accent = TvModeAccents.Manga) {
         val navigator = LocalNavigator.currentOrThrow
         val appNavigator = requireNotNull(LocalAppNavigator.current)
         val manga = state.manga
@@ -617,6 +622,7 @@ internal fun TvMangaTitleShowcase(
     fetchError: String? = null,
     actions: TvMangaTitleActions = TvMangaTitleActions(),
 ) {
+    var section by remember(title) { mutableStateOf(MangaTab.Chapters) }
     val backdrop = remember(title, cover) { TvItem("manga-backdrop", title, cover, onClick = {}) }
     val readFocus = remember { FocusRequester() }
     val libraryFocus = remember { FocusRequester() }
@@ -634,7 +640,7 @@ internal fun TvMangaTitleShowcase(
     Box(
         Modifier
             .fillMaxSize()
-            .background(TvBackground)
+            .background(TvPalette.Ground)
             .onPreviewKeyEvent {
                 if (it.type == KeyEventType.KeyDown) moved = true
                 false
@@ -648,7 +654,7 @@ internal fun TvMangaTitleShowcase(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(scroll)
-                .padding(top = YorinFocusTokens.SafeVertical + 24.dp, bottom = YorinFocusTokens.SafeVertical),
+                .padding(vertical = YorinFocusTokens.SafeVertical),
         ) {
             Row(
                 modifier = sidePadding.fillMaxWidth(),
@@ -660,7 +666,7 @@ internal fun TvMangaTitleShowcase(
                         Text(
                             sourceName.uppercase(),
                             style = TvEyebrow,
-                            color = TvAccents.Manga,
+                            color = TvModeAccents.Manga,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(bottom = 8.dp),
@@ -668,16 +674,15 @@ internal fun TvMangaTitleShowcase(
                     }
                     Text(
                         title,
-                        style = MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.Bold,
+                        style = TvType.Display,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (facts.isNotBlank()) {
                         Text(
                             facts,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = TvType.Body,
+                            color = TvPalette.TextSecondary,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 8.dp),
@@ -686,8 +691,8 @@ internal fun TvMangaTitleShowcase(
                     if (genres.isNotEmpty()) {
                         Text(
                             genres.take(4).joinToString("  ·  "),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TvAccents.Manga,
+                            style = TvType.Caption,
+                            color = TvModeAccents.Manga,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 4.dp),
@@ -701,7 +706,7 @@ internal fun TvMangaTitleShowcase(
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .width(186.dp)
+                        .width(156.dp)
                         .aspectRatio(2f / 3f)
                         .shadow(18.dp, shape)
                         .border(1.dp, Color.White.copy(alpha = 0.14f), shape)
@@ -720,50 +725,88 @@ internal fun TvMangaTitleShowcase(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                TvButton(
+                TvPillButton(
                     label = readLabel,
                     icon = MaterialSymbols.RoundedFilled.PlayArrow,
                     onClick = actions.onRead,
                     enabled = canRead,
-                    accent = TvAccents.Manga,
+                    primary = true,
                     modifier = Modifier.focusRequester(readFocus),
                 )
-                TvButton(
-                    label = stringResource(if (favorite) MR.strings.in_library else MR.strings.label_library),
+                TvPillButton(
+                    label = stringResource(if (favorite) MR.strings.in_library else MR.strings.add_to_library),
                     icon = if (favorite) MaterialSymbols.Rounded.Check else MaterialSymbols.Rounded.Add,
                     onClick = actions.onLibrary,
                     modifier = Modifier.focusRequester(libraryFocus),
                 )
-                TvButton(
+                TvPillButton(
                     label = "${stringResource(MR.strings.chapters)} ($totalChapterCount)",
                     icon = MaterialSymbols.AutoMirroredRoundedFilled.ViewList,
                     onClick = actions.onChapters,
                 )
                 actions.onDownload?.let {
-                    TvButton(stringResource(MR.strings.manga_download), MaterialSymbols.Rounded.Download, it)
+                    TvCircleIconButton(MaterialSymbols.Rounded.Download, stringResource(MR.strings.manga_download), it)
                 }
-                TvButton(
-                    stringResource(MR.strings.continue_on_missing_find),
+                TvCircleIconButton(
                     MaterialSymbols.Rounded.SwapHoriz,
+                    stringResource(MR.strings.continue_on_missing_find),
                     actions.onFindElsewhere,
                 )
-                TvButton(stringResource(MR.strings.label_more), MaterialSymbols.Rounded.MoreHoriz, actions.onMore)
+                TvCircleIconButton(
+                    MaterialSymbols.Rounded.MoreHoriz,
+                    stringResource(MR.strings.label_more),
+                    actions.onMore,
+                )
             }
             if (fetchError != null) {
                 TvFetchError(fetchError, actions.onRetry, actions.onWebView, sidePadding.padding(bottom = 16.dp))
             }
-            TvChapterStrip(
-                chapters = chapters,
-                nextChapterId = nextChapterId,
-                descending = descending,
-                unreadCount = unreadCount,
-                totalChapterCount = totalChapterCount,
-                refreshing = refreshing,
-                onClick = actions.onChapterClick,
-                onMenu = actions.onChapterMenu,
-                onAll = actions.onChapters,
+            val chaptersLabel = stringResource(MR.strings.chapters)
+            val similar = stringResource(MR.strings.tvui_tab_more_like_this)
+            val details = stringResource(MR.strings.tvui_tab_details)
+            val summary = listOfNotNull(
+                stringResource(MR.strings.chapters_unread_count, unreadCount),
+                stringResource(MR.strings.loading).takeIf { refreshing },
+            ).joinToString(" · ")
+            TvTitleTabs(
+                listOf(
+                    TvTitleTab(chaptersLabel, section == MangaTab.Chapters) { section = MangaTab.Chapters },
+                    TvTitleTab(similar, section == MangaTab.Similar) { section = MangaTab.Similar },
+                    TvTitleTab(details, section == MangaTab.Details) { section = MangaTab.Details },
+                ),
+                summary,
             )
-            if (bookmarks.isNotEmpty()) {
+            when (section) {
+                MangaTab.Chapters -> {
+                    if (chapters.isNotEmpty()) {
+                        val next = chapters.indexOfFirst { it.id == nextChapterId }.coerceAtLeast(0)
+                        val list = rememberLazyListState(initialFirstVisibleItemIndex = next)
+                        LaunchedEffect(nextChapterId, descending) { list.scrollToItem(next) }
+                        LazyRow(
+                            state = list,
+                            modifier = Modifier.tvRow().focusRestorer(),
+                            contentPadding = PaddingValues(horizontal = safe, vertical = 14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(TvDimens.CardGap),
+                        ) {
+                            items(chapters, key = { it.id }) { item -> TitleChapterCard(item, actions) }
+                        }
+                    } else if (!refreshing) {
+                        Text(stringResource(MR.strings.no_chapters_error), modifier = sidePadding)
+                    }
+                }
+                MangaTab.Similar -> if (suggestions != null) suggestions() else TvTitleEmpty()
+                MangaTab.Details -> {
+                    val rows = listOf(
+                        details to facts,
+                        stringResource(MR.strings.media_details_source) to sourceName,
+                        stringResource(MR.strings.media_details_genres) to genres.joinToString(", "),
+                        chaptersLabel to totalChapterCount.toString(),
+                        stringResource(MR.strings.action_notes) to notes,
+                    )
+                    TvDetailsRow(rows.filter { it.second.isNotBlank() })
+                }
+            }
+            if (section == MangaTab.Chapters && bookmarks.isNotEmpty()) {
                 Text(
                     stringResource(MR.strings.page_bookmarks),
                     style = MaterialTheme.typography.titleLarge,
@@ -788,8 +831,75 @@ internal fun TvMangaTitleShowcase(
                     }
                 }
             }
-            suggestions?.invoke()
         }
+    }
+}
+
+private enum class MangaTab { Chapters, Similar, Details }
+
+@Composable
+private fun TitleChapterCard(item: ChapterList.Item, actions: TvMangaTitleActions) {
+    val chapter = item.chapter
+    val date = remember(chapter.dateUpload) {
+        chapter.dateUpload?.let { DateUtils.getRelativeTimeSpanString(it.toEpochMilliseconds()).toString() }
+    }
+    val started = !chapter.read && chapter.lastPageRead > 0
+    val menu = { actions.onChapterMenu(item.id) }
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        Modifier.size(244.dp, 118.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .tvFocusGapRing(focused)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (focused) TvPalette.CardElevated else TvPalette.CardSurface)
+            .tvMenuKey(menu)
+            .combinedClickable(onLongClick = menu, onClick = { actions.onChapterClick(chapter) }),
+    ) {
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                val label = if (chapter.isRecognizedNumber) {
+                    stringResource(MR.strings.folder_sync_chapter_short, formatChapterNumber(chapter.chapterNumber))
+                } else {
+                    stringResource(MR.strings.cards_chapter)
+                }
+                Text(
+                    label,
+                    style = TvType.Label,
+                    color = if (chapter.read) TvPalette.TextSecondary else TvModeAccents.Manga,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f),
+                )
+                if (started) {
+                    Text(stringResource(MR.strings.chapter_progress, chapter.lastPageRead + 1), style = TvType.Caption)
+                }
+                if (chapter.bookmark) {
+                    Icon(MaterialSymbols.RoundedFilled.Bookmark, null, Modifier.size(18.dp), tint = TvModeAccents.Manga)
+                }
+                if (item.isDownloaded) Icon(MaterialSymbols.Rounded.Download, null, Modifier.size(18.dp))
+                if (chapter.read) Icon(MaterialSymbols.Rounded.Check, null, Modifier.size(18.dp))
+            }
+            Text(
+                chapter.name,
+                style = TvType.CardTitle,
+                color = if (chapter.read) TvPalette.TextSecondary else TvPalette.TextPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                listOfNotNull(date, chapter.scanlator?.trim()?.ifEmpty { null }).joinToString(" · "),
+                style = TvType.Caption,
+                color = TvPalette.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (started) TvProgressBar(1f, TvModeAccents.Manga)
     }
 }
 

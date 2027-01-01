@@ -43,6 +43,7 @@ import mihon.feature.media.anilist.AniListAnimeProvider
 import mihon.feature.media.core.MediaStream
 import mihon.feature.media.core.ShowRelation
 import mihon.feature.media.core.StreamKind
+import mihon.feature.media.download.DownloadPhase
 import mihon.feature.media.runtime.ChallengeRequired
 import mihon.feature.media.seasons.AnimeSeason
 import mihon.feature.media.seasons.AnimeSeasonRowModel
@@ -101,6 +102,7 @@ class TvMediaDetailScreen(
             create(sourceId, url, seasonAnilistId)
         }
         val state by viewModel.state.collectAsStateWithLifecycle()
+        val downloads by viewModel.downloads.collectAsStateWithLifecycle()
         val snackbar = remember { SnackbarHostState() }
         val addonsName = stringResource(MR.strings.media_watch_addons)
         LaunchedEffect(state.kind) {
@@ -324,7 +326,14 @@ class TvMediaDetailScreen(
                         actions = TvTitleActions(
                             onPlay = pressPlay,
                             onApplyContinueOn = viewModel::applyContinueOnProgress,
-                            onSources = { pickerFor = it },
+                            onSources = { openPicker(it, null) },
+                            onSetWatched = viewModel::setWatched,
+                            onMarkPrevious = viewModel::markPreviousWatched,
+                            onDownload = viewModel::download,
+                            canDownload = { row ->
+                                val phase = row.id?.let { downloads[it]?.phase }
+                                phase == null || phase == DownloadPhase.FAILED
+                            },
                             onToggleFavorite = viewModel::toggleFavorite,
                             onMoveToAnime = viewModel::moveToAnime,
                             onTrack = { trackingSheet = true },
@@ -412,7 +421,17 @@ private fun TvDetailSheets(
     onPickerDone: () -> Unit,
     play: (EpisodeRow?, MediaStream?) -> Unit,
 ) {
-    if (trackingSheet) {
+    var manageTrackers by remember(trackingSheet) { mutableStateOf(false) }
+    val displayTitle = state.detail?.item?.title ?: state.media?.title ?: title
+    if (trackingSheet && state.tracks.isNotEmpty() && !manageTrackers) {
+        TvMediaTrackingPanel(
+            title = displayTitle,
+            state = state,
+            viewModel = viewModel,
+            onManage = { manageTrackers = true },
+            onDismissRequest = onTrackingDismiss,
+        )
+    } else if (trackingSheet) {
         val slots = (
             state.tracks.map { TrackerSlot(it.track.trackerId, it.api?.name.orEmpty(), it) } +
                 state.unlinked.map { TrackerSlot(it.trackerId, it.name, null) }
@@ -487,11 +506,7 @@ private fun TvDetailSheets(
         )
     }
     pickerFor?.let { row ->
-        val episodeTitle = if (state.movieLayout) {
-            state.detail?.item?.title ?: state.media?.title ?: title
-        } else {
-            episodeLabel(row.season, row.number)
-        }
+        val episodeTitle = if (state.movieLayout) displayTitle else "$displayTitle · ${episodeCaption(row)}"
         val onPick: (MediaStream) -> Unit = { stream ->
             onPickerDone()
             viewModel.rememberPlaySource(stream)
